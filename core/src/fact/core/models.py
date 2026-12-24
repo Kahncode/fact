@@ -38,6 +38,7 @@ from fact.core.exposures import RunExposure  # noqa: F401 (registers its table o
 from fact.core.model_columns import USD, _ts, new_id
 from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.project_sync_models import ProjectSync
 from fact.core.push_models import OpenView, PushCheck, PushDevice  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.quiet_models import QuietTimes, WaitingStart
 from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
@@ -75,7 +76,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
-class Project(QuietTimes, Base):
+class Project(QuietTimes, ProjectSync, Base):
     """The project registry: a project exists when it has a row (`fact.api.projects`), not when `fact.yaml` names it."""
 
     __tablename__ = "projects"
@@ -123,7 +124,7 @@ class Project(QuietTimes, Base):
     chat_choices: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     choices_missing: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     # its first sync (`fact.api.sync.first_sync`): when going live asked for it, None once it was read whole (or never
-    # asked: fact's own tasks); the failures since, and when it is tried again after the last one
+    # asked: fact's own tasks), and the failures since. `first_sync_retry_at` is unused: `sync_due_at` says when
     first_sync_requested_at: Mapped[datetime | None] = _ts()
     first_sync_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     first_sync_retry_at: Mapped[datetime | None] = _ts()

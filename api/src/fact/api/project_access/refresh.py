@@ -12,7 +12,7 @@ the rate floor is left for a later pass (its row as it was), so the access phase
 shares.
 """
 
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -112,14 +112,14 @@ async def quiet_pairs(session: AsyncSession, user_id: int, ttl: timedelta, now: 
 
 
 async def stale_pairs(
-    session: AsyncSession, ttl: timedelta, now: datetime, skip: Collection[str] = ()
+    session: AsyncSession, project_id: int, ttl: timedelta, now: datetime
 ) -> list[tuple[User, Project]]:
-    """Every row older than `ttl` of a project not in `skip`, as (user, project), the oldest `checked_at` first."""
+    """Every row of the project older than `ttl`, as (user, project), the oldest `checked_at` first."""
     query = (
         select(User, Project)
         .join(ProjectAccess, ProjectAccess.user_id == User.id)
         .join(Project, Project.id == ProjectAccess.project_id)
-        .where(ProjectAccess.checked_at < now - ttl, Project.name.not_in(skip))
+        .where(ProjectAccess.checked_at < now - ttl, ProjectAccess.project_id == project_id)
         .order_by(ProjectAccess.checked_at, ProjectAccess.id)
     )
     return [(user, project) for user, project in (await session.execute(query)).all()]

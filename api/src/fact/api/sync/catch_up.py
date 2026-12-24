@@ -1,17 +1,19 @@
 """
-Catching a quiet project up from GitHub (`docs/spec/scheduling.md`, Pausing a project): the sync skips it until then.
+Catching a quiet project up from GitHub, as no pass is due for it (`docs/spec/scheduling.md`, Pausing a project).
 
 A person who may write to the project catches it up by opening it (`POST /api/v1/projects/{project}/catch-up`), and by
-starting work in it by hand (`fact.api.routers.run_start`): one sync pass about that project alone
-(`fact.api.sync.run.sync_pass`, `only`), at most once every `CATCH_UP_EVERY`. The claim is one statement on the
-project's row (`projects.caught_up_at`), so two pages opened at once, on two API processes, catch it up once. What the
-time box leaves unread the next catch-up reads first, as a pass does; a project that is not quiet is the sync's.
+starting work in it by hand (`fact.api.routers.run_start`): one sync pass over it
+(`fact.api.sync.run.sync_pass`), at most once every `CATCH_UP_EVERY`. The claim is one statement on the
+project's row (`projects.caught_up_at`), so two pages opened at once, on two API processes, catch it up once. It holds
+the project like any pass (`fact.api.sync.hold`) and leaves it due, so it gets a whole pass as soon as it wakes. What the
+time box leaves unread the next one reads first; a project that is not quiet is the sync's.
 """
 
 from datetime import timedelta
 
 from fact.api.quiet import is_quiet
 from fact.api.sync.budget import Deadline
+from fact.api.sync.hold import Hold
 from fact.api.sync.run import sync_pass
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
@@ -50,8 +52,17 @@ async def catch_up(state: State, name: str, box: float) -> None:
     except GitHubAppConfigError as exc:
         log.warning("project_not_caught_up", project=name, error=str(exc))
         return
+    hold = Hold(state.sessions, name)
     try:
-        report = await sync_pass(state.settings, state.sessions, app, Deadline(box), state.temporal, only=name)
+        if not await hold.take():
+            log.info("project_not_caught_up", project=name, error="a pass is reading it")
+            return
+        try:
+            async with hold.held():
+                deadline = Deadline(box)
+                report = await sync_pass(state.settings, state.sessions, app, deadline, state.temporal, project=name)
+        finally:
+            await hold.release(due_at=utcnow())
     except Exception:
         log.exception("project_catch_up_failed", project=name)
         return

@@ -16,8 +16,6 @@ import temporal_server
 from fact.api import stopped_run
 from fact.api.scheduler import start_next, start_ready
 from fact.api.sync.budget import Deadline
-from fact.api.sync.full_pass import sync_and_start
-from fact.api.sync.run import sync_pass
 from fact.core.activity_contract import CONTROL_QUEUE, WRITE_HANDOFF
 from fact.core.activity_inputs import HandoffInput, ReportStatusInput
 from fact.core.enums import RunOutcome
@@ -33,6 +31,7 @@ from fact.worker.registry import StaticRegistry
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import pass_projects, sync_pass
 from scheduler_env import Closed, FakeTemporal, connect_runner, write_config
 from sqlalchemy import update
 from task_repo import PROJECT
@@ -173,7 +172,7 @@ async def test_a_pass_while_a_terminated_runs_task_is_being_held_does_not_start_
 
     monkeypatch.setattr(stopped_run, "report", report_after_a_pass)
 
-    await sync_and_start(app.state, None, Deadline(60))
+    await pass_projects(app.state, None, Deadline(60))
 
     assert NEEDS_HUMAN in acme_github.issues[4].labels
     assert temporal.started == [FIRST, NEXT]

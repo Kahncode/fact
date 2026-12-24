@@ -13,7 +13,6 @@ import pytest
 from analytics_stub import StubPostHog
 from fact.api.analytics import AnalyticsEvent
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.access_models import User
 from fact.core.github import app as github_app
 from fact.core.models import Notification, Project
@@ -22,6 +21,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import sync_pass
 from people import cookie_headers, person
 from sqlalchemy import select
 

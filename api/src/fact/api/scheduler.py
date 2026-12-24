@@ -31,13 +31,11 @@ It grants or starts at most one; `start_ready` calls it until it does neither. C
 (`run_ended`, which first holds an issue that reached the failure cap), a hydrate that changed a task, a runner whose
 heartbeat brought a pool's capacity back or is the first after a pause's end or 00:00 UTC, which ends a budget's hold
 (`PUT /runner/heartbeat`), a person clearing a pool's pause (`DELETE
-/pools/{project}/{pool}/pause`), the end of each task sync pass (`start_all`),
+/pools/{project}/{pool}/pause`), the end of each task sync pass of its project,
 `fact scheduler on`, and `fact scheduler run-next` (one `start_next` per project).
 
 What it would start next, without starting anything, is `fact.api.scheduler_preview`.
 """
-
-from collections.abc import Collection
 
 import httpx
 from fact.api import upgrade_hold
@@ -45,11 +43,11 @@ from fact.api.benchmark_starts import start_background
 from fact.api.candidates import candidates, still_ready
 from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
-from fact.api.mirror.repos import synced_repos
+from fact.api.mirror.repos import project_repos
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import Member, project_member
 from fact.api.project_lock import Lease, project_lease
-from fact.api.projects import registered
+from fact.api.projects import registered, registered_ref
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import slot_requests
 from fact.api.scheduler_switch import is_on
@@ -220,7 +218,10 @@ async def _reread(state: State, member: Member, task: ReadyTask) -> str:
     try:
         app = github_app.shared_app(settings)
         async with state.sessions() as session:
-            synced = await synced_repos(session, settings, await registered(session))
+            ref = await registered_ref(session, member.project, onboarding=False)
+            if ref is None:
+                return "its project is gone"
+            synced, _ = await project_repos(session, settings, ref)
             await hydrate(session, app, synced, task.task_key)
             await session.commit()
             ok = await still_ready(settings, session, member, task.task_key)
@@ -261,11 +262,11 @@ async def start_ready(state: State, project: str) -> list[NextStart]:
         return results
 
 
-async def start_all(state: State, skip: Collection[str] = ()) -> list[NextStart]:
-    """`start_ready` for every registered project not in `skip` (the end of a sync pass, `fact scheduler on`)."""
+async def start_all(state: State) -> list[NextStart]:
+    """`start_ready` for every registered project (the factory's halt released, `fact scheduler on`)."""
     try:
         async with state.sessions() as session:
-            projects = [ref.name for ref in await registered(session) if ref.name not in skip]
+            projects = [ref.name for ref in await registered(session)]
     except Exception:
         log.exception("start_next_failed")
         return []

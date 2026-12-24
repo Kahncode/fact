@@ -20,7 +20,6 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.api.breaking_upgrade import carry_out
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.github.oidc import ISSUER, GitHubOidcVerifier
 from fact.core.scheduler import Hold
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -28,6 +27,7 @@ from fact.core.version_models import BreakingUpgrade, UpgradeRestart
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from runner_github_env import runner_headers
 from scheduler_env import POOL, connect_runner, write_config
 from sqlalchemy import select, update

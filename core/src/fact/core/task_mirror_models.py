@@ -223,20 +223,17 @@ class TaskCursor(Base):
 
 class SyncLease(Base):
     """
-    One of the task sync service's leases (`fact.api.sync.lease`): `full_pass`, or `first_sync`, one project at a time.
+    When the task sync's work that is about no project last ran (`fact.api.sync.daily`), one row for each such work.
 
-    A holder takes the row while it is free or its `expires_at` passed (its holder died), and renews it while it works.
-    The row stays once released: `started_at` and `ended_at` say when the last pass started and whether it ended (None:
-    it was cut, and starts again at once), so a restart keeps the interval.
+    Only `name` and `started_at` are used: a project's pass is held on its own row (`fact.core.project_sync_models`).
     """
 
     __tablename__ = "sync_leases"
 
-    name: Mapped[str] = mapped_column(String(50), primary_key=True)  # `full_pass`, `first_sync`
-    holder: Mapped[str | None] = mapped_column(String(100))  # the process holding it; None: free
-    expires_at: Mapped[datetime | None] = _ts()  # past this its holder is dead, and another takes it over
-    # what it reads now: the full pass's task repository, the first sync's project; None: nothing of one
+    name: Mapped[str] = mapped_column(String(50), primary_key=True)  # `daily`
+    holder: Mapped[str | None] = mapped_column(String(100))  # unused, as the columns below but `started_at`
+    expires_at: Mapped[datetime | None] = _ts()
     subject: Mapped[str | None] = mapped_column(String(300))
-    started_at: Mapped[datetime | None] = _ts()  # when the last pass started; None: never
-    ended_at: Mapped[datetime | None] = _ts()  # when it ended; None: it has not (running, or cut)
-    check_in_id: Mapped[str | None] = mapped_column(String(100))  # the Sentry check-in of a pass not ended yet
+    started_at: Mapped[datetime | None] = _ts()  # when it last started; None: never
+    ended_at: Mapped[datetime | None] = _ts()
+    check_in_id: Mapped[str | None] = mapped_column(String(100))

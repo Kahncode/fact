@@ -14,7 +14,6 @@ import pytest
 from fact.api.factory_versions import record_current
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.api.upgrade_restarts import CLAIM_LEASE
 from fact.core.models import Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -22,6 +21,7 @@ from fact.core.version_models import FactoryVersion, UpgradeRestart
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from runner_github_env import runner_headers
 from scheduler_env import POOL, connect_runner, write_config
 from sqlalchemy import select, update

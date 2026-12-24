@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
 from fact.core.hooks import TaskInfo
 from fact.core.models import Run
@@ -22,6 +21,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import sync_pass
 from routing_env import BUILD_ID, route_raises
 from runner_github_env import runner_headers
 from scheduler_env import FakeTemporal, connect_runner

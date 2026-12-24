@@ -182,12 +182,12 @@ async def test_an_analysis_its_cron_starts_is_the_schedulers_start_not_a_persons
     async with app.state.sessions() as session:
         await session.execute(update(Project).where(Project.name == PROJECT).values(paused=True))
         await session.commit()
-    assert await start_due_analyses(app.state, due) == []
+    assert await start_due_analyses(app.state, PROJECT, due) == []
     async with app.state.sessions() as session:
         await session.execute(update(Project).where(Project.name == PROJECT).values(paused=False))
         await session.commit()
 
-    (run_id,) = await start_due_analyses(app.state, due)
+    (run_id,) = await start_due_analyses(app.state, PROJECT, due)
 
     async with app.state.sessions() as session:
         run = await session.get(Run, run_id)

@@ -34,16 +34,19 @@ from fact.api.mirror.compute import labels_name
 from fact.api.mirror.conflicts import committed, is_conflict
 from fact.api.mirror.graphql import BATCH, Wanted, read_batch, read_one
 from fact.api.mirror.issue import Issue
-from fact.api.mirror.links import named_outside
+from fact.api.mirror.links import named_by
 from fact.api.mirror.save import save_issues
 from fact.api.mirror.trust import judge
+from fact.api.quiet import is_quiet
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
+from fact.core.enums import ProjectStatus
 from fact.core.github import GitHubError, GitHubNotFoundError
 from fact.core.logging import get_logger
+from fact.core.models import Project
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fact.core.tasks.github_fields import READY_LABEL
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, not_, or_, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,20 +62,28 @@ class Hydrated:
     conflicted: set[str] = field(default_factory=set)  # lower-cased keys whose writes kept conflicting: the next pass
 
 
-def _scope(ctx: SyncContext, repos: set[str] | None) -> ColumnElement[bool]:
-    """
-    Match the rows this pass reads: every one of a repository, or those of `repos` (a first sync's).
+def _own(ctx: SyncContext) -> ColumnElement[bool]:
+    """Match the rows of the repositories the pass reads, and the project's own of any other (it moved to another)."""
+    mine = func.lower(MirroredTask.repo).in_([repo.lower() for repo in ctx.repos])
+    return and_(MirroredTask.repo.is_not(None), or_(mine, MirroredTask.project == ctx.project))
 
-    A repository only quiet projects read (`SyncedRepos.asleep`) is left alone, but for the issues another project's
-    tasks name, whose state those wait on. Repositories are compared case-insensitively.
+
+def _named(ctx: SyncContext) -> ColumnElement[bool]:
     """
-    repo, asleep = func.lower(MirroredTask.repo), ctx.synced.asleep
-    if repos is not None:
-        return repo.in_({r.lower() for r in repos})
-    if not asleep:
-        return MirroredTask.repo.is_not(None)
-    awake = and_(MirroredTask.minimal.is_(False), repo.not_in(asleep))
-    return and_(MirroredTask.repo.is_not(None), or_(awake, named_outside(asleep)))
+    Match the issues the project's tasks name in repositories no awake project syncs.
+
+    Their state is what those tasks wait on, and no other pass reads it.
+    """
+    repo = func.lower(MirroredTask.repo)
+    synced = exists().where(
+        func.lower(Project.task_repo) == repo, Project.name != ctx.project, Project.status == ProjectStatus.ACTIVE
+    )
+    return and_(
+        func.lower(MirroredTask.key).in_(named_by(ctx.project)),
+        MirroredTask.repo.is_not(None),
+        repo.not_in([each.lower() for each in ctx.repos]),
+        ~synced.where(not_(is_quiet())),
+    )
 
 
 @dataclass(frozen=True)
@@ -169,9 +180,6 @@ async def _write_all(ctx: SyncContext, reads: list[_Read], now: datetime, found:
 async def _round(ctx: SyncContext, repo: str, wanted: list[Wanted], found: Hydrated) -> None:
     """Read one repository's share of a round from GitHub, then write it."""
     session, budgets = ctx.session, ctx.budgets
-    if not await ctx.claim(repo):  # a first sync reads it: it reads its rows itself
-        found.skipped.add(repo)
-        return
     if budgets.low(repo, "graphql"):
         log.info("task_sync_rate_floor", repo=repo, budgets=budgets.of(repo))
         found.skipped.add(repo)
@@ -200,28 +208,22 @@ def _by_repo(due: _Due) -> dict[str, list[Wanted]]:
     return by_repo
 
 
-async def hydrate_due(
-    ctx: SyncContext, max_age: timedelta, closed_max_age: timedelta, repos: set[str] | None = None
-) -> Hydrated:
+async def hydrate_due(ctx: SyncContext, max_age: timedelta, closed_max_age: timedelta) -> Hydrated:
     """
-    Re-read due rows until none is left or the time box is up, committing each batch.
+    Re-read the project's due rows, then those only its tasks name, until none is left or the time box is up.
 
-    `closed_max_age` is a closed row's age, `max_age` every other's. `repos`: only the rows of these repositories (a
-    first sync's); None: every row (`_scope`).
+    Each batch is committed. `closed_max_age` is a closed row's age, `max_age` every other's.
     """
     found = Hydrated()
     start = datetime.now(UTC)
     cutoffs = _Cutoffs(closed=start - closed_max_age, other=start - max_age)
-    scope = _scope(ctx, repos)
-    for repo, wanted in _by_repo(await _undecided(ctx.session, start, scope)).items():
+    for repo, wanted in _by_repo(await _undecided(ctx.session, start, _own(ctx))).items():
         await _round(ctx, repo, wanted, found)
-    while True:
-        if ctx.deadline.passed():
-            found.finished = False
-            break
-        due = await _due(ctx.session, cutoffs, found, scope)
-        if not due:
-            break
-        for repo, wanted in _by_repo(due).items():
-            await _round(ctx, repo, wanted, found)
+    for scope in (_own(ctx), _named(ctx)):
+        while due := await _due(ctx.session, cutoffs, found, scope):
+            if ctx.deadline.passed():
+                found.finished = False
+                return found
+            for repo, wanted in _by_repo(due).items():
+                await _round(ctx, repo, wanted, found)
     return found

@@ -69,10 +69,12 @@ async def grant(state: State, request: SlotRequest, pool: RunnerPoolSettings) ->
     return ""
 
 
-async def free_ended(session: AsyncSession) -> list[str]:
-    """Free the slot (or the request) an ended run still holds; return those runs' ids. The caller commits."""
+async def free_ended(session: AsyncSession, project_id: int) -> list[str]:
+    """Free the slot (or the request) an ended run of the project still holds; return those runs' ids. The caller commits."""
     query = select(Run).where(
-        Run.status == RunStatus.FINISHED, or_(Run.holds_slot.is_(True), Run.wants_slot_at.is_not(None))
+        Run.project_id == project_id,
+        Run.status == RunStatus.FINISHED,
+        or_(Run.holds_slot.is_(True), Run.wants_slot_at.is_not(None)),
     )
     runs = list((await session.scalars(query)).all())
     for run in runs:

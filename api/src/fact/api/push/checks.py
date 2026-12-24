@@ -2,7 +2,7 @@
 When to look again at what waits on whom (`push_checks`): a row written in the transaction of what happened.
 
 The API has no timers (`docs/spec/scheduling.md`): the row says from when, and the task sync service has the API do
-the checks due (`fact.api.sync.service`), so an API or a task sync that restarts loses none. `listen` hooks the
+the checks due (`fact.api.sync.due.look`), so an API or a task sync that restarts loses none. `listen` hooks the
 sessions, as change hints are (`fact.api.events`), so no write path forgets:
 
 - a notification that waits: once it waited a minute; one changed any other way: now;
@@ -19,7 +19,7 @@ from fact.core.enums import NotificationType, RunStatus, RunTrigger
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Run
 from fact.core.push_models import PushCheck
-from sqlalchemy import event, insert, select
+from sqlalchemy import event, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -46,10 +46,6 @@ def check_now(session: AsyncSession | Session, project_ids: Iterable[int | None]
     """Look again at what waits on the people of these projects (None: on everyone) once the session commits."""
     pending: Pending = session.info.setdefault(PENDING, set())
     pending.update((project_id, None) for project_id in project_ids)
-
-
-async def any_due(session: AsyncSession, now: datetime) -> bool:
-    return await session.scalar(select(PushCheck.id).where(PushCheck.due_at <= now).limit(1)) is not None
 
 
 def _asked(obj: object) -> tuple[int | None, datetime | None] | None:

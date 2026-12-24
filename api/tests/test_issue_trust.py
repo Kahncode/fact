@@ -12,7 +12,6 @@ from typing import Any
 
 import pytest
 from fact.api.sync.budget import Deadline
-from fact.api.sync.full_pass import sync_and_start
 from fact.core.enums import NotificationType
 from fact.core.github import app as github_app
 from fact.core.models import Notification, Run
@@ -22,6 +21,7 @@ from httpx import AsyncClient
 from issues_env import BOT, MAINTAINER, PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
 from mirror_rows import load
+from pass_env import pass_projects
 from scheduler_env import FakeTemporal, connect_runner
 from sqlalchemy import select
 
@@ -53,7 +53,7 @@ async def temporal(app: FastAPI) -> FakeTemporal:
 
 async def _pass(app: FastAPI, github: MirrorGitHub) -> list[str]:
     """One sync pass and the starts it made."""
-    report = await sync_and_start(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    report = await pass_projects(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
     return report.started
 
 

@@ -13,7 +13,7 @@ import httpx
 import pytest
 from fact.api.auth.webhook import signature
 from fact.api.branch_checks import read_stale
-from fact.api.project_problem_inbox import keep_all
+from fact.api.project_problem_inbox import keep_soon
 from fact.core.branch_check_models import BranchChecks
 from fact.core.github import app as github_app
 from fact.core.github import github_client
@@ -44,7 +44,7 @@ class BranchGitHub:
     calls: int = 0
 
     def handle(self, request: httpx.Request) -> httpx.Response:
-        if not request.url.path.startswith(f"/repos/{REPO}"):  # another project's config, which `keep_all` reads
+        if not request.url.path.startswith(f"/repos/{REPO}"):  # another project's config, which `keep_soon` reads
             return httpx.Response(404, json={"message": "Not Found"})
         self.calls += 1
         path = request.url.path.removeprefix(f"/repos/{REPO}")
@@ -89,10 +89,10 @@ def fake_app(github: BranchGitHub, monkeypatch: pytest.MonkeyPatch) -> FakeApp:
 
 
 async def _pass(app: FastAPI, fake: FakeApp) -> None:
-    """Do what a task sync pass does for it: read the stale repositories, then keep every project's Inbox."""
+    """Do what a task sync pass does for it: read the stale repositories, then keep the project's Inbox."""
     async with app.state.sessions() as session:
-        await read_stale(session, fake)  # type: ignore[arg-type] - the fake answers what the read calls
-        await keep_all(app.state.settings, session)
+        await read_stale(session, fake, "fact")  # type: ignore[arg-type] - the fake answers what the read calls
+    await keep_soon(app.state.settings, app.state.sessions, ["fact"])
 
 
 async def _red(client: AsyncClient) -> list[dict[str, Any]]:

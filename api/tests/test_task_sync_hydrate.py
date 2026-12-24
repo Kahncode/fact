@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import SyncReport, sync_pass
+from fact.api.sync.run import SyncReport
 from fact.core.models import Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.settings_sections import TaskSyncSettings
@@ -17,6 +17,7 @@ from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
 from mirror_github_home import HomeGitHub
 from mirror_rows import load
+from pass_env import sync_pass
 from sqlalchemy import select, update
 
 READY, NEEDS_HUMAN = "fact:ready", "fact:needs-human"

@@ -1,142 +1,199 @@
 """
-The task sync service: a full pass on its interval, the first syncs and Temporal's check-in, until asked to stop.
+The task sync service: a pass over each project when it is due, a few at once, until asked to stop.
 
-Full passes (`full_pass`): the service takes the `full_pass` lease (`fact.api.sync.lease`), so two instances on one
-database never run one at a time, and reads on its row when the last pass started and whether it ended. A pass is due
-`interval` seconds after the last one started; one that never ended (its process was stopped or died) is due at once,
-its open Sentry check-in closed `ok` as the new pass takes over. The pass checks in to the `sync` monitor at its start
-and its end (`fact.core.error_monitors`). An exception ends that pass, is logged at error level (so reported) and
-checked in `error`; the service stays up, and the next pass is due on the interval as after any end.
+Every `task_sync.look_seconds` one query says whether there is anything to do (`fact.api.sync.due.look`): a project due,
+or a check on people's devices (`fact.api.push`; the API has no timers, so it is looked for here, and the API sends).
+Finding nothing, it locks and writes nothing. It takes the projects due (`fact.api.sync.hold`), those going live first,
+then the ones due the longest, `task_sync.passes_at_once` at a time; the projects going live have as many places of
+their own, so a first sync never waits for the others' passes. A pass that ends makes it look again at once.
 
-While it reads, the pass names on its lease the task repository it reads, and skips the one a first sync reads
-(`claim`). First syncs (`fact.api.sync.first_sync_run`) are looked for every `task_sync.first_sync_poll_seconds`,
-beside the full pass, one at a time. Beside both, it checks in to the `temporal` monitor while Temporal answers
-(`fact.api.sync.temporal_monitor`).
+Taking a project sets when it is due next: `interval` after now, give or take `task_sync.interval_jitter` of it at
+random, so projects due together do not stay together. A pass (`fact.api.sync.project_pass`) that its time box cut, or a
+stop of the service, leaves its project due at once; one whose process died does too, once its hold expires; a first
+sync that failed is due after its growing wait. An exception ends that project's pass alone, is logged at error level
+(so reported), and its next pass comes on the interval. Two passes over one project never overlap, whichever instance
+runs them.
 
-The API has no timers, so what is due on people's devices (`fact.api.push`) is looked for here too, every `PUSH_POLL_S`
-seconds: one read of an index, and a call to the API when a check is due, which sends. A full pass's end asks for a
-check of everyone, for what no event told (a role lost, say).
+Beside the passes, it does the work that is about no project once a day (`fact.api.sync.daily`) and checks in to the
+`temporal` monitor while Temporal answers (`fact.api.sync.temporal_monitor`).
 
 On a stop (`stop` set: a signal, `fact dev`'s stop file) the time boxes pass at once, so each phase ends at its next
-check; whatever has not ended after `GRACE_S` is cancelled. A pass stopped so never ended, and starts again at the next
-start of the service.
+check; whatever has not ended after `GRACE_S` is cancelled.
 """
 
 import asyncio
 import contextlib
+import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import httpx
-from fact.api.push.checks import any_due
-from fact.api.sync.budget import Claim, Deadline
-from fact.api.sync.first_sync_run import run_next
-from fact.api.sync.full_pass import sync_and_start
-from fact.api.sync.lease import FIRST_SYNC, FULL_PASS, Lease, LostLeaseError, holder_id, live_subject
+from fact.api.sync.budget import Deadline
+from fact.api.sync.daily import run_daily
+from fact.api.sync.due import DueProject, awake_projects, due_projects, is_due, look
+from fact.api.sync.first_sync import failed
+from fact.api.sync.hold import Hold, LostHoldError
+from fact.api.sync.project_pass import pass_project
 from fact.api.sync.run import SyncReport
 from fact.api.sync.temporal_monitor import check_temporal
-from fact.core.error_monitors import TEMPORAL_CHECK_IN_SECONDS, pass_ended, pass_started
+from fact.core.error_monitors import TEMPORAL_CHECK_IN_SECONDS
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.push_models import PushCheck
-from fact.core.task_mirror_models import SyncLease
 from starlette.datastructures import State
 
 log = get_logger(__name__)
 
-POLL_S = 30.0  # how soon a service whose full pass lease another holds looks again
-PUSH_POLL_S = 5.0  # how often what is due on people's devices is looked for
 PUSH_TIMEOUT_S = 60.0  # the API sends before it answers
 PUSH_PATH = "/api/v1/push/deliveries"
 GRACE_S = 10.0  # how long a stop waits for the passes to end before cancelling them
+DAILY_RETRY_S = 300.0  # how soon the day's work is tried again after a failure
 
 
 def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def _spread() -> float:
+    return random.uniform(-1, 1)  # noqa: S311 - to spread the passes, no secret
+
+
 @dataclass
 class Service:
     state: State  # what `start_next` needs, as the API's `app.state`
     app: GitHubApp | None  # None: the GitHub App is not configured, issues are not read
-    interval: float  # seconds from a full pass's start to the next one's
-    box: float  # a full pass's time box, and each of a first sync's
+    interval: float  # seconds from a pass's start to its project's next one
+    box: float  # a pass's time box
     stop: asyncio.Event = field(default_factory=asyncio.Event)
-    holder: str = field(default_factory=holder_id)
     clock: Callable[[], datetime] = _now
+    spread: Callable[[], float] = _spread  # -1 to 1: where in `interval_jitter` a next pass falls
     api: httpx.AsyncClient | None = None  # who sends what is due on people's devices; None: nobody
+    passes: dict[asyncio.Task[None], DueProject] = field(default_factory=dict)  # those this process runs now
+    sending: asyncio.Task[None] | None = None  # the call to the API going
 
-    def lease(self, name: str) -> Lease:
-        return Lease(self.state.sessions, name, self.holder, self.clock)
-
-
-def due_in(row: SyncLease | None, interval: float, now: datetime) -> float:
-    """Return the seconds until the next full pass is due: 0 when none ever started or the last one never ended."""
-    if row is None or row.started_at is None or row.ended_at is None:
-        return 0.0
-    return max(0.0, (row.started_at + timedelta(seconds=interval) - now).total_seconds())
+    def next_due(self) -> datetime:
+        """Return when a project whose pass starts now is due again."""
+        share = 1 + self.state.settings.task_sync.interval_jitter * self.spread()
+        return self.clock() + timedelta(seconds=self.interval * share)
 
 
-def full_pass_claim(svc: Service, lease: Lease) -> Claim:
-    """Name the repository the full pass reads on its lease; refuse the one a first sync reads now."""
-
-    async def claim(repo: str) -> bool:
-        subject = repo.lower() or None
-        await lease.update(subject=subject)
-        if subject is None:
-            return True
-        async with svc.state.sessions() as session:
-            return await live_subject(session, FIRST_SYNC, svc.clock()) != subject
-
-    return claim
-
-
-async def full_pass(svc: Service, *, force: bool = False) -> float | None:
-    """
-    Run a full pass if one is due (`force`: whatever the interval); return the seconds until the next one is due.
-
-    None: another instance holds the lease.
-    """
-    lease = svc.lease(FULL_PASS)
-    if not await lease.acquire():
-        return None
-    row = await lease.row()
-    if (wait := due_in(row, svc.interval, svc.clock())) > 0 and not force:
-        await lease.release()
-        return wait
-    if row is not None and row.ended_at is None and row.check_in_id:  # cut by a restart: this pass takes over
-        pass_ended(row.check_in_id, ok=True)
-    started, check_in_id = svc.clock(), pass_started()
-    await lease.update(started_at=started, ended_at=None, check_in_id=check_in_id)
-    await _run(svc, lease, check_in_id)
-    return due_in(await lease.row(), svc.interval, svc.clock())
-
-
-async def _run(svc: Service, lease: Lease, check_in_id: str | None) -> None:
-    """Run the pass under the lease and record how it ended; a pass the service stopped is left cut."""
-    deadline = Deadline(svc.box, stopped=svc.stop.is_set)
+async def run_pass(svc: Service, hold: Hold) -> None:
+    """Run the pass over the project `hold` took, and free it, due again when it should be. Never raises but a cancel."""
+    deadline, due_at = Deadline(svc.box, stopped=svc.stop.is_set), None
     try:
-        async with lease.held():
-            report = await sync_and_start(svc.state, svc.app, deadline, claim=full_pass_claim(svc, lease))
-    except LostLeaseError:  # another instance took the lease over: the pass is its now
+        async with hold.held():
+            report = await pass_project(svc.state, svc.app, deadline, hold.name)
+            await _ask_for_push(svc, report)
+        if svc.stop.is_set() or not report.finished:  # cut: the next one goes on at once
+            due_at = svc.clock()
+        elif report.retry_at is not None:
+            due_at = report.retry_at
+        _log_report(hold.name, report)
+    except LostHoldError:  # another pass took the project over: it is its now
         return
     except asyncio.CancelledError:
-        await lease.release()
+        await hold.release(due_at=svc.clock())
         raise
+    except Exception as exc:
+        log.exception("task_sync_pass_failed", project=hold.name)
+        due_at = await _first_sync_failed(svc, hold.name, repr(exc))
+    try:
+        await hold.release(due_at=due_at)
+    except Exception:  # the database cannot be reached: the hold expires, and the project is due
+        log.exception("task_sync_release_failed", project=hold.name)
+
+
+async def _first_sync_failed(svc: Service, project: str, why: str) -> datetime | None:
+    """Count the failure when the project's first sync was asked for; return when to try it again."""
+    try:
+        async with svc.state.sessions() as session:
+            return await failed(session, project, svc.state.settings.task_sync, svc.clock(), why)
     except Exception:
-        log.exception("task_sync_pass_failed")
-        pass_ended(check_in_id, ok=False)
-        await lease.release(ended_at=svc.clock(), check_in_id=None)
+        log.exception("task_sync_service_failed", project=project)
+        return None
+
+
+async def _ask_for_push(svc: Service, report: SyncReport) -> None:
+    """Have the devices of the project's people looked at, for what no event told: a role lost, say."""
+    if not report.project_id:  # the project is gone
         return
-    if svc.stop.is_set():  # its time box passed with the stop: the next start runs it again
-        await lease.release()
-        return
+    people = {user_id for user_id, _ in report.access.resolved} if report.access else set()
     async with svc.state.sessions() as session, session.begin():
-        session.add(PushCheck(due_at=svc.clock()))
-    pass_ended(check_in_id, ok=True)
-    await lease.release(ended_at=svc.clock(), check_in_id=None)
-    _log_report(report)
+        session.add(PushCheck(project_id=report.project_id, due_at=svc.clock()))
+        session.add_all(PushCheck(user_id=user_id, due_at=svc.clock()) for user_id in people)
+
+
+async def start_due(svc: Service) -> None:
+    """Take the projects due that have a place, and start their passes."""
+    at_once = svc.state.settings.task_sync.passes_at_once
+    new = sum(project.new for project in svc.passes.values())
+    free = 2 * at_once - len(svc.passes)
+    others = at_once - (len(svc.passes) - new)  # places left to the projects that are not new
+    if free <= 0:
+        return
+    async with svc.state.sessions() as session:
+        found = await due_projects(session, svc.clock(), free)
+    for project in found:
+        if not project.new and others <= 0:
+            continue
+        hold = Hold(svc.state.sessions, project.name, svc.clock)
+        if not await hold.take(is_due(svc.clock()), next_due=svc.next_due()):  # another instance took it
+            continue
+        others -= not project.new
+        svc.passes[asyncio.create_task(run_pass(svc, hold))] = project
+
+
+async def deliver_due(svc: Service) -> None:
+    """Have the API do the checks due on people's devices (`fact.api.push.delivery`)."""
+    if svc.api is None:
+        return
+    try:
+        (await svc.api.post(PUSH_PATH, timeout=PUSH_TIMEOUT_S)).raise_for_status()
+    except httpx.HTTPError as exc:  # the API restarts, say: the checks stay due
+        log.warning("push_deliveries_failed", error=str(exc))
+    except Exception:
+        log.exception("push_deliveries_failed")
+
+
+async def look_once(svc: Service) -> None:
+    """Look for what is due and start it: one query when nothing is."""
+    async with svc.state.sessions() as session:
+        found = await look(session, svc.clock())
+    if found.push and (svc.sending is None or svc.sending.done()):
+        svc.sending = asyncio.create_task(deliver_due(svc))
+    if found.project:
+        await start_due(svc)
+
+
+async def _look_until_stopped(svc: Service) -> None:
+    """Look every `look_seconds`, and as soon as a pass ends, until the service stops; then let the passes end."""
+    stopping = asyncio.ensure_future(svc.stop.wait())
+    try:
+        while not svc.stop.is_set():
+            try:
+                await look_once(svc)
+            except Exception:  # the database cannot be reached, say: the service stays up
+                log.exception("task_sync_service_failed")
+            wait = svc.state.settings.task_sync.look_seconds
+            done, _ = await asyncio.wait({stopping, *svc.passes}, timeout=wait, return_when=asyncio.FIRST_COMPLETED)
+            for ended in done - {stopping}:
+                del svc.passes[ended]
+        await _ended(svc)
+    finally:
+        stopping.cancel()
+        for task in _started(svc):
+            task.cancel()
+        await _ended(svc)
+
+
+def _started(svc: Service) -> set[asyncio.Task[None]]:
+    return {*svc.passes, *([svc.sending] if svc.sending is not None else [])}
+
+
+async def _ended(svc: Service) -> None:
+    if started := _started(svc):
+        await asyncio.wait(started)
 
 
 async def _sleep(stop: asyncio.Event, seconds: float) -> None:
@@ -144,53 +201,15 @@ async def _sleep(stop: asyncio.Event, seconds: float) -> None:
         await asyncio.wait_for(stop.wait(), seconds)
 
 
-async def full_passes(svc: Service) -> None:
-    """Run each full pass when it is due, until the service stops."""
+async def daily_work(svc: Service) -> None:
+    """Do the work that is about no project once a day, until the service stops."""
     while not svc.stop.is_set():
         try:
-            wait = await full_pass(svc)
-        except Exception:  # the database cannot be reached, say: the service stays up
-            log.exception("task_sync_service_failed")
-            wait = POLL_S
-        await _sleep(svc.stop, POLL_S if wait is None else wait)
-
-
-async def first_syncs(svc: Service) -> None:
-    """Run the first syncs asked for, one at a time, until the service stops."""
-    if svc.app is None:  # no GitHub App: no issue can be read
-        return
-    lease = svc.lease(FIRST_SYNC)
-    poll = svc.state.settings.task_sync.first_sync_poll_seconds
-    while not svc.stop.is_set():
-        done = None
-        try:
-            done = await run_next(svc.state, svc.app, lease, svc.box, svc.stop.is_set)
+            wait = (await run_daily(svc.state.sessions, svc.clock())).total_seconds()
         except Exception:
-            log.exception("task_sync_first_sync_failed")
-        if done is None:  # one read whole: another may be waiting
-            await _sleep(svc.stop, poll)
-
-
-async def deliver_due(svc: Service) -> None:
-    """Have the API do the checks due on people's devices, if any is (`fact.api.push.delivery`)."""
-    if svc.api is None:
-        return
-    async with svc.state.sessions() as session:
-        due = await any_due(session, svc.clock())
-    if due:
-        (await svc.api.post(PUSH_PATH, timeout=PUSH_TIMEOUT_S)).raise_for_status()
-
-
-async def push_deliveries(svc: Service) -> None:
-    """Look for checks due on people's devices until the service stops."""
-    while not svc.stop.is_set():
-        try:
-            await deliver_due(svc)
-        except httpx.HTTPError as exc:  # the API restarts, say: the checks stay due
-            log.warning("push_deliveries_failed", error=str(exc))
-        except Exception:
-            log.exception("push_deliveries_failed")
-        await _sleep(svc.stop, PUSH_POLL_S)
+            log.exception("task_sync_daily_failed")
+            wait = DAILY_RETRY_S
+        await _sleep(svc.stop, wait)
 
 
 async def temporal_check_ins(svc: Service) -> None:
@@ -201,8 +220,8 @@ async def temporal_check_ins(svc: Service) -> None:
 
 
 async def serve(svc: Service, grace: float = GRACE_S) -> None:
-    """Run the full passes, the first syncs, the devices' checks and the check-ins until `svc.stop` is set, then let them end within `grace` seconds."""
-    work = asyncio.gather(full_passes(svc), first_syncs(svc), push_deliveries(svc), temporal_check_ins(svc))
+    """Run the passes, the day's work and the check-ins until `svc.stop` is set, then let them end within `grace` seconds."""
+    work = asyncio.gather(_look_until_stopped(svc), daily_work(svc), temporal_check_ins(svc))
     stopping = asyncio.ensure_future(svc.stop.wait())
     try:
         await asyncio.wait({work, stopping}, return_when=asyncio.FIRST_COMPLETED)
@@ -217,9 +236,28 @@ async def serve(svc: Service, grace: float = GRACE_S) -> None:
         stopping.cancel()
 
 
-def _log_report(report: SyncReport) -> None:
+async def pass_all(svc: Service) -> bool:
+    """Give every project that is not quiet one pass, due or not, a few at once; False when another pass held one."""
+    places = asyncio.Semaphore(svc.state.settings.task_sync.passes_at_once)
+
+    async def one(name: str) -> bool:
+        async with places:
+            hold = Hold(svc.state.sessions, name, svc.clock)
+            if not await hold.take(next_due=svc.next_due()):
+                log.warning("task_sync_project_held", project=name)
+                return False
+            await run_pass(svc, hold)
+            return True
+
+    async with svc.state.sessions() as session:
+        names = await awake_projects(session)
+    return all(await asyncio.gather(*(one(name) for name in names)))
+
+
+def _log_report(project: str, report: SyncReport) -> None:
     log.info(
         "task_sync_done",
+        project=project,
         finished=report.finished,
         repos=[(c.repo, c.issues, c.not_modified) for c in report.changes],
         crawled=[(c.repo, c.pages, c.added) for c in report.crawled],
@@ -229,7 +267,6 @@ def _log_report(report: SyncReport) -> None:
         held=report.held,
         resolved=report.resolved,
         held_notified=report.held_notified,
-        pruned_deliveries=report.pruned_deliveries,
         reconciled=report.reconciled,
         access=len(report.access.resolved) if report.access else 0,
         first_synced=report.first_synced,

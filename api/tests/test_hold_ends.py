@@ -16,13 +16,13 @@ from fact.api import pool_pauses
 from fact.api.auth import pool_tokens
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.enums import StepStatus
 from fact.core.models import Step
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from scheduler_env import FakeTemporal, connect_runner, declare_pools, write_config
 from sqlalchemy import event
 from task_repo import PROJECT

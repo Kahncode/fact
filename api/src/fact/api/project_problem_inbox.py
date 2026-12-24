@@ -1,14 +1,14 @@
 """
 The Inbox items of a project's problems kept here (`fact.api.project_problems`: case 1's own read, 4, 7, 8, 9 and 10).
 
-Created while the case lasts (reopened when it comes back), resolved once it passes; the task sync's pass keeps every
-project's (`keep_all`), and the events that change them keep their project's at once (`keep_soon`).
+Created while the case lasts (reopened when it comes back), resolved once it passes; each task sync pass, and the
+events that change them, keep their project's (`keep_soon`).
 
 The same pass sends a project's daily budget warning (`warn_budget`): once its spend of the day reaches 80% of its
 budget, one `budget_warning` item a day, keyed `budget_warning:<project>:<UTC day>`; it only informs.
 """
 
-from collections.abc import Collection, Iterable
+from collections.abc import Iterable
 
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.project_problem_state import state_of
@@ -108,18 +108,8 @@ async def keep_project(settings: Settings, session: AsyncSession, project: Proje
     await session.commit()
 
 
-async def keep_all(settings: Settings, session: AsyncSession, skip: Collection[str] = ()) -> None:
-    """Keep the Inbox items of every project not in `skip` (the task sync's pass): one failing never stops the others."""
-    for project in list(await session.scalars(select(Project).where(Project.name.not_in(skip)).order_by(Project.id))):
-        try:
-            await keep_project(settings, session, project)
-        except Exception as exc:  # noqa: BLE001 - its config unreadable, a race: the next pass
-            await session.rollback()
-            log.warning("project_problems_not_kept", project=project.name, error=str(exc))
-
-
 async def keep_soon(settings: Settings, sessions: async_sessionmaker[AsyncSession], names: Iterable[str]) -> None:
-    """Keep the named projects' Inbox items now, after an event that changes them (a background task): best effort."""
+    """Keep the named projects' Inbox items now: a sync pass, or an event that changes them (a background task). Best effort."""
     async with sessions() as session:
         for name in sorted(set(names)):
             project = await session.scalar(select(Project).where(Project.name == name))

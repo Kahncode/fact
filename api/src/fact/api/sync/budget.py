@@ -31,14 +31,6 @@ class Deadline:
         return self._clock() >= self._end or (self._stopped is not None and self._stopped())
 
 
-async def _anyone(_repo: str) -> bool:
-    return True
-
-
-# Called before a pass reads a task repository: whether it may (the full pass skips the one a first sync reads)
-type Claim = Callable[[str], Awaitable[bool]]
-
-
 @dataclass
 class Budgets:
     floor: int
@@ -73,11 +65,13 @@ class Budgets:
 
 @dataclass(frozen=True)
 class SyncContext:
-    """What every step of one pass works with."""
+    """What every step of one project's pass works with."""
 
     session: AsyncSession
     app: GitHubApp
-    synced: SyncedRepos
+    project: str
+    project_id: int
+    synced: SyncedRepos  # who syncs the repositories the pass met: its own, and those its tasks name (`repos.learn`)
+    repos: tuple[str, ...]  # the task repositories this pass reads (`repos.project_repos`)
     budgets: Budgets
     deadline: Deadline
-    claim: Claim = _anyone

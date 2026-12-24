@@ -161,16 +161,15 @@ def _switched(put: dict[str, dict[str, Wanted]], paused: Collection[str]) -> dic
 
 
 async def sync_schedules(
-    session: AsyncSession, temporal: TemporalConnection, project: str | None = None, *, skip: Collection[str] = ()
+    session: AsyncSession, temporal: TemporalConnection, project: str | None = None
 ) -> ScheduleSync | None:
     """
-    Bring each active project's Schedules (or `project`'s alone, never those of `skip`) in step with its scheduled tasks' rows.
+    Bring each active project's Schedules (or `project`'s alone) in step with its scheduled tasks' rows.
 
     None when Temporal could not be reached; a namespace that fails is logged and left. A project paused or resumed
     while Temporal answered is put again, so of two syncs at once the last to write never leaves the older state.
     """
     wanted = await wanted_schedules(session, project)
-    wanted = {name: schedules for name, schedules in wanted.items() if name not in skip}
     await session.commit()  # no transaction stays open while Temporal answers
     done = ScheduleSync()
     while wanted:

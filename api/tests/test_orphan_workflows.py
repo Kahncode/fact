@@ -94,8 +94,8 @@ async def test_an_old_workflow_without_a_run_row_is_terminated_and_fire_schedule
     fire = await env.client.start_workflow(FIRE_SCHEDULE, id="fire-fact-schedule-x", task_queue=QUEUE)
     temporal.started += [kept, orphan, fire]
 
-    young = await terminate_orphans(app.state, datetime.now(UTC))  # each started a moment ago: left
-    old = await terminate_orphans(app.state, datetime.now(UTC) + timedelta(minutes=10))
+    young = await terminate_orphans(app.state, PROJECT, datetime.now(UTC))  # each started a moment ago: left
+    old = await terminate_orphans(app.state, PROJECT, datetime.now(UTC) + timedelta(minutes=10))
 
     assert (young, old) == ([], [orphan.id])
     assert await _status(orphan) == WorkflowExecutionStatus.TERMINATED
@@ -111,4 +111,4 @@ async def test_a_listing_that_fails_terminates_nothing(app: FastAPI, env: Workfl
         await Client.connect(env.client.service_client.config.target_host, namespace="gone")
     )
 
-    assert await terminate_orphans(app.state, datetime.now(UTC) + timedelta(minutes=10)) == []
+    assert await terminate_orphans(app.state, PROJECT, datetime.now(UTC) + timedelta(minutes=10)) == []

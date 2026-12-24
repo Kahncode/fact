@@ -203,6 +203,7 @@ async def resume_project(project: str, request: Request, session: Session, backg
     if row.paused:
         await mark_missed(session, row, utcnow())
         row.paused, row.paused_at = False, None
+        row.sync_due_at = utcnow()  # no pass was due while it was quiet
     await audit.record(session, request, "project.resume", project, project=row)
     await session.commit()
     background.add_task(start_ready, request.app.state, project)

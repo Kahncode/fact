@@ -18,7 +18,6 @@ from fact.api import benchmark_triggers
 from fact.api.mirror import store
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun, BenchmarkState
 from fact.core.enums import RunTrigger
 from fact.core.experiments import dump
@@ -28,6 +27,7 @@ from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from runner_github_env import runner_headers
 from scheduler_env import POOL, FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
@@ -182,14 +182,14 @@ async def test_the_drift_cron_adds_a_point_of_the_current_key(
         await session.commit()
 
     before = current.replace(hour=2, minute=0) + timedelta(days=1)  # the cron has not fired since
-    assert await benchmark_triggers.drift_due(app.state, before) == []
+    assert await benchmark_triggers.drift_due(app.state, PROJECT, before) is False
     after = current.replace(hour=3, minute=5) + timedelta(days=1)
     await _set_paused(app, paused=True)
-    assert await benchmark_triggers.drift_due(app.state, after) == []
+    assert await benchmark_triggers.drift_due(app.state, PROJECT, after) is False
     await _set_paused(app, paused=False)
-    assert await benchmark_triggers.drift_due(app.state, after) == [PROJECT]
+    assert await benchmark_triggers.drift_due(app.state, PROJECT, after) is True
     await _fill_through(client, temporal, "cfg-1")
-    assert await benchmark_triggers.drift_due(app.state, after + timedelta(hours=1)) == []  # once per fire
+    assert await benchmark_triggers.drift_due(app.state, PROJECT, after + timedelta(hours=1)) is False  # once per fire
 
     points = (await client.get(f"{URL}/tasks/{keys[0]}/points")).json()
     assert [(p["config_version"], p["runs"], p["full"]) for p in points] == [("cfg-1", 2, True)] * 2

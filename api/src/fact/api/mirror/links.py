@@ -8,9 +8,8 @@ parent links, and `named_by_tasks` which keys a task still needs. Keys are compa
 from collections.abc import Collection, Iterable, Iterator
 
 from fact.core.task_mirror_models import MirroredTask, TaskLink, TaskLinkType
-from sqlalchemy import exists, func, inspect, select
+from sqlalchemy import Select, exists, func, inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.sql import ColumnElement
 
@@ -88,13 +87,10 @@ def has_link(*link_types: TaskLinkType) -> ColumnElement[bool]:
     return links.correlate(MirroredTask)
 
 
-def named_outside(repos: Collection[str]) -> ColumnElement[bool]:
-    """Whether a full row of no repository of `repos` (lower-cased) names the row, as SQL."""
-    namer = aliased(MirroredTask)
-    repo = func.lower(namer.repo)
+def named_by(project: str) -> Select[tuple[str]]:
+    """Select the lower-cased keys the full rows of `project` name."""
     return (
-        exists()
-        .where(func.lower(TaskLink.named_key) == func.lower(MirroredTask.key), TaskLink.task_id == namer.id)
-        .where(namer.minimal.is_(False), (namer.repo.is_(None)) | repo.not_in(sorted(repos)))
-        .correlate(MirroredTask)
+        select(func.lower(TaskLink.named_key))
+        .join(MirroredTask, MirroredTask.id == TaskLink.task_id)
+        .where(MirroredTask.project == project, MirroredTask.minimal.is_(False))
     )

@@ -1,15 +1,24 @@
-"""Which repositories the mirror syncs: each `github` project's task repository."""
+"""
+Which repositories the mirror syncs: each `github` project's task repository.
 
-from collections.abc import Collection
+`synced_repos` reads every project's config. A sync pass, and a start, are about one project: `project_repos` reads that
+one's alone, and keeps its task repository on its row (`projects.task_repo`), where the others' passes find who syncs a
+repository their tasks name (`learn`).
+"""
+
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from fact.api.project_home import HomeError, project_settings
+from fact.api.quiet import is_quiet
+from fact.core.enums import ProjectStatus
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
+from fact.core.models import Project
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
-from sqlalchemy import select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -21,8 +30,6 @@ class SyncedRepos:
     unreadable: tuple[
         str, ...
     ] = ()  # projects whose config could not be read this time (their repos are the last known)
-    # lower-cased repos only skipped projects read (`fact.api.quiet`): the pass neither reads them nor acts on them
-    asleep: frozenset[str] = frozenset()
 
     def project_of(self, repo: str) -> str | None:
         """Return the project whose task repository `repo` is; None when no project syncs it."""
@@ -39,30 +46,18 @@ async def known_repos(session: AsyncSession, project: str) -> set[str]:
 
 
 async def synced_repos(
-    session: AsyncSession,
-    settings: Settings,
-    refs: list[ProjectRef],
-    app: GitHubApp | None = None,
-    skip: Collection[str] = (),
+    session: AsyncSession, settings: Settings, refs: list[ProjectRef], app: GitHubApp | None = None
 ) -> SyncedRepos:
     """
     Read each registered project's `.fact/project.yaml` (its checkout, else its home on GitHub).
 
     A project whose config cannot be read or is invalid keeps the task repositories it last synced (those of its rows
     in the mirror) and is listed in `unreadable`: a failed read is not a project that stopped syncing, so nothing is
-    demoted or dropped for it, and nothing that waits on its repositories is held for being unsynced.
-
-    The projects of `skip` have their config left unread: they keep their last known repositories too, `asleep` unless
-    another project reads them.
+    demoted or dropped for it.
     """
     github: dict[str, tuple[str, str]] = {}
     unreadable: list[str] = []
-    awake: set[str] = set()
     for ref in refs:
-        if ref.name in skip:
-            for repo in await known_repos(session, ref.name):
-                github.setdefault(repo.lower(), (repo, ref.name))
-            continue
         try:
             source = (await project_settings(settings, ref, app)).task_source
         except HomeError as exc:
@@ -71,9 +66,68 @@ async def synced_repos(
             unreadable.append(ref.name)
             for repo in repos:
                 github.setdefault(repo.lower(), (repo, ref.name))
-                awake.add(repo.lower())
             continue
         if source is not None:
-            awake.add(source.repo.lower())
             github.setdefault(source.repo.lower(), (source.repo, ref.name))
-    return SyncedRepos(github, tuple(unreadable), frozenset(github) - awake)
+    return SyncedRepos(github, tuple(unreadable))
+
+
+async def project_repos(
+    session: AsyncSession, settings: Settings, ref: ProjectRef, app: GitHubApp | None = None
+) -> tuple[SyncedRepos, tuple[str, ...]]:
+    """
+    Read one project's config; return what it syncs, and which of those repositories its own pass reads. Commits.
+
+    A repository several projects use is the first one's by name, as in `synced_repos`, and that one's pass reads it: a
+    quiet one's is not (`fact.api.quiet`), so the next awake one's does.
+    """
+    unreadable: tuple[str, ...] = ()
+    try:
+        source = (await project_settings(settings, ref, app)).task_source
+    except HomeError as exc:
+        repos, unreadable = await known_repos(session, ref.name), (ref.name,)
+        log.warning("task_sync_project_unreadable", project=ref.name, error=str(exc), kept=sorted(repos))
+    else:
+        repos = {source.repo} if source is not None else set()
+        named = source.repo if source is not None else ""
+        await session.execute(
+            update(Project)
+            .where(Project.name == ref.name, Project.task_repo.is_distinct_from(named))
+            .values(task_repo=named)
+            .execution_options(synchronize_session=False)
+        )
+    synced, reads = SyncedRepos(unreadable=unreadable), []
+    for repo in sorted(repos):
+        first, mine = await _sharing(session, repo, ref.name)
+        synced.github[repo.lower()] = (repo, first)
+        if mine:
+            reads.append(repo)
+    await session.commit()
+    return synced, tuple(reads)
+
+
+async def _sharing(session: AsyncSession, repo: str, name: str) -> tuple[str, bool]:
+    """Return the first project syncing `repo`, by name, and whether the pass of `name`, one of them, reads it."""
+    query = select(Project.name, is_quiet()).where(
+        Project.status == ProjectStatus.ACTIVE,
+        or_(func.lower(Project.task_repo) == repo.lower(), Project.name == name),
+    )
+    quiet = {name: False} | {each: bool(asleep) for each, asleep in (await session.execute(query)).all()}
+    return min(quiet), name == min(quiet, key=lambda each: (quiet[each], each))
+
+
+async def learn(session: AsyncSession, synced: SyncedRepos, repos: Iterable[str]) -> None:
+    """Add to `synced` who syncs each of `repos` it does not know, from the projects' rows alone."""
+    if not (unknown := {repo.lower() for repo in repos} - synced.github.keys()):
+        return
+    query = select(Project.name, Project.task_repo).where(
+        Project.status == ProjectStatus.ACTIVE, func.lower(Project.task_repo).in_(sorted(unknown))
+    )
+    for name, repo in sorted((await session.execute(query)).all()):
+        synced.github.setdefault(repo.lower(), (repo, name))
+
+
+async def any_unread(session: AsyncSession) -> bool:
+    """Whether an active project's config was never read, so which repositories nobody syncs is not known."""
+    query = select(Project.id).where(Project.status == ProjectStatus.ACTIVE, Project.task_repo.is_(None))
+    return await session.scalar(query.limit(1)) is not None

@@ -14,20 +14,22 @@ from typing import Any
 import pytest
 from db_conflicts import CONNECTION_FAILURE, DEADLOCK, operational
 from fact.api.mirror.conflicts import ATTEMPTS
-from fact.api.mirror.repos import synced_repos
-from fact.api.projects import registry
+from fact.api.mirror.repos import project_repos
+from fact.api.projects import ref_of
 from fact.api.sync import hydrate, run
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
 from fact.api.sync.hydrate import hydrate_due
-from fact.api.sync.run import SyncReport, sync_pass
+from fact.api.sync.run import SyncReport
+from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.settings_sections import TaskSyncSettings
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
-from issues_env import write_issues_config
+from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
 from mirror_rows import load
-from sqlalchemy import event, func, text, update
+from pass_env import sync_pass
+from sqlalchemy import event, func, select, text, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -90,8 +92,11 @@ async def test_the_hydrate_phase_reads_github_before_it_writes(app: FastAPI, git
         event.listen(watch, "after_flush", lambda *_: dirty.__setitem__(0, True))  # noqa: FBT003
         for done in ("after_commit", "after_rollback"):
             event.listen(watch, done, lambda *_: dirty.__setitem__(0, False))  # noqa: FBT003
-        synced = await synced_repos(session, settings, await registry(app.state.sessions), fake)  # type: ignore[arg-type]
-        ctx = SyncContext(session, fake, synced, Budgets(settings.task_sync.rate_floor), Deadline(60))  # type: ignore[arg-type]
+        project = (await session.scalars(select(Project).where(Project.name == PROJECT))).one()
+        synced, repos = await project_repos(session, settings, ref_of(project), fake)  # type: ignore[arg-type]
+        ctx = SyncContext(
+            session, fake, PROJECT, project.id, synced, repos, Budgets(settings.task_sync.rate_floor), Deadline(60)
+        )  # type: ignore[arg-type]
         found = await hydrate_due(ctx, timedelta(0), timedelta(0))
 
     assert found.read == READ_ALONE  # the three rows, #3 by its single read

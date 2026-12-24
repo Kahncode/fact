@@ -1,0 +1,38 @@
+"""
+project passes: when each project's next sync pass is due, who holds the one going, and its task repository.
+
+`docs/spec/task-mirror.md`, The sync job. Additive: nullable columns and an index. `sync_leases` keeps one row, the daily
+work's; its passes' columns and `projects.first_sync_retry_at` are left in place, unused.
+
+Revision ID: 8e2f6a4c1d70
+Revises: 5a1c8e3b7d94
+Create Date: 2026-12-24 22:00:00.000000
+"""
+
+from collections.abc import Sequence
+
+import sqlalchemy as sa
+from alembic import op
+
+revision: str = "8e2f6a4c1d70"
+down_revision: str | None = "5a1c8e3b7d94"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+
+def upgrade() -> None:
+    op.add_column("projects", sa.Column("sync_due_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column("projects", sa.Column("sync_started_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column("projects", sa.Column("sync_holder", sa.String(length=100), nullable=True))
+    op.add_column("projects", sa.Column("sync_expires_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column("projects", sa.Column("task_repo", sa.String(length=300), nullable=True))
+    op.create_index("ix_projects_sync_due_at", "projects", ["sync_due_at"], unique=False)
+
+
+def downgrade() -> None:
+    op.drop_index("ix_projects_sync_due_at", table_name="projects")
+    op.drop_column("projects", "task_repo")
+    op.drop_column("projects", "sync_expires_at")
+    op.drop_column("projects", "sync_holder")
+    op.drop_column("projects", "sync_started_at")
+    op.drop_column("projects", "sync_due_at")

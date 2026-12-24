@@ -148,32 +148,31 @@ def _utc(when: datetime) -> datetime:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-async def start_due_analyses(state: State, now: datetime | None = None) -> list[str]:
+async def start_due_analyses(state: State, project: str, now: datetime | None = None) -> list[str]:
     """
-    Start the analyses whose `analyze` cron fired since their anchor (`_anchor`); return the run ids started.
+    Start the project's analyses whose `analyze` cron fired since their anchor (`_anchor`); return the run ids started.
 
-    None for a paused project.
+    None while it is paused.
     """
     now = now or datetime.now(UTC)
     started: list[str] = []
     async with state.sessions() as session:
-        projects = list(await session.scalars(select(Project).where(Project.paused.is_(False))))
-    for project in projects:
-        experiments = await declared(state.settings, ref_of(project)) or {}
-        for name, config in experiments.items():
-            if config.analyze is None:
+        row = await session.scalar(select(Project).where(Project.name == project, Project.paused.is_(False)))
+    if row is None:
+        return started
+    experiments = await declared(state.settings, ref_of(row)) or {}
+    for name, config in experiments.items():
+        if config.analyze is None:
+            continue
+        async with state.sessions() as session:
+            anchor = await _anchor(session, row, name)
+            fired = croniter(config.analyze, now).get_prev(datetime)
+            if anchor is None or _utc(fired) <= _utc(anchor):
                 continue
-            async with state.sessions() as session:
-                anchor = await _anchor(session, project, name)
-                fired = croniter(config.analyze, now).get_prev(datetime)
-                if anchor is None or _utc(fired) <= _utc(anchor):
-                    continue
-                try:
-                    run = await start_analysis(state, session, project.name, name, by_cron=True)
-                except (
-                    HTTPException
-                ) as exc:  # one going, its project refused or its pool full: the next pass tries again
-                    log.info("experiment_analysis_skipped", project=project.name, experiment=name, detail=exc.detail)
-                    continue
-                started.append(run.run_id)
+            try:
+                run = await start_analysis(state, session, project, name, by_cron=True)
+            except HTTPException as exc:  # one going, its project refused or its pool full: the next pass tries again
+                log.info("experiment_analysis_skipped", project=project, experiment=name, detail=exc.detail)
+                continue
+            started.append(run.run_id)
     return started

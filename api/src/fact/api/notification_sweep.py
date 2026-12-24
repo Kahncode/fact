@@ -1,5 +1,5 @@
 """
-The task sync's notification sweep, once per pass: what an event missed, read from state alone.
+The task sync's notification sweep, once per pass, over its project: what an event missed, read from state alone.
 
 `resolve_stale` resolves (`fact.api.notification_resolve`):
 
@@ -19,14 +19,12 @@ the `task_held` of every held task without one, with `notify_open_chats` (`fact.
 `chat_open` of each forgotten chat.
 """
 
-from collections.abc import Collection
 from datetime import datetime
 
 from fact.api.chat_open_notifications import resolve_settled
 from fact.api.filed_notifications import resolve_triaged
 from fact.api.held_notifications import is_held
 from fact.api.notification_resolve import ENDED_CHANGE_SET, answers_review, resolve
-from fact.api.quiet import not_about
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import NotificationType, OutputType, RunStatus, StepExecutor, StepStatus
 from fact.core.models import Notification, Run, RunOutputRow, Step
@@ -35,28 +33,36 @@ from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-async def resolve_stale(session: AsyncSession, skip: Collection[str] = ()) -> int:
-    """Resolve the notifications whose ask no longer applies, but those of the projects `skip`; return how many."""
-    about = not_about(skip)
+async def resolve_stale(session: AsyncSession, project_id: int) -> int:
+    """Resolve the project's notifications whose ask no longer applies; return how many."""
+    about = Notification.project_id == project_id
     count = await _released_holds(session, about)
-    finished = select(Run.id).where(Run.status == RunStatus.FINISHED)
-    closed = select(func.lower(MirroredTask.key)).where(MirroredTask.state == "closed")
-    of_closed = finished.where(func.lower(Run.task_key).in_(closed))
+    of_closed = (
+        select(Run.id)
+        .join(MirroredTask, func.lower(MirroredTask.key) == func.lower(Run.task_key))
+        .where(Run.project_id == project_id, Run.status == RunStatus.FINISHED, MirroredTask.state == "closed")
+    )
     count += await resolve(
         session,
         Notification.notification_type == NotificationType.RUN_FAILED,
         Notification.run_id.in_(of_closed),
         about,
     )
-    ended = select(RunOutputRow.run_id).where(
-        RunOutputRow.output_type == OutputType.CHANGE_SET, RunOutputRow.state.in_([str(s) for s in ENDED_CHANGE_SET])
+    ended = (
+        select(RunOutputRow.run_id)
+        .join(Run, Run.id == RunOutputRow.run_id)
+        .where(
+            Run.project_id == project_id,
+            RunOutputRow.output_type == OutputType.CHANGE_SET,
+            RunOutputRow.state.in_([str(s) for s in ENDED_CHANGE_SET]),
+        )
     )
     count += await resolve(
         session, Notification.notification_type == NotificationType.PRS_READY, Notification.run_id.in_(ended), about
     )
     count += await _answered_reviews(session, about)
     count += await resolve_triaged(session, about)
-    count += await resolve_settled(session, skip)
+    count += await resolve_settled(session, project_id)
     return count
 
 

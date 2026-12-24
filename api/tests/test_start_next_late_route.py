@@ -7,7 +7,6 @@ import pytest
 from fact.api.app import create_app
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
 from fact.core.hooks import HookOutput
 from fact.core.pools import DEFAULT_POOL
@@ -16,6 +15,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import sync_pass
 from routing_env import BUILD_ID, route_raises
 from scheduler_env import Closed, FakeTemporal, connect_runner
 from temporalio.client import WorkflowExecutionStatus
