@@ -116,7 +116,7 @@ Never start, stop or re-pin the running factory while developing, unless the per
 | Remove what drained versions and ended runs left | `uv run fact cleanup` (`--dry-run`, `--older-than 30d`) |
 | Wipe the factory's data and sandboxes | `uv run fact reset` (`--dry-run`, `--yes`) |
 | Switch the scheduler, or see what it would start | `uv run fact scheduler on\|off\|status` |
-| Start the next ready task of each pool, even while it is off | `uv run fact scheduler run-next` |
+| Start the next ready task of each project, even while it is off | `uv run fact scheduler run-next` |
 
 `fact dev` prints the UI's URL (`http://localhost:5173`). A second `fact dev` on the same data folder is refused.
 

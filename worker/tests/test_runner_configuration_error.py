@@ -12,6 +12,7 @@ from fact.core.conversation import AuthorType
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import SLOT_GRANTED, SessionActionType
 from fact.core.harness_protocol import MISSING_SECRETS_OUTPUT, SESSION_END_OUTPUT
+from fact.core.slot_grants import GrantedPool
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
 from gate_harness import until_status
@@ -56,7 +57,9 @@ async def test_a_session_the_machine_cannot_sign_in_pauses_the_pool_and_goes_on_
                 lambda s, n=sessions: (s.waiting or "").startswith("held: ") and len(fakes.of(AGENT_STEP)) == n,
                 idle=True,
             )
-            await handle.signal(SLOT_GRANTED)  # a person fixed the machine and resumed the pool
+            await handle.signal(
+                SLOT_GRANTED, GrantedPool(pool="local")
+            )  # a person fixed the machine and resumed the pool
         result = await handle.result()
 
     assert (
@@ -76,7 +79,7 @@ async def test_a_workflows_own_subclass_pauses_the_pool_and_steps_runs_again() -
     fakes = FakeActivities(slot_free=False)
     async with started_standard(fakes, "run-own-error", workflow_cls=NeedsADeployKey) as (_, handle):
         await until_status(handle, lambda s: s.waiting == "held: no deploy key: copy it to ~/.ssh/deploy", idle=True)
-        await handle.signal(SLOT_GRANTED)
+        await handle.signal(SLOT_GRANTED, GrantedPool(pool="local"))
         result = await handle.result()
 
     assert (

@@ -25,6 +25,7 @@ from mirror_github import FakeApp
 from runner_github_env import runner_headers
 from scheduler_env import POOL, connect_runner, write_config
 from sqlalchemy import select, update
+from task_repo import PROJECT
 from temporalio.service import RPCError, RPCStatusCode
 from upgrade_env import NEW, OLD, Temporal, run_of, served
 
@@ -60,7 +61,7 @@ async def _set(app: FastAPI, *statements: object) -> None:
 
 async def _running(app: FastAPI, sha: str) -> Run:
     """Start acme's next task on `sha`'s version."""
-    run_id = (await start_next(app.state, POOL)).started[0].run_id
+    run_id = (await start_next(app.state, PROJECT)).started[0].run_id
     values = {"status": "running", "worker_version": f"{sha[:12]}+{CONFIG}"}
     await _set(app, update(Run).where(Run.id == run_id).values(**values))
     return await run_of(app, run_id)

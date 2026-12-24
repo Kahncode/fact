@@ -1,5 +1,5 @@
 """
-A planning session on a task a run worked on (`docs/spec/planning-sessions.md`): its work branch is its own.
+A planning session on a task a run worked on, and a gate's chat that plans: the work branch is the session's own.
 
 On `LocalRunner` against a local bare remote whose task branch holds the run's code: the session starts from the
 default branch with the task's branch fetched to read, and its commit lands the spec alone, leaving the task's branch.
@@ -20,7 +20,7 @@ from temporalio.testing import ActivityEnvironment
 
 TASK = "gh:acme/one#12"
 TASK_BRANCH = branch_name(TASK)
-WORK_BRANCH = planning_branch(TASK)
+GATE_CHAT = "fact:acme/gate-r1.needs_human-1"  # the chat of the gate the task's run waits at
 __all__ = ["handle", "remote", "reporter", "runner"]  # fixtures
 
 
@@ -37,15 +37,15 @@ def other(tmp_path: Path, remote: Path) -> Path:
     return seed
 
 
-@pytest.fixture
-def repos() -> list[RepoCheckout]:
-    return [RepoCheckout(full_name=REPO, default_branch="main", branch=WORK_BRANCH)]
+@pytest.fixture(params=[TASK, GATE_CHAT])
+def repos(request: pytest.FixtureRequest) -> list[RepoCheckout]:
+    return [RepoCheckout(full_name=REPO, default_branch="main", branch=planning_branch(request.param))]
 
 
 async def test_a_plan_on_a_worked_task_lands_its_spec_alone_and_leaves_the_task_branch(
     runner: LocalRunner, reporter: StepReporter, handle: WorkspaceHandle, repos: list[RepoCheckout], remote: Path
 ) -> None:
-    clone = Path(handle.repos[REPO])
+    clone, work_branch = Path(handle.repos[REPO]), repos[0].branch
     task_head = head_of(remote, TASK_BRANCH)
     assert git("show", f"origin/{TASK_BRANCH}:core/app.py", cwd=clone) == "the run's code"  # fetched, to read
     assert not (clone / "core" / "app.py").exists()  # the session starts from the default branch
@@ -58,6 +58,6 @@ async def test_a_plan_on_a_worked_task_lands_its_spec_alone_and_leaves_the_task_
         push.land_plan, LandPlanInput(run_id=handle.run_id, handle=handle, repos=repos)
     )
 
-    assert landed.branches == {REPO: WORK_BRANCH}
-    assert git("diff", "--name-only", f"main...{WORK_BRANCH}", cwd=remote) == "docs/spec/plan.md"  # the PR's files
+    assert landed.branches == {REPO: work_branch}
+    assert git("diff", "--name-only", f"main...{work_branch}", cwd=remote) == "docs/spec/plan.md"  # the PR's files
     assert head_of(remote, TASK_BRANCH) == task_head

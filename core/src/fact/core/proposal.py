@@ -21,12 +21,17 @@ internal task (a session task) needs none.
 Reschedule with instructions for its next run, Done or Drop. Alone, with nothing to commit, the person sends it through
 the routes the task's card uses; with a plan, it goes with `goes_on` (or carries the instructions of a task that
 `waits`), and the commit gives it.
+
+`gate_answer` (`ProposedAnswer`) is a gate's chat's instead: the answer to the gate its task's run waits at
+(`docs/spec/asking-a-person.md`, Talking it through). Alone, the person sends it to the gate; with a plan, it goes with
+`goes_on`, and the commit gives it.
 """
 
 import graphlib
 from datetime import datetime
 from typing import Annotated
 
+from fact.core.gates import ProposedAnswer
 from fact.core.plan_subjects import SubjectFate, TaskAnswer
 from fact.core.tasks.base import parse_key
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, HUMAN_TYPE, WORK_TYPES, Priority
@@ -143,6 +148,13 @@ class Proposal(BaseModel):
             "of its PR: `A daily budget is per project, not per pool`."
         ),
     )
+    gate_answer: ProposedAnswer | None = Field(
+        default=None,
+        description=(
+            "A gate's chat only: the gate's answer agreed in the conversation: alone, the person sends it; with a "
+            "plan, it goes with subject goes_on."
+        ),
+    )
 
     @field_validator("decisions", mode="before")
     @classmethod
@@ -204,7 +216,8 @@ class ApplyProposalInput(BaseModel):
     `notify` sends a `task_filed` notification per task created, for a run nobody watches (`report`); a person's Apply
     (a planning Commit plan, an interactive Apply) sends none. The `follow_ups` step always sends them, on its own.
     `task_key` is the planning session's own task, which the proposal's `subject` says what becomes of (`idea`: it is
-    one, and must not stay one; `human`: it is a person's, which no run follows): replaced, it closes as not planned with a comment linking the tasks created; waits, it
+    one, and must not stay one; `human`: it is a person's, which no run follows; `gate`: the session is a gate's
+    chat, and the task its gated run's): replaced, it closes as not planned with a comment linking the tasks created; waits, it
     is blocked by them; replaced, waits and goes_on then end it through the API (`fact.api.routers.plan_endings`).
     """
 
@@ -217,6 +230,7 @@ class ApplyProposalInput(BaseModel):
     task_key: str | None = None
     idea: bool = False  # `task_key` is an idea (`fact:idea`)
     human: bool = False  # `task_key` is a human task (`type:human`)
+    gate: bool = False  # the session is a gate's chat, `task_key` the task whose run waits at the gate
     # when the commit began writing tasks: a run created since is one its own writes may have started, never counted
     # by the started-task check (`fact.core.started_tasks`)
     writing_since: datetime | None = None

@@ -5,7 +5,9 @@
 import json
 from http import HTTPStatus
 
+import pytest
 import temporal_server
+from fact.api import run_start_rows
 from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, workflow_id
 from fact.api.task_ref import TaskCheck
 from fact.core.access_models import User
@@ -15,6 +17,7 @@ from fact.core.enums import StartedBy
 from fact.core.experiments import dump
 from fact.core.hooks import HOOK_WORKFLOW, HookInput, HookOutput
 from fact.core.models import Run
+from fact.core.pools import RunnerPoolSettings, keyed
 from fact.core.project_config import ProjectConfig
 from fact.core.settings_sections import ProjectRef
 from fact.core.types import RunInput, Task
@@ -24,12 +27,15 @@ from mirror_github import MirrorGitHub
 from routing_env import BUILD_ID
 from run_start_env import Connection, FailingClient, app, settings, start, with_role  # noqa: F401 - fixtures
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from task_repo import PROJECT
 from temporalio import workflow
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import Worker
+
+POOL = keyed(PROJECT, RunnerPoolSettings(name="local"))
 
 
 @workflow.defn(name="standard", sandboxed=False)
@@ -53,14 +59,14 @@ def test_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.29",
+            "fact": "~0.30",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "step_defaults": {"agent": {"max_turns": 7}},
         }
     )
     task = TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
     found = FoundTask(ProjectRef(name=PROJECT, home="acme/home"), config, task, workflow="standard")
-    run = run_input(found, "run-1")
+    run = run_input(found, "run-1", POOL)
     assert run.step_defaults == config.step_defaults
 
 
@@ -137,6 +143,28 @@ async def test_id_taken_in_temporal_moves_to_the_next(app: FastAPI, client: Asyn
     assert response.json()["workflow_id"] == "run-gh-acme-app-6-2"
 
 
+async def test_a_number_another_start_takes_first_moves_to_the_next(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    taken: list[int] = []
+
+    async def next_then_taken(session: AsyncSession, task_key: str) -> int:
+        number = await next_run_number(session, task_key)
+        if not taken:  # another start inserts its run between this one's read and its insert
+            taken.append(number)
+            other = {"workflow_id": workflow_id(task_key, number), "project": PROJECT, "task_key": task_key}
+            created = await client.post("/api/v1/run-records", json={**other, "workflow_type": "standard"})
+            assert created.status_code == HTTPStatus.CREATED, created.text
+        return number
+
+    monkeypatch.setattr(run_start_rows, "next_run_number", next_then_taken)
+    response = await start(client, task_key="gh:acme/app#6")
+
+    assert response.status_code == HTTPStatus.CREATED, response.text
+    assert (taken, response.json()["workflow_id"]) == ([1], "run-gh-acme-app-6-2")
+
+
 async def test_temporal_down_is_503(client: AsyncClient) -> None:
     response = await start(client, task_key="gh:acme/app#6")
     assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE, response.text
@@ -188,14 +216,14 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.29",
+            "fact": "~0.30",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "experiments": {"rare": rare},
         }
     )
     task = TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
     found = FoundTask(ProjectRef(name=PROJECT, home="acme/home"), config, task, workflow="standard")
-    assert run_input(found, "r1").experiments == {}
+    assert run_input(found, "r1", POOL).experiments == {}
 
 
 async def test_refuses_a_human_task_even_marked_ready(client: AsyncClient, acme_github: MirrorGitHub) -> None:

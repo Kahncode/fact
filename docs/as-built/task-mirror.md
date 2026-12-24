@@ -42,7 +42,7 @@ A task's effective priority is the highest of its own and that of every ready ta
 
 `POST /tasks/{key}/hydrate` re-reads one issue with its parent, sub-issues and blocked-by links in one GraphQL query and upserts it. An issue GitHub no longer has leaves the mirror.
 
-Hydrating is also what the [webhook](#github-webhooks), the scheduler's re-read of a candidate and a person's actions on a task do. When it changes what the scheduler reads (project, state, labels, `waiting_on`, effective priority, trust), it fills the project's pool: a merged run frees its dependents at once.
+Hydrating is also what the [webhook](#github-webhooks), the scheduler's re-read of a candidate and a person's actions on a task do. When it changes what the scheduler reads (project, state, labels, `waiting_on`, effective priority, trust), it fills the project's pools: a merged run frees its dependents at once.
 
 A hydrate that meets another writer of the same rows reads the issue again and writes it over theirs, at most 3 times in all, then fails. That writer is the sync inserting the same new row (an `IntegrityError`) or, on Postgres, writing the same rows in another order (a deadlock, SQLSTATE `40P01`, which Postgres ends one of the two transactions on). Both are *write conflicts* (`fact.api.mirror.conflicts`); any other database error, a lost connection included, is raised at once.
 
@@ -74,7 +74,7 @@ Going live records `first_sync_requested_at` on a project whose tasks are GitHub
 
 Every 5 seconds (`task_sync.first_sync_poll_seconds`) the service takes the `first_sync` lease, so one first sync runs at a time, and picks the project asked first whose retry time came (`fact.api.sync.first_sync_run`). It names the project's task repository on the lease, and the full pass names the one it reads on its own. Before each repository, and each hydrate round, the full pass skips the one a first sync reads; a first sync whose repository the full pass reads now waits for the next poll. Each writes its own lease before reading the other's, so the two never both go ahead.
 
-A first sync runs the changes, crawl and hydrate phases limited to that repository, box after box, until it was read whole: its changes to the end, its crawl lap done and every row of it hydrated. It then clears the request and fills the project's pool (`start_project_pool`). A full pass that read a requested project whole clears its request too.
+A first sync runs the changes, crawl and hydrate phases limited to that repository, box after box, until it was read whole: its changes to the end, its crawl lap done and every row of it hydrated. It then clears the request and fills the project's pools (`start_ready`). A full pass that read a requested project whole clears its request too.
 
 A GitHub failure, an error or the rate floor leaves the request and sets when it is tried again: 30 seconds, doubled at each failure, at most 30 minutes (`first_sync_failures`, `first_sync_retry_at`, on the project). The phases keep their place (the cursor, the crawl's page, each row's last read), so the next attempt, after a restart too, goes on from there.
 
@@ -91,7 +91,7 @@ A GitHub failure, an error or the rate floor leaves the request and sets when it
 7. **Access**: people's roles older than their limit ([auth](auth.md)).
 8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold, old webhook deliveries.
 9. **Runs**: the database and Temporal brought in step, both ways.
-10. **Starts**: due benchmark fills and experiment analyses, then `start_next` for every pool.
+10. **Starts**: due benchmark fills and experiment analyses, then `start_next` for every project.
 
 ### Changes
 
@@ -113,7 +113,9 @@ A lap after the first that had to add a row logs `task_sync_crawl_drift` at erro
 
 ### Hydrate
 
-Rows not read within 10 minutes (`task_sync.hydrate_max_age_seconds`) are read again, the oldest first, in GraphQL batches of 100. This phase exists because GitHub does not change an issue's `updated_at` when a sub-issue or a blocked-by link is added.
+Rows not read within 10 minutes (`task_sync.hydrate_max_age_seconds`) are read again, the oldest first, in GraphQL batches of 100. A closed row is read again only after a day (`task_sync.hydrate_closed_max_age_seconds`). This phase exists because GitHub does not change an issue's `updated_at` when a sub-issue or a blocked-by link is added.
+
+The mirror keeps every closed task, so with one age for all, each hourly pass re-read and rewrote the whole history. A closed issue that changed has its relations marked unread, so it is still read at the next pass. A first sync keeps the 10 minutes for closed rows too, so it reads its whole repository before it completes.
 
 A row a batch did not return is read again alone, and leaves the mirror only when GitHub confirms it is gone or moved to another key. Every ready issue whose trust is undecided is read each pass, whatever its age.
 

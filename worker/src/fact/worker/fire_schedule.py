@@ -5,7 +5,7 @@ It is served with fact's other built-in workflows (`builtin_versions.py`), on `b
 project the task is of, by the project's own runner: a project with no runner connected fires once one connects. Its one
 control activity, `fire_scheduled_task`, tells the API the task is due (`POST /tasks/{key}/fire`) with the runner's pool
 tokens, which the API accepts for a task of their projects alone; the API then fills the project's pool through
-`start_project_pool`, so the project workflow starts the way every task starts (`start_next`) and never from here. It
+`start_ready`, so the project workflow starts the way every task starts (`start_next`) and never from here. It
 has no run and holds no state. A fire while the task is due changes nothing. A key the API does not know (its file
 deleted since) fails at once: the next task sync deletes its Schedule.
 """

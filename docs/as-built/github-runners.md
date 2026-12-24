@@ -6,9 +6,11 @@ A `github` pool has no long-lived runner of its own. Each run gets one job, on a
 
 The project's workflows and control activities still run on a long-lived runner of one of the project's pools, so a `github` pool takes no run while none is connected ([workers](workers.md)).
 
+A `github` pool may stand beside other pools, such as a lower priority one that takes work while a person's machine is off. fact's built-in workflows never run on it.
+
 ## Dispatch
 
-`POST /runs` puts the pool's runner workflow name in the run's input (`fact-runner.yaml` unless the pool names another). Before the run's first workspace, the run's workflow calls `dispatch_github_runner`.
+The start, or a later slot grant, tells the run its pool and that pool's runner workflow name (`fact-runner.yaml` unless the pool names another). Before the run's first workspace on it, the run's workflow calls `dispatch_github_runner`.
 
 The activity dispatches that workflow on the home's default branch, with three inputs: the run id, the factory SHA and the home SHA. An input is never a secret.
 
@@ -28,7 +30,7 @@ A retry without that mark first looks for an Actions run an earlier attempt may 
 
 ### The run's queue
 
-Every workspace activity of the run goes to `runner-github-<run id>`, which only its job polls. After a long wait tore the workspace down, the next one is prepared on the same queue.
+Every workspace activity of the run goes to `runner-github-<run id>`, which only its job polls. After a long wait tore the workspace down, the next one is prepared on the same queue when the run is granted the same pool. Granted another, the run first ends its job (`GitHubRunner.leave`); granted a `github` pool again later, it dispatches a new one.
 
 ### The end
 
@@ -56,7 +58,7 @@ It exits 1 when it cannot serve the run, such as without Docker or without a con
 
 None of fact's own credentials is an Actions secret. The job asks GitHub for an OIDC token and exchanges it with the API for the run's Temporal JWT, its run token and its project ([runner credentials](runner-access.md)).
 
-It refuses to go on with credentials of another run, on a fact that is not the run's factory SHA, or for a project whose `runner_pool` is not a `github` pool.
+It refuses to go on with credentials of another run, on a fact that is not the run's factory SHA, or for a project that declares no `github` pool.
 
 Every API call carries the run token: step records, artifact URLs, GitHub tokens, the run's status. The Temporal JWT is renewed by exchanging a fresh OIDC token.
 

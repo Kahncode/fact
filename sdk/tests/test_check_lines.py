@@ -34,7 +34,7 @@ def test_an_import_error_in_a_helper_names_the_helpers_line(tmp_path: Path) -> N
 def test_a_syntax_error_and_an_invalid_project_yaml_carry_their_line(tmp_path: Path) -> None:
     fact_dir = write_project(tmp_path, "x = (\n")
     project = fact_dir / "project.yaml"
-    project.write_text(project.read_text(encoding="utf-8") + "runner_pool: [\n", encoding="utf-8")
+    project.write_text(project.read_text(encoding="utf-8") + "pools: [\n", encoding="utf-8")
     lines = len(project.read_text(encoding="utf-8").splitlines())
 
     found = {p.where: p.line for p in check.check(fact_dir)}
@@ -42,18 +42,20 @@ def test_a_syntax_error_and_an_invalid_project_yaml_carry_their_line(tmp_path: P
     assert found[".fact/project.yaml"] == lines + 1  # YAML marks the end of the file
 
 
-def test_a_project_declares_pools_of_its_own_and_the_check_refuses_a_pool_it_does_not_declare(tmp_path: Path) -> None:
-    """Several pools pass, a `github` one among them; a `runner_pool` off them or an unknown pool field is refused."""
+def test_a_project_declares_pools_of_its_own_with_a_priority_and_the_check_refuses_an_unknown_field(
+    tmp_path: Path,
+) -> None:
+    """Several pools pass, a `github` one among them; an unknown pool field, or `runner_pool`, is refused."""
     fact_dir = write_project(tmp_path)
     project = fact_dir / "project.yaml"
     base = project.read_text(encoding="utf-8")
-    pools = "pools:\n  - {name: home}\n  - {name: office}\n  - {name: actions, type: github}\n"
+    pools = "pools:\n  - {name: home}\n  - {name: office, priority: 1}\n  - {name: actions, type: github}\n"
 
     def problems(extra: str) -> list[str]:
         project.write_text(base + extra, encoding="utf-8")
         return [p.message for p in check.check(fact_dir) if p.where == ".fact/project.yaml"]
 
-    assert problems(pools + "runner_pool: office\n") == []
-    assert "runner_pool 'gpu' names none of the project's pools" in " ".join(problems(pools + "runner_pool: gpu\n"))
+    assert problems(pools) == []
+    assert "runner_pool" in " ".join(problems(pools + "runner_pool: office\n"))
     blocking = pools.replace("{name: home}", "{name: home, blocks: [office]}")
-    assert "blocks" in " ".join(problems(blocking + "runner_pool: home\n"))
+    assert "blocks" in " ".join(problems(blocking))

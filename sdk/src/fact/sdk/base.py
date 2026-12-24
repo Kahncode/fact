@@ -37,6 +37,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.harness_spec import Harness
     from fact.core.proposal import ApplyResult, Proposal
+    from fact.core.slot_grants import GrantedPool
     from fact.core.types import PRRef, RunInput, RunResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
     from fact.sdk.library_stages import ASKING_STAGES, PLANNING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
@@ -226,9 +227,9 @@ class FactWorkflow:
         self.fact_run.human.steer(text)
 
     @workflow.signal(name=SLOT_GRANTED)
-    def slot_granted(self) -> None:
-        """`start_next` gave the run, asking for a slot, one of its pool's (`fact.sdk.slots`)."""
-        self.fact_run.slots.granted()
+    def slot_granted(self, pool: GrantedPool) -> None:
+        """`start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`)."""
+        self.fact_run.slots.granted(pool)
 
     @workflow.signal(name=GITHUB_EVENT)
     def github_event(self, event: GitHubEvent) -> None:

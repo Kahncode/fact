@@ -5,7 +5,7 @@ The service calls `run_next` every `task_sync.first_sync_poll_seconds`. It takes
 sync at a time, across instances), picks the project asked first whose retry time came, and names its task repository
 on the lease, so the full pass skips it; a full pass reading that very repository now makes it wait for the next poll.
 It reads the repository with the full pass's own phases limited to it (changes, crawl, hydrate), box after box of
-`box` seconds, until it was read whole, then clears the request and fills the project's pool (`start_project_pool`).
+`box` seconds, until it was read whole, then clears the request and fills the project's pool (`start_ready`).
 
 Each phase saves its place (the cursor, the crawl's page, each row's last read), so a restart, a GitHub failure or the
 rate floor in the middle leaves the request and the next attempt goes on from there. A failure or the rate floor counts
@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 from fact.api.mirror.repos import SyncedRepos, synced_repos
 from fact.api.projects import ref_of
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fact.api.sync import first_sync
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
 from fact.api.sync.changes import read_changes
@@ -60,7 +60,7 @@ async def _read(ctx: SyncContext, attempt: Attempt, settings: Settings) -> bool:
         changes = await read_changes(ctx, repo, project)
         crawled = await crawl_repo(ctx, repo, project, interval, task_sync.crawl_pages_per_pass)
         await refresh_mirror(session)
-        hydrated = await hydrate_due(ctx, max_age, {repo})
+        hydrated = await hydrate_due(ctx, max_age, max_age, {repo})  # closed rows too: it reads the repository whole
         await refresh_mirror(session)
         cursor = await session.get(TaskCursor, repo)
         crawl_on = task_sync.crawl_pages_per_pass > 0
@@ -128,7 +128,7 @@ async def _run(  # noqa: PLR0913, PLR0917
     if not whole:  # the service stops: the next one goes on from the cursor
         return None
     await first_sync.done(session, [attempt.project])
-    await start_project_pool(state, attempt.project)
+    await start_ready(state, attempt.project)
     return attempt.project
 
 

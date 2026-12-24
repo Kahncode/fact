@@ -1,5 +1,5 @@
 """
-The pools a registered project declares, as the scheduler reads them: a home config kept briefly, the last pool kept.
+The pools a registered project declares, as the scheduler reads them: a home config kept briefly, the last pools kept.
 
 Every pool is keyed by its owner: `remote/local`, never a bare `local` another project's runs share.
 """
@@ -44,43 +44,43 @@ async def test_a_home_config_is_read_once_per_ttl(
     now = [100.0]
     monkeypatch.setattr(pools.time, "monotonic", lambda: now[0])
     for _ in range(3):
-        assert (await read_member(settings, REMOTE)).pool == "remote/local"
+        assert [p.name for p in (await read_member(settings, REMOTE)).pools] == ["remote/local"]
     assert home.reads == 1
     now[0] += pools.HOME_TTL
     await read_member(settings, REMOTE)
     assert home.reads == 1 + 1  # read again once the TTL is over
 
 
-async def test_an_unreadable_project_keeps_its_last_pool_and_its_tasks_are_held(
+async def test_an_unreadable_project_keeps_its_last_pools_and_its_tasks_are_held(
     settings: Settings, home: _Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     now = [100.0]
     monkeypatch.setattr(pools.time, "monotonic", lambda: now[0])
-    pools_yaml = "pools: [{name: local}, {name: docker}]\nrunner_pool: docker\n"
-    home.config = parse_project_config(PROJECT_YAML.replace("runner_pool: local\n", pools_yaml), "project.yaml")
-    assert (await read_member(settings, REMOTE)).pool == "remote/docker"
+    pools_yaml = "pools: [{name: local}, {name: docker, priority: 1}]\n"
+    home.config = parse_project_config(PROJECT_YAML.replace("pools: [{name: local}]\n", pools_yaml), "project.yaml")
+    declared = ["remote/docker", "remote/local"]  # the highest priority first
+    assert [p.name for p in (await read_member(settings, REMOTE)).pools] == declared
     now[0] += pools.HOME_TTL  # the cached read expired
     home.error = HomeError("GitHub is down")
     got = await read_member(settings, REMOTE)
-    assert (got.pool, got.incompatible) == ("remote/docker", "cannot read its settings: GitHub is down")
-    assert [p.name for p in got.pools] == ["remote/local", "remote/docker"]  # the pools it last declared
+    assert got.incompatible == "cannot read its settings: GitHub is down"
+    assert [p.name for p in got.pools] == declared  # the pools it last declared
 
 
 async def test_a_project_never_read_is_on_no_pool(settings: Settings, home: _Home) -> None:
     home.error = HomeError("GitHub is down")
     got = await read_member(settings, REMOTE)
-    assert (got.pool, got.pools) == ("", ())
+    assert got.pools == ()
     assert got.incompatible
 
 
-def test_the_catalog_holds_each_projects_pools_and_a_pool_counts_its_owner_alone() -> None:
+def test_the_catalog_holds_each_projects_own_pools() -> None:
     docker = parse_project_config(
-        PROJECT_YAML.replace("runner_pool: local\n", "pools: [{name: docker}]\nrunner_pool: docker\n"),
+        PROJECT_YAML.replace("name: local", "name: docker"),
         "project.yaml",
     )
-    a = pools.Member("a", "a/docker", pools=tuple(project_pools("a", docker)))
-    b = pools.Member("b", "b/docker", pools=tuple(project_pools("b", docker)))
-    found = [a, b, pools.Member("c", pools.UNKNOWN, "unread")]
+    a = pools.Member("a", pools=tuple(project_pools("a", docker)))
+    b = pools.Member("b", pools=tuple(project_pools("b", docker)))
+    found = [a, b, pools.Member("c", "unread")]
 
     assert [p.name for p in pools.catalog(found)] == ["a/docker", "b/docker"]
-    assert [m.project for m in pools.counted(found, "a/docker")] == ["a"]  # one owner each, the same pool name

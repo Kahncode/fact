@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 
 from fact.core.conversation_models import TaskMessage
-from fact.core.models import RunOutputRow
+from fact.core.models import RunOutputRow, Step
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import MirrorGitHub
@@ -21,9 +21,9 @@ def hold(github: MirrorGitHub) -> None:
     github.issues[LATER].labels.append(NEEDS_HUMAN)
 
 
-async def add_run(client: AsyncClient, workflow_id: str, trigger: str, status: str) -> dict:
-    """Record a run of the held task, `status` (`running`, `waiting`), and return it."""
-    body = {"workflow_id": workflow_id, "project": PROJECT, "task_key": HELD, "workflow_type": "standard"}
+async def add_run(client: AsyncClient, workflow_id: str, trigger: str, status: str, task_key: str = HELD) -> dict:
+    """Record a run of the held task (or of `task_key`), `status` (`running`, `waiting`), and return it."""
+    body = {"workflow_id": workflow_id, "project": PROJECT, "task_key": task_key, "workflow_type": "standard"}
     run = (await client.post("/api/v1/run-records", json={**body, "trigger": trigger})).json()
     await client.patch(f"/api/v1/runs/{run['id']}", json={"status": status, "started_at": "2026-11-01T00:00:00Z"})
     return run
@@ -52,6 +52,19 @@ async def gated(app: FastAPI, client: AsyncClient) -> dict:
         session.add(row)
         await session.commit()
     return run
+
+
+GATE = "needs_human-1"
+
+
+async def gate_chat(app: FastAPI, client: AsyncClient, at_gate: dict) -> dict:
+    """Open the gate the run `at_gate` waits at, and record its chat's run, going."""
+    async with app.state.sessions() as session:
+        gate = Step(run_id=at_gate["id"], stage_id="needs_human", executor="gate", status="waiting")
+        gate.outputs = {"gate_id": GATE}
+        session.add(gate)
+        await session.commit()
+    return await add_run(client, "gate-chat-1", "plan", "running", f"fact:{PROJECT}/gate-{at_gate['id']}.{GATE}")
 
 
 async def proposal_state(app: FastAPI, run_id: str) -> str | None:

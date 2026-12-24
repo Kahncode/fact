@@ -102,7 +102,7 @@ Why a second is enough: Temporal answers a poll at once when its queue has a tas
 
 A task a poll got counts as a slot taken until `prepare_workspace` claims it, before it prepares anything; the teardown frees it. Two polls answered at the same moment for the last slot leave one claim refused, retryably (`RunnerSlotsFull`), and Temporal hands the task on. A task on its last attempts takes a slot past the size instead, so refusals alone never fail a run.
 
-The factory starts runs per pool, each within the free slots the runner advertises, so two pools may both be given the last one. The second run waits in Temporal for the next.
+The factory starts runs per pool, each within the free slots the runner advertises, so two projects' pools may both be given the last one. The second run waits in Temporal for the next.
 
 The prepare of a light workspace comes on the pool's past-cap queue, polled whatever the slots, and holds one past the runner's size. A chat therefore starts while the machine is full.
 

@@ -2,8 +2,9 @@
 ORM models: projects, runs and their records, and notifications.
 
 Projects, repositories, runs, run outputs, steps and notifications; the audit log is in `fact.core.audit_models`,
+the projects' owners in `fact.core.organization_models`,
 the runs' scores in `fact.core.score_models`, the task mirror (tasks and task cursors, `fact.api.mirror`) in
-`fact.core.task_mirror_models`, the scheduler switch and the pool locks in `fact.core.scheduler_models`, the column
+`fact.core.task_mirror_models`, the scheduler switch, locks and pool grants in `fact.core.scheduler_models`, the column
 types they share in `fact.core.model_columns`; the users and their project access are in `fact.core.access_models`,
 the sign-in codes, pool tokens and API tokens in `fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the
 runners' heartbeats, the pools' pauses, the GitHub runners' dispatches and the run tokens in
@@ -35,6 +36,7 @@ from fact.core.enums import (
 )
 from fact.core.exposures import RunExposure  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.model_columns import USD, _ts, new_id
+from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
@@ -45,8 +47,9 @@ from fact.core.runner_models import (  # noqa: F401 (registers their tables on B
 )
 from fact.core.scheduler_models import (  # noqa: F401 (registers their tables on Base.metadata)
     FactoryHalt,
-    PoolLock,
-    PoolRequest,
+    PoolGrant,
+    ProjectLock,
+    ProjectRequest,
     SchedulerSwitch,
     UsageGateAnswer,
 )
@@ -68,19 +71,6 @@ from sqlalchemy import (
     false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-
-
-class Organization(Base):
-    """
-    The owner of projects: one row, `default`, owns every project; the API ensures it at start.
-
-    No UI or API of its own yet (`docs/spec/access.md`, Organizations are rows, not a UI).
-    """
-
-    __tablename__ = "organizations"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(200), unique=True)
 
 
 class Project(Base):
@@ -207,6 +197,9 @@ class Run(Base):
     holds_slot: Mapped[bool] = mapped_column(Boolean, default=True, server_default=false(), index=True)
     # when the run, its long wait over with work to do, asked for a slot again: `start_next` grants the oldest first
     wants_slot_at: Mapped[datetime | None] = _ts()
+    # the key of the pool whose slot it holds, or last held: chosen at each grant (`fact.core.pool_choice`); None for a
+    # restart not granted one yet
+    pool: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # a dry run (`fact.core.dry_run`): it touches nothing outside it, and the API gives it no GitHub token or task write
     dry: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # a scoring run's (`fact.core.scorers`): the runs it scores, its input (`RunInput.scores_runs`); None for any other
@@ -245,6 +238,9 @@ class Step(Base):
     outcome: Mapped[str | None] = mapped_column(String(30))
     harness: Mapped[str | None] = mapped_column(String(50))
     model: Mapped[str | None] = mapped_column(String(100))
+    # the pool and the machine it ran on; NULL for one that ran on no pool, such as a gate
+    pool: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    machine_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # agent steps: what ran behind `harness` and `model`, as the harness reported it; NULL when it reported none
     harness_version: Mapped[str | None] = mapped_column(String(100))  # the harness CLI's version
     served_model: Mapped[str | None] = mapped_column(String(100))  # the model the provider served

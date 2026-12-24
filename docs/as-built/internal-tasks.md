@@ -65,7 +65,7 @@ Temporal owns the clock and the API decides what starts. Temporal never starts a
 1. Each read of the files above keeps one Temporal Schedule per scheduled task, `fact-schedule-<project>-<name>`, in the project's own namespace, on the row's cron in UTC (`api/src/fact/api/schedule_firing.py`).
 2. At each fire, the Schedule starts the `fire_schedule` workflow with the task's key, on the project's `builtin-<project>` queue.
 3. Its one activity calls `POST /tasks/{key}/fire` with the runner's pool tokens. The API takes them for a task of their projects alone.
-4. The route sets `due_since`, then fills the project's pool. The scheduler starts the task like any other.
+4. The route sets `due_since`, then fills the project's pools. The scheduler starts the task like any other.
 
 Fires coalesce: a fire while the task is already due changes nothing.
 
@@ -131,6 +131,6 @@ Four sorts are never offered to the scheduler as ready tasks, however open they 
 Some internal tasks have a workspace of their own (`fact.api.run_start_internal`):
 
 - an AI edit's and an analysis's is the project's home alone, from its registered row, as its `.fact/` may be refused. When the branch is unknown, it is `main`;
-- a gate's chat gets the project's repositories on the gated run's branch.
+- a gate's chat gets the project's repositories on a work branch of its own, and reads the gated run's branch.
 
-The workspace and the run's GitHub tokens hold only the repositories the API admitted. AI edit, an analysis and a gate's chat are [built-in workflows](builtin-workflows.md): the project's own runs on its pool, refused (409) on a `github` pool, since a GitHub job loads the project's own version alone.
+The workspace and the run's GitHub tokens hold only the repositories the API admitted. AI edit, an analysis and a gate's chat are [built-in workflows](builtin-workflows.md): the project's own runs on its pools but a `github` one (refused, 409, when it has no other), since a GitHub job loads the project's own version alone.

@@ -3,7 +3,7 @@ A runner holds a pool while it does not run the workflows of the pool's project.
 
 A heartbeat says the runner's process is up, which is not enough to start a run: the project's workflows, its `route`
 hook included, run on the runner, and it may still be loading them (building a sandbox image takes minutes), have been
-refused a version, or have lost its workers. `ServingHolds` gives the heartbeat (`capacity.Advertiser`) the reason, so
+refused a version, or have lost its workers, on that pool alone too (one joined since: `joined_pools.py`). `ServingHolds` gives the heartbeat (`capacity.Advertiser`) the reason, so
 the pool shows no free slot and says why, as without Docker (`docker_watch.py`), and the scheduler starts nothing that
 nobody would pick up. It is read from what is served at each heartbeat, never recorded.
 
@@ -33,7 +33,7 @@ class ServingHolds(Mapping[str, str]):
         self._serving: Callable[[str], bool] | None = None  # None: still starting
 
     def started(self, serving: Callable[[str], bool], heartbeat: Wake) -> None:
-        """Ask `serving` from now on whether a project's workflows run here, and advertise the pools it frees at once."""
+        """Ask `serving` from now on whether a pool's project runs here, on it; advertise the pools it frees at once."""
         self._serving = serving
         heartbeat.set()
 
@@ -43,7 +43,7 @@ class ServingHolds(Mapping[str, str]):
             return None
         if self._serving is None:
             return None if self._replaces else f"still getting the {project} project ready"
-        return None if self._serving(project) else f"it could not get the {project} project running, its log says why"
+        return None if self._serving(pool) else f"it could not get the {project} project running, its log says why"
 
     def __getitem__(self, pool: str) -> str:
         """Return why `pool` is held; `KeyError` when it is not."""

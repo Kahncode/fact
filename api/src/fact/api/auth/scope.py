@@ -1,12 +1,13 @@
 """
-A pool token reaches only its own pool's runs (`docs/spec/access.md`, Auth).
+A pool token reaches every run of its own project, and no other (`docs/spec/access.md`, Auth).
 
 A pool is keyed `<project>/<pool>` and serves its project alone (`fact.core.pools`). A `runner` route about a run calls
 `require_run_pool` once it has the run: a caller with pool tokens (`Caller.pools`, one per pool a runner serves) none of
-whose pools is the one the run's project uses (its `runner_pool`, `fact.api.pools`) gets 403. A route about a project
-calls `require_project_pool`: a pool token reaches its own pool's project. The runner's project list keeps only
+which is a pool of the run's project gets 403. Whatever pool the run is on: each long-lived runner of the project runs
+its workflows, so all of its runs' (`docs/spec/runner-pools.md`, A pool is trusted with its whole project). A route
+about a project calls `require_project_pool`: a pool token reaches its own pool's project. The runner's project list keeps only
 `pool_projects`, which, as every route about the pools a runner serves (`caller_pools`), only pool tokens reach: the
-factory's own credential serves no pool. Every run is its own project's, on that project's pool: fact's built-in
+factory's own credential serves no pool. Every run is its own project's, on one of that project's pools: fact's built-in
 workflows' runs (AI edit, an analysis, a gate's chat) too.
 A run token (`Caller.run_id`) reaches only its own run: `require_run_pool` and `require_artifact_pool` refuse (403) any
 other, `require_run_project` any other project than its run's, `require_project_run` (a run's scores) any run of
@@ -18,7 +19,7 @@ pool token never writes a task (`require_run_task`). Every other caller that pas
 from http import HTTPStatus
 
 from fact.api.auth.authenticator import Caller
-from fact.api.pools import project_config, read_member
+from fact.api.pools import project_config
 from fact.api.project_home import HomeError
 from fact.api.projects import ref_of
 from fact.core.models import Project, Run
@@ -70,7 +71,9 @@ def _other_run(run_id: str) -> HTTPException:
 
 
 def _refused(pools: frozenset[str]) -> HTTPException:
-    return HTTPException(HTTPStatus.FORBIDDEN, f"tokens of pools {_named(pools)} reach only those pools' runs")
+    return HTTPException(
+        HTTPStatus.FORBIDDEN, f"tokens of pools {_named(pools)} reach only those pools' projects' runs"
+    )
 
 
 async def require_project_pool(request: Request, ref: ProjectRef | None) -> None:
@@ -89,26 +92,23 @@ async def pool_projects(request: Request, refs: list[ProjectRef]) -> list[Projec
 
 
 async def require_run_pool(request: Request, session: AsyncSession, run: Run) -> None:
-    """Refuse (403) a pool token on a run of another pool, and a run token on another run."""
+    """Refuse (403) a pool token on a run of another project, and a run token on another run."""
     if (own := caller_run(request)) is not None and own != run.id:
         raise _other_run(own)
     await require_member_pool(request, await session.get(Project, run.project_id))
 
 
 async def require_member_pool(request: Request, project: Project | None) -> None:
-    """Refuse (403) a pool token unless the project's pool is one of its pools (its runs run there)."""
+    """Refuse (403) a pool token unless one of its pools is the project's."""
     pools = pool_limit(request)
     if pools is None:
         return
     if project is None or project.name not in _owners(pools):
         raise _refused(pools)
-    member = await read_member(request.app.state.settings, ref_of(project))
-    if member.pool not in pools:
-        raise _refused(pools)
 
 
 async def require_artifact_pool(request: Request, session: AsyncSession, key: str) -> None:
-    """Refuse (403) a pool token on an artifact outside `runs/<run id>/` of its pool's runs, a run token outside its run's."""
+    """Refuse (403) a pool token on an artifact outside `runs/<run id>/` of its project's runs, a run token outside its run's."""
     run_id = key.removeprefix(RUNS_PREFIX).partition("/")[0] if key.startswith(RUNS_PREFIX) else ""
     if (own := caller_run(request)) is not None and own != run_id:
         raise _other_run(own)
@@ -136,20 +136,12 @@ async def require_project_run(request: Request, session: AsyncSession, run: Run)
 
 
 async def require_run_project(request: Request, session: AsyncSession, name: str) -> None:
-    """Refuse (403) a run token on a project other than its run's, and a pool token on one of another pool."""
+    """Refuse (403) a run token on a project other than its run's, and a pool token on one owning none of its pools."""
     if (own := caller_run(request)) is not None and (await _run_project(session, own)).name.lower() != name.lower():
         raise _other_run(own)
-    if (pools := pool_limit(request)) is not None:
+    if pool_limit(request) is not None:
         project = await session.scalar(select(Project).where(Project.name == name))
-        ref = ref_of(project) if project is not None else None
-        await require_project_pool(request, ref)
-        # a project's token of a pool it does not run on is refused too, as `require_run_pool` does
-        if ref is not None:
-            member = await read_member(request.app.state.settings, ref)
-            if member.pool not in pools:
-                raise HTTPException(
-                    HTTPStatus.FORBIDDEN, f"tokens of pools {_named(pools)} reach only those pools' projects"
-                )
+        await require_project_pool(request, ref_of(project) if project is not None else None)
 
 
 async def require_run_task(request: Request, session: AsyncSession, key: str) -> None:

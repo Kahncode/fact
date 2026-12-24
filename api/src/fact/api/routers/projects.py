@@ -31,20 +31,20 @@ from fact.api.budgets import now, spends
 from fact.api.config_lines import section_lines
 from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
-from fact.api.pools import project_pool_load
+from fact.api.pool_loads import pool_loads
 from fact.api.project_delete import ProjectBusyError, delete_rows, forget_files, open_runs, publish
 from fact.api.project_home import HomeError, project_settings_text
 from fact.api.project_problem_inbox import keep_soon
 from fact.api.project_problem_state import project_problems
 from fact.api.project_problems import ProjectProblem
 from fact.api.projects import is_onboarding, ref_of
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
 from fact.api.temporal_namespaces import delete_namespace
 from fact.core.budget import DaySpend
 from fact.core.db import byte_order
 from fact.core.models import Project, Repository
-from fact.core.project_config import project_pool
+from fact.core.project_config import project_pools
 from fact.core.settings import Settings, project_path
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel
@@ -110,11 +110,11 @@ async def get_project(project: str, request: Request, session: Session) -> Proje
         config, text = await project_settings_text(request.app.state.settings, ref_of(row))
     except HomeError as exc:
         return ProjectDetail(**out.model_dump(), settings_error=str(exc))
-    pool = await project_pool_load(request.app.state.settings, session, project_pool(row.name, config).name)
+    pools = await pool_loads(session, project_pools(row.name, config))
     spend = (await spends(session, {row.name: config.budget_usd_per_day})).get(row.name)
     lines = section_lines(text)
     return ProjectDetail(
-        **out.model_dump(), settings=config.model_dump(mode="json"), settings_lines=lines, pool=pool, spend=spend
+        **out.model_dump(), settings=config.model_dump(mode="json"), settings_lines=lines, pools=pools, spend=spend
     )
 
 
@@ -175,7 +175,7 @@ async def resume_project(project: str, request: Request, session: Session, backg
     row.paused = False
     await audit.record(session, request, "project.resume", project, project=row)
     await session.commit()
-    background.add_task(start_project_pool, request.app.state, project)
+    background.add_task(start_ready, request.app.state, project)
     background.add_task(keep_soon, request.app.state.settings, request.app.state.sessions, [project])
     return await project_out(session, row, request.state.viewer, request.app.state.settings)
 
@@ -188,7 +188,7 @@ async def lift_budget(project: str, request: Request, session: Session, backgrou
     await audit.record(session, request, "project.budget_lift", project, project=row)
     await session.commit()
     state = request.app.state
-    background.add_task(start_project_pool, state, project)
+    background.add_task(start_ready, state, project)
     background.add_task(keep_soon, state.settings, state.sessions, [project])
     try:
         config, _ = await project_settings_text(state.settings, ref_of(row))

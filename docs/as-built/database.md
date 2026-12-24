@@ -75,7 +75,8 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | --- | --- |
 | `scheduler_switch` | Dev only: whether `start_next` starts new work. No row means on. |
 | `factory_halt` | The kill switch: while its one row exists, nothing new starts. |
-| `pool_locks`, `pool_requests` | Serialize `start_next` per pool, below. |
+| `pool_locks`, `pool_requests` | Serialize `start_next` per project, below: their `pool` column holds the project's name. |
+| `pool_grants` | When each pool was last given a run, which orders pools of equal priority ([scheduler](scheduler.md#choosing-the-pool)). |
 | `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any. |
 | `runner_heartbeats` | What each runner last advertised, per pool and machine. |
 | `factory_versions` | The versions the API ran, and when each stopped being current. |
@@ -87,7 +88,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `webhook_deliveries` | The ids of the webhook deliveries received. |
 | `usage_gate` | Retired: nothing reads or writes it, and it stays until a breaking migration drops it. |
 
-The factory stores no Claude usage window and no harness credential: both belong to the runner that holds the account.
+The factory stores no usage window and no harness credential: both belong to the runner that holds the account.
 
 ## Key fields
 
@@ -118,6 +119,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `worker_version`, `home_sha`, `fact_version`, `config_version`: the version that ran it, down to the tree hash of its `.fact/`.
 - `manifest`: the stage graph of that version, so an old run still draws its own graph.
 - `end`: why a `needs_human` run ended, when one of the framework's loops said so: the stage, the attempt, the limit and the cause.
+- `pool`: the pool of the slot it holds, or held last; NULL until a restart's first grant.
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).
 - `experiments`: the variants assigned at its start; empty when it got only defaults.
 - `forced_experiment`, `forced_variant`: the variant forced on it by Compare or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when every one was assigned. No analysis counts a forced run, and fact's restarts force it again.
@@ -129,6 +131,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 
 - `executor`: `agent`, `shell`, `github`, `gate` or `notify`.
 - `name`: tells apart the steps of one stage, such as the check `lint` or the prompt `fix_checks`. A check of a run with several repositories also names its repository.
+- `pool`, `machine_id`: the pool and the machine it ran on, NULL for a step that ran on no runner, such as a gate.
 - `wait_seconds`: time spent waiting for a person, kept apart from machine time.
 - `tokens_in`: every prompt token, fresh input plus cache. `cache_read_tokens` and `cache_write_tokens` are parts of it, not additions.
 - `cost_usd`: what the harness reported, and NULL when it reported none, never 0. Why: [Unknown cost is NULL](../adr/2026-11-27-unknown-cost-is-null.md).
@@ -180,11 +183,11 @@ Every writer of a run's steps locks the run's row first (`lock_run`), then recom
 
 The lock is needed because of READ COMMITTED: an `UPDATE` that waited on another writer keeps the snapshot its subqueries already had, so the single statement alone could miss the other writer's step.
 
-`start_next` runs once at a time per pool. On Postgres the holder keeps a transaction-level advisory lock open; on SQLite it holds a lease row with an expiry.
+`start_next` runs once at a time per project. On Postgres the holder keeps a transaction-level advisory lock open; on SQLite it holds a lease row with an expiry.
 
 An advisory lock goes with its connection, so a holder that died lets go at once and needs no expiry.
 
-A call that finds the pool held leaves a request and returns: a `pool_requests` row on Postgres, the lease's `again` flag on SQLite. On Postgres the holder looks for one before letting go and once more after its commit, so no call is lost. An advisory lock cannot carry a flag, hence the separate table.
+A call that finds the project held leaves a request and returns: a `pool_requests` row on Postgres, the lease's `again` flag on SQLite. On Postgres the holder looks for one before letting go and once more after its commit, so no call is lost. An advisory lock cannot carry a flag, hence the separate table.
 
 ## Migrations
 

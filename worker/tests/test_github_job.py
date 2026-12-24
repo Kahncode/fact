@@ -180,7 +180,7 @@ async def test_the_job_loads_its_homes_version_from_its_checkout(
     credentials = JobCredentials(RUN, _project(), jwt, "run-token")
     options = GitHubJobOptions(RUN, "f" * 40, sha, "acme/home", checkout)
 
-    with pytest.raises(JobRefusedError, match="is not a github pool"):  # past `load_home`, on the loaded version
+    with pytest.raises(JobRefusedError, match="declares no github pool"):  # past `load_home`, on the loaded version
         await load_version(settings, credentials, options)
 
 

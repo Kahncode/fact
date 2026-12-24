@@ -110,7 +110,7 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_run_start.test_start_refused_by_temporal_keeps_the_number",
         "test_run_start.test_id_taken_in_temporal_moves_to_the_next",
         "test_run_start_scheduled.test_scheduler_start_refused_once_the_task_has_a_run",
-        "test_run_start_scheduled.test_scheduled_start_refused_only_when_its_pool_is_full",
+        "test_run_start_scheduled.test_scheduled_start_refused_when_its_pool_is_full",
     ],
     ("/api/v1/runs/{run_id}", "GET"): [
         "test_runs.test_create_and_get_run",
@@ -140,10 +140,10 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_human.test_unknown_run_and_bad_bodies",
     ],
     ("/api/v1/runs/{run_id}/gates/{gate_id}/chat", "GET"): [
-        "test_gate_chats.test_chat_opens_empty_and_its_first_message_starts_one_read_only_session_per_gate_for_its_project",
+        "test_gate_chats.test_chat_opens_empty_and_its_first_message_starts_one_session_per_gate_for_its_project",
     ],
     ("/api/v1/runs/{run_id}/gates/{gate_id}/chat", "POST"): [
-        "test_gate_chats.test_chat_opens_empty_and_its_first_message_starts_one_read_only_session_per_gate_for_its_project",
+        "test_gate_chats.test_chat_opens_empty_and_its_first_message_starts_one_session_per_gate_for_its_project",
         "test_gate_chats.test_a_gates_chat_ends_once_its_gate_is_answered_or_its_run_ends",
     ],
     ("/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare", "POST"): [

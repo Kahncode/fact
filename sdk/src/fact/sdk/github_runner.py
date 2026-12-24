@@ -1,11 +1,13 @@
 """
 A `github` pool's job, a component of the run (`docs/spec/github-runners.md`, GitHub runners).
 
-On a `github` pool (`RunInput.runner_workflow` set) the run has no pool of runners: before its first workspace it
+On a `github` pool (the `runner_workflow` of its slot's pool set, `fact.sdk.slots`) the run has no pool of runners: before its first workspace it
 dispatches the project's runner workflow (`dispatch`, the `dispatch_github_runner` control activity, which records the
 Actions run for the job's OIDC exchange), and every workspace activity goes to the run's own queue
 (`runner-github-<run_id>`, `queue`), which only that job polls. At the run's end, stopped included, the Actions run
 is cancelled (`cancel`, best effort; stopped while the dispatch was in flight, it is looked up by its name): the job's VM goes with it, so the run tears nothing down there.
+A run granted its slot in another pool after a long wait leaves its job the same way (`leave`); back on a `github` pool
+later, it dispatches a new one, never taking the job it left for it (`after`).
 
 GitHub kills a job at its 6 h limit (`GITHUB_JOB_LIMIT`), counted from when the job started, which the job's runner
 records in the workspace handle it prepares (`WorkspaceHandle.job_started_at`). From the run's `job_deadline_margin`
@@ -15,7 +17,7 @@ keeping what its checkpoints pushed, as when a runner machine disappears, until 
 limit no workspace activity is scheduled at all, a checkpoint included: nothing polls the run's queue any more; a
 checkpoint still running at the limit is cancelled too, and counts as not pushed.
 
-`GitHubRunnerSteps` uses the run's `input` and `activity`.
+`GitHubRunnerSteps` uses the run's `input`, `slots.pool` and `activity`.
 """
 
 import asyncio
@@ -46,12 +48,14 @@ class GitHubRunnerSteps(Component):
         super().__init__(run)
         self.actions_run_id: int | None = None  # the run's job, once dispatched, until cancelled
         self.dispatching = False  # a dispatch was started and has not recorded its Actions run
+        self.workflow = ""  # the runner workflow last dispatched
+        self.after = 0  # the Actions runs up to this id are jobs the run left: their ids grow
         self.job_started_at: datetime | None = None  # when the run's job started, from its first workspace handle
 
     @property
     def enabled(self) -> bool:
         """Whether the run is on a `github` pool."""
-        return self.run.input.runner_workflow is not None
+        return self.run.slots.pool.runner_workflow is not None
 
     @property
     def queue(self) -> str | None:
@@ -75,7 +79,7 @@ class GitHubRunnerSteps(Component):
     def check_deadline(self) -> None:
         """Raise the run's end, `needs_human`, before a new step once the job is within its margin of its limit."""
         limit = self._limit()
-        if limit is not None and workflow.now() >= limit - self.run.input.job_deadline_margin:
+        if limit is not None and workflow.now() >= limit - self.run.slots.pool.job_deadline_margin:
             raise needs_human(JOB_LIMIT_REACHED)
 
     def refuse_past_limit(self, name: str) -> None:
@@ -123,8 +127,9 @@ class GitHubRunnerSteps(Component):
         if not self.enabled or self.actions_run_id is not None:
             return
         repository, ref = self._home()
+        self.workflow = self.run.slots.pool.runner_workflow or ""
         spec = DispatchGitHubRunnerInput(
-            run_id=self.run.input.run_id, repository=repository, ref=ref, workflow=self.run.input.runner_workflow or ""
+            run_id=self.run.input.run_id, repository=repository, ref=ref, workflow=self.workflow, after=self.after
         )
         self.dispatching = True
         self.actions_run_id = await self.run.activity(DISPATCH_GITHUB_RUNNER, spec, int)
@@ -144,7 +149,8 @@ class GitHubRunnerSteps(Component):
             run_id=self.run.input.run_id,
             repository=repository,
             actions_run_id=self.actions_run_id,
-            workflow=self.run.input.runner_workflow or "",
+            workflow=self.workflow,
+            after=self.after,
         )
         try:
             await self.run.activity(CANCEL_GITHUB_RUNNER, spec, type(None))
@@ -153,3 +159,10 @@ class GitHubRunnerSteps(Component):
             return
         self.actions_run_id = None
         self.dispatching = False
+
+    async def leave(self) -> None:
+        """Leave the run's job, as it goes on in another pool: cancel it and forget its limit; nothing without one."""
+        left = self.actions_run_id
+        await self.cancel()
+        self.after = max(self.after, left or 0)
+        self.actions_run_id, self.dispatching, self.job_started_at = None, False, None

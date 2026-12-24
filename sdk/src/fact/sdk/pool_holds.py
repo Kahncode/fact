@@ -4,7 +4,8 @@ A paused pool's hold, a component of the run: a run going on stops at its next s
 Before such a step (an agent session, the checks, a script; `before_step`), a run holding its slot asks the API whether
 its pool's pause holds it (`read_pool_hold`; `docs/spec/runner-pools.md`, What a pause holds). Held, it enters a long
 wait (`fact.sdk.long_waits`: its slot given back, its work pushed, the session it resumes saved, its workspace torn
-down) and asks for a slot again (`fact.sdk.slots`), which `start_next` grants once the pause ends, before any new task.
+down) and asks for a slot again (`fact.sdk.slots`), which `start_next` grants in the next of the project's pools that
+can take the run, before any new task, else once the pause ends.
 The next step then prepares a fresh workspace and puts the session back, so the agent keeps its context. A step that
 is running is never interrupted, and work that needs no runner (waiting for CI, a review, a merge) never asks. A run
 that holds no slot (after a long wait) needs no check: its request is the API's to hold. A restart, which starts with
@@ -13,14 +14,15 @@ none, checks before its first step so its status says what holds it. A run with 
 (the API's rule, `fact.api.run_holds`). A check that fails is logged and the run goes on.
 
 A session the account's usage limit refused (`outputs.session_end` `rate_limited`; the runner paused its pools until
-the reset, `fact.worker.usage_watch`) waits too (`wait_for_reset`): it is saved, the run waits until the reset the step gave
-(`LIMIT_WAIT` when it gave none) on a durable timer, then asks for a slot, and the caller resumes the same session. It
-is no failure: it counts toward no retry and sends no notification. The timer keeps a run no pause holds (a light one,
-or one whose pause could not be written) from resuming into the same refusal at once.
+the reset, `fact.worker.usage_watch`) enters a long wait too (`wait_for_reset`): it is saved, the run asks for a slot,
+and the caller resumes the same session, on another pool's account when one takes it. Granted one in the pool that
+refused it before the reset the step gave (`LIMIT_WAIT` when it gave none), the run gives it back and waits until then
+on a durable timer: no pause holds it (a light one, or one whose pause could not be written), and it would resume into
+the same refusal at once. It is no failure: it counts toward no retry and sends no notification.
 
 A runner configuration error (`fact.sdk.runner_configuration`: a secret the machine lacks, a credential refused, a
 workflow's own) pauses the pool until a person resumes it (the `pause_misconfigured_pool` control activity), and the run
-waits the same way (`wait_until_configured`), whoever started it. A pause that cannot be written is tried again after
+leaves it the same way (`wait_until_configured`), whoever started it: it goes on in the next pool that can take it. A pause that cannot be written is tried again after
 `UNPAUSED_WAIT`, so the run never meets the same error in a tight loop.
 
 An error of the workflow's code (`fact.sdk.workflow_errors`) pauses the pool the same way (`pause_for_code_error`), but the
@@ -56,7 +58,7 @@ LIMIT_WAIT = timedelta(hours=1)  # how long a refused session waits when its har
 UNPAUSED_WAIT = timedelta(minutes=10)  # before pausing a misconfigured pool is tried again
 REASON_MAX_BYTES = 1500  # of a runner configuration error, as the pause's reason (the API refuses over 2000 characters)
 CONFIGURED_RESUMED = (
-    "the machine was not set up for this session, and a person has fixed it since: go on where you were."
+    "the machine was not set up for this session; it is fixed, or this is another machine: go on where you were."
 )
 LIMIT_RESUMED = "the account's usage limit stopped the session, and it has reset since: go on where you were."
 
@@ -73,7 +75,7 @@ def _utc(at: datetime) -> str:
 class PoolHoldSteps(Component):
     async def before_step(self, stage_id: str | None = None, session: str | None = None) -> None:
         """
-        Before a step that needs the runner: wait out the pool's pause, when it holds the run; else nothing.
+        Before a step that needs the runner: leave the pool while its pause holds the run; else nothing.
 
         `session`, run by `stage_id`, is the session the step resumes: it is saved for the wait.
         """
@@ -95,15 +97,21 @@ class PoolHoldSteps(Component):
 
     async def wait_for_reset(self, stage_id: str, result: StepResult, session: str | None) -> None:
         """
-        Wait out a usage limit that refused a session: save `session` (run by `stage_id`), sleep to the reset, ask a slot.
+        Leave the pool whose account's usage limit refused a session, saving `session` (run by `stage_id`).
+
+        The run goes on in another pool as soon as one takes it, else in the same one once the limit reset.
 
         The caller then resumes the session (`LIMIT_RESUMED`), or starts it over without one.
         """
         run = self.run
-        until = self._reset(result)
+        until, refused_by = self._reset(result), run.slots.pool.pool
         waiting = f"the account's usage limit refused the {stage_id} session: waiting until {_utc(until)}"
         workflow.logger.info(waiting)
         await run.long_waits.enter(stage_id if session else None, session)
+        await run.slots.acquire(waiting)
+        if run.slots.pool.pool != refused_by or until <= workflow.now():
+            return
+        await run.slots.release()
         run.human.note_waiting(waiting)
         try:
             if (left := until - workflow.now()) > timedelta(0):
@@ -116,9 +124,10 @@ class PoolHoldSteps(Component):
         self, error: RunnerConfigurationError, stage_id: str | None = None, session: str | None = None
     ) -> bool:
         """
-        Pause the run's pool for `error`, raised at `stage_id`, and wait until a person resumed it, `session` saved.
+        Pause the run's pool for `error`, raised at `stage_id`, and wait for a slot, `session` saved.
 
-        The caller then runs again what raised it. False for a chat, which only pauses the pool: a pause never holds one,
+        The slot is of the next pool that can take the run, else of this one once a person resumed it. The caller then
+        runs again what raised it. False for a chat, which only pauses the pool: a pause never holds one,
         and its person is told at once.
         """
         run = self.run
@@ -153,7 +162,7 @@ class PoolHoldSteps(Component):
         return MisconfiguredPoolInput(
             run_id=run.input.run_id,
             stage_id=stage_id,
-            machine=machine_of(run.handle.task_queue if run.handle else None, run.input.runner_pool),
+            machine=machine_of(run.handle.task_queue if run.handle else None, run.slots.pool.pool),
             reason=cut_text(reason, REASON_MAX_BYTES),
         )
 

@@ -5,9 +5,9 @@ Each load of a project version tells `seen` that its `project.yaml` read (`watch
 refused after its `project.yaml` read (a failing check, an image that does not build). From then on
 the project's built-ins are served until the project is dropped, whatever becomes of its `.fact/`; a restart serves
 again those its generation recorded (`generation_records.record_builtin`), which also keeps an older generation running
-while a run is pinned to them. Their workflow and control-activity workers are one stack per project, their workspace workers
-one per pool of the project's this runner serves, not only the pool its `project.yaml` names: a run stays on the pool
-it started on, so a `.fact/` change of `runner_pool` stops no worker a run still needs. `sync` starts and stops them to
+while a run is pinned to them. Their workflow and control-activity workers are one stack per project, their workspace
+workers one per pool of the project's this runner serves: a run stays on the pool it started on, so a `.fact/` change of
+`pools` stops no worker a run still needs. `sync` starts and stops them to
 match (at the runner's start and before each config round, `runner_role.py`), each project's apart, and makes their
 version current in its namespace while this runner's generation is the newest (`current`). Only another fact version
 moves them, with a new generation.

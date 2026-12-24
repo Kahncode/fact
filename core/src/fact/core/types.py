@@ -214,6 +214,7 @@ class RunInput(_Model):
     handoff_ref: str | None = None  # artifact key of the handoff note the task's last run left, if any
     # a planning run's: the branch the task's last run that was no planning run worked on, fetched to read, never written
     task_branch: str | None = None
+    plan_task: str | None = None  # a gate's chat's: the gated run's task, which its plan is about; None: the run's own
     # a continued planning session's stored proposal: the `proposal` output of the task's last planning run, when it
     # ended uncommitted (abandoned, expired); its interactive step starts from it
     proposal: dict[str, Any] | None = None
@@ -223,8 +224,8 @@ class RunInput(_Model):
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
     # a restart: its start only asked for a slot, so its first compute waits for the grant (`fact.sdk.slots`)
     starts_without_slot: bool = False
-    # the key of the pool it runs on (`<project>/<pool>`, its project's `runner_pool`): its
-    # runners poll `runner-<project>.<pool>` for the workspace
+    # the key of the pool it starts on (`<project>/<pool>`), until a grant names another (`fact.sdk.slots`): its
+    # runners poll `runner-<project>.<pool>` for the workspace. A run `starts_without_slot` runs on none before one
     runner_pool: str = DEFAULT_POOL
     # a `github` pool's runner workflow (`.github/workflows/<file>`): the run dispatches it and its job alone polls
     # `runner-github-<run_id>`; None: a pool whose runners poll `runner-<pool>`

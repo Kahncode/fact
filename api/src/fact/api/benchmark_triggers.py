@@ -15,7 +15,7 @@ from datetime import datetime
 
 from fact.api.benchmark_fills import CONFIG, DRIFT, FACT, NoKeyError, config_of, fill, record_current, state_of
 from fact.api.projects import registered
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fact.api.task_ref import TaskReadError, project_files
 from fact.core.benchmarks import BenchmarksConfig, BenchmarkState, BenchmarkTask
 from fact.core.config_files import ConfigError
@@ -69,7 +69,7 @@ async def version_current(state: State, project: str, build_id: str, fact_versio
     except Exception:
         log.exception("benchmark_fill_failed", project=project)
         return
-    await start_project_pool(state, project)
+    await start_ready(state, project)
 
 
 async def drift_due(state: State, now: datetime) -> list[str]:
@@ -85,7 +85,7 @@ async def drift_due(state: State, now: datetime) -> list[str]:
         except Exception:
             log.exception("benchmark_drift_failed", project=project.name)
     for name in drifted:
-        await start_project_pool(state, name)
+        await start_ready(state, name)
     return drifted
 
 

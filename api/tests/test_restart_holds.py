@@ -40,6 +40,7 @@ from scheduler_env import (
     write_config,
 )
 from sqlalchemy import update
+from task_repo import PROJECT
 from upgrade_env import Deployments
 
 FIRST, RESTART = "run-gh-acme-app-4-1", "run-gh-acme-app-4-2"
@@ -98,9 +99,9 @@ async def temporal(app: FastAPI, acme_app: FakeApp) -> Temporal:
     return app.state.temporal
 
 
-async def _stop(app: FastAPI, client: AsyncClient, *pools: str) -> list[str]:
-    """Start a run in each pool, then have a breaking upgrade stop it; return their ids."""
-    runs = [(await start_next(app.state, pool)).started[0].run_id for pool in pools]
+async def _stop(app: FastAPI, client: AsyncClient, *projects: str) -> list[str]:
+    """Start a run of each project, then have a breaking upgrade stop it; return their ids."""
+    runs = [(await start_next(app.state, project)).started[0].run_id for project in projects]
     await breaking_upgrade.prepare(app.state, "b" * 40, "a" * 40, ["API_COMPAT"])
     for run_id in runs:
         at = datetime.now(UTC).isoformat()
@@ -115,7 +116,7 @@ async def _served(app: FastAPI) -> None:
 
 
 async def _restart(app: FastAPI) -> None:
-    """End the upgrade, whose tasks start again and whose pools then fill."""
+    """End the upgrade, whose tasks start again and whose projects' pools then fill."""
     await breaking_upgrade.withdraw(app.state)
     await _served(app)
 
@@ -133,7 +134,7 @@ async def _run(client: AsyncClient, workflow_id: str) -> dict[str, Any]:
 async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_persons_start_does_not(
     app: FastAPI, client: AsyncClient, temporal: Temporal, clock: Clock
 ) -> None:
-    (stopped,) = await _stop(app, client, POOL)
+    (stopped,) = await _stop(app, client, PROJECT)
     app.state.artifacts.put_bytes(handoff_key(stopped), b"half done")
     await _pause(client, clock)
 
@@ -155,7 +156,7 @@ async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_per
     assert temporal.signals == []
 
     clock.now += timedelta(minutes=11)  # the pause ended
-    await start_ready(app.state, POOL)
+    await start_ready(app.state, PROJECT)
 
     assert temporal.signals == [(RESTART, GRANTED)]
     assert (await _run(client, RESTART))["pool_hold"] is None
@@ -164,7 +165,7 @@ async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_per
 async def test_a_restart_waits_for_the_next_day_once_its_project_spent_its_budget(
     app: FastAPI, client: AsyncClient, temporal: Temporal, clock: Clock
 ) -> None:
-    (stopped,) = await _stop(app, client, POOL)
+    (stopped,) = await _stop(app, client, PROJECT)
     spent = {"stage_id": "implement", "executor": "agent", "harness": "claude", "cost_usd": Decimal(11)}
     async with app.state.sessions() as session:
         session.add(Step(run_id=stopped, status=StepStatus.FINISHED, ended_at=NOON - timedelta(hours=1), **spent))
@@ -175,7 +176,7 @@ async def test_a_restart_waits_for_the_next_day_once_its_project_spent_its_budge
     assert (await _run(client, RESTART))["pool_hold"]["held_by"] == "daily_budget"
     assert temporal.signals == []
     clock.now = datetime(2026, 12, 18, tzinfo=UTC)
-    await start_ready(app.state, POOL)
+    await start_ready(app.state, PROJECT)
     assert temporal.signals == [(RESTART, GRANTED)]
 
 
@@ -183,7 +184,7 @@ async def test_a_pause_holds_only_the_restarts_of_its_own_pool(
     app: FastAPI, client: AsyncClient, temporal: Temporal, clock: Clock
 ) -> None:
     await set_due(app, f"fact:{BETA}/a")
-    await _stop(app, client, POOL, BETA_POOL)
+    await _stop(app, client, PROJECT, BETA)
     await _pause(client, clock)
 
     await _restart(app)
@@ -196,7 +197,7 @@ async def test_a_pause_holds_only_the_restarts_of_its_own_pool(
 async def test_a_restart_waits_for_a_slot_under_the_cap_and_for_a_free_runner_before_any_new_task(
     app: FastAPI, client: AsyncClient, temporal: Temporal
 ) -> None:
-    await _stop(app, client, POOL)
+    await _stop(app, client, PROJECT)
     await breaking_upgrade.withdraw(app.state)
     mine = [(await client.post("/api/v1/runs", json={"task_key": f"gh:acme/app#{n}"})).json()["run_id"] for n in (5, 6)]
     await _served(app)
@@ -206,29 +207,31 @@ async def test_a_restart_waits_for_a_slot_under_the_cap_and_for_a_free_runner_be
     await connect_runner(app.state, free=0)
     ended = {"status": "finished", "outcome": "succeeded", "ended_at": datetime.now(UTC).isoformat()}
     await client.patch(f"/api/v1/runs/{mine[0]}", json=ended)
-    assert (await start_next(app.state, POOL)).granted == []  # under the cap, no runner is free
+    assert (await start_next(app.state, PROJECT)).granted == []  # under the cap, no runner is free
     request = (await client.get("/api/v1/scheduler/preview")).json()["requests"][0]
     assert request["hold"] == Hold.RUNNERS
 
     await connect_runner(app.state, free=1)
-    await start_ready(app.state, POOL)
+    await start_ready(app.state, PROJECT)
     assert temporal.signals == [(RESTART, GRANTED)]
     await client.patch(f"/api/v1/runs/{mine[1]}", json=ended)
-    assert (await start_next(app.state, POOL)).reason == f"the runners of pool {POOL} have no free slot"  # it took it
+    assert (
+        await start_next(app.state, PROJECT)
+    ).reason == f"the runners of pool {POOL} have no free slot"  # it took it
 
 
 @pytest.mark.usefixtures("clock")
 async def test_a_grant_whose_run_withdrew_and_asked_again_meanwhile_leaves_the_new_request_to_the_next_grant(
     app: FastAPI, client: AsyncClient, temporal: Temporal, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await _stop(app, client, POOL)
+    await _stop(app, client, PROJECT)
     await connect_runner(app.state, free=0)  # the restart waits
     await _restart(app)
     run_id = (await _run(client, RESTART))["id"]
     signal = Handle.signal
 
-    async def ask_again(handle: Handle, name: str) -> None:
-        await signal(handle, name)
+    async def ask_again(handle: Handle, name: str, arg: object) -> None:
+        await signal(handle, name, arg)
         monkeypatch.setattr(Handle, "signal", signal)
         async with app.state.sessions() as session:  # as `POST /runs/{id}/slot`: given back, then asked for
             await session.execute(update(Run).where(Run.id == run_id).values(wants_slot_at=utcnow()))
@@ -236,6 +239,6 @@ async def test_a_grant_whose_run_withdrew_and_asked_again_meanwhile_leaves_the_n
 
     monkeypatch.setattr(Handle, "signal", ask_again)
     await connect_runner(app.state, free=2)  # one for the new task the first call may start instead
-    assert (await start_next(app.state, POOL)).granted == []
-    assert (await start_next(app.state, POOL)).granted == [run_id]
+    assert (await start_next(app.state, PROJECT)).granted == []
+    assert (await start_next(app.state, PROJECT)).granted == [run_id]
     assert temporal.signals == [(RESTART, GRANTED)] * 2

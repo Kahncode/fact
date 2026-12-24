@@ -17,6 +17,10 @@ three subjects that ask for more:
 - `replaced`: a run waiting at a gate is stopped (`REPLACED_STOP`) and the PRs its runs left open are closed unmerged;
   its branch stays, so a new task can take code from it.
 
+A gate's chat's plan is about the gated run's task (`docs/spec/asking-a-person.md`, Talking it through): `waits` and
+`replaced` do the same to it, and `goes_on` answers the gate with the plan's `gate_answer` instead, on an internal task
+(a scheduled one) too. A gate already closed is left as it is: the activity's retry, or a person's answer meanwhile.
+
 A run stopped so reports nothing to its task and notifies no one (`fact.sdk.lifecycle`). The instructions' author is the
 person who last wrote in the session. Each part is idempotent, since the activity retries: a closed task is not
 dropped again, a released one changes nothing, an ended run is not stopped. The committing run's own chat is not
@@ -32,6 +36,8 @@ from fact.api.auth.scope import caller_run, require_run_project, require_run_tas
 from fact.api.authors import LOCAL_AUTHOR
 from fact.api.deps import get_session
 from fact.api.edit_prs import close_prs, open_prs
+from fact.api.gate_chats import find_gate
+from fact.api.routers.human import run_handle, send_answer, touch
 from fact.api.routers.project_task_drop import _refuse_unless_droppable, _working
 from fact.api.routers.project_task_ready import _write_through, human_refusal
 from fact.api.routers.project_tasks import _check_key, _read, _source
@@ -40,11 +46,12 @@ from fact.api.temporal import run_client
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import RunStatus, RunTrigger
+from fact.core.gates import GateAnswer
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.plan_subjects import REPLACED_STOP, WAITS_STOP, AnswerAction, PlanEnding, SubjectFate
-from fact.core.tasks import TaskSource, TaskState, drop_comment, is_internal
+from fact.core.tasks import TaskSource, TaskState, drop_comment, gate_of_chat, is_internal
 from fact.core.tasks.github_fields import is_human_task
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -73,13 +80,42 @@ class PlanEnded(BaseModel):
 
 
 async def _planning_run(request: Request, session: AsyncSession, key: str, run_id: str) -> Run:
-    """Return the committing run: a planning run on task `key`; a run token reaches only its own (403)."""
+    """
+    Return the committing run: a planning run on task `key`, or the chat of a gate its run waits at.
+
+    A run token reaches only its own (403).
+    """
     if (own := caller_run(request)) is not None and own != run_id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"a token of run {own} reaches only that run")
     run = await session.get(Run, run_id)
-    if run is None or run.trigger != RunTrigger.PLAN or run.task_key.lower() != key.lower():
+    if run is None or run.trigger != RunTrigger.PLAN or (await _planned_task(session, run)).lower() != key.lower():
         raise HTTPException(status.HTTP_409_CONFLICT, f"run {run_id} is no planning run of {key}")
     return run
+
+
+async def _planned_task(session: AsyncSession, run: Run) -> str:
+    """Return the task the planning run's plan is about: its own, or, for a gate's chat, the gated run's."""
+    gate = gate_of_chat(run.task_key)
+    gated = await session.get(Run, gate[0]) if gate is not None else None
+    return gated.task_key if gated is not None and gated.project_id == run.project_id else run.task_key
+
+
+async def _answer_gate(request: Request, session: AsyncSession, run_id: str, gate_id: str, body: PlanEnding) -> None:
+    """Answer the gate `gate_id` of run `run_id` as the person agreed in its chat; nothing when it is closed already."""
+    answer = body.gate_answer
+    if answer is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "the plan gives the gate no answer")
+    if not (await find_gate(session, run_id, gate_id)).is_open:
+        return
+    run, handle = await run_handle(request, session, run_id)
+    try:
+        await send_answer(run, handle, GateAnswer(gate_id=gate_id, decision=answer.decision, note=answer.instructions))
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_409_CONFLICT:
+            raise
+        log.info("gate_answered_already", run_id=run_id, gate_id=gate_id, detail=exc.detail)
+        return
+    await touch(session, run)
 
 
 async def _author(session: AsyncSession, run_id: str) -> str:
@@ -155,9 +191,12 @@ async def end_plan_subject(  # noqa: PLR0913 - the route's parameters
     _check_key(key)
     await require_run_project(request, session, project)
     await require_run_task(request, session, key)
+    run = await _planning_run(request, session, key, body.run_id)
+    if (gate := gate_of_chat(run.task_key)) is not None and body.subject == SubjectFate.GOES_ON:
+        await _answer_gate(request, session, *gate, body)
+        return PlanEnded()
     if is_internal(key):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} is an internal task: no plan ends it")
-    run = await _planning_run(request, session, key, body.run_id)
     author = await _author(session, run.id)
     ended = PlanEnded()
     if body.subject in {SubjectFate.WAITS, SubjectFate.REPLACED}:

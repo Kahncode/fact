@@ -1,30 +1,21 @@
 """
-The scheduler's contract: the candidates `start_next` reads from the task mirror, how it orders them, and why each waits.
+The scheduler's contract: the candidates `start_next` reads from the task mirror, each pool's load, and why each waits.
 
-`start_next(pool)` (`fact.api.scheduler`, in the API process) reads the pool's ready tasks from the task mirror,
-orders them with `start_order` (effective priority, stored in the mirror, then id), re-reads
+`start_next(project)` (`fact.api.scheduler`, in the API process) picks the project's pool that takes its next run
+(`fact.core.pool_choice`), reads the project's ready tasks from the task mirror,
+orders them with `start_order` (`fact.core.start_queue`: effective priority, stored in the mirror, then id), re-reads
 each candidate in turn and starts the first still valid through the same code as `POST /runs` with
 `scheduled: true`. No Temporal workflow or activity is involved: Temporal runs only project workflows.
 
-`plan` is `fact scheduler status`: every candidate in start order and why each one waits, if it does. It is pure and
-deterministic. Each project's candidates are ordered on their own; the projects take turns, the one with the fewest
-active runs first (then by name), each offering its next task into its runner pool's free slots: a pool serves one project alone
-(`fact.core.pools`), and a new task starts only within its `max_concurrent_runs` and the free slots the pool's connected
-runners advertise (`fact.core.capacity`), and never while the pool is paused (POOL_PAUSED, `fact.core.pool_pause`).
-A run asking for a slot is listed by its pool's cap alone, a restart by the free slots advertised too: which of them a
-paused pool holds is the API's to decide when it grants them (`fact.api.run_holds`).
+`fact.core.start_queue` says the order of the next starts, for `fact scheduler status`.
 """
 
-from collections import deque
-from collections.abc import Callable
 from datetime import datetime
 from enum import StrEnum
 
-from fact.core.capacity import RunnerSeen, capacity_hold, free_slots
-from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
+from fact.core.capacity import RunnerSeen
 from fact.core.pool_pause import PoolPause
-from fact.core.pools import GITHUB_POOL
-from fact.core.types import PRIORITIES, Priority
+from fact.core.types import Priority
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -41,9 +32,10 @@ class Hold(StrEnum):
     # discards it, or starts the task with Run now (`fact.api.open_chats`)
     CHAT_OPEN = "chat_open"
     FAILURE_CAP = "failure_cap"  # its last `concurrency.max_failed_runs` runs failed: a person restarts it
-    CAP = "cap"  # the project's runner pool is at its `max_concurrent_runs`
-    RUNNERS = "runners"  # no runner of its pool is connected with a free slot
-    # its runner pool is paused (`fact.core.pool_pause`): its runners' account is inside its usage reserve, or a person
+    # none of its project's runner pools takes it (`fact.core.pool_choice`):
+    CAP = "cap"  # one is at its `max_concurrent_runs`, and no other takes it
+    RUNNERS = "runners"  # none has a runner connected with a free slot
+    # every one is paused (`fact.core.pool_pause`): its runners' account is inside its usage reserve, or a person
     # paused it; `paused` is the project's
     POOL_PAUSED = "pool_paused"
     INCOMPATIBLE = "incompatible"  # its project's `fact` range excludes this fact version: the worker refuses it
@@ -82,19 +74,20 @@ class ReadyTask(_Model):
 
 class ProjectLoad(_Model):
     project: str
-    pool: str  # the key of the runner pool it uses
     active: int  # runs queued, running or waiting
 
 
 class PoolLoad(_Model):
-    """A runner pool, keyed `<project>/<pool>`: its cap and the active runs of its project."""
+    """A runner pool, keyed `<project>/<pool>`: its priority, its cap, its runs and its runners."""
 
     pool: str
+    project: str  # its owner, the only project it serves
     pool_type: str
+    priority: int = 0  # among its project's pools: a slot goes to the highest that can take the run
     max_concurrent_runs: int
-    active: int  # runs queued, running or waiting, of the project using the pool
+    active: int = 0  # its runs queued, running or waiting: those whose last slot was one of its
     slots: int = 0  # the runs holding one of its slots: what `max_concurrent_runs` counts
-    projects: list[str] = Field(default_factory=list)  # the registered projects naming it
+    granted_at: datetime | None = None  # when it was last given a run: between equals, the longest ago is next
     runners: list[RunnerSeen] = Field(default_factory=list)  # its connected runners, as their heartbeats say
     hold: str = ""  # why its runners take no new run (`capacity_hold`): none connected, none free
     pause: PoolPause | None = None  # its pause, while it holds (`fact.core.pool_pause`)
@@ -107,7 +100,14 @@ class SlotRequest(_Model):
     project: str
     task_key: str
     asked_at: datetime
-    restart: bool = False  # as a new task, it also needs a free slot its pool's runners advertise
+    # who started the run and when: a pause does not hold one a person started while the pool was already paused
+    by_person: bool = False
+    created_at: datetime | None = None
+    built_in: bool = False  # its workflow is fact's own, which a `github` pool's job never serves
+
+    def held_by(self, pause: PoolPause) -> bool:
+        """Whether `pause` holds the run (`PoolPause.holds`)."""
+        return pause.holds(by_person=self.by_person, created_at=self.created_at or self.asked_at)
 
 
 class ReadyTasks(_Model):
@@ -123,141 +123,11 @@ class PlannedTask(_Model):
     task: ReadyTask
     hold: Hold | None = None  # None: `start_next` would start it
     detail: str = ""
+    pool: str | None = None  # the key of the pool it would run on; None while it is held
 
 
 class PlannedRequest(_Model):
     request: SlotRequest
-    hold: Hold | None = None  # None: `start_next` would grant it a slot; CAP: its pool has none free
+    hold: Hold | None = None  # None: `start_next` would grant it a slot; else why no pool of its project gives one
     detail: str = ""
-
-
-def start_order(task: ReadyTask) -> tuple[int, int, str]:
-    """Effective priority, then the issue number (an internal task after every issue), then id."""
-    number = int(task.task_id) if task.task_id.isdigit() else 1 << 30
-    return PRIORITIES.index(task.effective_priority), number, task.task_id
-
-
-FACTORY_HELD = "held by a factory problem: see Home"  # the Refusals card, on Home, says what and who fixes it
-
-_HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
-    Hold.PAUSED: lambda t: (
-        f"project {t.project} is paused: resume it, or start the task with Run now on its Tasks page"
-    ),
-    Hold.BUDGET: lambda t: f"project {t.project} spent its daily budget: held until 00:00 UTC, or an admin lifts it",
-    Hold.INCOMPATIBLE: lambda t: t.incompatible,
-    Hold.FACTORY: lambda _: FACTORY_HELD,
-    Hold.NEEDS_HUMAN: lambda _: f"carries `{NEEDS_HUMAN}`: {RELEASE_HINT}",
-    Hold.PARENT: lambda t: f"waits for its ancestor {t.gated_by} to be marked ready",
-    Hold.DEPENDENCY: lambda t: "waits on " + ", ".join(t.waiting_on),
-    Hold.CHAT_OPEN: lambda _: (
-        "a chat is open on it: settle or discard the chat, or start it with Run now on its Tasks page"
-    ),
-    Hold.FAILURE_CAP: lambda t: f"{t.failed_runs} failed runs in a row: start it with Run now on its Tasks page",
-}
-
-
-def hold_detail(task: ReadyTask, hold: Hold | None) -> str:
-    """Say why `hold` holds the task, and how to release it; "" for none."""
-    detail = _HELD_DETAIL.get(hold) if hold else None
-    return detail(task) if detail else ""
-
-
-def _held_detail(task: ReadyTask) -> str:
-    return hold_detail(task, task.hold)
-
-
-class _Slots:
-    """
-    The free slots of each runner pool, taken as `queue` gives them out, and each project's active runs.
-
-    `free` is under the pool's cap, `capacity` what its connected runners advertise: a new task needs both.
-    """
-
-    def __init__(self, ready: ReadyTasks) -> None:
-        self.pool_of = {p.project: p.pool for p in ready.projects}
-        self.active = {p.project: p.active for p in ready.projects}
-        self.caps = {p.pool: p.max_concurrent_runs for p in ready.pools}
-        self.free = {p.pool: p.max_concurrent_runs - p.slots for p in ready.pools}
-        # a `github` pool's runs each dispatch their own job: only its cap counts
-        self.capacity = {
-            p.pool: p.max_concurrent_runs if p.pool_type == GITHUB_POOL else free_slots(p.runners) for p in ready.pools
-        }
-        self.runners = {p.pool: p.runners for p in ready.pools}
-        self.pauses = {p.pool: p.pause for p in ready.pools if p.pause is not None}
-
-    def _full(self, project: str) -> str:
-        """Take a free slot of the project's pool; why there is none, or "" once taken."""
-        pool = self.pool_of.get(project, "")
-        if self.free.get(pool, 0) <= 0:
-            return f"runner pool {pool} max_concurrent_runs {self.caps.get(pool, 0)} reached"
-        self.free[pool] -= 1
-        return ""
-
-    def _no_runner(self, pool: str) -> str:
-        """Why the pool, under its cap, has no free slot on its connected runners; "" when it has one."""
-        if self.free.get(pool, 0) <= 0 or self.capacity.get(pool, 0) > 0:
-            return ""
-        runners = self.runners.get(pool, [])
-        return capacity_hold(pool, runners, taken=free_slots(runners))
-
-    def grant(self, request: SlotRequest) -> PlannedRequest:
-        """Give a run asking for a slot the next free one under the cap, a restart's within its runners' free slots."""
-        pool = self.pool_of.get(request.project, "")
-        if request.restart and (busy := self._no_runner(pool)):
-            return PlannedRequest(request=request, hold=Hold.RUNNERS, detail=busy)
-        if full := self._full(request.project):
-            return PlannedRequest(request=request, hold=Hold.CAP, detail=full)
-        if request.restart:
-            self.capacity[pool] -= 1
-        return PlannedRequest(request=request)
-
-    def take(self, task: ReadyTask) -> PlannedTask:
-        pool = self.pool_of.get(task.project, "")
-        if (pause := self.pauses.get(pool)) is not None:
-            return PlannedTask(task=task, hold=Hold.POOL_PAUSED, detail=pause.detail())
-        if busy := self._no_runner(pool):
-            return PlannedTask(task=task, hold=Hold.RUNNERS, detail=busy)
-        if full := self._full(task.project):
-            return PlannedTask(task=task, hold=Hold.CAP, detail=full)
-        self.capacity[pool] -= 1
-        self.active[task.project] = self.active.get(task.project, 0) + 1
-        return PlannedTask(task=task)
-
-
-def _offer_next(tasks: deque[ReadyTask], slots: _Slots, planned: list[PlannedTask]) -> None:
-    """One project's turn: list its held tasks up to its next candidate, and give that one a slot if one is free."""
-    while tasks:
-        task = tasks.popleft()
-        if task.hold is None:
-            planned.append(slots.take(task))
-            return
-        planned.append(PlannedTask(task=task, hold=task.hold, detail=_held_detail(task)))
-
-
-def plan(ready: ReadyTasks) -> list[PlannedTask]:
-    """Every candidate in start order with the reason it waits, if any: `queue`'s tasks."""
-    return queue(ready)[1]
-
-
-def queue(ready: ReadyTasks) -> tuple[list[PlannedRequest], list[PlannedTask]]:
-    """
-    Return the next starts in order: the runs asking for a slot, oldest first, then every candidate in start order.
-
-    A run asking for a slot takes its pool's next free one under the cap before any new task. Each project's tasks are
-    ordered on their own by effective priority, then id. The projects take turns, the one with
-    the fewest active runs first (then by name), each offering its next task; a project fills only its own runner pool's
-    slots, and within the free slots its connected runners advertise (RUNNERS),
-    none while the pool is paused (POOL_PAUSED).
-    """
-    slots = _Slots(ready)
-    requests = [slots.grant(r) for r in sorted(ready.requests, key=lambda r: (r.asked_at, r.run_id))]
-    queues: dict[str, deque[ReadyTask]] = {}
-    for task in sorted(ready.tasks, key=lambda t: (t.project, start_order(t))):
-        queues.setdefault(task.project, deque()).append(task)
-    planned: list[PlannedTask] = []
-    while queues:
-        project = min(queues, key=lambda p: (slots.active.get(p, 0), p))
-        _offer_next(queues[project], slots, planned)
-        if not queues[project]:
-            del queues[project]
-    return requests, planned
+    pool: str | None = None  # the key of the pool it would be granted a slot in; None while it is held

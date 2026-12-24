@@ -29,7 +29,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
 from runner_github_env import runner_headers
-from scheduler_env import POOL, FakeTemporal, connect_runner, write_config
+from scheduler_env import FakeTemporal, connect_runner, write_config
 from sqlalchemy import select
 from task_repo import PROJECT
 
@@ -128,7 +128,7 @@ async def test_score_past_runs_over_25_runs_starts_three_scoring_runs_one_after_
     for _ in range(3):
         started = _scoring(temporal)
         assert len(started) == len(batches) + 1  # one at a time: the next waits for this one's end
-        assert (await start_next(app.state, POOL)).started == []
+        assert (await start_next(app.state, PROJECT)).started == []
         run = started[-1]
         assert run.dry is not None
         batches.append(run.scores_runs)
@@ -175,7 +175,7 @@ async def test_a_run_left_unscored_is_taken_by_the_next_batch_until_its_tries_ar
         await _end(client, _scoring(temporal)[-1])  # skipped again
 
     assert len(_scoring(temporal)) == MAX_TRIES  # its tries spent: it no longer waits, nothing starts on it
-    assert (await start_next(app.state, POOL)).started == []
+    assert (await start_next(app.state, PROJECT)).started == []
     async with app.state.sessions() as session:
         assert await waiting_runs(session, await session.merge(scorer)) == []
 
@@ -193,7 +193,7 @@ async def test_failing_scoring_runs_stop_starting_at_the_failure_cap(
         await _end(client, _scoring(temporal)[-1], "failed")  # the scorer raised: nothing scored
 
     assert len(_scoring(temporal)) == cap  # held: no run after the cap's, however often the pool fills
-    assert (await start_next(app.state, POOL)).started == []
+    assert (await start_next(app.state, PROJECT)).started == []
     async with app.state.sessions() as session:
         task = await store.find(session, TASK)
         assert task is not None
@@ -209,13 +209,13 @@ async def test_a_scoring_run_never_starts_while_a_ready_task_waits(app: FastAPI,
         row.created_at = FIRST - timedelta(days=1)  # the runs ended since it appeared: sample 1 takes them all
         await session.commit()
 
-    first = await start_next(app.state, POOL)
+    first = await start_next(app.state, PROJECT)
 
     assert len(first.started) == 1
     assert first.started[0].workflow_type != f"scorer-{SCORER}"
     assert _scoring(temporal) == []
     await _hold_issues(app)
-    second = await start_next(app.state, POOL)
+    second = await start_next(app.state, PROJECT)
     assert len(scoring := _scoring(temporal)) == 1, second
     assert scoring[0].scores_runs
     async with app.state.sessions() as session:  # the scoring run is its scorer task's, never the scored task's

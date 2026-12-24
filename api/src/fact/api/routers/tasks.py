@@ -4,7 +4,7 @@ The task mirror over HTTP: `POST /tasks/{key}/hydrate` re-reads a task from its 
 The worker calls it after each write-back (`report_status`), so what fact wrote is in the mirror when the activity
 returns; the worker never touches the database. `key` is a `gh:` key, its `#` sent as `%23`. A hydrate that changed what
 the scheduler reads of a task (its state, labels, what it waits on, its priority) fills its project's pool after the
-response (`start_project_pool`): a merged run frees its dependents at once.
+response (`start_ready`): a merged run frees its dependents at once.
 
 `POST /tasks/{key}/labels` writes an internal task's labels (`fact:<project>/<name>`) on its row, its truth, and
 `POST /tasks/{key}/close` closes a created internal task's row with its reason (a scheduled task's stays open): the
@@ -31,7 +31,7 @@ from fact.api.mirror.refresh import rehydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.projects import registered
 from fact.api.schedule_switch import is_off
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
 from fact.core.pools import pool_owner
@@ -113,7 +113,7 @@ async def refresh_mirror(
     except (GitHubError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read {key} from GitHub: {exc}") from exc
     if refreshed.changed is not None:
-        background.add_task(start_project_pool, request.app.state, refreshed.changed)
+        background.add_task(start_ready, request.app.state, refreshed.changed)
     return _out(refreshed.row)
 
 
@@ -187,5 +187,5 @@ async def fire_scheduled_task(key: str, request: Request, session: Session, back
     if not fired.coalesced:
         row.due_since = fired.due_since
         await session.commit()
-    background.add_task(start_project_pool, request.app.state, project)
+    background.add_task(start_ready, request.app.state, project)
     return fired

@@ -6,27 +6,34 @@ import { gateChatQuery } from "@/api/gate-chat-queries";
 import { useAnswerGate } from "@/api/run-actions";
 import { AnswerPanel, type AnswerGate } from "@/components/gate-chat/answer-panel";
 import { GateEnded, GateFirstMessage } from "@/components/gate-chat/gate-chat-start";
+import { Planned } from "@/components/gate-chat/gate-plan";
 import { ActionRow } from "@/components/plan/action-row";
 import { SessionView } from "@/components/plan/session-view";
 import { useSession } from "@/components/plan/use-session";
 import { ErrorState, Loading } from "@/components/states";
 import { gateOfChatKey } from "@/lib/chats";
 import type { ActionStep } from "@/lib/session-action";
-import { proposalOf } from "@/lib/gate-answer";
 import { PAGE_CLASSES } from "@/lib/page";
+import { latestChanges } from "@/lib/plan-changes";
+import { isSettled } from "@/lib/planning-draft";
+import { asProposal, hasPlan } from "@/lib/proposal";
+import { outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
 // A gate's chat (docs/spec/asking-a-person.md, Talking it through; docs/spec/ui-chats.md, Chats), opened beside the
-// Chats list: the session page's `gate` variant on the gate's chat run, read-only on the run's branch. Its panel is the
+// Chats list: the session page's `gate` variant on the gate's chat run. Its panel is the
 // gate's question and the agent's proposed answer, which the person edits and sends to the gate as their own answer;
-// that ends the chat, and shows as a row of the conversation. Before its first message, and once its run ended while the
+// that ends the chat, and shows as a row of the conversation. Once the agent drafted a plan, the page is planning's
+// instead (`Planned`): the plan's panel and Commit plan. Before its first message, and once its run ended while the
 // gate waits, the person's message starts its run (`gate-chat-start`).
 
 type GateChatOut = Schemas["GateChat"];
 
 /** How often a going session's run and conversation are read again: no stream hint follows the factory's run. */
 const POLL_MS = 3_000;
+
+const PLACEHOLDER = "Message the agent…";
 
 function Crumbs({ chat }: { chat: GateChatOut }) {
   return (
@@ -101,14 +108,24 @@ function Session({
     chat.running ? "running" : "finished",
     POLL_MS,
   );
-  const { live } = model;
+  const { live, run } = model;
+  // the live session's proposal, else the one stored on the run, unless Discard or the gate's answer settled it
+  const settled = !model.going && isSettled(run);
+  const proposal =
+    asProposal(live?.output) ?? (settled ? undefined : asProposal(outputData(run, "proposal")));
+  const page = { project, title, crumbs: <Crumbs chat={chat} />, model, placeholder: PLACEHOLDER };
+  // until the session is read, whether it holds a plan is what the gate's chat said
+  const read = model.going ? live !== undefined : run !== undefined;
+  const planned = read ? hasPlan(proposal, latestChanges(run).length) : chat.holds_plan;
+  if (planned && !settled)
+    return (
+      <SessionVariantContext value="gate_plan">
+        <Planned page={page} chat={chat} proposal={proposal} />
+      </SessionVariantContext>
+    );
   return (
     <SessionView
-      project={project}
-      title={title}
-      crumbs={<Crumbs chat={chat} />}
-      model={model}
-      placeholder="Message the agent…"
+      {...page}
       sendPrimary
       discardKey=""
       discard={false}
@@ -121,7 +138,7 @@ function Session({
           gateId={chat.gate_id}
           question={chat.question}
           open={chat.gate_open}
-          proposal={proposalOf(live?.output)}
+          proposal={proposal?.gate_answer ?? undefined}
           live={model.going ? live?.state === "thinking" : undefined}
         />
       }

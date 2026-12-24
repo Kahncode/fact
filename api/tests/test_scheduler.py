@@ -46,8 +46,8 @@ async def test_ready_tasks_with_deps_done_and_never_run(app: FastAPI) -> None:
     # #1 is done, #7 waits on #6 (listed, held)
     assert [(t.task_id, t.hold) for t in got.tasks] == [("4", None), ("5", None), ("6", None), ("7", "dependency")]
     # remote's home is not served, and broken's config is invalid: neither has a pool; each other project its own
-    want = [(POOL, 0, 3, ["acme"])]
-    assert [(p.pool, p.active, p.max_concurrent_runs, p.projects) for p in got.pools] == want
+    want = [(POOL, 0, 3, "acme")]
+    assert [(p.pool, p.active, p.max_concurrent_runs, p.project) for p in got.pools] == want
 
 
 async def test_which_tasks_with_runs_are_offered_again(app: FastAPI, client: AsyncClient) -> None:
@@ -61,7 +61,6 @@ async def test_which_tasks_with_runs_are_offered_again(app: FastAPI, client: Asy
         ("7", 0, "dependency"),
     ]
     assert next(p.active for p in got.projects if p.project == PROJECT) == 1
-    assert next(p.active for p in got.pools if p.pool == POOL) == 1
     await add_run(client, 4, "gh:acme/app#5", **{**FAILED, "outcome": "needs_human"})
     # the label such a run end adds holds it, not its history
     assert ("5", 0, None) in [(t.task_id, t.failed_runs, t.hold) for t in (await _ready(app)).tasks]
@@ -142,7 +141,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     client: AsyncClient, checkout: Path
 ) -> None:
     """The range is read from the API's checkout, not the mirror."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.29"', 'fact: "~0.0"')})
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.30"', 'fact: "~0.0"')})
 
     preview = (await client.get(PREVIEW)).json()
     assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}
@@ -154,7 +153,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
 
 async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(client: AsyncClient, checkout: Path) -> None:
     """A range only a newer fact satisfies: no change in the project fixes it, so its tasks send the person to Home."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.29"', 'fact: ">=99.0"')})
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.30"', 'fact: ">=99.0"')})
 
     preview = (await client.get(PREVIEW)).json()
     assert {(p["hold"], p["detail"]) for p in preview["tasks"]} == {("factory", "held by a factory problem: see Home")}

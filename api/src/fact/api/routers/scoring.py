@@ -24,7 +24,7 @@ from fact.api.auth.resolvers import by_project
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
 from fact.api.routers.projects import find_project
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fact.api.score_targets import score_targets
 from fact.api.scorer_list import ScorerOut, project_scorers
 from fact.api.scorer_waits import waiting_runs
@@ -90,7 +90,7 @@ async def score_past_runs(  # noqa: PLR0913, PLR0917 - the route's parameters
     await audit.record(session, request, "scorer.score", name, project=row)
     await session.commit()
     waiting = len(await waiting_runs(session, scorer, limit=WAITING_SHOWN))
-    background.add_task(start_project_pool, request.app.state, row.name)
+    background.add_task(start_ready, request.app.state, row.name)
     return ScoreStarted(scorer=name, version=scorer.version, waiting=waiting)
 
 

@@ -112,7 +112,7 @@ To remove someone, delete the user in Supabase. A session cookie already set sta
 ## The first project
 
 1. Choose **New project** in the UI and pick its home repository. fact checks that the App reaches it and that its `.fact/project.yaml` parses.
-2. Its `runner_pool` names one of the pools it declares under `pools` (a name and a cap).
+2. Its runs use every pool it declares under `pools` (a name, a priority and a cap), the highest priority first.
 3. In the project's Settings tab, use **Sync labels** to create fact's labels on its task repository.
 
 How a runner runs the pool (`docker` or `local`) is that runner's own choice. The project's workflows run on its runners too, so its tasks wait until one of its pools has a runner.

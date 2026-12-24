@@ -56,6 +56,7 @@ import httpx
 from fact.core import generations
 from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.logging import configure_logging, get_logger
+from fact.core.pools import pool_owner
 from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import default_machine_id, runner_headers
 from fact.core.settings import Settings, get_settings
@@ -203,7 +204,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             pools.served,
             settings.claude,
             newest=lambda: False,
-            enabled=not bills_api(),  # an API key bills the API: no subscription window to watch
+            watch_claude=not bills_api(),  # an API key bills the API: no Claude subscription to watch
         )
         advertiser = Advertiser(
             http,
@@ -250,7 +251,9 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
         await _make_current(clients, served, http, settings)
         await builtins.sync()  # each project's built-in workflows, whether its own load or not
-        unserved.started(versions.workers.serves, advertiser.woken)
+        unserved.started(
+            lambda pool: versions.workers.serves(pool_owner(pool)) and workers.serves(pool), advertiser.woken
+        )
         if generation is not None:  # through its start: `fact dev` keeps it, and stops what no run needs any more
             generations.mark_started(generations.generations_dir(settings.data_dir), generation)
         _log_started(settings, generation, machine_, served.projects)

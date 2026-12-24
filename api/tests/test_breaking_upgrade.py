@@ -31,6 +31,7 @@ from mirror_github import FakeApp
 from runner_github_env import runner_headers
 from scheduler_env import POOL, connect_runner, write_config
 from sqlalchemy import select, update
+from task_repo import PROJECT
 from upgrade_env import NEW, OLD, Temporal, end, run_of, served
 
 URL = "/api/v1/upgrade/breaking"
@@ -94,7 +95,7 @@ async def _read(client: AsyncClient, key: rsa.RSAPrivateKey) -> dict:
 
 async def _start(app: FastAPI, count: int) -> list[str]:
     """Start `count` of acme's ready tasks; return their run ids."""
-    return [(await start_next(app.state, POOL)).started[0].run_id for _ in range(count)]
+    return [(await start_next(app.state, PROJECT)).started[0].run_id for _ in range(count)]
 
 
 def _task_of(workflow_id: str) -> str:
@@ -119,7 +120,7 @@ async def test_every_run_stops_nothing_starts_and_the_tasks_start_again_once_the
     assert (state["open"], state["open_runs"]) == (True, 3)
     workflows = [(await run_of(app, run_id)).workflow_id for run_id in runs]
     assert sorted(temporal.cancelled) == sorted((w, "breaking upgrade") for w in workflows)  # gracefully, each
-    held = await start_next(app.state, POOL)
+    held = await start_next(app.state, PROJECT)
     assert (held.hold, held.started, held.granted) == (Hold.UPGRADING, [], [])
     refused = await client.post("/api/v1/runs", json={"task_key": stops_run.task_key})
     assert refused.status_code == HTTPStatus.CONFLICT
@@ -140,14 +141,16 @@ async def test_every_run_stops_nothing_starts_and_the_tasks_start_again_once_the
     app.state.factory_version = (NEW, "0.0.1")  # the new API starts
     await carry_out(app.state)
     await served(client, OLD, runner)  # the older runner, before it runs the new version
-    assert (await start_next(app.state, POOL)).hold == Hold.UPGRADING  # the API refuses its workers: nothing starts yet
+    assert (
+        await start_next(app.state, PROJECT)
+    ).hold == Hold.UPGRADING  # the API refuses its workers: nothing starts yet
     refused = await client.post("/api/v1/runs", json={"task_key": stops_run.task_key})
     assert "no runner of acme runs that version yet" in refused.json()["detail"]
     assert temporal.started == before
     temporal.workflow_service.refused["wf-acme"] = OLD  # the new version refused acme: the old one is current still
     temporal.workflow_service.sha = NEW
     await served(client, NEW, runner)
-    assert (await start_next(app.state, POOL)).hold == Hold.UPGRADING
+    assert (await start_next(app.state, PROJECT)).hold == Hold.UPGRADING
     assert temporal.started == before
     temporal.workflow_service.refused.clear()
     await served(client, NEW, runner)

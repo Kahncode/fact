@@ -40,7 +40,8 @@ from task_repo import write
 PUBLIC, PRIVATE, INTERNAL = "showcase", "hush-private", "hush-internal"
 PROJECTS = {PUBLIC: ("public", False), PRIVATE: ("private", False), INTERNAL: ("public", True)}
 HIDDEN = "hush"  # in every name, title, body and log line of the private and internal projects
-POOL, OTHER_POOL = "local", "docker"  # each project's, keyed `<project>/<pool>`
+POOL = "local"  # each project's, keyed `<project>/<pool>`
+OTHER_POOL = pool_key("elsewhere", "local")  # none of these projects'
 GATE = "needs_human-1"
 WEBHOOK_SECRET = "matrix-webhook-secret"  # noqa: S105
 PARAM = re.compile(r"{([^}]+)}")
@@ -70,7 +71,6 @@ task_source:
 pools:
   - name: local
   - name: docker
-runner_pool: local
 """
 
 
@@ -237,11 +237,11 @@ async def _seed_shared(seeded: Seeded, now: datetime) -> None:
     """Fill the fixtures no project owns: the public project's notification, pool `local`; each project's pool tokens."""
     async with seeded.app.state.sessions() as session:
         for name in PROJECTS:
-            for pool in [POOL, OTHER_POOL]:
-                key = pool_key(name, pool)
-                seeded.tokens[key] = (await pool_tokens.create(session, key, "matrix", now=now)).token
+            key = pool_key(name, POOL)
+            seeded.tokens[key] = (await pool_tokens.create(session, key, "matrix", now=now)).token
             spare = await pool_tokens.create(session, pool_key(name, POOL), "spare", now=now)
             seeded.owned[name]["token_id"] = str(spare.row.id)
+        seeded.tokens[OTHER_POOL] = (await pool_tokens.create(session, OTHER_POOL, "matrix", now=now)).token
         notification = await session.scalar(select(Notification.id).where(Notification.run_id == f"r-{PUBLIC}"))
     seeded.shared = {
         "notification_id": str(notification),

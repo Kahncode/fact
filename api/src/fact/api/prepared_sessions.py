@@ -6,12 +6,13 @@ reserves, and starts `fact.prepare_session` on the run's workflow queue: a new p
 clones on `PREPARED_BRANCH`), a task's chat (a draft's, or a task with no planning run yet), an AI edit whose task
 exists, a gate's chat (`chat`, fact's built-in workflow, kept under the gated run's project); a built-in workflow's on
 its project's `builtin-<project>` queue. It answers False, preparing
-nothing, for a `github` pool, a pool holding no free runner or paused, a chat whose run is open, and anything it cannot
+nothing, when the pool its start would take is a `github` one, paused or without a free slot, for a chat whose run is open, and anything it cannot
 read: it is best effort, and the first message prepares the session itself then. One per person and project: a fresh
 one of the same chat is kept; one of another chat, or a stale one, is replaced. A replaced session's workflow is left to
 remove its workspace once its time is up, as for one nobody took.
 
-`take` is the first message's: the fresh row of the same chat (workflow and task) goes, and its run id is the run's.
+`take` is the first message's: the fresh row of the same chat (workflow and task) goes, its run id is the run's, and
+the run starts on the pool the workspace was prepared on.
 """
 
 from dataclasses import dataclass
@@ -20,12 +21,12 @@ from typing import Literal
 
 from fact.api.ai_edit import current_task
 from fact.api.planning_sessions import latest_draft
-from fact.api.pools import pool_held
 from fact.api.projects import registered_ref
 from fact.api.routers.run_start import RunStart
 from fact.api.run_start import FoundTask, active_run_id, run_input, workflow_type
 from fact.api.run_start_checks import _planning
 from fact.api.run_start_find import task_to_start
+from fact.api.start_pools import Prepared, pick_prepared
 from fact.api.task_ref import TaskCheck, project_files
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
@@ -42,7 +43,6 @@ from fact.core.prepared_sessions import (
     PrepareInput,
     prepare_workflow_id,
 )
-from fact.core.project_config import project_pool
 from fact.core.tasks import internal_key
 from fact.core.temporal_namespaces import project_namespace
 from fact.core.types import RunInput, Task
@@ -92,15 +92,16 @@ async def _found(
 
 
 async def _run(state: State, session: AsyncSession, found: FoundTask, key: str | None, run_id: str) -> RunInput | None:
-    """Return the input of the chat's first run; None when its pool cannot prepare it now."""
-    pool = project_pool(found.ref.name, found.config)
-    if pool.runner_workflow is not None or await pool_held(session, pool) is not None:
-        return None  # a `github` pool's job starts with its run; a paused pool, or no runner free
+    """Return the input of the chat's first run; None when the pool it would start on cannot prepare it now."""
+    pool = await pick_prepared(session, found)
+    if pool is None:
+        return None
     project_id = await session.scalar(select(Project.id).where(Project.name == found.ref.name))
     draft = await latest_draft(session, project_id, key) if key is not None and project_id is not None else None
     spec = run_input(
         found,
         run_id,
+        pool,
         idle_stop=state.settings.interactive.idle_stop,
         proposal=draft.proposal if draft else None,
         resumed_session=draft.saved if draft else None,
@@ -178,6 +179,7 @@ async def prepare(state: State, session: AsyncSession, chat: Chat) -> bool:
         user_id=chat.user,
         workflow=chat.workflow,
         task_key=key,
+        pool=spec.run.runner_pool,
         created_at=now,
     )
     session.add(row)
@@ -214,8 +216,8 @@ async def _start(
 
 async def take(
     session: AsyncSession, project: str, user: int | None, workflow: ChatWorkflow, key: str | None
-) -> str | None:
-    """Take the person's fresh prepared session of this chat: its run id for the run to start, or None."""
+) -> Prepared | None:
+    """Take the person's fresh prepared session of this chat, for the run to start; None without one."""
     row = await session.scalar(
         select(PreparedSession).where(PreparedSession.project == project, PreparedSession.user_id == person(user))
     )
@@ -223,4 +225,4 @@ async def take(
         return None
     deleted = await session.execute(delete(PreparedSession).where(PreparedSession.run_id == row.run_id))
     await session.commit()
-    return row.run_id if deleted.rowcount else None  # another start took it first
+    return Prepared(row.run_id, row.pool) if deleted.rowcount else None  # another start took it first

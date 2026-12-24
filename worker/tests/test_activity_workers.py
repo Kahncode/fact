@@ -78,18 +78,19 @@ async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepar
     async with httpx.AsyncClient() as http:
         workers = VersionWorkers(TemporalClients(env.client), settings, http, LocalRunner(settings), machine, CONTROL)
 
-        def queues(pool: RunnerPoolSettings, version: str = VERSION) -> list[str]:
+        def queues(pool: RunnerPoolSettings) -> list[str]:
             run = RunnerPool(pool=pool.name, type="local")
-            project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), version, (), pool=pool, run=run)
-            made = workers._workers(project)  # noqa: SLF001 - what `run` enters
+            project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool, run=run)
+            made = workers._pool_workers(project)  # noqa: SLF001 - what `run` enters on each pool
             assert {w.client.namespace for w in made} <= {"fact-acme"}  # the project's own namespace
             return sorted(w.task_queue for w in made)
 
-        assert queues(served) == ["control", "past-cap-acme.p", "runner-acme.p", "runner-acme.p-m1", "wf-acme"]
-        assert queues(keyed("acme", RunnerPoolSettings(name="other")), "v2") == [
-            "control",
-            "wf-acme",
-        ]  # a pool it does not serve
+        assert queues(served) == ["past-cap-acme.p", "runner-acme.p", "runner-acme.p-m1"]
+        assert queues(keyed("acme", RunnerPoolSettings(name="other"))) == []  # a pool it does not serve
+        version = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=served)
+        made = workers._project_workers(version)  # noqa: SLF001 - what `run` enters once, whatever its pools
+        assert {w.client.namespace for w in made} == {"fact-acme"}
+        assert sorted(w.task_queue for w in made) == ["control", "wf-acme"]
 
 
 async def test_the_built_ins_workspace_workers_run_apart_on_each_pool_and_never_twice_on_one_queue(
@@ -104,7 +105,7 @@ async def test_the_built_ins_workspace_workers_run_apart_on_each_pool_and_never_
             "beta", "beta/home", "b" * 40, Path("b"), VERSION, (), pool=pool, run=run, built_in=True
         )
 
-        apart = sorted(w.task_queue for w in workers._workers(builtin))  # noqa: SLF001 - what `run` enters
+        apart = sorted(w.task_queue for w in workers._project_workers(builtin))  # noqa: SLF001 - what `run` enters
         on_pool = sorted(w.task_queue for w in workers._pool_workers(builtin))  # noqa: SLF001 - what `run_pool` enters
 
     assert apart == ["builtin-beta", "control"]  # no workspace worker

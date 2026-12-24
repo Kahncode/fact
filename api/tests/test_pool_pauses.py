@@ -26,8 +26,9 @@ from httpx import ASGITransport, AsyncClient
 from mirror_github import FakeApp
 from people import admin_cookie, cookie_headers
 from people import person as add_person
-from scheduler_env import FakeTemporal, connect_runner, write_config
+from scheduler_env import FakeTemporal, connect_runner, declare_pools, write_config
 from sqlalchemy import select
+from task_repo import PROJECT
 
 POOL, CLOUD = "acme/local", "acme/cloud"
 PAUSE = "/api/v1/pools/acme/local/pause"
@@ -37,10 +38,8 @@ REASON = "five_hour 91% (reserve 10%)"
 
 @pytest.fixture
 def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    config = write_config(tmp_path, checkout, pool_cap=1)
-    project = checkout / ".fact" / "project.yaml"
-    text = project.read_text(encoding="utf-8").replace("pools:\n", "pools:\n  - {name: cloud}\n")
-    project.write_text(text, encoding="utf-8")
+    declare_pools(checkout, "{name: cloud}", "{name: local, max_concurrent_runs: 1}")
+    config = write_config(tmp_path, checkout)
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
     yield Settings()
@@ -113,12 +112,14 @@ async def test_a_paused_pool_holds_the_runs_going_on_until_it_ends_but_not_a_run
 ) -> None:
     clock = Clock(datetime.now(UTC) - timedelta(minutes=1))
     monkeypatch.setattr("fact.api.pool_pauses.utcnow", clock)
-    held = (await start_next(app.state, POOL)).started[0]  # cap 1: #4 holds the slot
+    held = (await start_next(app.state, PROJECT)).started[0]  # cap 1: #4 holds the slot
+    away = _body(clock.now + timedelta(hours=1))  # its other pool is paused too: the run waits for the first to end
+    await client.put("/api/v1/pools/acme/cloud/pause", json=away, headers=await _runner(app, CLOUD, "cloud-1"))
     await client.put(PAUSE, json=_body(clock.now + timedelta(minutes=10)), headers=await _runner(app))
     assert (await _hold(client, held.run_id))["pool"] == POOL  # its next runner step waits
     await client.post(f"/api/v1/runs/{held.run_id}/slot", json={"ask": False})  # held: it gives its slot back
     await client.post(f"/api/v1/runs/{held.run_id}/slot", json={"ask": True})  # and asks for one: not granted
-    assert (await start_next(app.state, POOL)).hold == Hold.POOL_PAUSED
+    assert (await start_next(app.state, PROJECT)).hold == Hold.POOL_PAUSED
     row = next(r for r in (await client.get("/api/v1/runs")).json() if r["id"] == held.run_id)
     assert datetime.fromisoformat(row["pool_hold"]["paused_until"]) == clock.now + timedelta(minutes=10)
 
@@ -133,7 +134,7 @@ async def test_a_paused_pool_holds_the_runs_going_on_until_it_ends_but_not_a_run
 
     await client.post(f"/api/v1/runs/{mine.json()['run_id']}/slot", json={"ask": False})
     clock.now += timedelta(minutes=20, seconds=1)  # the pause ended: the next pass grants the run it held
-    await start_ready(app.state, POOL)
+    await start_ready(app.state, PROJECT)
     assert temporal.signals[1:] == [(held.workflow_id, "slot_granted")]
     assert len(temporal.started) == 2  # noqa: PLR2004 - #4 and the person's #6: no new task took the slot
 
@@ -145,7 +146,7 @@ async def test_a_pause_of_another_pool_of_the_project_leaves_the_pool_available(
 
     listed = {p["name"]: p["pause"] for p in (await client.get("/api/v1/pools")).json()}
     preview = (await client.get("/api/v1/scheduler/preview")).json()
-    result = await start_next(app.state, POOL)
+    result = await start_next(app.state, PROJECT)
 
     assert (listed[POOL], listed[CLOUD]["set_by"]) == (None, "runner cloud-1")
     assert next(p for p in preview["pools"] if p["pool"] == POOL)["pause"] is None
@@ -158,11 +159,11 @@ async def test_a_pause_that_ended_holds_the_pool_no_more_at_the_next_start_ready
     clock = Clock(datetime.now(UTC))
     monkeypatch.setattr("fact.api.pool_pauses.utcnow", clock)
     await client.put(PAUSE, json=_body(clock.now + timedelta(minutes=10)), headers=await _runner(app))
-    await start_ready(app.state, POOL)
+    await start_ready(app.state, PROJECT)
     assert temporal.started == []
 
     clock.now += timedelta(minutes=10, seconds=1)
-    await start_ready(app.state, POOL)
+    await start_ready(app.state, PROJECT)
 
     assert temporal.started == ["run-gh-acme-app-4-1"]
 
@@ -193,8 +194,8 @@ async def test_a_project_admin_pauses_its_pool_with_no_end_and_resumes_it_a_memb
         assert paused.status_code == HTTPStatus.OK, paused.text
         pause = paused.json()["pause"]
         assert (pause["paused_until"], pause["set_by"], pause["reason"]) == (None, "person ada", "moving the PC")
-        result = await start_next(app.state, POOL)
-        assert (result.hold, temporal.started) == (Hold.POOL_PAUSED, [])
+        result = await start_next(app.state, PROJECT)
+        assert (result.hold, temporal.started) == (Hold.RUNNERS, [])  # `cloud` has no runner
         assert "until resumed" in result.reason
         listed = next(p for p in (await admin.get("/api/v1/pools/acme")).json() if p["name"] == POOL)
         assert listed["pause"] == pause

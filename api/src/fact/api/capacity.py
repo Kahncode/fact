@@ -3,9 +3,9 @@ Each runner pool's live capacity: the free slots its connected runners advertise
 
 A runner's heartbeat (`PUT /api/v1/runner/heartbeat`) records, for each pool it serves, how it runs it (`type`), its
 slots and how many are free, the runs holding its slots, its fact version and the secret names it lacks (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
-runner connecting, coming back after `GONE_AFTER`, or Docker answering again), so
-the route fills them (`start_ready`) without waiting for a sync pass. `start_next` starts a new task only while
-`connected` runners have a free slot, and `take`s one for each start: a runner's capacity is what it advertised less
+run that left its machine, a runner connecting, coming back after `GONE_AFTER`, or Docker answering again), so
+the route fills their projects (`start_ready`) without waiting for a sync pass. `start_next` starts a new task, and gives a run its slot back, only while
+`connected` runners have a free slot, and `take`s one for each: a runner's capacity is what it advertised less
 the starts given since, until its next heartbeat says again. A runner that says it stops (`stopped`) is gone at once.
 
 A runner's slots are its machine's, shared by every pool it serves, and starts are per pool: two pools may each be
@@ -83,10 +83,12 @@ async def seen(session: AsyncSession) -> dict[str, list[RunnerSeen]]:
     return dict(found)
 
 
-async def connected(session: AsyncSession, now: datetime) -> dict[str, list[RunnerSeen]]:
-    """Return each pool's connected runners (seen within `GONE_AFTER`), by machine id."""
+async def connected(
+    session: AsyncSession, now: datetime, pools: list[str] | None = None
+) -> dict[str, list[RunnerSeen]]:
+    """Return the connected runners (seen within `GONE_AFTER`) of each pool, or of `pools`, by machine id."""
     found: dict[str, list[RunnerSeen]] = defaultdict(list)
-    for row in await _rows(session):
+    for row in await _rows(session, pools):
         if _connected(row, now):
             found[row.pool].append(_seen(row))
     return dict(found)

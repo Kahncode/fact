@@ -462,7 +462,7 @@ export interface paths {
         post?: never;
         /**
          * Clear Pool Pause
-         * @description Clear the pool's pause, then fill it.
+         * @description Clear the pool's pause, then fill its project's free slots.
          */
         delete: operations["clear_pool_pause_api_v1_pools__project___pool__pause_delete"];
         options?: never;
@@ -1850,7 +1850,7 @@ export interface paths {
         get?: never;
         /**
          * Runner Heartbeat
-         * @description Record the runner's free slots on each pool it serves; fill each pool whose capacity came back.
+         * @description Record the runner's free slots on each pool it serves; fill each project a pool's capacity came back for.
          */
         put: operations["runner_heartbeat_api_v1_runner_heartbeat_put"];
         post?: never;
@@ -3034,7 +3034,7 @@ export interface paths {
         put?: never;
         /**
          * Scheduler Run Next
-         * @description Call `start_next` once for every pool, whether the scheduler is on or off; say what each started or why not.
+         * @description Call `start_next` once for every project, whether the scheduler is on or off; say what each started or why not.
          */
         post: operations["scheduler_run_next_api_v1_scheduler_run_next_post"];
         delete?: never;
@@ -4490,6 +4490,11 @@ export interface components {
             gate_project: string;
             /** Gate Run Id */
             gate_run_id: string;
+            /**
+             * Holds Plan
+             * @default false
+             */
+            holds_plan: boolean;
             /** Human Need */
             human_need?: string | null;
             /** Key */
@@ -4505,6 +4510,8 @@ export interface components {
              * @default false
              */
             running: boolean;
+            /** Task Key */
+            task_key: string;
         };
         /** GateChatIn */
         GateChatIn: {
@@ -4596,17 +4603,22 @@ export interface components {
             /** Workflow */
             workflow: string;
         };
-        /** GitHubJobFound */
-        GitHubJobFound: {
-            /** Actions Run Id */
-            actions_run_id: number | null;
-        };
-        /** GitHubJobIn */
-        GitHubJobIn: {
+        /** GitHubJobFindIn */
+        GitHubJobFindIn: {
+            /**
+             * After
+             * @default 0
+             */
+            after: number;
             /** Repository */
             repository: string;
             /** Workflow */
             workflow: string;
+        };
+        /** GitHubJobFound */
+        GitHubJobFound: {
+            /** Actions Run Id */
+            actions_run_id: number | null;
         };
         /** GitHubRunnerCheck */
         GitHubRunnerCheck: {
@@ -4655,6 +4667,22 @@ export interface components {
             repositories: string[];
             /** Token */
             token: string;
+        };
+        /**
+         * GrantedPool
+         * @description The pool giving a run its slot, with what a run on a `github` pool needs of it.
+         */
+        GrantedPool: {
+            /**
+             * Job Deadline Margin
+             * Format: duration
+             * @default PT30M
+             */
+            job_deadline_margin: string;
+            /** Pool */
+            pool: string;
+            /** Runner Workflow */
+            runner_workflow?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -4968,14 +4996,14 @@ export interface components {
         };
         /**
          * NextStart
-         * @description What one `start_next` did for a pool: the run it started, the candidates it passed over, or why nothing.
+         * @description What one `start_next` did for a project: the run it started, the candidates it passed over, or why nothing.
          */
         NextStart: {
             /** Granted */
             granted?: string[];
             hold?: components["schemas"]["Hold"] | null;
-            /** Pool */
-            pool: string;
+            /** Project */
+            project: string;
             /**
              * Reason
              * @default
@@ -5305,10 +5333,11 @@ export interface components {
          * PlanEnding
          * @description What the API does with a committed plan's task beyond the tracker writes (`fact.api.routers.plan_endings`).
          *
-         *     `run_id` is the committing planning run; `subject` and `answer` are its proposal's.
+         *     `run_id` is the committing planning run; `subject`, `answer` and `gate_answer` (a gate's chat's) are its proposal's.
          */
         PlanEnding: {
             answer?: components["schemas"]["TaskAnswer"] | null;
+            gate_answer?: components["schemas"]["ProposedAnswer"] | null;
             /** Run Id */
             run_id: string;
             subject: components["schemas"]["SubjectFate"];
@@ -5341,6 +5370,8 @@ export interface components {
              */
             detail: string;
             hold?: components["schemas"]["Hold"] | null;
+            /** Pool */
+            pool?: string | null;
             request: components["schemas"]["SlotRequest"];
         };
         /** PlannedTask */
@@ -5351,6 +5382,8 @@ export interface components {
              */
             detail: string;
             hold?: components["schemas"]["Hold"] | null;
+            /** Pool */
+            pool?: string | null;
             task: components["schemas"]["ReadyTask"];
         };
         /** PlanningStarted */
@@ -5438,11 +5471,16 @@ export interface components {
         };
         /**
          * PoolLoad
-         * @description A runner pool, keyed `<project>/<pool>`: its cap and the active runs of its project.
+         * @description A runner pool, keyed `<project>/<pool>`: its priority, its cap, its runs and its runners.
          */
         PoolLoad: {
-            /** Active */
+            /**
+             * Active
+             * @default 0
+             */
             active: number;
+            /** Granted At */
+            granted_at?: string | null;
             /**
              * Hold
              * @default
@@ -5455,8 +5493,13 @@ export interface components {
             pool: string;
             /** Pool Type */
             pool_type: string;
-            /** Projects */
-            projects?: string[];
+            /**
+             * Priority
+             * @default 0
+             */
+            priority: number;
+            /** Project */
+            project: string;
             /** Runners */
             runners?: components["schemas"]["RunnerSeen"][];
             /**
@@ -5663,7 +5706,8 @@ export interface components {
              * @default false
              */
             paused: boolean;
-            pool?: components["schemas"]["PoolLoad"] | null;
+            /** Pools */
+            pools?: components["schemas"]["PoolLoad"][];
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
             /** Settings */
@@ -5736,8 +5780,6 @@ export interface components {
         ProjectLoad: {
             /** Active */
             active: number;
-            /** Pool */
-            pool: string;
             /** Project */
             project: string;
         };
@@ -5866,6 +5908,23 @@ export interface components {
              * @default []
              */
             workflows: components["schemas"]["WorkflowOut"][];
+        };
+        /**
+         * ProposedAnswer
+         * @description The answer a gate's chat proposes: its decision and the instructions for the run.
+         *
+         *     The person edits it and sends it as their own answer, its instructions the answer's note (`GateAnswer.note`), or
+         *     commits it with the plan it goes with (`Proposal.gate_answer`).
+         */
+        ProposedAnswer: {
+            /** @description `approve` resumes the run with the instructions; `reject` declines */
+            decision: components["schemas"]["GateDecision"];
+            /**
+             * Instructions
+             * @description What the run's next session should do, agreed with the person: the gate's answer, whole
+             * @default
+             */
+            instructions: string;
         };
         /**
          * PublicTemporalOut
@@ -6445,6 +6504,7 @@ export interface components {
         };
         /** RunSlot */
         RunSlot: {
+            granted?: components["schemas"]["GrantedPool"] | null;
             /** Holds Slot */
             holds_slot: boolean;
             /** Run Id */
@@ -6488,6 +6548,8 @@ export interface components {
         };
         /** RunStarted */
         RunStarted: {
+            /** Pool */
+            pool?: string | null;
             /** Project */
             project: string;
             /** Run Id */
@@ -6634,6 +6696,8 @@ export interface components {
             pause?: components["schemas"]["PoolPause"] | null;
             /** Pool Type */
             pool_type: string | null;
+            /** Priority */
+            priority?: number | null;
             /** Runners */
             runners?: components["schemas"]["RunnerSeen"][];
             /**
@@ -7184,13 +7248,20 @@ export interface components {
              * Format: date-time
              */
             asked_at: string;
-            /** Project */
-            project: string;
             /**
-             * Restart
+             * Built In
              * @default false
              */
-            restart: boolean;
+            built_in: boolean;
+            /**
+             * By Person
+             * @default false
+             */
+            by_person: boolean;
+            /** Created At */
+            created_at?: string | null;
+            /** Project */
+            project: string;
             /** Run Id */
             run_id: string;
             /** Task Key */
@@ -7391,6 +7462,8 @@ export interface components {
             executor: components["schemas"]["StepExecutor"];
             /** Harness */
             harness?: string | null;
+            /** Machine Id */
+            machine_id?: string | null;
             /** Model */
             model?: string | null;
             /** Name */
@@ -12112,7 +12185,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GitHubJobIn"];
+                "application/json": components["schemas"]["GitHubJobFindIn"];
             };
         };
         responses: {

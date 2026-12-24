@@ -101,7 +101,7 @@ async def refuse_if_unserved(session: AsyncSession, project: str) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Not started: {why}")
 
 
-async def pool_hold(session: AsyncSession, project: str) -> tuple[Hold, str] | None:
+async def start_hold(session: AsyncSession, project: str) -> tuple[Hold, str] | None:
     """Return what holds every start of `project` and why: the factory's halt, a breaking upgrade, or None."""
     if (halted := await factory_halt.read(session)) is not None:
         return Hold.HALTED, halted.detail()

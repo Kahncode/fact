@@ -200,7 +200,7 @@ In a planning chat, `/` at the start of the message opens the **command menu** (
 - A row is the popover's row: the name in mono 14 (`/fact-diagnose`), the argument hint in mono 12 muted, the description in Small muted, cut with an ellipsis. The active row is `accent`.
 - Typing filters by name; the arrows move, Enter or Tab puts the command in the field, Escape closes it (`plan/use-command-menu`).
 
-A gate's chat has no Discard and no commit beside Send. Its panel (`gate-chat/answer-panel`) shows the gate's question and the agent's proposed answer: a `Segmented` Go on / Decline, the instructions in a `Textarea` with their limit, and **Send answer** (primary, `send`), which answers the gate. The proposal fills them until the person edits them; a newer one is then offered with **Use the new proposal** (secondary, `ai`).
+A gate's chat has no Discard and no commit beside Send while it only has an answer. Its panel (`gate-chat/answer-panel`) shows the gate's question and the agent's proposed answer: a `Segmented` Go on / Decline, the instructions in a `Textarea` with their limit, and **Send answer** (primary, `send`), which answers the gate. The proposal fills them until the person edits them; a newer one is then offered with **Use the new proposal** (secondary, `ai`). Once it has a plan, its panel and its actions are planning's (`gate-chat/gate-plan`), the gate's answer above the tabs when the commit gives it.
 
 Once a session ended, what takes the composer's place depends on how:
 
@@ -269,11 +269,11 @@ For a viewer who is not an admin of that repository on GitHub, Confirm is disabl
 
 ### PoolCard
 
-`runners/pool-card`, `runners/runners-section`. Settings' **Runners** is a `Section` with the pencil to `.fact/project.yaml`, then one card per pool. 
+`runners/pool-card`, `runners/runners-section`. Settings' **Runners** is a `Section` with the pencil to `.fact/project.yaml`, then one card per pool, the highest priority first. With several pools, a line says which one a run goes to.
 
 A card holds:
 
-- its name, a mono subsection;
+- its name, a mono subsection, then its priority among the project's pools (small, muted: `Priority 10`);
 - its status line in small `StatusChip`s: runners connected `passed`, or No runner connected `failed`; slots free; a pause `waiting`, with who set it;
 - **Pause** (destructive, `held`, opening an inline reason whose own Pause is destructive too) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
 - a `DataTable` of its runners, or the `factory` sketch's empty state with Connect a runner when there is none at all.

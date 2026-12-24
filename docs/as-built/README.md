@@ -60,7 +60,7 @@ Locally the factory database is the SQLite file `fact.db` and the artifact store
 ### How a run goes through them
 
 1. A person (`POST /api/v1/runs`) or `start_next` starts a run: the API writes its row, builds its input and starts the workflow in the project's Temporal namespace ([run start](run-start.md)).
-2. A runner of the project's pool picks the workflow up, prepares the workspace and runs the steps ([run lifecycle](run-lifecycle.md), [workflows](workflows.md)).
+2. A runner of the project's pools picks the workflow up, prepares the workspace and runs the steps ([run lifecycle](run-lifecycle.md), [workflows](workflows.md)).
 3. Each step reports to the API when it starts and ends, and sends its log and transcript to the artifact store while it runs ([artifacts and streams](artifacts-and-streams.md)).
 4. A step that needs a person opens a gate; the answer goes through the API to the waiting workflow ([gates and notifications](gates-and-notifications.md)).
 5. The run pushes its branch and opens, checks and merges its change set ([pushes](pushes.md), [change sets](change-sets.md)).

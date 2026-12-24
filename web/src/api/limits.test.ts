@@ -55,8 +55,8 @@ const NOT_TYPED = new Set([
   "GitHubJobDispatchIn.ref",
   "GitHubJobDispatchIn.repository",
   "GitHubJobDispatchIn.workflow",
-  "GitHubJobIn.repository",
-  "GitHubJobIn.workflow",
+  "GitHubJobFindIn.repository",
+  "GitHubJobFindIn.workflow",
   "NotificationCreate.dedupe_key", // the worker's
   "NotificationCreate.title",
   "PoolTokenCreate.name", // the panel's own "Runner <n>", renamed after
@@ -81,7 +81,8 @@ const NOT_TYPED = new Set([
   "RunnerRefusal.dedupe_key", // a runner's
   "RunnerRefusal.title",
   "RunnerResolve.dedupe_key", // a runner's
-  "StepCreate.name", // the worker's
+  "StepCreate.machine_id", // the worker's
+  "StepCreate.name",
   "StepUpdate.harness_version", // the worker's
   "StepUpdate.served_model",
   "VersionRepositories-Input.config_version", // a runner's, with the version it loaded

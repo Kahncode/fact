@@ -9,6 +9,7 @@ from typing import Any
 from fact.api import capacity
 from fact.api.mirror import store
 from fact.core.model_columns import utcnow
+from fact.core.slot_grants import GrantedPool
 from fact.core.types import RunResult
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -21,27 +22,35 @@ from temporalio.service import RPCError
 
 BETA = "beta"
 FIRED = datetime(2026, 11, 30, 3, 0, tzinfo=UTC)
-POOL = f"{PROJECT}/local"  # acme's own pool, the one its runs use
+POOL = f"{PROJECT}/local"  # acme's one pool
 BETA_POOL = f"{BETA}/local"
 
 
-BETA_YAML = PROJECT_YAML.replace("name: acme", f"name: {BETA}").split("task_source:")[0] + ("runner_pool: local\n")
+BETA_YAML = PROJECT_YAML.replace("name: acme", f"name: {BETA}").split("task_source:")[0] + "pools: [{name: local}]\n"
+LOCAL_POOL = "pools: [{name: local}]\n"  # what `task_repo` declares
 SCHEDULE = "title: {name}\ncron: '0 3 * * *'\nworkflow: maintenance\nprompt: {name}\n"
 
 
 def with_pool(text: str, cap: int) -> str:
-    """Return a `project.yaml` naming `runner_pool: local` with its own `local` pool declared, capped at `cap`."""
-    return text.replace(
-        "runner_pool: local\n", f"pools:\n  - {{name: local, max_concurrent_runs: {cap}}}\nrunner_pool: local\n"
-    )
+    """Return a `project.yaml` with its `local` pool capped at `cap`."""
+    return with_pools(text, f"{{name: local, max_concurrent_runs: {cap}}}")
+
+
+def with_pools(text: str, *pools: str) -> str:
+    """Return a `project.yaml` declaring `pools`, a YAML mapping each, in place of its one `local` pool."""
+    return text.replace(LOCAL_POOL, f"pools: [{', '.join(pools)}]\n")
+
+
+def declare_pools(checkout: Path, *pools: str) -> None:
+    """Declare `pools` in the `.fact/project.yaml` of `checkout`, before `write_config` caps its one `local` pool."""
+    project = checkout / ".fact" / "project.yaml"
+    project.write_text(with_pools(project.read_text(encoding="utf-8"), *pools), encoding="utf-8")
 
 
 def own_pool(checkout: Path, cap: int) -> None:
     """Give the project of `checkout` its own `local` pool capped at `cap`, in its `.fact/project.yaml`."""
     project = checkout / ".fact" / "project.yaml"
-    text = project.read_text(encoding="utf-8")
-    if "pools:" not in text:
-        project.write_text(with_pool(text, cap), encoding="utf-8")
+    project.write_text(with_pool(project.read_text(encoding="utf-8"), cap), encoding="utf-8")
 
 
 def write_config(tmp_path: Path, checkout: Path, *, pool_cap: int = 3, beta: Path | None = None) -> Path:
@@ -113,6 +122,7 @@ class FakeTemporal(FakeRoute):
         self.started: list[str] = []
         self.inputs: dict[str, tuple[str, object]] = {}  # workflow id -> (workflow type, its input)
         self.signals: list[tuple[str, str]] = []  # (workflow id, signal name)
+        self.granted: list[tuple[str, str]] = []  # (workflow id, the pool its slot was granted in)
         self.closed: dict[str, Closed] = {}  # workflow id -> how it closed; any other is open
         self.errors: dict[str, RPCError] = {}  # workflow id -> what describing it raises (not found: a lost workflow)
         self.namespaces: list[str | None] = []  # the namespace each use asked for (None: the factory's)
@@ -165,8 +175,10 @@ class FakeHandle:
     def fetch_history_events(self, **kwargs: object) -> AsyncIterator[HistoryEvent]:
         return self.temporal.fetch_history_events(**kwargs)
 
-    async def signal(self, name: str) -> None:
+    async def signal(self, name: str, arg: object = None) -> None:
         self.temporal.signals.append((self.workflow_id, name))
+        if isinstance(arg, GrantedPool):
+            self.temporal.granted.append((self.workflow_id, arg.pool))
 
     async def describe(self) -> Closed:
         self.temporal.described.append((self.temporal.namespaces[-1], self.workflow_id))

@@ -28,14 +28,14 @@ def write_config(tmp_path: Path, checkout: Path) -> Path:
     never read.
     """
     broken = tmp_path / "broken"
-    own = "pools:\n  - name: other\nrunner_pool: other"
+    own = "pools:\n  - name: other"
     write(
         broken,
-        {".fact/project.yaml": PROJECT_YAML.replace("runner_pool: local", own).replace("acme/app", "acme/broken")},
+        {".fact/project.yaml": PROJECT_YAML.replace("pools: [{name: local}]", own).replace("acme/app", "acme/broken")},
     )
     yaml = checkout / ".fact" / "project.yaml"
-    capped = "pools:\n  - name: local\n    max_concurrent_runs: 1\nrunner_pool: local"
-    yaml.write_text(yaml.read_text(encoding="utf-8").replace("runner_pool: local", capped), encoding="utf-8")
+    capped = "pools:\n  - name: local\n    max_concurrent_runs: 1"
+    yaml.write_text(yaml.read_text(encoding="utf-8").replace("pools: [{name: local}]", capped), encoding="utf-8")
     config = tmp_path / "fact.yaml"
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"

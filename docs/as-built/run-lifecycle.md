@@ -59,7 +59,7 @@ Any other exception `steps()` raises is an error of the workflow's code, such as
 2. It pauses the run's pool as a [runner configuration error](runner-pools.md#runner-configuration-errors) does, through the same activity and route, with the file and line.
 3. The run ends `failed`, its `end` with the cause `code_error`. It sends no `run_failed`: the paused pool's problem is the one notification.
 
-Such a run says nothing of its task, so `run_history_hold` passes over it: it neither counts toward the failure cap nor stops the count. A new run takes the task once a person resumed the pool.
+Such a run says nothing of its task, so `run_history_hold` passes over it: it neither counts toward the failure cap nor stops the count. A new run takes the task on the project's next pool that can take it, which the same error would pause in turn, or once a person resumed the pool.
 
 A pause that cannot be written is tried again every 10 minutes, the run's slot given back, and the run ends only after it. Ended uncounted with its pool open, its task would start again at once, for ever.
 
@@ -85,7 +85,7 @@ Outcomes are the same for every workflow (`RunOutcome`). What a run produced is 
 | `nothing_to_do` | `steps()` returned and no output was recorded, or an agent said there was nothing to do and the only output is `tasks` |
 | `failed` | a required step failed, the workflow's code raised an error, or a Temporal failure escaped `steps()` |
 | `needs_human` | a required step needs a person, a loop ran out of attempts, or a person stopped the run instead of answering a question |
-| `stopped` | a person stopped the run, a planning session paused, idled out, was discarded or was settled by an answer on its task, or a plan's commit ended the run at its gate |
+| `stopped` | a person stopped the run, a planning session paused, idled out, was discarded or was settled by an answer on its task or its gate, or a plan's commit ended the run at its gate |
 
 `steps()` returns None, or a `RunResult` to end another way. A required step that does not pass raises `RunEnded`, which the lifecycle turns into that end.
 
@@ -172,7 +172,7 @@ A wait on a person may last weeks, so a run holds no slot and no workspace durin
 
 Before the wait, the run:
 
-1. gives its slot back, so the pool's next task may start;
+1. gives its slot back, so the project's next task may start;
 2. checkpoints its branch (`before_wait`): what each clone holds uncommitted becomes one commit, `wip: <stage> #<attempt> before a wait, uncommitted work`, and is pushed ([Pushes](pushes.md));
 3. saves the files of the agent session the wait is in, if any;
 4. tears the workspace down.
@@ -183,13 +183,13 @@ A push or a session save that fails is retried on workflow timers, the delay dou
 
 Still failing after the hour, the run ends `failed`, its summary, and so its handoff note, naming what was not saved; its workspace is left as it is. Uncommitted work the checkpoint could not commit (a merge in progress, a clone off its task branch) ends it at once, as a retry would not change it. A push that ends a run anywhere still ends it here: a head fact did not push, or a held secret (`needs_human`).
 
-The next step that needs a workspace asks for a slot, prepares a fresh workspace from the pushed branch, puts the saved sessions back and runs setup again. It may land on another runner of the pool.
+The next step that needs a workspace asks for a slot, prepares a fresh workspace from the pushed branch, puts the saved sessions back and runs setup again. It may land on another runner, and on another of the project's pools: the grant names it ([choosing the pool](scheduler.md#choosing-the-pool)).
 
 Sessions are saved even on a runner's own machine, where the files would survive, so a resume never depends on the machine. A restore that fails is logged, and the resume then fails as for an unknown session.
 
-A paused pool holds a run going on the same way ([what a pause holds](runner-pools.md#what-a-pause-holds)): before each step that needs the runner it enters this wait and asks for a slot again. So does a run whose machine is not set up for its work, which paused the pool itself ([runner configuration errors](runner-pools.md#runner-configuration-errors)).
+A paused pool makes a run going on leave it the same way ([what a pause holds](runner-pools.md#what-a-pause-holds)): before each step that needs the runner it enters this wait and asks for a slot again. So does a run whose machine is not set up for its work, which paused the pool itself ([runner configuration errors](runner-pools.md#runner-configuration-errors)).
 
-The run asks for a slot through its run row (`wants_slot`) and waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new task. The request is on the row and the grant in Temporal's history, so both survive a worker restart. A light workspace gets its slot at once, past the pool's cap, because a person is waiting on it, except after a runner configuration error.
+The run asks for a slot through its run row (`wants_slot`) and waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new task. The request is on the row and the grant in Temporal's history, so both survive a worker restart. A light workspace gets its slot at once, past the cap, because a person is waiting on it, except after a runner configuration error.
 
 A slot release or request the API refuses is logged and the run goes on: its work matters more than the cap.
 

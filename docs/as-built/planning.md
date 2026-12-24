@@ -41,7 +41,7 @@ A project's list of closed tasks leaves session tasks out unless it asks for `st
 
 A planning run's workspace is light: its repositories are checked out, nothing is set up and nothing of them runs ([Sandboxes](sandboxes.md)).
 
-A planning run works on a branch of its own, `fact/plan/<...>` (`fact.core.tasks.planning_branch`: `gh:owner/repo#12` plans on `fact/plan/gh-12`, beside the task's `fact/gh-12`). Each clone starts it from the default branch, or from the branch once a checkpoint pushed it, so a draft resumes on it. Every planning run of the task shares it; Commit plan merges and deletes it, and Discard deletes it. No planning run writes the task's branch. The API chooses it when it starts the project's planning workflow (`FoundTask.planning`, `fact.api.run_start.run_input`); an AI edit works on its own session task's branch and a gate's chat on the gated run's.
+A planning run works on a branch of its own, `fact/plan/<...>` (`fact.core.tasks.planning_branch`: `gh:owner/repo#12` plans on `fact/plan/gh-12`, beside the task's `fact/gh-12`). Each clone starts it from the default branch, or from the branch once a checkpoint pushed it, so a draft resumes on it. Every planning run of the task shares it; Commit plan merges and deletes it, and Discard deletes it. No planning run writes the task's branch. The API chooses it when it starts the project's planning workflow (`FoundTask.planning`, `fact.api.run_start.run_input`); an AI edit works on its own session task's branch. A gate's chat has one of its own too, `fact/plan/gate-<...>` (`FoundTask.gated`).
 
 Why its own: once a run worked on the task, its branch holds that run's code, and a plan committed from there carried the code with it, so the commit was refused for files outside the planning paths.
 
@@ -49,7 +49,7 @@ Each turn ends with a checkpoint that commits what the clones hold (`docs: plann
 
 ### The task's code
 
-On a task with a started run that is not a planning run, the start reads the latest such run (`fact.api.task_branches.task_work`): its branch, `fact/<safe key>` (a scheduled task's run's own), becomes `RunInput.task_branch`, and the handoff note it left, if it ended and left one, `RunInput.handoff_ref`, which the task block shows. Every clone copies the remote's branches, so the branch is there as `origin/<branch>` without being checked out. The interactive step adds a section to the planner's context naming it (`fact.sdk.interactive_prompts.with_task_branch`): the planner reads it and never checks it out, merges, commits or pushes it, and a change the task's code needs goes into the instructions for its next run.
+On a task with a started run that is not a planning run, the start reads the latest such run (`fact.api.task_branches.task_work`): its branch, `fact/<safe key>` (a scheduled task's run's own), becomes `RunInput.task_branch`, and the handoff note it left, if it ended and left one, `RunInput.handoff_ref`, which the task block shows. Every clone copies the remote's branches, so the branch is there as `origin/<branch>` without being checked out. The interactive step adds a section to the planner's context naming it (`fact.sdk.interactive_prompts.with_task_branch`): the planner reads it and never checks it out, merges, commits or pushes it, and a change the task's code needs goes into the instructions for its next run. A gate's chat reads the gated run's branch the same way, and such a change goes into the gate's answer.
 
 The checkpoint records in `outputs.changes` each file the work branch changes against the default branch, from their merge base, with its diff (50 kB a file, 200 kB in all). It is read in the clone as the push happens; reading it back from GitHub would cost the App's token on every view.
 
@@ -120,7 +120,7 @@ Opening a PR for a person to review instead, with no merge by fact, is AI edit's
 
 ## Proposals
 
-A `Proposal` holds the tasks to create, the edits to existing ones, `subject`: what becomes of the tracker task the session is on, and `answer`: the answer for that task agreed in the conversation. A planning session's also holds `commit_title`, the subject of the commit that lands the spec, and `decisions`, its body, one line each. `subject` and `answer` are `fact.core.plan_subjects`'.
+A `Proposal` holds the tasks to create, the edits to existing ones, `subject`: what becomes of the tracker task the session is on, and `answer`: the answer for that task agreed in the conversation. A planning session's also holds `commit_title`, the subject of the commit that lands the spec, and `decisions`, its body, one line each. `subject` and `answer` are `fact.core.plan_subjects`'. A gate's chat's holds `gate_answer`, the answer to its gate.
 
 `fact.core.subject_refusal` checks the subject against the task before anything lands, and `apply_proposal` again. A session task needs no `subject`. A tracker task needs one, and:
 
@@ -129,6 +129,12 @@ A `Proposal` holds the tasks to create, the edits to existing ones, `subject`: w
 - `goes_on` needs the `answer`; an `answer` goes with `goes_on`, or as a Reschedule's instructions with `waits`;
 - an idea (`fact:idea` in the run's input) is `updated` or `replaced`, never left one;
 - a human task (`type:human`) has no next run: with `goes_on` its answer is Done or Drop, and it takes no instructions.
+
+A gate's chat's plan is about the task of the run at its gate (`ApplyProposalInput.gate`), and:
+
+- nothing updates that task, since a run started it;
+- `goes_on` needs the `gate_answer`, which goes with nothing else; `answer` only carries a Reschedule's instructions with `waits`;
+- an internal task (a scheduled one) is not in the tracker: it only stays or goes on.
 
 A proposal that edits a [started task](#started-tasks) is refused too, whoever writes it: `apply_proposal` checks every proposal, an unattended one too.
 
@@ -155,7 +161,7 @@ What a `subject` asks beyond the tracker writes is the API's: once the tasks are
 | `subject` | `apply_proposal` writes | `plan-ending` does |
 | --- | --- | --- |
 | `stays` | nothing | not called: a hold or a gate stays open |
-| `goes_on` | nothing | gives the `answer` as the card does: Reschedule and Done release the hold with the instructions for its next run (a human task's Done closes it), Drop closes it as not planned. What the card's routes refuse is refused (409) |
+| `goes_on` | nothing | gives the `answer` as the card does: Reschedule and Done release the hold with the instructions for its next run (a human task's Done closes it), Drop closes it as not planned. What the card's routes refuse is refused (409). A gate's chat's answers the gate with the `gate_answer` instead; a gate already closed is left as it is |
 | `waits` | a blocked-by link to each task created | stops a run waiting at a gate, releases the hold, stores the `answer`'s instructions for its next run. A human task keeps `fact:needs-human`, which brings it to the Inbox once the new tasks are done |
 | `updated` | the edit of its key | not called |
 | `replaced` | its close as not planned, with the comment | stops a run waiting at a gate and closes the PRs its runs left open unmerged; its branch stays |

@@ -115,6 +115,8 @@ class UsageWindow(BaseModel):
 
 
 class ClaudeUsage(BaseModel):
+    """An account's usage windows: Claude's, or a Codex subscription's (`fact.core.usage_reserve` names them)."""
+
     model_config = ConfigDict(frozen=True)
 
     windows: tuple[UsageWindow, ...] = ()

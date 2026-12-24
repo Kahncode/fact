@@ -56,7 +56,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `ui` | `url`, the UI's public origin. Every run link fact writes outside itself is `<url>/projects/<project>/runs/<run>`; without it there is no link. |
 | `api` | `host`, `port`, `url`, `anonymous_stream_limit` 100. |
 | `concurrency` | `max_failed_runs` 3: failed runs in a row before the scheduler stops retrying a task. |
-| `task_sync` | a full pass every `interval_seconds` 3600 of at most `max_seconds` 3300, a first sync looked for every `first_sync_poll_seconds` 5 and retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500, `hydrate_max_age_seconds` 600, `crawl_interval_seconds` one day, `crawl_pages_per_pass` 5; under `fact dev`, a pass every `dev_interval_seconds` 120 of at most `dev_max_seconds` 60. |
+| `task_sync` | a full pass every `interval_seconds` 3600 of at most `max_seconds` 3300, a first sync looked for every `first_sync_poll_seconds` 5 and retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500, `hydrate_max_age_seconds` 600, `hydrate_closed_max_age_seconds` one day, `crawl_interval_seconds` one day, `crawl_pages_per_pass` 5; under `fact dev`, a pass every `dev_interval_seconds` 120 of at most `dev_max_seconds` 60. |
 | `interactive` | `idle_stop` 30 min: a planning session without a message that long ends, keeping its draft. |
 | `access` | `ttl` 15 min and `max_age` 6 h of a stored project role ([auth](auth.md)). |
 | `worker` | `keep_awake` true, `config_poll_seconds` 30, `config_fallback_seconds` 300. |
@@ -66,12 +66,12 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `supabase` | `url`, `audience`, `publishable_key` of the hosted sign-in, and `secret_key`, with which an invitation creates the account ([auth](auth.md#invitations)). |
 | `email` | `resend_api_key` and `sender` (`fact <no-reply@sofact.dev>`) of the email fact sends itself, an invitation. Without the key, none. |
 | `sentry`, `posthog` | Error reports and analytics; nothing is sent while they are unset ([observability](observability.md)). |
-| `claude` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05, `usage_source` `stream` or `login`. |
+| `claude` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05, `usage_source` `stream` or `login`. The reserve covers a Codex subscription too ([usage watch](runner-pools.md#usage-watch)). |
 | `runner` | `slots`: how many runs this machine takes at once, 1 by default. `pools`: the pools its runner serves, each with its token and how it runs it ([runners](runners.md)). |
 
 There is no factory-wide cap on runs. Concurrency is each pool's `max_concurrent_runs` (default 2), and a pool belongs to one project.
 
-A project's config that declares two pools of one name, or whose `runner_pool` names no declared pool, is refused. So are two `runner.pools` entries for one pool.
+A project's config that declares two pools of one name is refused. So are two `runner.pools` entries for one pool.
 
 ### Runner-local settings
 
@@ -107,7 +107,7 @@ Commands are argument lists, never shell strings.
 | `name`, `fact` | The project's name, and the range of fact versions it works with. Both required. |
 | `repositories` | At least one: `full_name`, `role`, `default_branch` (`main`), `merge_order`. |
 | `task_source` | `{type: github, repo: owner/repo}`. Without one, the project has internal tasks only. |
-| `pools`, `runner_pool` | The project's runner pools and the one its runs use. None declared: one pool named `local`. |
+| `pools` | The project's runner pools, all used by its runs, the highest `priority` first ([runner pools](runner-pools.md)). None declared: one pool named `local`. |
 | `default_sandbox` | The sandbox of a workflow that names none, where a runner runs the pool in Docker; none set, fact's stock image, below. |
 | `workflows.plan` | The planning workflow Plan and New task start; without one the project has no planner. |
 | `step_defaults` | Overrides of the step limits, per executor. |
@@ -121,7 +121,7 @@ Commands are argument lists, never shell strings.
 
 Path globs are matched against the whole path: `*` stays within one folder and `**` spans any number, so `*.md` is a top-level file and `docs/**` everything under `docs/`.
 
-A pool entry is a name and `max_concurrent_runs`. A `github` pool also has its runner workflow's file name and `job_deadline_margin` ([GitHub runners](github-runners.md)). An old `runner_pool` mapping is refused with a message saying where its fields went.
+A pool entry is a name, a `priority` (an integer, 0 by default) and `max_concurrent_runs`. A `github` pool also has its runner workflow's file name and `job_deadline_margin` ([GitHub runners](github-runners.md)). A `runner_pool` is refused as an unknown field.
 
 The factory keys every pool by its owner and name, `<project>/<pool>`, and writes it `<project>.<pool>` in queue and file names. No pool name holds a dot, so the last one always splits them, and two projects may each have a pool named `docker`.
 

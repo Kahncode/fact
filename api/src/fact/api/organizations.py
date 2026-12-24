@@ -5,7 +5,8 @@ Organizations (`docs/spec/access.md`, Organizations are rows, not a UI): `defaul
 deprecated `fact.yaml` import), and `assign_missing` gives it to every project without one.
 """
 
-from fact.core.models import Organization, Project
+from fact.core.models import Project
+from fact.core.organization_models import Organization
 from fact.core.project_names import DEFAULT_ORGANIZATION
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

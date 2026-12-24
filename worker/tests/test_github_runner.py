@@ -40,10 +40,11 @@ class FakeGitHub:
         body = json.loads(request.content)
         self.credentials.add(request.headers.get("authorization"))
         if action == "find":
+            after = body.pop("after")
             assert body == JOB
-            listed = self.dispatches and not self.lag
+            listed = [] if self.lag else range(FIRST_RUN, FIRST_RUN + len(self.dispatches))
             self.lag = max(0, self.lag - 1)
-            return httpx.Response(200, json={"actions_run_id": FIRST_RUN if listed else None})
+            return httpx.Response(200, json={"actions_run_id": next((n for n in listed if n > after), None)})
         if action == "dispatch":
             self.dispatches.append(body)
             return httpx.Response(204)
@@ -84,6 +85,17 @@ async def test_a_retried_dispatch_finds_the_job_an_earlier_attempt_dispatched() 
     found = await retry.run(activities.dispatch_github_runner, SPEC)
 
     assert (found, len(github.dispatches)) == (FIRST_RUN, 1)
+
+
+async def test_a_run_back_on_the_pool_dispatches_a_new_job_and_never_takes_the_one_it_left() -> None:
+    github = FakeGitHub()
+    activities = _activities(github)
+    left = await ActivityEnvironment().run(activities.dispatch_github_runner, SPEC)
+
+    back = SPEC.model_copy(update={"after": left})  # the job it left is still listed, under the same name
+    found = await ActivityEnvironment().run(activities.dispatch_github_runner, back)
+
+    assert (found, len(github.dispatches)) == (FIRST_RUN + 1, 2)
 
 
 @pytest.mark.parametrize("listed", [True, False])

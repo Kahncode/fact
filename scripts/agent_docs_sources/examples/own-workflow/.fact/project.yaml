@@ -1,6 +1,6 @@
 # The project's fact config, on fact's stock workflows, with a workflow, a route hook and a schedule of its own.
 name: billing
-fact: ">=0.29"
+fact: ">=0.30"
 extends: stock
 repositories:
   - full_name: acme/billing
@@ -14,5 +14,4 @@ workflows:
 pools:
   - name: default
     max_concurrent_runs: 2
-runner_pool: default
 classify: {}

@@ -12,6 +12,7 @@ from fact.api.run_start import run_input
 from fact.api.run_start_search import find_task
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
+from fact.core.pools import RunnerPoolSettings, keyed
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI, HTTPException
 from httpx import AsyncClient
@@ -60,7 +61,9 @@ async def test_find_an_issue_and_build_its_run_input(settings: Settings) -> None
     found = await find_task(settings, list(settings.projects), "gh:acme/app#12", None)
     assert found.check.missing_deps == []
     assert found.check.task.type == "bug"
-    spec = run_input(replace(found, workflow="standard"), "run-1")  # a start routes it first
+    spec = run_input(
+        replace(found, workflow="standard"), "run-1", keyed("acme", RunnerPoolSettings(name="local"))
+    )  # a start routes it first
     assert [(r.full_name, r.branch) for r in spec.repos] == [("acme/app", "fact/gh-12")]
     assert spec.task.key == "gh:acme/app#12"
 

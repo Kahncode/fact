@@ -11,7 +11,7 @@ closed already, or must stay released so it starts again once the new tasks are 
 
 from enum import StrEnum
 
-from fact.core.gates import NOTE_MAX_CHARS
+from fact.core.gates import NOTE_MAX_CHARS, ProposedAnswer
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -50,7 +50,7 @@ class PlanEnding(BaseModel):
     """
     What the API does with a committed plan's task beyond the tracker writes (`fact.api.routers.plan_endings`).
 
-    `run_id` is the committing planning run; `subject` and `answer` are its proposal's.
+    `run_id` is the committing planning run; `subject`, `answer` and `gate_answer` (a gate's chat's) are its proposal's.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -58,6 +58,7 @@ class PlanEnding(BaseModel):
     run_id: str
     subject: SubjectFate
     answer: TaskAnswer | None = None
+    gate_answer: ProposedAnswer | None = None
 
 
 # the stop reasons of a run a plan's commit ends at its gate: its task is replaced, or waits for the tasks created; the

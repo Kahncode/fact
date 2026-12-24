@@ -110,11 +110,8 @@ async def touch(session: AsyncSession, run: Run) -> Touched:
     return Touched(run_id=run.id, human_touches=run.human_touches)
 
 
-@router.post("/runs/{run_id}/gates/{gate_id}", dependencies=[project("write", by_gate())])
-async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Request, session: Session) -> Touched:
-    """Answer an open gate; 409 with the workflow's message when that gate is not open."""
-    run, handle = await run_handle(request, session, run_id)
-    answer = GateAnswer(gate_id=gate_id, decision=body.decision, note=body.note, data=body.data)
+async def send_answer(run: Run, handle: WorkflowHandle, answer: GateAnswer) -> None:
+    """Answer the run's gate through its workflow; 409 with the workflow's message when that gate is not open."""
     try:
         await handle.execute_update(ANSWER_GATE, answer, rpc_timeout=WORKER_TIMEOUT)
     except WorkflowUpdateFailedError as exc:
@@ -122,7 +119,14 @@ async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Re
         raise HTTPException(status.HTTP_409_CONFLICT, message) from exc
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
-    log.info("gate_answered", run_id=run.id, gate_id=gate_id, decision=body.decision)
+    log.info("gate_answered", run_id=run.id, gate_id=answer.gate_id, decision=answer.decision)
+
+
+@router.post("/runs/{run_id}/gates/{gate_id}", dependencies=[project("write", by_gate())])
+async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Request, session: Session) -> Touched:
+    """Answer an open gate; 409 with the workflow's message when that gate is not open."""
+    run, handle = await run_handle(request, session, run_id)
+    await send_answer(run, handle, GateAnswer(gate_id=gate_id, decision=body.decision, note=body.note, data=body.data))
     detail = {"gate_id": gate_id, "decision": body.decision, "note": body.note}
     await audit.record(session, request, "gate.answer", run.id, detail=detail)
     await analytics_runs.gate_answered(session, run, gate_id, body.decision, request.state.viewer.user_id)

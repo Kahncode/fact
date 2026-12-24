@@ -25,6 +25,7 @@ from fastapi import FastAPI
 from mirror_github import FakeApp, MirrorGitHub
 from scheduler_env import FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
+from task_repo import PROJECT
 from temporalio.service import RPCError, RPCStatusCode
 
 POOL = "acme/local"  # acme's own pool
@@ -54,7 +55,7 @@ async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
 async def _running(app: FastAPI, run_id: str | None = None, **values: object) -> str:
     """Show a run (the pool's next start, or `run_id`) `running` and created 30 minutes ago; return its id."""
     if run_id is None:
-        run_id = (await start_next(app.state, POOL)).started[0].run_id
+        run_id = (await start_next(app.state, PROJECT)).started[0].run_id
     created = datetime.now(UTC) - timedelta(minutes=30)
     async with app.state.sessions() as session:
         values = {"status": RunStatus.RUNNING, "created_at": created, "started_at": created, **values}

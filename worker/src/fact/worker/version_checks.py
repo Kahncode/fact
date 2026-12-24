@@ -2,8 +2,7 @@
 What a loaded version's config must hold before its workflows run (`loader.load_project`), each failure classified.
 
 Its `fact` range includes this fact version (`project` when the factory moved past it, `factory` when it only allows
-newer ones), `.fact/project.yaml` parses (`project`; its `runner_pool` names one of its own pools),
-and on a `docker` pool each sandbox its workflows name (else the stock image) has its folder and builds (`project`), with Docker available
+newer ones), `.fact/project.yaml` parses (`project`), and on a `docker` pool each sandbox its workflows name (else the stock image) has its folder and builds (`project`), with Docker available
 (`machine`), and no workflow's `sandbox_args` weakens the isolation unless the pool's owner allows it (`project`).
 """
 
@@ -12,7 +11,6 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 
 from fact.core.config_files import ConfigError
-from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import (
     FACT_DIR,
     PROJECT_FILE,
@@ -20,7 +18,6 @@ from fact.core.project_config import (
     ProjectConfig,
     incompatible,
     load_project_config,
-    project_pool,
 )
 from fact.core.refusals import RefusalClass
 from fact.core.runner_settings import RunnerPool
@@ -48,11 +45,6 @@ def check_range(config: ProjectConfig | None) -> None:
             mismatch.reason, refusal_class=RefusalClass.FACTORY, cause="fact_version", subject=config.fact
         )
     raise IncompatibleProjectError(mismatch.reason, file=PROJECT_YAML)
-
-
-def pool_of(project: str, config: ProjectConfig | None) -> RunnerPoolSettings:
-    """Return the project's own pool its config names, keyed `<project>/<pool>` (its `local` pool without a config)."""
-    return project_pool(project, config)
 
 
 def project_config_of(checkout: Path, *, built_in: bool = False) -> ProjectConfig | None:

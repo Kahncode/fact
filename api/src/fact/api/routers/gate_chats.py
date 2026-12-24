@@ -10,7 +10,9 @@ person's start (`start_task` with `plan`, trigger `plan`): a run of that project
 the session prepared as the page opened (`fact.api.prepared_sessions`, `chat`), when there is one. 409 once the gate is
 closed (answered, or its run ended), and while the chat's run is open: a message to it goes to its session.
 
-The gate is answered as any gate is (`POST /runs/{run_id}/gates/{gate_id}`), which ends the chat.
+The gate is answered as any gate is (`POST /runs/{run_id}/gates/{gate_id}`), which ends the chat and discards the plan
+it holds, if any (`holds_plan`: its card asks the person to confirm first). A chat that ends in a plan commits it as a
+planning session does, about the gated run's task (`fact.api.routers.plan_endings`).
 """
 
 from typing import Annotated
@@ -28,8 +30,10 @@ from fact.api.planning_sessions import reopen_session_task, session_not_started
 from fact.api.routers.run_start import RunStart, start_task
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.conversation import MESSAGE_MAX_CHARS
+from fact.core.enums import RunOutcome
 from fact.core.logging import get_logger
-from fact.core.models import Project
+from fact.core.models import Project, Run, RunOutputRow
+from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -55,10 +59,12 @@ class GateChat(BaseModel):
     running: bool = False  # that run is open: a message continues it
     gate_run_id: str
     gate_project: str  # the gated run's own project: its page is that project's run `gate_run_id`
+    task_key: str  # the gated run's task, which a plan is about
     gate_id: str
     gate_open: bool  # the gate waits for its answer; once answered (or its run ended) the chat is over
     question: str  # what the gate asks, as its run wrote it
     human_need: str | None = None  # `action`, `instruction` or `retry`; None for a choice
+    holds_plan: bool = False  # an uncommitted plan, not only an answer: answering the gate discards it
 
 
 async def _read(session: AsyncSession, gate: Gate) -> GateChat:
@@ -73,11 +79,26 @@ async def _read(session: AsyncSession, gate: Gate) -> GateChat:
         running=run is not None and run.status in ACTIVE_STATUSES,
         gate_run_id=gate.run.id,
         gate_project=await session.scalar(select(Project.name).where(Project.id == gate.run.project_id)) or "",
+        task_key=gate.run.task_key,
         gate_id=gate.gate_id,
         gate_open=gate.is_open,
         question=gate.question,
         human_need=gate.human_need,
+        holds_plan=run is not None and await _holds_plan(session, run),
     )
+
+
+async def _holds_plan(session: AsyncSession, run: Run) -> bool:
+    """Whether the chat's last run holds a plan nobody committed: tasks to write, or the commit subject of a spec change."""
+    if run.outcome == RunOutcome.SUCCEEDED:
+        return False
+    query = select(RunOutputRow.data).where(
+        RunOutputRow.run_id == run.id,
+        RunOutputRow.key == PROPOSAL_KEY,
+        RunOutputRow.state.is_(None) | RunOutputRow.state.not_in(SETTLED_PROPOSALS),
+    )
+    data = await session.scalar(query) or {}
+    return any(data.get(field) for field in ("create", "edit", "commit_title"))
 
 
 @router.get("/runs/{run_id}/gates/{gate_id}/chat", dependencies=[project("read", by_gate(), anonymous=True)])
@@ -121,7 +142,7 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
             opening_context=context,
             message=message,
             choice=body.choice,
-            run_id=prepared,
+            prepared=prepared,
         )
     except Exception:  # a refusal, Temporal down or anything else: a chat task no run took goes
         await session.rollback()

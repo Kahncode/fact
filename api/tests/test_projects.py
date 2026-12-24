@@ -14,8 +14,9 @@ from fact.core.enums import RunStatus
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
-from fact.core.models import Organization, Project, Run
+from fact.core.models import Project, Run
 from fact.core.onboarding import OnboardingChoices
+from fact.core.organization_models import Organization
 from fact.core.project_names import (
     DEFAULT_ORGANIZATION,
     SYSTEM_NAME_RULE,
@@ -111,14 +112,16 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
 
     assert [r["full_name"] for r in activated["repositories"]] == [HOME]
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
-    assert detail["settings"]["runner_pool"] == "local"  # read from .fact/project.yaml
-    assert detail["pool"] == {
+    [pool] = detail["pools"]
+    assert pool == {
         "pool": f"{PROJECT}/local",  # its own pool: none declared, one `local`
         "pool_type": "runners",
         "max_concurrent_runs": 2,
         "active": 0,
         "slots": 0,
-        "projects": [PROJECT],
+        "priority": 0,
+        "granted_at": None,
+        "project": PROJECT,
         "runners": [],
         "hold": f"no runner of pool {PROJECT}/local is connected",
         "pause": None,
@@ -136,14 +139,16 @@ async def test_a_project_without_a_checkout_reads_its_settings_from_github(
     client: AsyncClient, github: FakeHomes
 ) -> None:
     await _onboard(client)
-    gpu = "pools: [{name: local}, {name: gpu, max_concurrent_runs: 5}]\nrunner_pool: gpu"
-    github.files[HOME] = PROJECT_YAML.replace("runner_pool: local", gpu)
+    gpu = "pools: [{name: local}, {name: gpu, max_concurrent_runs: 5, priority: 1}]"
+    github.files[HOME] = PROJECT_YAML.replace("pools: [{name: local}]", gpu)
 
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
 
     assert detail["path"] is None
-    assert detail["settings"]["runner_pool"] == "gpu"  # as on GitHub now
-    assert (detail["pool"]["pool"], detail["pool"]["max_concurrent_runs"]) == (f"{PROJECT}/gpu", 5)
+    assert [(p["pool"], p["priority"], p["max_concurrent_runs"]) for p in detail["pools"]] == [  # as on GitHub now
+        (f"{PROJECT}/gpu", 1, 5),
+        (f"{PROJECT}/local", 0, 2),
+    ]
 
 
 @pytest.mark.usefixtures("github")

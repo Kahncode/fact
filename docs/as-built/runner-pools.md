@@ -4,17 +4,17 @@ A runner pool as the factory sees it: its cap, the capacity its runners advertis
 
 ## Pools
 
-A pool belongs to one project and is keyed `<project>/<pool>` everywhere, so no pool serves two projects. A project declares any number under `pools` in its `.fact/project.yaml` and runs on the one its `runner_pool` names. A project that declares none has one, `local`.
+A pool belongs to one project and is keyed `<project>/<pool>` everywhere, so no pool serves two projects. A project declares any number under `pools` in its `.fact/project.yaml`, and its runs use all of them, by priority ([choosing the pool](scheduler.md#choosing-the-pool)). A project that declares none has one, `local`.
 
-A project's pool gives its name and `max_concurrent_runs` (2 by default). A pool served by GitHub runners says `type: github` with its workflow. How a machine runs a pool, `docker` or `local`, is that runner's own setting, never the project's.
+A project's pool gives its name, its `priority` (an integer, 0 by default, the highest first) and `max_concurrent_runs` (2 by default). To move a project's work to another pool, change priorities; the next grants follow them. A pool served by GitHub runners says `type: github` with its workflow. How a machine runs a pool, `docker` or `local`, is that runner's own setting, never the project's.
 
-The API reads `.fact/project.yaml` from the project's checkout, else from its home on GitHub, at most every 30 seconds. While it cannot be read, the project stays on the pools it last declared, with its active runs counted there and its tasks held.
+The API reads `.fact/project.yaml` from the project's checkout, else from its home on GitHub, at most every 30 seconds. While it cannot be read, the project keeps the pools it last declared, with its active runs counted there and its tasks held.
 
-A project's admin reads its pools at `GET /pools/{project}`, a factory admin every pool at `GET /pools`. Each shows the cap, slots held, pause, every runner with a token (connected or not) and the tokens no runner has used.
+A project's admin reads its pools at `GET /pools/{project}`, a factory admin every pool at `GET /pools`. Each shows the priority, the cap, slots held, pause, every runner with a token (connected or not) and the tokens no runner has used.
 
 ## Capacity
 
-A new task starts only while a connected runner of its pool has a free slot. The pool's cap applies as well ([slots](scheduler.md#slots)).
+A pool takes a new task only while one of its connected runners has a free slot. The pool's cap applies as well ([slots](scheduler.md#slots)). A pool that has neither is passed over for the next one.
 
 Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves, it says how it runs it, its machine's slots and the free ones, whether other pools share them, the runs holding them, its fact version, and the names of the secrets it lacks, never a value. It says nothing about usage.
 
@@ -34,46 +34,46 @@ A machine's first heartbeat on a pool, or its first after being gone, tells the 
 
 Each start takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. Two starts in a row therefore never go past what a runner offered.
 
-A heartbeat fills the pool only when its capacity comes back from none. One that offers a slot a granted run has not claimed yet would otherwise start another run.
+A heartbeat fills the project's pools only when its pool's capacity comes back from none. One that offers a slot a granted run has not claimed yet would otherwise start another run.
 
 A heartbeat between a start and the moment its workspace is prepared may offer that slot again. One run too many can then start; it waits in Temporal for the runner's slot.
 
-A run asking for its slot back answers to the cap alone, never to the advertised slots. A [restart](scheduler.md#slots) is the exception: it asks for its first slot as a new task does, so it needs a free one advertised too, and takes it.
+A run asking for its slot back needs a free one advertised too, and takes it, as a new task does. Why: the grant chooses the pool, and a pool whose machines are full would only make the run wait there while another could take it.
 
 A `github` pool has no runner waiting for work: each run dispatches its own job ([GitHub runners](github-runners.md)). Its cap holds it, and so does having no long-lived runner connected on any of the project's pools, since the project's workflows run on those.
 
 ## Pool pause
 
-A pause stops the scheduler from starting new tasks in one pool, and holds the runs going on in it at their next step that needs the runner. A person's start works.
+A pause stops the scheduler from starting new tasks in one pool, and makes the runs going on in it leave it at their next step that needs the runner. The project's other pools take the work. A person's start works, on another connected pool when there is one.
 
-`pool_pauses` holds one row per pool: until when, the reason, who set it and when, and since when the pool has been paused (`since`). The pause is checked before the runners' capacity and before any candidate, so the preview and `start_next` give the real reason.
+`pool_pauses` holds one row per pool: until when, the reason, who set it and when, and since when the pool has been paused (`since`). A pool's pause is checked before its cap and its runners' capacity, and every pool before any candidate, so the preview and `start_next` give the real reason.
 
 `since` is kept while one pause follows another before it ended: moved later by a runner, or replaced by a person. fact's own, for a [runner configuration error](#runner-configuration-errors), starts a new one. A pause set on a pool whose last pause had ended starts a new `since`.
 
 ### What a pause holds
 
-Before each step that needs the runner (an agent session, the checks, a script), a run holding its slot asks `GET /runs/{id}/pool-hold` through the `read_pool_hold` control activity (`sdk/src/fact/sdk/pool_holds.py`). Held, it enters a [long wait](run-lifecycle.md#long-waits): its slot given back, its work pushed, the session the step resumes saved, its workspace torn down. It then asks for a slot again. A restart, which holds no slot yet, asks the same before its first workspace. A check that fails is logged and the run goes on.
+Before each step that needs the runner (an agent session, the checks, a script), a run holding its slot asks `GET /runs/{id}/pool-hold` through the `read_pool_hold` control activity (`sdk/src/fact/sdk/pool_holds.py`). Held, it enters a [long wait](run-lifecycle.md#long-waits): its slot given back, its work pushed, the session the step resumes saved, its workspace torn down. It then asks for a slot again, and goes on in the first pool that can take it. A restart, which holds no slot yet, asks the same before its first workspace. A check that fails is logged and the run goes on.
 
-`start_next` grants no slot to a run the pause holds (`api/src/fact/api/run_holds.py`), so the run waits until the pause ends. The next scheduling pass then grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
+`start_next` never picks a paused pool for a run its pause holds (`fact.core.pool_choice.pick_for`). So the run waits on a pause only while every pool of its project is paused: the hold it shows is then the pause that ends first (`api/src/fact/api/run_holds.py`). Once one ends, the next scheduling pass grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
 
-The pause holds every run of its pool but two:
+The pause holds every run in its pool but two:
 
-- a run a person started at or after the pause's `since`;
-- a run with a light workspace (planning, AI edit, a gate's chat), which never asks, and gets its slot past the cap and the pause. One that is not a chat and raised a [runner configuration error](#runner-configuration-errors) waits for the pause as any run does.
+- a run a person started at or after the pause's `since`, which still takes an unpaused connected pool first when it asks for a slot;
+- a run with a light workspace (planning, AI edit, a gate's chat), which never asks, and gets its slot past the cap and the pause. One that is not a chat and raised a [runner configuration error](#runner-configuration-errors) asks for its slot as any run does.
 
-A restart is held whenever it started: the run an upgrade, or the recovery of a lost run, starts in place of one it stopped is the factory's start (`started_by` `scheduler`, trigger `restart`), as no person chose to spend. Its start only [asks for its slot](scheduler.md#slots), so it prepares nothing until the pause ends, and then goes on from its branch with its PR and handoff note. Whoever restarts it looks up no pool: it sends `restart_of`, and the hold is read from the run's own project.
+A restart is held whenever it started: the run an upgrade, or the recovery of a lost run, starts in place of one it stopped is the factory's start (`started_by` `scheduler`, trigger `restart`), as no person chose to spend. Its start only [asks for its slot](scheduler.md#slots), so it prepares nothing until a pool takes it, and then goes on from its branch with its PR and handoff note. Whoever restarts it looks up no pool: it sends `restart_of`, and the hold is read from the run's own project.
 
 A step that is running is never interrupted. Waiting for CI or a review and merging need no runner, so a held run still sees CI's result and merges an approved change set. The classify session before an auto-merge is an agent session, so it waits for the pause to end.
 
 The hold check, the request and the grant are in Temporal's history and the run row, so a worker or API restart during the pause loses nothing.
 
-The run's status says `held:` with the pause's detail. The runs list and the run's page show `pool_hold` (`RunRow`, `RunDetail`): the pool, until when, and the pause's detail, for an open run asking for a slot that the pause holds.
+The run's status says `held:` with the pause's detail. The runs list and the run's page show `pool_hold` (`RunRow`, `RunDetail`): the pool, until when, and the pause's detail, for an open run asking for a slot while the pauses of all its project's pools hold it.
 
-The check adds no breaking change: older workers never call the new route, and the routes they call answer as before (`API_COMPAT` unchanged). An older generation's run asking for a slot in a paused pool now waits for the pause to end, as a new run does.
+An older generation's worker cannot follow a grant to another pool: its run would prepare its workspace on the pool it started on. The grant and the answer to `POST /runs/{id}/slot` changed shape for it, so `API_COMPAT` moved to 10 and an upgrade across it is a [breaking one](upgrades.md).
 
 ### Daily budget
 
-A project that sets `budget_usd_per_day` is held by the same mechanism, alone in its pool, once it has spent it (`core/src/fact/core/budget.py`, `api/src/fact/api/budgets.py`).
+A project that sets `budget_usd_per_day` is held by the same mechanism, on all its pools, once it has spent it (`core/src/fact/core/budget.py`, `api/src/fact/api/budgets.py`).
 
 Its spend of the day is read from state on each read, never stored: the costs its runs' steps reported, by the step's end, since 00:00 UTC. An agent step with no reported cost (NULL) adds nothing and is counted as unknown; a step without a harness has no cost and is not counted.
 
@@ -87,7 +87,7 @@ It spares the same runs as a pause: one a person started at or after `reached_at
 
 Nothing ticks at midnight: the next scheduling pass reads a new day, whose spend starts at 0, and grants the held runs first.
 
-An admin's **Lift for today** (`POST /projects/{project}/budget/lift`) sets `projects.budget_lifted_at`, which lifts the hold for the rest of that UTC day, writes `project.budget_lift` to the audit log and fills the pool at once. A lift from an earlier day lifts nothing.
+An admin's **Lift for today** (`POST /projects/{project}/budget/lift`) sets `projects.budget_lifted_at`, which lifts the hold for the rest of that UTC day, writes `project.budget_lift` to the audit log and fills the project's pools at once. A lift from an earlier day lifts nothing.
 
 `GET /projects/{project}` carries the day's spend (`spend`: the budget, the spent amount, the unknown steps, whether it holds and since when), which Settings shows under Daily budget.
 
@@ -97,13 +97,13 @@ An admin's **Lift for today** (`POST /projects/{project}/budget/lift`) sets `pro
 | --- | --- | --- |
 | `PUT /pools/{project}/{pool}/pause` | until a time, which is required | with no end; a time is refused (422) |
 | Over a pause already there | only moves the end later | replaces it |
-| `DELETE`, to resume | never | yes, a runner's pause too, then fills the pool |
+| `DELETE`, to resume | never | yes, a runner's pause too, then fills the project's pools |
 
 A runner only moves the end later so that a stale one cannot reopen a pool. A draining older version, or a runner whose window already reset, would otherwise shorten the pause. A call that changes nothing answers `changed: false`. No runner shortens a pause without end, a person's or fact's own for a [runner configuration error](#runner-configuration-errors).
 
 A member gets 403, someone who cannot read the project 404, and an unknown pool is 404. A person's pause and a resume are in the audit log.
 
-A pause that ends is noticed by the next event that fills the pool, at the latest the next task sync pass.
+A pause that ends is noticed by the next event that fills the project's pools, at the latest the next task sync pass.
 
 A pause without end is stored as a flag, `no_end`, beside a time in the year 9999, and shown as `paused_until: null`. Making the time nullable would be a breaking migration, and the far time keeps an older worker generation seeing the pool paused.
 
@@ -112,8 +112,8 @@ A pause without end is stored as a flag, `no_end`, beside a time in the year 999
 A step that finds its machine not set up for its work raises a `RunnerConfigurationError` (`sdk/src/fact/sdk/runner_configuration.py`). fact raises two of its own, from a session that ended `credential_error`: `MissingSecretError` for a secret the machine lacks, `RefusedCredentialError` for a credential the provider refused. A project's workflow raises the class, or a subclass of its own, for anything else.
 
 1. The run calls the `pause_misconfigured_pool` control activity, which sends `POST /runs/{id}/runner-configuration-error` with what the machine lacks, the machine and the step.
-2. The API pauses the run's pool with no end, `set_by` `fact`. The reason names the machine, what it lacks and the command that fixes it, never a value. The route takes no time and no pool: a runner can pause only its own run's pool, and cannot shorten or clear the pause.
-3. The run enters a long wait: its session saved, its slot and workspace given back. It asks for a slot again, which it gets once a person resumed the pool.
+2. The API pauses the run's pool, the one its slot is in, with no end, `set_by` `fact`. The reason names the machine, what it lacks and the command that fixes it, never a value. The route takes no time and no pool: a runner can pause only its own run's pool, and cannot shorten or clear the pause.
+3. The run enters a long wait: its session saved, its slot and workspace given back. It asks for a slot again, which it gets in the next of the project's pools that can take it, by [priority](scheduler.md#choosing-the-pool), or in the same one once a person resumed it.
 4. What raised the error runs again: the session is resumed, or started again when none began; a step whose slot raised it runs again; an error raised in `steps()` itself runs `steps()` again from its start.
 
 The run does not fail, so it counts toward no failure cap and its task is not held.
@@ -132,13 +132,15 @@ It is the project problem `pool_misconfigured`, whose Inbox item is its one noti
 
 ## Usage watch
 
-A runner pauses its own pools when its Claude account nears a limit, so part of the subscription is left to the person (`worker/src/fact/worker/usage_watch.py`).
+A runner pauses its own pools when its Claude or Codex account nears a limit, so part of the subscription is left to the person (`worker/src/fact/worker/usage_watch.py`).
 
 The factory stores no usage window and never reads, stores or hands out a Claude credential. Usage limits belong to the account on the runner's machine, which the API may never see. Why: [Secrets come from the runner, fact stores none](../adr/2026-12-03-secrets-come-from-the-runner-fact-stores-none.md).
 
 ### The reserve
 
-A window is full when its use reaches 1 minus its reserve, or when the account is already refused. `claude.reserve.five_hour` is 0.10 and `claude.reserve.weekly` 0.05, so the watch acts at 90% of the five-hour window and 95% of each weekly one.
+A window is full when its use reaches 1 minus its reserve, or when the account is already refused. `claude.reserve.five_hour` is 0.10 and `claude.reserve.weekly` 0.05, so the watch acts at 90% of the five-hour window and 95% of each weekly one. Codex's windows have the same reserve, from the same settings (`core/src/fact/core/usage_reserve.py`).
+
+Only the windows the plan has are looked at, so a plan with weekly windows alone, Claude's or Codex's, is watched on those. A window of another length counts as full at 100%.
 
 The runner then pauses every pool it serves until the last full window resets, plus 90 seconds. The reason names each full window and its use. It neither reads nor writes until that time, then forgets what it had seen.
 
@@ -148,18 +150,20 @@ Runs going on finish inside the reserve.
 
 ### A refused session
 
-A session the account refused (any harness ending `rate_limited`) hands the watch a `Refusal` with the limit's reset when its harness gave it. The watch pauses every pool it serves until that reset plus 90 seconds, else for an hour, with the reason `the account's usage limit refused a session`. It writes it even inside its own pause, which it only moves later. A pause not written to every pool is written again each round. The run waits for the reset and resumes the session ([agent sessions](agent-sessions.md#usage)).
+A session the account refused (any harness ending `rate_limited`) hands the watch a `Refusal` with the limit's reset when its harness gave it. The watch pauses every pool it serves until that reset plus 90 seconds, else for an hour, with the reason `the account's usage limit refused a session`. It writes it even inside its own pause, which it only moves later. A pause not written to every pool is written again each round. The run asks for a slot at once, and resumes the session on another pool that can take it, else waits for the reset ([agent sessions](agent-sessions.md#usage)).
 
 ### Where the windows come from
 
-- **From each agent step's stream**, always. Every runner process does this, a draining version's included, since older versions run much of the agent work while they drain.
+- **From each agent step's stream**, always. Every runner process does this, a draining version's included, since older versions run much of the agent work while they drain. Codex's come from its session file ([harness adapters](harness-adapters.md#usage-windows)), and are named `codex_five_hour` and `codex_weekly`, so they never replace Claude's.
 - **From the usage endpoint**, with `claude.usage_source: login` (the default is `stream`). Only the newest version's process reads it, at most every 5 minutes, with the machine's own Claude Code login.
 
 `CLAUDE_CODE_OAUTH_TOKEN` cannot read the endpoint, so it is never used there. A refused read waits for `Retry-After` but at least 5 minutes, else a wait doubled at each refusal, up to 1 hour.
 
 With `stream`, a restarted runner knows nothing until its next agent step.
 
-With `ANTHROPIC_API_KEY` set there is no subscription to watch, and the watch does nothing.
+With `ANTHROPIC_API_KEY` set there is no Claude subscription to watch: the watch ignores Claude's windows, never reads the endpoint, and writes no pause for a refused session. It still watches a Codex subscription, whose used up window pauses the pools by itself.
+
+A Codex session signed in with `CODEX_API_KEY` alone reports no window, so nothing of it is watched. There is no endpoint read for Codex.
 
 Runners that share a subscription each see its windows in their own steps, and each pauses its own pools.
 
@@ -176,7 +180,7 @@ While it holds:
 - a scheduled task's fire still marks it due;
 - runs going on are not touched.
 
-Releasing it fills every pool. Halting twice keeps the first halt's time, author and reason. It is one database row, so it survives a restart, and every signed-in person sees it in a banner.
+Releasing it fills every project's pools. Halting twice keeps the first halt's time, author and reason. It is one database row, so it survives a restart, and every signed-in person sees it in a banner.
 
 `POST /admin/runs/stop` stops every open run as Stop does one, with the reason in its handoff note. It answers which runs took the stop and which Temporal refused. It halts nothing, so halt first.
 

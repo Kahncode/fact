@@ -30,7 +30,7 @@ Each start also refreshes the repositories of the active projects that have a lo
 
 ## Settings and workflows
 
-`GET /api/v1/projects/{project}` returns the project with its `.fact/project.yaml` as JSON, the lines each section spans, and its pool's load. When the file cannot be read, `settings_error` says why. For an onboarding project nothing is read.
+`GET /api/v1/projects/{project}` returns the project with its `.fact/project.yaml` as JSON, the lines each section spans, and its pools' loads (`pools`), the highest priority first. When the file cannot be read, `settings_error` says why. For an onboarding project nothing is read.
 
 The projects list does not carry the settings, since reading them may call GitHub once per project.
 
@@ -64,7 +64,7 @@ Recording a config version's repositories is `PUT /api/v1/runner/projects/{proje
 
 While a project is paused, the scheduler starts none of its tasks. Runs already going continue, and Run now still starts one.
 
-Resuming fills the free slots of its pool right after the response. The project's `held` list says it is paused, for the banner.
+Resuming fills the free slots of its pools right after the response. The project's `held` list says it is paused, for the banner.
 
 Pausing a pool is separate ([runner pools](runner-pools.md)).
 

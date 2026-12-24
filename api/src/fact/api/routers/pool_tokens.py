@@ -5,13 +5,13 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
   (and any other pool that still has some, `pool_type` null), never a token itself, its connected runners
   (`fact.api.capacity`) with why they take no new run, if they do not (`hold`), and the pause that holds it now, with
   who set it and until when, or none for a person's (`pause`). What Settings' Runners section shows is in
-  it too: its cap and the slots its runs hold, its runners (`connections`: one per token a heartbeat bound to
+  it too: its priority, its cap and the slots its runs hold, its runners (`connections`: one per token a heartbeat bound to
   its machine, connected or not, with the token's name, how it runs the pool (`type`, `docker` or `local`), its slots
   and free ones, last seen, fact version, hold, the secret names it lacks, never a value, and the runs it holds with
   their task titles; plus a runner connected with the
   factory's own credential, with no token) and its tokens no runner used yet (`waiting`, "Waiting to connect").
-- `GET /api/v1/pools/{project}` (an admin of the project): the same for the project's
-  own pools.
+- `GET /api/v1/pools/{project}` (an admin of the project): the same for the project's own pools. Both list a project's
+  pools by priority, the one its runs go to first at the top.
 - `POST /api/v1/pools/{project}/{pool}/tokens`: create one (201) for a pool the project declares; the
   response is the only time the token is shown. A project's admin, by their own session: an API token never makes one.
 - `PATCH /api/v1/pools/{project}/{pool}/tokens/{id}`: rename it, which is its runner's name; the token keeps working.
@@ -26,11 +26,10 @@ from fact.api.auth import USER
 from fact.api.auth import pool_tokens as tokens
 from fact.api.auth.policy import factory_admin, project
 from fact.api.auth.resolvers import by_project
-from fact.api.capacity import connected, seen
+from fact.api.capacity import seen
 from fact.api.deps import get_session
-from fact.api.pool_pauses import effective_pauses
-from fact.api.pools import all_pools, catalog, loads, members
-from fact.api.run_counts import active_by_project, held_by_project
+from fact.api.pool_loads import pool_loads
+from fact.api.pools import all_pools
 from fact.core.auth_models import PoolToken
 from fact.core.capacity import RunnerSeen
 from fact.core.models import Run
@@ -94,6 +93,7 @@ class RunnerPoolOut(BaseModel):
     runners: list[RunnerSeen] = Field(default_factory=list)  # connected: seen within the last two minutes
     hold: str = ""  # why its runners take no new run: none connected, none free
     pause: PoolPause | None = None  # its pause, while it holds (`fact.core.pool_pause`)
+    priority: int | None = None  # among its project's pools, the highest first; null for a pool no one declares
     max_concurrent_runs: int | None = None  # its cap; null for a pool no one declares
     slots_held: int = 0  # the runs of its project holding one of its slots
     connections: list[RunnerOut] = Field(default_factory=list)  # one per runner: a token bound to its machine
@@ -169,18 +169,11 @@ def _connections(
 
 async def _listed(request: Request, session: AsyncSession, owner: str | None) -> list[RunnerPoolOut]:
     """Every pool of `owner` (of everyone: None) with its load, tokens, runners and pause."""
-    settings, now = request.app.state.settings, datetime.now(UTC)
-    found = await members(settings, session)
-    pools = catalog(found)
+    now = datetime.now(UTC)
+    pools = [p for p in await all_pools(request.app.state.settings, session) if owner in {None, pool_owner(p.name)}]
     rows = [r for r in await tokens.active(session) if owner is None or pool_owner(r.pool) == owner]
-    runners, everyone = await connected(session, now), await seen(session)
-    active, held = await active_by_project(session), await held_by_project(session)
-    pauses = await effective_pauses(pools, session)
-    load: dict[str, PoolLoad | None] = {
-        p.pool: p
-        for p in loads(found, active, held, runners, pauses=pauses)[0]
-        if owner is None or pool_owner(p.pool) == owner
-    }
+    everyone = await seen(session)
+    load: dict[str, PoolLoad | None] = {p.pool: p for p in await pool_loads(session, pools)}
     for row in rows:
         load.setdefault(row.pool, None)  # a pool no one declares any more, which still has tokens
     runs = await _held_runs(session, {r for name in load for s in everyone.get(name, []) for r in s.runs})
@@ -189,9 +182,10 @@ async def _listed(request: Request, session: AsyncSession, owner: str | None) ->
             name=name,
             pool_type=pool.pool_type if pool else None,
             tokens=[_out(r) for r in rows if r.pool == name],
-            runners=runners.get(name, []),
+            runners=pool.runners if pool else [r for r in everyone.get(name, []) if r.connected(now)],
             hold=pool.hold if pool else "",
-            pause=pauses.get(name),
+            pause=pool.pause if pool else None,
+            priority=pool.priority if pool else None,
             max_concurrent_runs=pool.max_concurrent_runs if pool else None,
             slots_held=pool.slots if pool else 0,
             connections=_connections(name, rows, everyone.get(name, []), runs, now),

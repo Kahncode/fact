@@ -23,7 +23,7 @@ from temporalio.exceptions import ApplicationError
 KEY = "gh:acme/widget#199"
 PR = PRRef(repo="acme/widget", number=3, url="https://github.com/acme/widget/pull/3", head_sha="abc")
 PROJECT_FILE = """name: acme
-fact: "~0.29"
+fact: "~0.30"
 repositories:
   - full_name: acme/widget
     role: app

@@ -53,7 +53,7 @@ function mayJoin(task: QueueTask): boolean {
 
 const LAST = 2 ** 30;
 
-/** The scheduler's order (`fact.core.scheduler.start_order`): priority, the issue number, then id. */
+/** The scheduler's order (`fact.core.start_queue.start_order`): priority, the issue number, then id. */
 function startOrder(task: QueueTask): [number, number, string] {
   const number = /^\d+$/.test(task.id) ? Number(task.id) : LAST;
   return [priorityRank(task.effective_priority ?? task.priority), number, task.id];

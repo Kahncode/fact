@@ -13,7 +13,7 @@ How a run stops to ask a person, how the API reaches a running workflow, and how
 | `status` | query | the workflow's own view (`WorkflowStatus`) |
 | `instruct` | signal | an instruction with its author and time |
 | `steer` | signal | the instruction's text alone, sent to a run whose fact version is before `INSTRUCT_SINCE` (0.17.1) |
-| `slot_granted` | signal | the scheduler gave the run the slot it asked for |
+| `slot_granted` | signal | the scheduler gave the run the slot it asked for, in the pool it names |
 | `github_event` | signal | a webhook delivery about a PR or issue: a wait on it polls at once |
 
 The `status` query returns the latest stage and attempt, the open gate, why the run waits without a gate (`waiting`), the outcome of every step that ended, and every instruction with whether it is queued or delivered, how and to which step. With several open gates it shows the latest.
@@ -34,7 +34,7 @@ In a dry run no gate opens: needing a person ends the run `needs_human`.
 
 ### Recording a gate
 
-`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run, closes the gate's chat and stops its run. A gate opened beside other stages leaves the run's status alone. Both activities are idempotent, and the second creates the step if the first was not recorded.
+`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run, closes the gate's chat, stops its run and discards a plan it did not commit ([built-in workflows](builtin-workflows.md#how-it-ends)). A gate opened beside other stages leaves the run's status alone. Both activities are idempotent, and the second creates the step if the first was not recorded.
 
 Recording is best effort: a failure logs a warning and the gate still holds the run. The answer lives in workflow state, so an API outage costs the UI a step row and neither holds nor fails the run.
 

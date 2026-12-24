@@ -86,13 +86,13 @@ async def test_the_halt_is_stored_with_who_and_why_and_a_second_halt_keeps_it(cl
 async def test_halted_start_next_starts_no_task_and_grants_no_slot_until_released(
     client: AsyncClient, app: FastAPI, temporal: FakeTemporal
 ) -> None:
-    waiting = (await start_next(app.state, POOL)).started[0]
+    waiting = (await start_next(app.state, PROJECT)).started[0]
     await _slot(client, waiting.run_id, ask=False)  # it waits for review: its slot goes to the next task
     started = list(temporal.started)
     await _halt(client)
 
     await _slot(client, waiting.run_id, ask=True)  # changes requested: it asks for a slot again
-    result = await start_next(app.state, POOL)
+    result = await start_next(app.state, PROJECT)
 
     assert (result.hold, result.started, result.granted) == (Hold.HALTED, [], [])
     assert "the factory is halted since" in result.reason

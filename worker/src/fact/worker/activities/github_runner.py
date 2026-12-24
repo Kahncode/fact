@@ -4,7 +4,7 @@ A `github` pool's job, from the control zone (`docs/spec/github-runners.md`, Git
 - `dispatch_github_runner`: dispatch the project's runner workflow in the run's home, on its default branch, with the
   run id, the factory SHA and the home SHA as its only inputs (`fact.core.github.actions.dispatch_inputs`), find the
   Actions run it created (by its name, `run_name`), which the API records for the job's OIDC exchange to check. It
-  returns the Actions run id. It dispatches at most once per run: an attempt
+  returns the Actions run id. It dispatches at most once per call: an attempt
   that dispatched heartbeats `DISPATCHED`, and a later attempt that sees it only looks for the run, failing for good
   when it still is not listed (the workflow likely lacks its `run-name`). A retry without it first looks for a run an
   earlier attempt dispatched (waiting `FIND_WINDOW` for it to show) and dispatches only when there is none.
@@ -59,9 +59,9 @@ class ApiGitHubJobs:
     def _url(self, run_id: str, action: str) -> str:
         return f"{self._base}/runner/runs/{run_id}/github-job/{action}"
 
-    async def find(self, run_id: str, repository: str, workflow: str) -> int | None:
-        """Return the Actions run `workflow` was dispatched as for the run, None while GitHub lists none."""
-        body = {"repository": repository, "workflow": workflow}
+    async def find(self, run_id: str, repository: str, workflow: str, after: int = 0) -> int | None:
+        """Return the Actions run `workflow` was dispatched as for the run, None while GitHub lists none past `after`."""
+        body = {"repository": repository, "workflow": workflow, "after": after}
         answer = await self._http.post(self._url(run_id, "find"), json=body)
         _refused(f"finding the job of run {run_id}", answer)
         found = answer.json()["actions_run_id"]
@@ -138,7 +138,7 @@ class GitHubRunnerActivities:
         """Look for the run's Actions run, again every `interval` for `window`."""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + window.total_seconds()
-        while (found := await self._jobs.find(spec.run_id, spec.repository, spec.workflow)) is None:
+        while (found := await self._jobs.find(spec.run_id, spec.repository, spec.workflow, spec.after)) is None:
             if loop.time() >= deadline:
                 return None
             await asyncio.sleep(self._interval.total_seconds())

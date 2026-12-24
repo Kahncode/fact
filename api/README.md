@@ -78,7 +78,7 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 ### Credentials and payloads
 
 - Tokens and JWTs never go in a Temporal payload or a log.
-- The factory stores no Claude usage window, and never reads, stores or hands out a Claude credential. What it stores is one pause per runner pool.
+- The factory stores no usage window, Claude's or Codex's, and never reads, stores or hands out a Claude credential. What it stores is one pause per runner pool.
 - The API never imports a project's code: it reads the syntax tree.
 
 ### Scheduling and webhooks

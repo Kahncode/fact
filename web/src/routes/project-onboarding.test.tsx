@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { HttpResponse, sse } from "msw";
-import { expect, test, vi } from "vitest";
+import { beforeAll, expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { routeTree } from "@/router";
@@ -20,7 +20,7 @@ const PROJECT = {
   visibility: "private",
   access: "admin",
   open_runs: 0,
-  settings: { runner_pool: "default" },
+  settings: { pools: [{ name: "default", priority: 0 }] },
 };
 
 const NO_RUNNER: Schemas["ProjectProblem"] = {
@@ -106,6 +106,16 @@ function open(path: string) {
   );
   return router;
 }
+
+// The first render of the whole app in a process is about three times slower than the next ones (nothing is compiled yet, no
+// request was answered): pay for it here, once, so no test's own wait does, whichever runs first.
+beforeAll(async () => {
+  serve("onboarding");
+  open("/projects/widgets/onboarding");
+  await screen.findByRole("button", { name: "Abandon" }, { timeout: 9000 });
+  cleanup();
+  server.resetHandlers();
+});
 
 // a regression: the refreshed lists fetched the deleted project first, its 404 replaced the page with Not found, and
 // the page never left

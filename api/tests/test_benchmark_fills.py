@@ -148,7 +148,7 @@ async def test_a_config_version_made_current_fills_its_point_to_repetitions_and_
     await _current(app, client, "cfg-1")  # made current again (a restart): the same key, nothing to fill
     asked = await client.post(f"{URL}/run", json={"task_key": keys[0]})  # Run: its point is full already
     assert asked.status_code == HTTPStatus.OK, asked.text
-    await start_next(app.state, POOL)
+    await start_next(app.state, PROJECT)
     assert len(_benchmark_runs(temporal)) == len(done)
 
     await _current(app, client, "cfg-2")  # a new config version: a new point per task

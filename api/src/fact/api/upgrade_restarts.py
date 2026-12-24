@@ -29,7 +29,7 @@ from http import HTTPStatus
 from fact.api import factory_halt
 from fact.api.routers.human import force_stop
 from fact.api.routers.run_start import RunStart, start_task
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fact.api.temporal import connect_temporal, run_client
 from fact.api.upgrade_hold import aware, is_open, latest, project_hold
 from fact.api.versions import current_build
@@ -86,7 +86,7 @@ async def serve(state: State, projects: list[str]) -> None:
         for run_id, built_in in stopped:
             fill = await move_on(state, run_id, restarts=built_in in current and not held) or fill
         if fill:
-            await start_project_pool(state, name)  # its pool fills again, as after a halt's release
+            await start_ready(state, name)  # its pools fill again, as after a halt's release
 
 
 def _unserved(project: Project, upgrade: BreakingUpgrade | None) -> bool:

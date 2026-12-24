@@ -7,7 +7,6 @@ import { http, server } from "@/test/server";
 const SETTINGS = {
   task_source: { type: "github", repo: "acme/home" },
   repositories: [{ full_name: "acme/home", role: "backend", default_branch: "trunk" }],
-  runner_pool: "docker",
 };
 
 export interface State {
@@ -46,15 +45,18 @@ function project(
     settings: SETTINGS,
     settings_error: null,
     settings_lines: { repositories: { start: 3, end: 5 }, task_source: { start: 6, end: 8 } },
-    pool: {
-      pool: "acme/docker",
-      pool_type: "docker",
-      max_concurrent_runs: 3,
-      slots: 1,
-      active: 2,
-      projects: ["acme"],
-      hold: "",
-    },
+    pools: [
+      {
+        pool: "acme/docker",
+        project: "acme",
+        pool_type: "docker",
+        priority: 0,
+        max_concurrent_runs: 3,
+        slots: 1,
+        active: 2,
+        hold: "",
+      },
+    ],
   };
 }
 

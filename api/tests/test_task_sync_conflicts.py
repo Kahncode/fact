@@ -56,8 +56,8 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
 
 
 def _settings(app: FastAPI) -> Settings:
-    """Every row due at the hydrate phase (`hydrate_max_age_seconds` 0), and no crawl."""
-    sync = TaskSyncSettings(hydrate_max_age_seconds=0, crawl_pages_per_pass=0)
+    """Every row due at the hydrate phase (both ages 0), and no crawl."""
+    sync = TaskSyncSettings(hydrate_max_age_seconds=0, hydrate_closed_max_age_seconds=0, crawl_pages_per_pass=0)
     return app.state.settings.model_copy(update={"task_sync": sync})
 
 
@@ -92,7 +92,7 @@ async def test_the_hydrate_phase_reads_github_before_it_writes(app: FastAPI, git
             event.listen(watch, done, lambda *_: dirty.__setitem__(0, False))  # noqa: FBT003
         synced = await synced_repos(session, settings, await registry(app.state.sessions), fake)  # type: ignore[arg-type]
         ctx = SyncContext(session, fake, synced, Budgets(settings.task_sync.rate_floor), Deadline(60))  # type: ignore[arg-type]
-        found = await hydrate_due(ctx, timedelta(seconds=settings.task_sync.hydrate_max_age_seconds))
+        found = await hydrate_due(ctx, timedelta(0), timedelta(0))
 
     assert found.read == READ_ALONE  # the three rows, #3 by its single read
     assert during_writes  # GitHub was read

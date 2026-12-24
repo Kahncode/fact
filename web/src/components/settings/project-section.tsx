@@ -7,13 +7,12 @@ import { formatUsd } from "@/lib/format";
 import { spanOf } from "@/lib/github";
 
 // The project-wide settings of `.fact/project.yaml` (`fact.core.project_config.ProjectConfig`), read-only, in the
-// page's sections: General, Repositories, Runner pool, Daily budget and Experiments. The API sends the file's settings as JSON with
+// page's sections: General, Repositories, Runner pools, Daily budget and Experiments. The API sends the file's settings as JSON with
 // every default filled in, and the lines each top-level setting spans in the file (`settings_lines`).
 
 interface ProjectSettings {
   task_source: { type: "github"; repo: string } | null; // null: internal tasks only
   repositories: { full_name: string; role: string; default_branch: string }[];
-  runner_pool: string; // one of the pools it declares (`pools`), by name
   experiments?: Record<string, { variants: Record<string, { probability: number }> }>;
 }
 
