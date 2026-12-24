@@ -98,7 +98,8 @@ The factory stores no usage window and no harness credential: both belong to the
 ### Project
 
 - `status`: `onboarding` (a name and a home, nothing loaded or scheduled) or `active`.
-- `paused`: the scheduler starts none of its tasks; runs under way continue and Run now still works. With no run open the project is quiet, which is never stored ([scheduler](scheduler.md#a-quiet-project)).
+- `paused`: fact starts nothing in it by itself ([projects](projects.md#pausing-a-project)); runs under way continue and Run now still works. With no run open the project is quiet, which is never stored ([scheduler](scheduler.md#a-quiet-project)).
+- `paused_at`: when it was paused, null while it is not. A resume reads from it which scheduled tasks missed a fire ([internal tasks](internal-tasks.md#a-paused-project)).
 - `caught_up_at`: when it was last caught up from GitHub while quiet.
 - `left_out_at`: when a runner was first told to stop serving it, as it was quiet; null once one serves it again ([run start](run-start.md#a-start-in-a-quiet-project)).
 - `visibility`: `private` or `public`, set by an admin through the API, never from `.fact/`.

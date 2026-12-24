@@ -93,7 +93,7 @@ A GitHub failure, an error or the rate floor leaves the request and sets when it
 7. **Access**: people's roles older than their limit ([auth](auth.md)).
 8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold, old webhook deliveries.
 9. **Runs**: the database and Temporal brought in step, both ways.
-10. **Starts**: due benchmark fills and experiment analyses, then `start_next` for every project that is not quiet.
+10. **Starts**: due benchmark fills and experiment analyses of the projects not paused, then `start_next` for every project that is not quiet.
 
 ### Quiet projects
 
