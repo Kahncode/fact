@@ -8,16 +8,18 @@ from typing import Any
 
 from fact.api import capacity
 from fact.api.mirror import store
+from fact.core.hooks import HookOutput
 from fact.core.model_columns import utcnow
 from fact.core.slot_grants import GrantedPool
 from fact.core.types import RunResult
 from fastapi import FastAPI
 from httpx import AsyncClient
+from pydantic import BaseModel
 from routing_env import FakeRoute, pin_of
 from starlette.datastructures import State
 from task_repo import PROJECT, PROJECT_YAML, write
 from temporalio.api.history.v1 import HistoryEvent
-from temporalio.client import WorkflowExecutionStatus
+from temporalio.client import WorkflowExecutionStatus, WorkflowFailureError
 from temporalio.service import RPCError
 
 BETA = "beta"
@@ -124,6 +126,7 @@ class FakeTemporal(FakeRoute):
         self.signals: list[tuple[str, str]] = []  # (workflow id, signal name)
         self.granted: list[tuple[str, str]] = []  # (workflow id, the pool its slot was granted in)
         self.closed: dict[str, Closed] = {}  # workflow id -> how it closed; any other is open
+        self.terminated: list[str] = []  # each workflow id terminated
         self.errors: dict[str, RPCError] = {}  # workflow id -> what describing it raises (not found: a lost workflow)
         self.namespaces: list[str | None] = []  # the namespace each use asked for (None: the factory's)
         self.described: list[tuple[str | None, str]] = []  # (the namespace asked last, workflow id) per describe
@@ -146,7 +149,7 @@ class FakeTemporal(FakeRoute):
         self.started.append(id)
         self.inputs[id] = (wf_type, arg)
 
-    def get_workflow_handle(self, workflow_id: str) -> FakeHandle:
+    def get_workflow_handle(self, workflow_id: str, **_kwargs: object) -> FakeHandle:
         return FakeHandle(self, workflow_id)
 
     async def list_schedules(self) -> AsyncIterator[object]:
@@ -181,10 +184,15 @@ class FakeHandle:
             raise error
         return self.temporal.closed.get(self.workflow_id, Closed(WorkflowExecutionStatus.RUNNING, None))
 
-    async def result(self, *, result_type: type[RunResult]) -> RunResult:
+    async def terminate(self, *, reason: str) -> None:  # noqa: ARG002
+        self.temporal.terminated.append(self.workflow_id)
+
+    async def result(self, *, result_type: type[BaseModel] | None = None) -> BaseModel:
         closed = self.temporal.closed[self.workflow_id]
+        if closed.failure is not None:
+            raise closed.failure
         assert closed.result is not None
-        return result_type.model_validate(closed.result.model_dump())
+        return (result_type or type(closed.result)).model_validate(closed.result.model_dump())
 
 
 @dataclass(frozen=True)
@@ -193,7 +201,8 @@ class Closed:
 
     status: WorkflowExecutionStatus
     close_time: datetime | None
-    result: RunResult | None = None
+    result: RunResult | HookOutput | None = None
+    failure: WorkflowFailureError | None = None  # what a failed one's `result()` raises
 
 
 async def connect_runner(

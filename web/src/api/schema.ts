@@ -6161,6 +6161,8 @@ export interface components {
             priority: "urgent" | "high" | "medium" | "low";
             /** Project */
             project: string;
+            /** Route Called At */
+            route_called_at?: string | null;
             task_hold?: components["schemas"]["Hold"] | null;
             /** Task Id */
             task_id: string;

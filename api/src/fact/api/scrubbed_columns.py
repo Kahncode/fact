@@ -220,6 +220,8 @@ EXEMPT: dict[str, str] = {
     "tasks.untrusted_how": _ENUM,
     "tasks.trust_held_for": "a login and how",
     "tasks.route_held_build": "a build id: git SHAs",
+    "tasks.route_call_id": _ID,
+    "tasks.route_call_build": "a build id: git SHAs",
     "tasks.prompt": "a prompt file's name",
     "tasks.complexity": _ENUM,
     "tasks.cron": "a cron expression",
