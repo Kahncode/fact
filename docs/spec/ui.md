@@ -181,6 +181,7 @@ Why not Next.js: there is one API, nothing to index for search engines, and no n
 
 - There are no event ids and no replay: a client that reconnects refetches everything it shows at once.
 - A query is refetched at most once a second, at the end of that second, so the last hint is never lost.
+- The Insights numbers, on the Insights tab and a project's Home, are refetched at most once every 5 minutes, on the same terms ([Insights](ui-insights.md#fresh-enough)).
 - A step's hint refetches only its run's reads, and a run's hint only the open task's page when the run is of that task.
 
 `fact dev` serves the UI with a development server that reloads on change; a pinned factory serves a built bundle, which is never committed. [web-app](../as-built/web-app.md) describes both.
