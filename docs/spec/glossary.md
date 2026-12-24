@@ -48,6 +48,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Schedule**: the cron line of a scheduled task. It is not the scheduler.
 - **Due**: said of a scheduled task whose schedule has fired and whose run has not started. It is due or not, never due twice.
 - **Off**: said of a scheduled task that ignores its fires, until a person turns it *on*.
+- **Sanity report**: a scheduled task of fact's own project that checks a hosted provider's usage and costs (Supabase, Railway), a script first and an agent only on a finding, and files one idea per cause: [telemetry](telemetry.md#sanity-reports).
 - **Scheduler**: what picks the next ready task of a pool ([scheduling](scheduling.md)).
 - **Status**: where a task stands in the tracker's workflow, for people. fact moves it and never reads it to decide anything.
 - **State**: the one chain the UI shows: idea, planned, ready, running, needs you, in review, then done or dropped ([ui-tasks](ui-tasks.md)).
