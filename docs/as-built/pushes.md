@@ -41,7 +41,7 @@ The token reaches git through that command's environment alone: as `GITHUB_TOKEN
 
 The same environment empties `credential.helper`, `core.askPass` and `GIT_ASKPASS`. A rejected token then fails the push instead of prompting, or pushing as the user of a VS Code terminal.
 
-Without a GitHub App the push gets no token. A token the API refuses for good (another pool's run, a repository outside the project, an ended run) fails the push without a retry.
+Without a GitHub App the push gets no token. A token the API refuses for good (another project's run, a repository outside the project, an ended run) fails the push without a retry.
 
 ## LFS and hooks
 

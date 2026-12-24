@@ -142,7 +142,7 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
             opening_context=context,
             message=message,
             choice=body.choice,
-            run_id=prepared,
+            prepared=prepared,
         )
     except Exception:  # a refusal, Temporal down or anything else: a chat task no run took goes
         await session.rollback()

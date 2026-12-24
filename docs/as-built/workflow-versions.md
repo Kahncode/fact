@@ -31,7 +31,7 @@ Each process clones into a folder of its own (`.<sha>.<pid>.clone`) and renames 
 
 git runs with `core.longpaths` on, because under a deep `data_dir` a clone's own files pass Windows' 260-character limit.
 
-The version's `runner_pool` names one of the project's own pools, `local` when the home has no `.fact/project.yaml`.
+A runner serves the version on every pool of its project it has a token for (`worker/src/fact/worker/version_pools.py`), `local` when the home has no `.fact/project.yaml`. The sandboxes and secrets are checked for each. A version one of them could not run is refused on that runner, and the refusal names the pool. Why: a run may be given a slot on any of them.
 
 A project with no workflows loads, logs `no_workflows` and starts no worker.
 

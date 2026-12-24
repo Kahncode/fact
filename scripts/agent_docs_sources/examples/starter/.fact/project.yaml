@@ -1,7 +1,7 @@
 # The project's fact config. `extends: stock`: its workflows, hooks and prompts are fact's own, which a file of this
 # .fact/ at the same path replaces whole.
 name: inventory
-fact: ">=0.29"
+fact: ">=0.30"
 extends: stock
 repositories:
   - full_name: acme/inventory
@@ -17,5 +17,4 @@ planning:
 pools:
   - name: default
     max_concurrent_runs: 2
-runner_pool: default
 classify: {}

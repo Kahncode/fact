@@ -136,7 +136,9 @@ async def test_the_access_check_names_what_a_github_pool_lacks_to_dispatch(
     files: list[str],
     problems: list[str],
 ) -> None:
-    github.files[".fact/project.yaml"] = PROJECT_YAML + "pools: [{name: actions, type: github}]\nrunner_pool: actions\n"
+    github.files[".fact/project.yaml"] = (
+        PROJECT_YAML.replace("pools: [{name: local}]\n", "") + "pools: [{name: actions, type: github}]\n"
+    )
     github.files |= dict.fromkeys(files, "on: workflow_dispatch\n")
     github.permissions = permissions
 
@@ -170,14 +172,14 @@ async def test_each_setting_written_in_project_yaml_has_its_lines(client: AsyncC
 
     assert lines["repositories"] == {"start": 3, "end": 5}
     assert lines["workflows"] == {"start": 9, "end": 10}
-    assert "runner_pool" not in lines  # left at its default: not written in the file
+    assert "experiments" not in lines  # left at its default: not written in the file
 
 
 def test_a_section_ends_before_trailing_blank_and_comment_lines() -> None:
-    text = "name: x\n\nrunner_pool:\n  max_concurrent_runs: 2\n\n# the budget\nbudget_usd_per_day: 5\n"
+    text = "name: x\n\nplanning:\n  direct_paths: []\n\n# the budget\nbudget_usd_per_day: 5\n"
 
     assert section_lines(text) == {
         "name": LineRange(start=1, end=1),
-        "runner_pool": LineRange(start=3, end=4),
+        "planning": LineRange(start=3, end=4),
         "budget_usd_per_day": LineRange(start=7, end=7),
     }

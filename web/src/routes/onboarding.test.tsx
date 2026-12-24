@@ -127,7 +127,7 @@ function serveLive() {
         status: "active",
         paused: false,
         repositories: [],
-        settings: { runner_pool: "default" },
+        settings: { pools: [{ name: "default", priority: 0 }] },
       } as unknown as Schemas["ProjectDetail"]),
     ),
     http.get("/api/v1/pools/{project}", ({ response }) => response(200).json([])),

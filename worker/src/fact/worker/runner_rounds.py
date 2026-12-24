@@ -1,8 +1,8 @@
 """
 A runner's config rounds (`config_versions.py`), each first checking its machine.
 
-Each round checks Docker, switches its pools' types and serves the built-in workflows of its projects
-(`builtin_versions.py`), then looks for each project's new version.
+Each round checks Docker, switches its pools' types, serves the versions running here on the pools joined since
+(`joined_pools.py`) and the built-in workflows of its projects (`builtin_versions.py`), then looks for each project's new version.
 """
 
 from typing import cast
@@ -12,6 +12,7 @@ from fact.worker.builtin_versions import BuiltinVersions
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.docker_watch import DockerWatch
 from fact.worker.generation import Served, still_newest
+from fact.worker.joined_pools import join_pools
 from fact.worker.pool_switch import switch_pools
 from fact.worker.process import version_ops
 from fact.worker.registry import ApiRegistry
@@ -36,6 +37,7 @@ def config_rounds(  # noqa: PLR0913 - what its rounds act on
         await docker_watch.check()
         served_now = [*versions.current.values(), *versions.draining.values(), *builtins.on_pools.values()]
         await switch_pools(pools, served_now, machine_.images)
+        await join_pools(workers)
         await builtins.sync()
 
     ops = version_ops(

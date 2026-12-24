@@ -41,7 +41,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"
         f"service_token: {SERVICE}\n"
-        "pools: [{name: docker, max_concurrent_runs: 3}]\nfactory: {runner_pool: docker}\n"
+        "pools: [{name: docker, max_concurrent_runs: 3}]\n"
         "runner:\n  slots: 3\n  pools: [{pool: _factory/docker, type: docker, memory: 8g}]\n",
         encoding="utf-8",
     )

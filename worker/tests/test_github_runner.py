@@ -110,6 +110,17 @@ async def test_a_retried_dispatch_finds_the_job_an_earlier_attempt_dispatched(ap
     assert [body for _, body in api.recorded] == [{"repository": HOME, "actions_run_id": FIRST_RUN}] * 2
 
 
+async def test_a_run_back_on_the_pool_dispatches_a_new_job_and_never_takes_the_one_it_left(api: FakeApi) -> None:
+    github = FakeGitHub()
+    activities = _activities(github, api)
+    left = await ActivityEnvironment().run(activities.dispatch_github_runner, SPEC)
+
+    back = SPEC.model_copy(update={"after": left})  # the job it left is still listed, under the same name
+    found = await ActivityEnvironment().run(activities.dispatch_github_runner, back)
+
+    assert (found, len(github.dispatches)) == (FIRST_RUN + 1, 2)
+
+
 @pytest.mark.parametrize("listed", [True, False])
 async def test_a_dispatch_not_yet_listed_is_never_dispatched_again_on_retry(api: FakeApi, *, listed: bool) -> None:
     github = FakeGitHub(lag=2 if listed else 10)  # no window: attempt 1 looks before and after it dispatches
@@ -190,9 +201,9 @@ async def test_a_projects_runner_dispatches_and_cancels_through_the_api_with_the
     assert found == FIRST_RUN
     job = {"repository": HOME, "workflow": "fact-runner.yaml"}
     assert [(action, body) for action, body, _ in routes.calls] == [
-        ("find", job),
+        ("find", {**job, "after": 0}),
         ("dispatch", {**job, "ref": "main", "factory_sha": FACTORY, "home_sha": HOME_SHA}),
-        ("find", job),
+        ("find", {**job, "after": 0}),
         ("cancel", {"repository": HOME, "actions_run_id": FIRST_RUN}),
     ]
     assert {auth for _, _, auth in routes.calls} == {"Bearer run-token"}

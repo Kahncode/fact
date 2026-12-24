@@ -54,8 +54,8 @@ def factory(tmp_path: Path) -> tuple[Path, str]:
     return root, _git("rev-parse", "HEAD", cwd=root)
 
 
-def _settings(pool: str) -> Settings:
-    return Settings(pools=[RunnerPoolSettings(name="local")], factory={"runner_pool": pool})
+def _settings() -> Settings:
+    return Settings(pools=[RunnerPoolSettings(name="local")])
 
 
 async def test_the_shipped_factory_project_loads_from_the_pin_with_no_workflow(
@@ -63,7 +63,7 @@ async def test_the_shipped_factory_project_loads_from_the_pin_with_no_workflow(
 ) -> None:
     root, sha = factory
 
-    loaded = await load_factory_project(sha, _settings("local"), root)
+    loaded = await load_factory_project(sha, _settings(), root)
 
     tree = _git("rev-parse", f"{sha}:factory/.fact", cwd=root)
     assert (loaded.project, loaded.task_queue) == (FACTORY_PROJECT, "wf-_factory")
@@ -81,7 +81,7 @@ async def test_a_worker_without_a_checkout_loads_the_same_version_fetched_at_the
     sha = _git("rev-parse", "HEAD", cwd=root)
     installed = tmp_path / "site-packages"  # an installed runner's packages: no repository holds them
     installed.mkdir()
-    settings = _settings("local").model_copy(
+    settings = _settings().model_copy(
         update={"data_dir": tmp_path / "data", "upgrade": UpgradeSettings(repository=root.as_uri())}
     )
 
@@ -98,7 +98,7 @@ async def test_the_factory_project_shares_its_home_with_the_project_working_on_t
     root, _ = factory
     _git("commit", "--allow-empty", "-m", "another factory SHA", cwd=root)  # its own workflow module names
     sha = _git("rev-parse", "HEAD", cwd=root)
-    settings = _settings("local").model_copy(update={"data_dir": tmp_path / "data"})
+    settings = _settings().model_copy(update={"data_dir": tmp_path / "data"})
     (tmp_path / "home").mkdir()
     home = HomeRepo(tmp_path / "home")
     home.push({".fact/workflows/hello.py": HELLO})
@@ -126,7 +126,7 @@ async def test_the_builtin_workflows_load_from_the_checkout_and_serve_a_project_
     root, _ = factory
     _git("commit", "--allow-empty", "-m", "a SHA of its own", cwd=root)  # its own workflow module names
     sha = _git("rev-parse", "HEAD", cwd=root)
-    settings = _settings("local")
+    settings = _settings()
 
     loaded = await load_builtin(sha, settings, root)
     served = for_project(loaded, "acme", "acme/app", keyed("acme", RunnerPoolSettings(name="local")), settings)

@@ -20,12 +20,12 @@
     `<p class="fx-help">Remove disconnects that machine from this pool: its token stops working, and the runner drops the pool within seconds.</p>`;
   const PAUSED_CHIP = chip("waiting", "Paused by a person · ada, Dec 23, 2026, 9:40:12 AM");
 
-  /** One `PoolCard`: its name, its status line, Pause or Resume and Connect a runner, then its runners. */
+  /** One `PoolCard`: its name, its priority, its status line, Pause or Resume and Connect a runner, then its runners. */
   function poolCard({ paused = false, pausing = false, none = false } = {}) {
     const status = none ? chip("failed", "No runner connected") : chip("passed", "1 runner connected") + chip("passed", "2 of 4 slots free");
     const pause = paused ? btn("Resume", { size: "sm", icon: "start" }) : pausing ? "" : btn("Pause", { size: "sm", variant: "destructive", icon: "held" });
     const connect = none ? "" : btn("Connect a runner", { size: "sm", variant: "default", icon: "add" });
-    const head = `<div class="row" style="flex-wrap:wrap;gap:8px"><h4 style="font:600 16px/24px var(--font-mono)">docker</h4>${status}${paused ? PAUSED_CHIP : ""}<span style="flex:1"></span>${pause}${connect}</div>`;
+    const head = `<div class="row" style="flex-wrap:wrap;gap:8px"><h4 style="font:600 16px/24px var(--font-mono)">docker</h4>${muted("Priority 0")}${status}${paused ? PAUSED_CHIP : ""}<span style="flex:1"></span>${pause}${connect}</div>`;
     const form = pausing ? `<div class="row" style="align-items:flex-start;gap:8px">${field("Why pause it", { size: "sm", value: "Moving the runner to a new machine" })}${btn("Cancel", { size: "sm" })}${btn("Pause", { size: "sm", variant: "destructive", icon: "held" })}</div>` : "";
     const line = paused ? help("Paused: “Moving the runner to a new machine” Runs already going carry on; no new run starts.") : "";
     const body = none ? empty("factory", "No runner yet", "Nothing runs until a machine joins.", "section") + `<div class="row" style="justify-content:center">${btn("Connect a runner", { size: "sm", variant: "default", icon: "add" })}</div>` : runnerTable();

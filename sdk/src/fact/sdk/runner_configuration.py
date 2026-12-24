@@ -2,8 +2,8 @@
 Runner configuration errors: a machine of the run's pool is not set up for the work it was given.
 
 Only a person can fix one, so it is no failure of the task: the run's pool is paused until a person resumes it, the run
-waits without slot or workspace, and what raised it runs again (`PoolHoldSteps.wait_until_configured`,
-`docs/spec/runner-pools.md`, A runner configuration error pauses its pool). A chat, whose person is there, is told
+waits without slot or workspace for the next pool that can take it, and what raised it runs again
+(`PoolHoldSteps.wait_until_configured`, `docs/spec/runner-pools.md`, A runner configuration error pauses its pool). A chat, whose person is there, is told
 instead and never waits.
 
 fact makes its own from how an agent session ended (`configuration_error`). A project's workflow raises
@@ -28,8 +28,8 @@ class RunnerConfigurationError(Exception):
     The machine a run is on is not set up for the work it was given, such as a deploy key it lacks.
 
     Raise it, or a subclass of your own, from a workflow. fact pauses the run's pool until a person resumes it, tells the
-    project's admins the message once, and then runs `steps()` again from its start (or the step whose slot raised it), so
-    check what the machine needs before the work that needs it. The run does not fail and its task is not held. The message
+    project's admins the message once, and then runs `steps()` again from its start (or the step whose slot raised it), on
+    the project's next pool that can take the run or on this one once resumed, so check what the machine needs before the work that needs it. The run does not fail and its task is not held. The message
     says what is missing and how to fix it, never a secret's value; fact adds the machine's name.
     """
 

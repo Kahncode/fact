@@ -8,6 +8,7 @@ import pytest
 from fact.api.auth import pool_tokens
 from fact.core.activity_inputs import MisconfiguredPoolInput
 from fact.core.audit_models import PoolAuditEntry
+from fact.core.models import Run
 from fact.worker.activities.control import ControlActivities
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -28,9 +29,13 @@ async def person(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 
 @pytest.fixture
-async def run_id(client: AsyncClient) -> str:
+async def run_id(app: FastAPI, client: AsyncClient) -> str:
     body = {"workflow_id": "wf-1", "project": "fact", "task_key": "gh:acme/widget#105", "workflow_type": "standard"}
-    return (await client.post("/api/v1/run-records", json=body)).json()["id"]
+    created = (await client.post("/api/v1/run-records", json=body)).json()["id"]
+    async with app.state.sessions() as session:
+        (await session.get_one(Run, created)).pool = POOL  # as its start records it
+        await session.commit()
+    return created
 
 
 async def _runner(app: FastAPI) -> dict[str, str]:

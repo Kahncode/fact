@@ -256,7 +256,7 @@ class Run(RunWorkspace, RunMachine):
             arg,
             result_type,
             handle=self.handle,
-            pool=self.input.runner_pool,
+            pool=self.slots.pool.pool,
             max_duration=max_duration,
             run_queue=self.github_runner.queue,
             dry=self.input.dry,

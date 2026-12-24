@@ -27,7 +27,7 @@ from fact.api.run_schemas import (
 from fact.api.run_totals import close_running_steps, lock_run, recompute_totals
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
-from fact.api.step_writes import existing_step, initial_status, require_own_refs
+from fact.api.step_writes import existing_step, initial_status, require_own_refs, step_fields
 from fact.api.task_needs import run_needs
 from fact.core.artifacts import ArtifactStore
 from fact.core.enums import RunStatus
@@ -222,7 +222,7 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
     run = await _locked_run_or_404(session, run_id)
     existing = await existing_step(session, run_id, body)
     if existing is None:
-        step = Step(run_id=run_id, status=initial_status(body), **body.model_dump())
+        step = Step(run_id=run_id, status=initial_status(body), **step_fields(run, body))
         session.add(step)
         try:
             await session.commit()
@@ -235,7 +235,7 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
         else:
             return StepOut.model_validate(step)
     response.status_code = status.HTTP_200_OK
-    for field, value in body.model_dump().items():
+    for field, value in step_fields(run, body).items():
         setattr(existing, field, value)
     existing.status, existing.outcome, existing.ended_at = initial_status(body), None, None
     await session.flush()

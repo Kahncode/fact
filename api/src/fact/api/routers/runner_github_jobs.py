@@ -51,6 +51,10 @@ class GitHubJobIn(BaseModel):
     workflow: str = Field(min_length=1, max_length=200)  # the runner workflow's file, under `.github/workflows/`
 
 
+class GitHubJobFindIn(GitHubJobIn):
+    after: int = Field(default=0, ge=0)  # the run left its Actions runs up to this id, for another pool
+
+
 class GitHubJobDispatchIn(GitHubJobIn):
     ref: str = Field(min_length=1, max_length=250)  # the home's default branch
     factory_sha: str = Field(pattern=SHA)
@@ -93,14 +97,14 @@ async def _job(request: Request, session: AsyncSession, run_id: str, body: GitHu
 
 
 @router.post("/runner/runs/{run_id}/github-job/find", dependencies=[RUNNER, runner(run=True)])
-async def find_github_job(run_id: str, body: GitHubJobIn, request: Request, session: Session) -> GitHubJobFound:
+async def find_github_job(run_id: str, body: GitHubJobFindIn, request: Request, session: Session) -> GitHubJobFound:
     """Return the Actions run the run's job was dispatched as, recorded once found; null while there is none."""
     await _job(request, session, run_id, body)
     app = _app(request)
     try:
         token = await app.installation_token(body.repository)
         async with app.api_client(token.token) as client:
-            found = await find_run(client, body.repository, body.workflow, run_id)
+            found = await find_run(client, body.repository, body.workflow, run_id, body.after)
     except GitHubError as exc:
         log.warning("github_job_find_failed", run_id=run_id, error=str(exc))
         raise HTTPException(HTTPStatus.BAD_GATEWAY, f"GitHub refused: {exc}") from exc

@@ -35,7 +35,7 @@ On a machine running `fact dev` they are not kept: `fact cleanup` deletes the ar
 
 ## Presigned URLs
 
-Only the API holds the storage credentials. A runner asks `POST /api/v1/artifact-urls` for a URL that allows one method on one key of its own pool's runs, and sends the bytes straight there. Another pool's run answers 403.
+Only the API holds the storage credentials. A runner asks `POST /api/v1/artifact-urls` for a URL that allows one method on one key of its own projects' runs, and sends the bytes straight there. Another project's run answers 403.
 
 The URL is its own credential and lives `artifact_store.presign_seconds` (15 minutes). The request carries none of the API client's headers, so a pool token never reaches storage. It states its size up front, because S3 refuses a chunked body.
 

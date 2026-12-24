@@ -9,6 +9,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from run_start_env import Connection, FailingClient, finish, start, write_config
+from scheduler_env import connect_runner
 from task_repo import PROJECT
 from temporalio.service import RPCError, RPCStatusCode
 
@@ -24,6 +25,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 async def test_scheduler_start_refused_once_the_task_has_a_run(app: FastAPI, client: AsyncClient) -> None:
     fake = FailingClient(RPCError("down", RPCStatusCode.UNAVAILABLE, b""))
     app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    await connect_runner(app.state)
     assert (await start(client, task_key="gh:acme/app#6", scheduled=True)).status_code == HTTPStatus.BAD_GATEWAY
     started = await start(client, task_key="gh:acme/app#6", scheduled=True)  # the failed start does not count
     assert started.status_code == HTTPStatus.CREATED, started.text
@@ -45,32 +47,15 @@ async def test_scheduler_start_refused_once_the_task_has_a_run(app: FastAPI, cli
 FULL = "runner pool acme/local max_concurrent_runs 1 reached"
 
 
-@pytest.mark.parametrize(
-    ("busy", "reason"),
-    [
-        ([PROJECT], FULL),
-        (["remote"], None),
-        (["broken", "broken"], None),
-    ],  # a pool counts its owner's runs alone
-)
-async def test_scheduled_start_refused_only_when_its_pool_is_full(
-    app: FastAPI, client: AsyncClient, busy: list[str], reason: str | None
-) -> None:
+async def test_scheduled_start_refused_when_its_pool_is_full(app: FastAPI, client: AsyncClient) -> None:
     app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
-    for n, project in enumerate(busy):  # active runs of other tasks
-        body = {
-            "workflow_id": f"busy-{n}",
-            "project": project,
-            "task_key": f"gh:acme/app#{90 + n}",
-            "workflow_type": "standard",
-        }
-        assert (await client.post("/api/v1/run-records", json=body)).status_code == HTTPStatus.CREATED
+    await connect_runner(app.state)
+    assert (await start(client, task_key="gh:acme/app#4", scheduled=True)).status_code == HTTPStatus.CREATED
+
     scheduled = await start(client, task_key="gh:acme/app#6", scheduled=True)
-    if reason is None:
-        assert scheduled.status_code == HTTPStatus.CREATED, scheduled.text
-        return
+
     assert scheduled.status_code == HTTPStatus.CONFLICT, scheduled.text
-    assert reason in scheduled.json()["detail"]
+    assert scheduled.json()["detail"] == FULL
     assert (await start(client, task_key="gh:acme/app#6")).status_code == HTTPStatus.CREATED  # Run now ignores caps
 
 

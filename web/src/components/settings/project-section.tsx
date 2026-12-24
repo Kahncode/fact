@@ -7,13 +7,12 @@ import { formatUsd } from "@/lib/format";
 import { spanOf } from "@/lib/github";
 
 // The project-wide settings of `.fact/project.yaml` (`fact.core.project_config.ProjectConfig`), read-only, in the
-// page's sections: General, Repositories, Runner pool, Daily budget and Experiments. The API sends the file's settings as JSON with
+// page's sections: General, Repositories, Runner pools, Daily budget and Experiments. The API sends the file's settings as JSON with
 // every default filled in, and the lines each top-level setting spans in the file (`settings_lines`).
 
 interface ProjectSettings {
   task_source: { type: "github"; repo: string } | null; // null: internal tasks only
   repositories: { full_name: string; role: string; default_branch: string }[];
-  runner_pool: string; // one of the pools it declares (`pools`), by name
   experiments?: Record<string, { variants: Record<string, { probability: number }> }>;
 }
 
@@ -93,31 +92,25 @@ export function RepositoriesSection({ project }: { project: Project }) {
   );
 }
 
-/** The project's runner pool (one it declares, keyed `<project>/<pool>`) with its cap and load, from `project.pool`. */
-export function RunnerPoolSection({ project }: { project: Project }) {
-  const name = settingsOf(project)?.runner_pool;
-  if (name === undefined) return null;
-  const pool = project.pool;
+/** The project's runner pools, the highest priority first, each with its cap and load, from `project.pools`. */
+export function RunnerPoolsSection({ project }: { project: Project }) {
+  const pools = project.pools ?? [];
+  if (!settingsOf(project) || pools.length === 0) return null;
   return (
-    <FileSection title="Runner pool" project={project} keys={["pools", "runner_pool"]}>
-      <Fields>
-        {pool ? (
-          <>
-            <Field term="Pool">
-              <code>{pool.pool}</code>{" "}
-              <span className="text-sm text-muted-foreground">{pool.pool_type}</span>
-            </Field>
-            <Field term="Max concurrent runs">{pool.max_concurrent_runs}</Field>
-            <Field term="Active runs">
-              {pool.active} of {pool.max_concurrent_runs}
-            </Field>
-          </>
-        ) : (
+    <FileSection title="Runner pools" project={project} keys={["pools"]}>
+      {pools.map((pool) => (
+        <Fields key={pool.pool}>
           <Field term="Pool">
-            <code>{name}</code> (its settings not read yet)
+            <code>{pool.pool}</code>{" "}
+            <span className="text-sm text-muted-foreground">{pool.pool_type}</span>
           </Field>
-        )}
-      </Fields>
+          <Field term="Priority">{pool.priority}</Field>
+          <Field term="Max concurrent runs">{pool.max_concurrent_runs}</Field>
+          <Field term="Active runs">
+            {pool.active} of {pool.max_concurrent_runs}
+          </Field>
+        </Fields>
+      ))}
     </FileSection>
   );
 }

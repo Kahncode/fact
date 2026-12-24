@@ -12,28 +12,25 @@ with a run in progress and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`), and holds one a chat is open on
 (CHAT_OPEN, `fact.api.open_chats`) when nothing else holds the task itself.
 
-`candidates` is, for each project of the pool, the one with the fewest active runs first, its first `CANDIDATES` tasks
-nothing holds, in start order (`fact.core.scheduler.start_order`: effective priority, then id). It reads them a page
+`candidates` is a project's first `CANDIDATES` tasks nothing holds, in start order (`fact.core.start_queue.start_order`: effective priority, then id). It reads them a page
 at a time (`fact.api.mirror.reads.candidate_rows`, which leaves out in SQL what holds a task by itself), a few pages at
 most, so a pass costs the same however many tasks are ready. The mirror may be stale: `start_next` re-reads each
 before starting it.
 """
 
-from datetime import UTC, datetime
-
-from fact.api.capacity import connected
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, not_ready_ancestor
 from fact.api.mirror.reads import candidate_rows, ready_rows, with_ancestors
 from fact.api.open_chats import chat_runs, may_hold_chat
-from fact.api.pool_pauses import effective_pauses
-from fact.api.pools import Member, catalog, loads, members
-from fact.api.run_counts import active_by_project, held_by_project, run_histories, slot_requests
+from fact.api.pool_loads import pool_loads
+from fact.api.pools import Member, catalog, members
+from fact.api.run_counts import active_by_project, run_histories, slot_requests
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.run_history import RunRecord, newest_counted, run_history_hold
-from fact.core.scheduler import Hold, ReadyTask, ReadyTasks, start_order
+from fact.core.scheduler import Hold, ProjectLoad, ReadyTask, ReadyTasks
 from fact.core.settings import Settings
+from fact.core.start_queue import start_order
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_issue, parse_key
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -141,7 +138,7 @@ async def _ready(settings: Settings, session: AsyncSession, found: list[Member],
     return grouped
 
 
-async def _project_candidates(settings: Settings, session: AsyncSession, member: Member) -> list[ReadyTask]:
+async def candidates(settings: Settings, session: AsyncSession, member: Member) -> list[ReadyTask]:
     """
     Return the project's first `CANDIDATES` tasks nothing holds, read a page at a time in start order (`candidate_rows`).
 
@@ -149,6 +146,8 @@ async def _project_candidates(settings: Settings, session: AsyncSession, member:
     not ready, the failure cap) offers none this time, rather than a pass reading every ready task.
     """
     found: list[ReadyTask] = []
+    if _project_hold(member) is not None:  # a held project's tasks are all held
+        return found
     for page in range(MAX_PAGES):
         rows = await candidate_rows(session, member.project, offset=page * PAGE, limit=PAGE)
         tasks = await _with_holds(settings, session, rows, {member.project: member})
@@ -159,17 +158,6 @@ async def _project_candidates(settings: Settings, session: AsyncSession, member:
     return sorted(found, key=start_order)[:CANDIDATES]
 
 
-async def candidates(
-    settings: Settings, session: AsyncSession, pool: list[Member], active: dict[str, int]
-) -> list[ReadyTask]:
-    """Each project's first `CANDIDATES` tasks nothing holds, in start order, the project with fewest active runs first."""
-    found: list[ReadyTask] = []
-    for member in sorted(pool, key=lambda m: (active.get(m.project, 0), m.project)):
-        if _project_hold(member) is None:  # a held project's tasks are all held
-            found += await _project_candidates(settings, session, member)
-    return found
-
-
 async def still_ready(settings: Settings, session: AsyncSession, member: Member, key: str) -> bool:
     """Whether task `key` is still one nothing holds, by the mirror as it is now (after a re-read)."""
     ready = await _ready(settings, session, [member], key)
@@ -177,12 +165,11 @@ async def still_ready(settings: Settings, session: AsyncSession, member: Member,
 
 
 async def ready_tasks(settings: Settings, session: AsyncSession) -> ReadyTasks:
-    """Every project's ready tasks with their holds, each pool's slots held against its cap, the runs asking for one."""
+    """Every project's ready tasks with their holds, each pool's load, and the runs asking for a slot."""
     active, found = await active_by_project(session), await members(settings, session)
     ready = await _ready(settings, session, found)
     tasks = [t for member in found for t in ready[member.project]]
-    runners = await connected(session, datetime.now(UTC))
-    pauses = await effective_pauses(catalog(settings, found), session)
-    pools, projects = loads(settings, found, active, await held_by_project(session), runners, pauses=pauses)
+    pools = await pool_loads(session, catalog(settings, found))
+    projects = [ProjectLoad(project=m.project, active=active.get(m.project, 0)) for m in found]
     requests = await slot_requests(session, [m.project for m in found])
     return ReadyTasks(tasks=tasks, projects=projects, pools=pools, requests=requests)

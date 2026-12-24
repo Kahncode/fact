@@ -260,8 +260,9 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
             build_sandboxes=not control,
             bases=bases,
         )
-        if workers.machine is not None:  # its heartbeat names those it lacks
-            workers.machine.harnesses[version.pool.name] = declared_harnesses(version.workflows)
+        if workers.machine is not None:  # its heartbeat names those it lacks, on each pool it serves of them
+            declared = declared_harnesses(version.workflows)
+            workers.machine.harnesses.update({pool.name: declared for pool in version.pools})
         # the version's repositories, recorded by the API: the one serving it decides
         await admit(workers.http, settings.api_url, version, runner=not control)
         return version

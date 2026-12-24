@@ -22,7 +22,8 @@ class ProjectWorkflows:
     checkout: Path
     version: str  # `<factory SHA[:12]>+<config version>`: the worker deployment build id
     workflows: tuple[type[FactWorkflow], ...]
-    # the project's own pool its `.fact/project.yaml` names, keyed `<project>/<pool>`, and its own default sandbox
+    # the pool these workers serve it on, keyed `<project>/<pool>`: as loaded, the highest priority one served here, else
+    # declared (`version_pools.served_first`); its workers on each other pool have it replaced (`version_workers.py`)
     pool: RunnerPoolSettings = field(default_factory=lambda: RunnerPoolSettings(name=DEFAULT_POOL))
     sandbox_images: Mapping[str, str] = field(default_factory=dict)  # sandbox name -> image tag (run `docker`)
     config_version: str = ""  # the git tree hash of `.fact/` at `home_sha`
@@ -43,6 +44,7 @@ class ProjectWorkflows:
     # fact's built-in workflows served for `project` (`fact.worker.builtin_loader`): a deployment of their own,
     # `builtin-<project>`, beside the project's `wf-<project>`; `checkout` is fact's `builtin/` folder
     built_in: bool = False
+    pools: tuple[RunnerPoolSettings, ...] = ()  # every pool its project declares, the highest priority first
 
     @property
     def home_clone(self) -> Path:

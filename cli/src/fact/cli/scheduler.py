@@ -5,10 +5,10 @@ Nothing ticks: the API calls `start_next` when a run ends, a task changes or a s
 switch (`on`/`off` answer 404).
 
 `status` shows the switch and what `start_next` would do (`GET /scheduler/preview`, from the task mirror, no GitHub):
-each runner pool's cap, slots held and active runs, its pause (until when, who set it, why), its connected runners
+each runner pool's priority, cap, slots held and active runs, its pause (until when, who set it, why), its connected runners
 (machine id, slots free of how many, last seen) or why none takes a new run, the runs asking for a slot (served first), the ready tasks in start
-order and why each one waits.
-`run-next` calls `start_next` once per pool, even while the switch is off (`POST /scheduler/run-next`).
+order, and the pool each would get or why it waits.
+`run-next` calls `start_next` once per project, even while the switch is off (`POST /scheduler/run-next`).
 """
 
 from typing import Any
@@ -58,10 +58,9 @@ def _show_runners(pool: dict[str, Any]) -> None:
 
 def _show_preview(preview: dict[str, Any]) -> None:
     for pool in preview.get("pools", []):
-        projects = ", ".join(pool.get("projects", [])) or "no project"
         typer.echo(
-            f"Pool:      {pool['pool']} ({pool['pool_type']}): {pool.get('slots', 0)} slots held of max "
-            f"{pool['max_concurrent_runs']}, {pool['active']} active ({projects})"
+            f"Pool:      {pool['pool']} ({pool['pool_type']}): priority {pool['priority']}, {pool.get('slots', 0)} "
+            f"slots held of max {pool['max_concurrent_runs']}, {pool['active']} active"
         )
         _show_runners(pool)
     requests = preview.get("requests", [])
@@ -69,7 +68,7 @@ def _show_preview(preview: dict[str, Any]) -> None:
         typer.echo("Asking for a slot, served first:")
     for planned in requests:
         request, hold = planned["request"], planned.get("hold")
-        why = f"waits ({hold}): {planned['detail']}" if hold else "gets the next slot"
+        why = f"waits ({hold}): {planned['detail']}" if hold else f"gets the next slot, on {planned['pool']}"
         typer.echo(f"  run {request['run_id']:<26} {request['task_key']:<28} {request['project']:<12} {why}")
     tasks = preview.get("tasks", [])
     if not tasks:
@@ -78,7 +77,7 @@ def _show_preview(preview: dict[str, Any]) -> None:
     typer.echo("Ready, in start order:")
     for planned in tasks:
         task, hold = planned["task"], planned.get("hold")
-        why = f"waits ({hold}): {planned['detail']}" if hold else "starts next"
+        why = f"waits ({hold}): {planned['detail']}" if hold else f"starts next, on {planned['pool']}"
         typer.echo(f"  {task['task_key']:<28} {task['project']:<12} {_priority(task):<16} {why}")
 
 
@@ -109,13 +108,13 @@ def status() -> None:
 
 @app.command("run-next")
 def run_next() -> None:
-    """Start the next ready task of each pool now, even while the scheduler is off."""
+    """Start the next ready task of each project now, even while the scheduler is off."""
     for result in _call("POST", "/run-next"):
-        pool = result["pool"]
+        project = result["project"]
         for skipped in result.get("skipped", []):
-            typer.echo(f"{pool}: skipped {skipped['task_key']}: {skipped['reason']}")
+            typer.echo(f"{project}: skipped {skipped['task_key']}: {skipped['reason']}")
         for run in result.get("started", []):
             link = run_link(get_settings(), run["project"], run["run_id"]) or "no link: ui.url is not set"
-            typer.echo(f"{pool}: started {run['workflow_id']} ({link})")
+            typer.echo(f"{project}: started {run['workflow_id']} ({link})")
         if not result.get("started"):
-            typer.echo(f"{pool}: nothing started: {result.get('reason') or 'nothing ready'}")
+            typer.echo(f"{project}: nothing started: {result.get('reason') or 'nothing ready'}")

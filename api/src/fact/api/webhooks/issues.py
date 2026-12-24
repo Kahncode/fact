@@ -19,7 +19,7 @@ from fact.api.mirror import store
 from fact.api.mirror.refresh import forget, rehydrate
 from fact.api.mirror.repos import SyncedRepos, synced_repos
 from fact.api.projects import registered
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fact.api.webhooks.payloads import Payload, label_names, named_issues, repository, transferred_away
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
@@ -72,4 +72,4 @@ async def refresh_issues(state: State, event: str, payload: Payload) -> set[str]
 async def on_issue_event(state: State, event: str, payload: Payload) -> None:
     """Refresh the mirror, then call `start_next` for the pool of each project a change may start work in."""
     for project in sorted(await refresh_issues(state, event, payload)):
-        await start_project_pool(state, project)
+        await start_ready(state, project)

@@ -1,5 +1,5 @@
 """
-ORM models of the scheduler (`fact.api.scheduler`): its switch, the halt, the pool locks, the retired usage gate's answer.
+ORM models of the scheduler (`fact.api.scheduler`): its switch, the halt, the projects' locks, the pools' grants, and the retired usage gate's answer.
 
 Only Postgres-compatible column types, like `fact.core.models`.
 """
@@ -54,25 +54,39 @@ class UsageGateAnswer(Base):
     updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 
-class PoolLock(Base):
+class ProjectLock(Base):
     """
-    The lease that serializes `start_next` for one runner pool (`fact.api.pool_lock`): a row while a call holds it.
+    The lease that serializes `start_next` for one project (`fact.api.project_lock`): a row while a call holds it.
 
-    `again` asks the holder to run once more before it lets go: a call that found the pool held set it.
+    `again` asks the holder to run once more before it lets go: a call that found the project held set it. The column is
+    named `pool` from when the lock was a pool's.
     """
 
     __tablename__ = "pool_locks"
 
-    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
+    project: Mapped[str] = mapped_column("pool", String(200), primary_key=True)
     holder: Mapped[str] = mapped_column(String(32))
     expires_at: Mapped[datetime] = _ts(nullable=False)  # a holder that died lets go here
     again: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
-class PoolRequest(Base):
-    """On Postgres, `PoolLock.again`: a call found the pool's advisory lock held (`fact.api.pool_advisory`)."""
+class ProjectRequest(Base):
+    """On Postgres, `ProjectLock.again`: a call found the project's advisory lock held (`fact.api.project_advisory`)."""
 
     __tablename__ = "pool_requests"
 
-    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
+    project: Mapped[str] = mapped_column("pool", String(200), primary_key=True)
     requested_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+
+
+class PoolGrant(Base):
+    """
+    When a pool was last given a run: a start on it, or a slot asked back (`fact.api.pool_loads`); one row per pool.
+
+    Of a project's pools of equal priority with as many runs each, the one given a run the longest ago is next.
+    """
+
+    __tablename__ = "pool_grants"
+
+    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
+    granted_at: Mapped[datetime] = _ts(nullable=False)

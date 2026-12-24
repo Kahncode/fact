@@ -1,10 +1,10 @@
 """
 Runner pools: each owned by one project, declared in its `.fact/project.yaml`, or the factory's own (`fact.yaml`).
 
-A project declares its pools in `pools` and names the one its runs use in `runner_pool`; the factory's own pool is a
-factory setting (`pools` in `fact.yaml`, `factory.runner_pool`) and serves only the factory project (`_factory`).
+A project declares its pools in `pools` and its runs use all of them, by `priority` (`fact.core.pool_choice`); the
+factory's own pools are a factory setting (`pools` in `fact.yaml`) and serve only the factory project (`_factory`).
 
-A pool is configuration, not a process: its name and how many of its project's runs go at once; how a machine runs
+A pool is configuration, not a process: its name, its priority and how many of its project's runs go at once; how a machine runs
 it is the runner's (`fact.core.runner_settings`), and only the runners holding its tokens serve it. Everywhere
 the factory keys a pool (its pause, capacity, heartbeats, tokens, queues) it keys it by its owner and name together,
 `<project>/<pool>` (`pool_key`): no pool serves two projects, and two projects may each have a pool `docker`. A pool
@@ -40,7 +40,9 @@ GITHUB_ONLY_FIELDS = frozenset({"workflow", "job_deadline_margin"})
 
 class RunnerPoolSettings(BaseModel):
     """
-    A runner pool as its project declares it: its name and how many of its runs go at once (the only concurrency cap).
+    A runner pool as its project declares it: its name, its priority among the project's pools and its cap.
+
+    `max_concurrent_runs` is how many of its runs go at once, the only concurrency cap.
 
     How a machine runs the pool (`docker` or `local`), its slots and the sandbox limits are each runner's own
     (`fact.core.runner_settings.RunnerPool`; `docs/spec/runner-pools.md`, A runner decides how it runs a pool), so a
@@ -52,6 +54,7 @@ class RunnerPoolSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str = Field(pattern=POOL_NAME)  # unique in its project; `keyed`: its key `<project>/<pool>`
+    priority: int = 0  # among its project's pools: a run goes to the highest that can take it
     type: PoolType | None = None  # None: served by runners; `github`: one GitHub Actions job per run
     max_concurrent_runs: int = Field(default=2, ge=1)  # its runs holding a slot, on every machine of the pool
     # `github`: the runner workflow's file name under `.github/workflows/` of each project's home
@@ -84,7 +87,10 @@ class RunnerPoolSettings(BaseModel):
 
 
 def check_pools(pools: list[RunnerPoolSettings]) -> None:
-    """Refuse two pools of one name."""
+    """Refuse an empty list and two pools of one name."""
+    if not pools:
+        msg = f"declare at least one pool (`pools` left out: one pool named `{DEFAULT_POOL}`)"
+        raise ValueError(msg)
     names = [p.name for p in pools]
     if dupes := sorted({n for n in names if names.count(n) > 1}):
         msg = f"pool names must be unique: {', '.join(dupes)}"

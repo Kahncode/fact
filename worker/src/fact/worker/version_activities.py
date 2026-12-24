@@ -208,6 +208,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     logins: Logins = MACHINE_LOGINS,
     held: Mapping[str, str] | None = None,
     control: ControlCredentials | None = None,
+    machine_id: str | None = None,
 ) -> list[Activity]:
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
@@ -221,6 +222,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     write token of. `registry`: where `classify_signals` reads projects (default: the API's, a runner's when `slots`;
     with `control`, none: the version's own checkout). `secrets`: the pool's environment the harnesses' secrets are
     filled from (default: the runner's `.env` and environment; a GitHub runners job's, the project's Actions secrets); `logins`: which login files the runner home holds for it.
+    `machine_id`: the machine its workspace steps run on, recorded with each (None: a control worker's steps, on none).
     What the activities upload is scrubbed of the secrets the settings hold, `held` (a GitHub job's run token) and
     every token `run_github` (and `control.run_github`) gave.
     """
@@ -231,7 +233,13 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         return own | {name: value for giver in givers for name, value in giver.held().items()}
 
     def reporter_on(client: httpx.AsyncClient) -> StepReporter:
-        return StepReporter(settings.api_url, client, log_dir=settings.data_dir / "step-logs", held=runner_held)
+        return StepReporter(
+            settings.api_url,
+            client,
+            log_dir=settings.data_dir / "step-logs",
+            held=runner_held,
+            machine_id=machine_id,
+        )
 
     reporter = reporter_on(http)
     default_sandbox = project.default_sandbox if project else None

@@ -26,7 +26,7 @@ from fact.api.mirror.internal import read_internal, release_internal
 from fact.api.routers.project_tasks import Session, _check_key, _read, _running, _source
 from fact.api.routers.tasks import refresh_mirror
 from fact.api.schedule_switch import switch_schedule
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fact.api.task_schemas import TaskOut
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
@@ -140,7 +140,7 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
         await audit.record(session, request, "task.release", key)
         await _captured(session, request, AnalyticsEvent.TASK_RELEASED, project, key)
         await session.commit()
-        background.add_task(start_project_pool, request.app.state, project)
+        background.add_task(start_ready, request.app.state, project)
         return TaskOut.of(await read_internal(session, project, key, await _running(session, project)))
     async with _source(request.app.state.settings, session, project) as source:
         view = await _open_issue(source, project, key, running)

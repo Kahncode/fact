@@ -4,6 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from config_world import OLD_SHA, version
+from fact.core.pools import pool_owner
 from fact.worker.serving_holds import ServingHolds
 from fact.worker.version_stacks import WorkerStacks
 from fact.worker.wake import Wake
@@ -20,7 +21,7 @@ async def test_a_pool_is_held_until_its_projects_workers_run_and_again_once_they
 
     assert dict(holds) == {"acme/pc": "still getting the acme project ready"}  # never the factory's own pool
     heartbeat = Wake()
-    holds.started(stacks.serves, heartbeat)
+    holds.started(lambda pool: stacks.serves(pool_owner(pool)), heartbeat)
     async with asyncio.timeout(1):
         await heartbeat.sleep(60)  # woken: advertised at once, not at the next heartbeat
     assert "could not get the acme project running" in holds["acme/pc"]

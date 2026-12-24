@@ -50,7 +50,7 @@ export function RunnersSection({ project }: { project: Schemas["ProjectDetail"] 
     }
   }, [loaded, hash]);
   if (!admin) return null;
-  const lines = spanOf(["pools", "runner_pool"].map((key) => project.settings_lines?.[key]));
+  const lines = spanOf([project.settings_lines?.pools]);
   return (
     <Section
       id={RUNNERS_ANCHOR}
@@ -60,6 +60,8 @@ export function RunnersSection({ project }: { project: Schemas["ProjectDetail"] 
       <p className="text-sm text-muted-foreground">
         The machines that run this project&apos;s tasks. Declared in <code>{PROJECT_FILE}</code>;
         connected from here.
+        {(pools.data?.length ?? 0) > 1 &&
+          " A run goes to the pool of highest priority that can take it."}
       </p>
       {pools.isPending && <Loading label="Loading the runners…" />}
       {pools.isError && (

@@ -12,6 +12,7 @@ from datetime import timedelta
 from fact.api.session_phase import with_agent_phase
 from fact.core.activity_contract import CHECKPOINT, PREPARE_WORKSPACE, RESTORE_SESSION, TEARDOWN_WORKSPACE
 from fact.core.gates import SLOT_GRANTED, SessionActionType, SessionPhase, SessionState, SessionStatus
+from fact.core.slot_grants import GrantedPool
 from fact.core.types import RunResult
 from gate_harness import until_status
 from interactive_env import _waiting
@@ -59,7 +60,7 @@ async def test_a_cold_turn_says_each_phase_from_the_slot_to_the_answer() -> None
 
             await act(handle, SessionActionType.SEND, "Plan the widget")
             await _phase(handle, SessionPhase.WAITING_FOR_SLOT)
-            await handle.signal(SLOT_GRANTED)
+            await handle.signal(SLOT_GRANTED, GrantedPool(pool="local"))
             await held(prepare)
             await _phase(handle, SessionPhase.PREPARING_WORKSPACE)
             prepare.release.set()

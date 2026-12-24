@@ -20,7 +20,7 @@ it was: the answer names the new key. A start that fails leaves nothing new: a n
 one closed again.
 
 A new chat's run, and a draft's, takes the session prepared while the person typed, when there is one
-(`fact.api.prepared_sessions`): its run id.
+(`fact.api.prepared_sessions`): its run id and pool.
 """
 
 from typing import Annotated
@@ -42,6 +42,7 @@ from fact.api.planning_sessions import (
 )
 from fact.api.projects import registered_ref
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
+from fact.api.start_pools import Prepared
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.logging import get_logger
 from fact.core.models import Run
@@ -87,9 +88,9 @@ async def _plan(  # noqa: PLR0913 - the chat's message, pick and prepared sessio
     message: str = "",
     *,
     choice: str | None = None,
-    prepared: str | None = None,
+    prepared: Prepared | None = None,
 ) -> RunStarted:
-    """Start the planning run of `key`; `prepared`: the run id of the session prepared while the person typed."""
+    """Start the planning run of `key`; `prepared`: the session prepared while the person typed."""
     body = RunStart(task_key=key, project=project, override_deps=True)  # planning waits on nothing
     author = await author_of(request, session) if message else ""
     viewer = request.state.viewer.user_id
@@ -102,7 +103,7 @@ async def _plan(  # noqa: PLR0913 - the chat's message, pick and prepared sessio
         author=author,
         message=message,
         choice=choice,
-        run_id=prepared,
+        prepared=prepared,
     )
 
 

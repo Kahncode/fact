@@ -45,14 +45,12 @@ def free_slots(runners: list[RunnerSeen]) -> int:
     return sum(max(r.free, 0) for r in runners)
 
 
-def capacity_hold(pool: str, runners: list[RunnerSeen], taken: int = 0) -> str:
-    """Why the pool's connected runners take no new run once `taken` more starts are given; "" when they take one."""
+def capacity_hold(pool: str, runners: list[RunnerSeen]) -> str:
+    """Why the pool's connected runners take no new run; "" when they take one."""
     if not runners:
         return f"no runner of pool {pool} is connected"
-    if (free := free_slots(runners)) > taken:
+    if free_slots(runners) > 0:
         return ""
-    if free > 0:
-        return f"the free slots the runners of pool {pool} advertise ({free}) are taken"
     if held := [f"runner {r.machine_id}: {r.hold}" for r in runners if r.hold]:
         return f"the runners of pool {pool} have no free slot ({'; '.join(held)})"
     return f"the runners of pool {pool} have no free slot"

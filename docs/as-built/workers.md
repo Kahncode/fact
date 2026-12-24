@@ -30,13 +30,13 @@ The scheduler runs in the API, not in a worker ([scheduler](scheduler.md)). Each
 
 A runner (`worker/src/fact/worker/runner_role.py`) serves one or more pools, each keyed `<project>/<pool>`, and hosts the projects of those pools. For each project but `_factory` it runs the version's workflows on `wf-<project>`, fact's [built-in workflows](builtin-workflows.md) on `builtin-<project>` (a deployment of their own, from the first time the project's `.fact/project.yaml` reads, on each of the project's pools it serves), and its control activities on `control`, in the project's namespace.
 
-A runner hosts a project whichever of the project's pools it serves, not only the pool the version names. A project whose runs go to a `github` pool is therefore hosted by its long-lived runner of another pool.
+A runner hosts a project whichever of the project's pools it serves. A run on a `github` pool is therefore hosted by a long-lived runner of another pool.
 
 Several runners of one project all poll its queues, and Temporal gives each task to one of them. A project's tasks wait, "none connected", while no long-lived runner of its pools is connected, a `github` pool's included ([runner pools](runner-pools.md)).
 
-A runner runs the workspace activities of the versions on its pools, builds their sandbox images ([sandboxes](sandboxes.md)), and follows their `.fact/` changes. The newest generation's runner makes its projects' versions current and records them in the generation. On Windows a runner also keeps its machine awake while its projects have runs ([runner pools](runner-pools.md), Keep awake).
+A runner runs the workspace activities of each version on every pool of its project it serves, one set of workers per pool, builds their sandbox images ([sandboxes](sandboxes.md)), and follows their `.fact/` changes. The newest generation's runner makes its projects' versions current and records them in the generation. On Windows a runner also keeps its machine awake while its projects have runs ([runner pools](runner-pools.md), Keep awake).
 
-A runner serves the factory project's version on the factory's own pools (`_factory/*`) alone: AI edit, analyses and a gate's chat are the project's built-in runs, on its own pool.
+A runner serves the factory project's version on the factory's own pools (`_factory/*`) alone: AI edit, analyses and a gate's chat are the project's built-in runs, on its own pools.
 
 A runner holds no GitHub App key and no service token. It refuses to start while its settings or environment carry either. The key's path read from a checkout's `.env` is dropped from its settings instead, and `fact dev` starts its runner without those variables.
 
@@ -46,7 +46,7 @@ Every call a runner makes to the API goes to a `runner` route with its pools' to
 
 At start a runner asks the API for the App's identity. A 503 means the API has no GitHub App: the runner then runs its commands and pushes without tokens, which is what a local factory on bare remotes needs. Any other failure keeps asking for tokens later.
 
-A token the API refuses with 403 or 409 (another pool's run, a repository outside the project, an ended run) fails the activity for good: it is the API's final answer for that run, and a retry would only delay the failure.
+A token the API refuses with 403 or 409 (another project's run, a repository outside the project, an ended run) fails the activity for good: it is the API's final answer for that run, and a retry would only delay the failure.
 
 ### Pools and settings read again
 
@@ -54,7 +54,7 @@ A runner serves exactly the pools of its `runner.pools` settings and its `--pool
 
 A pool with a `runner.pools` entry runs as the entry says: `type` `docker` (the default) or `local`, and for `docker` the limits `memory`, `cpus`, `pids`, `run_args` and `allow_unsafe_sandbox_args` (a workflow's `sandbox_args` that weaken the isolation pass, [sandboxes](sandboxes.md)). A `local` entry that sets one of these limits is refused. A bare `--pool` runs `docker` with fact's default limits.
 
-A runner reads its settings again within a second of a change to its home's files (and every minute whatever their times say), and wakes its heartbeat, and its config round for a pool added, so a pool joined is advertised and loaded at once; no change needs a restart ([the factory CLI](factory-cli.md), The runner home). Settings that do not read change nothing.
+A runner reads its settings again within a second of a change to its home's files (and every minute whatever their times say), and wakes its heartbeat, and its config round for a pool added, so a pool joined is advertised and loaded at once, and the versions already running start their workers on it in the same round (`worker/src/fact/worker/joined_pools.py`); no change needs a restart ([the factory CLI](factory-cli.md), The runner home). Settings that do not read change nothing.
 
 New slots and sandbox limits apply at once, the limits to the containers started from then on.
 

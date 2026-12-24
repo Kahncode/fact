@@ -113,7 +113,7 @@ To remove someone, delete the user in Supabase. A session cookie already set sta
 ## The first project
 
 1. Choose **New project** in the UI and pick its home repository. fact checks that the App reaches it and that its `.fact/project.yaml` parses.
-2. Its `runner_pool` names one of the pools it declares under `pools` (a name and a cap).
+2. Its runs use every pool it declares under `pools` (a name, a priority and a cap), the highest priority first.
 3. In the project's Settings tab, use **Sync labels** to create fact's labels on its task repository.
 
 How a runner runs the pool (`docker` or `local`) is that runner's own choice. The project's workflows run on its runners too, so its tasks wait until one of its pools has a runner.
@@ -123,7 +123,7 @@ How a runner runs the pool (`docker` or `local`) is that runner's own choice. Th
 A runner serves exactly the pools it holds a pool token of: the token is its only credential, and the service token serves no pool. Make one for each pool the runner will serve:
 
 - `_factory/docker`, the factory's own pool, where the work fact does for itself runs, such as an AI edit of a project whose config does not read: a factory admin makes its token in Admin, Pools (`/admin/pools`);
-- the pool each project runs on, such as `fact/docker`: an admin of the project makes its token in the project's Settings, Runners.
+- each pool a project declares, such as `fact/docker`: an admin of the project makes its token in the project's Settings, Runners.
 
 Without the UI, use the API with the service token. Set `FACT_SERVICE_TOKEN` in the shell for these commands only, never in a runner's `.env`, and name the token after the machine (`pc`):
 

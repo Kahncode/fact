@@ -19,7 +19,7 @@ from fact.api.deps import get_session
 from fact.api.projects import registered_ref
 from fact.api.routers.runner_projects import own_project
 from fact.api.routing_holds import release_routing_holds
-from fact.api.scheduler import start_project_pool
+from fact.api.scheduler import start_ready
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -68,6 +68,6 @@ async def _release(
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
     released = await release_routing_holds(request.app.state.settings, session, ref, body.build_id)
     if released:
-        background.add_task(start_project_pool, request.app.state, ref.name)
+        background.add_task(start_ready, request.app.state, ref.name)
     background.add_task(version_current, request.app.state, ref.name, body.build_id, body.fact_version)
     return RouteHoldsReleased(released=released)

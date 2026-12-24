@@ -15,8 +15,8 @@ STARTED = {
     "project": "fact",
 }
 RUN_NEXT = [
-    {"pool": "fact", "started": [STARTED], "skipped": [{"task_key": "gh:Kahncode/fact#9", "reason": "is closed"}]},
-    {"pool": "other", "started": [], "skipped": [], "reason": "max_concurrent_runs 2 reached"},
+    {"project": "fact", "started": [STARTED], "skipped": [{"task_key": "gh:Kahncode/fact#9", "reason": "is closed"}]},
+    {"project": "other", "started": [], "skipped": [], "reason": "max_concurrent_runs 2 reached"},
 ]
 
 
@@ -34,7 +34,7 @@ def _task(task_id: str, priority: str = "medium", effective: str = "medium") -> 
 PAUSED = "pool docker is paused until 2026-11-26 18:01 UTC by runner desk: five_hour 91% (reserve 10%) resets 2026-11-26 18:00 UTC"
 REQUEST = {"run_id": "r1", "project": "fact", "task_key": "gh:Kahncode/fact#7", "asked_at": "2026-11-26T17:00:00Z"}
 PREVIEW = {
-    "requests": [{"request": REQUEST, "hold": None, "detail": ""}],
+    "requests": [{"request": REQUEST, "hold": None, "detail": "", "pool": "fact/docker"}],
     "tasks": [
         {
             "task": _task("12", "low", "high"),
@@ -47,15 +47,17 @@ PREVIEW = {
             "detail": "3 failed runs in a row: start it with Run now on its Tasks page",
         },
         {"task": _task("14"), "hold": "dependency", "detail": "waits on gh:Kahncode/fact#12"},
+        {"task": _task("15"), "hold": None, "detail": "", "pool": "fact/local"},
     ],
     "pools": [
         {
-            "pool": "docker",
+            "pool": "fact/docker",
             "pool_type": "docker",
+            "priority": 10,
+            "project": "fact",
             "max_concurrent_runs": 3,
             "active": 4,
             "slots": 2,
-            "projects": ["fact", "other"],
             "runners": [
                 {
                     "machine_id": "desk",
@@ -66,7 +68,7 @@ PREVIEW = {
             ],
             "hold": "",
             "pause": {
-                "pool": "docker",
+                "pool": "fact/docker",
                 "paused_until": "2026-11-26T18:01:30Z",
                 "reason": "five_hour 91% (reserve 10%) resets 2026-11-26 18:00 UTC",
                 "set_by": "runner desk",
@@ -74,19 +76,20 @@ PREVIEW = {
             },
         },
         {
-            "pool": "local",
+            "pool": "fact/local",
             "pool_type": "local",
+            "priority": 0,
+            "project": "fact",
             "max_concurrent_runs": 2,
             "active": 0,
             "slots": 0,
-            "projects": [],
             "runners": [],
             "hold": "no runner of pool local is connected",
         },
     ],
     "projects": [
-        {"project": "fact", "pool": "docker", "active": 1},
-        {"project": "other", "pool": "docker", "active": 1},
+        {"project": "fact", "active": 1},
+        {"project": "other", "active": 1},
     ],
 }
 
@@ -116,7 +119,9 @@ def test_scheduler_commands(settings: Settings, monkeypatch: pytest.MonkeyPatch,
     assert shown in result.output
 
 
-def test_run_next_says_what_each_pool_started_or_why_not(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_run_next_says_what_each_project_started_or_why_not(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _use(monkeypatch, settings)
     monkeypatch.setenv("FACT_UI__URL", "http://fact.test")
     reset_settings()
@@ -138,8 +143,10 @@ def test_status_previews_what_start_next_would_do(settings: Settings, monkeypatc
     pause_line = next(line for line in out.splitlines() if "paused until" in line)
     assert all(shown in pause_line for shown in ("2026-11-26 18:01 UTC", "runner desk", "five_hour 91%"))
     assert "no new run: no runner of pool local is connected" in out  # why a pool with none takes nothing
-    assert all(shown in pool_line for shown in ("docker", "2 slots held of max 3", "4 active", "fact, other"))
+    assert all(shown in pool_line for shown in ("fact/docker", "priority 10", "2 slots held of max 3", "4 active"))
     assert out.index("gh:Kahncode/fact#7") < out.index("gh:Kahncode/fact#12")  # a run asking for a slot goes first
+    assert "gets the next slot, on fact/docker" in out
+    assert "starts next, on fact/local" in out  # the pool a run would get
     lines = [line for line in out.splitlines() if "gh:Kahncode/fact#" in line and "waits" in line]
     assert ["#12" in lines[0], "#13" in lines[1], "#14" in lines[2]] == [True, True, True]  # start order
     assert "failure_cap" in lines[1]

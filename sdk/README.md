@@ -54,7 +54,7 @@ These hold for fact's own workflows and for every project's.
 - Read an experiment only with `await self.experiment(name)`, where the code branches. A base may read one: a project that does not declare it gets None and records no exposure. No activity input or harness carries one: the workflow passes a step what the variant means, such as `await self.implement(harness=codex())`.
 - A `harness=` may be a chooser, an async function of the run (`run_machine.py`), but not an `Interactive` step's. It is called before each session, and asks the machine only there: `has_secret` and `can_use_harness` are refused while the run holds no workspace.
 - A step's call may name its harness (`harness=`, keyword only, on `Agent`, `Checks` and `ChangeSet`), over the declared one, for every session that call starts; the next call starts from the declared one again. No harness's secret is required for a version to load.
-- A machine not set up for its work is a `RunnerConfigurationError` (`runner_configuration.py`), never a failure: a session whose secret is missing or refused, or a workflow raising it or a subclass of its own. The pool is paused until a person resumes it, the run waits, and what raised it runs again.
+- A machine not set up for its work is a `RunnerConfigurationError` (`runner_configuration.py`), never a failure: a session whose secret is missing or refused, or a workflow raising it or a subclass of its own. The pool is paused until a person resumes it, the run waits for the next pool that can take it, and what raised it runs again.
 - Any other exception a workflow's code raises pauses the pool the same way and ends the run, naming its file and line (`workflow_errors.py`).
 
 ## Designing a workflow

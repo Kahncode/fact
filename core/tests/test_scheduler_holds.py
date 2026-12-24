@@ -1,4 +1,4 @@
-"""`plan` reasons, `run_history_hold` (the failure cap) and per-window reserves."""
+"""`queue` reasons, `run_history_hold` (the failure cap) and per-window reserves."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -7,8 +7,9 @@ from fact.core.capacity import RunnerSeen
 from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.run_history import RunRecord, run_history_hold
-from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks, plan
+from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks
 from fact.core.settings_sections import ClaudeSettings
+from fact.core.start_queue import queue
 from fact.core.usage_reserve import RESET_MARGIN, full_reason, paused_until, reserve_windows
 
 RESET = datetime(2026, 11, 26, 18, 0, tzinfo=UTC)
@@ -24,11 +25,11 @@ def _task(task_id: str, **extra: object) -> ReadyTask:
 
 def _ready(tasks: list[ReadyTask]) -> ReadyTasks:
     runner = RunnerSeen(machine_id="m", slots=5, free=5, last_seen=RESET)
-    pools = [PoolLoad(pool="p", pool_type="local", max_concurrent_runs=2, active=0, runners=[runner])]
-    return ReadyTasks(tasks=tasks, projects=[ProjectLoad(project="a", pool="p", active=0)], pools=pools)
+    pools = [PoolLoad(pool="p", project="a", pool_type="local", max_concurrent_runs=2, active=0, runners=[runner])]
+    return ReadyTasks(tasks=tasks, projects=[ProjectLoad(project="a", active=0)], pools=pools)
 
 
-def test_plan_gives_each_task_its_reason() -> None:
+def test_the_queue_gives_each_task_its_reason() -> None:
     tasks = [
         _task("1", hold=Hold.DEPENDENCY, waiting_on=["gh:acme/app#9"]),
         _task("2", hold=Hold.FAILURE_CAP, failed_runs=3),
@@ -36,7 +37,7 @@ def test_plan_gives_each_task_its_reason() -> None:
         _task("4"),
         _task("5"),
     ]
-    got = [(p.task.task_id, p.hold) for p in plan(_ready(tasks))]
+    got = [(p.task.task_id, p.hold) for p in queue(_ready(tasks))[1]]
     assert got == [
         ("1", Hold.DEPENDENCY),
         ("2", Hold.FAILURE_CAP),
@@ -44,7 +45,7 @@ def test_plan_gives_each_task_its_reason() -> None:
         ("4", None),
         ("5", Hold.CAP),
     ]
-    planned = plan(_ready(tasks))
+    _, planned = queue(_ready(tasks))
     assert "gh:acme/app#9" in planned[0].detail
     assert "Run now" in planned[1].detail
 
@@ -116,6 +117,6 @@ def test_an_account_inside_its_reserve_is_paused_until_its_reset() -> None:
 
 def test_a_task_under_a_parent_not_ready_waits_for_it() -> None:
     gated = ReadyTask(project="a", task_key="gh:acme/app#21", task_id="21", hold=Hold.PARENT, gated_by="gh:acme/app#20")
-    [planned] = plan(_ready([gated]))
+    [planned] = queue(_ready([gated]))[1]
     assert planned.hold == Hold.PARENT
     assert planned.detail == "waits for its ancestor gh:acme/app#20 to be marked ready"

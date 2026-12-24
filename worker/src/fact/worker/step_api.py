@@ -50,7 +50,9 @@ def _usage_fields(usage: Usage) -> dict[str, Any]:
 
 
 class StepApi:
-    """The API and store calls of `StepReporter`, which sets `_base`, `_http`, `_policy`, `_sleep` and `held`."""
+    """The API and store calls of `StepReporter`, which sets `_base`, `_http`, `_policy`, `_sleep`, `held` and `_machine_id`."""
+
+    _machine_id: str | None = None  # the runner's machine, recorded on each step it runs; None: a control worker's
 
     async def _create_step(  # noqa: PLR0913, PLR0917
         self,
@@ -73,6 +75,7 @@ class StepApi:
             "started_at": started.isoformat(),
             "harness": harness,
             "model": model,
+            "machine_id": self._machine_id,
         }
         response = await self._send("create step", "POST", f"/runs/{run_id}/steps", json=body)
         try:
