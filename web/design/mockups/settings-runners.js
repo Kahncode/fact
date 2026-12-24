@@ -18,7 +18,7 @@
   const signInList = (signIns) => `<ul class="fx-held-runs">${signIns.map((s) => `<li>${isMissing(s) ? chip("waiting", s) : s}</li>`).join("")}</ul>`;
 
   /** A runner as a row shows it. A quiet project's runners are not asked to serve it, so they are idle, not gone. */
-  const shownRunner = (key, o) => (o.quiet ? RUNNERS[key].map((v, i) => ({ 7: "3 days ago", 9: "Idle", 10: "queued" })[i] ?? v) : RUNNERS[key]);
+  const shownRunner = (key, o) => (o.quiet ? RUNNERS[key].map((v, i) => ({ 4: 2, 6: [], 7: "3 days ago", 9: "Idle", 10: "queued" })[i] ?? v) : RUNNERS[key]);
 
   function tableRow(key, o) {
     const [machine, name, as, slots, free, shared, runs, seen, version, state, status, signIns] = shownRunner(key, o);
