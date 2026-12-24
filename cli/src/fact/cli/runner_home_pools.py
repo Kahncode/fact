@@ -35,13 +35,13 @@ def check_token(api: str, pool: str, token: str) -> None:
     Raise `HomeError` unless the API takes `token` as a pool token of `pool`'s project (`GET /api/v1/runner/projects`).
 
     The API gives a runner nothing of its pools (`docs/spec/runner-pools.md`, A runner decides how it runs a pool): the
-    projects its token reaches say the token is a pool token, of that project's. Which pool of its
+    projects its token reaches, a paused one with nothing open included, say the token is a pool token, of that project's. Which pool of its
     project the token is of, the API does not say: a token of another pool of the same project passes here, and the runner's
     calls are refused once it serves it.
     """
     try:
         with _client(api, token) as http:
-            response = http.get(f"{API_PREFIX}/runner/projects")
+            response = http.get(f"{API_PREFIX}/runner/projects", params={"include_quiet": True})
     except httpx.HTTPError as exc:
         msg = f"the API at {api} did not answer: {exc}"
         raise HomeError(msg) from exc

@@ -54,8 +54,12 @@ export function nextRunnerName(pool: Pool | undefined): string {
   return `Runner ${String(taken + 1)}`;
 }
 
-/** A runner's state: Connected, Disconnected, or what holds it (Docker down). */
-export function runnerState(runner: Runner): { status: Status; label: string } {
+/** What a quiet project's runners are, paused with nothing open: not serving it, which is no problem. */
+export const IDLE = { status: "queued", label: "Idle" } as const;
+
+/** A runner's state: Connected, Disconnected, what holds it (Docker down), or Idle while its project is `quiet`. */
+export function runnerState(runner: Runner, quiet = false): { status: Status; label: string } {
+  if (quiet) return IDLE;
   if (!runner.connected) return { status: "queued", label: "Disconnected" };
   if (runner.hold) return { status: "waiting", label: runner.hold };
   return { status: "passed", label: "Connected" };

@@ -9,7 +9,8 @@ The UI's session, hosted or local (`docs/spec/access.md`, Auth).
 - `GET /api/v1/auth/session` (`user`): whether the caller is signed in, and who (from the JWT's identity claims,
   carried in the cookie; all null for a local sign-in or a service token), and whether they are a factory admin (the
   UI's Admin entry; the local sign-in is one) and may invite (`fact.api.routers.invitations`), and the factory's halt and breaking upgrade, which every page shows (`fact.api.factory_halt`,
-  `fact.api.upgrade_hold`);
+  `fact.api.upgrade_hold`); the person's roles on quiet projects are read again first when they are old, as the sync
+  does not (`fact.api.project_access.own`);
   the UI sends a 401 to its login page, which a cookie whose account no `users` row has gets too
   (`fact.api.auth.viewer`)
 - `POST /api/v1/auth/logout` (`user`, `signed_in(stale=True)`): clear the session cookie, one of an unknown account
@@ -35,6 +36,7 @@ from fact.api.auth.session import Identity, clear_cookie, set_cookie
 from fact.api.auth.supabase import InvalidJwtError
 from fact.api.deps import get_session
 from fact.api.factory_halt import HaltOut
+from fact.api.project_access.own import refresh_own
 from fact.api.project_access.sign_in import admit, read_identity
 from fact.api.upgrade_hold import UpgradeHoldOut
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -100,6 +102,8 @@ async def read_session(request: Request, session: Annotated[AsyncSession, Depend
     caller = request.state.caller
     identity = caller.identity or Identity()
     admin = is_factory_admin(request.state.viewer)
+    if (user_id := request.state.viewer.user_id) is not None:
+        await refresh_own(request.app.state.settings, session, user_id)
     return SessionOut(
         auth_class=caller.auth_class,
         name=identity.name,
@@ -110,7 +114,7 @@ async def read_session(request: Request, session: Annotated[AsyncSession, Depend
         can_invite=admin and request.app.state.inviter is not None,
         halt=await factory_halt.read(session),
         upgrade=await upgrade_hold.read(session),
-        user_id=request.state.viewer.user_id,
+        user_id=user_id,
     )
 
 

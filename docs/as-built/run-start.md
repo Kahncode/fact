@@ -26,6 +26,8 @@ An internal task is found by its mirror row, in the project its key names. An is
 
 While searching every project, one whose settings or source cannot be read is skipped, and named in the 404 if nothing is found. An issue in several projects is 409. With the project given, its broken source is 502 and its invalid config 422.
 
+A person's start that names its project first [catches it up](scheduler.md#a-quiet-project) from GitHub when it is quiet, for at most about 15 seconds. A catch-up that fails is logged and the start goes on.
+
 The task is read afresh from its source, never from the mirror, which may be older than its close or its last edit. A task's text reaches the run only from this read.
 
 ## Refusals
@@ -109,6 +111,23 @@ The preview shows such a task as `waiting for its route answer, since <time>`. I
 Why the whole build id and not the config version alone: a new fact version changes it too, and a run pinned to a version that is no longer current may find no worker.
 
 Why 4 minutes: the task sync ends every workflow over 5 minutes old that [no run row holds](task-mirror.md#lost-and-orphan-runs).
+
+### A start in a quiet project
+
+The runners of a [quiet project](scheduler.md#a-quiet-project) do not serve it, so nothing can answer `route`. A person's start that needs routing is therefore not refused. After the task's own refusals, its run is reserved at once as `queued`, holding no slot, with what was asked in `runs.waiting_start` and no workflow type (`fact.api.waiting_starts`). An open run ends the quiet, so the runners pick the project up again at their next config round.
+
+Until one of them serves it, the project is awake with nothing to answer `route`: after a resume, a first waiting run or a chat. A person's start waits then too. `projects.left_out_at` says so (`fact.api.quiet.awaits_runner`): set when a runner is first told to stop serving the project, cleared when a runner makes a version of it current.
+
+`start_next` completes it, under the project's lease and before any slot or new task (`fact.api.start_waiting`): the task is found and routed again, and the same row is filled and started.
+
+- It is tried right after the start, when a runner makes the project's version current, when a runner's capacity comes back, and at each sync pass.
+- While no runner serves the project, or GitHub, Temporal or the runner does not answer, it keeps waiting.
+- When Temporal does not take the start of a run already filled, the run waits again and holds no slot. If that start had reached Temporal after all, the run goes on as soon as its workflow reports, and a retry finds its workflow instead of starting a second one.
+- Any other refusal, such as the task closed since, ends the run `failed` with a `run_failed` in the Inbox. It never ran, so it counts toward no failure cap.
+- Stop ends it `stopped` at once: Temporal has no workflow of it. The reconciliation of closed runs leaves it alone for the same reason.
+- `created_at` becomes the time it really started, so the reconciliation's grace covers it.
+
+Why a run and not a note on the task: the open run is what wakes the project, and the person sees it and can stop it. A start that names its workflow (planning, a chat, a scheduled task) needs no routing: it goes to Temporal at once, whose queue holds it until a runner is back.
 
 ## The run row
 

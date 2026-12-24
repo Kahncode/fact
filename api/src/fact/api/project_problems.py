@@ -14,7 +14,8 @@ Inbox, resolved by the same state:
 2. `factory_held`: a factory problem holds the project (a `fact` range only a newer fact satisfies, or an open
    `factory_refused:` refusal naming it): an error. Its Inbox item is the factory's own, in Home's Factory section.
 3. `repository_to_confirm` (#750) and 6. `deprecated_config` (#844): no source yet, so never listed.
-4. `no_runner`: no runner of any of the project's pools is connected (a `github` pool has none of its own): an error.
+4. `no_runner`: no runner of any of the project's pools is connected (a `github` pool has none of its own): an error; never of a quiet
+   project (`fact.api.quiet`), which no runner serves.
 5. `runner_problem`: a connected runner of one of its pools holds its slots (Docker down), or an open `machine` refusal
    of a runner of one, addressed to the project (`machine_refused:<project>:<machine>:<cause>`,
    `fact.api.routers.runner_projects`); one per machine, an error while no runner of the project can take work, else a
@@ -150,7 +151,7 @@ def _held(why: str) -> str:
 def _pool_problems(state: ProblemState) -> list[ProjectProblem]:
     found = []
     served = [p for p in state.pools if p.pool_type != GITHUB_POOL]
-    if served and not any(p.runners for p in state.pools):
+    if served and not state.quiet and not any(p.runners for p in state.pools):
         where = "its pool" if len(served) == 1 else "one of its pools"
         found.append(
             ProjectProblem(

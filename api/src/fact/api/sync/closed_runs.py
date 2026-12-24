@@ -61,7 +61,12 @@ async def record_closed_runs(state: State) -> list[str]:
     async with state.sessions() as session:
         now = datetime.now(UTC)
         cutoff = now - GRACE
-        query = select(Run.id).where(Run.status.in_(OPEN), Run.created_at < cutoff).order_by(Run.created_at)
+        query = (
+            select(Run.id)
+            .where(Run.status.in_(OPEN), Run.created_at < cutoff)
+            .where(Run.waiting_start.is_(None))  # not started yet: Temporal has no workflow of it
+            .order_by(Run.created_at)
+        )
         run_ids = list((await session.scalars(query)).all())
     if not run_ids:
         return []

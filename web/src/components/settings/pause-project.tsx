@@ -16,8 +16,9 @@ export function PauseRow({ project }: { project: Schemas["ProjectOut"] }) {
             {paused ? "This project is paused" : "Pause this project"}
           </span>
           <span className="text-sm text-muted-foreground">
-            A paused project starts no new tasks. Runs in progress continue, and Run now still
-            works.
+            fact starts nothing by itself in a paused project. Runs already going finish, and you
+            can still start work. With nothing open, fact stops syncing the project until someone
+            opens it.
           </span>
         </div>
         <Button

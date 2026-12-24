@@ -12,6 +12,7 @@ holding one of its slots, on every machine of the pool. `start_next`:
    `slot_granted` signal, which names its pool) to the oldest run asking for one whose budget does not hold it and that
    a pool takes (its pause, its cap, its runners' free slots: `pick_for`), as runs already going go before new work,
    even while the scheduler is off: once a hold ends, the runs it held go first;
+   Before that it completes the starts that waited for a runner to serve the project (`fact.api.start_waiting`);
 3. starts no new task while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
    (`POST /scheduler/run-next`), or while the project is paused (`projects.paused`; runs already going continue);
 4. starts nothing while none of its pools takes a run (`pick`): each paused (`fact.api.pool_pauses`), at its cap, or
@@ -35,6 +36,7 @@ heartbeat brought a pool's capacity back (`PUT /runner/heartbeat`), a person cle
 What it would start next, without starting anything, is `fact.api.scheduler_preview`.
 """
 
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 import httpx
@@ -52,6 +54,7 @@ from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import slot_requests
 from fact.api.scheduler_switch import is_on
 from fact.api.slots import grant
+from fact.api.start_waiting import start_waiting
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -120,6 +123,13 @@ async def start_next(state: State, project: str, *, ignore_switch: bool = False)
 
 
 async def _next(state: State, project: str, lease: Lease, *, ignore_switch: bool) -> NextStart:
+    if (begun := await start_waiting(state, project)) is not None:  # a person's start: before any slot or new task
+        return NextStart(project=project, started=[begun])
+    return await _fill(state, project, lease, ignore_switch=ignore_switch)
+
+
+async def _fill(state: State, project: str, lease: Lease, *, ignore_switch: bool) -> NextStart:
+    """Grant a slot, else start a task."""
     settings: Settings = state.settings
     async with state.sessions() as session:
         member = await project_member(settings, session, project)
@@ -254,11 +264,11 @@ async def start_ready(state: State, project: str) -> list[NextStart]:
         return results
 
 
-async def start_all(state: State) -> list[NextStart]:
-    """`start_ready` for every registered project (the end of a sync pass, `fact scheduler on`)."""
+async def start_all(state: State, skip: Collection[str] = ()) -> list[NextStart]:
+    """`start_ready` for every registered project not in `skip` (the end of a sync pass, `fact scheduler on`)."""
     try:
         async with state.sessions() as session:
-            projects = [ref.name for ref in await registered(session)]
+            projects = [ref.name for ref in await registered(session) if ref.name not in skip]
     except Exception:
         log.exception("start_next_failed")
         return []

@@ -118,6 +118,24 @@ async def test_sign_in_stores_the_role_from_the_permission_on_the_home(
     assert (await client.get("/api/v1/auth/session")).json()["factory_admin"] is False  # no Admin entry
 
 
+async def test_a_quiet_projects_owner_keeps_their_role_by_opening_the_ui(
+    hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub
+) -> None:
+    """The sync reads no role on a quiet project, and an old `member` or `admin` role stops counting."""
+    app, client = hosted
+    github.roles[HOME, "ada"] = "admin"
+    await _sign_in(client)
+    async with app.state.sessions() as session:
+        await session.execute(update(ProjectAccess).values(checked_at=datetime.now(UTC) - timedelta(days=2)))
+        await session.execute(update(Project).where(Project.name == "app").values(paused=True))
+        await session.commit()
+    assert (await client.get("/api/v1/projects/app")).status_code == HTTPStatus.NOT_FOUND
+
+    await client.get("/api/v1/auth/session")
+
+    assert (await client.get("/api/v1/projects/app")).json()["access"] == "admin"
+
+
 async def test_an_account_without_a_github_identity_or_the_admin_flag_gets_no_session(
     hosted: tuple[FastAPI, AsyncClient],
 ) -> None:

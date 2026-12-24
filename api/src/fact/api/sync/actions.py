@@ -48,6 +48,11 @@ def unreadable_text(task_key: str, ref: str) -> str:
     )
 
 
+def _asleep(row: MirroredTask, synced: SyncedRepos) -> bool:
+    """Whether only quiet projects read the row's repository: nothing is done on it."""
+    return (row.repo or "").lower() in synced.asleep
+
+
 def _writer(app: GitHubApp, row: MirroredTask) -> GitHubIssuesSource:
     return GitHubIssuesSource(row.repo or "", app)
 
@@ -63,10 +68,10 @@ def _finished_parent(row: MirroredTask, rows: Rows) -> bool:
     )
 
 
-async def close_finished_parents(session: AsyncSession, app: GitHubApp, rows: Rows) -> list[str]:
+async def close_finished_parents(session: AsyncSession, app: GitHubApp, rows: Rows, synced: SyncedRepos) -> list[str]:
     """Close each ready parent without a work type with nothing to wait on; return their keys."""
     closed = []
-    for row in [r for r in rows.values() if _finished_parent(r, rows)]:
+    for row in [r for r in rows.values() if _finished_parent(r, rows) and not _asleep(r, synced)]:
         try:
             await _writer(app, row).comment(row.key, PARENT_CLOSED)
             await _writer(app, row).close(row.key)
@@ -102,7 +107,7 @@ async def hold_unreadable(session: AsyncSession, app: GitHubApp, rows: Rows, syn
     if synced.unreadable:
         return held
     for row in rows.values():
-        if not (is_issue(row.key) and is_ready(row)) or has_label(row, NEEDS_HUMAN):
+        if not (is_issue(row.key) and is_ready(row)) or has_label(row, NEEDS_HUMAN) or _asleep(row, synced):
             continue
         ref = unreadable_reference(row, rows, synced)
         if ref is None or (row.held_for or "").lower() == ref.lower():
@@ -134,12 +139,12 @@ def _untrusted_hold(row: MirroredTask, running: set[str]) -> str | None:
     return None if (row.trust_held_for or "").lower() == marker.lower() else marker
 
 
-async def hold_untrusted(session: AsyncSession, app: GitHubApp, rows: Rows) -> list[str]:
+async def hold_untrusted(session: AsyncSession, app: GitHubApp, rows: Rows, synced: SyncedRepos) -> list[str]:
     """Hold each untrusted ready issue once for who and how made it untrusted; return their keys."""
     held: list[str] = []
     running = await running_tasks(session)
     for row in rows.values():
-        if (marker := _untrusted_hold(row, running)) is None:
+        if _asleep(row, synced) or (marker := _untrusted_hold(row, running)) is None:
             continue
         distrust = distrust_of(row)
         if distrust is None:

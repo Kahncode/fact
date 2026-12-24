@@ -86,6 +86,7 @@ export function serve(items: Item[]) {
           visibility: "private",
           access: "write",
           open_runs: 0,
+          quiet: false,
           first_sync_requested: false,
         },
       ]),

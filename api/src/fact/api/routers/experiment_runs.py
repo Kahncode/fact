@@ -22,8 +22,9 @@ from fact.api.experiments import declared
 from fact.api.projects import ref_of
 from fact.api.routers.experiments import Name, experiment_project
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
+from fact.api.scheduler import start_ready
 from fact.core.benchmarks import Forced
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,8 +43,13 @@ class ExperimentRunIn(BaseModel):
     dependencies=[project_policy("write", by_project())],
     status_code=HTTPStatus.CREATED,
 )
-async def run_on_task(
-    project: str, name: Name, body: ExperimentRunIn, request: Request, session: Session
+async def run_on_task(  # noqa: PLR0913, PLR0917 - what a route takes
+    project: str,
+    name: Name,
+    body: ExperimentRunIn,
+    request: Request,
+    session: Session,
+    background: BackgroundTasks,
 ) -> RunStarted:
     """Start a live run of the variant on the task; the start's refusals are `POST /runs`'s."""
     row = await experiment_project(session, project)
@@ -69,4 +75,6 @@ async def run_on_task(
     detail = {"run_id": started.run_id, "task_key": start.task_key, "variant": body.variant}
     await audit.record(session, request, "experiment.run", name, project=row, detail=detail)
     await session.commit()
+    if started.waiting:
+        background.add_task(start_ready, request.app.state, started.project)
     return started

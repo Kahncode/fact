@@ -12,8 +12,9 @@ import pytest
 from fact.api.planning_sessions import latest_draft
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
+from fact.api.sync.full_pass import sync_and_start
 from fact.api.sync.lost_runs import LOST_HEADING
-from fact.api.sync.run import sync_and_start, sync_pass
+from fact.api.sync.run import sync_pass
 from fact.core.artifacts import handoff_key
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN

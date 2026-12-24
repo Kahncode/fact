@@ -101,7 +101,7 @@ Roles come from GitHub, one way. Why: [Access comes from GitHub, one way](../adr
 
 A person's role is their permission on the project's home repository: `admin` is `admin`, `write` or `maintain` is `member`, and `read` is `viewer` on a private home only, since everyone reads a public one. Anything else is no role. The project's other repositories do not count.
 
-The answers are kept as `project_access` rows. They are read from GitHub at four moments:
+The answers are kept as `project_access` rows. They are read from GitHub at these moments:
 
 - at sign-in, for each active project whose row is missing or older than `access.ttl` (15 minutes);
 - after a `member`, `membership`, `team` or `team_add` webhook, for the people and repositories it names, a removal deleting the rows first;
@@ -111,6 +111,8 @@ The answers are kept as `project_access` rows. They are read from GitHub at four
 The sync skips a home whose installation's rate budget is under `task_sync.rate_floor`.
 
 Access fails closed. A `member` or `admin` row older than `access.max_age` (6 hours) stops counting; a `viewer` row keeps counting. A failed GitHub call leaves the row as it was and grants nothing; a missing App permission logs `access_permission_missing`.
+
+The sync skips a [quiet project](scheduler.md#a-quiet-project), whose `member` and `admin` rows would all age out and lock out the one person who can resume it. So `GET /auth/session` first reads again the caller's own rows on quiet projects older than `access.ttl` (`fact.api.project_access.own`).
 
 ## Public projects
 

@@ -7,7 +7,7 @@ import { open, serve } from "@/components/insights/workflow-insights.fixtures";
 
 test("the dashboard shows, in order, the version bar, the numbers, the charts, the stages and the versions", async () => {
   serve();
-  open();
+  await open();
   const runs = await screen.findByRole("group", { name: "Runs" });
 
   const order = [
@@ -35,7 +35,7 @@ test("the dashboard shows, in order, the version bar, the numbers, the charts, t
 
 test("the stage graph and its six columns show time, cost and attempts per run, new and older stages apart", async () => {
   serve();
-  open();
+  await open();
 
   expect(
     await screen.findByRole("button", { name: "Implement, 7m 30s per run, 1.5 attempts per run" }),
@@ -61,7 +61,7 @@ test("the stage graph and its six columns show time, cost and attempts per run, 
 
 test("the run time chart switches between its three views and marks where v2 first ran", async () => {
   serve();
-  const changes = open();
+  const changes = await open();
   const scroll = vi.spyOn(window, "scrollTo");
 
   const chart = await screen.findByRole("img", { name: /^How long a run takes:/ });
@@ -118,7 +118,7 @@ test("the run time chart switches between its three views and marks where v2 fir
 
 test("picking a stage opens its panel, and Escape, its close button or a second click closes it", async () => {
   serve();
-  open();
+  await open();
   const row = within(await screen.findByRole("table", { name: "Stages" })).getByRole("row", {
     name: /^Implement/,
   });
@@ -169,7 +169,7 @@ test("picking a stage opens its panel, and Escape, its close button or a second 
 
 test("a picked version asks for its numbers, fills the bar and goes back to every version", async () => {
   const asked = serve();
-  const changes = open({ workflow: "standard", version: 2 });
+  const changes = await open({ workflow: "standard", version: 2 });
 
   const bar = await screen.findByRole("region", { name: "Workflow version" });
   expect(bar).toHaveTextContent("Nov 28 – Nov 294 runsAdded Checks · Removed Review");

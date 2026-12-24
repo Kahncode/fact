@@ -29,6 +29,7 @@ from fact.api.scheduler import run_ended
 from fact.api.slots import clear
 from fact.api.step_writes import existing_step, initial_status, require_own_refs, step_fields
 from fact.api.task_needs import run_needs
+from fact.api.waiting_starts import reached
 from fact.core.artifacts import ArtifactStore
 from fact.core.enums import RunStatus
 from fact.core.models import Project, Run, Step
@@ -116,6 +117,7 @@ async def update_run(
     run = await _run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     was = run.status
+    reached(run)
     for field, value in _changes(body, RUN_NULLABLE).items():
         setattr(run, field, value)
     if run.status == RunStatus.FINISHED:

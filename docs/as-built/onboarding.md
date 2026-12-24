@@ -26,13 +26,14 @@ Nothing runs for it either way: fact runs nothing for a project before it has a 
 
 `activate` replaces the project's repositories with those the file names and sets the status. A repository beyond the home does not stop it: it waits to be [confirmed](projects.md#a-repository-is-confirmed-once). It creates fact's labels on the task repository when the tasks are GitHub issues; a failure there is only logged, since Settings can sync them again.
 
-Three callers ask:
+These callers ask:
 
 | Caller | When |
 | --- | --- |
 | `POST /api/v1/projects` | Right after registering |
 | The webhook dispatch | A `push` to the home's default branch, once its head is recorded |
-| `sync_and_start` | Each pass, for every onboarding project, so a lost delivery is recovered |
+| `sync_and_start` | Each pass, for every onboarding project that is not [quiet](scheduler.md#a-quiet-project), so a lost delivery is recovered |
+| `POST /api/v1/projects/{project}/catch-up` | After the catch-up of a quiet one, as a person who may write to it opens it |
 
 When its tasks are GitHub issues, the transaction that makes it live also asks for its [first sync](task-mirror.md#the-first-sync): the sync service reads its issues within seconds, then fills its pools. Once live, its `.fact/schedules/` is read at once, whatever its task tracker, so its scheduled tasks do not wait for a sync pass ([internal tasks](internal-tasks.md#reading-the-files)). A failure there only logs: the project stays live.
 

@@ -20,6 +20,7 @@ project's first sync is requested in the transaction that makes it active (`fact
 service reads its issues within seconds, then fills its pool.
 """
 
+from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import NamedTuple
 
@@ -105,9 +106,10 @@ async def activate_if_ready(state: State, session: AsyncSession, project: Projec
     return True
 
 
-async def activate_waiting(state: State, names: list[str] | None = None) -> list[str]:
-    """Make `active` every onboarding project (or those of `names`) whose home is ready; return their names."""
-    query = select(Project).where(Project.status == ProjectStatus.ONBOARDING).order_by(Project.id)
+async def activate_waiting(state: State, names: list[str] | None = None, *, skip: Collection[str] = ()) -> list[str]:
+    """Make `active` every onboarding project (or those of `names`) not in `skip` whose home is ready; their names."""
+    query = select(Project).where(Project.status == ProjectStatus.ONBOARDING, Project.name.not_in(skip))
+    query = query.order_by(Project.id)
     if names is not None:
         query = query.where(Project.name.in_(names))
     async with state.sessions() as session:

@@ -96,6 +96,8 @@ It is read again on the webhooks that change it, and by every task sync pass for
 
 With `github_webhooks` on, GitHub posts to `POST /api/v1/github/webhook`. A delivery is accepted only with a valid HMAC signature of its body; anything else is 401.
 
+One about a repository that only [quiet projects](scheduler.md#a-quiet-project) use is answered then, with no database query and nothing stored. Each API process keeps those repositories in memory and reads them again at most once a minute (`fact.api.quiet.QuietRepositories`). A delivery naming no repository is handled as usual.
+
 Each delivery is stored by its id before it is handled, answered at once and handled after the response, since GitHub waits 10 seconds at most. A repeated id does nothing.
 
 A delivery whose handling failed is forgotten, so GitHub's redelivery is handled again. The task sync deletes the ids older than 30 days.

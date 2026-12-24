@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_and_start, sync_pass
+from fact.api.sync.full_pass import sync_and_start
+from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
 from fact.core.models import Project
 from fact.core.pools import DEFAULT_POOL

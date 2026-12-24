@@ -16,6 +16,7 @@ function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] 
     visibility: "private",
     access: "write",
     open_runs: 0,
+    quiet: false,
     first_sync_requested: false,
     ...fields,
   };
