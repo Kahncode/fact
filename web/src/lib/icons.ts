@@ -5,6 +5,7 @@ import {
   Menu,
   Ban,
   CalendarClock,
+  Bell,
   BotMessageSquare,
   ChartNoAxesCombined,
   CirclePlay,
@@ -16,6 +17,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   DiagramFlowHorizontal,
   ExternalLink,
   FlaskConical,
@@ -120,6 +122,8 @@ export const Icons = {
   yourAgent: ClipboardCopy, // With your agent: a chat's prompt, to copy into the person's own coding agent
   info: Info,
   search: Search,
+  previous: ChevronUp, // moves to the one before in a list stepped through: an error, a search match
+  next: ChevronDown, // and to the one after
   copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)
   copied: Check,
   passed: Check, // a step of an action that passed (Commit plan's and Open PR's rows in a chat)
@@ -128,6 +132,7 @@ export const Icons = {
   signOut: LogOut,
   user: User, // a session without an account: local `fact dev`
   apiTokens: Key, // a person's API tokens (`/account/api-tokens`), the user menu's API tokens
+  notify: Bell, // the user menu's Notify this device
   admin: ShieldUser, // the factory's admin pages (`/admin`), the user menu's Admin
   dangerZone: OctagonAlert, // the factory's halt and Stop all: Admin's Danger zone
   // actions: a button that does something gets its verb's icon before its label (navigation and Cancel get none)

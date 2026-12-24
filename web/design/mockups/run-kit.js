@@ -96,7 +96,7 @@ const RUNS_KIT = (() => {
   function stepsList(nodes, to = ["run-step"]) {
     const rows = stepsOf(nodes);
     if (rows.length === 0) return empty("boat", "No steps yet", "", "small");
-    return list(rows.map((r) => ({ lead: icon(EXEC[r.executor]), title: r.label, facts: [dot(OUTCOME[r.status][0]), OUTCOME[r.status][1], dur(r.seconds), ...(r.cost === "—" ? [] : [r.cost]), ...(r.attempt > 1 ? [`attempt ${r.attempt}`] : [])], to })));
+    return list(rows.map((r) => ({ lead: icon(EXEC[r.executor]), title: r.label, facts: [dot(OUTCOME[r.status][0]), r.status === "failed" && r.executor !== "checks" ? "Failed" : OUTCOME[r.status][1], dur(r.seconds), ...(r.cost === "—" ? [] : [r.cost]), ...(r.attempt > 1 ? [`attempt ${r.attempt}`] : [])], to })));
   }
   const switcher = (on = "Steps") => seg(["Steps", "Graph"], on);
 

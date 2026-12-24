@@ -90,7 +90,7 @@ async def _service(settings: Settings, args: argparse.Namespace) -> AsyncIterato
         ):
             interval = args.interval_seconds or settings.task_sync.interval_seconds
             box = args.max_seconds or settings.task_sync.max_seconds
-            yield Service(_state(settings, engine, forwarder), app, interval, box)
+            yield Service(_state(settings, engine, forwarder), app, interval, box, api=client)
     finally:
         await engine.dispose()
 

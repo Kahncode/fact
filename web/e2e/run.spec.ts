@@ -1,7 +1,9 @@
 import { expect, test } from "./fixtures";
+import { runOf, writeArtifact } from "./run-steps";
 
 // The run page against the seeded API (`scripts/seeded_api.py`): `task:seed-loop` ran implement and checks twice
-// (its first checks failed), then waited two days for a review. A click on its row in the runs list opens it.
+// (its first checks failed), then waited two days for a review. A click on its row in the runs list opens it. The phone's
+// scenarios are in `run.narrow.spec.ts`.
 
 test("a run with a loop lists every attempt in its steps table, a row opening its panel", async ({
   page,
@@ -79,3 +81,22 @@ test("an open step splits the page across the window, resizes, and closes on Esc
   await expect(page.getByRole("complementary", { name: "Step Checks" })).toBeHidden();
   await expect(page).not.toHaveURL(/[?&]step=/);
 });
+
+for (const width of [390, 1280]) {
+  test(`the handoff note is open, above the usage, at ${String(width)} px`, async ({
+    page,
+    playwright,
+    seededApi,
+  }) => {
+    const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
+    await page.setViewportSize({ width, height: 900 });
+    const id = await runOf(page, "task:seed-loop");
+    await writeArtifact(request, `runs/${id}/handoff.md`, "The widget is fixed.");
+    await page.goto(`/projects/demo/runs/${id}`);
+
+    const note = await page.getByText("The widget is fixed.").boundingBox();
+    const usage = await page.getByText("Usage", { exact: true }).boundingBox();
+    expect(note?.y).toBeLessThan(usage?.y ?? 0);
+    await request.dispose();
+  });
+}

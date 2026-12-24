@@ -73,7 +73,10 @@ redeploy.
 
 1. `uv run python scripts/temporal_jwt_check.py jwks` creates a test key (`~/.fact-temporal-jwt-check.pem`) and prints
    its JWKS: for the check only, declare `TEMPORAL_JWKS` (that JWKS) instead of `TEMPORAL_JWKS_URL` on `temporal` in
-   `.railway/railway.py`, set `TEMPORAL_PUBLIC = True` and apply.
+   `.railway/railway.py`, set `TEMPORAL_PUBLIC = True` and apply from your checkout
+   (`uv run --group deploy python scripts/railway_config.py apply`). Do the whole check between two deploys: a deploy
+   of `main` applies `main`'s file, so it reverts this change or fails on it
+   (`docs/guides/deploy-railway.md`, Changing the project).
 2. `uv run python scripts/temporal_jwt_check.py check --address temporal.sofact.dev:<the TCP proxy's port> --ca-cert ca.pem`.
    It prints one `PASS` or `FAIL` line per check and exits 1 on any failure:
 
@@ -88,7 +91,7 @@ redeploy.
    PASS  worker JWT: terminate a workflow: refused
    ```
 
-The test key can sign any role, `admin` included: once done, put `TEMPORAL_JWKS_URL` back and apply. Leave
+The test key can sign any role, `admin` included: once done, put `TEMPORAL_JWKS_URL` back and apply again. Leave
 `TEMPORAL_PUBLIC = True` while a runner connects from outside Railway (the PC's runner does, `docs/guides/connect-a-runner.md`);
 set it back to `False` only when none does.
 

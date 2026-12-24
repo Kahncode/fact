@@ -11,7 +11,6 @@ from fact.api.auth.authenticator import Caller
 from fact.core.access_models import LOCAL_USER, User
 from fact.core.conversation import AUTHOR_MAX_CHARS
 from fastapi import Request
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 LOCAL_AUTHOR = "you"  # a local sign-in names no one
@@ -24,7 +23,12 @@ async def author_of(request: Request, session: AsyncSession) -> str:
     user_id = caller.identity.user_id if caller is not None and caller.identity is not None else None
     if user_id is None:
         return LOCAL_AUTHOR
-    row = (await session.execute(select(User.github_login, User.supabase_id).where(User.id == user_id))).one_or_none()
-    if row is None or row.supabase_id == LOCAL_USER:
+    user = await session.get(User, user_id)
+    return LOCAL_AUTHOR if user is None else author_name(user)
+
+
+def author_name(user: User) -> str:
+    """Name a person as what they write is signed."""
+    if user.supabase_id == LOCAL_USER:
         return LOCAL_AUTHOR
-    return (row.github_login or FACTORY_ADMIN_AUTHOR)[:AUTHOR_MAX_CHARS]
+    return (user.github_login or FACTORY_ADMIN_AUTHOR)[:AUTHOR_MAX_CHARS]

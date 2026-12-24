@@ -6,7 +6,7 @@ Every variable the hosted factory's Railway services need, and how to set up Sen
 
 `.railway/railway.py` declares every variable. A value that is not a secret is written there. A secret is declared with `preserve()` and its value set in Railway, on `api` only: the other services reference it (`${{api.<NAME>}}`).
 
-**Add an optional variable to the file before you set it.** The next apply deletes a variable set in Railway but not declared in the file. The reverse is harmless: `preserve()` never creates a value, so a secret the file declares and Railway does not hold yet is left out by the apply, and the API runs without it until it is set.
+**Add an optional variable to the file before you set it.** An apply deletes a variable set in Railway but not declared in the file, so the next deploy fails on it, as [no merged PR's plan showed that deletion](deploy-railway.md#changing-the-project). The reverse is harmless: `preserve()` never creates a value, so a secret the file declares and Railway does not hold yet is left out by the apply, and the API runs without it until it is set.
 
 Never set `FACT_FACTORY_SHA` on Railway: it would pin every build to one commit. The images take their commit from `RAILWAY_GIT_COMMIT_SHA`, which Railway passes to every build.
 

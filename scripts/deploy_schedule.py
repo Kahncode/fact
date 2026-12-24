@@ -3,10 +3,10 @@ Check what the hourly `Deploy` checks and a run by hand does not: `scripts/deplo
 
 The `Deploy` workflow (`.github/workflows/deploy.yaml`) runs every hour on `schedule` (`docs/spec/upgrades.md`, Deploys):
 
-- `busy`: a job of the deploys' concurrency group, `railway-<environment>`, running or waiting: CI's `deploy` or
-  `railway-apply`, or another `Deploy`'s `deploy <sha>`. GitHub keeps one waiting job per group and cancels the one
-  before when another queues, so the hour's deploy queueing behind them could cancel a `.railway/` apply or a version
-  bump's deploy. It does nothing instead, and the next hour looks again.
+- `busy`: a job of the deploys' concurrency group, `railway-<environment>`, running or waiting: CI's `deploy`,
+  or another `Deploy`'s `deploy <sha>`. GitHub keeps one waiting job per group and cancels the one
+  before when another queues, so the hour's deploy queueing behind them could cancel a version bump's deploy or
+  a person's. It does nothing instead, and the next hour looks again.
 - `last_failed`: whether a commit's last deploy failed, by CI's `deploy` job in the commit's own push run or a
   `Deploy`'s `deploy <sha>` job naming it, whichever ended last. The hour never tries such a commit again: one that
   cannot start would disturb the factory every hour. A newer commit, or a person, does. A skipped or canceled job
@@ -23,13 +23,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import railway_deploy
-from railway_deploy import git
+from deploy_repository import git
 
 DEPLOY_WORKFLOW = "deploy.yaml"
 # The `Deploy` workflow's job is named after the commit it deploys (a person may name it by a short SHA)
 DEPLOY_PREFIX = "deploy "
-# CI's jobs in the group; `deploy` is also the name `railway_deploy.DEPLOY_JOB` gives the version bump's
-CI_GROUP_JOBS = {railway_deploy.DEPLOY_JOB, "railway-apply"}
 # How many of each workflow's newest runs on `main` are looked at for a job of the group: CI runs within 10 minutes
 RECENT_RUNS = 30
 # How many `Deploy` runs are looked at for the deploys of the commits the hour may choose, at most
@@ -42,7 +40,7 @@ Jobs = Callable[[int], list[dict]]
 
 
 def in_group(job: dict) -> bool:
-    return job["name"] in CI_GROUP_JOBS or job["name"].startswith(DEPLOY_PREFIX)
+    return job["name"] == railway_deploy.DEPLOY_JOB or job["name"].startswith(DEPLOY_PREFIX)
 
 
 def busy(runs: list[dict], jobs: Jobs, own_run: int | None) -> list[str]:

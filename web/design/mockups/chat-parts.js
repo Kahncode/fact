@@ -17,7 +17,7 @@
     const bad = failed ? ` · <b style="color:var(--status-failed)">● ${failed} failed</b>` : "";
     if (!open) return `<details class="fx-disc"><summary>${line}${bad}</summary></details>`;
     const rows = open.map((r) => (r.say ? `<span class="say">${r.say}</span>` : r.failed ? `<span><span class="fx-fcall">${r.failed}</span></span>` : `<span>${r}</span>`));
-    return `<details class="fx-disc" open><summary>${line}${bad}</summary><div class="fx-fold" role="group" aria-label="What it did">${rows.join("")}</div></details>`;
+    return `<details class="fx-disc" open><summary>${line}${bad}</summary><div class="fx-did" role="group" aria-label="What it did">${rows.join("")}</div></details>`;
   }
 
   /** A turn the agent ended: who, when, its folded work, then its reply (paragraphs). */

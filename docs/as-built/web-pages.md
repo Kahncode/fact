@@ -18,7 +18,7 @@ The queue names no pool, cap or slot: a run asking for its slot back is shown ru
 
 ## Inbox
 
-A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every project's items) are one component, `Inbox`, with and without a project. Its state is `useInbox` (`inbox/use-inbox.ts`). Across projects each row names its project. The header's inbox icon opens Home's from every page, inside a project too. A desktop notification opens its item in its project's Inbox, or in Home's when it has no project. The command box's Inbox is the project's inside a project, and Home's elsewhere.
+A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every project's items) are one component, `Inbox`, with and without a project. Its state is `useInbox` (`inbox/use-inbox.ts`). Across projects each row names its project. The header's inbox icon opens Home's from every page, inside a project too. A device's notification of one item opens it in its project's Inbox, or in Home's when it has no project. The command box's Inbox is the project's inside a project, and Home's elsewhere.
 
 Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads Home's Inbox, under Factory, and never shows in a project's.
 
@@ -26,7 +26,7 @@ The controls are in the left sidebar. The filters are the two needs (human actio
 
 A project that is active, not paused and running nothing also has a row, linking to its queue. It is read from state, not a stored notification, so it goes the moment a run starts.
 
-An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a desktop notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
+An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a device's notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
 
 Opening an item marks it read for everyone, when the viewer may write the project. Nothing dismisses an item: it leaves once what it asks for is done, or once read when it only informs.
 
@@ -36,7 +36,7 @@ Across projects, each item offers what its own project's role allows.
 
 Below 1024 px the list has the whole width and nothing opens by itself. An item opens in the list's place (`ItemPage`), with Back to the list where it was scrolled. Answering opens the next row's item, and after the last one the list shows (`use-kept-open.ts`).
 
-Opening an item from the list adds a history entry marked `listBehind`, and going from one item to the next replaces it. Back then takes the previous entry when it is the list, and otherwise, as from a desktop notification, puts the list in the item's place.
+Opening an item from the list adds a history entry marked `listBehind`, and going from one item to the next replaces it. Back then takes the previous entry when it is the list, and otherwise, as from a device's notification, puts the list in the item's place.
 
 The item's heading is the task's title, with the task's key, its run and its PRs on one wrapping line under it. A message the card does not write itself, such as a step's notice, shows under the item's own title. After the card come the description, then Runs and Details, each a folded card.
 
@@ -99,7 +99,7 @@ Its own date filter is in local days on the run's creation. A link from Insights
 
 ## A run's page
 
-The page reads the run and, while it goes, its live status from the workflow. It answers what the run needs, then shows its graph, steps, usage, scores, details, handoff note, the agents' assumptions, folded, and the task's other runs.
+The page reads the run and, while it goes, its live status from the workflow. It answers what the run needs, then shows its graph and steps, what it left (the handoff note, then the agents' assumptions, folded), what it used (usage, scores), its details and the task's earlier runs (`run/run-column.tsx`). On a narrow window the details come last.
 
 Run now appears on the task's newest failed run, under the same rules as on the task's page.
 
@@ -108,6 +108,16 @@ An instruction added to a run shows as queued until a session takes it, then in 
 Usage has a row per step attempt that used tokens, then totals per harness and model. The browser computes them from the run it already read, with a copy of the Python code Insights uses (`fact.core.step_usage`). Both are tested on one shared case, so the two pages never disagree; the alternative was another endpoint.
 
 Insights counts finished steps only, so a running step's tokens show here first.
+
+### A run on a narrow window
+
+Below 1024 px a **Steps | Graph** switch shows the steps first (`run/steps-list.tsx`): a row per attempt with its state, time, cost, attempt number and how much failed. The last comes from what Wait for CI records (`outputs.failures` of `outputs.checks`); another step's row has its state alone, since no other step records a count.
+
+Under them the handoff note is an open card, and Usage, Scores, Previous runs and Details are folded cards, each with its one figure. Usage is an item per session (`run/usage-list.tsx`), which opens on its token counts.
+
+A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. Its state, time and cost open its details, and its attempt opens the others. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
+
+The step's tabs are one button opening a sheet (`output/narrow-output.tsx`). The open tab puts its search and download beside that button through a context (`output/output-bar.ts`), since the tab owns them and the page has one row for both. The error stepper is docked at the bottom, and a subagent takes its parent's place. A log, a diff and a call's text scroll sideways in their own box, never the page.
 
 ### Run graph
 

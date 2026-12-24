@@ -43,7 +43,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `commit_author_name`, `commit_author_email` | The commit identity where no GitHub App gives one. |
 | `github_app_id`, `github_app_private_key_path`, `github_app_private_key`, `github_api_url` | The GitHub App ([GitHub](github.md)). |
 | `github_webhooks`, `github_webhook_secret` | Whether deliveries are accepted, and the secret signing them. |
-| `session_secret` | Signs the UI's session cookie outside dev. |
+| `session_secret` | Signs the UI's session cookie outside dev, and derives the key pair that signs what [devices](gates-and-notifications.md#on-a-device) are sent. |
 | `service_token` | The credential of the hosted task sync. |
 | `temporal_jwt_key` | The RSA key the API signs runners' Temporal JWTs with; unset, it issues none. |
 | `projects` | Deprecated: imported once into the registry at the API's start, in a dev environment only. |

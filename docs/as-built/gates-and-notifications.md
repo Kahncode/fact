@@ -134,6 +134,37 @@ A person sees the notifications of their own projects, and a factory admin also 
 
 `POST /notifications/{id}/read` stamps `read_at` once. Read belongs to the item, not to the person, so marking is a write: a viewer gets 403.
 
+## On a device
+
+A person's browser that turned on [Notify this device](web-app.md#notify-this-device) holds one notification of what waits on them. The code is `fact.api.push`; the rules are the spec's ([On a device](../spec/notifications.md#on-a-device)).
+
+**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `checks.WAITING_TYPES`, and the open chats the person wrote in where the agent spoke last. Both only in the projects listed for the person where they are at least a member; a factory admin also has the [internal projects](auth.md) and the notifications about no project. A person's own pause of a pool (`info`) is left out.
+
+`project_paused`, `budget_warning`, `chat_open` and `default_branch_red` send nothing: a person set the first, and the others stop no project.
+
+**When to look** is a `push_checks` row, written by a session hook in the transaction of what happened (`checks.listen`): a minute after a notification is created, at once when it is resolved or when a chat gets a message. A bulk `UPDATE` bypasses the hook, so its caller names the projects with `checks.check_now`. Two things do the checks due (`delivery.deliver`):
+
+- a background task of the request that recorded a chat's message;
+- the task sync service, which looks every 5 seconds and calls `POST /push/deliveries` when one is due.
+
+Why the task sync: the API has no timers, and a row outlives a restart of either. Each full pass also asks for a check of everyone, for what no event told, such as a role lost.
+
+**What a device is sent** compares what waits with the device's row (`decision.decide`):
+
+- `known` is what it needs no alert for any more, and `shown` what its notification counts.
+- Something new alerts, with everything that waits. An item counts as new only once it waited a minute.
+- Something new the person has before them (the chat in view, or fact in use for any other item) becomes `known` without a send. So it does not alert later either, and the next notification counts it.
+- What waits already when a browser is turned on is `known` from the start: the person is looking at fact.
+- When something shown is dealt with, the notification is updated without an alert, or closed at zero.
+
+**What is in view** is what each tab last said (`open_views`, `web/src/lib/in-view.ts`). A tab sends one word at a time, only its latest, because two requests at once could be stored in either order and an opened chat be taken as not in view.
+
+**Sent once.** The new state is written before the send, and only over the state it was decided from (`version`), so of two deliveries at once one sends. The other asks for a check again. A send that fails puts the state back. When the push service was out of reach or busy (429, 5xx), it also asks for a check later, 1 minute after the first failure and up to an hour apart; any other refusal waits for the person's next check. A subscription the push service says is gone (404, 410) is deleted. No failure reaches the request that caused it.
+
+**Web Push** (`web_push.py`) is the standard one: the message encrypted for the browser (RFC 8291), the request signed with the factory's key pair (VAPID). The pair is derived from the secret that signs sessions, with a label of its own, and is never stored or logged. A factory with no such secret notifies no device. Only the push services of the known browsers are accepted as an endpoint (Google, Mozilla, Apple, Microsoft). Why: the API posts to that address, so a free choice would let a person make it call anything.
+
+**Someone else's device** cannot be read or changed: every route is under `/account` and filters on the signed-in person (`routers/push.py`). A browser belongs to whoever last turned it on there.
+
 ## Automatic resolution
 
 The API resolves a notification in the transaction that records the event which makes it moot (`fact.api.notification_resolve`). A gate is answered, or a PR merged, in more than one place; the API's record is the one place that sees every cause.

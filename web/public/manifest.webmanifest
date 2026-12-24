@@ -1,0 +1,12 @@
+{
+  "name": "fact",
+  "short_name": "fact",
+  "description": "A software factory: turns tracker issues into reviewed GitHub PRs.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f0ece1",
+  "theme_color": "#f0ece1",
+  "icons": [{ "src": "/brand/avatar.png", "sizes": "500x500", "type": "image/png" }]
+}

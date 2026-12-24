@@ -67,7 +67,7 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 ### Data
 
 - A new text or JSON column goes in `scrubbed_columns.SCRUBBED`, or in `scrubbed_columns.EXEMPT` with its reason.
-- Every write to runs, steps, notifications or projects publishes a change hint through the session class. A bulk `UPDATE` bypasses that, so it names its rows with `events.changed`.
+- Every write to runs, steps, notifications or projects publishes a change hint through the session class. A bulk `UPDATE` bypasses that, so it names its rows with `events.changed`. One that resolves or changes notifications also calls `push.checks.check_now` with their projects, so people's devices follow.
 - A process other than the API that writes those rows builds its sessions on an `events.Forwarder`.
 - Read projects through `fact.api.projects`, never `Settings.projects`.
 - A new table keyed to a project or its runs is added to `project_delete.delete_rows`.

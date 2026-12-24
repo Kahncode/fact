@@ -22,6 +22,7 @@ from typing import Any, Protocol, Self
 import httpx
 from fact.api import analytics, scrubbing
 from fact.api.event_topics import EVERYTHING, ChangeEvent, ChangeType, Scope, Subscription, Topic
+from fact.api.push import checks
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Project, Run, Step
 from fact.core.secrets import Held
@@ -199,11 +200,13 @@ def session_class(broker: Publisher, held: Held | None = None) -> type[Session]:
     Make a `Session` subclass whose commits publish to `broker` (the app's, or a `Forwarder`); others are untouched.
 
     Its flushes also scrub what agents and people wrote of the secrets the process `held` (`fact.api.scrubbing`), and
-    its commits send the product events the transaction captured (`fact.api.analytics`).
+    its commits send the product events the transaction captured (`fact.api.analytics`) and write when to look again at
+    what waits on people (`fact.api.push.checks`).
     """
     cls = type("BrokerSession", (Session,), {})
     scrubbing.listen(cls, held or {})
     analytics.listen(cls)
+    checks.listen(cls)
     names: dict[int, str] = {}
 
     def before_commit(session: Session) -> None:

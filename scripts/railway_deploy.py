@@ -1,53 +1,52 @@
 """
-Deploy a version bump of `main` to Railway: what CI's `deploy` and `railway-apply` jobs run (`deploy-railway.md`).
+Deploy a version bump of `main` to Railway: what CI's `deploy` job runs (`deploy-railway.md`).
 
-    uv run --group deploy python scripts/railway_deploy.py [<commit>] [--confirm-destructive]
+    uv run --group deploy python scripts/railway_deploy.py <commit>
 
-The jobs share one concurrency group, where GitHub keeps one job running and one pending, and cancels the pending one
+The deploys share one concurrency group, where GitHub keeps one job running and one pending, and cancels the pending one
 when another queues: a version bump's deploy can be canceled before it starts. So each run deploys the newest of
-`<commit>` (the `deploy` job's own push) and every version bump whose `deploy` job was canceled with the rest of its
-CI green (`lost_deploys`), and a canceled deploy is never lost: the next job in the group picks it up. A commit older
-than the one the API runs is not deployed: two pushes whose CI ended out of order never deploy the older one last.
+`<commit>` (the push) and every version bump whose `deploy` job was canceled with the rest of its CI green
+(`lost_deploys`); one no later bump follows is deployed by the hourly `Deploy`, as any green commit of `main`. A commit
+older than the one the API runs is not deployed: two pushes whose CI ended out of order never deploy the older one last.
 
-When the upgrade from the commit the API runs is breaking, the apply and the deploy go inside one
-(`scripts/breaking_deploy.py`): every open run is stopped first, and the upgrade is withdrawn when either fails.
+`put_in_place` is the one step that puts a commit in place, the `Deploy` workflow's too (`scripts/manual_deploy.py`).
+Moving forward, it plans and checks the commit's `.railway/` before anything is changed (`scripts/railway_apply.py`),
+then applies it and deploys the code; going back, it deploys the code alone. When the upgrade from the commit the API
+runs is breaking, both go inside one (`scripts/breaking_deploy.py`): every open run is stopped first, once, and the
+upgrade is withdrawn when either fails.
 
-It applies `.railway/railway.py` (`scripts/railway_config.py`), from the newer checkout of the job's own and that
-commit, then deploys that commit (`railway redeploy --commit`) to `api` and `sync`, and to
-`temporal`, `temporal-ui` and `cloudflared` when what their image is built from changed since the commit the API runs (or the API cannot say), and
+The code is deployed (`railway redeploy --commit`) to `api` and `sync`, and to `temporal`, `temporal-ui` and
+`cloudflared` when what their image is built from changed since the commit the API runs (or the API cannot say), and it
 waits until the API runs it (`GET /api/v1/version`), so the next job in the group starts from it. Last, it sets
 Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`), also when the API already runs that very
 commit, so running a job again finishes it; never over a later commit, whose emails they would undo. The apply alone
-deploys nothing: `.railway/railway.py` names no commit. `--confirm-destructive` is passed when the push
-changed `.railway/`, a change its PR's plan showed, and holds too when the deployed commit's `.railway/` differs from
-the job's; otherwise a destructive plan fails the deploy. Needs `RAILWAY_TOKEN`, `SUPABASE_ACCESS_TOKEN` and
-`SUPABASE_PROJECT_REF`, and `GITHUB_TOKEN` (`actions: read`)
-and `GITHUB_REPOSITORY` to compare commits and read CI's runs, in a clone with `main`'s history.
+deploys nothing: `.railway/railway.py` names no commit. Needs `RAILWAY_TOKEN`, `SUPABASE_ACCESS_TOKEN` and
+`SUPABASE_PROJECT_REF`, and `GITHUB_TOKEN` (`actions: read`, `pull-requests: read`) and `GITHUB_REPOSITORY` to compare
+commits and read CI's runs and the PRs' plans, in a clone with `main`'s history.
 """
 
 import argparse
-import json
-import os
 import subprocess
 import sys
 import time
-import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import breaking_deploy
+import railway_apply
 import railway_config
 import supabase_deploy
+from deploy_repository import git, github
 
 WAIT_SECONDS = 20 * 60
 POLL_SECONDS = 15
 WORKFLOW = "ci.yaml"
 DEPLOY_JOB = "deploy"
-# Jobs a version bump's green CI does not need: the deploy itself, the `.railway/` apply it replaces, and the Windows
-# tests' shards (`test-windows (1/5)`...), which the deploy does not wait on (nor on `ci-ok`, which fails with them)
-NOT_CI = {DEPLOY_JOB, "railway-apply", "ci-ok"}
+# Jobs a version bump's green CI does not need: the deploy itself, and the Windows tests'
+# shards (`test-windows (1/5)`...), which the deploy does not wait on (nor on `ci-ok`, which fails with them)
+NOT_CI = {DEPLOY_JOB, "ci-ok"}
 NOT_CI_PREFIX = "test-windows"
 RECENT_RUNS = 30
 # The services that run the deployed commit's code: deployed at every version bump
@@ -62,23 +61,9 @@ IMAGE_SOURCES = {
 }
 
 
-def github(path: str) -> dict:
-    """Return GitHub's JSON answer to `GET /repos/<this repository>/<path>`."""
-    url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
-    request = urllib.request.Request(
-        url, headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Accept": "application/vnd.github+json"}
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
-        return json.load(response)
-
-
 def compare(base: str, head: str) -> str:
     """Return GitHub's status of `head` against `base`: `ahead`, `behind`, `identical` or `diverged`."""
     return github(f"compare/{base}...{head}")["status"]
-
-
-def git(*args: str) -> str:
-    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()  # noqa: S603, S607
 
 
 def should_deploy(commit: str, deployed: str | None, status: Callable[[str, str], str]) -> bool:
@@ -187,16 +172,33 @@ def deploy(commit: str, deployed: str | None, version_url: str = railway_config.
     return supabase_deploy.send_emails(commit)
 
 
+def put_in_place(commit: str, deployed: str | None, version_url: str, history: list[str]) -> int:
+    """
+    Put `commit` in place of `deployed`, inside a breaking upgrade when it is one; an exit code.
+
+    Forward, its `.railway/` is applied first; going back, never, so an old commit cannot revert the configuration.
+    """
+    if not railway_apply.forward(commit, deployed, history):
+        print(f"railway_deploy: {commit} is not known to come after what runs: .railway/ is not applied")
+        return breaking_deploy.held(commit, deployed, version_url, lambda: deploy(commit, deployed, version_url))
+    try:
+        with railway_apply.planned(commit, deployed, history) as apply:
+            return breaking_deploy.held(
+                commit, deployed, version_url, lambda: apply() or deploy(commit, deployed, version_url)
+            )
+    except railway_apply.ConfigurationError as error:
+        print(f"railway_deploy: not deployed, nothing was changed: {error}", file=sys.stderr)
+        return 1
+
+
 def main(args: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
-    parser.add_argument("commit", nargs="?", help="the pushed version bump (the `deploy` job); none to catch up only")
-    parser.add_argument("--confirm-destructive", action="store_true")
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("commit", help="the pushed version bump")
     options = parser.parse_args(args)
     history = git("rev-list", "--first-parent", "origin/main").split()
-    lost = recent_lost_deploys()
-    commit = newest([*([options.commit] if options.commit else []), *lost], history)
+    commit = newest([options.commit, *recent_lost_deploys()], history)
     if commit is None:
-        print("railway_deploy: no version bump to deploy")
+        print(f"railway_deploy: {options.commit} is not on main; nothing to deploy")
         return 0
     if commit != options.commit:
         print(f"railway_deploy: deploying {commit}, a version bump whose deploy was canceled")
@@ -208,21 +210,7 @@ def main(args: list[str]) -> int:
     if not should_deploy(commit, deployed, compare):
         print(f"railway_deploy: the API runs a commit after {commit}; nothing to deploy")
         return 0
-    confirm = options.confirm_destructive
-    head = git("rev-parse", "HEAD")
-    if newest([head, commit], history) == commit != head:
-        # a newer commit's `.railway/`: applying the job's older one would revert it
-        confirm = confirm or bool(git("diff", "--name-only", head, commit, "--", ".railway"))
-        git("checkout", "--detach", commit)
-    apply = ["apply", "--yes", *(["--confirm-destructive"] if confirm else [])]
-
-    def apply_and_deploy() -> int:
-        if code := railway_config.main(apply):
-            return code
-        return deploy(commit, deployed)
-
-    # a breaking upgrade stops every open run first, and is withdrawn when the apply or the deploy fails
-    return breaking_deploy.held(commit, deployed, railway_config.VERSION_URL, apply_and_deploy)
+    return put_in_place(commit, deployed, railway_config.VERSION_URL, history)
 
 
 if __name__ == "__main__":
