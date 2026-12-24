@@ -1,5 +1,6 @@
 """Which repositories the mirror syncs: each `github` project's task repository."""
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 
 from fact.api.project_home import HomeError, project_settings
@@ -20,6 +21,8 @@ class SyncedRepos:
     unreadable: tuple[
         str, ...
     ] = ()  # projects whose config could not be read this time (their repos are the last known)
+    # lower-cased repos only skipped projects read (`fact.api.quiet`): the pass neither reads them nor acts on them
+    asleep: frozenset[str] = frozenset()
 
     def project_of(self, repo: str) -> str | None:
         """Return the project whose task repository `repo` is; None when no project syncs it."""
@@ -36,7 +39,11 @@ async def known_repos(session: AsyncSession, project: str) -> set[str]:
 
 
 async def synced_repos(
-    session: AsyncSession, settings: Settings, refs: list[ProjectRef], app: GitHubApp | None = None
+    session: AsyncSession,
+    settings: Settings,
+    refs: list[ProjectRef],
+    app: GitHubApp | None = None,
+    skip: Collection[str] = (),
 ) -> SyncedRepos:
     """
     Read each registered project's `.fact/project.yaml` (its checkout, else its home on GitHub).
@@ -44,10 +51,18 @@ async def synced_repos(
     A project whose config cannot be read or is invalid keeps the task repositories it last synced (those of its rows
     in the mirror) and is listed in `unreadable`: a failed read is not a project that stopped syncing, so nothing is
     demoted or dropped for it, and nothing that waits on its repositories is held for being unsynced.
+
+    The projects of `skip` have their config left unread: they keep their last known repositories too, `asleep` unless
+    another project reads them.
     """
     github: dict[str, tuple[str, str]] = {}
     unreadable: list[str] = []
+    awake: set[str] = set()
     for ref in refs:
+        if ref.name in skip:
+            for repo in await known_repos(session, ref.name):
+                github.setdefault(repo.lower(), (repo, ref.name))
+            continue
         try:
             source = (await project_settings(settings, ref, app)).task_source
         except HomeError as exc:
@@ -56,7 +71,9 @@ async def synced_repos(
             unreadable.append(ref.name)
             for repo in repos:
                 github.setdefault(repo.lower(), (repo, ref.name))
+                awake.add(repo.lower())
             continue
         if source is not None:
+            awake.add(source.repo.lower())
             github.setdefault(source.repo.lower(), (source.repo, ref.name))
-    return SyncedRepos(github, tuple(unreadable))
+    return SyncedRepos(github, tuple(unreadable), frozenset(github) - awake)

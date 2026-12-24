@@ -90,6 +90,7 @@ def _out(project: Project, repos: list[RepositoryOut], running: int, viewer: Vie
         repositories=repos,
         status=project.status,
         paused=project.paused,
+        quiet=project.paused and not running,
         visibility=project.visibility,
         access=access_of(viewer, project),
         held=_held(project),

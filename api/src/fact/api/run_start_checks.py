@@ -21,11 +21,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 log = get_logger(__name__)
 
 
-async def refuse_start(settings: Settings, session: AsyncSession, found: FoundTask, *, scheduled: bool) -> None:
-    """Refuse (409) a start the scheduler may no longer make, or a task with an active run."""
+async def refuse_start(
+    settings: Settings, session: AsyncSession, found: FoundTask, *, scheduled: bool, waiting: str | None = None
+) -> None:
+    """Refuse (409) a start the scheduler may no longer make, or a task with an active run (another than `waiting`)."""
     if scheduled and (refusal := await scheduler_refusal(session, settings, found)):
         raise HTTPException(status.HTTP_409_CONFLICT, refusal)
-    if active := await active_run_id(session, found.ref.name, found.check.task.key):
+    active = await active_run_id(session, found.ref.name, found.check.task.key)
+    if active is not None and active != waiting:
         detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
 

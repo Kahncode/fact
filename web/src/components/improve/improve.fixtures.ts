@@ -165,6 +165,7 @@ export function serveImprove() {
         visibility: "public",
         access: "admin",
         open_runs: 0,
+        quiet: false,
         first_sync_requested: false,
       }),
     ),

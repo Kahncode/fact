@@ -100,8 +100,10 @@ async def set_due(app: FastAPI, *keys: str, due: datetime = FIRED) -> None:
         await session.commit()
 
 
-async def add_run(client: AsyncClient, n: int, task_key: str, trigger: str = "manual", **update: str) -> None:
-    body = {"workflow_id": f"run-{n}", "project": PROJECT, "task_key": task_key, "workflow_type": "standard"}
+async def add_run(
+    client: AsyncClient, n: int, task_key: str, trigger: str = "manual", *, project: str = PROJECT, **update: str
+) -> None:
+    body = {"workflow_id": f"run-{n}", "project": project, "task_key": task_key, "workflow_type": "standard"}
     body["trigger"] = trigger
     run = (await client.post("/api/v1/run-records", json=body)).json()
     if update:

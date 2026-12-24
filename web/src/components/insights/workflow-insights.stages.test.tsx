@@ -6,7 +6,7 @@ import { WORKFLOW, stage as seededStage } from "@/test/workflow-insights";
 
 test("the graph and the stage table point at and pick the same stage, and a node click opens its panel", async () => {
   serve();
-  open();
+  await open();
   const node = await screen.findByRole("button", { name: /^Checks, / });
   const row = within(screen.getByRole("table", { name: "Stages" })).getByRole("row", {
     name: /^Checks/,
@@ -37,7 +37,7 @@ test("the graph and the stage table point at and pick the same stage, and a node
 
 test("a segment of the attempts bar and a day of each sparkline say what they show on focus", async () => {
   serve();
-  open();
+  await open();
   const row = within(await screen.findByRole("table", { name: "Stages" })).getByRole("row", {
     name: /^Implement/,
   });
@@ -70,7 +70,7 @@ test.each([
   "with version %s, a change with nothing to compare against says why",
   async (version, stage, why) => {
     serve();
-    open({ workflow: "standard", ...(version === undefined ? {} : { version }) });
+    await open({ workflow: "standard", ...(version === undefined ? {} : { version }) });
     const row = within(await screen.findByRole("table", { name: "Stages" })).getByRole("row", {
       name: new RegExp(`^${stage}`),
     });
@@ -87,7 +87,7 @@ test("a change from a previous value of 0 says it was 0, not that no run reached
     ...WORKFLOW,
     stages: [seededStage({ previous_machine_seconds_per_run: 0, previous_cost_per_run_usd: "0" })],
   });
-  open();
+  await open();
   const row = within(await screen.findByRole("table", { name: "Stages" })).getByRole("row", {
     name: /^Implement/,
   });

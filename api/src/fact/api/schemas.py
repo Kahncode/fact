@@ -56,6 +56,7 @@ class ProjectOut(BaseModel):
     # `onboarding` (a name and a home: the worker loads none of it, the scheduler and the task sync skip it) or `active`
     status: Literal["onboarding", "active"] = "active"
     paused: bool = False  # the scheduler starts none of its tasks (Run now still does)
+    quiet: bool = False  # paused with no run or chat open: neither synced nor served by its runners (`fact.api.quiet`)
     # `public`: anyone reads it, read only (`PUT /projects/{project}/visibility`); `private` by default
     visibility: Literal["private", "public"] = "private"
     # the most the viewer may do to it (`fact.api.auth.access.access_of`, from `can`): `admin` (Settings, visibility,

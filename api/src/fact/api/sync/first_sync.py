@@ -13,6 +13,7 @@ failure, at most `task_sync.first_sync_retry_max_seconds`. It is kept on the pro
 from datetime import datetime, timedelta
 
 from fact.api.mirror.repos import SyncedRepos
+from fact.api.quiet import is_quiet
 from fact.api.sync.changes import Changes
 from fact.api.sync.crawl import Crawled
 from fact.api.sync.hydrate import Hydrated
@@ -22,7 +23,7 @@ from fact.core.models import Project
 from fact.core.project_config import ProjectConfig
 from fact.core.settings_sections import TaskSyncSettings
 from fact.core.task_mirror_models import TaskCursor
-from sqlalchemy import or_, select
+from sqlalchemy import not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -36,10 +37,10 @@ def request(project: Project, config: ProjectConfig, now: datetime) -> None:
 
 
 async def next_due(session: AsyncSession, now: datetime) -> Project | None:
-    """Return the active project whose first sync was asked first and is due now; None when none is."""
+    """Return the active project, not a quiet one, whose first sync was asked first and is due now; None when none is."""
     query = (
         select(Project)
-        .where(Project.status == ProjectStatus.ACTIVE, Project.first_sync_requested_at.is_not(None))
+        .where(Project.status == ProjectStatus.ACTIVE, Project.first_sync_requested_at.is_not(None), not_(is_quiet()))
         .where(or_(Project.first_sync_retry_at.is_(None), Project.first_sync_retry_at <= now))
         .order_by(Project.first_sync_requested_at, Project.id)
         .limit(1)

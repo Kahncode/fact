@@ -16,7 +16,8 @@ import temporal_server
 from fact.api import stopped_run
 from fact.api.scheduler import start_next, start_ready
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_and_start, sync_pass
+from fact.api.sync.full_pass import sync_and_start
+from fact.api.sync.run import sync_pass
 from fact.core.activity_contract import CONTROL_QUEUE, WRITE_HANDOFF
 from fact.core.activity_inputs import HandoffInput, ReportStatusInput
 from fact.core.enums import RunOutcome

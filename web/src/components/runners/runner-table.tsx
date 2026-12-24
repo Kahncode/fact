@@ -19,7 +19,8 @@ import { cn } from "@/lib/utils";
 // (its machine id over its name, fact version and last seen, how it runs the pool, slots, the runs it holds, how its
 // harnesses sign in, its state and Remove), then one per token made and never joined, "Waiting to connect", with Cancel.
 // The row of one not connected opens what connects it (`onOpen`), from anywhere in it but its own button. Remove and
-// Cancel are quiet icons, so the row fits the card and the card's Pause is its one red action.
+// Cancel are quiet icons, so the row fits the card and the card's Pause is its one red action. While the project
+// is quiet its runners are all Idle, and their rows open nothing.
 
 type Token = Schemas["PoolTokenOut"];
 
@@ -33,8 +34,8 @@ const MUTED = <span className="text-muted-foreground">—</span>;
 /** What a row of a runner not connected opens, given its token; undefined while a panel is open. */
 export type OpenRunner = ((row: Row) => void) | undefined;
 
-function opens(row: Row, onOpen: OpenRunner): boolean {
-  return onOpen !== undefined && !row.runner?.connected;
+function opens(row: Row, onOpen: OpenRunner, quiet: boolean): boolean {
+  return onOpen !== undefined && !(row.runner && (row.runner.connected || quiet));
 }
 
 /** The muted line under a runner's machine id: `Runner 1 · 0.28.3 · seen 5 minutes ago`, without what is not known. */
@@ -53,9 +54,9 @@ function RunnerAbout({ runner }: { runner: Runner }) {
   );
 }
 
-function RunnerName({ row, onOpen }: { row: Row; onOpen: OpenRunner }) {
+function RunnerName({ row, onOpen, quiet }: { row: Row; onOpen: OpenRunner; quiet: boolean }) {
   const name = row.token ? row.token.name : row.runner.machine_id;
-  const shown = opens(row, onOpen) ? (
+  const shown = opens(row, onOpen, quiet) ? (
     <Button
       variant="link"
       className={cn("h-auto p-0", row.runner && "font-mono")}
@@ -149,9 +150,13 @@ function RowAction({ project, pool, row }: { project: string; pool: string; row:
   );
 }
 
-function columns(project: string, pool: string, onOpen: OpenRunner): Column<Row>[] {
+function columns(project: string, pool: string, quiet: boolean, onOpen: OpenRunner): Column<Row>[] {
   return [
-    { id: "runner", header: "Runner", cell: (row) => <RunnerName row={row} onOpen={onOpen} /> },
+    {
+      id: "runner",
+      header: "Runner",
+      cell: (row) => <RunnerName row={row} onOpen={onOpen} quiet={quiet} />,
+    },
     {
       id: "type",
       header: "Runs as",
@@ -167,7 +172,7 @@ function columns(project: string, pool: string, onOpen: OpenRunner): Column<Row>
         const slots = String(row.runner.slots);
         return (
           <>
-            {row.runner.connected ? `${slots} · ${String(row.runner.free)} free` : slots}
+            {quiet || row.runner.connected ? `${slots} · ${String(row.runner.free)} free` : slots}
             {row.runner.shared && (
               <div className="text-xs text-muted-foreground">shared with other projects</div>
             )}
@@ -191,7 +196,7 @@ function columns(project: string, pool: string, onOpen: OpenRunner): Column<Row>
       header: "State",
       cell: (row) => {
         const state = row.runner
-          ? runnerState(row.runner)
+          ? runnerState(row.runner, quiet)
           : { status: "queued" as const, label: "Waiting to connect" };
         return (
           <StatusChip size="sm" status={state.status}>
@@ -212,10 +217,12 @@ function columns(project: string, pool: string, onOpen: OpenRunner): Column<Row>
 export function RunnerTable({
   project,
   pool,
+  quiet = false,
   onOpen,
 }: {
   project: string;
   pool: Pool;
+  quiet?: boolean;
   onOpen: OpenRunner;
 }) {
   const rows: Row[] = [
@@ -228,11 +235,11 @@ export function RunnerTable({
   return (
     <DataTable
       label={`Runners of ${pool.name}`}
-      columns={columns(project, pool.name, onOpen)}
+      columns={columns(project, pool.name, quiet, onOpen)}
       rows={rows}
       rowKey={(row) => row.id}
       rowProps={(row) =>
-        opens(row, onOpen)
+        opens(row, onOpen, quiet)
           ? { onClick: followRowLink, className: cn("cursor-pointer", FOCUSED_ROW) }
           : {}
       }

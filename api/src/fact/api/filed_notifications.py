@@ -15,7 +15,7 @@ from fact.core.enums import NotificationType
 from fact.core.models import Notification, Run
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import READY_LABEL
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -35,12 +35,13 @@ async def task_triaged(session: AsyncSession, task_key: str) -> int:
     )
 
 
-async def resolve_triaged(session: AsyncSession) -> int:
-    """Resolve each `task_filed` whose task has a run, or whose mirror row says it was triaged; return how many."""
+async def resolve_triaged(session: AsyncSession, about: ColumnElement[bool]) -> int:
+    """Resolve each `task_filed` among those `about` matches whose task has a run, or whose mirror row says it was triaged; return how many."""
     query = select(Notification.id, Notification.task_key).where(
         Notification.notification_type == NotificationType.TASK_FILED,
         Notification.resolved_at.is_(None),
         Notification.task_key.is_not(None),
+        about,
     )
     filed = [(id_, key.lower()) for id_, key in (await session.execute(query)).all()]
     if not filed:

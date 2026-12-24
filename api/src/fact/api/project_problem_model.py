@@ -63,6 +63,7 @@ class ProblemState:
 
     project: str
     paused: bool = False
+    quiet: bool = False  # paused with nothing open (`fact.api.quiet`): its runners do not serve it, as they should
     incompatible: str = ""  # why the scheduler holds its tasks: no version of it runs ("" while one does)
     factory_problem: bool = False  # `incompatible` is a factory problem (a range only a newer fact satisfies)
     pools: list[PoolLoad] = field(default_factory=list)  # its pools, the highest priority first: runners and pause

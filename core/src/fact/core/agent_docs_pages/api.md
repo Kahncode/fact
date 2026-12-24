@@ -80,6 +80,7 @@ project.
 | `GET /api/v1/projects/{project}/benchmarks/points` | read | Return each benchmark task's latest point with no variant forced, in task order; a task with none is left out. |
 | `POST /api/v1/projects/{project}/benchmarks/run` | write | Fill the current key's point of one benchmark task, or of every one; a full point is never run again. |
 | `POST /api/v1/projects/{project}/budget/lift` | admin | Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response. |
+| `POST /api/v1/projects/{project}/catch-up` | write | Read a quiet project again from GitHub after the response, at most once every few minutes. |
 | `GET /api/v1/projects/{project}/chat-choices` | read | Return a new chat's choices: its planning workflow's step, the default picked; none without one. |
 | `POST /api/v1/projects/{project}/chat/prepare` | write | Prepare the person's session of a new planning chat, or of a draft's (`task_key`). |
 | `GET /api/v1/projects/{project}/chats` | read | List the project's unsettled chats (its AI edits included), newest message first. |

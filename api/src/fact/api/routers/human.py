@@ -190,7 +190,7 @@ async def stop(run_id: str, body: StopIn, request: Request, session: Session, ba
     if run.status == RunStatus.FINISHED:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} already ended {run.outcome}")
     await audit.record(session, request, "run.stop", run.id, detail={"reason": body.reason, "force": body.force})
-    if body.force:
+    if body.force or run.waiting_start is not None:  # not started yet: it has no workflow to hear a cancel
         stopped = await force_stop(request.app.state.settings, session, run, handle, body.reason)
         project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
         if project is not None:  # the run ended here: its pool's next task starts after the response

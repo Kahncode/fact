@@ -32,8 +32,8 @@ function serve(runs: ReturnType<typeof runRow>[] = [], total = runs.length): URL
   return asked;
 }
 
-function open(search: InsightsSearch = { workflow: "standard", version: 2 }) {
-  openInsights(search);
+async function open(search: InsightsSearch = { workflow: "standard", version: 2 }) {
+  await openInsights(search);
 }
 
 function region(name: string) {
@@ -50,7 +50,7 @@ async function openStage(name: RegExp) {
 
 test("the Runs tile and the per-run charts link to their runs in the workflow, version and range; the per-day charts to every version's", async () => {
   serve();
-  open();
+  await open();
 
   const runs = within(await screen.findByRole("group", { name: "Runs" }));
   expect(drillOf(runs.getByRole("link"))).toEqual(SCOPE);
@@ -108,7 +108,7 @@ test("the Runs tile and the per-run charts link to their runs in the workflow, v
 
 test("a bar's segment is a link the keyboard reaches, and its focus shows the day and what a click opens", async () => {
   serve();
-  open();
+  await open();
 
   const segment = (await screen.findByRole("region", { name: "Runs per day" })).querySelector(
     'a[aria-label="Nov 27, Auto merged: 1 runs"]',
@@ -127,7 +127,7 @@ test("the stage panel's attempts rows link to their runs, and its Failed runs co
     runRow({ id: `f${String(index)}`, status: "finished", outcome: "failed", current_stage: null }),
   );
   const asked = serve(failed, 7);
-  open();
+  await open();
   const panel = await openStage(/^Implement/);
 
   const stage = { ...SCOPE, stage: "implement" };
@@ -170,7 +170,7 @@ test("the stage panel's attempts rows link to their runs, and its Failed runs co
 
 test("a stage no run failed at has no Failed runs section, and asks for none", async () => {
   const asked = serve();
-  open({ workflow: "standard" });
+  await open({ workflow: "standard" });
   const panel = await openStage(/^Review/);
 
   expect(panel.getByRole("heading", { name: "Tokens" })).toBeInTheDocument();

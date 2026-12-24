@@ -40,6 +40,13 @@ from temporalio.service import RPCError
 log = get_logger(__name__)
 
 
+class NotServedError(HTTPException):
+    """409: no runner serves the project now, so nothing took its `route` call."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(status.HTTP_409_CONFLICT, detail)
+
+
 async def routed_start(  # noqa: PLR0913 - the start's facts
     settings: Settings,
     session: AsyncSession,
@@ -50,14 +57,16 @@ async def routed_start(  # noqa: PLR0913 - the start's facts
     trigger: RouteTrigger,
     within_cap: bool,
     prepared: Prepared | None,
+    waiting: str | None = None,
 ) -> tuple[FoundTask, RunnerPoolSettings, dict[str, Any]]:
     """
     Refuse a start the scheduler may no longer make or a task with an active run, pick its pool, then route it.
 
     Return the task with its workflow, its pool (`fact.api.start_pools`), and the start's pin: the version that routed
-    it, so routing and running read the same `.fact/` (none for a task naming its workflow).
+    it, so routing and running read the same `.fact/` (none for a task naming its workflow). `waiting`: the run this start
+    completes, which is no other run of the task.
     """
-    await refuse_start(settings, session, found, scheduled=scheduled)
+    await refuse_start(settings, session, found, scheduled=scheduled, waiting=waiting)
     pool = await pick_start(session, found, within_cap=within_cap, prepared=prepared)
     routed = await route_start(settings, session, client, found, pool, scheduled=scheduled, trigger=trigger)
     if routed is None:
@@ -114,7 +123,7 @@ async def _refusal(  # noqa: PLR0913 - the start's facts
     if error.unserved:
         detail = await _unserved(session, found, pool)
         log.warning("project_not_served", task_key=key, project=found.ref.name, pool=pool.name, detail=detail)
-        return HTTPException(status.HTTP_409_CONFLICT, detail)
+        return NotServedError(detail)
     if error.timeout:  # a worker took it: the runner's load, as the check already saw the hook answer
         log.warning("route_slow", task_key=key, project=found.ref.name, error=error.message, scheduled=scheduled)
         why = route_wait(error.kept.called_at) if error.kept is not None else error.message
