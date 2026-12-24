@@ -92,7 +92,7 @@ Its own date filter is in local days on the run's creation. A link from Insights
 
 ## A run's page
 
-The page reads the run and, while it goes, its live status from the workflow. It answers what the run needs, then shows its graph and steps, what it left (the handoff note, then the agents' assumptions, folded), what it used (usage, scores), its details and the task's earlier runs. The order is the same at every width (`run/run-column.tsx`).
+The page reads the run and, while it goes, its live status from the workflow. It answers what the run needs, then shows its graph and steps, what it left (the handoff note, then the agents' assumptions, folded), what it used (usage, scores), its details and the task's earlier runs (`run/run-column.tsx`). On a narrow window the details come last.
 
 Run now appears on the task's newest failed run, under the same rules as on the task's page.
 

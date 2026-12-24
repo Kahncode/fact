@@ -168,7 +168,8 @@ Every call to action has its icon, one per meaning, before its label; Cancel has
 | `dangerZone` | OctagonAlert | Admin's Danger zone page, in its sidebar. |
 | `queue`, `scheduled`, `tasks`, `finished` | ListOrdered, CalendarClock, SquareCheck, ListChecks | The Tasks tab's views: Queue, Scheduled, All tasks, Finished. |
 | `improve`, `benchmark`, `scorer` | FlaskConical, Gauge, Star | The Improve tab and its Experiments; Benchmarks; Scorers. |
-| `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker, a sidebar's views on a narrow window, where a chat runs (`AgentSplitButton`). |
+| `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker, a sidebar's views, a step's tabs and its attempts on a narrow window, where a chat runs (`AgentSplitButton`). |
+| `previous`, `next` | ChevronUp, ChevronDown | Moves to the one before or after in what is stepped through: an error, a search match (the narrow layout). |
 | `back` | ArrowLeft | Back to the list a detail page came from, in the narrow layout's header. |
 | `menu` | Menu | More in the narrow layout's bottom bar: the project's other tabs. |
 | `actions` | Ellipsis | `⋯`: a page's other actions, in a sheet (the narrow layout). |

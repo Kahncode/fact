@@ -182,14 +182,14 @@ One list is not a `Popover`: a combobox's results (the command box), whose focus
 
 ### Sheet
 
-`ui/sheet` (`Sheet`, `SheetItem`, `SheetTitle`, `SheetSeparator`). The bottom sheet of the [narrow layout](patterns.md#the-narrow-layout): below `lg` a menu the shell opens in a `Popover` opens in it instead (the project switcher, the avatar's menu, More), and so do a sidebar's views and a page's other actions.
+`ui/sheet` (`Sheet`, `SheetItem`, `SheetTitle`, `SheetSeparator`). The bottom sheet of the [narrow layout](patterns.md#the-narrow-layout): below `lg` a menu the shell opens in a `Popover` opens in it instead (the project switcher, the avatar's menu, More), and so do a sidebar's views, a page's other actions, and an open step's tabs, attempts and downloads.
 
 - It rises from the bottom edge, the full width, at most 85% of the window high: the popover fill, a top border, 6 px radius on its top corners, `shadow-modal`, 8 px padding and the phone's bottom safe area under its last row.
 - Modal, on the modal layer over the dialog's backdrop. Escape, a tap on the backdrop and Back's gesture close it (the router's history blocks that one navigation). The focus goes to its current row, else its first, stays inside while it is open, and goes back to what opened it, unless the row picked moved it on (a form, a dialog).
 - A row (`SheetItem`, or a link with `SHEET_ROW`) is 44 px: its icon, its label, a mono count or a control at its right. The current one is `sage-soft` with `font-medium` and `aria-current`; a group's title (`SheetTitle`) is in the Label style. A menu's own rows (`MenuItem`) grow to 44 px inside it.
 - Picking a row closes it.
 
-Four variants: a menu (Go to, the account's), a list of tabs (More), a sidebar's views ([SideNav](#sidenav)), a page's or a card's other actions (`MoreActions`, `web/src/components/header-actions.tsx`), where every `Button` is a row and the destructive one comes last, apart under a rule. The actions' sheet stays mounted while closed, so an action's confirmation outlives the pick; that confirmation keeps a dialog's buttons, and an action's error shows in the header beside `⋯`, never in the closed sheet.
+Four variants: a menu (Go to, the account's, a transcript's downloads), a list of tabs (More, a step's output), a choice of view (a sidebar's, [SideNav](#sidenav), or a step's attempts), a page's or a card's other actions (`MoreActions`, `web/src/components/header-actions.tsx`), where every `Button` is a row and the destructive one comes last, apart under a rule. The actions' sheet stays mounted while closed, so an action's confirmation outlives the pick; that confirmation keeps a dialog's buttons, and an action's error shows in the header beside `⋯`, never in the closed sheet.
 
 ### Tooltip
 
