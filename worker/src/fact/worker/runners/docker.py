@@ -24,14 +24,25 @@ from fact.core.activity_contract import runner_queue
 from fact.core.factory_sha import factory_sha
 from fact.core.logging import get_logger
 from fact.core.runner_settings import RunnerPool
+from fact.core.sandboxes import LABEL_RUN
 from fact.core.settings import Settings
 from fact.core.types import WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
-from fact.worker.runners import docker_cache, docker_cli, docker_dry, docker_exec, sandbox_harness, sandbox_tools
+from fact.worker.runners import (
+    docker_cache,
+    docker_cli,
+    docker_dry,
+    docker_exec,
+    docker_logins,
+    docker_run_args,
+    sandbox_harness,
+    sandbox_tools,
+)
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
 from fact.worker.runners.docker_cli import SH, WORKSPACE, container_name
 from fact.worker.runners.docker_clones import DockerClones
 from fact.worker.runners.docker_exec import ExecOptions
+from fact.worker.runners.docker_mounts import DockerMounts
 from fact.worker.runners.docker_sessions import DockerSessions
 from fact.worker.runners.local import github_url
 from fact.worker.runners.local_clones import commit_identity
@@ -46,7 +57,7 @@ _GIT_ENV = {"GIT_TERMINAL_PROMPT": "0"}
 _WRITE_FILE = 'printf %s "$FACT_FILE_TEXT" > "$0" && mv "$0" "$1"'
 
 
-class DockerRunner(DockerClones, DockerSessions):
+class DockerRunner(DockerClones, DockerSessions, DockerMounts):
     """
     Implements `Runner` for a project version whose pool its runner runs `docker`; its handles name the pool's queue.
 
@@ -122,13 +133,20 @@ class DockerRunner(DockerClones, DockerSessions):
         await docker_cli.remove(spec.run_id)  # a retry after a crash mid-prepare finds this run's half-made one
         try:
             volume = docker_cli.volume_name(spec.run_id)
-            await docker_cli.docker_ok(["volume", "create", "--label", f"{docker_cli.LABEL_RUN}={spec.run_id}", volume])
+            await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_RUN}={spec.run_id}", volume])
             full_names = [repo.full_name for repo in spec.repos]
             cache, blobless, dry_branches = await self._before_start(spec, image, full_names)
             tools = await sandbox_tools.ensure_volume(self._settings, image)  # the push check's betterleaks
             harness = await sandbox_harness.ensure_volume(self._settings, image, self._harness_sha)
-            run = docker_cli.run_args(
-                spec.run_id, image, self._pool, spec.sandbox_args, cache, tools_volume=tools, harness_volume=harness
+            run = docker_run_args.run_args(
+                spec.run_id,
+                image,
+                self._pool,
+                spec.sandbox_args,
+                cache,
+                tools_volume=tools,
+                harness_volume=harness,
+                login_mounts=docker_logins.pool_mounts(self._pool.name),
             )
             started = time.monotonic()
             await docker_cli.docker_run(run)
@@ -215,20 +233,6 @@ class DockerRunner(DockerClones, DockerSessions):
         self, container: str, args: Sequence[str], cwd: PurePosixPath, env: Mapping[str, str] | None = None
     ) -> str:
         return (await self._run(container, FACT_GIT.argv(args), cwd, {**_GIT_ENV, **(env or {})})).strip()
-
-    async def fact_harness(self, handle: WorkspaceHandle, sha: str) -> str | None:
-        """Return the installed `fact-harness` of factory SHA `sha` in the run's container; None when it mounts none."""
-        container, _ = self._target(handle)
-        if not await sandbox_harness.mounted(container, sha):
-            return None
-        return str(sandbox_harness.EXECUTABLE)
-
-    async def fact_tool(self, handle: WorkspaceHandle, sha: str, name: str) -> str | None:
-        """Return fact's SDK command `name` of factory SHA `sha`, beside the mounted harness; None when none is."""
-        container, _ = self._target(handle)
-        if not await sandbox_harness.mounted(container, sha):
-            return None
-        return str(sandbox_harness.BIN / name)
 
     def exec(  # noqa: PLR0913 - options are keyword-only
         self,

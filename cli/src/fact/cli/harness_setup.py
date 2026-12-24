@@ -3,14 +3,15 @@ The harnesses fact ships, as `fact runner join` sets a machine up for them: inst
 
 Each has its official one-line install, run only once the person agrees, and the secret it signs in with
 (`fact.sdk.harnesses` names them). A `docker` pool's harnesses are in its sandbox image, so only Claude Code is
-installed there, to make its token; a `local` pool runs them on the machine.
+installed there, to make its token, and Codex to sign in with a ChatGPT plan (`fact.cli.codex_login`); a `local` pool
+runs them on the machine.
 """
 
 import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -101,14 +102,15 @@ def find(command: str) -> str | None:
     return shutil.which(command) or shutil.which(command, path=str(Path.home() / LOCAL_BIN))
 
 
-def _run(argv: Sequence[str]) -> int:
+def _run(argv: Sequence[str], env: Mapping[str, str] | None = None) -> int:
+    """Run `argv` in this terminal, `env` over this process's environment; return its exit code."""
     try:
-        return subprocess.run(list(argv), check=False).returncode  # noqa: S603 - an argument list, the person's terminal
+        return subprocess.run(list(argv), check=False, env={**os.environ, **(env or {})}).returncode  # noqa: S603 - an argument list
     except OSError:
         return 127
 
 
-RUN: Callable[[Sequence[str]], int] = _run  # in this terminal, as the person would; tests put a stand-in here
+RUN: Callable[..., int] = _run  # in this terminal, as the person would; tests put a stand-in here
 
 
 def install(harness: Harness, platform: str = sys.platform) -> bool:

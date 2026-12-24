@@ -4,7 +4,8 @@
       "FACT_HARNESS_REQUEST",
       "FACT_HARNESS_EVENTS",
       "FACT_HARNESS_RESULT",
-      "FACT_HARNESS_STEERING"
+      "FACT_HARNESS_STEERING",
+      "FACT_HARNESS_LOGIN"
     ],
     "events": {
       "commands": {
@@ -2450,5 +2451,5 @@
       "passed": 0
     }
   },
-  "version": "0.30.2"
+  "version": "0.30.4"
 }

@@ -68,7 +68,7 @@ async def ensure(  # noqa: PLR0913 - the container, then how it is made and wher
     container: str, *, pool: str, args: list[str], lock_dir: Path, set_up: SetUp, now: float
 ) -> bool:
     """
-    Start the shared container: made from `args` (`docker_cli.light_run_args`) and set up, or started when stopped.
+    Start the shared container: made from `args` (`docker_run_args.light_run_args`) and set up, or started when stopped.
 
     Return whether it was already running. It is marked used, under its lock, so no idle stop takes it meanwhile.
     """

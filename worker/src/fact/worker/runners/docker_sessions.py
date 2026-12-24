@@ -18,7 +18,14 @@ from fact.core.logging import get_logger
 from fact.core.pools import pool_slug
 from fact.core.sandboxes import repos_volume
 from fact.core.types import WorkspaceHandle, WorkspaceSpec
-from fact.worker.runners import docker_cache, docker_cli, docker_light, sandbox_harness, sandbox_tools
+from fact.worker.runners import (
+    docker_cache,
+    docker_light,
+    docker_logins,
+    docker_run_args,
+    sandbox_harness,
+    sandbox_tools,
+)
 from fact.worker.runners.base import RunnerError
 from fact.worker.runners.docker_cli import SH, WORKSPACE, container_name
 from fact.worker.runners.workspace_files import WORKSPACE_MD, check_run_id, run_lock, workspace_md
@@ -40,7 +47,8 @@ class DockerSessions:
     def _light_container(self, spec: WorkspaceSpec, image: str) -> str:
         """Name the pool's shared light container a session of `spec` runs in: one per pool, image and mounts."""
         cache = repos_volume(self._pool.name, [repo.full_name for repo in spec.repos])
-        return light_container(self._pool.name, [image, cache, self._harness_sha, *spec.sandbox_args])
+        logins = docker_logins.pool_mounts(self._pool.name)
+        return light_container(self._pool.name, [image, cache, self._harness_sha, *logins, *spec.sandbox_args])
 
     def _target(self, handle: WorkspaceHandle) -> tuple[str, PurePosixPath]:
         """
@@ -81,8 +89,15 @@ class DockerSessions:
         )
         tools = await sandbox_tools.ensure_volume(self._settings, image)
         harness = await sandbox_harness.ensure_volume(self._settings, image, self._harness_sha)
-        args = docker_cli.light_run_args(
-            container, image, self._pool, spec.sandbox_args, cache, tools_volume=tools, harness_volume=harness
+        args = docker_run_args.light_run_args(
+            container,
+            image,
+            self._pool,
+            spec.sandbox_args,
+            cache,
+            tools_volume=tools,
+            harness_volume=harness,
+            login_mounts=docker_logins.pool_mounts(self._pool.name),
         )
         running = await docker_light.ensure(
             container, pool=self._pool.name, args=args, lock_dir=locks, set_up=self._set_up, now=self._clock()

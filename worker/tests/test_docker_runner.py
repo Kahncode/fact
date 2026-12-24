@@ -21,7 +21,8 @@ from docker_runner_fixtures import (  # noqa: F401 - fixtures
 from exec_stop import collect_stopping_after
 from fact.core.runner_settings import RunnerPool
 from fact.worker.runners import DockerRunner, ExecExit
-from fact.worker.runners.docker_cli import container_name, run_args, volume_name
+from fact.worker.runners.docker_cli import container_name, volume_name
+from fact.worker.runners.docker_run_args import run_args
 
 pytestmark = [needs_docker, pytest.mark.timeout(300)]  # the first test builds the image
 

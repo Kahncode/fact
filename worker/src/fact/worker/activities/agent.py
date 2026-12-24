@@ -5,7 +5,8 @@ The runner knows the protocol (`fact.core.harness_protocol`), never a harness: t
 (`AgentStepInput.harness`, `fact.core.harness_spec`) gives the command, its environment, arguments, model, tools. It
 writes the request, starts the command through `Runner.exec` (`fact-harness <name>` from the run's factory version,
 `fact.core.fact_harness`; any other command as it is) with the protocol's variables, the value's environment and each
-secret it references filled from the pool's environment (`fact.worker.secrets`: to that command alone, and scrubbed
+secret it references filled from the pool's environment, or the login file it signs in with named
+(`fact.worker.harness_logins`: to that command alone, and scrubbed
 from the step's log, transcripts and result), heartbeats with the progress its events give, kills it on cancel, stops it at the
 step's time limit (asked first, so it writes its result: `fact.worker.step_limits`), stores both transcripts, records the session files
 its result names (for `save_session`), gives a session that takes a person's instructions its
@@ -44,10 +45,11 @@ from fact.worker.activities.agent_outcome import Judged, denied, final_text, jud
 from fact.worker.activities.agent_prompt import Prompts, home
 from fact.worker.agent_requests import harness_request, session_folder
 from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
+from fact.worker.harness_logins import signed_in
 from fact.worker.harness_session import FOLLOW_INTERVAL_S, INTERACTIVE_FOLLOW_INTERVAL_S, HarnessRun, Progress
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner, RunnerError
-from fact.worker.secrets import MACHINE_LOGINS, Logins, fill, runner_secrets
+from fact.worker.secrets import MACHINE_LOGINS, Logins, runner_secrets
 from fact.worker.step_inputs import record_agent
 from fact.worker.step_limits import WorkspaceState, after_limit, time_left, workspace_state
 from fact.worker.turn_timing import step_timing
@@ -193,7 +195,7 @@ class AgentActivities:
     async def _run(self, spec: AgentStepInput, step: StepContext, progress: Progress) -> None:
         started = time.monotonic()
         try:
-            harness_env, held = fill(spec.harness, self._secrets(), self._logins)
+            harness_env, held = await signed_in(self._runner, spec.handle, spec.harness, self._secrets(), self._logins)
         except MissingSecretError as exc:  # a runner configuration error: the workflow pauses the pool and waits
             step.log(str(exc))
             outputs = {SESSION_END_OUTPUT: "credential_error", MISSING_SECRETS_OUTPUT: exc.names}

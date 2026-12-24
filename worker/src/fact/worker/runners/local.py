@@ -236,6 +236,10 @@ class LocalRunner(LocalClones):
         """
         return shutil.which(name, path=sysconfig.get_path("scripts"))
 
+    async def login_file(self, handle: WorkspaceHandle, login: Path) -> str:  # noqa: ARG002 - the protocol's
+        """Return the machine's own file: every session runs as its account."""
+        return str(login.absolute())  # noqa: ASYNC240 - no I/O but the current folder
+
     async def _remove(self, root: Path) -> None:
         """Remove the run folder and its clones; the caller holds the run lock."""
         # the rmtree in a thread: a large tree can take minutes, and activities on this loop must heartbeat

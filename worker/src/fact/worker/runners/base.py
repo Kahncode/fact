@@ -162,4 +162,13 @@ class Runner(Protocol):
         """
         ...
 
+    async def login_file(self, handle: WorkspaceHandle, login: Path) -> str:
+        """
+        Return where the workspace's commands find `login`, a harness's login file of this machine, readable there.
+
+        The file itself on `local`, its mounted folder on `docker` (`docker_logins`): never a copy, as the agent's CLI
+        refreshes it in place. A path that is not there tells the harness it has no login.
+        """
+        ...
+
     def capabilities(self) -> RunnerCapabilities: ...

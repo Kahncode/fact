@@ -79,7 +79,7 @@ def machine(monkeypatch: pytest.MonkeyPatch, home: Path) -> dict[str, str | None
     monkeypatch.setattr(machine_size, "RUN", lambda argv: has[argv[0]])
     monkeypatch.setattr(machine_size, "LINUX", True)
     monkeypatch.setattr(harness_setup, "find", has.get)
-    monkeypatch.setattr(harness_setup, "RUN", lambda _argv: 0)
+    monkeypatch.setattr(harness_setup, "RUN", lambda *_a: 0)
     return has
 
 
