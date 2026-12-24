@@ -17,6 +17,16 @@ $context
 4. Check your work as below, and fix what fails.
 5. Commit your work locally in each repository you changed, on the branch you are on, with a clear message: a conventional commit subject such as `feat(worker): <what changed>` and a short body saying why. The scope is the area of the code the change touches (a package, module or component), using the scopes the repository's `git log` already uses; leave it out when the change spans several areas. Never use the task or issue id as the scope: the PR links the issue. Examples: `feat(worker): ...`, `fix(sdk): ...`, `docs(spec): ...`.
 
+## Large tasks
+
+Your session is bounded at 60 minutes. At the limit it is stopped, its work committed, and resumed only if that hour changed the workspace, a few times at most; a subagent still running then is lost. A very large task, such as a refactor across many files or a `complex` feature with separate parts, rarely fits one hour of one agent, so plan for it before you start:
+
+- Split it into parts and give the independent ones to subagents, if you have them, in parallel and in the foreground. Give each its own files, so no two edit the same one, and tell it what to change, how to check it and that you do the committing.
+- Keep what the parts depend on, such as a shared type or interface, for yourself, and do it first.
+- Commit each part once it works, so a stop loses little.
+
+Do a small task yourself: a subagent has to read the context again.
+
 ## Checking your work
 
 - Run each repository's lint and format checks: they take seconds, and a failure costs a whole round later.
