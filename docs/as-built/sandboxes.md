@@ -8,7 +8,7 @@ A run on a pool that its machine runs `docker` gets one container, `fact-run-<ru
 
 Each project version has its own `DockerRunner`, with the images of its sandboxes (`worker/src/fact/worker/runners/docker.py`).
 
-No command of a run touches the host's disk. The worker drives the container through the `docker` CLI, every repository is cloned inside it at `/workspace/<repository name>`, and handle paths are container paths.
+No command of a run touches the host's disk, except a harness that signs in with a [login file](#a-harnesss-login). The worker drives the container through the `docker` CLI, every repository is cloned inside it at `/workspace/<repository name>`, and handle paths are container paths.
 
 `prepare` follows the same rules as on `local`: the run lock, `WORKSPACE.md` written last, a finished container returned, and anything half-made removed and made again. It fails when the image lacks `/usr/bin/git` or `/usr/bin/env`.
 
@@ -177,9 +177,9 @@ A chat on the factory's pool would keep a container of its own (`fact.sdk.run_wo
 
 On `local` the session folder is the run's workspace folder, holding the marker `.fact-session`.
 
-On `docker` it is `/workspace/<run id>` in the pool's shared light container, `fact-light-<project>.<pool>-<hash>`, with a volume of the same name. It has the same hardening and read-only mounts as a light run's container.
+On `docker` it is `/workspace/<run id>` in the pool's shared light container, `fact-light-<project>.<pool>-<hash>`, with a volume of the same name. It has the same hardening and mounts as a light run's container.
 
-The hash covers the image, the repository cache volume, the harness SHA and the workflow's `sandbox_args`, so a session that needs another container gets one. Projects never share a container, as a pool is its project's.
+The hash covers the image, the repository cache volume, the harness SHA, the [logins](#a-harnesss-login) mounted and the workflow's `sandbox_args`, so a session that needs another container gets one. Projects never share a container, as a pool is its project's.
 
 Every command of the chat runs in its own folder, and a `cwd` outside it is refused.
 

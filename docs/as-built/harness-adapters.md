@@ -126,7 +126,7 @@ A refresh that fails is told apart by Codex's own message (codex-cli 0.180.0):
 
 A session that had already worked is resumed with a short message to go on; one that had not starts over. The retries are in the harness and not in the workflow, because only the harness can tell these failures apart.
 
-`CODEX_HOME` is `.codex-home` under the workspace root, on every pool, the runner's own machine included. No session reads that machine's Codex login or configuration, or another run's. The harness makes the folder first, because Codex refuses a missing one.
+`CODEX_HOME` is `.codex-home` under the workspace root, on every pool, the runner's own machine included. No session reads the Codex login or configuration of that machine's own user (`~/.codex`), or another run's home; the runner home's login is the one file sessions share. The harness makes the folder first, because Codex refuses a missing one.
 
 ### The sandbox mode
 

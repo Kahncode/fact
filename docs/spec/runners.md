@@ -49,7 +49,7 @@ Why: [The worker never runs where the agent runs](../adr/2026-11-28-the-worker-n
 
 | Runner | Isolation | For |
 | --- | --- | --- |
-| `docker` | One container per run, the workspace on a Docker volume, no host mounts, only the secrets a command needs | Every project; the default |
+| `docker` | One container per run, the workspace on a Docker volume, no host mount but a [harness's login](sandboxes.md), only the secrets a command needs | Every project; the default |
 | `local` | None: a full clone per repository on the machine's disk, run as its user | Repositories the machine's owner trusts, with the agent's permission checks on |
 | GitHub runners | A container in an Actions job's own virtual machine | Public projects: [GitHub runners](github-runners.md) |
 | Daytona | The provider's sandbox | Many parallel sandboxes, fast starts, long interactive sessions |
