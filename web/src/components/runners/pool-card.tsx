@@ -260,8 +260,8 @@ export function PoolCard({
             onOpen={open ? undefined : openRow}
           />
           <p className="text-xs text-muted-foreground">
-            Remove disconnects that machine from this pool: its token stops working, and the runner
-            drops the pool within seconds.
+            The bin removes a runner from this pool: its token stops working, and the runner drops
+            the pool within seconds.
           </p>
         </>
       )}
