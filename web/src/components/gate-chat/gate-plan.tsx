@@ -121,6 +121,7 @@ export function Planned({
         />
       }
       ended={<GateEnded chat={chat} />}
+      panelCount={changes.length + taskCount}
       panel={
         <Plan
           project={project}

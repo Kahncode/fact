@@ -73,15 +73,21 @@
   /** Nothing open: the empty state invites to start a chat. */
   const none = () => `<section class="fx-chatnone" aria-label="Chat">${empty("cups", "Sit down for a chat", "The coffee is ready.", "page")}</section>`;
 
-  /** The narrow layout's open chat: its title and state, Chat | Plan, then the conversation or the panel, the composer. */
-  function phoneChat({ title, state, tabs, tab = "Chat", rows, plan = "", composer = "", overlay = "" }) {
-    const st = `<span class="fx-chip sm">${MK_CHATS.small(state[0], state[2])}${state[1]}</span>`;
-    const sw = tabs ? seg(tabs, tab) : "";
-    const body = tab === "Chat" ? MK_CHATS.convo(rows) : plan;
-    return `<div class="mk-fill fx-pchat"><div class="top"><div class="tl"><b>${title}</b>${st}</div>${sw}</div>${body}${composer}${overlay}</div>`;
+  /**
+   * The narrow layout's open chat: Chat | Plan, then the conversation, where it is on its first line, with the composer,
+   * or the panel alone. Its title, state and cost are in the header (`narrow`).
+   */
+  function phoneChat({ crumbs, tabs, tab = "Chat", rows, plan = "", composer = "", overlay = "" }) {
+    const where = `<li class="fx-crumbs">${crumbs}</li>`;
+    const body = tab === "Chat" ? MK_CHATS.convo([where, ...rows]) + composer : plan;
+    return `<div class="mk-fill fx-pchat"><div class="top">${seg(tabs ?? [["Chat"], ["Plan", 0]], tab)}</div>${body}${overlay}</div>`;
   }
-  /** The narrow header of an open chat: Back to Chats, no bottom bar. */
-  const narrow = () => ({ back: true, title: "Chats", bottomBar: false });
+  /** The narrow header of an open chat: Back, its title over its project, state and cost, no bottom bar. */
+  function narrow(head) {
+    const cost = head?.facts?.split(" · ").find((fact) => fact.startsWith("$"));
+    const line = [DATA.project, head?.state[1], cost && mono(cost)].filter(Boolean).join(" · ");
+    return { back: true, title: head?.title ?? "Rename the queue states", line, bottomBar: false };
+  }
 
   Object.assign(MK_CHATS, { chatList, phoneList, header, taskCrumbs, session, view, none, phoneChat, narrow });
 })();

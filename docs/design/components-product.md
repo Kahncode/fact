@@ -178,7 +178,7 @@ A row is a button. From the left: its state's `StatusDot`; the title, semibold w
 | In review | `waiting` |
 | Draft | `queued` |
 
-Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is in [chats](../spec/ui-chats.md).
+Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window the rows are one card: the title whole, the last message, then one line with the state, the tags and the age; no `Kbd` footer. What a chat does is in [chats](../spec/ui-chats.md).
 
 ### Composer
 
@@ -190,6 +190,8 @@ Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is
 4. Under the bar, only an error that stopped a message (Small, `status-failed`), or that the message sent replaced the one queued.
 
 There is one primary on the page: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`); with an AI edit's PR open, the PR card's Review PR, Send then secondary. Commit plan reads **Update task** when the plan only updates the chat's own task. When the planner proposes an answer for the task and no plan, **Reschedule** (`retry`), **Done** (`done`) or **Drop** (destructive, `drop`) takes Commit plan's place (`plan/task-answer`); the panel shows the answer above its tabs, with its instructions in a field, none for Drop. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
+
+On a [narrow window](patterns.md#the-narrow-layout) it is on `paper-raised` at the window's bottom edge (`plan/composer-bar`). Its field starts at one row, in 16 px so that iOS does not zoom, with no `HeightHandle`. The bar keeps `⋯`, the model's name, the commit and Send (its icon alone), each 44 px high. `⋯` opens a sheet with Pause, Change model (the choices in a sheet of their own) and Discard, last and apart. A row that is off says why under it, and a tap on the commit while it is off opens its tooltip. A viewer reads why everything is off in one line under the bar.
 
 The field says where the session stands: "Message the planner…", "Ask for a change to the plan…" once it is complete, "Ask for a follow-up…" once it commits; AI edit's "Message the agent…", "Ask for another change…", "Ask for a change to this PR…".
 

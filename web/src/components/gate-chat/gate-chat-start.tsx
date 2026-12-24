@@ -101,7 +101,7 @@ export function GateEnded({ chat }: { chat: GateChatOut }) {
       sendPrimary
       placeholder={PLACEHOLDER}
       error={<Refused error={start.error} />}
-      before={
+      discard={
         chat.holds_plan && (
           <DiscardButton project={chat.project} taskKey={chat.key} label="Discard draft" />
         )

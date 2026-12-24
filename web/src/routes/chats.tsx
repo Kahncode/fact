@@ -82,6 +82,8 @@ export function HomeChatsPage() {
       onOpen={(chat, replace = false) =>
         void navigate({
           search: { ...asSearch(filterOf(search)), project: chat.project, key: chat.key },
+          // the same address without the chat: on a narrow window, Back returns to it
+          state: project === undefined && !replace ? { listBehind: true } : {},
           replace,
         })
       }

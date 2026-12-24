@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { chatSwitch, PHONE } from "./phone";
 
 // AI edit's chat against the seeded API (`scripts/seeded_api.py`): Settings' AI edit starts `demo`'s edit, the built-in
 // `edit` workflow, for which `seeded_edit` stands in: the agent speaks first, `fact-check` has not run before a
@@ -65,4 +66,19 @@ test("Pause keeps a draft edit; a prefilled message waits for Send, which resume
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("status").getByText("Waiting for you")).toBeVisible();
   await expect(page).toHaveURL(EDIT_URL);
+});
+
+test.describe("on a phone", () => {
+  test.use(PHONE);
+
+  test("an AI edit's switch reads Chat | Changes, its diff behind it", async ({ page }) => {
+    await startEdit(page);
+    await page.getByRole("textbox", { name: "Message" }).fill("Raise the fact range");
+    await page.getByRole("button", { name: "Send" }).click();
+    await chatSwitch(page, "Changes 1").click();
+    await page.getByRole("region", { name: "Changes" }).getByText(".fact/project.yaml").click();
+    await expect(page.getByText('+fact: ">=0.9"')).toBeVisible();
+    await chatSwitch(page, "Chat").click();
+    await expect(page.getByRole("button", { name: "Open PR" })).toBeInViewport({ ratio: 1 });
+  });
 });

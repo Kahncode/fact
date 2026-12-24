@@ -10,7 +10,6 @@ import { LIMITS } from "@/api/limits";
 import { NewChatButton } from "@/components/chats/new-chat";
 import { TaskLink } from "@/components/links";
 import { Composer } from "@/components/plan/composer";
-import { ModelPicker } from "@/components/plan/model-picker";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { hasDraft } from "@/lib/planning-draft";
 import type { Applied, Proposal } from "@/lib/proposal";
@@ -106,12 +105,10 @@ function EndedComposer({ project, task, run }: { project: string; task: Task; ru
       sendPrimary
       placeholder={committed ? "Ask for a follow-up…" : "Message the planner…"}
       error={<Refused error={plan.error} />}
-      before={
-        <>
-          {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
-          <ModelPicker choices={choices.data} picked={picked} onPick={setPicked} />
-        </>
+      discard={
+        draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />
       }
+      model={{ choices: choices.data, picked, onPick: setPicked }}
       beside={committed && <NewChatButton project={project} size="default" />}
     />
   );

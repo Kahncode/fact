@@ -37,6 +37,7 @@ export function MoreActions({
   return (
     <>
       <Button
+        type="button"
         variant="secondary"
         size="icon"
         aria-label="More actions"
