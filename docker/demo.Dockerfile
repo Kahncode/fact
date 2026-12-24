@@ -23,6 +23,8 @@ COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
 COPY --from=lfs /public ./public
+# The rootless Docker steps, which the UI shows as `fact runner join` prints them (web/src/lib/runner-setup.ts)
+COPY core/src/fact/core/rootless_docker /app/core/src/fact/core/rootless_docker
 COPY pyproject.toml /app/pyproject.toml
 ARG FACT_FACTORY_SHA=""
 ARG RAILWAY_GIT_COMMIT_SHA=""

@@ -18,31 +18,49 @@
   const requirements = (os) =>
     `${contentTabs(["Windows", "macOS", "Linux"], os)}<ul aria-label="Requirements"><li>${P.link("git")}</li><li>uv, which installs the runner:</li></ul>${P.copyBox(UV[os], "the uv install")}<p class="fx-help">Then open a new terminal, so it finds them.</p>`;
 
+  // The rootless Docker steps, word for word those of core/src/fact/core/rootless_docker/ (web/src/mockups.test.ts)
+  const SERVER_SETUP = String.raw`# git, git LFS, and what Docker needs to run without root: user id mapping (uidmap) and a session bus for its service
+sudo apt-get update &&
+sudo apt-get install -y curl git git-lfs uidmap dbus-user-session &&
+
+# Docker, if missing, with its official installer, and its parts for running as an ordinary account
+{ command -v docker >/dev/null || curl -fsSL https://get.docker.com | sudo sh; } &&
+sudo apt-get install -y docker-ce-rootless-extras &&
+
+# Ubuntu 24.04 and later only: lets Docker isolate containers without root, which the system blocks by default
+{ [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" != 1 ] || {
+  printf 'abi <abi/4.0>,\ninclude <tunables/global>\n"/usr/bin/rootlesskit" flags=(unconfined) {\n  userns,\n  include if exists <local/usr.bin.rootlesskit>\n}\n' |
+  sudo tee /etc/apparmor.d/usr.bin.rootlesskit >/dev/null && sudo systemctl restart apparmor; }; } &&
+
+# The runner's account, if missing: no password, no admin rights
+{ id fact >/dev/null 2>&1 || sudo useradd --create-home --shell /bin/bash fact; } &&
+
+# Checks that the account can map the user ids a container needs: useradd gives it a range of them
+{ grep -q '^fact:' /etc/subuid || { echo 'fact has no range of user ids in /etc/subuid' >&2; false; }; } &&
+
+# Keeps its services running from boot, with nobody signed in
+sudo loginctl enable-linger fact`;
+  const ACCOUNT_SETUP = String.raw`# sudo opens no login session, so tell Docker where the account's runtime folder is
+export XDG_RUNTIME_DIR=/run/user/$(id -u) &&
+
+# Starts a Docker of the account's own, now and from boot, and makes it the one its docker commands reach
+dockerd-rootless-setuptool.sh install &&
+
+# Checks that Docker now runs without root
+docker info --format '{{.SecurityOptions}}' | grep -q rootless`;
+
   const prepare = (account, bad) => {
-    const block = [
-      "# git, git LFS and Docker, if missing",
-      "sudo apt-get update &&",
-      "sudo apt-get install -y curl git git-lfs &&",
-      "{ command -v docker >/dev/null || curl -fsSL https://get.docker.com | sudo sh; } &&",
-      "",
-      "# The runner's account, if missing: no password, no admin rights",
-      "{ id fact >/dev/null 2>&1 || sudo useradd --create-home --shell /bin/bash fact; } &&",
-      "sudo usermod -aG docker fact &&",
-      "",
-      "# Keep its services running from boot, with nobody signed in",
-      "sudo loginctl enable-linger fact",
-    ].join("\n");
     const help = bad ? "Use an account of its own, not root." : undefined;
-    return `<p>Sign in to the server with your own account, one that can use <code>sudo</code>. Only this step needs admin rights.</p><div style="max-width:240px">${field("", { label: "Account for the runner", value: account, mono: true, error: bad, help })}</div><p>Then run this. It asks for your password, skips what is already there, and is safe to run again:</p>${P.copyBox(block, "the server setup")}<p class="fx-help">For Debian and Ubuntu. On another distribution, install those packages with its package manager instead of the <code>apt-get</code> line. Docker access is as powerful as root, so use a server that holds nothing else you care about.</p>`;
+    return `<p>You run two blocks: the first, with <code>sudo</code>, installs Docker's rootless parts and makes an account for the runner; the second, as that account, starts a Docker of its own, which cannot touch anything outside the account. The steps come from Docker's own guide, ${P.link("Rootless mode")}.</p><p>Sign in to the server with your own account, one that can use <code>sudo</code>. Only this step needs admin rights.</p><div style="max-width:240px">${field("", { label: "Account for the runner", value: account, mono: true, error: bad, help })}</div><p>Then run this. It asks for your password, skips what is already there, and is safe to run again:</p>${P.copyBox(SERVER_SETUP, "the server setup")}<p class="fx-help">For Debian 12 and Ubuntu 22.04, or later. On another distribution, install those packages with its package manager instead of the <code>apt-get</code> lines.</p><p class="fx-help">Everything on the server still shares one kernel, memory, CPU and disk. Only a server or virtual machine of its own isolates the runner from those.</p>`;
   };
 
   /** Step 3: whose shell, the runner's name, the command (or the token being made, or its error), what the terminal asks. */
   function command(where, o) {
     const before = {
-      "A Linux server": `<p>Switch to the runner's account. If sudo asks for a password, it is yours:</p>${P.copyBox("sudo -iu fact", "the account switch")}<p>Then, in that shell, install the runner and join this pool:</p>`,
+      "A Linux server": `<p>Switch to the runner's account. If sudo asks for a password, it is yours:</p>${P.copyBox("sudo -iu fact", "the account switch")}<p>Then, in that shell, start its Docker, install the runner and join this pool:</p>`,
       "A machine already running a fact runner": "<p>Run it on that machine, signed in as the account its runner uses.</p>",
     }[where] ?? "";
-    const server = `{ [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"; } &&\n{ command -v uv >/dev/null || ${UV.Linux}; } &&\n${INSTALL} &&\n${join()}`;
+    const server = `${ACCOUNT_SETUP} &&\n\n# Installs uv, if missing, then the runner, and joins this pool\n{ [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"; } &&\n{ command -v uv >/dev/null || ${UV.Linux}; } &&\n${INSTALL} &&\n${join()}`;
     const text = { "A Linux server": server, "A machine already running a fact runner": join() }[where] ?? `${INSTALL}\n${join()}`;
     const replaced = o.replaces ? "<p>This command has a new token. The one made before no longer works.</p>" : "";
     const name = `<div style="max-width:240px">${field("", { label: "Name this runner", value: o.replaces ? "Runner 6" : "Runner 3", disabled: o.token === "making" })}</div>`;
@@ -56,7 +74,7 @@
     const items = [
       `Run <code>fact runner status</code>${server ? " as <code>fact</code>" : ""}: it says whether the runner is running and what it misses. <code>fact runner start</code> starts it.`,
       ...(server ? ["It says there is no systemd user session: type <code>exit</code> to go back to your own account, run the server setup again, then the two commands after it."] : []),
-      `Run <code>docker ps</code>. If it fails, ${server ? "<code>fact</code> has no access to Docker yet: run the server setup again, then restart the server." : "start Docker."}`,
+      `Run <code>docker ps</code>. If it fails, ${server ? "the Docker of <code>fact</code> is not running: type <code>exit</code> to go back to your own account, run the server setup again, then the two commands after it." : "start Docker."}`,
     ];
     return `<p class="fx-waitline" role="status"><span class="ring" aria-hidden="true"></span>Waiting for your runner to connect. It takes about a minute once the commands are done.</p><details class="fx-trouble"${o.trouble ? " open" : ""}><summary>Troubleshooting</summary><ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul></details>`;
   }
