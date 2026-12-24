@@ -31,7 +31,7 @@ from fact.core.dry_run import is_sha
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import Project
-from fact.core.run_history import run_history_hold
+from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.scorers import ScorerRow, ScoreTarget
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -80,7 +80,8 @@ async def scoring_hold(session: AsyncSession, scorer: ScorerRow, project: str, m
     offered, failed, hold = run_history_hold(history, max_failed)
     if not offered:
         return "a run in progress"
-    if hold and history[0].run_id not in await held_runs(session, [history[0].run_id]):
+    last = newest_counted(history)
+    if hold and last and last.run_id not in await held_runs(session, [last.run_id]):
         return f"failed {failed} runs in a row"
     task = await find(session, scorer.task_key)
     if task is not None and NEEDS_HUMAN.lower() in (label.lower() for label in task.labels):

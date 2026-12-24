@@ -30,7 +30,7 @@ test("the agent speaks first, Open PR waits for fact-check, then opens the PR, w
 
   await page.getByRole("textbox", { name: "Message" }).fill("Raise the fact range");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText('+fact: "~0.9"')).toBeVisible();
+  await expect(page.getByText('+fact: ">=0.9"')).toBeVisible();
   await page.getByRole("button", { name: "Open PR" }).click();
 
   await expect(page.getByRole("status").getByText("In review")).toBeVisible();

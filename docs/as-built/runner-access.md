@@ -26,9 +26,13 @@ A revoked token is 401 from the next call, since each call looks the token up wi
 
 A runner gives up its own token with `DELETE /api/v1/runner/token`, which `fact runner leave` and `uninstall` call. It revokes the Bearer token of the call and no other.
 
-`last_used_at` moves at most every 30 seconds: a runner streaming a log calls many times a second, and the page shows the time to the minute.
+`last_used_at` moves when the token is looked up, which a cached token is at most once every 24 hours (below).
 
 `GET /api/v1/pools/{project}` and `GET /api/v1/pools` list the pools with their tokens, runners and pause, never a token's value ([runner pools](runner-pools.md)).
+
+A runner sends every one of its pool tokens with every request, so the API keeps a valid one for 24 hours (`pool_tokens.SeenTokens`, per machine id) instead of looking it up each time. Revoking and binding through its routes drop what they change at once.
+
+Why: those lookups were about a quarter of the hosted database's statements. A token changed any other way (another API process, the database) can pass for up to 24 hours, which is accepted: runners are machines the person controls.
 
 ## What a pool token reaches
 

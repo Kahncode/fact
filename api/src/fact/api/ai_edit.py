@@ -48,6 +48,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 log = get_logger(__name__)
 
@@ -77,7 +78,10 @@ def _edits_of(project: str) -> ColumnElement[bool]:
 async def current_task(session: AsyncSession, project: str) -> MirroredTask | None:
     """Return the project's newest open edit task, if any."""
     query = (
-        select(MirroredTask).where(_edits_of(project), MirroredTask.state == "open").order_by(MirroredTask.id.desc())
+        select(MirroredTask)
+        .where(_edits_of(project), MirroredTask.state == "open")
+        .order_by(MirroredTask.id.desc())
+        .options(undefer(MirroredTask.body))
     )
     return next((row for row in await session.scalars(query) if is_edit_task(row.key)), None)
 
@@ -116,7 +120,11 @@ async def edit_of(session: AsyncSession, project: str, key: str) -> Edit | None:
     current = await current_edit(session, project)
     if current.task is not None and current.task.key.lower() == key.lower():
         return current
-    query = select(MirroredTask).where(_edits_of(project), func.lower(MirroredTask.key) == key.lower())
+    query = (
+        select(MirroredTask)
+        .where(_edits_of(project), func.lower(MirroredTask.key) == key.lower())
+        .options(undefer(MirroredTask.body))
+    )
     task = await session.scalar(query)
     if task is None or not is_edit_task(task.key):
         return None

@@ -68,7 +68,7 @@
   /** The tab: its sidebar beside its title (New task, Open task tracker) and the view. */
   function layout(view, state, body) {
     const off = state === "Read viewer" || state === "Public visitor";
-    const actions = btn("New task", { variant: "default", icon: "add", to: ["chat"], disabled: off }) + btn("Open task tracker", { after: "external" });
+    const actions = split("New task", { variant: "default", to: ["chat"], disabled: off }) + btn("Open task tracker", { after: "external" });
     const links = `<nav class="fx-side"><ul>${VIEWS.map(([label, name]) => `<li><a href="#"${go(VIEW_IDS[label])}${label === view ? ' aria-current="page"' : ""}>${icon(name)}${label}</a></li>`).join("")}</ul></nav>`;
     const tip = off ? `<div class="mk-float" style="top:150px;right:200px"><span class="fx-tip">${state === "Read viewer" ? "You can view this project, not change it: that needs write access to its repository on GitHub." : "This is a public view: it cannot be modified."}</span></div>` : "";
     return (BANNERS[state] ?? "") + full(page(`<div style="display:grid;grid-template-columns:13rem minmax(0,1fr);gap:24px;align-items:start">${links}<div class="stack" style="gap:24px">${pageHead("Tasks", actions)}${body}</div></div>`)) + tip;
@@ -89,7 +89,7 @@
   // The narrow layout: the title with New task and ⋯, the views as one button opening a sheet, each group a list.
   const phoneHead = (view, state) => {
     const off = state === "Read viewer" || state === "Public visitor";
-    const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Tasks</h2><span class="row" style="gap:8px">${btn("New task", { variant: "default", icon: "add", disabled: off, to: ["chat"] })}${btn("", { icon: "actions", size: "icon", aria: "More actions" })}</span></div>`;
+    const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Tasks</h2><span class="row" style="gap:8px">${split("New task", { variant: "default", disabled: off, to: ["chat"] })}${btn("", { icon: "actions", size: "icon", aria: "More actions" })}</span></div>`;
     const name = VIEWS.find((v) => v[0] === view)[1];
     return head + `<button class="fx-pick">${icon(name)}${view}${icon("picker")}</button>`;
   };

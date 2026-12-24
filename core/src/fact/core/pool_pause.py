@@ -3,7 +3,8 @@ A runner pool's pause: until when the scheduler starts no new task in it (`runne
 
 A pool is paused only by its own pause (`pool_pauses`, written with `PUT /api/v1/pools/{project}/{pool}/pause`), and
 only while its `paused_until` is in the future (`active`). A person's pause has no end (`paused_until` None): it holds
-until a person resumes the pool; only a runner's, from its usage reserve or a refused session, has a time. A pause that
+until a person resumes the pool, and so does fact's own (`SET_BY_FACT`) for a runner configuration error a step raised, or an error of a workflow's code;
+only a runner's, from its usage reserve or a refused session, has a time. A pause that
 has ended holds nothing: the next `start_ready` grants the runs it held, then starts tasks again.
 
 A run going on is held at its next step that needs the runner (`holds`, `RunHold`), unless a person started it while
@@ -18,6 +19,8 @@ from pydantic import BaseModel, ConfigDict, field_validator
 # where a pause without end puts `pool_pauses.paused_until`, which is NOT NULL: a reader predating `no_end` sees it hold
 NO_END = datetime(9999, 1, 1, tzinfo=UTC)
 
+SET_BY_FACT = "fact"  # `set_by` of the pause for a runner configuration error (`fact.sdk.runner_configuration`)
+
 
 class PoolPause(BaseModel):
     """A pool's stored pause, as `GET /api/v1/pools` and the scheduler preview show it."""
@@ -25,18 +28,26 @@ class PoolPause(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     pool: str  # the pool whose pause this is (keyed `<project>/<pool>`)
-    paused_until: datetime | None  # None: no end, until a person resumes it (a person's pause)
+    paused_until: datetime | None  # None: no end, until a person resumes it (a person's pause, or fact's)
     reason: str
-    set_by: str  # `runner <machine id>`, or `person <who>`
+    set_by: str  # `runner <machine id>`, `person <who>`, or `fact` (`SET_BY_FACT`)
     set_at: datetime
     # when the pool became paused, kept while one pause follows another; None for a row stored before it was kept
     since: datetime | None = None
+    # fact's own for an error a workflow's code raised: where; None for every other pause
+    file: str | None = None
+    line: int | None = None
 
     @field_validator("paused_until", "set_at", "since")
     @classmethod
     def _aware(cls, value: datetime | None) -> datetime | None:
         """SQLite returns naive datetimes: they are UTC."""
         return value if value is None or value.tzinfo else value.replace(tzinfo=UTC)
+
+    @property
+    def misconfigured(self) -> bool:
+        """Whether fact set it: a machine of the pool is not set up for its work, or a workflow's code failed (`file`)."""
+        return self.set_by == SET_BY_FACT
 
     def active(self, now: datetime) -> bool:
         return self.paused_until is None or self.paused_until > now

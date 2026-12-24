@@ -21,8 +21,8 @@ environment), else its workflow's (`Workflow.harness`), else the SDK's default (
 `Agent("Implement", harness=claude_code(model="opus"))`. A call may name another, keyword only:
 `await self.implement(harness=codex())` runs that call's sessions on it (the resumes after a question, and the step it
 runs as `then`), and the next call starts from the declared one again: nothing is kept on the declaration, which every
-run shares. Only declared harnesses are required for a version to load (`fact.sdk.check`): one a call names whose secret
-the runner lacks ends its session `credential_error` when it starts. The tools its sessions get are the harness's
+run shares. A harness whose secret the machine lacks pauses the pool when its session starts
+(`fact.sdk.runner_configuration`). The tools its sessions get are the harness's
 (`claude_code(tools=["Read", "Edit", "Bash(git:*)"])`): nothing else runs, whatever the permission mode. A step that
 asks a person (`ask`, the default) resumes its session with the answer, so its harness must declare `resume`
 (`fact.sdk.check`).
@@ -54,15 +54,16 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.enums import StepExecutor, StepOutcome
+    from fact.core.enums import RunOutcome, StepExecutor, StepOutcome
     from fact.core.git_inputs import StepChangesInput
     from fact.core.harness_spec import Harness
     from fact.core.payload_text import limit_text
-    from fact.core.types import SUMMARY_MAX_BYTES, StepResult
+    from fact.core.types import SUMMARY_MAX_BYTES, RunResult, StepResult
     from fact.sdk.asking import is_superseded
     from fact.sdk.changes import skips_without_change
     from fact.sdk.checkpoints import wip_message
     from fact.sdk.outcomes import RunEnded, step_ended
+    from fact.sdk.runner_configuration import RunnerConfigurationError
     from fact.sdk.sessions import HandBack
     from fact.sdk.stages import Stage
 
@@ -119,7 +120,16 @@ class Step(Stage):
         """Return the declaration on the class, and on a workflow the step's call, bound to that workflow's run."""
         if instance is None:
             return self
-        return functools.partial(self.run_on, instance.fact_run)
+        return functools.partial(self.call, instance.fact_run)
+
+    async def call(self, run: Run, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        """Run the step; a runner configuration error a slot of it raises waits for a person's fix, then it runs again."""
+        while True:
+            try:
+                return await self.run_on(run, *args, **kwargs)
+            except RunnerConfigurationError as exc:
+                if not await run.pool_holds.wait_until_configured(exc, self.id):
+                    raise RunEnded(RunResult(outcome=RunOutcome.FAILED, summary=str(exc))) from exc
 
     async def run_on(self, run: Run, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
         raise NotImplementedError
@@ -202,7 +212,7 @@ class Agent[A: BaseModel](Step):
             return result
         if self.then is not None:
             on = harness is not None and takes_harness(self.then)
-            await (self.then.run_on(run, harness=harness) if on else self.then.run_on(run))
+            await (self.then.call(run, harness=harness) if on else self.then.call(run))
         return result
 
     async def session(  # noqa: PLR0913 - the session's options, each a keyword

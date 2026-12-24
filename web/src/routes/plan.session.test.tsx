@@ -133,10 +133,7 @@ test("a committed session links the tasks it created, and a follow-up opens the 
   expect(
     within(card("feat(api): the CSV route")).getByRole("button", { name: "Ready" }),
   ).toBeDisabled();
-  expect(screen.getByRole("link", { name: "New chat" })).toHaveAttribute(
-    "href",
-    "/projects/acme/chats/new",
-  );
+  expect(screen.getByRole("button", { name: "New chat" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "And JSON too" },

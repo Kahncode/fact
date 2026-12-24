@@ -14,6 +14,7 @@ import pytest
 from db_conflicts import DEADLOCK, operational
 from fact.api.mirror import refresh
 from fact.api.mirror.compute import load
+from fact.api.mirror.store import find
 from fact.core.activity_inputs import ReportStatusInput
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
@@ -174,4 +175,4 @@ async def test_hydrate_writes_the_issues_current_body(app: FastAPI, client: Asyn
     await client.post(HYDRATE)
 
     async with app.state.sessions() as session:
-        assert (await load(session))[TASK].body == "Edited on GitHub."
+        assert (await find(session, TASK)).body == "Edited on GitHub."

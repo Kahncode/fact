@@ -23,7 +23,7 @@ const SETTINGS_PARTS = (() => {
   function headActions({ edit, pending = false, member = false } = {}) {
     const github = btn("Edit on GitHub", { size: "sm", after: "external", aria: `Edit ${FILE} on GitHub` });
     const current = { review: `<a class="fx-set-link" href="#">${icon("pr")}Edit in review: PR #12</a>`, draft: `<a class="fx-set-link" href="#"${go("chat")}>Draft edit</a>` }[edit] ?? "";
-    const ai = btn("AI edit", { variant: "default", size: "sm", icon: "ai", pending, disabled: member, to: member ? undefined : ["chat"] });
+    const ai = split("AI edit", { variant: "default", size: "sm", pending, disabled: member, to: member ? undefined : ["chat"] });
     return github + current + (member ? tipped(ai, AI_EDIT_ADMINS) : ai);
   }
   /** The page's title and actions: `pageHead` wide; a heading over a wrapping row on a phone. */

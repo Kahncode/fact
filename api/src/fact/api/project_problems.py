@@ -1,7 +1,7 @@
 """
 A project's problems: what stops or weakens the whole project (`docs/spec/project-problems.md`, Project problems).
 
-Eleven cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
+Twelve cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
 /api/v1/projects/{project}/problems` lists them ordered: errors, then warnings, then info, and within a severity in
 the order of `ProblemCase`. The UI shows the first as the project's one banner. Each is also an item of the project's
 Inbox, resolved by the same state:
@@ -15,10 +15,13 @@ Inbox, resolved by the same state:
    `factory_refused:` refusal naming it): an error. Its Inbox item is the factory's own, in Home's Factory section.
 3. `repository_to_confirm` (#750) and 6. `deprecated_config` (#844): no source yet, so never listed.
 4. `no_runner`: no runner of the project's pool is connected (a `github` pool has none of its own): an error.
-5. `runner_problem`: a connected runner of the pool holds its slots (Docker down) or lacks a secret, or an open
+5. `runner_problem`: a connected runner of the pool holds its slots (Docker down), or an open
    `machine` refusal of a runner of the pool, addressed to the project (`machine_refused:<project>:<machine>:<cause>`,
    `fact.api.routers.runner_projects`); one per machine, an error while no runner of the pool can take work, else a
    warning.
+`pool_misconfigured`, after case 5: fact paused the pool for a runner configuration error a step raised, a machine not
+   set up for its work, or for an error a workflow's code raised, whose file and line are its `refusal`'s
+   (`fact.api.routers.runner_configuration`), until a person resumes it: an error.
 7. `pool_reserve`: the pool is paused by a runner's usage reserve, until its reset: a warning.
 8. `budget_reached`: the project spent its daily budget (`fact.api.budgets`), held until 00:00 UTC unless an admin
    lifted it for today: a warning.
@@ -28,7 +31,7 @@ Inbox, resolved by the same state:
    read (`fact.api.branch_checks`, never GitHub from here): a warning per repository, informational (no action).
 
 The refusals' Inbox items are the workers' own notifications (`error`, `runner_problem`); those of the API's own read
-of case 1 and of cases 4, 7, 8, 9, 10 and 11 are kept here (`keep_notifications`): created while the case lasts
+of case 1 and of cases 4, `pool_misconfigured`, 7, 8, 9, 10 and 11 are kept here (`keep_notifications`): created while the case lasts
 (reopened when it comes back), resolved once it passes, keyed by project and cause (and pool):
 `config_unreadable:<project>`, `no_runner:<project>:<pool>`, `pool_paused:<project>:<pool>:<case>`,
 `budget_reached:<project>`, `project_paused:<project>`, `default_branch_red:<project>:<owner/repo>`. The task sync's pass keeps every project's (`keep_all`), and the events
@@ -53,6 +56,7 @@ from fact.api.project_problem_model import (
 )
 from fact.api.project_problem_runners import runner_problems
 from fact.core.enums import NotificationSeverity, NotificationType
+from fact.core.pool_pause import PoolPause
 from fact.core.refusals import (
     FACTORY_REFUSED,
     VERSION_REFUSED,
@@ -72,6 +76,7 @@ PROJECT_YAML = ".fact/project.yaml"
 KEPT: dict[ProblemCase, NotificationType] = {
     ProblemCase.CONFIG_REFUSED: NotificationType.ERROR,
     ProblemCase.NO_RUNNER: NotificationType.NO_RUNNER,
+    ProblemCase.POOL_MISCONFIGURED: NotificationType.POOL_PAUSED,
     ProblemCase.POOL_RESERVE: NotificationType.POOL_PAUSED,
     ProblemCase.BUDGET_REACHED: NotificationType.BUDGET_REACHED,
     ProblemCase.PROJECT_PAUSED: NotificationType.PROJECT_PAUSED,
@@ -156,29 +161,42 @@ def _pool_problems(state: ProblemState) -> list[ProjectProblem]:
                 pool=pool.name,
             )
         )
-    if (pause := state.pause) is not None:
-        name = pool_name(pause.pool)
-        if pause.paused_until is not None:
-            until = f"{pause.paused_until.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
-            case, severity = ProblemCase.POOL_RESERVE, NotificationSeverity.WARNING
-            title = f"Runner pool `{name}` paused by its usage reserve until {until}: {pause.reason}"
-        else:
-            case, severity = ProblemCase.POOL_PAUSED, NotificationSeverity.INFO
-            who = pause.set_by.removeprefix("person ")
-            title = f'Runner pool `{name}` paused by {who}: "{pause.reason}"'
-        key = f"{NotificationType.POOL_PAUSED}:{state.project}:{pause.pool}:{case}"
-        found.append(
-            ProjectProblem(
-                case=case,
-                severity=severity,
-                title=title,
-                dedupe_key=key,
-                pool=pause.pool,
-                paused_until=pause.paused_until,
-                reason=pause.reason,
-            )
-        )
+    if state.pause is not None:
+        found.append(_paused(state.project, state.pause))
     return found
+
+
+def _paused(project: str, pause: PoolPause) -> ProjectProblem:
+    """Return the pool's pause as the problem of who set it: fact (a machine or a workflow to fix), a reserve or a person."""
+    name, refusal = pool_name(pause.pool), None
+    if pause.misconfigured and pause.file is not None:
+        case, severity = ProblemCase.POOL_MISCONFIGURED, NotificationSeverity.ERROR
+        title = f"Runner pool `{name}` paused by an error in a workflow's code: {pause.reason}"
+        refusal = Refusal(
+            refusal_class=RefusalClass.PROJECT, worker=RefusalWorker.RUNNER, file=pause.file, line=pause.line
+        )
+    elif pause.misconfigured:
+        case, severity = ProblemCase.POOL_MISCONFIGURED, NotificationSeverity.ERROR
+        title = f"Runner pool `{name}` paused until its runner is set up: {pause.reason}"
+    elif pause.paused_until is not None:
+        until = f"{pause.paused_until.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
+        case, severity = ProblemCase.POOL_RESERVE, NotificationSeverity.WARNING
+        title = f"Runner pool `{name}` paused by its usage reserve until {until}: {pause.reason}"
+    else:
+        case, severity = ProblemCase.POOL_PAUSED, NotificationSeverity.INFO
+        who = pause.set_by.removeprefix("person ")
+        title = f'Runner pool `{name}` paused by {who}: "{pause.reason}"'
+    return ProjectProblem(
+        case=case,
+        severity=severity,
+        title=title,
+        detail=pause.reason if pause.misconfigured else "",  # whole: its Inbox item's title is cut
+        dedupe_key=f"{NotificationType.POOL_PAUSED}:{project}:{pause.pool}:{case}",
+        pool=pause.pool,
+        paused_until=pause.paused_until,
+        reason=pause.reason,
+        refusal=refusal,
+    )
 
 
 def _budget_reached(state: ProblemState) -> list[ProjectProblem]:

@@ -5,7 +5,7 @@ import type { Schemas } from "@/api/client";
 import { Inbox } from "@/components/inbox/inbox";
 import { needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
-import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
+import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { notification, AGENTS, NO_TELEMETRY } from "@/test/fixtures";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
@@ -15,6 +15,8 @@ import { http, server } from "@/test/server";
 // about; and Home's inbox, which shows the factory's own problems under Factory.
 
 const SHA = "a".repeat(40);
+
+const FILE = ".fact/workflows/standard.py";
 
 const ACME = {
   id: 1,
@@ -103,6 +105,34 @@ test("a project refusal leads with Fix with AI: AI edit opens with the whole err
   expect(message).toContain("`python -m fact.sdk.check .fact` passes");
   expect(message).toContain("the sandbox `default` builds");
   expect(message).toContain("includes 0.4.1, and the workflows pass the check at it");
+});
+
+test("a pool paused by a workflow code error offers Fix with AI, with its file and line, beside Resume", async () => {
+  serveProjects();
+  const error = `${FILE}, line 41: TypeError: got an unexpected keyword argument 'level'`;
+  const item = refused(
+    { class: "project", worker: "runner", file: FILE, line: 41 },
+    {
+      notification_type: "pool_paused",
+      body: error,
+      dedupe_key: "pool_paused:acme:acme/docker:pool_misconfigured",
+    },
+  );
+  const { router } = renderWithRouter(
+    asSignedIn("admin", <NeedsYou need={needOf(item)} project="acme" />),
+  );
+  const card = await screen.findByRole("region", { name: "Needs you" });
+  expect(card).toHaveTextContent("Fix the workflow's code, then resume the pool.");
+  expect(within(card).getByRole("button", { name: "Resume" })).toBeEnabled();
+  const fix = await within(card).findByRole("button", { name: "Fix with AI" });
+  await waitFor(() => {
+    expect(fix).toBeEnabled();
+  });
+  fireEvent.click(fix);
+  await waitFor(() => {
+    expect(router.state.location.state.message).toContain(error);
+  });
+  expect(router.state.location.state.message).toContain("raised an error in its code");
 });
 
 test("a member who is not an admin sees Fix with AI off, saying why", async () => {

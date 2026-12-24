@@ -40,6 +40,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `users` | One row per person who signed in, plus `local` for the local sign-in. |
 | `project_access` | A person's role on a project, read from GitHub. Every access check reads this row, never GitHub. |
 | `audit_log` | One row per action a person took, never updated. The service and runners record none. |
+| `pool_audit_log` | One row per pause fact itself set on a runner pool, never updated. |
 | `sign_in_codes`, `pool_tokens`, `run_tokens` | Credentials, stored only as hashes ([runner credentials](runner-access.md)). |
 | `api_tokens` | A person's API tokens, stored only as hashes; a revoked one is kept ([API tokens](auth.md#api-tokens)). |
 
@@ -75,7 +76,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `scheduler_switch` | Dev only: whether `start_next` starts new work. No row means on. |
 | `factory_halt` | The kill switch: while its one row exists, nothing new starts. |
 | `pool_locks`, `pool_requests` | Serialize `start_next` per pool, below. |
-| `pool_pauses` | One pause per runner pool, with its end, its reason and who set it. |
+| `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any. |
 | `runner_heartbeats` | What each runner last advertised, per pool and machine. |
 | `factory_versions` | The versions the API ran, and when each stopped being current. |
 | `upgrade_restarts` | The runs an upgrade stopped, so their tasks start again even after a crash part way. |
@@ -154,6 +155,13 @@ A project's Temporal namespace is not stored: it derives from the name.
 
 - `actor`: the person's user id. `via`: `factory_admin` when a factory admin acted on a project they have no role on.
 - `project_id`: empty for a factory-wide action and for a project's own deletion, whose name is then in `subject`.
+
+### Pool audit entry
+
+- `pool`: the pool paused, `<project>/<pool>`. `run_id`: the run whose step raised the error.
+- `detail`: the machine, the step and the reason, never a secret's value.
+
+Why a table of its own: `audit_log.actor` is a person and never empty, and making it nullable would be a breaking migration.
 
 ### Runner heartbeat
 

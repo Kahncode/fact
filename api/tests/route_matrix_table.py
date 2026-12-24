@@ -166,6 +166,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/runs/{run_id}/session/cancel"): Rule.WRITE,
     ("POST", "/api/v1/runs/{run_id}/slot"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/runs/{run_id}/pool-hold"): Rule.POOL_RUNNER,
+    ("POST", "/api/v1/runs/{run_id}/runner-configuration-error"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream"): Rule.ANON_READ,
     ("GET", "/api/v1/runs/{run_id}/status"): Rule.ANON_READ,
     ("POST", "/api/v1/runs/{run_id}/steps"): Rule.POOL_RUNNER,

@@ -23,7 +23,7 @@
     const w = who(state);
     const ended = state === "Ended";
     const ship = state === "Ship: several variants" ? { after: "picker" } : {};
-    return I.act("Run on a task", w, { icon: "start", disabled: ended }) + I.act("Analyze", w, { icon: "ai", pending: state === "Analysis started" }) + I.act("Ship", w, { icon: "done", admin: true, disabled: ended, ...ship }) + I.act("Stop", w, { icon: "stop", admin: true, disabled: ended });
+    return I.act("Run on a task", w, { icon: "start", disabled: ended }) + I.chatAct("Analyze", w, { pending: state === "Analysis started" }) + I.chatAct("Ship", w, { admin: true, disabled: ended, ...ship }) + I.chatAct("Stop", w, { admin: true, disabled: ended });
   }
   const subtitle = (state) => `<span class="stack" style="gap:4px;align-items:flex-start">${state === "Ended" ? chip("queued", "Ended") : chip("running", "Active")}<span style="font-size:14px;line-height:20px;color:var(--ink)">${DESCRIPTION}</span></span>`;
 

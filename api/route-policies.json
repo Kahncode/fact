@@ -888,6 +888,12 @@
     "policy": "runner(run)"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/runner-configuration-error",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/runs/{run_id}/scores",
     "class": "user",

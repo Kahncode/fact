@@ -5,10 +5,10 @@ import type { Schemas } from "@/api/client";
 import { experimentsQuery } from "@/api/improve-queries";
 import { DataTable } from "@/components/data-table";
 import { ArmTags, MeasureChange, Recommendation } from "@/components/improve/experiment-parts";
-import { AiEditButton } from "@/components/improve/improve-actions";
 import { ImproveNav } from "@/components/improve/improve-nav";
 import { Page } from "@/components/page";
 import { RelativeTime } from "@/components/relative-time";
+import { EditButton } from "@/components/settings/edit-button";
 import { Empty, LiveQuery } from "@/components/states";
 import { NEW_EXPERIMENT_PROMPT } from "@/lib/improve";
 import type { Column } from "@/lib/table";
@@ -103,9 +103,12 @@ export function ExperimentsView({ project }: { project: string }) {
       subtitle="Changes tried on a share of live runs, beside the runs that kept the default."
       sidebar={<ImproveNav project={project} view="experiments" />}
       actions={
-        <AiEditButton project={project} message={NEW_EXPERIMENT_PROMPT} primary>
-          New experiment
-        </AiEditButton>
+        <EditButton
+          project={project}
+          label="New experiment"
+          message={NEW_EXPERIMENT_PROMPT}
+          variant="default"
+        />
       }
     >
       <LiveQuery

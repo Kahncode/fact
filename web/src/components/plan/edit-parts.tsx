@@ -4,13 +4,13 @@ import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
 import { useStartEdit } from "@/api/edit-queries";
 import { usePrepareOnType } from "@/api/prepare-queries";
-import { Icon } from "@/components/icons";
+import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
+import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { Composer } from "@/components/plan/composer";
 import { PlanPanel } from "@/components/plan/plan-panel";
 import { PrCard } from "@/components/plan/pr-card";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { SpecChanges } from "@/components/plan/spec-changes";
-import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
 import type { FileChange } from "@/lib/plan-changes";
@@ -101,6 +101,15 @@ export function EditEnded({
       () => undefined,
     );
   };
+  const label = edit.state === "ended" ? "New AI edit" : "AI edit";
+  const another = useAgentStart({
+    label,
+    project,
+    chat: { chat: "edit" },
+    inFact: () => {
+      go("");
+    },
+  });
   const error = start.error && (
     <p role="alert" className="text-sm text-status-failed">
       Could not start the session: {start.error.message}
@@ -124,16 +133,7 @@ export function EditEnded({
   }
   return (
     <div className="flex flex-col items-end gap-2 border-t pt-3">
-      <Button
-        writes
-        pending={start.isPending}
-        onClick={() => {
-          go("");
-        }}
-      >
-        <Icon name="ai" />
-        {edit.state === "ended" ? "New AI edit" : "AI edit"}
-      </Button>
+      <AgentSplitButton label={label} start={another} pending={start.isPending} />
       {error}
     </div>
   );

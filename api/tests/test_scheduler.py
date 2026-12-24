@@ -81,6 +81,19 @@ async def test_the_failure_cap_holds_the_issue_by_its_label(
     assert held["hold"] == "needs_human"
 
 
+async def test_runs_an_error_of_their_workflows_code_ended_never_hold_the_task(
+    app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub
+) -> None:
+    end = {"stage": "implement", "attempt": 1, "cause": "code_error"}
+    for n in range(1, 4):
+        await add_run(client, n, "gh:acme/app#4", trigger="scheduler", **FAILED, end=end)
+
+    task = next(t for t in (await _ready(app)).tasks if t.task_id == "4")
+
+    assert (task.failed_runs, task.hold) == (0, None)
+    assert "fact:needs-human" not in acme_github.issues[4].labels
+
+
 async def test_a_paused_project_keeps_its_tasks_own_hold_for_display(app: FastAPI, client: AsyncClient) -> None:
     for n in range(1, 4):
         await add_run(client, n, "gh:acme/app#4", trigger="scheduler", **FAILED)

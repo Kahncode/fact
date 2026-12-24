@@ -29,6 +29,7 @@ function Gate({
       question="Ship it?"
       need={need}
       details={details}
+      project="acme"
       runId={undefined}
       gateId={undefined}
       controls={{
@@ -166,6 +167,7 @@ test.each([
         question="Ship it?"
         need={need}
         details={details}
+        project="acme"
         runId="r1"
         gateId="needs_human-1"
         controls={{
@@ -212,7 +214,9 @@ test("answering a gate whose chat holds a plan asks first, and sends the answer 
       return response(200).json({ run_id: params.run_id, human_touches: 1 });
     }),
   );
-  renderWithRouter(<OwnGate runId="r1" gateId="needs_human-1" question="Ship it?" need={null} />);
+  renderWithRouter(
+    <OwnGate project="acme" runId="r1" gateId="needs_human-1" question="Ship it?" need={null} />,
+  );
 
   fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
   const dialog = await screen.findByRole("dialog", { name: "Discard the chat's plan?" });

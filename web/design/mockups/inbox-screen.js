@@ -37,6 +37,7 @@
   /** A long answer: the field holds 3,962 characters, the counter showing from 90 % of the 4,000. */
   const LONG = "Google first. Use the same session code GitHub's sign-in uses, so a person who signs in with either lands on one account when the emails match. Keep the provider list in the settings, not in code. Write the callback route under /auth/google, add its client id and secret to the settings' secrets, and show the second button under GitHub's on the sign-in page, in the same size…";
 
+  const REFUSED = INBOX.item("Error");
   /** What each state opens, and how: { item, o } (o the pane's options), or { list } for a list-level state. */
   const VARIANTS = {
     Inbox: { item: ITEMS[0] },
@@ -45,6 +46,8 @@
     "Human task, Drop open": { item: INBOX.item("Human task"), o: { dropping: true } },
     "Answer near the limit": { item: INBOX.item("Needs instruction"), o: { note: { value: LONG, count: "3,962" } } },
     "Answer past the limit": { item: INBOX.item("Needs instruction"), o: { note: { value: `${LONG} Then rerun the sign-in tests on both providers and…`, count: "4,312", over: true } } },
+    "Fix with AI: no runner connected": { item: REFUSED, o: { start: { agent: true, menu: { off: NO_RUNNER } } } },
+    "Fix with AI: the prompt": { item: REFUSED, o: { start: { agent: true } }, over: agentDialog("Fix with AI", "fix") },
     "Resolved shown": { item: resolvedItem, o: { resolved: true }, resolved: true },
     "Read-only viewer": { item: INBOX.item("Needs instruction"), o: { readOnly: true } },
   };
@@ -67,7 +70,7 @@
     const v = variant(state);
     const pane = INBOX.pane(v.item, { keys: true, ...v.o });
     const grid = `<div class="fx-inbox"><div class="side">${INBOX.side({ resolved: v.resolved })}</div>${head}<section class="items" aria-label="Inbox items">${itemList(v.item.state, { resolved: v.resolved })}</section><div class="pane">${pane}</div></div>`;
-    return page(grid);
+    return page(grid) + (v.over ?? "");
   }
 
   /** The narrow list: a card of rows, each its icon, title, what it asks, then its need, priority and age. */
@@ -99,7 +102,8 @@
   function phone(state) {
     if (onList(state)) return phoneList(state);
     const v = variant(state);
-    return INBOX.pane(v.item, { phone: true, ...v.o });
+    const { agent, menu: places } = v.o?.start ?? {};
+    return INBOX.pane(v.item, { phone: true, ...v.o, start: { agent } }) + (v.over ?? (places ? placesSheet(places) : ""));
   }
 
   screen({
@@ -108,7 +112,7 @@
     name: "Inbox",
     tab: "Inbox",
     note: "Everything open in the project that waits on you or tells you something, one row per task. Open an item to act on it; it leaves once what it asked for is done.",
-    states: ["Inbox", ...ITEMS.map((each) => each.state), "Stop form open", "Human task, Drop open", "Answer near the limit", "Answer past the limit", "Resolved shown", "Read-only viewer", "Views sheet", "Filter matches nothing", "Empty", "Loading", "Error"],
+    states: ["Inbox", ...ITEMS.map((each) => each.state), "Stop form open", "Human task, Drop open", "Answer near the limit", "Answer past the limit", "Fix with AI: no runner connected", "Fix with AI: the prompt", "Resolved shown", "Read-only viewer", "Views sheet", "Filter matches nothing", "Empty", "Loading", "Error"],
     desktop,
     phone,
     narrow: (state) => (onList(state) ? {} : { back: true, title: "Inbox", line: DATA.project }),

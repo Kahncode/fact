@@ -12,6 +12,7 @@ run, whatever happened:
   `nothing_to_do` answer, or its answer after a person did what it asked) and the run recorded only the tasks it
   filed; that reason is then its summary;
 - a step ends the run (`RunEnded`: a required step that did not pass, a loop a person ended): its outcome;
+- the workflow's code raises an error: outcome `failed`, its pool paused (`fact.sdk.workflow_errors`);
 - a Temporal failure escapes `steps()`: outcome `failed`, and the workflow fails after its end is recorded;
 - a person stopped the run (Stop on its page): `stop` (`fact.sdk.stop`).
 
@@ -48,6 +49,7 @@ with workflow.unsafe.imports_passed_through():
         NotificationSeverity,
         NotificationType,
         OutputType,
+        RunEndCause,
         RunOutcome,
         StartedBy,
     )
@@ -56,8 +58,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
-    from fact.sdk.outcomes import RunEnded
+    from fact.sdk.outcomes import failure_summary, filed_tasks
     from fact.sdk.run_workspace import is_chat
+    from fact.sdk.workflow_errors import run_steps
 
 BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
 DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
@@ -82,8 +85,8 @@ class LifecycleSteps(Component):
         """
         Run the lifecycle steps around `steps()` (module docstring) and return how the run ended.
 
-        Any exception but a Temporal failure or a cancellation is a bug in workflow code: it fails the workflow task,
-        which Temporal retries once the code is fixed, so the run is not recorded as finished.
+        An error `steps()` raises ends the run (`fact.sdk.workflow_errors`). One the framework itself raises around it is
+        a bug of fact: it fails the workflow task, which Temporal retries, so the run is not recorded as finished.
         """
         run = self.run
         run.start(run_input)
@@ -96,7 +99,7 @@ class LifecycleSteps(Component):
         try:
             await run.record(RECORD_RUN_STARTED, started)
             await run.tasks.report("run_started")
-            ended = await self._steps()
+            ended = await run_steps(run)
             if not run.stop_requested() and (ended is None or ended.outcome != RunOutcome.STOPPED):
                 await run.follow_up_steps.file()
         except (FailureError, asyncio.CancelledError) as exc:  # a canceled activity may raise either
@@ -104,19 +107,12 @@ class LifecycleSteps(Component):
                 return await run.stops.stop()
             if isinstance(exc, FailureError):
                 await run.follow_up_steps.file()  # what the agents delivered is not lost with the failure
-                await self.end_run(self._result(RunResult(outcome=RunOutcome.FAILED, summary=_failure(exc))))
+                await self.end_run(self._result(RunResult(outcome=RunOutcome.FAILED, summary=failure_summary(exc))))
             raise
         result = self._result(ended)
         if run.stop_requested() and not self._done(result):
             return await run.stops.stop()  # stopped as it ended: free the branch for the restart
         return await self.end_run(result)
-
-    async def _steps(self) -> RunResult | None:
-        """Run the project's `steps()`; a step that ends the run (`RunEnded`) gives its end."""
-        try:
-            return await self.run.workflow.fact_steps()
-        except RunEnded as end:
-            return end.result
 
     async def end_run(self, result: RunResult, detail: str | None = None) -> RunResult:
         """Write the note, record the end, report it (`detail`, else the summary), notify, tear down."""
@@ -141,9 +137,9 @@ class LifecycleSteps(Component):
         """Report the run's end to its task (`detail`, else the summary), naming the tasks it filed when it closes it."""
         run = self.run
         if (event := self._end_event(result)) == "completed":
-            await run.tasks.report_end(event, _filed(result))
+            await run.tasks.report_end(event, filed_tasks(result))
         elif event == "nothing_to_do":
-            filed = f"\n\nIt filed {filed}." if (filed := _filed(result)) else ""
+            filed = f"\n\nIt filed {filed}." if (filed := filed_tasks(result)) else ""
             await run.tasks.report_end(event, f"{result.summary if detail is None else detail}{filed}")
         elif event is not None:
             await run.tasks.report_end(event, result.summary if detail is None else detail)
@@ -201,9 +197,12 @@ class LifecycleSteps(Component):
         does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing,
         and neither does a planning run's `stopped` (its draft waits in Chats, `fact.sdk.interactive_drafts`) nor
         an editing session's open PR (AI edit's Open PR: the person who asked for it reviews it on GitHub), nor a
-        workflow that notifies no end (`notify_end`: a gate's chat).
+        workflow that notifies no end (`notify_end`: a gate's chat), nor a workflow code error, whose paused pool is the
+        project's one notification.
         """
         if self._planning_stop(result) or not type(self.run.workflow).notify_end:
+            return
+        if result.end is not None and result.end.cause == RunEndCause.CODE_ERROR:
             return
         state = self.change_set_state() if result.outcome == RunOutcome.SUCCEEDED else None
         human = self.run.human
@@ -286,13 +285,3 @@ class LifecycleSteps(Component):
         if TASKS_KEY in self.run.outputs and not type(self.run.workflow).planning:
             return "completed"
         return None
-
-
-def _filed(result: RunResult) -> str:
-    """Name the tasks the run created and edited (its `tasks` output), for the comment closing its task; "" for none."""
-    tasks = next((o.data for o in result.outputs if o.key == TASKS_KEY), None) or {}
-    return ", ".join(dict.fromkeys([*tasks.get("created", {}).values(), *tasks.get("edited", [])]))
-
-
-def _failure(exc: FailureError) -> str:
-    return f"the run failed: {exc.cause or exc}"

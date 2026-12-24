@@ -67,6 +67,7 @@ class Authenticator:
     supabase: SupabaseVerifier | None = None
     pool_sessions: async_sessionmaker[AsyncSession] | None = None  # where pool and run tokens are looked up
     github_oidc: GitHubOidcVerifier | None = None  # GitHub runners jobs' OIDC tokens
+    seen_pool_tokens: pool_tokens.SeenTokens = field(default_factory=pool_tokens.SeenTokens)
 
     def add_token(self, token: str, auth_class: AuthClass) -> None:
         self.tokens[token] = auth_class
@@ -122,7 +123,7 @@ class Authenticator:
         found: list[pool_tokens.Used] = []
         for token in tokens:
             used = (
-                await pool_tokens.use(self.pool_sessions, token, machine_id)
+                await pool_tokens.use(self.pool_sessions, token, machine_id, seen=self.seen_pool_tokens)
                 if token.startswith(pool_tokens.PREFIX)
                 else None
             )

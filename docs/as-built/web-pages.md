@@ -38,13 +38,13 @@ A held task offers Reschedule after a run's end, or Done when a person had to ac
 
 A filed task offers Plan and Drop while it is an idea or planned, so a person turns it into work or clears it without opening it.
 
-Plan and Chat, on every card, only open the chat's page: nothing starts before the person's first message there. A gate's Chat reads the gate's chat first (`GET /runs/{id}/gates/{gate}/chat`), to learn the project whose Chats hold it. The red default branch's Plan opens a new chat with the failed checks in its composer, handed over in the navigation's history state (`HistoryState.message`), editable.
+Plan and Chat, on every card, only open the chat's page, or give its prompt ([In fact or with your agent](#in-fact-or-with-your-agent)): nothing starts before the person's first message there. A gate's Chat reads the gate's chat first (`GET /runs/{id}/gates/{gate}/chat`), to learn the project whose Chats hold it. The red default branch's Plan opens a new chat with the failed checks in its composer, handed over in the navigation's history state (`HistoryState.message`), editable.
 
 ### Refusals
 
 The card of a refused version says whose problem it is, by the refusal's class. The cause and its subject are read from the notification's key, so the error's text is never parsed.
 
-- `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. It opens AI edit with a first message holding the whole error, the commit and the factory's fact version. Nothing starts before Send.
+- `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. In fact, it opens AI edit with a first message holding the whole error, the commit and the factory's fact version, and nothing starts before Send. With the person's agent, the prompt holds the same.
 - `access` leads to the project's Settings.
 - `factory` and `machine` say that no change in a project fixes it, what whoever runs the factory must do, and link to Admin's Pools. A missing harness or pool also links the project's config, which could name another.
 
@@ -118,7 +118,19 @@ A project's Chats tab lists its planning sessions, its AI edit and the chats of 
 
 Opening a chat marks it read for that person, and so does a message arriving while it is open.
 
-New chat and New task open an empty chat. Nothing exists before the first Send, which creates the session's task and opens its chat. The older planning addresses redirect here.
+New chat and New task open an empty chat, or give its prompt. Nothing exists before the first Send, which creates the session's task and opens its chat. The older planning addresses redirect here.
+
+### In fact or with your agent
+
+Every button that starts a chat is an `AgentSplitButton` (`components/agent-prompt/`). Open chat, which returns to a chat already started, stays a plain button. The choice is kept in the browser (`lib/chat-place.ts`) and every split button on the page follows a change at once.
+
+- `useAgentStart` decides what the main part does. While fact cannot run the chat it gives the prompt, and the remembered choice stays as it was. That is while the project has a `no_runner` problem (`GET /projects/{project}/problems`), and for AI edit also while its `settings_error` is set. Why the problem rather than the pools: every member can read it, and the pools are an admin's.
+- `chatPrompt` (`chat-prompts.ts`) writes every prompt, from what the dialog reads as it opens. Text from a tracker, a run or a check goes in through `untrustedBlock` (`lib/untrusted.ts`), the same block as the server's. No prompt holds a token: it names the environment variable the agent reads and links the page on making one.
+- A gate's prompt holds the request that answers it, sent as the person with their own token.
+- On Home, New chat asks for the project first. When that project has no runner, the dialog opens and says so.
+- In a phone's sheet of actions, where a menu has no room, the button is two rows, one per choice.
+
+### A chat's page
 
 A task's chat with no planning run yet, or a tracker task's whose draft was discarded, is its empty chat too (`TaskFirstMessage`): the task's title, a composer, and on an idea or a planned task **Plan this task**, which sends that message in one click. Its first Send starts the task's planning run with the message (`POST .../tasks/{key}/plan`). A gate's chat with no run is the same (`GateFirstMessage`), the gate's question in its empty state, and its first Send starts the chat's run (`POST /runs/{id}/gates/{gate}/chat`). Either page asks to prepare its session once as it opens (`usePrepareOnOpen`); a new chat or a draft asks at its first keystroke, or as it opens when a message is prefilled.
 
@@ -164,13 +176,13 @@ A benchmark's timeline marks the points before which something changed: the conf
 
 An experiment compares its default arm with its first variant, and shows "too few" instead of a change while either arm has fewer than 5 exposed runs.
 
-New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. The first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send.
+New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
 
 ## Settings
 
 Settings shows a project's config read-only, because it is code in the home's `.fact/`. Each section's pencil opens its file on GitHub at its lines, and the header edits `.fact/project.yaml` there or starts AI edit. A config fact cannot read shows its error.
 
-AI edit's button starts or continues the project's edit, then opens its chat; a running edit is only opened.
+In fact, AI edit's button starts or continues the project's edit, then opens its chat; a running edit is only opened. With the person's agent it gives a prompt and touches no edit.
 
 A repository named by the config but confirmed by no admin shows first. Confirm is on only for someone GitHub says is an admin of that repository.
 
@@ -178,7 +190,7 @@ The repository setup checklist is advice, read from GitHub, with a sync of the t
 
 ### Runners
 
-The Runners section lists the project's pools, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes.
+The Runners section lists the project's pools, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes. fact's own, for a [machine not set up for its work](runner-pools.md#runner-configuration-errors), shows what the machine lacks and how to fix it.
 
 Connect a runner asks where the runner will run and gives the steps for it, a Linux server's setup with `sudo` included. It makes a pool token when it opens and shows it once, inside the commands to install and join. The rest is asked in the terminal ([the factory CLI](factory-cli.md), Joining and leaving a pool). It turns to Connected when the first heartbeat arrives.
 

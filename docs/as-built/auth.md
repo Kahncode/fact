@@ -149,7 +149,7 @@ A person makes API tokens so a program calls the API as them ([access](../spec/a
 
 A token is `fact_api_` and 32 random bytes, URL-safe. It is shown once, in the answer that creates it, and only its SHA-256 is stored, with its person (`users.id`), its name, whether it may write, whether it carries Admin, when it was made, when it expires (30, 90 or 365 days later) and when it was last used. Revoking one sets `revoked_at`; the row stays.
 
-Sent as a Bearer token, it is a `user` credential, looked up by its hash. An unknown, revoked or expired one is 401. Each use moves `last_used_at`, at most every 30 seconds, as a pool token's does.
+Sent as a Bearer token, it is a `user` credential, looked up by its hash. An unknown, revoked or expired one is 401. Each use moves `last_used_at`, at most every 30 seconds.
 
 The request is its person: `with_access` loads their factory admin flag and roles as for a cookie, on every call, so a role lost on GitHub is lost to the token at its next call. A token whose person's `users` row is gone is 401.
 
@@ -247,7 +247,7 @@ Every `user` route that writes records who did it, in its own transaction: one `
 
 A write made with an API token also names the token, by id and name, in `detail.api_token`.
 
-A factory admin acting on a project they have no role on is recorded with `via: factory_admin`. The service and runners record nothing.
+A factory admin acting on a project they have no role on is recorded with `via: factory_admin`. The service and runners record nothing there. A pause fact sets on a runner pool is the pool's, in `pool_audit_log` ([database](database.md#pool-audit-entry)).
 
 Any role row counts for `via`, a stale one included: `via` says how the person reached a project they are not listed on, and a stale row still lists it.
 

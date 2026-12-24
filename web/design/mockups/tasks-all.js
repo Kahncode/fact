@@ -57,7 +57,7 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
 
   const nav = (view) => `<nav class="fx-side"><ul>${VIEWS.map(([label, name, id]) => `<li><a href="#"${go(id)}${label === view ? ' aria-current="page"' : ""}>${icon(name)}${label}</a></li>`).join("")}</ul></nav>`;
   const layout = (view, body) => {
-    const actions = btn("New task", { variant: "default", icon: "add", to: ["chat"] }) + btn("Open task tracker", { after: "external" });
+    const actions = split("New task", { variant: "default", to: ["chat"] }) + btn("Open task tracker", { after: "external" });
     return page(`<div style="display:grid;grid-template-columns:13rem minmax(0,1fr);gap:24px;align-items:start">${nav(view)}<div class="stack" style="gap:24px">${pageHead("Tasks", actions)}<div class="stack">${body}</div></div></div>`).replace('class="fx-page"', 'class="fx-page fx-tfull"');
   };
 
@@ -74,7 +74,7 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
 
   // The narrow layout: the view's button, then Filters (how many are on) and the search under it.
   function phoneHead(view, on) {
-    const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Tasks</h2><span class="row" style="gap:8px">${btn("New task", { variant: "default", icon: "add", to: ["chat"] })}${btn("", { icon: "actions", size: "icon", aria: "More actions" })}</span></div>`;
+    const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Tasks</h2><span class="row" style="gap:8px">${split("New task", { variant: "default", to: ["chat"] })}${btn("", { icon: "actions", size: "icon", aria: "More actions" })}</span></div>`;
     const name = VIEWS.find((v) => v[0] === view)[1];
     const filters = btn(`Filters${on ? ` ${mono(`<b>${on}</b>`)}` : ""}`, { icon: "filters", size: "lg" });
     return head + `<div class="row" style="gap:8px;flex-wrap:nowrap"><button class="fx-pick" style="flex:1">${icon(name)}${view}${icon("picker")}</button>${filters}</div>`;
