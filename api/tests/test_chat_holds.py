@@ -18,6 +18,7 @@ from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
+from mirror_rows import changed_since
 from planning_env import (
     ISSUE,
     PROJECT,
@@ -56,6 +57,7 @@ async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastA
 
 async def _mirror(app: FastAPI, acme_app: FakeApp) -> None:
     """Mirror acme's issues, as the task sync does."""
+    await changed_since(app)
     await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
 
 
