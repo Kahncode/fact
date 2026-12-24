@@ -111,11 +111,11 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `.fact/` | fact's own project config, workflows, prompts, sandboxes and scheduled tasks |
 | `builtin/.fact/` | fact's built-in workflows (AI edit, an experiment's analysis, a gate's chat) and their prompts, which each project's runner serves |
 | `docs/` | The docs, indexed in [`docs/README.md`](../README.md) |
-| `.claude/` | Claude Code's settings and fact's own skills |
+| `.claude/` | Claude Code's settings |
 
 The tare dashboard is published on GitHub Pages through the composite action of [tare's own repository](https://github.com/Kahncode/tare); its data is on the orphan branch `tare-data`.
 
-fact's own skills are in `.claude/skills/`. Every other skill comes from the `kahnclaude` plugin, enabled in `.claude/settings.json`: a copy in the repository drifts from the plugin's.
+fact commits no skill of its own. Skills come from the `kahnclaude` plugin, enabled in `.claude/settings.json`: a copy in the repository drifts from the plugin's.
 
 ## Tech stack
 
