@@ -73,25 +73,33 @@ export function LogView({
   const needle = query.toLowerCase();
   const matches = useMatches(items, count, tail, needle);
   const at = Math.min(current, matches.length - 1);
+  const search = (next: string) => {
+    setQuery(next);
+    setCurrent(0);
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <OutputToolbar state={output.state} download={download}>
-        <SearchBox
-          label="Search the log"
-          query={query}
-          onQuery={(next) => {
-            setQuery(next);
-            setCurrent(0);
-          }}
-          onStep={(by) => {
-            if (matches.length === 0) return;
-            setCurrent(stepMatch(at, by, matches.length));
-            setMoves(moves + 1);
-          }}
-          position={matchPosition(at, matches.length)}
-        />
-      </OutputToolbar>
+      <OutputToolbar
+        state={output.state}
+        download={download}
+        onSearchClosed={() => {
+          search("");
+        }}
+        search={
+          <SearchBox
+            label="Search the log"
+            query={query}
+            onQuery={search}
+            onStep={(by) => {
+              if (matches.length === 0) return;
+              setCurrent(stepMatch(at, by, matches.length));
+              setMoves(moves + 1);
+            }}
+            position={matchPosition(at, matches.length)}
+          />
+        }
+      />
       <StreamNote state={output.state} empty={total === 0} what="log" />
       {total > 0 && (
         // the copy button in a column of its own, clear of the list's scrollbars

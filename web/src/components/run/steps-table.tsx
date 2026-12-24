@@ -3,9 +3,10 @@ import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty } from "@/components/states";
-import { apiDate, elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
+import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { stepExecutorIcon } from "@/lib/icons";
 import { stepState, stepStatus } from "@/lib/run-status";
+import { inOrder, stageLabels, startedAt, stepLabel } from "@/lib/step-order";
 import type { Column } from "@/lib/table";
 import { Tooltip } from "@/components/ui/tooltip";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -14,7 +15,8 @@ type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
 // The run's step attempts in the order they ran (docs/spec/ui-runs.md, Run detail: Run detail):
-// a row opens the attempt's side panel, as a click on its node in the graph does (`?step=<id>`).
+// a row opens the attempt's side panel, as a click on its node in the graph does (`?step=<id>`). A narrow window shows
+// `StepsList` instead.
 
 /** What runs each step, for its icon's tooltip. */
 const EXECUTOR_NAMES: Record<string, string> = {
@@ -25,18 +27,13 @@ const EXECUTOR_NAMES: Record<string, string> = {
   github: "GitHub",
 };
 
-function started(step: Step): number | null {
-  const at = step.started_at ?? step.queued_at;
-  return at ? apiDate(at).getTime() : null;
-}
-
 function columns(
   labels: ReadonlyMap<string, string>,
   order: ReadonlyMap<string, number>,
   now: Date,
   onSelect: (step: Step) => void,
 ): Column<Step>[] {
-  const label = (step: Step) => labels.get(step.stage_id) ?? step.name ?? step.stage_id;
+  const label = (step: Step) => stepLabel(step, labels);
   return [
     {
       id: "order",
@@ -93,7 +90,7 @@ function columns(
         const at = step.started_at ?? step.queued_at;
         return at ? <RelativeTime value={at} /> : "—";
       },
-      sort: started,
+      sort: startedAt,
       className: "whitespace-nowrap",
     },
     {
@@ -140,10 +137,8 @@ export function StepsTable({
   if (run.steps.length === 0) {
     return <Empty title="No steps yet" sketch="boat" size="small" />;
   }
-  const labels = new Map((run.manifest ?? []).map((stage) => [stage.id, stage.label]));
-  const ordered = [...run.steps].sort(
-    (a, b) => (started(a) ?? Infinity) - (started(b) ?? Infinity),
-  );
+  const labels = stageLabels(run);
+  const ordered = inOrder(run.steps);
   // the execution order, 1..n by start time: the table's first column and its default sort
   const order = new Map(ordered.map((step, at) => [step.id, at + 1]));
   return (

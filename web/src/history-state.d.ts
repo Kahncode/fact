@@ -13,8 +13,8 @@ declare module "@tanstack/react-router" {
     /** The project just deleted, whose notice Home or New project shows until dismissed. */
     deletedProject?: string;
     /**
-     * The entry before this one is the list this one opened from, at the same address (the Inbox's `?item=`, Home's
-     * Chats' `?key=`).
+     * The entry before this one is what this detail opened from, at the same address: a list (the Inbox's `?item=`,
+     * Home's Chats' `?key=`) or a run's page (`?step=`).
      */
     listBehind?: boolean;
   }

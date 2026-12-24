@@ -2,6 +2,7 @@ import { createRoute, redirect } from "@tanstack/react-router";
 
 import { NEW_CHAT } from "@/lib/chats";
 import { parseInsightsSearch } from "@/lib/insights";
+import { useNarrow } from "@/lib/narrow";
 import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
 import { rootRoute } from "@/root-route";
@@ -125,7 +126,7 @@ export const projectChatRoute = createRoute({
   component: ProjectChatPage,
 });
 
-// One run's page; the step attempt whose side panel is open is `?step=<id>`.
+// One run's page; the open step attempt is `?step=<id>`.
 export const projectRunRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "runs/$runId",
@@ -134,13 +135,24 @@ export const projectRunRoute = createRoute({
   }),
   component: function ProjectRun() {
     const { project, runId } = projectRunRoute.useParams();
+    const { step } = projectRunRoute.useSearch();
     const navigate = projectRunRoute.useNavigate();
+    const narrow = useNarrow();
+    // on a narrow window the step takes the run's place: opening it adds an entry whose state says the run is behind it
+    // (Back), and another attempt takes the open one's
+    const entry = !narrow
+      ? {}
+      : step === undefined
+        ? { state: { listBehind: true } }
+        : { replace: true, state: true as const };
     return (
       <RunPage
         runId={runId}
         project={project}
-        step={projectRunRoute.useSearch().step}
-        onStepChange={(step) => void navigate({ search: { step }, resetScroll: false })}
+        step={step}
+        onStepChange={(next) =>
+          void navigate({ search: { step: next }, resetScroll: false, ...entry })
+        }
       />
     );
   },

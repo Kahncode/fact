@@ -99,7 +99,7 @@ Its own date filter is in local days on the run's creation. A link from Insights
 
 ## A run's page
 
-The page reads the run and, while it goes, its live status from the workflow. It answers what the run needs, then shows its graph, steps, usage, scores, details, handoff note, the agents' assumptions, folded, and the task's other runs.
+The page reads the run and, while it goes, its live status from the workflow. It answers what the run needs, then shows its graph and steps, what it left (the handoff note, then the agents' assumptions, folded), what it used (usage, scores), its details and the task's earlier runs (`run/run-column.tsx`). On a narrow window the details come last.
 
 Run now appears on the task's newest failed run, under the same rules as on the task's page.
 
@@ -108,6 +108,16 @@ An instruction added to a run shows as queued until a session takes it, then in 
 Usage has a row per step attempt that used tokens, then totals per harness and model. The browser computes them from the run it already read, with a copy of the Python code Insights uses (`fact.core.step_usage`). Both are tested on one shared case, so the two pages never disagree; the alternative was another endpoint.
 
 Insights counts finished steps only, so a running step's tokens show here first.
+
+### A run on a narrow window
+
+Below 1024 px a **Steps | Graph** switch shows the steps first (`run/steps-list.tsx`): a row per attempt with its state, time, cost, attempt number and how much failed. The last comes from what Wait for CI records (`outputs.failures` of `outputs.checks`); another step's row has its state alone, since no other step records a count.
+
+Under them the handoff note is an open card, and Usage, Scores, Previous runs and Details are folded cards, each with its one figure. Usage is an item per session (`run/usage-list.tsx`), which opens on its token counts.
+
+A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. Its state, time and cost open its details, and its attempt opens the others. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
+
+The step's tabs are one button opening a sheet (`output/narrow-output.tsx`). The open tab puts its search and download beside that button through a context (`output/output-bar.ts`), since the tab owns them and the page has one row for both. The error stepper is docked at the bottom, and a subagent takes its parent's place. A log, a diff and a call's text scroll sideways in their own box, never the page.
 
 ### Run graph
 

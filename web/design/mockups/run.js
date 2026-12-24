@@ -1,5 +1,5 @@
 // A run's page (web/src/routes/run.tsx, components/run/): what it is for and what it produced first, then the graph,
-// the steps, its usage and details, the handoff note and the task's earlier runs. Its parts are run-kit.js's.
+// the steps, the handoff note and assumptions, its usage, scores and details, and the task's earlier runs. Its parts are run-kit.js's.
 (() => {
   const K = RUNS_KIT;
   const T = (key) => DATA.tasks.find((t) => t.key === key)?.title ?? "";
@@ -59,11 +59,46 @@
   const below = (state) => ({ "Add instruction open": instructionForm(), "Stop open": stopForm() })[state] ?? "";
 
   // ---- the sections under the graph ----
+  const sessions = (run) => K.stepsOf(K.ranNodes(run)).filter((s) => s.executor === "agent");
   const usage = (run) => {
-    const rows = K.stepsOf(K.ranNodes(run)).filter((s) => s.executor === "agent").map((s) => [s.label, s.attempt, "claude_code · opus", mono(K.dur(s.seconds)), mono(14 * s.attempt + 17), mono("118K"), mono("2.1K"), mono("1.4M"), mono("96K"), mono("21K"), mono(s.cost)]);
+    const rows = sessions(run).map((s) => [s.label, s.attempt, "claude_code · opus", mono(K.dur(s.seconds)), mono(14 * s.attempt + 17), mono("118K"), mono("2.1K"), mono("1.4M"), mono("96K"), mono("21K"), mono(s.cost)]);
     if (rows.length === 0) return sectionHead("Usage") + empty("clock", "No usage yet", "", "small");
     const cols = ["Stage", ["Attempt", "num"], "Harness and model", ["Duration", "num"], ["Turns", "num"], ["Peak context", "num"], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Cost", "num"]];
     return `<div class="stack">${sectionHead("Usage")}${table(cols, rows, { foot: ["Total", "", "", mono(run.time), "", mono("118K"), "", "", "", "", mono(run.cost)] })}</div>`;
+  };
+  /** The narrow layout's usage (usage-list.tsx): an item per session, the first one opened on its tokens; the total last. */
+  const usageCard = (run) => {
+    const rows = sessions(run);
+    if (rows.length === 0) return fold("Usage", "none yet", empty("clock", "No usage yet", "", "small"));
+    const tokens = `<dl class="fx-drows">${[["Uncached input", "2.1K"], ["Cache read", "1.4M"], ["Cache write", "96K"], ["Output", "21K"]].map(([k, v]) => `<div><dt>${k}</dt><dd>${mono(v)}</dd></div>`).join("")}</dl>`;
+    const item = (name, ran, turns, cost, time, open) => `<li><details${open ? " open" : ""}><summary><span class="x"><b>${name}</b><span class="sub">${ran ? `<span>${ran}</span>` : ""}<span>${turns} turns</span><span>peak 118K</span></span></span><span class="end"><b>${cost}</b>${time}</span>${icon("more")}</summary>${tokens}</details></li>`;
+    const items = rows.map((s, i) => item(s.attempt > 1 ? `${s.label}, attempt ${s.attempt}` : s.label, "claude_code / opus", 14 * s.attempt + 17, s.cost, K.dur(s.seconds), i === 0));
+    const total = item("Total", "", rows.reduce((sum, s) => sum + 14 * s.attempt + 17, 0), run.cost, run.time);
+    return fold("Usage", `${rows.length} ${rows.length === 1 ? "session" : "sessions"}, ${run.cost}`, `<ul class="fx-ulist">${items.join("")}${total}</ul>`);
+  };
+
+  // ---- what only some runs have: scores (scores.tsx) and the task's earlier runs (run-history.tsx) ----
+  const SCORES = { "Succeeded with a merged PR": [["code_quality", "0.86", "Small, well tested; one name repeats its module's."], ["diff_size", "30", ""]] };
+  const PREVIOUS = { Failed: [["failed", "Failed", "yesterday", "44m 02s", "$1.72"]], "Succeeded with a merged PR": [["failed", "Failed", "2 days ago", "31m 40s", "$1.12"], ["queued", "Stopped", "3 days ago", "6m 05s", "$0.18"]] };
+  const scores = (state) => {
+    const rows = SCORES[state];
+    if (!rows) return "";
+    return `<div class="stack">${sectionHead("Scores")}${table(["Name", ["Value", "num"], "Scorer", "Scoring run"], rows.map(([name, value]) => [name, mono(value), `${name} @ 4c1d9e2`, mono("run_01JF3S7C")]))}</div>`;
+  };
+  const scoresCard = (state) => {
+    const rows = SCORES[state];
+    const row = ([name, value, note]) => `<li><span class="x"><b>${name}</b>${note ? `<br>${note}` : ""}<br><span class="cap">${name} @ 4c1d9e2</span></span>${mono(value)}</li>`;
+    return rows ? fold("Scores", rows.length, `<ul class="fx-foldrows">${rows.map(row).join("")}</ul>`) : "";
+  };
+  const previous = (state) => {
+    const rows = PREVIOUS[state];
+    if (!rows) return "";
+    return `<div class="stack">${sectionHead("Previous runs")}${table(["Status", "When", ["Duration", "num"], ["Cost", "num"]], rows.map(([status, word, age, time, cost]) => ({ cells: [chip(status, word), age, mono(time), mono(cost)], to: ["run", "Failed"] })))}</div>`;
+  };
+  const previousCard = (state) => {
+    const rows = PREVIOUS[state];
+    const row = ([status, word, , time, cost], i) => `<li${go("run", "Failed")}>${dot(status)}<span class="x">Run ${rows.length - i}, ${word.toLowerCase()}</span>${muted(`${time}, ${cost}`)}</li>`;
+    return rows ? fold("Previous runs", rows.length, `<ul class="fx-foldrows">${rows.map(row).join("")}</ul>`) : "";
   };
   const details = (run, state) => {
     const item = (term, value) => `<div><dt>${term}</dt><dd>${value}</dd></div>`;
@@ -77,11 +112,13 @@
     "Several PRs": "Insights shows merged PRs per day: the API counts them in atlas, the chart is in atlas-web. Both PRs merged after grace's review; atlas#418 had to merge first, as atlas-web reads its new route.",
     Stopped: "Stopped by ada: the CSV format is not settled yet. Implement had read the importer and written the parser's skeleton; nothing was pushed.",
   };
-  const handoff = (state) => {
+  /** The handoff note, open, then the folded assumptions; on a phone the note is a card like those under it. */
+  const handoff = (state, narrow = false) => {
     const run = RUNS[state];
     if (!run.ended || !run.nodes.some((n) => n[2] !== "not_started")) return "";
     const text = HANDOFF[state] ?? "Flaky checks now run a second time, once. The list of flaky tests is read from checks.yaml; a test fails the step only when both attempts fail.";
-    return `<div class="stack">${sectionHead("Handoff note")}${card(`<p class="fx-prose" style="max-width:72ch">${text}</p>`)}</div><details class="fx-disc"><summary>Assumptions <b>2</b></summary><div class="body">The retry applies to tests only, never to lint. A test marked flaky in a PR's own change counts as flaky.</div></details>`;
+    const note = narrow ? fold("Handoff note", "", `<p>${text}</p>`, true) : `<div class="stack">${sectionHead("Handoff note")}${card(`<p class="fx-prose" style="max-width:72ch">${text}</p>`)}</div>`;
+    return `${note}<details class="fx-disc"><summary>Assumptions <b>2</b></summary><div class="body">The retry applies to tests only, never to lint. A test marked flaky in a PR's own change counts as flaky.</div></details>`;
   };
   const runAgain = (state) => (state === "Failed" ? `<div class="row">${btn("Run now", { variant: "default", icon: "start" })}</div>` : "");
   const banner = (state) =>
@@ -96,7 +133,7 @@
     const needs = GATES[state] ? K.needsCard(GATES[state], off) : "";
     const dry = state === "Dry run" ? callout("neutral", "info", "A dry run: it pushes nothing, opens no PR and asks no one. Its change is kept for the scorers.") : "";
     const steps = `<div class="stack">${sectionHead("Steps")}${K.stepsTable(K.ranNodes(run), { ago: run.ago })}</div>`;
-    return K.header(run, { off, below: below(state) }) + dry + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.graph(run, { to: ["run-step"] }) + steps + usage(run) + details(run, state) + handoff(state);
+    return K.header(run, { off, below: below(state) }) + dry + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.graph(run, { to: ["run-step"] }) + steps + handoff(state) + usage(run) + scores(state) + details(run, state) + previous(state);
   }
   const notFound = () => page(pageHead("Not found") + empty("signpost", "There is no page here", "Wrong turn?", "page"), "narrow");
   function desktop(state) {
@@ -112,7 +149,7 @@
     const active = !run.ended && run.status !== "passed" && run.status !== "failed";
     const acts = active ? `<div class="row" style="gap:8px">${btn("Add instruction", { icon: "instruct", disabled: Boolean(off) })}${btn("", { size: "icon", icon: "actions", aria: "More actions" })}</div>` : "";
     const facts = `<div class="row" style="gap:6px 16px">${chip(run.status, run.state)}${K.fig("time", "Duration", run.time)}${K.fig("cost", "Total cost", run.cost)}</div>`;
-    return `${run.above ?? `<span>${taskRef(run.key)}</span>`}<h2 style="font-size:24px;line-height:32px">${run.title}</h2>${facts}${run.reason ? callout("attention", "info", run.reason) : ""}${K.prList(run)}${acts}${below(state)}`;
+    return `${run.above ?? `<span>${taskRef(run.key)}</span>`}<h2 style="font-size:24px;line-height:32px">${run.title}</h2>${acts}${facts}${run.reason ? callout("attention", "info", run.reason) : ""}${K.prList(run)}${below(state)}`;
   }
   function phone(state) {
     if (state === "Loading") return loading("Loading the run…");
@@ -122,10 +159,10 @@
     const needs = GATES[state] ? K.needsCard(GATES[state], offFor(state)) : "";
     const graph = ["Several PRs", "Resumed past its limit", "Stopped at its limit"].includes(state);
     const body = graph ? K.vgraph(run.nodes, ["run-step"]) : K.stepsList(run.nodes);
-    const tail = (handoff(state) ? fold("Handoff note", "", `<p>${HANDOFF[state] ?? "Flaky checks now run a second time, once."}</p>`, true) : "") + fold("Usage", run.cost, usage(run).replace(/<div class="fx-section-h">.*?<\/div>/, "")) + fold("Details", "", details(run, state));
-    return banner(state) + phoneHead(run, state) + needs + (state === "Instruction queued" ? queued() : "") + K.switcher(graph ? "Graph" : "Steps") + body + tail;
+    const tail = handoff(state, true) + usageCard(run) + scoresCard(state) + previousCard(state) + fold("Details", "standard", details(run, state));
+    return banner(state) + phoneHead(run, state) + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.switcher(graph ? "Graph" : "Steps") + body + tail;
   }
-  const narrow = (state) => (state === "Not found" || state === "Loading" || state === "Error" ? { back: true, title: "Run", line: DATA.project } : { back: true, title: "Run", line: `${DATA.project} · ${RUNS[state].key}` });
+  const narrow = () => ({ back: true, title: "Runs", line: DATA.project });
 
   screen({
     id: "run",

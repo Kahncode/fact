@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
+import { StepButtons } from "@/components/output/step-buttons";
 import { Input } from "@/components/ui/input";
+import { useNarrow } from "@/lib/narrow";
 
 // The one search of a step's output, the log's and the transcript's (docs/spec/ui-runs.md, Step
 // output): a search field in the output's bar, Enter and Shift+Enter moving to the next and previous match, and where
-// the current match is ("2 of 7", "No match"). What matches and how a move shows it is the view's own.
+// the current match is ("2 of 7", "No match"). On a narrow window the field takes the row, and two buttons move between
+// the matches, as a phone's keyboard has no Shift+Enter. What matches and how a move shows it is the view's own.
 
 /** `text` with each occurrence of `needle` (lower case) marked. */
 export function Highlighted({ text, needle }: { text: string; needle: string }): ReactNode {
@@ -45,11 +48,13 @@ export function SearchBox({
   onStep: (by: number) => void;
   position: string;
 }) {
+  const narrow = useNarrow();
   return (
     <>
       <Input
         type="search"
-        size="sm"
+        size={narrow ? "default" : "sm"}
+        autoFocus={narrow}
         icon={<Icon name="search" />}
         aria-label={label}
         placeholder="Search"
@@ -60,13 +65,14 @@ export function SearchBox({
         onKeyDown={(event) => {
           if (event.key === "Enter") onStep(event.shiftKey ? -1 : 1);
         }}
-        className="w-40"
+        className={narrow ? "min-w-0 flex-1" : "w-40"}
       />
       {query && (
         <span className="font-mono text-xs text-muted-foreground" aria-live="polite">
           {position}
         </span>
       )}
+      {narrow && query && <StepButtons what="match" onStep={onStep} />}
     </>
   );
 }
