@@ -58,11 +58,26 @@ class Hydrated:
     conflicted: set[str] = field(default_factory=set)  # lower-cased keys whose writes kept conflicting: the next pass
 
 
-def _of(repos: set[str] | None) -> ColumnElement[bool]:
-    """Rows of a task repository: every one, or those of `repos` (a first sync's), compared case-insensitively."""
-    if repos is None:
+async def _scope(ctx: SyncContext, repos: set[str] | None) -> ColumnElement[bool]:
+    """
+    Match the rows this pass reads: every one of a repository, or those of `repos` (a first sync's).
+
+    A repository only quiet projects read (`SyncedRepos.asleep`) is left alone, but for the issues another project's
+    tasks name, whose state those wait on. Repositories are compared case-insensitively.
+    """
+    repo, asleep = func.lower(MirroredTask.repo), ctx.synced.asleep
+    if repos is not None:
+        return repo.in_({r.lower() for r in repos})
+    if not asleep:
         return MirroredTask.repo.is_not(None)
-    return func.lower(MirroredTask.repo).in_({repo.lower() for repo in repos})
+    names = select(MirroredTask.parent, MirroredTask.sub_issues, MirroredTask.blockers, MirroredTask.depends_on).where(
+        MirroredTask.minimal.is_(False), or_(MirroredTask.repo.is_(None), repo.not_in(asleep))
+    )
+    named: set[str] = set()
+    for parent, *lists in (await ctx.session.execute(names)).all():
+        named.update(key.lower() for key in [parent, *(k for keys in lists for k in keys or [])] if key)
+    awake = and_(MirroredTask.minimal.is_(False), repo.not_in(asleep))
+    return and_(MirroredTask.repo.is_not(None), or_(awake, func.lower(MirroredTask.key).in_(named)))
 
 
 @dataclass(frozen=True)
@@ -73,11 +88,13 @@ class _Cutoffs:
     other: datetime  # open, or its state not read yet
 
 
-async def _due(session: AsyncSession, cutoffs: _Cutoffs, found: Hydrated, repos: set[str] | None) -> list[MirroredTask]:
+async def _due(
+    session: AsyncSession, cutoffs: _Cutoffs, found: Hydrated, scope: ColumnElement[bool]
+) -> list[MirroredTask]:
     read, closed = MirroredTask.relations_synced_at, MirroredTask.state.is_not_distinct_from("closed")
     query = (
         select(MirroredTask)
-        .where(_of(repos))
+        .where(scope)
         .where(or_(read.is_(None), and_(closed, read < cutoffs.closed), and_(~closed, read < cutoffs.other)))
         .order_by(read.asc().nulls_first(), MirroredTask.id)
         .limit(BATCH)
@@ -90,12 +107,12 @@ async def _due(session: AsyncSession, cutoffs: _Cutoffs, found: Hydrated, repos:
 
 
 async def _undecided(
-    session: AsyncSession, before: datetime, found: Hydrated, repos: set[str] | None
+    session: AsyncSession, before: datetime, found: Hydrated, scope: ColumnElement[bool]
 ) -> list[MirroredTask]:
     """Return the open ready issues whose trust is not decided, not read since `before`."""
     query = (
         select(MirroredTask)
-        .where(_of(repos))
+        .where(scope)
         .where(MirroredTask.minimal.is_(False), MirroredTask.state == "open")
         .where(MirroredTask.trust.is_(None), MirroredTask.relations_synced_at < before)
         .order_by(MirroredTask.id)
@@ -191,18 +208,19 @@ async def hydrate_due(
     Re-read due rows until none is left or the time box is up, committing each row's write on its own.
 
     `closed_max_age` is a closed row's age, `max_age` every other's. `repos`: only the rows of these repositories (a
-    first sync's); None: every row.
+    first sync's); None: every row (`_scope`).
     """
     found = Hydrated()
     start = datetime.now(UTC)
     cutoffs = _Cutoffs(closed=start - closed_max_age, other=start - max_age)
-    for repo, wanted in _by_repo(await _undecided(ctx.session, start, found, repos)).items():
+    scope = await _scope(ctx, repos)
+    for repo, wanted in _by_repo(await _undecided(ctx.session, start, found, scope)).items():
         await _round(ctx, repo, wanted, found)
     while True:
         if ctx.deadline.passed():
             found.finished = False
             break
-        due = await _due(ctx.session, cutoffs, found, repos)
+        due = await _due(ctx.session, cutoffs, found, scope)
         if not due:
             break
         for repo, wanted in _by_repo(due).items():

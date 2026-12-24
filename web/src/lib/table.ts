@@ -37,6 +37,12 @@ export interface Section<T> {
   rows: T[];
 }
 
+/** A group whose rows load a page at a time: how many it has in all, and what follows its last loaded row. */
+export interface GroupPages {
+  count: number;
+  end: ReactNode;
+}
+
 /** The rows under their groups, in `order` (then any other group as first met); one untitled group without `group`. */
 export function sections<T>(
   rows: readonly T[],

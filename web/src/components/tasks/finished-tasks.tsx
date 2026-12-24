@@ -1,9 +1,9 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
-import { finishedPagesQuery, type FinishedFilters } from "@/api/finished-queries";
+import { loadedTasks, taskLabelsQuery, taskPagesQuery } from "@/api/task-list-queries";
 import { DataTable } from "@/components/data-table";
+import { LoadMore } from "@/components/load-more";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading, NoMatch } from "@/components/states";
 import { Priority, TaskCell } from "@/components/tasks/task-bits";
@@ -11,14 +11,12 @@ import { keyItem, runTotalsText } from "@/components/tasks/task-item-columns";
 import { TaskItemTitle } from "@/components/tasks/task-item-title";
 import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
 import { RunTotalsCell } from "@/components/tasks/task-totals";
-import { Button } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/status-dot";
 import type { Column } from "@/lib/table";
 import { useReadingTasksContext } from "@/lib/reading-tasks";
-import { labelChoices } from "@/lib/task-labels";
 import { taskStatus } from "@/lib/task-status";
 import { hasFilters, type TasksSearch } from "@/lib/tasks-search";
-import { useSettled } from "@/lib/use-settled";
+import { useSettledFilters } from "@/lib/use-settled-filters";
 
 // Finished (docs/spec/ui-home.md, Home; Tasks, Finished): the tasks their tracker closed, newest closed
 // first, in a table like the Tasks page's: the task, its project across projects, how it closed (Merged, else its
@@ -111,46 +109,6 @@ export function FinishedTable({ rows, across }: { rows: readonly Finished[]; acr
   );
 }
 
-function filtersOf(search: TasksSearch): FinishedFilters {
-  const { text, label, type, complexity, priority } = search;
-  const filters = { text, label, type, complexity, priority };
-  return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined));
-}
-
-/** Calls `onVisible` whenever the returned element scrolls into view (a list's end, to load its next page). */
-function useWhenVisible(onVisible: () => void) {
-  const target = useRef<HTMLDivElement>(null);
-  const latest = useRef(onVisible);
-  useEffect(() => {
-    latest.current = onVisible;
-  });
-  useEffect(() => {
-    const element = target.current;
-    if (!element || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) latest.current();
-      },
-      { rootMargin: "400px" },
-    );
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-  return target;
-}
-
-/** One row per task: a task closing while you scroll moves the pages by one, repeating a task on the next. */
-function unique(tasks: readonly Task[]): Task[] {
-  const seen = new Set<string>();
-  return tasks.filter((task) => {
-    if (seen.has(task.key)) return false;
-    seen.add(task.key);
-    return true;
-  });
-}
-
 /** The Tasks page's Finished view: search and filters (in the URL), then every closed task, a page at a time. */
 export function FinishedView({
   project,
@@ -161,20 +119,17 @@ export function FinishedView({
   search: TasksSearch;
   onSearchChange: (search: TasksSearch) => void;
 }) {
-  const settled = JSON.parse(useSettled(JSON.stringify(filtersOf(search)))) as FinishedFilters;
-  const pages = useInfiniteQuery(finishedPagesQuery(project, settled));
+  const filters = useSettledFilters(search, true);
+  const pages = useInfiniteQuery(taskPagesQuery(project, filters));
+  const labels = useQuery(taskLabelsQuery(project));
   const reading = useReadingTasksContext();
-  const tasks = unique(pages.data?.pages.flat() ?? []);
-  const more = () => {
-    if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage();
-  };
-  const end = useWhenVisible(more);
+  const tasks = loadedTasks(pages.data);
   return (
     <div className="flex flex-col gap-3">
       <TasksToolbar
         search={search}
         counts={undefined}
-        labels={labelChoices(tasks, search.label)}
+        labels={labels.data ?? []}
         onChange={onSearchChange}
         finished
       />
@@ -198,17 +153,15 @@ export function FinishedView({
           }
         />
       )}
+      {pages.data && tasks.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          <span className="font-mono">{pages.data.pages.at(-1)?.total}</span> finished
+        </p>
+      )}
       {tasks.length > 0 && (
         <FinishedTable rows={tasks.map((task) => ({ project, task }))} across={false} />
       )}
-      <div ref={end} className="flex justify-center">
-        {pages.isFetchingNextPage && <Loading label="Loading more…" />}
-        {pages.hasNextPage && !pages.isFetchingNextPage && (
-          <Button variant="secondary" size="sm" onClick={more}>
-            Load more
-          </Button>
-        )}
-      </div>
+      <LoadMore pages={pages} />
     </div>
   );
 }

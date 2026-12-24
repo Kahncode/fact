@@ -12,6 +12,7 @@ holding one of its slots, on every machine of the pool. `start_next`:
    `slot_granted` signal, which names its pool) to the oldest run asking for one whose budget does not hold it and that
    a pool takes (its pause, its cap, its runners' free slots: `pick_for`), as runs already going go before new work,
    even while the scheduler is off: once a hold ends, the runs it held go first;
+   Before that it completes the starts that waited for a runner to serve the project (`fact.api.start_waiting`);
 3. starts no new task while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
    (`POST /scheduler/run-next`), or while the project is paused (`projects.paused`; runs already going continue);
 4. starts nothing while none of its pools takes a run (`pick`): each paused (`fact.api.pool_pauses`), at its cap, or
@@ -32,16 +33,16 @@ heartbeat brought a pool's capacity back (`PUT /runner/heartbeat`), a person cle
 /pools/{project}/{pool}/pause`), the end of each task sync pass (`start_all`, which also catches a pause that ended),
 `fact scheduler on`, and `fact scheduler run-next` (one `start_next` per project).
 
-`preview` is `fact scheduler status`: the same candidates in start order with the pool each would run on or why it
-waits, and each pool's load; it never calls GitHub.
+What it would start next, without starting anything, is `fact.api.scheduler_preview`.
 """
 
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 import httpx
 from fact.api import capacity, upgrade_hold
 from fact.api.benchmark_starts import start_background
-from fact.api.candidates import candidates, ready_tasks, still_ready
+from fact.api.candidates import candidates, still_ready
 from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
@@ -53,21 +54,18 @@ from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import slot_requests
 from fact.api.scheduler_switch import is_on
 from fact.api.slots import grant
+from fact.api.start_waiting import start_waiting
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.pool_choice import pick, pick_for
 from fact.core.scheduler import (
     Hold,
-    PlannedRequest,
-    PlannedTask,
     PoolLoad,
-    ProjectLoad,
     ReadyTask,
     SlotRequest,
 )
 from fact.core.settings import Settings
-from fact.core.start_queue import queue
 from fact.core.tasks import is_issue
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -98,15 +96,6 @@ class NextStart(BaseModel):
     hold: Hold | None = None  # what holds every pool, or the factory: POOL_PAUSED, CAP, RUNNERS, HALTED, UPGRADING
 
 
-class SchedulerPreview(BaseModel):
-    # the runs asking for a slot, oldest first: `start_next` grants them before it starts any task
-    requests: list[PlannedRequest] = Field(default_factory=list)
-    tasks: list[PlannedTask] = Field(default_factory=list)  # in the order `start_next` would start them
-    # each runner pool's priority, cap, runs and connected runners (`hold`: why they take none)
-    pools: list[PoolLoad] = Field(default_factory=list)
-    projects: list[ProjectLoad] = Field(default_factory=list)  # each project's active runs
-
-
 async def start_next(state: State, project: str, *, ignore_switch: bool = False) -> NextStart:
     """Start the project's next ready task on the pool that takes it, if one does and a re-read allows it."""
     async with state.sessions() as session:
@@ -134,6 +123,13 @@ async def start_next(state: State, project: str, *, ignore_switch: bool = False)
 
 
 async def _next(state: State, project: str, lease: Lease, *, ignore_switch: bool) -> NextStart:
+    if (begun := await start_waiting(state, project)) is not None:  # a person's start: before any slot or new task
+        return NextStart(project=project, started=[begun])
+    return await _fill(state, project, lease, ignore_switch=ignore_switch)
+
+
+async def _fill(state: State, project: str, lease: Lease, *, ignore_switch: bool) -> NextStart:
+    """Grant a slot, else start a task."""
     settings: Settings = state.settings
     async with state.sessions() as session:
         member = await project_member(settings, session, project)
@@ -268,11 +264,11 @@ async def start_ready(state: State, project: str) -> list[NextStart]:
         return results
 
 
-async def start_all(state: State) -> list[NextStart]:
-    """`start_ready` for every registered project (the end of a sync pass, `fact scheduler on`)."""
+async def start_all(state: State, skip: Collection[str] = ()) -> list[NextStart]:
+    """`start_ready` for every registered project not in `skip` (the end of a sync pass, `fact scheduler on`)."""
     try:
         async with state.sessions() as session:
-            projects = [ref.name for ref in await registered(session)]
+            projects = [ref.name for ref in await registered(session) if ref.name not in skip]
     except Exception:
         log.exception("start_next_failed")
         return []
@@ -287,11 +283,3 @@ async def run_ended(state: State, project: str, task_key: str) -> None:
     except Exception:
         log.exception("task_hold_failed", task_key=task_key)
     await start_ready(state, project)
-
-
-async def preview(state: State) -> SchedulerPreview:
-    """Say what `start_next` would do, from the mirror and the runners' last heartbeats."""
-    async with state.sessions() as session:
-        ready = await ready_tasks(state.settings, session)
-    requests, tasks = queue(ready)
-    return SchedulerPreview(requests=requests, tasks=tasks, pools=ready.pools, projects=ready.projects)

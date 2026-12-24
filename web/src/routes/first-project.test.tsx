@@ -27,7 +27,9 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
     visibility: "private",
     access: "admin",
     open_runs: 0,
+    quiet: false,
     first_sync_requested: false,
+    starved: false,
   };
 }
 
@@ -75,13 +77,26 @@ function renderHome(
   return router;
 }
 
+type AppRouter = ReturnType<typeof renderHome>;
+
+/** Resolves when the router opens `path`: the redirect's own event, however long the first render before it takes. */
+function opened(router: AppRouter, path: string): Promise<void> {
+  return new Promise((resolve) => {
+    const unsubscribe = router.subscribe("onResolved", ({ toLocation }) => {
+      if (toLocation.pathname !== path) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
 test("with no project, home opens New project, without Home's tabs, keeping the deleted notice", async () => {
   const router = renderHome([], "/", { deletedProject: "shop" });
+  await opened(router, "/new/project");
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Start your first project" }),
   ).toBeInTheDocument();
-  expect(router.state.location.pathname).toBe("/new/project");
   expect(screen.queryByRole("navigation", { name: "Home" })).not.toBeInTheDocument();
 
   expect(screen.getByText("shop").closest("[role=status]")).toHaveTextContent(

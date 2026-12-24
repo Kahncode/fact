@@ -381,6 +381,8 @@ export interface paths {
         /**
          * Github Webhook
          * @description Store a signed delivery once and handle it after the response; a repeated delivery id does nothing.
+         *
+         *     One about a repository only quiet projects use is answered and forgotten (`fact.api.quiet.QuietRepositories`).
          */
         post: operations["github_webhook_api_v1_github_webhook_post"];
         delete?: never;
@@ -846,6 +848,26 @@ export interface paths {
          * @description Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response.
          */
         post: operations["lift_budget_api_v1_projects__project__budget_lift_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/catch-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Catch Up Project
+         * @description Read a quiet project again from GitHub after the response, at most once every few minutes.
+         */
+        post: operations["catch_up_project_api_v1_projects__project__catch_up_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1568,6 +1590,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/task-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Labels
+         * @description List every label the project's tasks carry, open and closed ones, sorted.
+         */
+        get: operations["task_labels_api_v1_projects__project__task_labels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/task-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Queue
+         * @description Count the tasks of each group of the project's queue, and say what holds the whole project.
+         */
+        get: operations["task_queue_api_v1_projects__project__task_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tasks": {
         parameters: {
             query?: never;
@@ -1577,7 +1639,7 @@ export interface paths {
         };
         /**
          * List Tasks
-         * @description List the project's tasks from the task mirror, each with its place in the queue and its latest run; maybe a page.
+         * @description List a page of the project's tasks from the task mirror, each with its place in the queue and its latest run.
          */
         get: operations["list_tasks_api_v1_projects__project__tasks_get"];
         put?: never;
@@ -2084,6 +2146,9 @@ export interface paths {
         /**
          * Runner Projects
          * @description List the projects the runner loads, by name: those of its pools (onboarding included), with their pushes.
+         *
+         *     A quiet project whose last run ended a while ago (`fact.api.quiet.leave_out`) is left out, so its runners stop
+         *     serving it, unless `include_quiet`: a machine joining its pool checks its token there.
          */
         get: operations["runner_projects_api_v1_runner_projects_get"];
         put?: never;
@@ -2147,7 +2212,9 @@ export interface paths {
          * Runner Release Route Holds
          * @description Release the project's routing holds another version than `build_id` answered; 403 for a project of no pool of its.
          *
-         *     The tasks released are offered to the scheduler at once, after the response.
+         *     The tasks released are offered to the scheduler at once, after the response, as are the starts that waited for a
+         *     runner to serve the project (`fact.api.waiting_starts`), and every ready task of one its runners had left out while
+         *     it was quiet (`fact.api.quiet`).
          */
         post: operations["runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post"];
         delete?: never;
@@ -3162,7 +3229,7 @@ export interface paths {
         };
         /**
          * Scheduler Preview
-         * @description List the ready tasks in the order `start_next` would start them, and why each one waits, if it does.
+         * @description List each project's first ready tasks in start order, why each waits if it does, and how many more there are.
          */
         get: operations["scheduler_preview_api_v1_scheduler_preview_get"];
         put?: never;
@@ -3921,6 +3988,11 @@ export interface components {
          * @enum {string}
          */
         Bucket: "auto_merged" | "human_review" | "other" | "failed";
+        /** CatchUpOut */
+        CatchUpOut: {
+            /** Started */
+            started: boolean;
+        };
         /**
          * ChangeEvent
          * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
@@ -5896,6 +5968,11 @@ export interface components {
             paused: boolean;
             /** Pools */
             pools?: components["schemas"]["PoolLoad"][];
+            /**
+             * Quiet
+             * @default false
+             */
+            quiet: boolean;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
             /** Settings */
@@ -5909,6 +5986,11 @@ export interface components {
                 [key: string]: components["schemas"]["LineRange"];
             };
             spend?: components["schemas"]["DaySpend"] | null;
+            /**
+             * Starved
+             * @default false
+             */
+            starved: boolean;
             /**
              * Status
              * @default active
@@ -5968,6 +6050,11 @@ export interface components {
         ProjectLoad: {
             /** Active */
             active: number;
+            /**
+             * More Ready
+             * @default 0
+             */
+            more_ready: number;
             /** Project */
             project: string;
         };
@@ -6005,8 +6092,18 @@ export interface components {
              * @default false
              */
             paused: boolean;
+            /**
+             * Quiet
+             * @default false
+             */
+            quiet: boolean;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
+            /**
+             * Starved
+             * @default false
+             */
+            starved: boolean;
             /**
              * Status
              * @default active
@@ -6137,6 +6234,37 @@ export interface components {
         PushKeyOut: {
             /** Public Key */
             public_key: string;
+        };
+        /**
+         * QueueGroup
+         * @description A group of the Queue view (`ui-tasks.md`, Queue), in the page's order.
+         * @enum {string}
+         */
+        QueueGroup: "asking" | "running" | "next" | "needs_you" | "waiting" | "open_sub_issues" | "parent_not_ready" | "chat_open" | "budget" | "incompatible" | "factory" | "not_started";
+        /** QueueGroupCount */
+        QueueGroupCount: {
+            /** Count */
+            count: number;
+            group: components["schemas"]["QueueGroup"];
+        };
+        /**
+         * QueueSummary
+         * @description The Queue view's groups, each listed by `GET /projects/{project}/tasks?queue_group=`.
+         */
+        QueueSummary: {
+            /** Groups */
+            groups: components["schemas"]["QueueGroupCount"][];
+            hold?: components["schemas"]["Hold"] | null;
+            /**
+             * Open Tasks
+             * @default 0
+             */
+            open_tasks: number;
+            /**
+             * Optimistic
+             * @default 0
+             */
+            optimistic: number;
         };
         /**
          * QueuedMessage
@@ -6274,6 +6402,15 @@ export interface components {
             dedupe_key?: string | null;
             /** Project */
             project?: string | null;
+        };
+        /**
+         * RelatedTask
+         * @description Another task of the project a row names: one it waits on, or one that waits on it.
+         */
+        RelatedTask: {
+            /** Key */
+            key: string;
+            shown_state: components["schemas"]["ShownState"];
         };
         /**
          * ReleaseIn
@@ -7410,6 +7547,12 @@ export interface components {
             /** Variant */
             variant?: string | null;
         };
+        /**
+         * ShownState
+         * @description A task's one state as the UI shows it (`ui-tasks.md`, Task state), decided from its runs too.
+         * @enum {string}
+         */
+        ShownState: "idea" | "planning" | "planned" | "ready" | "running" | "needs_you" | "in_review" | "done" | "dropped" | "closed";
         /** SignInCodeOut */
         SignInCodeOut: {
             /** Code */
@@ -7945,8 +8088,12 @@ export interface components {
         TaskDetail: {
             /** Acceptance Criteria */
             acceptance_criteria: string[];
+            /** After */
+            after?: string[];
             /** Blocked By */
             blocked_by: string[];
+            /** Blocks */
+            blocks?: string[];
             /** Body */
             body: string;
             /** Close Reason */
@@ -7983,6 +8130,8 @@ export interface components {
             /** Max Failed Runs */
             max_failed_runs?: number | null;
             needs?: components["schemas"]["TaskNeeds"] | null;
+            /** Optimistic Position */
+            optimistic_position?: number | null;
             /** Parent */
             parent: string | null;
             planned_by?: components["schemas"]["PlannedBy"] | null;
@@ -7991,6 +8140,8 @@ export interface components {
             /** Priority */
             priority: string;
             queue?: components["schemas"]["TaskQueue"] | null;
+            /** Related */
+            related?: components["schemas"]["RelatedTask"][];
             /** Runs */
             runs: components["schemas"]["RunOut"][];
             schedule?: components["schemas"]["TaskSchedule"] | null;
@@ -8071,8 +8222,12 @@ export interface components {
          *     stay for API readers.
          */
         TaskOut: {
+            /** After */
+            after?: string[];
             /** Blocked By */
             blocked_by: string[];
+            /** Blocks */
+            blocks?: string[];
             /** Close Reason */
             close_reason?: string | null;
             /** Closed At */
@@ -8106,6 +8261,8 @@ export interface components {
             last_work_run?: components["schemas"]["TaskRun"] | null;
             /** Max Failed Runs */
             max_failed_runs?: number | null;
+            /** Optimistic Position */
+            optimistic_position?: number | null;
             /** Parent */
             parent: string | null;
             /** Position */
@@ -8113,6 +8270,8 @@ export interface components {
             /** Priority */
             priority: string;
             queue?: components["schemas"]["TaskQueue"] | null;
+            /** Related */
+            related?: components["schemas"]["RelatedTask"][];
             schedule?: components["schemas"]["TaskSchedule"] | null;
             state: components["schemas"]["TaskState"];
             /** Sub Issues */
@@ -8132,6 +8291,20 @@ export interface components {
             url: string | null;
             /** Waiting On */
             waiting_on?: string[];
+        };
+        /**
+         * TaskPage
+         * @description A page of the project's tasks matching a filter, and how many match it.
+         */
+        TaskPage: {
+            /** Closed */
+            closed: number;
+            /** Open */
+            open: number;
+            /** Tasks */
+            tasks: components["schemas"]["TaskOut"][];
+            /** Total */
+            total: number;
         };
         /**
          * TaskQueue
@@ -8184,6 +8357,11 @@ export interface components {
              */
             next_fire_from: "temporal" | "cron";
         };
+        /**
+         * TaskSort
+         * @enum {string}
+         */
+        TaskSort: "queue" | "priority" | "newest" | "oldest" | "title" | "cost" | "closed";
         /**
          * TaskState
          * @enum {string}
@@ -10411,6 +10589,37 @@ export interface operations {
             };
         };
     };
+    catch_up_project_api_v1_projects__project__catch_up_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatchUpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     new_chat_choices_api_v1_projects__project__chat_choices_get: {
         parameters: {
             query?: never;
@@ -11608,12 +11817,82 @@ export interface operations {
             };
         };
     };
+    task_labels_api_v1_projects__project__task_labels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_queue_api_v1_projects__project__task_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tasks_api_v1_projects__project__tasks_get: {
         parameters: {
             query?: {
                 /** @description The mirror's open tasks, its closed ones, or both */
                 scope?: "open" | "closed" | "all";
                 state?: components["schemas"]["TaskState"] | null;
+                /** @description Its one state as the UI shows it */
+                shown_state?: components["schemas"]["ShownState"] | null;
+                /** @description Its group in the Queue view */
+                queue_group?: components["schemas"]["QueueGroup"] | null;
+                /** @description Only the scheduled tasks, or only the others */
+                scheduled?: boolean | null;
+                /** @description Only these keys, case-insensitive */
+                key?: string[];
                 type?: string | null;
                 complexity?: string | null;
                 priority?: string | null;
@@ -11623,9 +11902,11 @@ export interface operations {
                 text?: string | null;
                 /** @description Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all */
                 closed_since?: string | null;
+                /** @description `closed` for `scope` closed, else `queue`, when omitted */
+                sort?: components["schemas"]["TaskSort"] | null;
                 /** @description At most this many tasks, from `offset` */
-                limit?: number | null;
-                /** @description The tasks to skip, with `limit` */
+                limit?: number;
+                /** @description The tasks to skip */
                 offset?: number;
             };
             header?: never;
@@ -11642,7 +11923,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskOut"][];
+                    "application/json": components["schemas"]["TaskPage"];
                 };
             };
             /** @description Validation Error */
@@ -12397,7 +12678,9 @@ export interface operations {
     };
     runner_projects_api_v1_runner_projects_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_quiet?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12411,6 +12694,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunnerProject"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

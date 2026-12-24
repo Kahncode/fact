@@ -46,7 +46,7 @@
   function list(opened) {
     const factory = `<p class="fx-igroup">Factory</p>${rows(row(FACTORY.row, { opened: opened === FACTORY, to: ["home-inbox", FACTORY.state] }))}`;
     const others = PROJECT_ROWS.map((each) => row(ROW_TITLE(each), { opened: opened === each, to: target(each) })).join("");
-    return `${rows(INBOX.idleRow("ledger"))}<div class="stack" style="gap:4px">${factory}</div>${rows(others)}`;
+    return `${rows(INBOX.starvedRow("ledger"))}<div class="stack" style="gap:4px">${factory}</div>${rows(others)}`;
   }
 
   const OPENS = { "Every project": [FACTORY, {}], "Factory problem": [FACTORY, {}], "A project's item": [QUESTION, {}], "Read-only project": [QUESTION, { readOnly: true }], "Views sheet": [FACTORY, {}] };
@@ -69,11 +69,11 @@
     if (state === "Empty") return head + empty("coffee", "Nothing in your inbox", "You're free!", "section");
     if (state === "Loading") return head + loading("Loading the inbox…");
     if (state === "Error") return head + errorBox("Could not load the inbox.");
-    const idle = `<div class="fx-list"><div class="it"${go("tasks")}><span style="color:var(--status-waiting)">${icon("queue", "lg")}</span><span class="x"><b>Nothing is running</b><span class="cap" style="font-size:13px">Open the queue to feed it</span><span class="sub">${tag("ledger", true)}</span></span></div></div>`;
+    const starved = `<div class="fx-list"><div class="it"${go("tasks")}><span style="color:var(--status-waiting)">${icon("queue", "lg")}</span><span class="x"><b>Nothing is running</b><span class="cap" style="font-size:13px">The queue is empty.</span><span class="sub">${tag("ledger", true)}</span></span></div></div>`;
     const factory = `<p class="fx-igroup" style="padding:0">Factory</p>${INBOX.phoneRows([{ r: FACTORY.row, to: ["home-inbox", FACTORY.state] }])}`;
     const entries = PROJECT_ROWS.map((each) => ({ r: ROW_TITLE(each), to: target(each) }));
     const sheetOpen = state === "Views sheet" ? INBOX.viewSheet(COUNTS) : "";
-    return head + INBOX.viewButton("All", COUNTS.All) + idle + factory + INBOX.phoneRows(entries) + sheetOpen;
+    return head + INBOX.viewButton("All", COUNTS.All) + starved + factory + INBOX.phoneRows(entries) + sheetOpen;
   }
   const onList = (state) => state === "Every project" || state === "Views sheet" || LIST_STATES.includes(state);
 

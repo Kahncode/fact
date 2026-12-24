@@ -7,11 +7,15 @@ from http import HTTPStatus
 
 import pytest
 from fact.api.auth import pool_tokens
-from fact.core.models import Project
+from fact.core.models import Notification, Project
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 from insights_env import DAY1, WINDOW, _run, _step
+from scheduler_env import add_run, connect_runner
 from sqlalchemy import event, select
+
+ENDED = "2026-11-29T10:00:00Z"  # a finished run counts once it started or ended
 
 
 @contextmanager
@@ -47,15 +51,37 @@ async def test_a_runners_live_output_notice_checks_its_pool_with_one_statement(
     assert len(found) == 1, found
 
 
+async def _with_every_signal(app: FastAPI, client: AsyncClient, name: str, run: int) -> None:
+    """Make the list read all it may of `name`: a problem of one of its two runners, a ready task whose run failed."""
+    key = f"gh:acme/{name}#1"
+    async with app.state.sessions() as session:
+        project = await session.scalar(select(Project.id).where(Project.name == name))
+        refused = {"title": "Docker", "severity": "warning", "dedupe_key": f"machine_refused:{name}:m1:docker"}
+        session.add(Notification(project_id=project, notification_type="runner_problem", **refused))
+        session.add(MirroredTask(key=key, project=name, state="open", labels=["fact:ready"], trust="trusted"))
+        await session.commit()
+    await connect_runner(app.state, f"{name}/docker", machine="m2")
+    await add_run(client, run, key, "scheduler", project=name, status="finished", outcome="failed", ended_at=ENDED)
+
+
 async def test_the_project_list_runs_as_many_statements_however_many_projects_it_lists(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    with _statements(app) as found:
+    await _with_every_signal(app, client, "fact", 0)
+    with _statements(app) as few:
+        await client.get("/api/v1/projects")
+    names = [f"p{n}" for n in range(1, 6)]
+    async with app.state.sessions() as session:
+        session.add_all(Project(name=name, home_repo=f"acme/{name}") for name in names)
+        await session.commit()
+    for run, name in enumerate(names, 1):
+        await _with_every_signal(app, client, name, run)
+
+    with _statements(app) as many:
         listed = (await client.get("/api/v1/projects")).json()
 
-    assert len(listed) > 1
-    reads = ["projects with their organizations", "their repositories", "their open runs"]
-    assert len(found) == len(reads), found
+    assert len(listed) > len(names)
+    assert len(many) == len(few), many
 
 
 @pytest.mark.parametrize("path", ["insights", "workflows/task/insights"])

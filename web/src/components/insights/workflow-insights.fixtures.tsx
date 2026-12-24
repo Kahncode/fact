@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
@@ -28,7 +29,29 @@ export function serve(insights: Schemas["WorkflowInsights"] = WORKFLOW): (string
   return asked;
 }
 
-export function open(search: InsightsSearch = { workflow: "standard" }) {
+/**
+ * Resolves once the dashboard's numbers have arrived: the query's own event, however long the first render before it
+ * takes. A file's first render loads and draws everything cold, which on a busy machine outlasts `findBy`'s second.
+ */
+function answered(client: QueryClient): Promise<void> {
+  const cache = client.getQueryCache();
+  const arrived = () =>
+    cache.findAll({ queryKey: ["insights"] }).some((query) => query.state.status === "success");
+  return new Promise((resolve) => {
+    if (arrived()) {
+      resolve();
+      return;
+    }
+    const unsubscribe = cache.subscribe(() => {
+      if (!arrived()) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+/** Opens the dashboard and waits for its numbers; returns the searches it asks to change to. */
+export async function open(search: InsightsSearch = { workflow: "standard" }) {
   const changes: InsightsSearch[] = [];
   // the route's part: the page shows the search it asked for
   function Opened() {
@@ -44,6 +67,7 @@ export function open(search: InsightsSearch = { workflow: "standard" }) {
       />
     );
   }
-  renderWithRouter(<Opened />);
+  const { client } = renderWithRouter(<Opened />);
+  await answered(client);
   return changes;
 }

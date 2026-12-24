@@ -28,7 +28,7 @@ test("each runner shows how it runs the pool, its runs, version and sign-ins; Re
   const studio = within(card).getByRole("row", { name: /studio-mac/ });
   const waiting = within(card).getByRole("row", { name: /Waiting to connect/ });
   expect(kryopc).toHaveTextContent("Docker");
-  expect(kryopc).toHaveTextContent("0.15.0");
+  expect(kryopc).toHaveTextContent("Samuel's PC · 0.15.0 · seen just now");
   expect(kryopc).toHaveTextContent("Connected");
   expect(within(kryopc).getByRole("link", { name: "8f2c41d0" })).toHaveAttribute(
     "href",
@@ -40,11 +40,26 @@ test("each runner shows how it runs the pool, its runs, version and sign-ins; Re
   expect(studio).toHaveTextContent("Claude Code: api key");
   expect(studio).toHaveTextContent("Codex: missing");
 
-  fireEvent.click(within(studio).getByRole("button", { name: "Remove" }));
+  fireEvent.click(within(studio).getByRole("button", { name: "Remove studio-mac" }));
   await expect.poll(() => state.calls).toEqual(["revoke 2"]);
-  fireEvent.click(within(waiting).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(within(waiting).getByRole("button", { name: "Cancel Runner 4" }));
 
   await expect.poll(() => state.calls).toEqual(["revoke 2", "revoke 4"]);
+});
+
+test("a quiet project's runners are idle, whatever their heartbeat says, and need no reconnecting", async () => {
+  const away = { ...KRYOPC, connected: false, free: 2, runs: [] };
+  const held = { ...STUDIO, hold: "Its project is not served" };
+  serve({ pools: [pool({ connections: [away, held], waiting: [] })], calls: [] });
+  renderWithRouter(<RunnersSection project={{ ...PROJECT, paused: true, quiet: true }} />);
+
+  const card = await screen.findByRole("region", { name: "Pool default" });
+  expect(card).toHaveTextContent("so its runners are not serving it");
+  expect(card).not.toHaveTextContent(/runners? connected|slots free|Disconnected|not served/i);
+  const row = within(card).getByRole("row", { name: /kryopc/ });
+  expect(row).toHaveTextContent("Idle");
+  expect(row).toHaveTextContent("2 · 2 free");
+  expect(within(row).queryByRole("button", { name: "kryopc" })).toBeNull();
 });
 
 test("Pause takes a reason and no end; Resume clears it", async () => {

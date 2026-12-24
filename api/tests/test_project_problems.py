@@ -17,6 +17,7 @@ from fact.core.generations import Generation
 from fact.core.settings import REPO_ROOT
 from fastapi import FastAPI
 from httpx import AsyncClient
+from scheduler_env import add_run
 
 POOL = "fact/docker"
 PROBLEMS = "/api/v1/projects/fact/problems"
@@ -117,6 +118,7 @@ async def test_one_runner_of_two_with_docker_down_is_a_warning_and_both_an_error
 async def test_several_problems_list_the_most_severe_first_and_each_is_in_the_inbox(
     app: FastAPI, client: AsyncClient
 ) -> None:
+    await add_run(client, 1, "fact:fact/a", project="fact", status="running")  # else the project is quiet
     assert (await client.post("/api/v1/projects/fact/pause")).status_code == HTTPStatus.OK
     async with app.state.sessions() as session:
         await pool_pauses.set_pause(session, POOL, None, "Holding nightly runs", "person sam", only_later=False)
@@ -132,6 +134,16 @@ async def test_several_problems_list_the_most_severe_first_and_each_is_in_the_in
     assert problems[2]["title"] == 'Runner pool `docker` paused by sam: "Holding nightly runs"'
     assert all(p["notification_id"] is not None for p in problems)
     assert await _inbox(client) == ["no_runner", "pool_paused", "project_paused"]
+
+
+@pytest.mark.parametrize("hold", [None, "its project is not served"])
+async def test_a_quiet_projects_absent_or_idle_runners_are_no_problem(client: AsyncClient, hold: str | None) -> None:
+    if hold:
+        await _heartbeat(client, "m1", hold)
+    assert (await client.post("/api/v1/projects/fact/pause")).status_code == HTTPStatus.OK
+
+    assert await _problems(client) == [("project_paused", "info")]
+    assert await _inbox(client) == ["project_paused"]
 
 
 async def test_the_paused_banner_is_case_8_and_resuming_resolves_its_inbox_item(client: AsyncClient) -> None:

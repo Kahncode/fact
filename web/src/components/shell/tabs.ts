@@ -80,7 +80,7 @@ export function useYourTurnCount(project: string | undefined): number {
 
 /**
  * How many tasks need the person in `project` (every project's when undefined): the switcher's count, and a project's
- * Inbox tab in the bottom bar.
+ * Inbox tab at every width.
  */
 export function useNeedsYouCount(project: string | undefined): number {
   const counts = useQuery(needsYouCountsQuery).data ?? {};

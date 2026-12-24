@@ -1,5 +1,7 @@
 """A start's run row (`fact.api.routers.run_start`): reserved under the next free workflow id, kept when the start fails."""
 
+from typing import Any
+
 from fact.api.dry_start import BenchmarkStart, DryStart
 from fact.api.mirror import store as mirror_store
 from fact.api.pool_loads import record_grant
@@ -56,6 +58,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     benchmark: BenchmarkStart | None = None,
     run_id: str | None = None,
     pool: str | None = None,
+    waiting_start: dict[str, Any] | None = None,
 ) -> Run:
     """
     Insert the run as `queued` under the next free workflow id; its first activity updates this row.
@@ -68,6 +71,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     no slot yet: it asks for one, which `start_next` grants in the pool that takes it.
 
     `scores`: a scoring run's scored runs, its trigger `score` (`fact.core.scorers`), started by the scheduler.
+    `waiting_start`: the start waits for a runner to serve its project (`fact.api.waiting_starts`), holding no slot.
     `benchmark`: a benchmark run's point, recorded beside it (`BenchmarkRun`), its trigger `benchmark`.
     """
     project = await session.scalar(select(Project).where(Project.name == found.ref.name))
@@ -99,7 +103,8 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             built_in=found.built_in,
             dry=dry is not None,
             scores_runs=scores,
-            holds_slot=not restart,
+            holds_slot=not restart and waiting_start is None,
+            waiting_start=waiting_start,
             wants_slot_at=utcnow() if restart else None,
             pool=pool,
         )

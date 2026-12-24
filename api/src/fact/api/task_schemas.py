@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Literal
 
 from fact.api.run_schemas import CurrentStage, RunOut, RunPR, TaskNeeds
+from fact.api.task_filter import QueueGroup, ShownState
 from fact.api.task_queue import MirroredView, TaskQueue
 from fact.api.task_run_waits import RunWait
 from fact.api.task_totals import TaskTotals
@@ -45,6 +46,13 @@ class TaskSchedule(BaseModel):
     next_fire_from: Literal["temporal", "cron"]
     file: str  # `.fact/schedules/<name>.yaml`, in the project's home repository
     file_url: str
+
+
+class RelatedTask(BaseModel):
+    """Another task of the project a row names: one it waits on, or one that waits on it."""
+
+    key: str
+    shown_state: ShownState
 
 
 class TaskOut(BaseModel):
@@ -95,6 +103,12 @@ class TaskOut(BaseModel):
     close_reason: str | None = None
     closed_at: datetime | None = None
     schedule: TaskSchedule | None = None  # a scheduled task's (`fact:<project>/<name>`); None for any other task
+    # a task held only by tasks that run, are next up or join before it: it joins Next up after them, at this place
+    # (`fact.api.optimistic_queue`), among the first tasks the preview reads
+    optimistic_position: int | None = None
+    after: list[str] = Field(default_factory=list)  # with `optimistic_position`: the tasks it comes after
+    blocks: list[str] = Field(default_factory=list)  # the project's open tasks that wait on it, in the list or its page
+    related: list[RelatedTask] = Field(default_factory=list)  # those of `blocked_by` and `blocks` the mirror holds
 
     @classmethod
     def of(cls, view: TaskView) -> TaskOut:
@@ -123,26 +137,54 @@ class TaskOut(BaseModel):
             return cls(**fields)
         return cls(**fields, **place.model_dump(exclude={"queue"}), queue=place.queue)
 
-    def placed(self, view: MirroredView | None) -> TaskOut:
-        """Return the task with its effective priority and its place in the queue, from its mirrored view."""
-        if view is None or view.place is None:
+    def placed(self, mirrored: TaskOut) -> TaskOut:
+        """Return the task with its place in the queue and its relations, as its mirrored row says."""
+        if mirrored.queue is None:
             return self
-        place = view.place
-        return self.model_copy(
-            update={
-                "effective_priority": view.effective_priority,
-                "queue": place.queue,
-                "position": place.position,
-                "hold": place.hold,
-                "hold_detail": place.hold_detail,
-                "task_hold": place.task_hold,
-                "task_hold_detail": place.task_hold_detail,
-                "failed_runs": place.failed_runs,
-                "max_failed_runs": place.max_failed_runs,
-                "waiting_on": view.waiting_on,
-                "gated_by": view.gated_by,
-            }
-        )
+        return self.model_copy(update={name: getattr(mirrored, name) for name in _FROM_MIRROR})
+
+
+# what only the mirror and the scheduler's preview know of a task its tracker shows
+_FROM_MIRROR = (
+    "effective_priority",
+    "queue",
+    "position",
+    "hold",
+    "hold_detail",
+    "task_hold",
+    "task_hold_detail",
+    "failed_runs",
+    "max_failed_runs",
+    "waiting_on",
+    "gated_by",
+    "optimistic_position",
+    "after",
+    "blocks",
+    "related",
+)
+
+
+class TaskPage(BaseModel):
+    """A page of the project's tasks matching a filter, and how many match it."""
+
+    tasks: list[TaskOut]
+    total: int  # in the filter's `scope`
+    open: int  # the open tasks matching the filter, whatever its `scope`
+    closed: int  # the closed ones
+
+
+class QueueGroupCount(BaseModel):
+    group: QueueGroup
+    count: int
+
+
+class QueueSummary(BaseModel):
+    """The Queue view's groups, each listed by `GET /projects/{project}/tasks?queue_group=`."""
+
+    groups: list[QueueGroupCount]  # those with a task, in the view's order; `next` without the optimistic ones
+    optimistic: int = 0  # the tasks `next` lists after those the scheduler would start now
+    hold: Hold | None = None  # what holds the whole project: paused, budget, incompatible, factory or pool_paused
+    open_tasks: int = 0  # every open task of the project, in the queue or not
 
 
 class PlannedBy(BaseModel):

@@ -20,7 +20,9 @@ const PROJECT = {
   visibility: "private",
   access: "write",
   open_runs: 0,
+  quiet: false,
   first_sync_requested: false,
+  starved: false,
 };
 
 test("a project page shows its counts and loads no chat list, no inbox and no projects' activity", async () => {
@@ -35,8 +37,9 @@ test("a project page shows its counts and loads no chat list, no inbox and no pr
       const answers: Record<string, unknown> = {
         "/api/v1/auth/session": { auth_class: "user", name: "Ada" },
         "/api/v1/projects/demo": PROJECT,
-        "/api/v1/projects/demo/tasks": [],
+        "/api/v1/projects/demo/task-queue": { groups: [], optimistic: 0, open_tasks: 0 },
         "/api/v1/projects/demo/chat-count": { your_turn: 3 },
+        "/api/v1/chat-count": { your_turn: 5 },
         "/api/v1/needs-you-counts": [{ project: "demo", tasks: 2 }],
         "/api/v1/notifications": { items: [], count: 4 },
       };
@@ -56,6 +59,7 @@ test("a project page shows its counts and loads no chat list, no inbox and no pr
   );
 
   expect(await screen.findByLabelText("3 your turn")).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Chats, 5 your turn" })).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: /demo.*2\s*need you/ })).toBeInTheDocument();
   expect(await screen.findByText("No open tasks")).toBeInTheDocument();
   expect(read).toContain("/api/v1/notifications?limit=0"); // the badge

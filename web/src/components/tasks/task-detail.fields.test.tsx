@@ -6,6 +6,7 @@ import { TaskDetail } from "@/components/tasks/task-detail";
 import { HELD } from "@/components/tasks/task-detail.fixtures";
 import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
+import { taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 test("an open issue's fields are edited from its sidebar; the labels they show are not listed again", async () => {
@@ -17,7 +18,9 @@ test("an open issue's fields are edited from its sidebar; the labels they show a
     blocked_by: [],
   };
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
     http.patch("/api/v1/projects/{project}/tasks/{key}/labels", async ({ request, response }) => {
       sent.push(await request.json());
       return response(200).json({ ...open, priority: "high" });
@@ -49,7 +52,9 @@ test.each(["planned", "closed"] as const)(
       blocked_by: [],
     };
     server.use(
-      http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+      http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+        response(200).json(taskPage([])),
+      ),
     );
     renderWithRouter(<TaskDetail project="acme" task={human} />);
 
@@ -70,7 +75,9 @@ test("a public view shows the task's actions and fields, each off with why", asy
     task_hold: null,
   };
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
   );
   renderWithRouter(asReader(<TaskDetail project="acme" task={planned} />));
 

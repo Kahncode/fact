@@ -17,14 +17,7 @@ export function shownType(task: { type: string; labels: readonly string[] }): st
   return isHumanTask(task) ? "human" : task.type;
 }
 
-/** The Label filter's choices: the labels the tasks carry that no other filter covers, and the one picked. */
-export function labelChoices(
-  tasks: readonly { labels: readonly string[] }[],
-  picked: string | undefined,
-): string[] {
-  const labels = new Set(
-    tasks.flatMap((task) => task.labels).filter((label) => !FIELD_LABEL.test(label)),
-  );
-  if (picked) labels.add(picked);
-  return [...labels].sort();
+/** Whether a column or another filter already says the label, so the Label filter leaves it out. */
+export function isFieldLabel(label: string): boolean {
+  return FIELD_LABEL.test(label);
 }

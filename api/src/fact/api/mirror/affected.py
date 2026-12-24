@@ -6,7 +6,7 @@ deleted task), and the rows they *referenced* before or after it (parent, sub-is
 they waited on), whose state a hydrate writes too and whose priority a changed row may have raised. By the rules of
 `fact.api.mirror.compute`:
 
-- `waiting_on` moves for a changed row and every descendant (a task inherits its ancestors' blockers and
+- `waiting_on` (with `gated_by` and the `waits_on_*`) moves for a changed row and every descendant (a task inherits its ancestors' blockers and
   `Depends on`), and for any changed or referenced row's waiters: the rows listing it as a blocker or in `Depends on`
   with their descendants, and the rows listing it as a sub-issue. Its context is each of those rows' ancestors and
   what they and their ancestors reference.

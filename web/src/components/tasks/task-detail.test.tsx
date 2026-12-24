@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { HELD } from "@/components/tasks/task-detail.fixtures";
-import { runDetail } from "@/test/fixtures";
+import { runDetail, taskPage } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -16,7 +16,9 @@ test("a task held for a human is Done from its Needs you card, not with Run now"
     answer = resolve;
   });
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
     http.post(
       "/api/v1/projects/{project}/tasks/{key}/release",
       async ({ params, request, response }) => {
@@ -69,7 +71,9 @@ test("a task whose run asks a question is answered on the task's page, as in the
     human_need: "instruction" as const,
   };
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(runDetail({}))),
     http.post("/api/v1/runs/{run_id}/gates/{gate_id}", async ({ params, request, response }) => {
       answered = { gate: params.gate_id, ...(await request.json()) };
@@ -97,7 +101,9 @@ test("Mark ready on a task not marked ready calls the API for it", async () => {
   const ready: string[] = [];
   const planned: Schemas["TaskDetail"] = { ...HELD, state: "planned", labels: [], blocked_by: [] };
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
     http.post("/api/v1/projects/{project}/tasks/{key}/ready", ({ params, response }) => {
       ready.push(params.key);
       return response(200).json({ ...planned, state: "ready", labels: ["fact:ready"] });
@@ -121,7 +127,9 @@ test("an idea plans, and is never marked ready nor run", async () => {
     task_hold: null,
   };
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
   );
   renderWithRouter(<TaskDetail project="acme" task={idea} />);
 
@@ -145,7 +153,9 @@ test("a task with a planning run open shows Planning and opens its chat", async 
     runs: [{ ...runDetail({ id: "p1", status: "waiting" }), trigger: "plan" }],
   };
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
   );
   renderWithRouter(<TaskDetail project="acme" task={planning} />);
 
@@ -158,7 +168,9 @@ test.each([
   { trigger: "manual", links: ["Open the run"] },
 ])("a task with a $trigger run going offers $links", async ({ trigger, links }) => {
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
   );
   const runs = [
     { id: "r-1", status: "running", trigger, started_at: "2026-05-01T10:00:00Z", ended_at: null },
@@ -176,7 +188,9 @@ test.each([
 
 test("the sidebar adds up every run of the task, its unknown costs counted apart", async () => {
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
   );
   const totals = {
     runs: 3,
@@ -214,7 +228,9 @@ test("a task holding a planning draft reads Open chat and offers Discard draft, 
   };
   const discarded: string[] = [];
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
     http.post("/api/v1/projects/{project}/tasks/{key}/draft/discard", ({ params, response }) => {
       discarded.push(params.key);
       return response(200).json({ run_id: "p1", cancelled: false, deleted_branches: [] });

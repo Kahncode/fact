@@ -13,19 +13,23 @@ import { Heading } from "@/components/ui/heading";
 import { Field, Input } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
 import { overLimit } from "@/lib/limits";
-import { connectedLabel, pauseLabel, poolLoad, poolName, type Pool } from "@/lib/runners";
+import { IDLE, connectedLabel, pauseLabel, poolLoad, poolName, type Pool } from "@/lib/runners";
 
 // One pool of Settings' Runners section (docs/spec/ui-settings.md, Runners): its name, its priority, its status line
-// (runners connected, slots free of total, its pause with who set it), Pause or Resume (no timer: a person's pause
+// (runners connected, slots free of total, or Idle while the project is quiet; its pause with who set it), Pause or Resume (no timer: a person's pause
 // lasts until a person resumes), Connect a runner, then its runners, or the empty state with the `factory` sketch. The
 // row of a token waiting to connect opens Connect a runner with a new token in its place; a Disconnected runner's opens
 // how to start it again.
 
-function StatusLine({ pool }: { pool: Pool }) {
+function StatusLine({ pool, idle }: { pool: Pool; idle: boolean }) {
   const load = poolLoad(pool);
   return (
     <>
-      {load.connected > 0 ? (
+      {idle ? (
+        <StatusChip size="sm" status={IDLE.status}>
+          {IDLE.label}
+        </StatusChip>
+      ) : load.connected > 0 ? (
         <StatusChip size="sm" status="passed">
           {connectedLabel(load.connected)}
         </StatusChip>
@@ -34,7 +38,7 @@ function StatusLine({ pool }: { pool: Pool }) {
           No runner connected
         </StatusChip>
       )}
-      {load.connected > 0 && (
+      {!idle && load.connected > 0 && (
         <StatusChip size="sm" status={load.free > 0 ? "passed" : "queued"}>
           {load.free} of {load.slots} slots free
         </StatusChip>
@@ -151,11 +155,20 @@ function ConnectButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function PoolCard({ project, pool }: { project: string; pool: Pool }) {
+export function PoolCard({
+  project,
+  pool,
+  quiet = false,
+}: {
+  project: string;
+  pool: Pool;
+  quiet?: boolean;
+}) {
   const [panel, setPanel] = useState<Panel>();
   const [pausing, setPausing] = useState(false);
   const name = poolName(pool.name);
   const empty = (pool.connections ?? []).length === 0 && (pool.waiting ?? []).length === 0;
+  const idle = quiet && (pool.connections ?? []).length > 0;
   const reconnecting = pool.connections?.find(
     (runner) => runner.token_id !== null && runner.token_id === panel?.reconnect,
   );
@@ -177,7 +190,7 @@ export function PoolCard({ project, pool }: { project: string; pool: Pool }) {
         {typeof pool.priority === "number" && (
           <span className="text-sm text-muted-foreground">Priority {pool.priority}</span>
         )}
-        <StatusLine pool={pool} />
+        <StatusLine pool={pool} idle={idle} />
         <span className="flex-1" />
         {!(pausing && !pool.pause) && (
           <PauseButton
@@ -215,6 +228,12 @@ export function PoolCard({ project, pool }: { project: string; pool: Pool }) {
           )}
         </p>
       )}
+      {idle && (
+        <p className="text-sm text-muted-foreground">
+          The project is paused with nothing open, so its runners are not serving it. They pick it
+          up again when you resume it or start something.
+        </p>
+      )}
       {open && (
         <OpenPanel
           project={project}
@@ -234,10 +253,15 @@ export function PoolCard({ project, pool }: { project: string; pool: Pool }) {
       )}
       {!empty && (
         <>
-          <RunnerTable project={project} pool={pool} onOpen={open ? undefined : openRow} />
+          <RunnerTable
+            project={project}
+            pool={pool}
+            quiet={quiet}
+            onOpen={open ? undefined : openRow}
+          />
           <p className="text-xs text-muted-foreground">
-            Remove disconnects that machine from this pool: its token stops working, and the runner
-            drops the pool within seconds.
+            The bin removes a runner from this pool: its token stops working, and the runner drops
+            the pool within seconds.
           </p>
         </>
       )}

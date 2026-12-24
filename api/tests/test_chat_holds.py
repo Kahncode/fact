@@ -200,6 +200,6 @@ async def _row(client: AsyncClient, key: str) -> tuple[str, bool | None, str | N
     """Return the task's newest run on the Tasks list, whether its chat is open, and the run its hold comes from."""
     listed = await client.get(f"/api/v1/projects/{PROJECT}/tasks")
     assert listed.status_code == HTTPStatus.OK, listed.text
-    row = next(t for t in listed.json() if t["key"] == key)
+    row = next(t for t in listed.json()["tasks"] if t["key"] == key)
     work = row["last_work_run"]
     return row["last_run"]["id"], row["last_run"]["chat_open"], work and work["id"]

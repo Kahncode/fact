@@ -165,7 +165,9 @@ export function serveImprove() {
         visibility: "public",
         access: "admin",
         open_runs: 0,
+        quiet: false,
         first_sync_requested: false,
+        starved: false,
       }),
     ),
     http.get("/api/v1/projects/{project}/improve-counts", ({ response }) =>

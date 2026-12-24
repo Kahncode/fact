@@ -19,12 +19,13 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | A hydrate changed what the scheduler reads of a task | its project |
 | A heartbeat brought a pool's capacity back from none | that pool's project |
 | A scheduled task fires | its project |
-| A new config version released routing holds | its project |
+| A runner makes a version of a project current, and that released routing holds, a [start waits for a runner](run-start.md#a-start-in-a-quiet-project), or its runners had left the project out while it was [quiet](#a-quiet-project) | its project |
+| A person's start waits for a runner | its project |
 | A project is resumed | that project |
 | A person clears a pool's pause | that pool's project |
 | A factory admin releases the halt | every project |
 | A breaking upgrade's tasks started again | every project |
-| A task sync pass ends | every project |
+| A task sync pass ends | every project that is not quiet |
 | `fact scheduler on` (dev) | every project |
 | `fact scheduler run-next` | one call for each project |
 
@@ -38,7 +39,7 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 
 1. The factory is halted (hold `halted`), or a breaking upgrade holds it (hold `upgrading`, [upgrades](upgrades.md#a-breaking-hosted-deploy)): nothing starts and no slot is granted.
 2. Take the project's lease. If another call holds it, ask the holder to run again and return.
-3. Grant a slot to the oldest run asking for one that a pool can take and the project's [daily budget](runner-pools.md#daily-budget) does not hold. One that cannot be signaled is skipped for the next.
+3. Complete a [start waiting for a runner](run-start.md#a-start-in-a-quiet-project), if one can start now. Else grant a slot to the oldest run asking for one that a pool can take and the project's [daily budget](runner-pools.md#daily-budget) does not hold. One that cannot be signaled is skipped for the next.
 4. In dev, the scheduler switch is off: no new task.
 5. The project is paused: no new task.
 6. [No pool takes a run](#choosing-the-pool): no new task, with each pool's reason.
@@ -78,7 +79,7 @@ A project's candidates are its first 10 tasks that nothing holds, read from the 
 
 The mirror is read narrowly (`api/src/fact/api/mirror/reads.py`). `start_next` reads its project's candidates a page of 20 at a time, in start order, with a `LIMIT` (`candidate_rows`). SQL leaves out what holds a task by itself: not ready, not trusted, `fact:needs-human`, a dependency not done, a run in progress. The rest is decided in Python on the page: an internal task's own rules, an ancestor not ready (its ancestors are read a generation at a time), the failure cap and a [chat open on it](task-holds.md#a-chat-open-on-a-ready-task) (the runs of the page's tasks alone). It stops once it has 10, or after 10 pages: a project whose first 200 such rows are all held that way offers nothing this time and logs `candidates_scan_capped`. The scheduler need not be perfect, but a pass must cost the same however many tasks are ready. A project its pause, budget or `fact` range holds is not read at all.
 
-The preview and the Tasks page still read every ready task of their projects (`ready_rows`), with their ancestors and runs; the Tasks page reads only the project's rows in the states it lists, with the rows they reference.
+The preview reads each project's first 50 ready tasks (`PREVIEWED`, `previewed_rows`), held ones included, with their ancestors and runs, decides their holds the same way, and counts the project's others (`offered_counts`). The [task lists](task-lists.md) read a page.
 
 Why: reading every row of the mirror and every run, on each `start_next`, each preview and each Tasks page view, grew with every closed task of every project. On the hosted factory it was most of the database's egress.
 
@@ -146,6 +147,26 @@ Such a run still counts against its pool's cap, so new tasks skip that pool unti
 
 The start refuses a paused project's scheduled start too, for a call that raced the pause.
 
+### A quiet project
+
+A paused project with no run open is quiet (`fact.api.quiet`). `is_quiet` reads those two facts in a query each time; nothing stores it. A chat counts by its planning run, so the draft a chat leaves once its run ended keeps no project awake. `GET /projects/{project}` says `quiet`.
+
+| What | While quiet |
+| --- | --- |
+| Task sync | the pass and everything after it skip the project ([task mirror](task-mirror.md#quiet-projects)); its Inbox items stay as they are |
+| Webhooks | a delivery about a repository only quiet projects use is answered and dropped ([GitHub](github.md#webhooks)) |
+| Runners | `GET /runner/projects` leaves it out from 15 minutes after its last run ended, so its runners drop it at their next config round ([runner credentials](runner-access.md)) |
+| Problems | no `no_runner`, and no `runner_problem` from a runner's own hold |
+| Roles | the signed-in person's are read again as they open the UI ([auth](auth.md#where-roles-come-from)) |
+
+It is caught up from GitHub (`fact.api.sync.catch_up`) when a person who may write to it opens it (`POST /projects/{project}/catch-up`, which the UI calls) and before a start by hand: one sync pass about that project alone, at most once every 5 minutes. The claim is one `UPDATE` of `projects.caught_up_at`, so two API processes never catch it up twice.
+
+Why 15 minutes: a run is recorded as ended before its workflow reports the end to the task, notifies and tears the workspace down. Dropping the project stops the workers that do it.
+
+When a runner serves a project again that was left out, its ready tasks are offered to the scheduler at once.
+
+Run now in one [waits for a runner](run-start.md#a-start-in-a-quiet-project).
+
 ## The dev switch
 
 In a dev environment, `fact scheduler off` stops new tasks and `on` fills every project's pools. The switch is a row in the database, on when never set, so an API restart keeps it. Outside dev there is no switch and the two routes are not mounted (404).
@@ -158,8 +179,9 @@ In a dev environment, `fact scheduler off` stops new tasks and `on` fills every 
 
 - For each pool: its priority, cap, active runs, slots held, pause, connected runners and why they take no new run.
 - The runs asking for a slot, oldest first, each with the pool it would get, or what holds it.
-- Every ready task in start order, with the pool it would get, or what holds it. One whose [`route` call](run-start.md#a-kept-call) has not been read yet says it waits for that answer.
+- The first 50 ready tasks of each project in start order, held ones included, with the pool it would get, or what holds it. One whose [`route` call](run-start.md#a-kept-call) has not been read yet says it waits for that answer.
+- How many more ready tasks each project has (`more_ready`).
 
 The pools are given out in turn (`core/src/fact/core/start_queue.py`): each planned run takes a slot of its pool before the next is planned, so the preview shows the spill to lower pools.
 
-The Tasks page, Home and the Projects page read the same preview, so no page computes the queue again. The preview does not show the factory's halt; the UI shows that in a banner.
+The code is `api/src/fact/api/scheduler_preview.py`. The Tasks page, Home and the Projects page read the same preview, so no page computes the queue again. A project's next up count (`project_activity.py`) adds the startable tasks past the 50, counted in SQL, unless something holds the whole project. The preview does not show the factory's halt; the UI shows that in a banner.

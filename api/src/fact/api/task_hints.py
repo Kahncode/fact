@@ -26,6 +26,7 @@ SHOWN = (
     "depends_on",
     "effective_priority",
     "waiting_on",
+    "gated_by",
     "trust",
     "route_held_for",
     "body",

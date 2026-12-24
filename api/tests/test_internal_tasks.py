@@ -96,7 +96,7 @@ async def test_labels_go_only_to_an_internal_task_with_a_row(client: AsyncClient
 async def test_a_scheduled_task_carries_its_schedule_computed_from_its_cron_without_temporal(
     client: AsyncClient,
 ) -> None:
-    listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()
+    listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()["tasks"]
     page = (await client.get(f"/api/v1/projects/{PROJECT}/tasks/{KEY}")).json()
 
     schedule = next(t["schedule"] for t in listed if t["key"] == KEY)

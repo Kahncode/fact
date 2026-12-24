@@ -348,6 +348,12 @@
     "policy": "project(admin, by_project(project))"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/catch-up",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/chat-choices",
     "class": "user",
@@ -562,6 +568,18 @@
     "path": "/api/v1/projects/{project}/task-crawl",
     "class": "user",
     "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/task-labels",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/task-queue",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "GET",

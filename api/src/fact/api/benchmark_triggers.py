@@ -11,6 +11,7 @@ What starts a benchmark fill on its own (`fact.api.benchmark_fills`): a version 
 Each fills the project's pool after, so a benchmark run starts once nothing else waits.
 """
 
+from collections.abc import Collection
 from datetime import datetime
 
 from fact.api.benchmark_fills import CONFIG, DRIFT, FACT, NoKeyError, config_of, fill, record_current, state_of
@@ -72,11 +73,12 @@ async def version_current(state: State, project: str, build_id: str, fact_versio
     await start_ready(state, project)
 
 
-async def drift_due(state: State, now: datetime) -> list[str]:
-    """Start a drift fill for each project whose `drift` cron fired since its last one; return those projects."""
+async def drift_due(state: State, now: datetime, skip: Collection[str] = ()) -> list[str]:
+    """Start a drift fill for each project not in `skip` whose `drift` cron fired since its last one; return those projects."""
     drifted: list[str] = []
     async with state.sessions() as session:
-        query = select(Project).join(BenchmarkState, BenchmarkState.project_id == Project.id).order_by(Project.name)
+        query = select(Project).join(BenchmarkState, BenchmarkState.project_id == Project.id)
+        query = query.where(Project.name.not_in(skip)).order_by(Project.name)
         projects = list(await session.scalars(query))
     for project in projects:
         try:

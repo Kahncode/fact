@@ -34,7 +34,7 @@ SCORER_TASK_PREFIX = "scorer-"  # a scorer task's name: `scorer-<name>`, its key
 SCORER_WORKFLOW_PREFIX = "scorer-"  # a scorer's Temporal workflow type: `scorer-<name>`
 NAME_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,62}$"
 _NAME = re.compile(NAME_PATTERN)
-_TASK = re.compile(r"^fact:[^/]+/scorer-([a-z0-9][a-z0-9_-]*)$")
+TASK_KEY = re.compile(r"^fact:[^/]+/scorer-([a-z0-9][a-z0-9_-]*)$")
 DEFAULT_BATCH = 10
 MAX_BATCH = 100
 SCORE_NOTE_MAX_CHARS = 4000
@@ -58,7 +58,7 @@ def scorer_workflow(name: str) -> str:
 
 def is_scorer_task(key: str) -> bool:
     """Whether `key` names a scorer task: never ready for the scheduler, never in the Tasks list."""
-    return _TASK.fullmatch(key) is not None
+    return TASK_KEY.fullmatch(key) is not None
 
 
 def sampled(scorer: str, run_id: str, sample: float) -> bool:

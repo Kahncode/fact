@@ -19,6 +19,7 @@ Its body is the reason the card shows: an issue held for untrusted text says who
 releases it (`fact.core.tasks.issue_trust.describe`); any other says to do what the task asks.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -121,17 +122,18 @@ async def notify_held(session: AsyncSession, row: MirroredTask, now: datetime, d
     return True
 
 
-async def held_rows(session: AsyncSession) -> list[MirroredTask]:
-    """Read the open full rows that may carry `fact:needs-human`: a superset of `is_held`."""
+async def held_rows(session: AsyncSession, skip: Collection[str] = ()) -> list[MirroredTask]:
+    """Read the open full rows, but those of the projects `skip`, that may carry `fact:needs-human`."""
     query = select(MirroredTask).where(
         MirroredTask.minimal.is_(False),
         MirroredTask.project.is_not(None),
+        MirroredTask.project.not_in(skip),
         MirroredTask.state == "open",
         labels_name(NEEDS_HUMAN),
     )
-    return list(await session.scalars(query))
+    return list(await session.scalars(query))  # a superset of `is_held`
 
 
-async def notify_held_tasks(session: AsyncSession, now: datetime) -> list[str]:
-    """Add the `task_held` of every held task in the mirror without one (the sweep); return their keys."""
-    return [row.key for row in await held_rows(session) if await notify_held(session, row, now)]
+async def notify_held_tasks(session: AsyncSession, now: datetime, skip: Collection[str] = ()) -> list[str]:
+    """Add the `task_held` of every held task without one, but those of the projects `skip`; return their keys."""
+    return [row.key for row in await held_rows(session, skip) if await notify_held(session, row, now)]

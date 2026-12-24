@@ -225,10 +225,11 @@ test("a message recorded shows in its open chat within 2 seconds: planning, a ga
 
 test("a run hint reads the open task's page only for a run of that task, and no other project's lists", async () => {
   const one = { key: "gh:o/r#1", last_run: { id: "r1" }, runs: [{ id: "r1" }] };
+  const tasks = [one, { key: "gh:o/r#2", last_run: { id: "r2" } }];
   const { reads } = await page([
     { key: ["tasks", "demo", "one", "gh:o/r#1"], data: one },
-    { key: ["tasks", "demo", "list"], data: [one, { key: "gh:o/r#2", last_run: { id: "r2" } }] },
-    { key: ["tasks", "other", "list"], data: [] },
+    { key: ["tasks", "demo", "first", {}, 5], data: { tasks, total: 2 } },
+    { key: ["tasks", "other", "scheduled"], data: [] },
   ]);
 
   runHint("r2");
@@ -239,6 +240,18 @@ test("a run hint reads the open task's page only for a run of that task, and no 
   await pass(WINDOW_MS.open);
   expect(reads()).toEqual([1, 1, 0]);
 });
+
+test.each(["run", "notification"] as const)(
+  "a %s hint reads the list of projects, whose starved ones it may change, as fast as the inbox, and no project's own",
+  async (type) => {
+    const { reads } = await page([{ key: ["projects"], data: [] }, { key: ["projects", "demo"] }]);
+
+    hint({ type, id: "1", run: "r1" });
+    await pass(WINDOW_MS.count);
+
+    expect(reads()).toEqual([1, 0]);
+  },
+);
 
 test("a task's hint reads the lists of tasks and chats, and its own page alone", async () => {
   const { reads } = await page([

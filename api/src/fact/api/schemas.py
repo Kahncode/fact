@@ -56,6 +56,7 @@ class ProjectOut(BaseModel):
     # `onboarding` (a name and a home: the worker loads none of it, the scheduler and the task sync skip it) or `active`
     status: Literal["onboarding", "active"] = "active"
     paused: bool = False  # the scheduler starts none of its tasks (Run now still does)
+    quiet: bool = False  # paused with no run or chat open: neither synced nor served by its runners (`fact.api.quiet`)
     # `public`: anyone reads it, read only (`PUT /projects/{project}/visibility`); `private` by default
     visibility: Literal["private", "public"] = "private"
     # the most the viewer may do to it (`fact.api.auth.access.access_of`, from `can`): `admin` (Settings, visibility,
@@ -65,6 +66,9 @@ class ProjectOut(BaseModel):
         default_factory=list
     )  # why its new runs are held, if they are: paused, then the usage limit
     open_runs: int = 0  # its runs queued, running or waiting: while any is open it cannot be deleted
+    # it has nothing to start (`fact.api.starved`): no run going but those waiting on a person, no task next up, no
+    # problem that holds its runs
+    starved: bool = False
     # None while GitHub webhooks are off: the worker then asks each home with `git ls-remote` every config round
     config_pushes: ConfigPushes | None = None
     # its first sync is asked for and not done yet: the sync service has not read its GitHub issues whole

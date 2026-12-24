@@ -1,7 +1,7 @@
 import { HttpResponse } from "msw";
 
 import type { Schemas } from "@/api/client";
-import { task } from "@/test/fixtures";
+import { task, taskPage } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 const SETTINGS = {
@@ -40,7 +40,9 @@ function project(
     visibility,
     access: "write",
     open_runs: openRuns,
+    quiet: false,
     first_sync_requested: false,
+    starved: false,
     held: [],
     settings: SETTINGS,
     settings_error: null,
@@ -171,7 +173,9 @@ export function serve(state: State) {
       response(200).json({ waiting: [] }),
     ),
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json([task({ key: "gh:acme/home#1" }), task({ key: "gh:acme/home#2" })]),
+      response(200).json(
+        taskPage([task({ key: "gh:acme/home#1" }), task({ key: "gh:acme/home#2" })]),
+      ),
     ),
     http.delete("/api/v1/projects/{project}", async ({ request, response }) => {
       const body = await request.json();

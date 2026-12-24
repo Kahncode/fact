@@ -13,7 +13,8 @@ from analytics_stub import StubPostHog
 from fact.api.analytics import AnalyticsEvent
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_and_start, sync_pass
+from fact.api.sync.full_pass import sync_and_start
+from fact.api.sync.run import sync_pass
 from fact.core.enums import ChangeSetState, MergeReview, RunOutcome, RunStatus
 from fact.core.models import Notification, Run, RunOutputRow
 from fact.core.run_output_keys import change_set_output

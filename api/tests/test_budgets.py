@@ -112,7 +112,7 @@ async def test_a_project_at_its_limit_starts_nothing_and_holds_its_runs_while_an
     run_id, workflow_id = await _held_run(app, client, clock)
 
     result = await start_next(app.state, PROJECT)
-    tasks = {t["key"]: t for t in (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()}
+    tasks = {t["key"]: t for t in (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()["tasks"]}
     await set_due(app, f"fact:{BETA}/a")
     other = await start_next(app.state, BETA)
     spend = (await admin.get(f"/api/v1/projects/{PROJECT}")).json()["spend"]

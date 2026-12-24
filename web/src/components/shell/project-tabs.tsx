@@ -4,18 +4,29 @@ import type { ReactNode } from "react";
 import { HandCircle } from "@/components/hand-drawn";
 import { Icon } from "@/components/icons";
 import { CountBadge } from "@/components/ui/count-badge";
-import { useProjectTabs, useYourTurnCount, type Tab } from "@/components/shell/tabs";
+import {
+  useNeedsYouCount,
+  useProjectTabs,
+  useYourTurnCount,
+  type Tab,
+} from "@/components/shell/tabs";
+import { useAllowed } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
-/** A project's tabs, like a GitHub repository's; Settings sits apart on the right. The active one is circled. */
+/**
+ * A project's tabs, like a GitHub repository's; Settings sits apart on the right. The active one is circled. Inbox and
+ * Chats carry their counts, for a signed-in person alone.
+ */
 export function ProjectTabs({ project }: { project: string }) {
   const tabs = useProjectTabs();
+  const { signedIn } = useAllowed();
   return (
     <TabRow label="Project">
       {tabs.map((tab) => (
         <li key={tab.label} className={cn(tab.label === "Settings" && "ml-auto pl-6")}>
           <TabLink tab={tab} params={{ project }}>
-            {tab.label === "Chats" && <YourTurnCount project={project} />}
+            {signedIn && tab.label === "Inbox" && <NeedsYouCount project={project} />}
+            {signedIn && tab.label === "Chats" && <YourTurnCount project={project} />}
           </TabLink>
         </li>
       ))}
@@ -71,6 +82,11 @@ export function TabCount({ value, what }: { value: number; what: string }) {
       <CountBadge value={value} />
     </span>
   );
+}
+
+/** How many of the project's tasks need the person. */
+function NeedsYouCount({ project }: { project: string }) {
+  return <TabCount value={useNeedsYouCount(project)} what="need you" />;
 }
 
 /** How many of the project's chats wait on the person (Your turn). */

@@ -1,6 +1,9 @@
 """
 Reading roles from GitHub into `project_access`: at sign-in, for a webhook's people and repositories, and in the sync.
 
+The sync skips a quiet project (`fact.api.quiet`), so the roles of the person who opens the UI are read again there
+(`quiet_pairs`, `fact.api.project_access.own`): else they would age out, and its owner could not open or resume it.
+
 GitHub is called only from here, never from a request's access check. Each pair is read with no write pending and its
 answer committed at once, so no GitHub call waits with the database's write lock held. A pair GitHub could not be read
 for keeps its row as it was (`AccessUnresolvedError`), so a `member` or `admin` row ages out (`rows.effective_role`).
@@ -9,15 +12,16 @@ the rate floor is left for a later pass (its row as it was), so the access phase
 shares.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Protocol
 
 from fact.api.project_access.github import AccessUnresolvedError, ResponseHook, resolve
 from fact.api.project_access.rows import aware, record
+from fact.api.quiet import is_quiet
 from fact.core.access_models import ProjectAccess, User
-from fact.core.enums import ProjectStatus
+from fact.core.enums import AccessRole, ProjectStatus
 from fact.core.github.app import GitHubApp
 from fact.core.models import Project
 from sqlalchemy import select
@@ -94,13 +98,28 @@ async def due_projects(session: AsyncSession, user: User, ttl: timedelta, now: d
     return [project for project in await accessible_projects(session) if project.id not in fresh]
 
 
-async def stale_pairs(session: AsyncSession, ttl: timedelta, now: datetime) -> list[tuple[User, Project]]:
-    """Every row older than `ttl`, as (user, project), the oldest `checked_at` first."""
+async def quiet_pairs(session: AsyncSession, user_id: int, ttl: timedelta, now: datetime) -> list[tuple[User, Project]]:
+    """Return the person's `member` and `admin` rows older than `ttl` on quiet projects, which the sync does not read again."""
     query = (
         select(User, Project)
         .join(ProjectAccess, ProjectAccess.user_id == User.id)
         .join(Project, Project.id == ProjectAccess.project_id)
-        .where(ProjectAccess.checked_at < now - ttl)
+        .where(User.id == user_id, ProjectAccess.checked_at < now - ttl, is_quiet())
+        .where(ProjectAccess.role != AccessRole.VIEWER)  # a viewer's never ages out
+        .order_by(ProjectAccess.checked_at, ProjectAccess.id)
+    )
+    return [(user, project) for user, project in (await session.execute(query)).all()]
+
+
+async def stale_pairs(
+    session: AsyncSession, ttl: timedelta, now: datetime, skip: Collection[str] = ()
+) -> list[tuple[User, Project]]:
+    """Every row older than `ttl` of a project not in `skip`, as (user, project), the oldest `checked_at` first."""
+    query = (
+        select(User, Project)
+        .join(ProjectAccess, ProjectAccess.user_id == User.id)
+        .join(Project, Project.id == ProjectAccess.project_id)
+        .where(ProjectAccess.checked_at < now - ttl, Project.name.not_in(skip))
         .order_by(ProjectAccess.checked_at, ProjectAccess.id)
     )
     return [(user, project) for user, project in (await session.execute(query)).all()]

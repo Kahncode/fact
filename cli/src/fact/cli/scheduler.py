@@ -6,8 +6,8 @@ switch (`on`/`off` answer 404).
 
 `status` shows the switch and what `start_next` would do (`GET /scheduler/preview`, from the task mirror, no GitHub):
 each runner pool's priority, cap, slots held and active runs, its pause (until when, who set it, why), its connected runners
-(machine id, slots free of how many, last seen) or why none takes a new run, the runs asking for a slot (served first), the ready tasks in start
-order, and the pool each would get or why it waits.
+(machine id, slots free of how many, last seen) or why none takes a new run, the runs asking for a slot (served first), each project's
+first ready tasks in start order, the pool each would get or why it waits, and how many more are ready.
 `run-next` calls `start_next` once per project, even while the switch is off (`POST /scheduler/run-next`).
 """
 
@@ -70,7 +70,13 @@ def _show_preview(preview: dict[str, Any]) -> None:
         request, hold = planned["request"], planned.get("hold")
         why = f"waits ({hold}): {planned['detail']}" if hold else f"gets the next slot, on {planned['pool']}"
         typer.echo(f"  run {request['run_id']:<26} {request['task_key']:<28} {request['project']:<12} {why}")
-    tasks = preview.get("tasks", [])
+    _show_ready(preview.get("tasks", []))
+    for load in preview.get("projects", []):
+        if more := load.get("more_ready"):
+            typer.echo(f"  and {more} more ready in {load['project']}")
+
+
+def _show_ready(tasks: list[dict[str, Any]]) -> None:
     if not tasks:
         typer.echo("Ready:     nothing to start")
         return

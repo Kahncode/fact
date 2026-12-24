@@ -14,6 +14,7 @@ from fact.api.invitations.inviter import inviter
 from fact.api.middleware import NoStoreMiddleware, RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
 from fact.api.push.web_push import WebPush
+from fact.api.quiet import QuietRepositories
 from fact.api.routers import (
     admin_halt,
     agent_docs,
@@ -49,6 +50,7 @@ from fact.api.routers import (
     pool_tokens,
     presigned,
     project_activity,
+    project_catch_up,
     project_onboarding,
     project_settings,
     project_task_drop,
@@ -63,10 +65,10 @@ from fact.api.routers import (
     repository_confirmations,
     repository_setup,
     route_holds,
+    run_now,
     run_outputs,
     run_scores,
     run_slots,
-    run_start,
     runner_bases,
     runner_configuration,
     runner_ended_runs,
@@ -84,6 +86,7 @@ from fact.api.routers import (
     session,
     started_tasks,
     stream,
+    task_lists,
     tasks,
     temporal_tokens,
     version,
@@ -136,6 +139,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.state.broker = Broker()
         app.state.held = held_from_settings(settings)  # scrubbed from what the API stores (`fact.api.scrubbing`)
         app.state.sessions = session_factory(engine, session_class(app.state.broker, app.state.held))
+        app.state.quiet_repositories = QuietRepositories(app.state.sessions)  # whose webhooks are dropped
         app.state.auth = authenticator(settings, app.state.sessions)
         app.state.push = WebPush.of_secret(signing_secret(settings))  # None: nothing signs, so no device is notified
         app.state.inviter = inviter(settings)  # None: the factory cannot invite (`fact.api.routers.invitations`)
@@ -175,13 +179,14 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     for module in (
         health,
         agent_docs,
+        project_catch_up,
         projects,
         project_settings,
         repository_setup,
         repository_confirmations,
         onboarding,
         project_onboarding,
-        run_start,
+        run_now,
         route_holds,
         runs,
         run_slots,
@@ -210,6 +215,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         open_tasks,
         started_tasks,
         plan_endings,
+        task_lists,
         project_tasks,
         project_task_ready,
         planning,

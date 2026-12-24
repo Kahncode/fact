@@ -2,10 +2,13 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test } from "vitest";
 
+import { TASKS_PAGE } from "@/api/task-list-queries";
 import { AllTasks } from "@/components/tasks/tasks-all";
+import { manyTasks } from "@/components/tasks/tasks-list.fixtures";
 import type { TasksSearch } from "@/lib/tasks-search";
 import { task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
+import { stubScrolling } from "@/test/scrolling";
 import { http, server } from "@/test/server";
 
 const PR = { repo: "acme/app", number: 12, url: "https://github.com/acme/app/pull/12" };
@@ -60,12 +63,24 @@ function Page({ initial = {} }: { initial?: TasksSearch }) {
   return <AllTasks project="acme" search={search} onSearchChange={setSearch} />;
 }
 
-function serve(scopes: (string | null)[], tasks = [READY, BUG, DONE]) {
+/** Serve the open and closed tasks as the API does, a page at a time; return the queries asked. */
+function serve(open = [READY, BUG], closed = [DONE]): URLSearchParams[] {
+  const asked: URLSearchParams[] = [];
   server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ query, response }) => {
-      scopes.push(query.get("scope"));
-      return response(200).json(tasks);
+    http.get("/api/v1/projects/{project}/tasks", ({ query, request, response }) => {
+      asked.push(new URL(request.url).searchParams);
+      const offset = Number(query.get("offset"));
+      const all = query.get("scope") === "closed" ? closed : open;
+      return response(200).json({
+        tasks: all.slice(offset, offset + TASKS_PAGE),
+        total: all.length,
+        open: open.length,
+        closed: closed.length,
+      });
     }),
+    http.get("/api/v1/projects/{project}/task-labels", ({ response }) =>
+      response(200).json(["complexity:trivial", "fact:ready", "type:epic", "type:human", "ui"]),
+    ),
     http.get("/api/v1/projects/{project}/tracker", ({ query, response }) =>
       response(200).json({
         task_source_type: "github",
@@ -74,20 +89,19 @@ function serve(scopes: (string | null)[], tasks = [READY, BUG, DONE]) {
       }),
     ),
   );
+  return asked;
 }
 
 const keys = () =>
   [...document.querySelectorAll<HTMLElement>("tbody tr")].map((row) => row.dataset.task);
 
 test("All tasks lists open or closed tasks in the Queue's table, with their run totals and only other labels", async () => {
-  const scopes: (string | null)[] = [];
-  serve(scopes);
+  serve();
   renderWithRouter(<Page />);
 
   const table = await screen.findByRole("table", { name: "Open tasks" });
   expect(screen.getByRole("button", { name: "2 Open" })).toHaveAttribute("aria-pressed", "true");
-  expect(scopes).toContain("all");
-  expect(keys()).toEqual([READY.key, BUG.key]); // by priority
+  expect(keys()).toEqual([READY.key, BUG.key]);
   expect(
     within(table)
       .getAllByRole("columnheader")
@@ -104,48 +118,60 @@ test("All tasks lists open or closed tasks in the Queue's table, with their run 
   expect(screen.getByText("Done task").closest("tr")).toHaveTextContent("Done#13"); // its merged PR
 });
 
-test("the search and filters narrow fact's copy, and offer the same search in the task tracker", async () => {
-  serve([]);
+test("the search, the filters and the order go to the API, and the same search to the task tracker", async () => {
+  const asked = serve();
   renderWithRouter(<Page initial={{ text: "bug" }} />);
 
   await screen.findByText("A bug");
-  expect(screen.queryByText("Ready task")).toBeNull();
   const notice = screen.getByRole("note");
   expect(
     await within(notice).findByRole("link", { name: /open this search in the task tracker/ }),
   ).toHaveAttribute("href", "https://github.com/acme/app/issues?q=bug");
+  const label = screen.getByRole("combobox", { name: "Label" });
+  await within(label).findByRole("option", { name: "ui" });
+  const options = within(label).getAllByRole("option");
+  expect(options.map((option) => option.textContent)).toEqual(["Any", "type:epic", "ui"]); // no other filter covers them
 
-  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
-  fireEvent.change(screen.getByRole("combobox", { name: "Label" }), {
-    target: { value: "ui" },
-  });
-  expect(keys()).toEqual([READY.key]);
+  fireEvent.change(label, { target: { value: "ui" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Type" }), { target: { value: "human" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Order" }), { target: { value: "cost" } });
+  await expect
+    .poll(() => Object.fromEntries(asked.at(-1) ?? []))
+    .toEqual({
+      scope: "open",
+      text: "bug",
+      label: "ui",
+      type: "human",
+      sort: "cost",
+      limit: "30",
+      offset: "0",
+    });
 });
 
-test("a human task is found by its type, and the Label filter lists only labels no other filter covers", async () => {
-  const human = task({
-    key: "gh:acme/app#4",
-    id: "4",
-    title: "Create the account",
-    type: "feature", // what the API reads without a work type
-    labels: ["fact:needs-human", "type:human", "type:epic", "priority:low", "complexity:trivial"],
-  });
-  serve([], [READY, BUG, human]);
+test("the next page loads as the list's end scrolls into view", async () => {
+  const scroll = stubScrolling();
+  const asked = serve(manyTasks(TASKS_PAGE + 2));
   renderWithRouter(<Page />);
 
-  await screen.findByText("Create the account");
-  const options = within(screen.getByRole("combobox", { name: "Label" })).getAllByRole("option");
-  expect(options.map((option) => option.textContent)).toEqual(["Any", "type:epic", "ui"]);
+  await screen.findByText("Task 30");
+  expect(screen.getByRole("button", { name: "32 Open" })).toBeInTheDocument();
+  expect(screen.queryByText("Task 31")).toBeNull();
+  scroll();
+  expect(await screen.findByText("Task 32")).toBeInTheDocument();
+  expect(asked.map((query) => query.get("offset"))).toEqual(["0", "30"]);
+});
 
-  const type = screen.getByRole("combobox", { name: "Type" });
-  fireEvent.change(type, { target: { value: "human" } });
-  expect(keys()).toEqual([human.key]);
-  fireEvent.change(type, { target: { value: "feature" } });
-  expect(keys()).toEqual([READY.key]);
+test("a planned task says which tasks wait on it", async () => {
+  serve([{ ...BUG, blocks: [READY.key], related: [{ key: READY.key, shown_state: "ready" }] }]);
+  renderWithRouter(<Page />);
+
+  const row = (await screen.findByText("A bug")).closest("tr") as HTMLElement;
+  expect(row).toHaveTextContent("Plannedblocks#1");
+  expect(within(row).getByLabelText("Ready")).toBeInTheDocument();
 });
 
 test("a click anywhere in a row opens fact's page of the task", async () => {
-  serve([]);
+  serve();
   const { router } = renderWithRouter(<Page />);
 
   const row = (await screen.findByText("A bug")).closest("tr") as HTMLElement;
@@ -156,7 +182,7 @@ test("a click anywhere in a row opens fact's page of the task", async () => {
 });
 
 test("the Status filter picks one state; Done lists the closed tasks", async () => {
-  serve([]);
+  const asked = serve();
   renderWithRouter(<Page />);
 
   const status = await screen.findByRole("combobox", { name: "Status" });
@@ -178,7 +204,7 @@ test("the Status filter picks one state; Done lists the closed tasks", async () 
   ]);
   await screen.findByText("A bug");
   fireEvent.change(status, { target: { value: "planned" } });
-  expect(keys()).toEqual([BUG.key]);
+  await expect.poll(() => asked.at(-1)?.get("shown_state")).toBe("planned");
 
   fireEvent.change(status, { target: { value: "done" } });
   expect(await screen.findByRole("table", { name: "Closed tasks" })).toBeInTheDocument();

@@ -24,7 +24,7 @@ Open items are grouped in one row per task, sorted by the task's priority as the
 
 The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, ideas and failures. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
 
-A project that is active, not paused and running nothing also has a row, linking to its queue. It is read from state, not a stored notification, so it goes the moment a run starts.
+A [starved](projects.md#a-starved-project) project the viewer may write to also has a row, **Nothing is running**, linking to its queue. The page only filters the list of projects on `starved`. The row follows a run's or a notification's change within about 10 seconds ([live updates](web-app.md#live-updates)).
 
 An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a device's notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
 
@@ -69,7 +69,7 @@ The Tasks tab reads fact's copy of the tasks, the task mirror ([task mirror](tas
 
 **Queue** shows what runs, what is next in the scheduler's own order, and what is held, by reason. An idea, a planned task and a scheduled task between fires are in no group. What holds the whole project is said once, not on each row.
 
-**All tasks** searches and filters in the browser, and **Finished** in the API, page by page. A closed planning session's task shows only under Done or Dropped. **Scheduled** lists the scheduled tasks; running ones come first, then due ones, then by next fire. The next fire is Temporal's own, else computed from the cron.
+Every group of the Queue, **All tasks** and **Finished** load 30 rows at a time as you scroll, searched, filtered, ordered and counted by the API ([task lists](task-lists.md)), so their tables do not sort by a header. A closed planning session's task shows only under Done or Dropped. **Scheduled** lists the scheduled tasks; running ones come first, then due ones, then by next fire. The next fire is Temporal's own, else computed from the cron.
 
 Rows have no actions, so a run starts only where the task is in view.
 
@@ -237,6 +237,10 @@ The repository setup checklist is advice, read from GitHub, with a sync of the t
 ### Runners
 
 The Runners section lists the project's pools, the highest priority first, each with its priority, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes. fact's own, for a [machine not set up for its work](runner-pools.md#runner-configuration-errors), shows what the machine lacks and how to fix it.
+
+While the project is [quiet](scheduler.md#a-quiet-project), its runners show as Idle whatever their last heartbeat said, with a line saying why, and their rows offer no reconnecting.
+
+Opening any page of a quiet project catches it up from GitHub, for a person who may write to it (`web/src/api/catch-up.ts`, from the project's layout).
 
 Connect a runner asks where the runner will run and gives the steps for it, a Linux server's setup with `sudo` included. It makes a pool token when it opens and shows it once, inside the commands to install and join. The rest is asked in the terminal ([the factory CLI](factory-cli.md), Joining and leaving a pool). It turns to Connected when the first heartbeat arrives.
 

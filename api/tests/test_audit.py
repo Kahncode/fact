@@ -38,6 +38,7 @@ UNRECORDED = {
     "POST /api/v1/projects/{project}/edit/prepare": "prepares a session ahead of the first message: no task, no run",
     "POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare": "prepares a session ahead of the first message: no run",
     "POST /api/v1/projects/{project}/tasks/{key:path}/sync": "reads the task again into the mirror, a cache",
+    "POST /api/v1/projects/{project}/catch-up": "reads the project again from GitHub, as a sync pass does",
     "POST /api/v1/projects/{project}/onboarding/check": "reads the home's file again, as a push does: no person's edit",
     "POST /api/v1/account/devices": "a browser's own notifications: nothing of the factory changes",
     "PUT /api/v1/account/devices/{device_id}": "a browser's own notifications: nothing of the factory changes",

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { tasksQuery } from "@/api/task-queries";
+import { firstTasksQuery, queueQuery } from "@/api/task-list-queries";
 import { HomeRow } from "@/components/home/home-row";
 import { useRunning } from "@/components/home/home-data";
 import { RunningRows } from "@/components/home/running";
@@ -11,8 +11,8 @@ import { HOME_SHOWN, HomeSection, More } from "@/components/home/section";
 import { Icon } from "@/components/icons";
 import { TaskLink } from "@/components/links";
 import { ErrorState, Loading } from "@/components/states";
-import { HOLD_LABELS, HOLD_ORDER } from "@/lib/holds";
 import type { IconName } from "@/lib/icons";
+import { HELD_TITLES, isHeldGroup } from "@/lib/queue-groups";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -25,40 +25,7 @@ import { Surface } from "@/components/ui/surface";
 // or slot detail: a run asking for its slot back is running, and a task waiting for a slot is simply next.
 
 type Task = Schemas["TaskOut"];
-type Hold = Schemas["Hold"];
-
-interface Next {
-  task: Task;
-  after: string[]; // the tasks it waits on, all running or up next
-}
-
-/** Up next in start order, then the tasks waiting only on those or on running ones; and the rest held, by reason. */
-function queueOf(tasks: readonly Task[]): { next: Next[]; held: Map<Hold | "other", number> } {
-  const next: Next[] = tasks
-    .filter((task) => task.queue === "next")
-    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    .map((task) => ({ task, after: [] }));
-  const moving = new Set(
-    tasks
-      .filter((t) => t.queue === "next" || t.queue === "running")
-      .map((t) => t.key.toLowerCase()),
-  );
-  const held = new Map<Hold | "other", number>();
-  for (const task of tasks.filter((t) => t.queue === "held")) {
-    const reason = task.task_hold ?? task.hold ?? "other";
-    const after = task.blocked_by;
-    if (
-      reason === "dependency" &&
-      after.length > 0 &&
-      after.every((k) => moving.has(k.toLowerCase()))
-    ) {
-      next.push({ task, after });
-      continue;
-    }
-    held.set(reason, (held.get(reason) ?? 0) + 1);
-  }
-  return { next, held };
-}
+type QueueGroup = Schemas["QueueGroup"];
 
 function Part({
   icon,
@@ -84,8 +51,8 @@ function Part({
   );
 }
 
-function NextRow({ entry, index, project }: { entry: Next; index: number; project: string }) {
-  const { task, after } = entry;
+function NextRow({ task, index, project }: { task: Task; index: number; project: string }) {
+  const after = task.after ?? [];
   return (
     <HomeRow
       marker={
@@ -120,30 +87,25 @@ function NextRow({ entry, index, project }: { entry: Next; index: number; projec
   );
 }
 
-const HELD_STATUS: Partial<Record<Hold | "other", Status>> = {
-  needs_human: "waiting",
-  failure_cap: "failed",
-};
+const HELD_STATUS: Partial<Record<QueueGroup, Status>> = { needs_you: "waiting" };
 
-function Held({ project, held }: { project: string; held: Map<Hold | "other", number> }) {
-  const reasons = [...HOLD_ORDER, "other" as const].filter((reason) => held.has(reason));
-  if (reasons.length === 0) return null;
-  const total = [...held.values()].reduce((sum, count) => sum + count, 0);
+function Held({ project, groups }: { project: string; groups: Schemas["QueueGroupCount"][] }) {
+  const total = groups.reduce((sum, { count }) => sum + count, 0);
+  if (total === 0) return null;
   return (
     <p className="mt-auto flex flex-wrap items-center gap-1.5 border-t px-3 pt-2 pb-1.5 text-xs">
       <span className="text-muted-foreground">
         Held <span className="font-mono">{total}</span>:
       </span>
-      {reasons.map((reason) => (
+      {groups.map(({ group, count }) => (
         <Link
-          key={reason}
+          key={group}
           to="/projects/$project/tasks"
           params={{ project }}
           className="inline-flex items-center gap-1.5 rounded-md bg-paper-sunken px-2 py-px hover:text-sage-ink"
         >
-          <StatusDot status={HELD_STATUS[reason] ?? "queued"} size={8} />
-          {held.get(reason)}{" "}
-          {reason === "other" ? "not offered" : HOLD_LABELS[reason].toLowerCase()}
+          <StatusDot status={HELD_STATUS[group] ?? "queued"} size={8} />
+          {count} {isHeldGroup(group) && HELD_TITLES[group].toLowerCase()}
         </Link>
       ))}
     </p>
@@ -152,29 +114,32 @@ function Held({ project, held }: { project: string; held: Map<Hold | "other", nu
 
 /** The project's Queue: Running, Next up and Held, in one card. */
 export function Queue({ project }: { project: string }) {
-  const tasks = useQuery(tasksQuery(project));
+  const queue = useQuery(queueQuery(project));
+  const next = useQuery(firstTasksQuery(project, { queue_group: "next" }, HOME_SHOWN));
   const { runs, rows: running } = useRunning(project);
   const link = { to: "/projects/$project/tasks", params: { project } } as const;
-  const { next, held } = queueOf(tasks.data ?? []);
-  const pending = tasks.isPending || runs.isPending;
+  const reads = [queue, next, runs];
+  const pending = reads.some((read) => read.isPending);
+  const failed = reads.some((read) => read.isError);
+  const upNext = next.data?.total ?? 0;
+  const held = (queue.data?.groups ?? []).filter(({ group }) => isHeldGroup(group));
   return (
     <HomeSection
       id="home-queue"
       title="Queue"
-      count={pending ? undefined : running.length + next.length}
+      count={pending ? undefined : running.length + upNext}
       link={link}
     >
       {pending && <Loading label="Loading the queue…" />}
-      {(tasks.isError || runs.isError) && (
+      {failed && (
         <ErrorState
           message="Could not load the queue."
           onRetry={() => {
-            void tasks.refetch();
-            void runs.refetch();
+            for (const read of reads) void read.refetch();
           }}
         />
       )}
-      {!pending && !tasks.isError && !runs.isError && (
+      {!pending && !failed && (
         <Surface padding="none" className="flex grow flex-col py-1">
           <Part icon="runs" title="Running" count={running.length} first>
             {running.length === 0 ? (
@@ -184,19 +149,19 @@ export function Queue({ project }: { project: string }) {
             )}
             <More hidden={running.length - HOME_SHOWN} link={link} />
           </Part>
-          <Part icon="queue" title="Next up" count={next.length}>
-            {next.length === 0 ? (
+          <Part icon="queue" title="Next up" count={upNext}>
+            {upNext === 0 ? (
               <p className="px-3 py-1.5 text-sm text-muted-foreground">No task is ready.</p>
             ) : (
               <ol aria-label="Next up" className="flex flex-col">
-                {next.slice(0, HOME_SHOWN).map((entry, index) => (
-                  <NextRow key={entry.task.key} entry={entry} index={index} project={project} />
+                {next.data?.tasks.map((task, index) => (
+                  <NextRow key={task.key} task={task} index={index} project={project} />
                 ))}
               </ol>
             )}
-            <More hidden={next.length - HOME_SHOWN} link={link} />
+            <More hidden={upNext - HOME_SHOWN} link={link} />
           </Part>
-          <Held project={project} held={held} />
+          <Held project={project} groups={held} />
         </Surface>
       )}
     </HomeSection>

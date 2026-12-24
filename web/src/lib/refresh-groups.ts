@@ -42,6 +42,8 @@ export function refreshGroup(key: QueryKey): RefreshGroup | undefined {
     case "notifications":
       return "count";
     case "projects":
+      // the list says which projects have nothing to start, a row of the inbox (`useStarvedProjects`)
+      if (second === undefined) return "count";
       return WATCHED.has(third) ? "open" : "list";
     case "insights":
       return "insights";
@@ -73,6 +75,13 @@ function runOf(task: TaskRef, run: string): boolean {
   return task?.last_run?.id === run || (task?.runs ?? []).some((each) => each.id === run);
 }
 
+/** The tasks a `tasks` query holds: a list, a page of one, the pages loaded so far, else one task. */
+function tasksIn(data: unknown): TaskRef[] {
+  if (Array.isArray(data)) return data as TaskRef[];
+  const { pages, tasks } = (data ?? {}) as { pages?: { tasks: TaskRef[] }[]; tasks?: TaskRef[] };
+  return pages?.flatMap((page) => page.tasks) ?? tasks ?? [data as TaskRef];
+}
+
 /**
  * Whether a run hint is about the open task: a run its page shows, or a run no cached task holds (a run just started
  * may be its). A run the lists give to another task is not.
@@ -81,7 +90,7 @@ function aboutTask(client: QueryClient, query: Query, run: string): boolean {
   if (runOf(query.state.data as TaskRef, run)) return true;
   return !client
     .getQueriesData({ queryKey: ["tasks"] })
-    .flatMap(([, data]) => (Array.isArray(data) ? (data as TaskRef[]) : [data as TaskRef]))
+    .flatMap(([, data]) => tasksIn(data))
     .some((task) => runOf(task, run));
 }
 
@@ -128,6 +137,11 @@ function staleByTask([, second]: QueryKey): boolean {
   return ["chats", "chat-count", "gate-chat", "edit", "project-activity"].includes(String(second));
 }
 
+/** The list of projects, never one's own reads: whether each is starved follows its runs and its problems. */
+function isProjectList([root, second]: QueryKey): boolean {
+  return root === "projects" && second === undefined;
+}
+
 /** Whether the hint makes the query stale. */
 export function isStaleBy(client: QueryClient, query: Query, change: Change): boolean {
   const key = query.queryKey;
@@ -142,14 +156,14 @@ export function isStaleBy(client: QueryClient, query: Query, change: Change): bo
       const run = change.run ?? change.id;
       if (root === "runs") return staleByRun(query, run, false);
       if (root === "tasks") return key[2] !== "one" || aboutTask(client, query, run);
-      return root === "insights";
+      return root === "insights" || isProjectList(key);
     }
     case "task":
       if (root === "runs") return staleByTask(key);
       if (root !== "tasks") return false;
       return key[2] !== "one" || String(key[3]).toLowerCase() === change.id.toLowerCase();
     case "notification":
-      return root === "notifications";
+      return root === "notifications" || isProjectList(key);
     case "project":
       return root === "projects";
   }

@@ -24,7 +24,9 @@ function project(
     visibility: "private",
     access: "write",
     open_runs: 0,
+    quiet: false,
     first_sync_requested: false,
+    starved: false,
   };
 }
 

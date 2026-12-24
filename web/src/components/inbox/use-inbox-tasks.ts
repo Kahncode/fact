@@ -1,7 +1,8 @@
-import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { projectsQuery } from "@/api/queries";
-import { tasksQuery, type Task } from "@/api/task-queries";
+import { tasksByKeyQuery } from "@/api/task-list-queries";
+import type { Task } from "@/api/task-queries";
 import type { InboxRow } from "@/components/inbox/model";
 
 /** Every listed task by lower-cased key; defined once, so `useQueries` keeps the map until a list changes. */
@@ -14,18 +15,26 @@ function byKey(lists: UseQueryResult<Task[]>[]): ReadonlyMap<string, Task> {
 }
 
 /**
- * The tasks the inbox's rows are about, from fact's copy of each project's tasks (the mirror's list, closed ones too:
+ * The tasks the inbox's rows are about, from fact's copy of each project's tasks (the mirror's rows, closed ones too:
  * History holds them): a row's title and priority. A row whose task the mirror does not hold shows its own title. One
  * project's rows (`project`) read its tasks alone, with no list of every project (a public view's visitor has none).
  */
 export function useInboxTasks(rows: readonly InboxRow[], project?: string) {
   const projects = useQuery({ ...projectsQuery, enabled: project === undefined });
-  const ids = new Set(rows.map((row) => row.items[0]?.project_id));
-  const names = project
-    ? [project]
-    : (projects.data ?? []).filter((p) => ids.has(p.id)).map((p) => p.name);
+  const keysOf = (id?: number) =>
+    rows.flatMap((row) =>
+      row.taskKey && (id === undefined || row.items[0]?.project_id === id) ? [row.taskKey] : [],
+    );
+  const lists = project
+    ? [{ name: project, keys: keysOf() }]
+    : (projects.data ?? []).map((p) => ({ name: p.name, keys: keysOf(p.id) }));
   const tasks = useQueries({
-    queries: names.map((name) => tasksQuery(name, "all")),
+    queries: lists
+      .filter((list) => list.keys.length > 0)
+      .map((list) => ({
+        ...tasksByKeyQuery(list.name, list.keys),
+        placeholderData: keepPreviousData, // the rows changed: their titles stay while the tasks are read again
+      })),
     combine: byKey,
   });
   return (row: InboxRow): Task | undefined =>

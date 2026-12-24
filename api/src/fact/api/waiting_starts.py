@@ -1,0 +1,148 @@
+"""
+A person's start waiting for a runner to serve its project, quiet (`fact.api.quiet`) or not served again since.
+
+A quiet project's runners do not serve it, and a task that names no workflow needs one to run the project's `route`
+hook. So the run is reserved at once (`wait`), `queued`, with what its start asked in `runs.waiting_start`: it is
+open, so the project is no longer quiet and its runners pick it up again. It has no workflow in Temporal yet and holds
+no slot. `start_next` completes it once the project is served (`fact.api.start_waiting`): the start finds the task
+again, routes it and fills this same row (`fill`), which waits again when Temporal refuses it (`put_back`). Its instructions are the task's pending ones until then.
+"""
+
+from typing import Any
+
+from fact.api import run_instructions
+from fact.api.events import ChangeType, changed
+from fact.api.pool_loads import record_grant
+from fact.api.run_start import FoundTask, run_experiments
+from fact.api.run_start_checks import refuse_start
+from fact.api.run_start_rows import _reserve
+from fact.api.slots import clear
+from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, RunStatus
+from fact.core.experiments import dump
+from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
+from fact.core.models import Notification, Project, Run
+from fact.core.settings import Settings
+from fastapi import HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy import null, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+log = get_logger(__name__)
+
+
+class WaitingStart(BaseModel):
+    """What the start asked, as `runs.waiting_start` keeps it; who started it and its variant are on the row."""
+
+    override_deps: bool = False
+    handoff: bool = True
+
+    def stored(self) -> dict[str, Any]:
+        return self.model_dump(mode="json")
+
+
+async def waiting_runs(session: AsyncSession, project: str) -> list[Run]:
+    """Return the project's runs waiting to start, the oldest first."""
+    query = (
+        select(Run)
+        .join(Project, Project.id == Run.project_id)
+        .where(Project.name == project, Run.status == RunStatus.QUEUED, Run.waiting_start.is_not(None))
+        .order_by(Run.created_at, Run.id)
+    )
+    return list(await session.scalars(query))
+
+
+async def wait(  # noqa: PLR0913 - the start's facts
+    settings: Settings,
+    session: AsyncSession,
+    found: FoundTask,
+    asked: WaitingStart,
+    *,
+    user: int | None,
+    author: str,
+    instructions: str,
+) -> Run:
+    """Reserve the run of a person's start in a quiet project; 409 for a task with an active run."""
+    await refuse_start(settings, session, found, scheduled=False)
+    await run_instructions.add(session, found.ref.name, found.check.task.key, author, instructions)
+    await session.commit()
+    run = await _reserve(
+        session, found, "", scheduled=False, plan=False, restart=False, user=user, waiting_start=asked.stored()
+    )
+    log.info("start_waits_for_runner", run_id=run.id, workflow_id=run.workflow_id, project=found.ref.name)
+    return run
+
+
+async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: str, pool: str) -> Run:
+    """
+    Make the waiting run the one its start begins now, on `pool`, and commit; 409 when it no longer waits (stopped).
+
+    `created_at` becomes the start's: the sync leaves a run alone while it may not have reached Temporal yet
+    (`fact.api.sync.closed_runs.GRACE`).
+    """
+    now = utcnow()
+    filled = await session.execute(
+        update(Run)
+        .where(Run.id == run_id, Run.status == RunStatus.QUEUED, Run.waiting_start.is_not(None))
+        .values(
+            workflow_type=wf_type,
+            complexity=found.check.task.complexity,
+            experiments=dump(run_experiments(found, run_id)),
+            created_at=now,
+            pool=pool,
+            holds_slot=True,
+            waiting_start=null(),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if not filled.rowcount:  # type: ignore[attr-defined]
+        await session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{found.check.task.key} no longer waits to start")
+    await record_grant(session, pool, now)
+    run = await session.get_one(Run, run_id, populate_existing=True)
+    changed(session, ChangeType.RUN, [run.id], run.project_id)
+    await session.commit()
+    return run
+
+
+async def was_asked(session: AsyncSession, run_id: str) -> bool:
+    """Whether Temporal was asked to start the waiting run before (`put_back`): its workflow may exist already."""
+    return bool(await session.scalar(select(Run.workflow_type).where(Run.id == run_id)))
+
+
+async def put_back(session: AsyncSession, run: Run, asked: WaitingStart) -> None:
+    """Have the run wait again, holding no slot: Temporal did not take its start, so the next `start_next` tries it."""
+    clear(run)
+    run.waiting_start = asked.stored()
+    await session.commit()
+
+
+def reached(run: Run) -> None:
+    """Have a run its workflow reports on wait no more: the start `put_back` took for refused did reach Temporal."""
+    if run.waiting_start is not None:
+        run.waiting_start, run.holds_slot = None, True
+
+
+async def give_up(session: AsyncSession, run_id: str, why: str) -> None:
+    """
+    End a waiting run its start refused for good (its task closed since, its `route` failing), and tell its person.
+
+    It never ran, so as any start that never reached Temporal it has no end time and counts toward no failure cap.
+    """
+    run = await session.get(Run, run_id, populate_existing=True)
+    if run is None or run.status != RunStatus.QUEUED or run.waiting_start is None:
+        return
+    run.status, run.outcome = RunStatus.FINISHED, RunOutcome.FAILED
+    session.add(
+        Notification(
+            run_id=run.id,
+            project_id=run.project_id,
+            task_key=run.task_key,
+            notification_type=NotificationType.RUN_FAILED,
+            severity=NotificationSeverity.ERROR,
+            title=f"{run.task_key} did not start"[:300],
+            body=why,
+            dedupe_key=f"{NotificationType.RUN_FAILED}:{run.id}",
+        )
+    )
+    await session.commit()

@@ -1,8 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { tasksQuery, type Task } from "@/api/task-queries";
 import { TaskLink } from "@/components/links";
 import { None, Section } from "@/components/tasks/sidebar-section";
 import { TaskStateBadge } from "@/components/tasks/task-bits";
@@ -12,7 +10,6 @@ import { TotalCost } from "@/components/tasks/task-totals";
 import { formatDuration, taskRunSeconds } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
-import { optimisticQueue } from "@/lib/optimistic-queue";
 import { isInternalKey } from "@/lib/task-key";
 import { KeyValue } from "@/components/ui/key-value";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -49,13 +46,13 @@ function KeyList({
   );
 }
 
-/** Where the task would join the queue as it runs, if it would (`@/lib/optimistic-queue`). */
+/** Where the task would join the queue as it runs, if it would (`TaskDetail.optimistic_position`). */
 function Joins({
   project,
   place,
 }: {
   project: string;
-  place: { position: number; after: string[] };
+  place: { position: number; after: readonly string[] };
 }) {
   return (
     <span className="flex flex-wrap items-center gap-x-1 text-muted-foreground">
@@ -68,27 +65,25 @@ function Joins({
 }
 
 /** Where the task stands in the queue, as the scheduler's preview puts it, with its most specific hold. */
-function QueuePlace({
-  project,
-  task,
-  list,
-}: {
-  project: string;
-  task: Detail;
-  list: readonly Task[] | undefined;
-}) {
+function QueuePlace({ project, task }: { project: string; task: Detail }) {
   if (task.queue === "running") return <span>Running</span>;
   if (task.queue === "next") {
     return (
       <span>
-        <span className="font-mono font-bold">#{task.position}</span> in the queue
+        {task.position ? (
+          <>
+            <span className="font-mono font-bold">#{task.position}</span> in the queue
+          </>
+        ) : (
+          "In queue"
+        )}
         {task.hold && <span className="text-muted-foreground"> · {HOLD_LABELS[task.hold]}</span>}
       </span>
     );
   }
   if (task.queue === "held") {
     const hold = taskHold(task);
-    const joins = list && optimisticQueue(list).find((entry) => same(entry.task.key, task.key));
+    const { optimistic_position: position, after = [] } = task;
     return (
       <>
         <Tooltip content={taskHoldDetail(task)} side="left">
@@ -99,7 +94,9 @@ function QueuePlace({
             )}
           </span>
         </Tooltip>
-        {joins && <Joins project={project} place={joins} />}
+        {position != null && after.length > 0 && (
+          <Joins project={project} place={{ position, after }} />
+        )}
       </>
     );
   }
@@ -109,18 +106,7 @@ function QueuePlace({
   return <span className="text-muted-foreground">Not in fact&apos;s queue</span>;
 }
 
-function Relations({
-  project,
-  task,
-  list,
-}: {
-  project: string;
-  task: Detail;
-  list: readonly Task[] | undefined;
-}) {
-  const blocks = list
-    ?.filter((other) => other.depends_on.some((dep) => same(dep, task.key)))
-    .map((other) => other.key);
+function Relations({ project, task }: { project: string; task: Detail }) {
   const waiting = (key: string) => task.blocked_by.some((b) => same(b, key));
   // An ancestor not marked ready holds the task as a dependency not done does; it comes first in `blocked_by`.
   const gate = task.blocked_by.find((b) => !task.depends_on.some((dep) => same(dep, b)));
@@ -151,7 +137,7 @@ function Relations({
         />
       </Section>
       <Section term="Blocks">
-        {blocks ? <KeyList project={project} keys={blocks} /> : <span>…</span>}
+        <KeyList project={project} keys={task.blocks ?? []} />
       </Section>
     </>
   );
@@ -191,14 +177,12 @@ function Totals({ task }: { task: Detail }) {
 }
 
 export function TaskSidebar({ project, task }: { project: string; task: Detail }) {
-  // the project's list: what this task blocks, and where it would join the queue
-  const list = useQuery(tasksQuery(project)).data;
   return (
     <dl aria-label="About the task" className="flex min-w-0 flex-col">
       <Section term="State and queue place">
         <div className="flex flex-col gap-1">
           <TaskStateBadge task={task} />
-          <QueuePlace project={project} task={task} list={list} />
+          <QueuePlace project={project} task={task} />
         </div>
       </Section>
       {task.schedule && (
@@ -222,7 +206,7 @@ export function TaskSidebar({ project, task }: { project: string; task: Detail }
       )}
       <TaskFields project={project} task={task} />
       {/* an internal task has no tracker, so no parent, sub-issues or dependencies */}
-      {!isInternalKey(task.key) && <Relations project={project} task={task} list={list} />}
+      {!isInternalKey(task.key) && <Relations project={project} task={task} />}
     </dl>
   );
 }

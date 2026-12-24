@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT
 from mirror_github import MirrorGitHub
-from project_tasks_env import PLANNED, READY, T0, TASKS, _add_run, _mirror, github, settings  # noqa: F401 - fixtures
+from project_tasks_env import NEEDS_HUMAN, PLANNED, READY, T0, TASKS, _add_run, _mirror, github, settings  # noqa: F401 - fixtures
 from scheduler_env import connect_runner
 
 
@@ -25,7 +25,7 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
     change_set = {"output_type": "change_set", "state": "closed", "data": {"prs": [pr]}}
     await client.put(f"/api/v1/runs/{failed}/outputs/change_set", json=change_set)
 
-    tasks = (await client.get(TASKS)).json()
+    tasks = (await client.get(TASKS)).json()["tasks"]
 
     states = {t["key"].removeprefix("gh:acme/app"): (t["state"], t["blocked_by"]) for t in tasks}
     assert states == {
@@ -53,12 +53,12 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
     assert places == [  # the order the page lists them: running, the queue in start order, held, not ready
         ("6", "running", None, None),
         ("1", "next", 1, None),
-        ("11", "held", None, "parent"),
         ("3", "held", None, "dependency"),
         ("5", "held", None, "needs_human"),
+        ("11", "held", None, "parent"),
+        ("4", "not_ready", None, None),
         ("10", "not_ready", None, None),
         ("12", "not_ready", None, None),
-        ("4", "not_ready", None, None),
     ]
 
 
@@ -66,15 +66,20 @@ async def test_filters_narrow_the_list(app: FastAPI, client: AsyncClient, github
     await _mirror(app, github)
 
     async def keys(**params: str) -> list[str]:
-        return sorted(t["id"] for t in (await client.get(TASKS, params=params)).json())
+        return sorted(t["id"] for t in (await client.get(TASKS, params=params)).json()["tasks"])
 
     assert await keys(state="blocked") == ["11", "3"]
     assert await keys(type="bug") == ["1"]
     assert await keys(priority="medium", complexity="standard", state="planned") == ["10", "4"]
     assert await keys(text="ISSUE 5") == ["5"]
+    assert await keys(shown_state="ready") == ["1", "11", "3", "6"]  # what holds a ready task is its detail
+    assert await keys(shown_state="done", scope="closed") == ["2"]
+    assert (await client.get(f"/api/v1/projects/{PROJECT}/task-labels")).json() == sorted(
+        {"fact:idea", NEEDS_HUMAN, PLANNED, READY, "type:bug"}
+    )
     assert await keys(scope="closed") == ["2"]
     assert len(await keys(scope="all")) == 9  # noqa: PLR2004 - the 8 open ones and the closed one
-    closed = (await client.get(TASKS, params={"scope": "closed"})).json()[0]
+    closed = (await client.get(TASKS, params={"scope": "closed"})).json()["tasks"][0]
     assert (closed["state"], closed["queue"], closed["position"]) == ("closed", None, None)
     assert (await client.get(TASKS, params={"state": "nope"})).status_code == 422  # noqa: PLR2004
     assert (await client.get("/api/v1/projects/nope/tasks")).status_code == 404  # noqa: PLR2004
@@ -88,7 +93,7 @@ async def test_closed_since_lists_the_tasks_closed_in_the_window(
     await _mirror(app, github)
 
     async def closed(since: str) -> list[tuple[str, str, str]]:
-        found = (await client.get(TASKS, params={"scope": "closed", "closed_since": since})).json()
+        found = (await client.get(TASKS, params={"scope": "closed", "closed_since": since})).json()["tasks"]
         return sorted((t["id"], t["close_reason"], t["closed_at"]) for t in found)
 
     assert await closed("2026-11-01T05:00:00Z") == [("8", "not_planned", "2026-11-01T10:00:00Z")]
@@ -105,7 +110,7 @@ async def test_closed_tasks_come_newest_closed_first_in_pages(
     await _mirror(app, github)
 
     async def ids(**params: str | int) -> list[str]:
-        return [t["id"] for t in (await client.get(TASKS, params={"scope": "closed", **params})).json()]
+        return [t["id"] for t in (await client.get(TASKS, params={"scope": "closed", **params})).json()["tasks"]]
 
     assert await ids() == ["8", "9", "2"]
     assert await ids(type="human") == ["9"]
@@ -131,7 +136,7 @@ async def test_task_totals_sum_known_costs_and_count_unknown_ones(
             )
         await session.commit()
 
-    totals = {t["id"]: t["totals"] for t in (await client.get(TASKS)).json()}
+    totals = {t["id"]: t["totals"] for t in (await client.get(TASKS)).json()["tasks"]}
     detail = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
 
     expected = {
@@ -162,7 +167,7 @@ async def test_a_paused_project_still_shows_each_tasks_own_hold(
     await _mirror(app, github)
     await client.post(f"/api/v1/projects/{PROJECT}/pause")
 
-    tasks = {t["id"]: t for t in (await client.get(TASKS)).json() if t["queue"] == "held"}
+    tasks = {t["id"]: t for t in (await client.get(TASKS)).json()["tasks"] if t["queue"] == "held"}
 
     assert {i: (t["hold"], t["task_hold"]) for i, t in tasks.items()} == {
         "1": ("paused", None),
@@ -202,7 +207,7 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
                 session.add(Step(run_id=ids[n], started_at=at, **step))
         await session.commit()
 
-    runs = {t["id"]: t["last_run"] for t in (await client.get(TASKS)).json() if t["last_run"]}
+    runs = {t["id"]: t["last_run"] for t in (await client.get(TASKS)).json()["tasks"] if t["last_run"]}
 
     where = {i: (r["stage"]["label"], r["waiting_for"]) for i, r in runs.items()}
     assert where == {

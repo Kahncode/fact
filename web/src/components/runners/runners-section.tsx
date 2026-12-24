@@ -69,7 +69,7 @@ export function RunnersSection({ project }: { project: Schemas["ProjectDetail"] 
       )}
       {pools.data?.length === 0 && <NoPools project={project.name} />}
       {pools.data?.map((pool) => (
-        <PoolCard key={pool.name} project={project.name} pool={pool} />
+        <PoolCard key={pool.name} project={project.name} pool={pool} quiet={project.quiet} />
       ))}
     </Section>
   );

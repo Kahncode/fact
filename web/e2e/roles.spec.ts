@@ -32,7 +32,7 @@ test("a viewer reads vault: the viewer's banner, no Settings, New task off", asy
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
   await expect(tabs(page)).toHaveText([
     "Home",
-    "Inbox",
+    "Inbox1", // its held task
     "Chats",
     "Tasks",
     "Runs",
@@ -83,7 +83,7 @@ test("a member acts on vault: the Inbox, New task on, no Settings", async ({ pag
   await page.goto("/projects/vault");
   await expect(tabs(page)).toHaveText([
     "Home",
-    "Inbox",
+    "Inbox1", // its held task
     "Chats",
     "Tasks",
     "Runs",
@@ -103,7 +103,7 @@ test("an admin of vault has Settings and its Danger zone", async ({ page, seeded
   await page.goto("/projects/vault");
   await expect(tabs(page)).toHaveText([
     "Home",
-    "Inbox",
+    "Inbox1", // its held task
     "Chats",
     "Tasks",
     "Runs",

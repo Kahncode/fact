@@ -32,5 +32,7 @@ export const RUNNER_POLL_MS = WINDOW_MS.list;
 /** The API itself: its version, the factory's halt, an upgrade holding it. */
 export const API_POLL_MS = MINUTE_MS;
 
+/** Nor are the Label filter's choices: a new label can wait. */
+export const LABELS_STALE_MS = MINUTE_MS;
 /** A project's commands are not read again within this: a new chat's report replaces them, nothing waits on it. */
 export const COMMANDS_STALE_MS = MINUTE_MS;

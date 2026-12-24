@@ -23,6 +23,7 @@
     "#226": ["running", "Running", prRef(415), "medium", "feature · standard", [1, "52m", "$0.96"], true, "Running"],
     "#233": ["passed", "Ready", mono("#1 in queue"), "high", "feature · standard", null, false, "Ready"],
     "#236": ["passed", "Ready", `after ${wait("#228", "waiting")}`, "low", "feature · standard", null, false, "Blocked by another task"],
+    "#235": ["passed", "Ready", "in queue", "low", "feature · standard", null, false, "Ready"],
     "#224": ["waiting", "Needs you", "run failed", "urgent", "bug · trivial", [1, "51m", "$2.08"], false, "Held by a run's end"],
     "#237": ["waiting", "Needs you", "a task for you", "high", "chore · standard", null, false, "Held with no run"],
     "#240": ["waiting", "Needs you", "a task for you", "medium", "human", null, false, "Human task"],
@@ -40,6 +41,14 @@
   const plain = (keys, paused) => table(COLUMNS, keys.map((k) => ({ cells: rowOf(k, paused), to: ["task", ROWS[k][7]] })));
   const OPTIMISTIC = "Optimistic: assumes each task it waits on finishes and merges first. The scheduler decides when it gets there.";
 
+  /** A group's end while more of its tasks wait: the next page loads as it scrolls into view. */
+  const more = `<div class="row" style="justify-content:center">${loading("Loading more…")}</div>`;
+  /** Past the first 50 a ready task has no number, and the rest of Next up loads as you scroll. */
+  function longNextUp() {
+    const past = { cells: ["", ...rowOf("#235")], to: ["task", "Ready"] };
+    const last = { cells: [`<span class="fx-tposn on">50</span>`, ...rowOf("#233").map((c, at) => (at === 1 ? status("passed", "Ready", mono("#50 in queue")) : c))], to: ["task", "Ready"] };
+    return group("queue", "Next up", 84, table(["#", ...COLUMNS], [last, past]) + more);
+  }
   function nextUp(paused) {
     if (paused) return group("queue", "Next up", 0, empty("ticked", "No tasks ready", "", "small"));
     const first = { cells: [`<span class="fx-tposn on">1</span>`, ...rowOf("#233")], to: ["task", "Ready"] };
@@ -48,7 +57,7 @@
     return group("queue", "Next up", 1, html, ` <span class="plus">+1</span><span title="${OPTIMISTIC}">${icon("info")}</span>`);
   }
   function held(paused) {
-    const rows = (heading, keys) => [{ group: heading }, ...keys.map((k) => ({ cells: rowOf(k, paused), to: ["task", ROWS[k][7]] }))];
+    const rows = (heading, keys) => [{ group: `${heading} · ${keys.length}` }, ...keys.map((k) => ({ cells: rowOf(k, paused), to: ["task", ROWS[k][7]] }))];
     const groups = paused
       ? [...rows("Needs you", ["#224", "#237", "#240"]), ...rows("Waiting on other tasks", ["#236"]), ...rows("Parent not ready", ["#239"]), ...rows("Paused", ["#233"])]
       : [...rows("Needs you", ["#224", "#237", "#240"]), ...rows("Parent not ready", ["#239"])];
@@ -76,6 +85,7 @@
   const QUEUE_BODY = {
     Queue: () => queue(false),
     Paused: () => queue(true),
+    "A long queue": () => group("runs", "Running", 2, plain(["#231", "#226"])) + longNextUp() + held(false),
     "Read viewer": () => queue(false),
     "Public visitor": () => queue(false),
     "Reading from GitHub": () => READING + group("runs", "Running", 1, plain(["#231"])) + group("queue", "Next up", 0, empty("ticked", "No tasks ready", "", "small")),
@@ -110,6 +120,7 @@
     if (state === "No open tasks") return head + empty("ticked", "No open tasks", "What's next?", "page");
     const paused = state === "Paused";
     if (state === "Reading from GitHub") return head + READING + phoneGroup("Running", 1, ["#231"]);
+    if (state === "A long queue") return head + phoneGroup("Running", 2, ["#231", "#226"]) + phoneGroup("Next up", 84, ["#233", "#235"]) + more;
     const next = paused ? `<h3 style="font-size:16px">Next up <b style="font-family:var(--font-mono)">0</b></h3>${empty("ticked", "No tasks ready", "", "small")}` : phoneGroup("Next up", "1 +1", ["#233", "#236"]);
     const heldKeys = paused ? ["#224", "#237", "#240", "#236", "#239", "#233"] : ["#224", "#237", "#240", "#239"];
     const note = paused ? `<p class="cap" style="font-size:14px">Its tasks are held: project paused. The banner at the top of the page says why.</p>` : "";
@@ -123,7 +134,7 @@
     name: "Tasks: Queue",
     tab: "Tasks",
     note: "What comes next, in the scheduler's order: what needs you, what runs, what starts next and what is held, grouped by what holds it. Rows have no actions: a run starts on the task's page.",
-    states: ["Queue", "Paused", "Reading from GitHub", "No open tasks", "Loading", "Error", "Read viewer", "Public visitor", "Views sheet"],
+    states: ["Queue", "Paused", "A long queue", "Reading from GitHub", "No open tasks", "Loading", "Error", "Read viewer", "Public visitor", "Views sheet"],
     desktop: (state) => layout("Queue", state, QUEUE_BODY[state]()),
     phone: queuePhone,
   });

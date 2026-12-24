@@ -39,6 +39,7 @@ from fact.core.model_columns import USD, _ts, new_id
 from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.push_models import OpenView, PushCheck, PushDevice  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.quiet_models import QuietTimes, WaitingStart
 from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
     GitHubDispatch,
@@ -74,7 +75,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
-class Project(Base):
+class Project(QuietTimes, Base):
     """The project registry: a project exists when it has a row (`fact.api.projects`), not when `fact.yaml` names it."""
 
     __tablename__ = "projects"
@@ -146,7 +147,7 @@ class Repository(Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class Run(Base):
+class Run(WaitingStart, Base):
     __tablename__ = "runs"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)

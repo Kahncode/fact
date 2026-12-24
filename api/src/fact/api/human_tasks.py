@@ -11,20 +11,25 @@ so a write-through that closes its last blocker brings it in at once, and in eac
 `notify_held` keeps it to one per hold.
 """
 
+from collections.abc import Collection
 from datetime import datetime
 
 from fact.api.held_notifications import Due, held_rows, is_held, notify_held
 from fact.api.mirror.compute import Rows, closed_unfinished, human_waits, is_human
-from fact.api.mirror.reads import with_references
+from fact.api.mirror.reads import with_blockers
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-async def notify_due(session: AsyncSession, now: datetime, rows: Rows | None = None) -> list[str]:
-    """Add the `task_held` of every held human task now due that has none; return their keys."""
+async def notify_due(
+    session: AsyncSession, now: datetime, rows: Rows | None = None, *, skip: Collection[str] = ()
+) -> list[str]:
+    """Add the `task_held` of every held human task now due that has none (but for `skip`); return their keys."""
     if rows is None:  # the sweep: the held rows and what their rules read, never the whole table
-        rows = await with_references(session, await held_rows(session))
+        rows = await with_blockers(session, await held_rows(session, skip))
     notified: list[str] = []
     for row in list(rows.values()):
+        if row.project in skip:
+            continue
         if row.minimal or not is_human(row) or not is_held(row) or human_waits(row, rows):
             continue
         if await notify_held(session, row, now, Due(tuple(closed_unfinished(row, rows)))):

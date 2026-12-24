@@ -126,7 +126,7 @@ A web address in any text fact shows (a message, a question, a note, a transcrip
 
 ### Tables
 
-Every table is [DataTable](components.md#datatable): rows hover, a row that leads somewhere is clickable anywhere, columns sort. Below `lg` the tables of tasks, runs and projects are lists ([The narrow layout](#the-narrow-layout)).
+Every table is [DataTable](components.md#datatable): rows hover, a row that leads somewhere is clickable anywhere, columns sort unless the list loads a page at a time. Below `lg` the tables of tasks, runs and projects are lists ([The narrow layout](#the-narrow-layout)).
 
 A column whose meaning is not obvious explains itself once, in a tooltip on its header (dotted underline), never in every row. A total sits in a last row that never sorts.
 

@@ -10,6 +10,7 @@ before it reaches Temporal, so a workflow of a run always has its row; the grace
 namespace.
 """
 
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 from fact.api.sync.closed_runs import GRACE
@@ -30,10 +31,14 @@ ORPHAN = "orphan: no run in the factory database"
 BATCH = 500  # workflow ids looked up in the runs table at once
 
 
-async def terminate_orphans(state: State, now: datetime) -> list[str]:
-    """Terminate the open workflows over `GRACE` old (at `now`) with no run row, in every project's namespace; their ids."""
+async def terminate_orphans(state: State, now: datetime, skip: Collection[str] = ()) -> list[str]:
+    """
+    Terminate the open workflows over `GRACE` old (at `now`) with no run row; return their ids.
+
+    In the namespace of every project not in `skip`.
+    """
     async with state.sessions() as session:
-        projects = list(await session.scalars(select(Project.name)))
+        projects = list(await session.scalars(select(Project.name).where(Project.name.not_in(skip))))
     terminated: list[str] = []
     for namespace in namespaces(projects):
         terminated += await _terminate_in(state, namespace, now)
