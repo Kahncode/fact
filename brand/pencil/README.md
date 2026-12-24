@@ -22,7 +22,8 @@ would miss a change to the script.
 `brand/avatar.png` (1024 x 1024, square, never cropped round) is fact's picture on other services: the GitHub App and
 the Discord bot. It is the logomark's two masks filled with the light theme's `ink` and `sage` on `paper`: render it
 again and upload it there when the logomark or one of those tokens changes. `web/public/brand/avatar.png`, the app's
-favicon, is the same picture at 500 x 500; the site builds its own from the masks (`site/src/pages/favicon.svg.ts`).
+favicon, is the same picture at 500 x 500, and `icon-192.png` and `icon-512.png` beside it, the installed app's icons,
+are plain resizes of it at 192 x 192 and 512 x 512; the site builds its own from the masks (`site/src/pages/favicon.svg.ts`).
 
 `brand/share.html` draws `site/src/assets/share.png` (1200 x 630), the picture a link to `sofact.dev` unfurls to: the
 logomark, the hero's headline and the start of its lede, from the site's tokens and fonts (`pnpm install` in `site/`
