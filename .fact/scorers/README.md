@@ -15,7 +15,7 @@ fact's stock scorers, which every project extending `stock` gets (a file at the 
   | `review_high`, `review_medium`, `review_low` | Findings of the run's first completed review, by severity |
   | `criteria_unmet` | Acceptance criteria that review marked not met |
   | `checks_fixes`, `address_rounds`, `ci_fixes` | Sessions that fixed the checks, addressed the agent review, fixed CI: those that ended `passed`, so one interrupted and resumed counts once |
-  | `coding_minutes` | Time of the implement, checks fix and address sessions together, interrupted ones included and CI fixes left out |
+  | `coding_minutes` | Time of the implement, checks fix and address sessions together, interrupted ones included and CI fixes left out; not written when none was timed |
 
   A review that found nothing scores 0; a run without a completed review gets none of the four review scores.
 

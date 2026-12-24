@@ -107,7 +107,7 @@ It is a background run: the scheduler starts one only when a pool can take it an
 
 A scorer task is held as any task is, by the failure cap over its failed scoring runs and by `fact:needs-human` ([task holds](task-holds.md)).
 
-The workspace is cut at the first scored run's result, and its clone holds every scored run's commits. Each checkout cleans what the scorer left, but for the ignored files setup made, then puts the clone at the next result. It is detached, so the scoring run's own result stays empty.
+The workspace is prepared at the scorer's first `checkout`, so a scorer that calls none, such as `rework`, has none. It is cut at the first scored run's result, and its clone holds every scored run's commits. Each checkout cleans what the scorer left, but for the ignored files setup made, then puts the clone at the next result. It is detached, so the scoring run's own result stays empty.
 
 A live run's result is the head its PRs were last pushed at, compared with its fork point from the default branch. A dry run's result is its bundles on their bases. A result that cannot be reached is named `missing`, and the clone goes back to its branch.
 
