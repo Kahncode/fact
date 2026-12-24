@@ -13,7 +13,8 @@ the run that the scheduler would start again from a fresh clone.
 A step the account's usage limit refused (`outputs.session_end` `rate_limited`) is none of these: the run waits for the
 reset and resumes the session, counting no retry (`fact.sdk.pool_holds`). A session whose harness found its credential
 missing or refused (`outputs.session_end` `credential_error`) is a runner configuration error: it takes no retry either,
-its pool is paused, and the session goes on once a person resumed it (`fact.sdk.runner_configuration`).
+its pool is paused, and the session goes on in another, or once a person resumed it
+(`fact.sdk.runner_configuration`).
 
 A session that answered `blocked` with a `question` or a `blocker` is resumed once a person answered it (`fact.sdk.asking`, through
 `AgentSteps.session`), as many times as it asks; this is not a resume these rules count.

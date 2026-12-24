@@ -55,7 +55,9 @@ The scheduler's start is refused (409) for more reasons, so a stale mirror never
 - it carries `fact:needs-human`;
 - a [chat is open on it](task-holds.md#a-chat-open-on-a-ready-task);
 - it is at the failure cap, unless a person released the streak;
-- its pool is at its cap.
+- none of its project's pools can take it: each is paused, at its cap or without a free runner.
+
+Otherwise the start picks [its pool](scheduler.md#choosing-the-pool), and the run's row and input name it.
 
 A person's start and a restart ignore these. Either removes `fact:needs-human` from a held task before it starts; failing to is 502. A planning run's start leaves the label and the task's `task_held` alone: a chat never releases a hold.
 

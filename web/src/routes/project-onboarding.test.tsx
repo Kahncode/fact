@@ -20,7 +20,7 @@ const PROJECT = {
   visibility: "private",
   access: "admin",
   open_runs: 0,
-  settings: { runner_pool: "default" },
+  settings: { pools: [{ name: "default", priority: 0 }] },
 };
 
 const NO_RUNNER: Schemas["ProjectProblem"] = {

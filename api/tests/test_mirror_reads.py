@@ -49,7 +49,7 @@ async def _candidates(app: FastAPI, rows: list[MirroredTask]) -> tuple[list[str]
         await session.commit()
     async with app.state.sessions() as session:
         with loaded_keys() as keys:
-            found = await candidates(app.state.settings, session, [Member(project=PROJECT)], {})
+            found = await candidates(app.state.settings, session, Member(project=PROJECT))
     return [t.task_id for t in found], keys
 
 

@@ -1,7 +1,7 @@
 """
 The GitHub runners part of a project's GitHub check (`POST /projects/{project}/github/check`).
 
-For a project on a `github` pool (`docs/spec/github-runners.md`, GitHub runners), whether the App can
+For a project with a `github` pool (`docs/spec/github-runners.md`, GitHub runners), whether the App can
 dispatch its runner workflow in the home: the installation grants `actions: write`, and the workflow file is on the
 home's default branch. Each missing one is named in `problems`. Never the token.
 """
@@ -12,7 +12,7 @@ from fact.api.projects import ref_of
 from fact.core.github import GitHubApp, GitHubError
 from fact.core.github.actions import WORKFLOWS_DIR, workflow_exists
 from fact.core.models import Project, Repository
-from fact.core.project_config import project_pool
+from fact.core.project_config import project_pools
 from fact.core.settings import Settings
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -34,13 +34,13 @@ class GitHubRunnerCheck(BaseModel):
 async def runner_check(
     settings: Settings, session: AsyncSession, project: Project, app: GitHubApp
 ) -> GitHubRunnerCheck | None:
-    """Check what a `github` pool's dispatch needs; None when the project is on another pool or its config unreadable."""
+    """Check what a `github` pool's dispatch needs; None when the project has none or its config is unreadable."""
     try:
         config = await project_settings(settings, ref_of(project), app)
     except HomeError:
         return None  # the Settings tab says why the config cannot be read
-    pool = project_pool(project.name, config)
-    if pool.runner_workflow is None:
+    pool = next((p for p in project_pools(project.name, config) if p.runner_workflow is not None), None)
+    if pool is None or pool.runner_workflow is None:
         return None
     home = project.home_repo
     branch = await session.scalar(

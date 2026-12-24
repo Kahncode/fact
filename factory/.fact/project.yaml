@@ -3,6 +3,6 @@
 # (docs/spec/project-config.md, The factory project). Its name starts with `_`, which no name a person chooses may.
 name: _factory
 # The fact versions this config and its workflows work with: it ships with fact, so this one.
-fact: ">=0.29"
+fact: ">=0.30"
 # No repositories, and no tracker: its tasks would be internal.
-# Its runner pools are the factory's own, `pools` and `factory.runner_pool` in fact.yaml, not keys here.
+# Its runner pools are the factory's own, `pools` in fact.yaml, not keys here.

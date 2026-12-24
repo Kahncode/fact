@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.auth import pool_tokens
-from fact.api.pools import pool_held
+from fact.api.pool_loads import pool_loads
 from fact.api.scheduler import start_all, start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
@@ -23,6 +23,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
 from scheduler_env import FakeTemporal, connect_runner, write_config
+from task_repo import PROJECT
 
 POOL = "acme/local"  # acme's own pool
 NONE_CONNECTED = f"no runner of pool {POOL} is connected"
@@ -58,7 +59,7 @@ def _heartbeat(free: int, machine: str = "m1") -> dict:
 async def test_with_no_runner_connected_nothing_starts_and_the_preview_says_why(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
-    assert (await start_next(app.state, POOL)).reason == NONE_CONNECTED
+    assert (await start_next(app.state, PROJECT)).reason == NONE_CONNECTED
     assert temporal.started == []
 
     preview = (await client.get("/api/v1/scheduler/preview")).json()
@@ -79,7 +80,7 @@ async def test_starts_never_exceed_the_free_slots_the_runners_advertise(
     await start_all(app.state)
 
     assert len(temporal.started) == 2  # the cap is 3, the runners advertise 2  # noqa: PLR2004
-    result = await start_next(app.state, POOL)
+    result = await start_next(app.state, PROJECT)
     assert result.reason == f"the runners of pool {POOL} have no free slot"
     pools = (await client.get("/api/v1/pools")).json()
     runners = next(p for p in pools if p["name"] == POOL)["runners"]
@@ -103,7 +104,7 @@ async def test_two_machines_join_one_pool_each_with_its_token_and_its_cap_counts
     await start_all(app.state)
 
     assert len(temporal.started) == 3  # four slots free across the two machines, the pool's cap is 3  # noqa: PLR2004
-    assert (await start_next(app.state, POOL)).reason == "max_concurrent_runs 3 reached"
+    assert (await start_next(app.state, PROJECT)).reason == f"runner pool {POOL} max_concurrent_runs 3 reached"
     pools = (await client.get("/api/v1/pools")).json()
     runners = next(p for p in pools if p["name"] == POOL)["runners"]
     assert sorted((r["machine_id"], r["slots"]) for r in runners) == [("laptop", 2), ("pc", 2)]
@@ -114,7 +115,7 @@ async def test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     await connect_runner(app.state, free=2, seen=utcnow() - timedelta(minutes=2, seconds=1))
-    assert (await start_next(app.state, POOL)).reason == NONE_CONNECTED
+    assert (await start_next(app.state, PROJECT)).reason == NONE_CONNECTED
 
     response = await client.put(HEARTBEAT, json=_heartbeat(free=2), headers=await _runner(app))
 
@@ -165,18 +166,20 @@ async def test_a_github_pool_is_held_until_a_long_lived_runner_of_its_project_ho
     """Its jobs start per run, but the project's workflows run on a long-lived runner of one of its pools."""
     github = keyed("acme", RunnerPoolSettings(name="actions", type="github"))
     factory = keyed("_factory", RunnerPoolSettings(name="actions", type="github"))
-    async with app.state.sessions() as session:
-        held = await pool_held(session, github)
-        assert held == ("no long-lived runner of project acme's pools is connected to run its workflows", None)
-        assert await pool_held(session, factory) is None  # the factory's workflows run in the control worker
+    local = keyed("acme", RunnerPoolSettings(name="local"))
+
+    async def hold(*pools: RunnerPoolSettings) -> str:
+        async with app.state.sessions() as session:
+            return (await pool_loads(session, pools))[0].hold
+
+    missing = "no long-lived runner of project acme's pools is connected to run its workflows"
+    assert await hold(github, local) == missing
+    assert await hold(factory) == ""  # the factory's workflows run in the control worker
 
     await connect_runner(app.state, pool="beta/local")  # another project's runner hosts nothing of acme's
-    async with app.state.sessions() as session:
-        assert await pool_held(session, github) is not None
+    assert await hold(github, local) == missing
     await connect_runner(app.state)  # acme/local's
-
-    async with app.state.sessions() as session:
-        assert await pool_held(session, github) is None
+    assert await hold(github, local) == ""
 
 
 async def test_each_connected_runner_says_how_it_runs_the_pool(app: FastAPI, client: AsyncClient) -> None:
@@ -213,7 +216,7 @@ async def test_a_runner_that_says_it_stopped_is_gone_at_once_and_back_at_its_nex
 
     assert (await client.delete(HEARTBEAT, headers=runner)).status_code == HTTPStatus.NO_CONTENT
     assert await shown() == (False, True)
-    assert (await start_next(app.state, POOL)).reason == NONE_CONNECTED
+    assert (await start_next(app.state, PROJECT)).reason == NONE_CONNECTED
 
     await client.put(HEARTBEAT, json=beat, headers=runner)
     assert (await shown())[0]

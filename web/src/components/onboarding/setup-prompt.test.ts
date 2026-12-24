@@ -17,7 +17,7 @@ const FACTS = {
   docs_url: "https://app.sofact.dev/docs/agents/0.28.0-3f9c1b7a2e/",
   check_command: CHECK,
   starter_files: [
-    { path: ".fact/project.yaml", content: "name: widgets\nrunner_pool: default\n" },
+    { path: ".fact/project.yaml", content: "name: widgets\nextends: stock\n" },
     { path: ".fact/repo.yaml", content: "test: []\n" },
   ],
 };
@@ -31,7 +31,7 @@ test.each([
   expect(prompt).toContain("fact 0.28.0");
   expect(prompt).toContain(`${FACTS.docs_url}config.md`);
   expect(prompt).toContain(CHECK);
-  expect(prompt).toContain("name: widgets\nrunner_pool: default");
+  expect(prompt).toContain("name: widgets\nextends: stock");
   expect(prompt).toContain("pull request on `trunk`");
 });
 

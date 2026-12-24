@@ -46,7 +46,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `session_secret` | Signs the UI's session cookie outside dev. |
 | `service_token` | The credential of the hosted control worker and task sync. |
 | `temporal_jwt_key` | The RSA key the API signs runners' Temporal JWTs with; unset, it issues none. |
-| `pools` | The factory's own runner pools, serving `_factory` alone. Default: one pool named `local`. |
+| `pools` | The factory's own runner pools, serving `_factory` alone, each with a name, a `priority` and a cap. Default: one pool named `local`. |
 | `projects` | Deprecated: imported once into the registry at the API's start, in a dev environment only. |
 
 ### Sections
@@ -60,7 +60,6 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `task_sync` | a full pass every `interval_seconds` 3600 of at most `max_seconds` 3300, a first sync looked for every `first_sync_poll_seconds` 5 and retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500, `hydrate_max_age_seconds` 600, `hydrate_closed_max_age_seconds` one day, `crawl_interval_seconds` one day, `crawl_pages_per_pass` 5; under `fact dev`, a pass every `dev_interval_seconds` 120 of at most `dev_max_seconds` 60. |
 | `interactive` | `idle_stop` 30 min: a planning session without a message that long ends, keeping its draft. |
 | `access` | `ttl` 15 min and `max_age` 6 h of a stored project role ([auth](auth.md)). |
-| `factory` | `runner_pool`: which of `pools` the factory project runs on. |
 | `worker` | `keep_awake` true, `config_poll_seconds` 30, `config_fallback_seconds` 300. |
 | `upgrade` | `repository`, `poll_seconds` 60, `drain_limit` 24 h, `stop_limit` 10 min, `deploy_environment` `production`, the GitHub environment whose deploy job may prepare a breaking upgrade ([upgrades](upgrades.md)). |
 | `artifact_store` | `s3` (`endpoint_url`, `region`, `bucket`, `access_key_id`, `secret_access_key`) and `presign_seconds` 900. Without `s3`, the local folder. |
@@ -73,7 +72,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 
 There is no factory-wide cap on runs. Concurrency is each pool's `max_concurrent_runs` (default 2), and a pool belongs to one project.
 
-Two pools of one name are refused, in the factory settings and in a project's config alike, and so is a `runner_pool` that names no declared pool.
+Two pools of one name are refused, in the factory settings and in a project's config alike.
 
 ### Runner-local settings
 
@@ -109,7 +108,7 @@ Commands are argument lists, never shell strings.
 | `name`, `fact` | The project's name, and the range of fact versions it works with. Both required. |
 | `repositories` | At least one: `full_name`, `role`, `default_branch` (`main`), `merge_order`. |
 | `task_source` | `{type: github, repo: owner/repo}`. Without one, the project has internal tasks only. |
-| `pools`, `runner_pool` | The project's runner pools and the one its runs use. None declared: one pool named `local`. |
+| `pools` | The project's runner pools, all used by its runs, the highest `priority` first ([runner pools](runner-pools.md)). None declared: one pool named `local`. |
 | `default_sandbox` | The sandbox of a workflow that names none, where a runner runs the pool in Docker; none set, fact's stock image, below. |
 | `workflows.plan` | The planning workflow Plan and New task start; without one the project has no planner. |
 | `step_defaults` | Overrides of the step limits, per executor. |
@@ -123,7 +122,7 @@ Commands are argument lists, never shell strings.
 
 Path globs are matched against the whole path: `*` stays within one folder and `**` spans any number, so `*.md` is a top-level file and `docs/**` everything under `docs/`.
 
-A pool entry is a name and `max_concurrent_runs`. A `github` pool also has its runner workflow's file name and `job_deadline_margin` ([GitHub runners](github-runners.md)). An old `runner_pool` mapping is refused with a message saying where its fields went.
+A pool entry is a name, a `priority` (an integer, 0 by default) and `max_concurrent_runs`. A `github` pool also has its runner workflow's file name and `job_deadline_margin` ([GitHub runners](github-runners.md)). A `runner_pool` is refused as an unknown field.
 
 The factory keys every pool by its owner and name, `<project>/<pool>`, and writes it `<project>.<pool>` in queue and file names. No pool name holds a dot, so the last one always splits them, and two projects may each have a pool named `docker`.
 

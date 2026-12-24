@@ -2,7 +2,7 @@
 `fire_schedule`, the one factory workflow: a scheduled task's Temporal Schedule starts it at each fire.
 
 It runs one control activity, `fire_scheduled_task`, which tells the API the task is due (`POST /tasks/{key}/fire`);
-the API then fills the project's pool through `start_project_pool`, so the project workflow starts the way every task
+the API then fills the project's pool through `start_ready`, so the project workflow starts the way every task
 starts (`start_next`) and never from here. It holds no state, and is served unversioned on `FACTORY_QUEUE` by the
 current control worker (`factory_worker.py`), so no upgrade drains it.
 """

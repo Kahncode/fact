@@ -20,8 +20,7 @@ Every start takes the task's pending instructions for its next run (`fact.api.ru
 `instructions` stored first: the run gets them in `RunInput.instructions`, and they are taken only once Temporal took it.
 """
 
-from dataclasses import replace
-from typing import Annotated, Any
+from typing import Annotated
 
 from fact.api import analytics_runs, audit, run_instructions
 from fact.api.auth import USER
@@ -35,18 +34,16 @@ from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input
 from fact.api.forced_starts import with_forced
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
-from fact.api.route_start import route_start
-from fact.api.routing import pinned
+from fact.api.route_start import routed_start
 from fact.api.run_start import (
-    FoundTask,
-    active_run_id,
     run_input,
     run_number,
     workflow_type,
 )
-from fact.api.run_start_checks import _release, builtin_pool, scheduler_refusal
+from fact.api.run_start_checks import _release
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
+from fact.api.start_pools import Prepared, start_pools
 from fact.api.task_branches import start_handoff
 from fact.api.temporal import connect_temporal
 from fact.api.upgrade_hold import refuse_if_held
@@ -56,12 +53,9 @@ from fact.core.benchmarks import Forced
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
-from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
-from fact.core.pools import RunnerPoolSettings
-from fact.core.project_config import project_pool
 from fact.core.run_links import run_link
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
@@ -70,7 +64,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
-from temporalio.client import Client
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError
 
@@ -112,33 +105,7 @@ class RunStarted(BaseModel):
     workflow_id: str
     workflow_type: str
     project: str
-
-
-async def _routed(  # noqa: PLR0913 - the start's facts
-    settings: Settings,
-    session: AsyncSession,
-    client: Client,
-    found: FoundTask,
-    *,
-    pool: RunnerPoolSettings,
-    body: RunStart,
-    trigger: RouteTrigger,
-) -> tuple[FoundTask, dict[str, Any]]:
-    """
-    Refuse a start the scheduler may no longer make or a task with an active run, then route it.
-
-    Return the task with its workflow and the start's pin: the version that routed it, so routing and running read the
-    same `.fact/` (none for a task naming its workflow).
-    """
-    if body.scheduled and (refusal := await scheduler_refusal(session, settings, found)):
-        raise HTTPException(status.HTTP_409_CONFLICT, refusal)
-    if active := await active_run_id(session, found.ref.name, found.check.task.key):
-        detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    routed = await route_start(settings, session, client, found, pool, scheduled=body.scheduled, trigger=trigger)
-    if routed is None:
-        return found, {}
-    return replace(found, workflow=routed.workflow), {"versioning_override": pinned(found.ref.name, routed.build_id)}
+    pool: str | None = None  # the key of the pool it starts on; None: a restart, which waits for a slot
 
 
 @router.post("/runs", status_code=status.HTTP_201_CREATED)
@@ -177,7 +144,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     scores_runs: list[str] | None = None,
     benchmark: BenchmarkStart | None = None,
     choice: str | None = None,
-    run_id: str | None = None,
+    prepared: Prepared | None = None,
     forced: Forced | None = None,
 ) -> RunStarted:
     """
@@ -196,21 +163,30 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     releases no hold and gets no handoff note; `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
     `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
     (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
-    gets the variant its point forces. `run_id`: the id of the session prepared while its person typed, which the run
-    takes (`fact.api.prepared_sessions`). `forced`: the variant Run on a task forces (`fact.api.forced_starts`).
+    gets the variant its point forces. `prepared`: the session prepared while its person typed, whose id and pool the
+    run takes. `forced`: the variant Run on a task forces (`fact.api.forced_starts`). The run's pool is picked among
+    its project's here (`fact.api.start_pools`), a restart's as it is granted its slot.
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
     await refuse_if_held(session)  # the kill switch or a breaking upgrade: nothing starts, a person's start included
     found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
     found = await with_forced(session, found, forced=forced, benchmark=benchmark, restart_of=body.restart_of)
-    builtin_pool(found)
+    start_pools(found)
     namespace = project_namespace(settings.temporal, found.ref.name)  # the run's project's (`_factory`: the factory's)
     client = await connect_temporal(state.temporal, namespace)  # after the checks: a refusal needs no Temporal
-    pool = project_pool(found.ref.name, found.config)
     restart = body.restart_of is not None
     trigger = _route_trigger(scheduled=body.scheduled, plan=plan, restart=restart)
-    found, pin = await _routed(settings, session, client, found, pool=pool, body=body, trigger=trigger)
+    found, pool, pin = await routed_start(
+        settings,
+        session,
+        client,
+        found,
+        scheduled=body.scheduled,
+        trigger=trigger,
+        within_cap=body.scheduled or dry is not None,
+        prepared=prepared,
+    )
     wf_type = workflow_type(found)
     picked = await start_pick(session, found.ref.name, wf_type, found.check.task.key, choice)
     bases = dry_bases(found, dry)
@@ -220,6 +196,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     # pending until a start takes them: this one, or the next if it fails
     await run_instructions.add(session, found.ref.name, found.check.task.key, author, body.instructions)
     await session.commit()
+    run_id = prepared.run_id if prepared else None
     for _ in range(RESERVE_ATTEMPTS):
         run = await _reserve(
             session,
@@ -233,6 +210,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             scores=scores_runs,
             benchmark=benchmark,
             run_id=run_id,
+            pool=None if restart else pool.name,
         )
         run_id = None  # a start Temporal refuses takes the next id
         given = [] if benchmark else await run_instructions.pending(session, run.project_id, run.task_key)
@@ -244,13 +222,12 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         spec = run_input(
             found,
             run.id,
+            pool,
             link,
             handoff,
-            started_by,
+            started_by=started_by,
             number=number,
             idle_stop=settings.interactive.idle_stop,
-            runner_workflow=pool.runner_workflow,
-            job_deadline_margin=pool.job_deadline_margin,
             proposal=draft.proposal if draft else None,
             resumed_session=draft.saved if draft else None,
             task_branch=task_branch,
@@ -292,4 +269,5 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         workflow_id=run.workflow_id,
         workflow_type=wf_type,
         project=found.ref.name,
+        pool=run.pool,
     )

@@ -1,7 +1,7 @@
 """
 The sections of the factory settings (`fact.core.settings.Settings`), and a registered project's reference.
 
-The sections: Temporal, the UI, the API, the task sync, access, the interactive sessions, Claude, the worker, the factory,
+The sections: Temporal, the UI, the API, the task sync, access, the interactive sessions, Claude, the worker,
 upgrades, GitHub runners, Supabase, the artifact store, and the error reports and analytics (Sentry, PostHog).
 """
 
@@ -9,7 +9,6 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
-from fact.core.pools import DEFAULT_POOL
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 
@@ -126,12 +125,6 @@ class WorkerSettings(_Section):
     # with GitHub webhooks on (the API records each `push` to a home or base), how often the round still asks each home
     # and base with `git ls-remote`, the fallback of a lost delivery (`fact.worker.config_heads`)
     config_fallback_seconds: float = 300.0
-
-
-class FactorySettings(_Section):
-    """The factory project's own settings (`fact.core.factory_project`): it has no `project.yaml` a person edits."""
-
-    runner_pool: str = DEFAULT_POOL  # the pool of `pools` its runs execute on (checked by `Settings`)
 
 
 class UpgradeSettings(_Section):

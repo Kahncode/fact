@@ -63,9 +63,9 @@ async def test_nothing_of_a_hidden_project_reaches_an_anonymous_visitor(seeded: 
     assert HIDDEN not in await _stream_hints(seeded)
 
 
-async def test_a_public_projects_pool_names_no_hidden_project(seeded: Seeded) -> None:
+async def test_a_public_projects_pools_name_no_hidden_project(seeded: Seeded) -> None:
     reply = await send(seeded, Who.ANONYMOUS, "GET", f"/api/v1/projects/{PUBLIC}")
-    assert HIDDEN not in json.dumps(json.loads(reply.body)["pool"])
+    assert HIDDEN not in json.dumps(json.loads(reply.body)["pools"])
 
 
 async def _stream_hints(seeded: Seeded) -> str:

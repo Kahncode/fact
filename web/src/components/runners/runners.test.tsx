@@ -23,6 +23,7 @@ test("each runner shows how it runs the pool, its runs, version and hold; Remove
   const card = await screen.findByRole("region", { name: "Pool default" });
   expect(card).toHaveTextContent("2 runners connected");
   expect(card).toHaveTextContent("1 of 4 slots free");
+  expect(card).toHaveTextContent("Priority 0");
   const kryopc = within(card).getByRole("row", { name: /kryopc/ });
   const studio = within(card).getByRole("row", { name: /studio-mac/ });
   const waiting = within(card).getByRole("row", { name: /Waiting to connect/ });

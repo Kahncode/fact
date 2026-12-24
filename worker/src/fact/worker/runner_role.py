@@ -57,6 +57,7 @@ from fact.core import generations
 from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.factory_project import is_factory
 from fact.core.logging import configure_logging, get_logger
+from fact.core.pools import pool_owner
 from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import default_machine_id, runner_headers
 from fact.core.settings import Settings, get_settings
@@ -272,7 +273,9 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
         projects = await _make_current(clients, served, http, settings, runner_who(machine_))
         await builtins.sync()  # each project's built-in workflows, whether its own load or not
-        unserved.started(versions.workers.serves, advertiser.woken)
+        unserved.started(
+            lambda pool: versions.workers.serves(pool_owner(pool)) and workers.serves(pool), advertiser.woken
+        )
         _log_started(settings, generation, machine_, projects)
         watcher = asyncio.get_running_loop().create_task(versions.run(settings.worker.config_poll_seconds))
         stack.push_async_callback(stop_task, watcher)  # before the workers stop: no swap half done

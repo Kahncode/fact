@@ -46,6 +46,7 @@ from fact.core.gates import GateDecision
 from fact.core.git_inputs import FactDirChangedInput, WorkspaceChangedInput
 from fact.core.pool_pause import PoolHoldAnswer, RunHold
 from fact.core.session_inputs import SessionFileInput
+from fact.core.slot_grants import GrantedPool, RunSlotAnswer
 from fact.core.step_inputs import AgentStepInput, ShellStepInput, StepInstructionsInput, StepOutcomeInput
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.review_wait import REVIEW_STAGE
@@ -95,6 +96,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
     fact_changed: bool = False  # whether the change touches `.fact/` (`fact_dir_changed`), adding the `fact_check`
     changed: bool = True  # whether the run has a change (`workspace_changed`); False: a design run's empty diff
     slot_free: bool = True  # how `record_run_slot` answers a run asking for a slot; False: the test grants it
+    slot_grants: list[GrantedPool] = field(default_factory=list)  # each slot granted at once; then in the run's pool
     pool_holds: list[RunHold | None] = field(default_factory=list)  # each `read_pool_hold` answer, then none
     # (activity, hold): once the run called that activity, every `read_pool_hold` answers the hold (`pool_holds` first)
     pool_held_from: tuple[str, RunHold] | None = None
@@ -123,9 +125,11 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
         self._call(RECORD_STEP_INSTRUCTIONS, spec)
 
     @activity.defn(name=RECORD_RUN_SLOT)
-    async def record_run_slot(self, spec: RunSlotInput) -> bool:
+    async def record_run_slot(self, spec: RunSlotInput) -> RunSlotAnswer:
         self._call(RECORD_RUN_SLOT, spec)
-        return spec.ask and self.slot_free
+        if spec.ask and self.slot_grants:
+            return RunSlotAnswer(holds_slot=True, granted=self.slot_grants.pop(0))
+        return RunSlotAnswer(holds_slot=spec.ask and self.slot_free)  # in the pool the run is on
 
     @activity.defn(name=READ_POOL_HOLD)
     async def read_pool_hold(self, spec: PoolHoldInput) -> PoolHoldAnswer:

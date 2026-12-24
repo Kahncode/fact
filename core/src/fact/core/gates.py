@@ -26,7 +26,8 @@ STEER = "steer"  # signal: a person's instruction (str), as `instruct` without i
 # API sends `steer` instead to a run of a fact version before `INSTRUCT_SINCE`, whose workflow has no such handler
 INSTRUCT = "instruct"
 INSTRUCT_SINCE = "0.17.1"
-SLOT_GRANTED = "slot_granted"  # signal, no argument: `start_next` gave the run asking for a slot one of its pool's
+# signal: the pool (`fact.core.slot_grants.GrantedPool`) in which `start_next` gave the run asking for a slot one
+SLOT_GRANTED = "slot_granted"
 GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a PR or issue: a wait on it polls now
 # update: `SessionAction` in, `SessionAck` out (None from an older workflow), accepted at once; refused unless an
 # interactive step waits for the person, but a `send` while a turn runs is queued as its next message

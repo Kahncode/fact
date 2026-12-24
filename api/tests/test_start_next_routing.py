@@ -75,7 +75,7 @@ async def _held(client: AsyncClient) -> list[tuple[str, str, bool]]:
 async def test_a_scheduled_start_whose_route_raises_holds_the_task_once_and_starts_the_next(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub, temporal: FakeTemporal
 ) -> None:
-    result = await start_next(app.state, POOL)
+    result = await start_next(app.state, PROJECT)
 
     assert temporal.started == ["run-gh-acme-app-2-1"]  # the next candidate
     assert temporal.pins == {"run-gh-acme-app-2-1": BUILD_ID}
@@ -91,7 +91,7 @@ async def test_a_scheduled_start_whose_route_raises_holds_the_task_once_and_star
 
     github.issues[1].labels.remove(NEEDS_HUMAN)  # a person releases it, the error still there
     await _sync(app, github)
-    again = await start_next(app.state, POOL)
+    again = await start_next(app.state, PROJECT)
 
     assert [s.task_key for s in again.skipped] == ["gh:acme/app#1"]  # refused again, with no run
     assert len(github.comments) == 1  # once per error: no second comment
@@ -103,14 +103,14 @@ async def test_a_scheduled_start_nothing_runs_the_project_for_holds_no_task_and_
 ) -> None:
     temporal.route, temporal.taken = lambda _task: TimeoutError(), False  # connected, but no worker takes the call
 
-    result = await start_next(app.state, POOL)
+    result = await start_next(app.state, PROJECT)
 
     assert "no runner is ready for the issues project" in result.skipped[0].reason
     assert NEEDS_HUMAN not in github.issues[1].labels
     assert (github.comments, await _held(client), temporal.started) == ([], [], [])
 
     temporal.route = lambda _task: "standard"  # its runner runs it now
-    await start_next(app.state, POOL)
+    await start_next(app.state, PROJECT)
 
     assert temporal.started == ["run-gh-acme-app-1-1"]
 
@@ -120,7 +120,7 @@ async def test_a_scheduled_start_whose_route_answers_late_holds_no_task_and_star
 ) -> None:
     temporal.route = lambda task: TimeoutError() if task.key == "gh:acme/app#1" else "standard"  # a worker took it
 
-    result = await start_next(app.state, POOL)
+    result = await start_next(app.state, PROJECT)
 
     assert "runner took longer than 10 s" in result.skipped[0].reason
     assert temporal.started == ["run-gh-acme-app-2-1"]  # the next candidate
@@ -128,7 +128,7 @@ async def test_a_scheduled_start_whose_route_answers_late_holds_no_task_and_star
     assert (github.comments, await _held(client)) == ([], [])
 
     temporal.route = lambda _task: "standard"  # the runner answers in time again
-    await start_next(app.state, POOL)
+    await start_next(app.state, PROJECT)
 
     assert temporal.started == ["run-gh-acme-app-2-1", "run-gh-acme-app-1-1"]
 
@@ -136,7 +136,7 @@ async def test_a_scheduled_start_whose_route_answers_late_holds_no_task_and_star
 async def test_a_new_config_version_made_current_releases_the_routing_hold(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub, temporal: FakeTemporal
 ) -> None:
-    await start_next(app.state, POOL)  # holds #1, starts #2
+    await start_next(app.state, PROJECT)  # holds #1, starts #2
     release = "/api/v1/projects/issues/route-holds/release"
 
     same = await client.post(release, json={"build_id": BUILD_ID})  # the version that failed, made current again

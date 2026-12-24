@@ -1,7 +1,7 @@
 """
 The scheduler: `start_next` by hand, what it would do, and (dev only) its on/off switch.
 
-- `POST /scheduler/run-next`: one `start_next` per pool now, ignoring only the switch; what each started or why not.
+- `POST /scheduler/run-next`: one `start_next` per project now, ignoring only the switch; what each started or why not.
 - `GET /scheduler`: whether this API has the switch (dev) and whether it is on.
 - `GET /scheduler/preview`: the candidates in start order and why each waits, from the task mirror (no GitHub), with
   each runner pool's cap, active runs and connected runners.
@@ -16,7 +16,7 @@ from fact.api import audit
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.policy import factory_admin, service
 from fact.api.deps import get_session
-from fact.api.pools import every_pool
+from fact.api.projects import registered
 from fact.api.run_counts import active_by_project
 from fact.api.scheduler import NextStart, SchedulerPreview, preview, start_all, start_next
 from fact.api.scheduler_switch import is_on, set_on
@@ -48,13 +48,11 @@ async def _state(request: Request, session: AsyncSession) -> SchedulerState:
 
 @router.post("/scheduler/run-next", dependencies=[USER, factory_admin()])
 async def scheduler_run_next(request: Request, session: Session) -> list[NextStart]:
-    """Call `start_next` once for every pool, whether the scheduler is on or off; say what each started or why not."""
+    """Call `start_next` once for every project, whether the scheduler is on or off; say what each started or why not."""
     await audit.record(session, request, "scheduler.run_next", "scheduler")
     await session.commit()
     state = request.app.state
-    return [
-        await start_next(state, pool, ignore_switch=True) for pool in await every_pool(state.settings, state.sessions)
-    ]
+    return [await start_next(state, ref.name, ignore_switch=True) for ref in await registered(session)]
 
 
 @router.get("/scheduler/preview", dependencies=[USER, factory_admin()])

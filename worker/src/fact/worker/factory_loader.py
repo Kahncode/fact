@@ -6,8 +6,7 @@ has no checkout of fact, of that commit fetched into the bases store as `extends
 (`fact.worker.base_store`). Its home SHA is the factory SHA and
 its config version the git tree hash of `factory/.fact` at that SHA, so its build id is
 `<factory SHA[:12]>+<that tree hash>` and a new version comes only with a new worker generation (the config rounds
-skip it, `config_versions.py`). Its runner pools are the factory's own (`pools`, `factory.runner_pool` names the one it
-runs on). With no workflow it loads, and is served by no Temporal worker. fact's built-in workflows
+skip it, `config_versions.py`). Its runner pools are the factory's own (`pools` in the factory's settings). With no workflow it loads, and is served by no Temporal worker. fact's built-in workflows
 (`builtin/.fact/`) are read the same way (`shipped_folder`, `fact.worker.builtin_loader`).
 """
 

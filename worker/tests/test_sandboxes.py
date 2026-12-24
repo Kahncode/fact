@@ -39,10 +39,9 @@ class Plain(Workflow):
         return None
 """
 CONFIG = """name: p
-fact: "~0.29"
+fact: "~0.30"
 repositories: [{full_name: acme/home, role: app}]
 pools: [{name: docker}]
-runner_pool: docker
 default_sandbox: base
 """
 SCRATCH = "FROM scratch\nCOPY marker.txt /marker.txt\n"  # builds offline, without pulling a base image

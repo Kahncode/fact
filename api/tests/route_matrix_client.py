@@ -30,7 +30,7 @@ EVENT_STREAM = "text/event-stream"
 class Who(StrEnum):
     ANONYMOUS = "anonymous"
     WEBHOOK = "webhook"  # GitHub: a delivery signed with the App's webhook secret
-    RUNNER_OTHER = "runner_other"  # a runner with tokens of other pools than the projects' and the path's
+    RUNNER_OTHER = "runner_other"  # a runner with a token of another project's pool (the factory's) alone
     RUNNER = "runner"  # a runner of the projects' pools, a token of each
     # people signed in (the session cookie, writes from the API's own origin), each with their role on all three
     # projects (`route_matrix_seed.PEOPLE`; none counts on the internal one)
@@ -85,8 +85,8 @@ def headers_of(seeded: Seeded, who: Who, body: bytes) -> dict[str, str]:
     if who is Who.WEBHOOK:
         return {SIGNATURE: signature(WEBHOOK_SECRET, body), "X-GitHub-Event": "ping", "X-GitHub-Delivery": "matrix"}
     if who in {Who.RUNNER, Who.RUNNER_OTHER}:
-        pool = POOL if who is Who.RUNNER else OTHER_POOL
-        first, *more = [seeded.tokens[pool_key(name, pool)] for name in PROJECTS]
+        pools = [pool_key(name, POOL) for name in PROJECTS] if who is Who.RUNNER else [OTHER_POOL]
+        first, *more = [seeded.tokens[pool] for pool in pools]
         headers = {"Authorization": f"Bearer {first}", "X-Fact-Machine-Id": "matrix"}
         return {**headers, POOL_TOKENS_HEADER: ",".join(more)}
     if who in PEOPLE:

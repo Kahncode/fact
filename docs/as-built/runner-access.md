@@ -36,11 +36,11 @@ Why: those lookups were about a quarter of the hosted database's statements. A t
 
 ## What a pool token reaches
 
-A pool token passes only `runner` routes, plus its own pool's pause. It reaches the runs and projects of its pools: any other run, step or artifact is 403 (`api/src/fact/api/auth/scope.py`).
+A pool token passes only `runner` routes, plus its own pool's pause. It reaches every run of its pools' projects, whichever pool the run is on: any other project's run, step or artifact is 403 (`api/src/fact/api/auth/scope.py`).
 
-The check reads the pool the project uses now, not the one a run started on. Moving a project to another pool during a run refuses that run's runner until the run ends.
+Why the project and not the pool: a run changes pool at each slot it is given ([choosing the pool](scheduler.md#choosing-the-pool)), and a runner of the project serves the workflows of all its runs. The check compares the token's project with the run's, so changing the project's pools during a run refuses no runner.
 
-A built-in run, as an AI edit is, is its project's own run, so it is on that project's pool like any other. A pool token reaches only the runs of its pool, a factory pool's too.
+A built-in run, as an AI edit is, is its project's own run, so its project's tokens reach it like any other. A factory pool's token reaches the factory project's runs alone.
 
 Some routes are about the pools a runner serves: its projects, active runs, ended runs, versions in use, heartbeat, notifications, refusals, Temporal JWT and its own token. Only pool tokens pass them (`runner(pool=True)`); the factory's own credential serves no pool and gets 403.
 
@@ -65,7 +65,7 @@ It is valid while its run is active and for 30 minutes after the run ends, and a
 `POST /api/v1/runner/runs/{run_id}/run-token` issues one for a run's control activities. The caller names the project and the workflow id it acts for:
 
 - 404 for an unknown run;
-- 403 for another pool's run, another project or another workflow id;
+- 403 for another project's run, or another workflow id than the run's;
 - 409 once the run ended more than 30 minutes ago.
 
 Within its own run, the token records steps, outputs, messages and artifacts, asks for a slot, updates the run and asks for GitHub tokens.
@@ -100,7 +100,7 @@ When a project's `.fact/project.yaml` is missing or invalid, its [built-in](buil
 
 The runner names the repositories so that a token is never wider than the command needs.
 
-The answer is 403 for another pool's run, or for a permission the App's installation lacks (GitHub refuses the token with a 422, such as `actions: write` for `rerun`), 409 once the run has ended, and 503 while the API has no App. `control` and `merge` are still minted within 30 minutes of the run's end; a push token never is.
+The answer is 403 for another project's run, or for a permission the App's installation lacks (GitHub refuses the token with a 422, such as `actions: write` for `rerun`), 409 once the run has ended, and 503 while the API has no App. `control` and `merge` are still minted within 30 minutes of the run's end; a push token never is.
 
 A dry run gets no token, except `read` for its runner's pool token, which refreshes the repository cache. So nothing of a dry run can push, comment or merge even if a step ignores dry mode.
 

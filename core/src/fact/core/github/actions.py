@@ -41,16 +41,20 @@ async def dispatch_workflow(
     await client.post(f"{_workflow_path(full_name, workflow)}/dispatches", json={"ref": ref, "inputs": inputs})
 
 
-async def find_run(client: httpx.AsyncClient, full_name: str, workflow: str, run_id: str) -> int | None:
-    """Return the id of the Actions run `workflow` was dispatched as for fact run `run_id`, None while there is none."""
+async def find_run(client: httpx.AsyncClient, full_name: str, workflow: str, run_id: str, after: int = 0) -> int | None:
+    """
+    Return the id of the Actions run `workflow` was dispatched as for fact run `run_id`, None while there is none.
+
+    One up to `after` is a job the run left for another pool (GitHub's ids grow): never the one looked for.
+    """
     params: dict[str, Any] = {"event": "workflow_dispatch", "per_page": RUNS_PAGE}
     try:
         body = (await client.get(f"{_workflow_path(full_name, workflow)}/runs", params=params)).json()
     except GitHubNotFoundError:
         return None  # the workflow file is not on the default branch (yet): nothing was dispatched
     name = run_name(run_id)
-    found = [r for r in body.get("workflow_runs", []) if r.get("display_title") == name]
-    return min(int(r["id"]) for r in found) if found else None  # the first one, should two have been dispatched
+    found = [int(r["id"]) for r in body.get("workflow_runs", []) if r.get("display_title") == name]
+    return min((each for each in found if each > after), default=None)  # the first one, should two have been dispatched
 
 
 async def cancel_run(client: httpx.AsyncClient, full_name: str, actions_run_id: int) -> bool:

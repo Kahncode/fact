@@ -1,9 +1,11 @@
 """What `POST /runs/{run_id}/steps` and `PATCH /steps/{step_id}` check and look up (`fact.api.routers.runs`)."""
 
+from typing import Any
+
 from fact.api.run_schemas import StepCreate, StepUpdate
 from fact.core.artifacts import InvalidArtifactKeyError, run_prefix, validate_key
 from fact.core.enums import StepStatus
-from fact.core.models import Step
+from fact.core.models import Run, Step
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +28,11 @@ def require_own_refs(run_id: str, body: StepUpdate) -> None:
 
 def initial_status(body: StepCreate) -> StepStatus:
     return StepStatus.RUNNING if body.started_at else StepStatus.QUEUED
+
+
+def step_fields(run: Run, body: StepCreate) -> dict[str, Any]:
+    """Return the step's columns: what `body` says, and its run's pool when it runs on a machine of it."""
+    return body.model_dump() | {"pool": run.pool if body.machine_id is not None else None}
 
 
 async def existing_step(session: AsyncSession, run_id: str, body: StepCreate) -> Step | None:

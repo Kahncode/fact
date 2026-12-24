@@ -48,11 +48,11 @@ def started(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Record the projects whose pool a first sync filled."""
     filled: list[str] = []
 
-    async def start_project_pool(_state: Any, project: str) -> list:  # noqa: ANN401
+    async def start_ready(_state: Any, project: str) -> list:  # noqa: ANN401
         filled.append(project)
         return []
 
-    monkeypatch.setattr(first_sync_run, "start_project_pool", start_project_pool)
+    monkeypatch.setattr(first_sync_run, "start_ready", start_ready)
     return filled
 
 

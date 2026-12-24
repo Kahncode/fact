@@ -14,4 +14,6 @@ a breaking migration (`fact.cli.breaking`). Keep it a literal integer.
 # 8: the `onboard` workflow no longer activates the project: the route it called is gone
 # 9: fact's built-in workflows run as their project's runs: a runner's Temporal token no longer names the factory's
 # namespace, and the older generation's AI edits, runs of the factory on a project's pool, get no token of that pool
-API_COMPAT = 9
+# 10: a run's pool is chosen at each grant, and `slot_granted` names it: an older generation's run takes no argument
+# there and goes on preparing its workspaces on the pool it started on
+API_COMPAT = 10

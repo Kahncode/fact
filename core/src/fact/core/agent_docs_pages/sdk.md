@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.29.4: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.30.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -329,8 +329,8 @@ class RunnerConfigurationError(message: str = '') -> None
 The machine a run is on is not set up for the work it was given, such as a deploy key it lacks.
 
 Raise it, or a subclass of your own, from a workflow. fact pauses the run's pool until a person resumes it, tells the
-project's admins the message once, and then runs `steps()` again from its start (or the step whose slot raised it), so
-check what the machine needs before the work that needs it. The run does not fail and its task is not held. The message
+project's admins the message once, and then runs `steps()` again from its start (or the step whose slot raised it), on
+the project's next pool that can take the run or on this one once resumed, so check what the machine needs before the work that needs it. The run does not fail and its task is not held. The message
 says what is missing and how to fix it, never a secret's value; fact adds the machine's name.
 
 Members:
@@ -384,7 +384,7 @@ Members:
 - `scorer_spec`: `attribute: ClassVar[ScorerSpec | None]`
 - `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
 - `shallow_clone`: `attribute: ClassVar[bool]`
-- `slot_granted`: `def (self) -> None`. `start_next` gave the run, asking for a slot, one of its pool's (`fact.sdk.slots`).
+- `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: tuple`
 - `status`: `def (self) -> WorkflowStatus`
 - `steer`: `def (self, text: str) -> None`. Take a person's instruction without its author, as an older API sends it.
@@ -523,7 +523,7 @@ Members:
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
 - `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
 - `shallow_clone`: `attribute: ClassVar[bool]`
-- `slot_granted`: `def (self) -> None`. `start_next` gave the run, asking for a slot, one of its pool's (`fact.sdk.slots`).
+- `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: ClassVar[tuple[ManifestStage, ...]]`
 - `status`: `def (self) -> WorkflowStatus`
 - `steer`: `def (self, text: str) -> None`. Take a person's instruction without its author, as an older API sends it.

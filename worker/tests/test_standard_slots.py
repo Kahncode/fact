@@ -6,6 +6,7 @@ from fact.core.activity_contract import AGENT_STEP, RECORD_RUN_SLOT, WAIT_FOR_CI
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import SLOT_GRANTED
 from fact.core.review_inputs import Comment
+from fact.core.slot_grants import GrantedPool
 from fact.core.types import RunResult, StepResult
 from fact.sdk.slots import WAITING_FOR_SLOT
 from gate_harness import until_status
@@ -49,7 +50,9 @@ async def test_a_review_gives_the_slot_back_and_changes_requested_wait_for_a_gra
         assert [s.ask for s in fakes.of(RECORD_RUN_SLOT)] == [False, True]  # given back for review, asked again
         assert "review_reply" not in _prompts(fakes)  # its session waits for the grant
 
-        await handle.signal(SLOT_GRANTED)  # no worker runs: the grant waits in the workflow's history
+        await handle.signal(
+            SLOT_GRANTED, GrantedPool(pool="local")
+        )  # no worker runs: the grant waits in the workflow's history
         # a new worker, its cache empty, replays the run, its request included
         async with workers(env.client, fakes, OnlyReviewed):
             result = await handle.result()
@@ -69,7 +72,9 @@ async def test_a_restart_goes_on_with_a_grant_sent_before_it_asked_and_not_yet_o
         STANDARD.run, restart, id="run-early-grant", task_queue=WORKFLOW_QUEUE, result_type=RunResult
     )
     try:
-        await handle.signal(SLOT_GRANTED)  # no worker runs yet: it comes with the run's start
+        await handle.signal(
+            SLOT_GRANTED, GrantedPool(pool="local")
+        )  # no worker runs yet: it comes with the run's start
         async with workers(env.client, fakes, STANDARD):
             result = await handle.result()
     finally:

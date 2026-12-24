@@ -9,12 +9,12 @@ from fact.core.classification import ClassifyPaths
 from fact.core.config_files import _parse, load_config_file
 from fact.core.experiments import ExperimentConfig, valid_name
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.pools import DEFAULT_POOL, POOL_NAME, RunnerPoolSettings, check_pools, find_pool, keyed, pool_key
+from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings, check_pools, keyed
 from fact.core.project_extends import Extends
 from fact.core.settings import Settings
 from fact.core.step_defaults import StepDefaultsConfig
 from fact.core.version import VERSION, in_range, parse_range, range_above
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 FACT_DIR = ".fact"
 PROJECT_FILE = "project.yaml"
@@ -23,11 +23,6 @@ REPO_FILE = "repo.yaml"
 Command = list[str]  # an argv list, never a shell string
 # a folder under `.fact/sandboxes/`, and a path component of its Docker image tag: Docker's own pattern for one
 SANDBOX_NAME = r"^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
-MOVED_TO_POOL = (
-    "runner_pool names one of the project's own pools (`runner_pool: <name>`): type, max_concurrent_runs and the "
-    "docker limits are the pool's, under `pools` in this file, and default_sandbox is the project's own top-level "
-    "`default_sandbox`"
-)
 
 
 class _Model(BaseModel):
@@ -86,10 +81,10 @@ class ProjectConfig(_Model):
     fact: str  # the fact versions the project works with, a semver range such as ">=0.1" (`fact.core.version`)
     repositories: list[RepositoryConfig] = Field(min_length=1)
     task_source: TaskSourceConfig | None = None  # None: the project has internal tasks only (`.fact/schedules/`)
-    # the project's own runner pools, any number, each serving this project alone: a name and `max_concurrent_runs`
-    # (`fact.core.pools`); none declared: one pool named `local`
+    # the project's own runner pools, any number, each serving this project alone: a name, a `priority` and
+    # `max_concurrent_runs` (`fact.core.pools`). Its runs use them all, the highest priority that can take one first;
+    # none declared: one pool named `local`
     pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])
-    runner_pool: str = Field(default=DEFAULT_POOL, pattern=POOL_NAME)  # the pool of `pools` its runs use, by name
     # the sandbox (`.fact/sandboxes/<name>/`) of a workflow naming none, where a runner runs the pool `docker`
     default_sandbox: str | None = Field(default=None, pattern=SANDBOX_NAME)
     budget_usd_per_day: float | None = Field(default=None, ge=0)
@@ -114,32 +109,12 @@ class ProjectConfig(_Model):
             raise ValueError(msg)
         return value
 
-    @field_validator("runner_pool", mode="before")
-    @classmethod
-    def _pool_by_name(cls, value: object) -> object:
-        """Refuse a mapping, an old file: the pool's own fields are its entry under `pools`."""
-        if isinstance(value, dict):
-            raise ValueError(MOVED_TO_POOL)  # noqa: TRY004 - pydantic reports a ValueError as a field error
-        return value
-
     @field_validator("pools")
     @classmethod
     def _valid_pools(cls, pools: list[RunnerPoolSettings]) -> list[RunnerPoolSettings]:
         """Refuse an empty list and two pools of one name."""
-        if not pools:
-            msg = "declare at least one pool (none declared: the project has one pool named `local`)"
-            raise ValueError(msg)
         check_pools(pools)
         return pools
-
-    @model_validator(mode="after")
-    def _runner_pool_declared(self) -> ProjectConfig:
-        """Refuse a `runner_pool` naming none of the project's own pools."""
-        if find_pool(self.pools, self.runner_pool) is None:
-            declared = ", ".join(p.name for p in self.pools)
-            msg = f"runner_pool {self.runner_pool!r} names none of the project's pools (pools: {declared})"
-            raise ValueError(msg)
-        return self
 
     @field_validator("fact")
     @classmethod
@@ -197,26 +172,22 @@ def for_project(name: str, config: ProjectConfig, settings: Settings) -> Project
     """
     Return the config project `name` runs by: its file as it is, except the factory project's runner pools.
 
-    The factory project has no `project.yaml` a person edits, so its pools are the factory's own, `pools` and
-    `factory.runner_pool` of the factory settings.
+    The factory project has no `project.yaml` a person edits, so its pools are the factory's own, `pools` of the
+    factory settings.
     """
     if name != FACTORY_PROJECT:
         return config
-    return config.model_copy(update={"pools": list(settings.pools), "runner_pool": settings.factory.runner_pool})
+    return config.model_copy(update={"pools": list(settings.pools)})
 
 
 def project_pools(project: str, config: ProjectConfig | None) -> list[RunnerPoolSettings]:
-    """Return every pool `project` declares, keyed `<project>/<pool>` (`fact.core.pools.keyed`); one `local` without a config."""
+    """
+    Return every pool `project` declares, the highest priority first, then as declared; one `local` without a config.
+
+    Each is keyed `<project>/<pool>` (`fact.core.pools.keyed`).
+    """
     pools = config.pools if config is not None else [RunnerPoolSettings(name=DEFAULT_POOL)]
-    return [keyed(project, p) for p in pools]
-
-
-def project_pool(project: str, config: ProjectConfig | None) -> RunnerPoolSettings:
-    """Return the pool `project`'s runs use (its `runner_pool`), keyed; its `local` pool without a config."""
-    name = config.runner_pool if config is not None else DEFAULT_POOL
-    found = find_pool(project_pools(project, config), pool_key(project, name))
-    assert found is not None  # noqa: S101 - the config refuses a `runner_pool` naming none of its pools
-    return found
+    return [keyed(project, p) for p in sorted(pools, key=lambda p: -p.priority)]
 
 
 class RepoConfig(_Model):

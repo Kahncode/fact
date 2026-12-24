@@ -2,7 +2,7 @@
 `POST /runs/{id}/runner-configuration-error`: a step of the run found its machine not set up for its work.
 
 The worker's `pause_misconfigured_pool` control activity calls it (`fact.sdk.runner_configuration`,
-`docs/spec/runner-pools.md`, A runner configuration error pauses its pool). The run's pool is paused as fact's own pause
+`docs/spec/runner-pools.md`, A runner configuration error pauses its pool). The run's pool, the one its slot is in, is paused as fact's own pause
 (`set_by` `fact`), with no end: a runner neither shortens nor clears it, only a person resumes it
 (`DELETE /pools/{project}/{pool}/pause`). The reason names the machine and what it lacks. The pause is recorded as the
 pool's in the audit log, and kept as a project problem, whose Inbox item is its one notification. The same error again,
@@ -19,9 +19,8 @@ from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
-from fact.api.pools import read_member
+from fact.api.pools import run_pools
 from fact.api.project_problem_inbox import keep_soon
-from fact.api.projects import ref_of
 from fact.api.routers.pool_pauses import PAUSE_REASON_MAX_CHARS
 from fact.core.models import Project, Run
 from fact.core.pool_pause import PoolPause
@@ -53,7 +52,7 @@ async def pause_misconfigured_pool(
     await require_run_pool(request, session, run)
     project = await session.get_one(Project, run.project_id)
     settings = request.app.state.settings
-    pool = (await read_member(settings, ref_of(project))).pool
+    pool = run.pool or next((p.name for p in await run_pools(settings, session, run)), None)
     if not pool:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {project.name} has no runner pool to pause")
     name = project.name

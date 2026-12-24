@@ -1,19 +1,17 @@
-"""What a start checks before it runs a task (`fact.api.routers.run_start`): the scheduler's refusals, the workflow, the pool."""
+"""What a start checks before it runs a task (`fact.api.routers.run_start`): the scheduler's refusals and the workflow."""
 
 from dataclasses import replace
 
 from fact.api.failure_cap import held_runs
 from fact.api.open_chats import open_chat
-from fact.api.pools import pool_load
 from fact.api.projects import is_paused
 from fact.api.run_counts import run_histories
-from fact.api.run_start import FoundTask
+from fact.api.run_start import FoundTask, active_run_id
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
 from fact.core.config_files import ConfigError
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.logging import get_logger
-from fact.core.project_config import project_pool
 from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.settings import Settings
 from fact.core.tasks import is_gate_chat_task, is_session_task
@@ -23,14 +21,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 log = get_logger(__name__)
 
 
+async def refuse_start(settings: Settings, session: AsyncSession, found: FoundTask, *, scheduled: bool) -> None:
+    """Refuse (409) a start the scheduler may no longer make, or a task with an active run."""
+    if scheduled and (refusal := await scheduler_refusal(session, settings, found)):
+        raise HTTPException(status.HTTP_409_CONFLICT, refusal)
+    if active := await active_run_id(session, found.ref.name, found.check.task.key):
+        detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+
+
 async def scheduler_refusal(session: AsyncSession, settings: Settings, found: FoundTask) -> str:
     """
     Why the scheduler may no longer start this task; "" if it may.
 
     Its project paused, a scheduled task not due, a task carrying `fact:needs-human`, a run in progress, a chat open on
-    it (`fact.api.open_chats`), the failure cap, or the runner pool it names at its `max_concurrent_runs` (the active runs of every
-    project on it), or a pool the factory settings do not define: the API stays the authority even when the mirror is
-    stale.
+    it (`fact.api.open_chats`) or the failure cap: the API stays the authority even when the mirror is stale. Whether a
+    pool takes it is its pick's (`fact.api.start_pools`).
     """
     key = found.check.task.key
     if await is_paused(session, found.ref.name):
@@ -39,7 +45,7 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
         return f"{key} is not due: it starts at its next fire, or with Run now on its Tasks page"
     if found.check.task.needs_human:
         return f"{key} carries `{NEEDS_HUMAN}`: {RELEASE_HINT}"
-    return await _history_refusal(session, settings, key, found) or await _pool_full(session, settings, found)
+    return await _history_refusal(session, settings, key, found)
 
 
 async def _history_refusal(session: AsyncSession, settings: Settings, key: str, found: FoundTask) -> str:
@@ -53,14 +59,6 @@ async def _history_refusal(session: AsyncSession, settings: Settings, key: str, 
     last = newest_counted(history)
     if hold and last and last.run_id not in await held_runs(session, [last.run_id]):
         return f"{key} failed {failed} runs in a row: start it with Run now on its Tasks page"  # unless a person removed its label
-    return ""
-
-
-async def _pool_full(session: AsyncSession, settings: Settings, found: FoundTask) -> str:
-    """Why the project's runner pool takes no scheduled start: at its cap."""
-    pool = project_pool(found.ref.name, found.config)
-    if await pool_load(settings, session, pool.name) >= pool.max_concurrent_runs:
-        return f"runner pool {pool.name} max_concurrent_runs {pool.max_concurrent_runs} reached"
     return ""
 
 
@@ -92,17 +90,3 @@ def _planning(found: FoundTask) -> FoundTask:
         detail = f"Project {found.ref.name} names no planning workflow: set `workflows.plan` in its .fact/project.yaml"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     return replace(found, workflow=workflow, planning=True)
-
-
-def builtin_pool(found: FoundTask) -> None:
-    """
-    Refuse (409) a built-in workflow's start on a project whose pool cannot run it: a `github` one.
-
-    A `github` pool's job loads the project's own version alone, never fact's built-in workflows.
-    """
-    if not found.built_in:
-        return
-    pool = project_pool(found.ref.name, found.config)
-    if pool.runner_workflow is not None:
-        detail = f"project {found.ref.name} runs on the `{pool.type}` pool {pool.name}, where fact's built-in workflows cannot run yet"
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)

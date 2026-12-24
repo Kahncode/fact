@@ -52,15 +52,13 @@ task_sync:
 interactive:
   idle_stop: PT30M
 # The factory's own runner pool: where the factory project's runs (`_factory`, its .fact/ in factory/ here: the work
-# fact does for itself, such as an AI edit) execute, and how many go at once: a name and
-# `max_concurrent_runs`, nothing else (how a machine runs it is its runner's, `runner.pools` below). It serves
+# fact does for itself, such as an AI edit) execute, and how many go at once: a name, a
+# `priority` among them (0 by default, the highest first) and `max_concurrent_runs`, nothing else (how a machine runs it is its runner's, `runner.pools` below). It serves
 # `_factory` alone: every other project declares its own pools in its .fact/project.yaml (fact's own `docker` pool is
 # there). Its runners poll the queue `runner-_factory.<name>`.
 pools:
   - name: docker
     max_concurrent_runs: 3
-factory:
-  runner_pool: docker # the pool of `pools` above its runs execute on
 # The pools a runner on this machine serves (`fact runner`; runner-local), each `<project>/<pool>` with its own pool
 # token and how it runs each, sharing the machine's `slots` (how many runs it takes at once, 1 by default) fairly:
 # `type` `docker` (one hardened container per run, Docker Desktop; agent steps run with permission checks off; with

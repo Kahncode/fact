@@ -99,7 +99,7 @@ A run the scorer leaves out keeps waiting and a later batch takes it again, unti
 
 A scoring run is a dry run of the scorer task (trigger `score`) on the scorer's oldest waiting runs, up to its `batch`. Being a run of its own task, its cost sits on its own row, and the scored task's run in progress, failure cap and handoff note are left alone.
 
-It is a background run: the scheduler starts one only when its pool has no ready task and no run asking for its slot back, one per call. A scorer task has one run at a time.
+It is a background run: the scheduler starts one only when a pool can take it and its project has no ready task and no run asking for its slot back, one per call. A scorer task has one run at a time.
 
 A scorer task is held as any task is, by the failure cap over its failed scoring runs and by `fact:needs-human` ([task holds](task-holds.md)).
 
@@ -139,7 +139,7 @@ The agent also gets the last 12,000 bytes of a transcript from up to three runs 
 
 Its answer is the run's `report` output: `continue`, `ship` or `stop`, a confidence of `directional`, `moderate` or `strong`, a summary and the report.
 
-**Analyze**, a member's, starts one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while the project is paused or its pool full. One analysis of an experiment runs at a time.
+**Analyze**, a member's, starts one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while the project is paused or its pools full. One analysis of an experiment runs at a time.
 
 **Ship** and **Stop** are an admin's. Each starts the project's AI edit with an instruction and the latest report. Ship makes a variant the only path and removes the experiment; Stop removes the branch, the declaration, and a file that overrode the base's only for the experiment.
 
