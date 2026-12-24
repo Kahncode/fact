@@ -164,7 +164,7 @@ PostHog gets pageviews alone, by route template, so no project, task or run name
 The user menu's switch (`components/shell/notify-device.tsx`, over `lib/notified-device.ts`) asks the browser's permission, registers the service worker, subscribes the browser to push with the API's public key and sends the subscription to the API. Turning it off, or signing out, removes both. What is sent and when is the API's ([On a device](gates-and-notifications.md#on-a-device)).
 
 - **At each load** the app compares its subscription's key with the API's, and subscribes again when the key changed or the API no longer has the device.
-- **No switch** shows when `GET /account/push-key` is refused: signed out, in the demo, with an API token (`pnpm dev:hosted`).
+- **No switch** shows when `GET /account/push-key` is refused: signed out, with an API token (`pnpm dev:hosted`), on a factory with no session secret. The demo has none either.
 - **In view**: each open tab says every 30 seconds, and as soon as it changes, whether it is visible and was used in the last 2 minutes, and which chat it shows (`lib/in-view.ts`). A tab that closes or is hidden takes its word back.
 
 The service worker, `web/public/sw.js`, shows, replaces and closes the one notification, whose tag is always `fact`, and opens its target. An open window goes there through the router, never by a reload, which would lose a message half written. The worker caches nothing.

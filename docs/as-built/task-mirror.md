@@ -58,6 +58,8 @@ A pass that raises is logged at error level, so reported, and checked in `error`
 
 Each full pass checks in to the `sync` monitor at its start and its end. A pass a restart cut is closed `ok` when the next one takes over. First syncs never check in.
 
+Beside the passes, the service looks every 5 seconds whether a device is due a notification and has the API send it. A full pass that ended asks for a check of everyone ([On a device](gates-and-notifications.md#on-a-device)).
+
 The time box is checked between pages and batches, so a pass may overrun it by one request. What it did not reach, the next pass reads first. A failing step is logged and the pass goes on.
 
 The pass commits before it waits on GitHub and after each action, so it never holds SQLite's write lock, or Postgres's row locks, over a network call.
