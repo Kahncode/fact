@@ -14,7 +14,7 @@ The API's code reads the registry from the database (`api/src/fact/api/projects.
 
 Workers read it through the API, since a worker never touches the database: a runner from `GET /api/v1/runner/projects`, on each config round, so a new project is served without a restart.
 
-A project is `onboarding` or `active`. The registry functions return active projects only, so the scheduler, the task sync, the webhooks and the runners skip an onboarding one. What makes it active is in [onboarding](onboarding.md#going-live).
+A project is `onboarding` or `active`. The registry functions return active projects only, so the scheduler, the webhooks and the runners skip an onboarding one, and its [sync pass](task-mirror.md#phases) reads no tasks. What makes it active is in [onboarding](onboarding.md#going-live).
 
 `GET /api/v1/projects` lists the viewer's projects with their status, and `GET /api/v1/projects/{project}` reads one.
 
@@ -62,7 +62,7 @@ Recording a config version's repositories is `PUT /api/v1/runner/projects/{proje
 
 While a project is paused, fact starts nothing in it by itself. The scheduler starts none of its tasks, scoring or benchmark runs, the sync pass writes no benchmark drift fill and tries no due analysis, and its Temporal Schedules are paused ([internal tasks](internal-tasks.md#a-paused-project)). Runs already going continue, and Run now still starts one.
 
-Resuming makes the scheduled tasks that missed a fire due, in the same commit, then fills the free slots of its pools right after the response. A drift fill or an analysis whose cron fired meanwhile starts at the next sync pass. The project's `held` list says it is paused, for the banner.
+Resuming makes the scheduled tasks that missed a fire due, in the same commit, then fills the free slots of its pools right after the response. It also makes the project's [sync pass](task-mirror.md#the-task-sync) due at once, which starts a drift fill or an analysis whose cron fired meanwhile. The project's `held` list says it is paused, for the banner.
 
 With nothing open, a paused project is [quiet](scheduler.md#a-quiet-project): fact does no background work for it.
 
@@ -128,4 +128,4 @@ After the response, each at best effort and logged, it deletes the runs' artifac
 
 Nothing on GitHub changes.
 
-A sync pass already running at that moment can still write mirror rows for the deleted project. Nothing removes them, and a project created again under that name picks them up.
+A sync pass already running at that moment can still write mirror rows for the deleted project, until it next renews its hold (every 20 seconds), finds the project gone and stops. Nothing removes them, and a project created again under that name picks them up.
