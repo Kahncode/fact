@@ -1,3 +1,4 @@
+import { focusManager } from "@tanstack/react-query";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { afterEach, expect, test, vi } from "vitest";
@@ -94,6 +95,7 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
 });
 
 afterEach(() => {
+  focusManager.setFocused(undefined);
   vi.useRealTimers();
 });
 
@@ -124,6 +126,26 @@ test("each day's tooltip says how many runs or change sets it counts, and the cu
   expect(hover(/^Runs per day:/, 2)).toMatch(/^Nov 29, so farAuto merged0.*Total1 run(?!s)/);
   expect(hover(/^Cost per day:/, 1)).toMatch(/^Nov 28Cost\$4\.00.*Runs2No cost reported2 steps/);
   expect(hover(/^Cost per day:/, 2)).toMatch(/^Nov 29, so farCost\$0\.00.*Runs0/);
+});
+
+test("coming back to the browser tab does not load the numbers again", async () => {
+  serve();
+  const { client } = renderWithRouter(
+    <InsightsPage project="acme" search={{}} onSearchChange={() => undefined} />,
+  );
+  await screen.findByRole("group", { name: "Runs" });
+  const loads = (...queryKey: string[]) =>
+    client
+      .getQueryCache()
+      .findAll({ queryKey })
+      .map(({ state }) => [state.dataUpdateCount, state.fetchStatus]);
+  await expect.poll(() => loads("projects", "acme", "workflows")).toEqual([[1, "idle"]]);
+
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+
+  await expect.poll(() => loads("projects", "acme", "workflows")).toEqual([[2, "idle"]]); // the focus was seen
+  expect(loads("insights")).toEqual([[1, "idle"]]);
 });
 
 test("the range switch changes the search", async () => {

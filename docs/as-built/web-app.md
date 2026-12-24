@@ -113,6 +113,8 @@ Hints are coalesced and narrowed. A query refetches at most once a second, at th
 
 Why: an agent step writes its rows many times a second, and refetching every list on each hint made a local API unresponsive while runs were active.
 
+Insights' numbers, on its tab and on a project's Home, wait longer: at most one refetch every 5 minutes (`INSIGHTS_COALESCE_MS`), at the end of that window, and none when the browser tab regains focus. Opening the page, or changing the period, the workflow or the version, loads them at once. Why: each load reads every run of the period, and trends over days do not move with one run ([Insights](insights.md#windows)).
+
 There is no replay. When the stream comes back after a loss, every query refetches at once.
 
 What sends no hint is polled: a going run's status every 10 seconds, a project's problems every 30, the chats list every 15, an AI edit's run every 3.

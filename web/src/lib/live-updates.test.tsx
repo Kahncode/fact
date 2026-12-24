@@ -11,7 +11,12 @@ import { render } from "@testing-library/react";
 import { sse } from "msw";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { COALESCE_MS, useLiveUpdates, usePageLiveUpdates } from "@/lib/live-updates";
+import {
+  COALESCE_MS,
+  INSIGHTS_COALESCE_MS,
+  useLiveUpdates,
+  usePageLiveUpdates,
+} from "@/lib/live-updates";
 import { server } from "@/test/server";
 
 // The shell's stream follows the page: the routes here have the app's paths, their pages empty.
@@ -108,7 +113,7 @@ function streamWithHints() {
     client,
     count,
     opened: () => opened,
-    /** How many coalescing windows the hook has opened so far: a hint it took opens one per key not pending. */
+    /** How many 1 second windows the hook has opened so far: a hint it took opens one per key not pending. */
     windows: () => timers.mock.calls.filter(([, delay]) => delay === COALESCE_MS).length,
     ready: () => expect.poll(() => send !== undefined).toBe(true),
     send: (change: object) => send?.(change),
@@ -177,20 +182,42 @@ test("a run hint refetches the open task's page only for a run of that task", as
     { key: "gh:o/r#1", last_run: { id: "r1" } },
     { key: "gh:o/r#2", last_run: { id: "r2" } },
   ]);
-  live.client.setQueryData(["insights", "demo", "project", "7d"], {});
   await live.ready();
 
   live.send({ type: "run", id: "r2", project: "demo", run: "r2" });
-  await expect.poll(() => live.windows()).toBe(3); // runs, the task lists, insights
+  await expect.poll(() => live.windows()).toBe(2); // runs, the task lists
   vi.advanceTimersByTime(COALESCE_MS);
   expect(live.count(open)).toBe(0);
   expect(live.count(list)).toBe(1);
-  expect(live.count(["insights", "demo", "project", "7d"])).toBe(1);
 
   live.send({ type: "run", id: "r1", project: "demo", run: "r1" });
-  await expect.poll(() => live.windows()).toBe(7); // and the open task's page
+  await expect.poll(() => live.windows()).toBe(5); // and the open task's page
   vi.advanceTimersByTime(COALESCE_MS);
   expect(live.count(open)).toBe(1);
+});
+
+test("run hints refetch the insights once per 5 minutes, at the end, and the lists of runs after 1 second", async () => {
+  const live = streamWithHints();
+  const insights = ["insights", "demo", "project", "7d"];
+  live.client.setQueryData(insights, {});
+  await live.ready();
+
+  for (let each = 1; each <= 3; each += 1) {
+    live.client.setQueryData(RUNS_LIST, {});
+    live.send({ type: "run", id: "r1", project: "demo", run: "r1" });
+    await expect.poll(() => live.windows()).toBe(2 * each); // runs, the task lists
+    vi.advanceTimersByTime(COALESCE_MS);
+    expect(live.count(RUNS_LIST)).toBe(each);
+  }
+  // each poll above moves the fake clock too, by a second at most: the margin holds them all
+  const margin = 30_000;
+  vi.advanceTimersByTime(INSIGHTS_COALESCE_MS - margin);
+  expect(live.count(insights)).toBe(0);
+  vi.advanceTimersByTime(margin);
+  expect(live.count(insights)).toBe(1);
+  live.client.setQueryData(insights, {}); // refetched: with no hint since, nothing refetches it again
+  vi.advanceTimersByTime(INSIGHTS_COALESCE_MS);
+  expect(live.count(insights)).toBe(1);
 });
 
 test("after the stream was lost every query refetches at once", async () => {

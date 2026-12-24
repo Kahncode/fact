@@ -8,6 +8,12 @@ What each number on the Insights pages counts, how a workflow's versions are num
 
 The numbers are computed in Python over the window's runs, steps and outputs. A window is a few hundred runs, so loading them is cheap, and each definition stays one readable function. Python also keeps SQLite and Postgres identical, without percentile functions of their own.
 
+A load selects only the columns its numbers use: `RUN_COLUMNS` and `STEP_COLUMNS` in `api/src/fact/api/insights.py`, never a step's inputs, outputs, instructions or file references. The project's and a workflow's numbers read steps through one query (`read_steps`), and reading a column it did not load raises. A number that needs another column adds it there.
+
+Why: those unused columns are about 85% of a step row, which made Insights one of the largest reads of the hosted database.
+
+An open page, and a project's Home, refresh the numbers at most once every 5 minutes, and not when the browser tab regains focus ([live updates](web-app.md#live-updates)).
+
 A project's numbers count all its runs, those of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat) included, with their cost. One workflow's numbers count that workflow's runs alone.
 
 ## What a run counts as
