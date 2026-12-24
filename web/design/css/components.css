@@ -236,7 +236,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-filed li > a:first-child:hover { text-decoration: underline; }
 .fx-filed li .k { font: 12px var(--font-mono); color: var(--muted-foreground); }
 .fx-pr { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-muted); font-size: 14px; } .fx-pr span { font-family: var(--font-mono); }
-/* The narrow layout's list (docs/spec/mockups/phone): a table becomes a card of rows, each its title, then a line of
+/* The narrow layout's list: a table becomes a card of rows, each its title, then a line of
    its facts; a row that leads somewhere is pressed anywhere. */
 .fx-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .fx-list > .it { display: flex; align-items: flex-start; gap: 12px; min-height: 56px; padding: 12px; }

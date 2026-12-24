@@ -16,6 +16,7 @@ import { ErrorState, Loading } from "@/components/states";
 import { StatusChip } from "@/components/ui/chip";
 import { formatUsd } from "@/lib/format";
 import { change, comparedArms, formatChange } from "@/lib/improve";
+import { useNarrowFrame } from "@/lib/narrow";
 
 // An experiment's page (docs/spec/experiments.md, Experiments), `improve/experiments/<name>`: its
 // description, Run on a task (a live run of a variant on a task a person picks, its form under the header), Analyze (a
@@ -79,6 +80,13 @@ export function ExperimentView({ project, name }: { project: string; name: strin
   const data = experiment.data;
   const navigate = useNavigate();
   const [running, setRunning] = useState(false);
+  useNarrowFrame({
+    back: {
+      label: "Experiments",
+      to: "/projects/$project/improve/experiments",
+      params: { project },
+    },
+  });
   const sidebar = (
     <ImproveNav
       project={project}

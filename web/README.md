@@ -16,7 +16,7 @@ In `web/`:
 | Dev server, against the API on port 8000 (`FACT_API_URL` for another)     | `pnpm dev`                                               |
 | Lint, types, component tests, build                                       | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` |
 | Browser scenarios                                                         | `pnpm e2e`                                               |
-| Screenshots of every page in both themes                                  | `pnpm e2e:screens`                                       |
+| Screenshots of every page in both themes, desktop and phone               | `pnpm e2e:screens`                                       |
 | Regenerate the API types and text limits after `api/openapi.json` changed | `pnpm gen:api`                                           |
 
 `fact dev` starts the dev server by itself. To review the UI on made-up data, run `uv run python scripts/seeded_factory.py` from the repository root. The rest is in [commands](../docs/guides/commands.md).

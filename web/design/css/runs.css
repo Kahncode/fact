@@ -31,7 +31,7 @@
 .fx-gctl button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
 .fx-gctl button[aria-pressed="true"] { background: var(--sage-soft); border-color: var(--sage-ink); } .fx-gctl .fx-icon { width: 14px; height: 14px; }
 
-/* the narrow layout's graph: the nodes one under the other (docs/spec/mockups/phone) */
+/* the narrow layout's graph: the nodes one under the other */
 .fx-vgraph { display: flex; flex-direction: column; align-items: stretch; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper-raised); background-image: radial-gradient(var(--graph-dot) 1.25px, transparent 1.25px); background-size: 12px 12px; }
 .fx-vgraph .fx-node { width: auto; } .fx-vgraph i.e { align-self: center; width: 0; height: 14px; border-left: 2px solid var(--graph-taken); } .fx-vgraph i.e.u { border-left: 2px dashed var(--graph-untaken); }
 

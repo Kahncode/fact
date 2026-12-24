@@ -180,8 +180,7 @@ test("a stage's panel lists the runs that failed there, each opening its run, an
   await table.getByRole("row").nth(1).getByRole("cell").last().click(); // the row, outside its task link
   await expect(page).toHaveURL(/\/projects\/demo\/runs\/[^/?]+$/);
 
-  await page.goBack();
-  await review.click();
+  await page.goBack(); // the stage is in the address: its panel is open again
   await panel.getByRole("link", { name: "View all 1 in Runs" }).click();
   await expect(page).toHaveURL(/[?&]failed_stage=review/);
   expect(await runsTotal(page)).toBe(1);
