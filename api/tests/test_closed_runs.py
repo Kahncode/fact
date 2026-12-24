@@ -142,11 +142,10 @@ async def test_the_scheduler_s_run_recorded_ended_by_the_sync_sends_its_events_w
     await sync_and_start(app.state, None, Deadline(60))
 
     run = await _run(app, run_id)
-    group = {"project": str(run.project_id)}
     started = posthog.of(AnalyticsEvent.RUN_STARTED)[0]
-    assert (started.person, started.groups, started.properties["trigger"]) == (None, group, "scheduler")
+    assert (started.person, started.project, started.properties["trigger"]) == (None, run.project_id, "scheduler")
     ended = posthog.one(AnalyticsEvent.RUN_ENDED)
-    assert (ended.person, ended.groups) == (None, group)
+    assert (ended.person, ended.project) == (None, run.project_id)
     assert {k: ended.properties[k] for k in ("run_id", "outcome", "trigger", "merge_review", "cost_bucket")} == {
         "run_id": run_id,
         "outcome": "succeeded",
@@ -156,4 +155,4 @@ async def test_the_scheduler_s_run_recorded_ended_by_the_sync_sends_its_events_w
     }
     assert isinstance(ended.properties["wall_seconds"], int)
     merged = posthog.one(AnalyticsEvent.CHANGE_SET_MERGED)
-    assert (merged.person, merged.groups, merged.properties["merge_review"]) == (None, group, "auto_merged")
+    assert (merged.person, merged.project, merged.properties["merge_review"]) == (None, run.project_id, "auto_merged")

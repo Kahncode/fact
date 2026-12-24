@@ -75,7 +75,7 @@ async def test_an_event_is_sent_only_once_its_transaction_commits(app: FastAPI, 
         await session.commit()
 
     sent = posthog.one(AnalyticsEvent.TASK_DROPPED)
-    assert (sent.person, sent.groups, sent.properties) == ("7", {"project": str(project)}, {"seconds": 3})
+    assert (sent.person, sent.project, sent.properties) == ("7", project, {"seconds": 3})
 
 
 async def test_a_rolled_back_transaction_sends_nothing(app: FastAPI, posthog: StubPostHog) -> None:
@@ -90,10 +90,11 @@ async def test_a_rolled_back_transaction_sends_nothing(app: FastAPI, posthog: St
     assert posthog.sent == []
 
 
-async def test_scheduler_work_has_no_person(posthog: StubPostHog) -> None:
+async def test_scheduler_work_has_its_project_and_no_person(posthog: StubPostHog) -> None:
     capture(COMMITTED, AnalyticsEvent.RUN_STARTED, person=None, project=3, properties={"trigger": "scheduler"})
 
-    assert posthog.one(AnalyticsEvent.RUN_STARTED).person is None
+    sent = posthog.one(AnalyticsEvent.RUN_STARTED)
+    assert (sent.person, sent.project) == (None, 3)
 
 
 async def test_free_text_never_leaves_fact(posthog: StubPostHog) -> None:

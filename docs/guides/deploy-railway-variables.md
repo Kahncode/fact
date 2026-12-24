@@ -109,7 +109,7 @@ fact's own bugs go to Sentry and product analytics to PostHog, both in the EU an
 4. **Uptime monitor.** In **Alerts > Uptime Monitors > Add**: URL `https://api.sofact.dev/health`, method `GET`, interval 1 minute, environment `production`. Sentry retries a failure before it calls the API down.
 5. **Alerts.** Monitors are the only thing that alerts. In **Alerts > Create Alert**, for the uptime monitor and each cron monitor, notify the factory's admins by email when it goes down and when it recovers. Remove the issue alert rule Sentry creates with a new project, so a new error emails no one.
 6. **PostHog project.** Create one in the EU cloud. Its project API key is `FACT_POSTHOG__API_KEY` on `api`, referenced by `sync`.
-7. **PostHog settings.** Turn on **Cookieless server hash mode**: a signed-out viewer of a public project is counted without cookies, and PostHog drops such events otherwise. Add the group type `project` (**Group analytics**). Leave autocapture, heatmaps, session replay and surveys off.
+7. **PostHog settings.** Turn on **Cookieless server hash mode**: a signed-out viewer of a public project is counted without cookies, and PostHog drops such events otherwise. Leave autocapture, heatmaps, session replay and surveys off.
 8. **Set the values** of `FACT_SENTRY__DSN`, `SENTRY_AUTH_TOKEN` and `FACT_POSTHOG__API_KEY` on `api` in Railway, then deploy the change. `.railway/railway.py` already declares them.
 
 The `sync` monitor expects a full pass an hour after the last one started, whatever the minute: late after 10 minutes, at most 60 minutes a pass. The `temporal` monitor expects a check-in every 5 minutes, which `sync` sends only once Temporal answered it, and counts it missed after 15.
