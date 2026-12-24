@@ -69,7 +69,8 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | --- | --- |
 | `tasks` | The task mirror: a cache of the tracker, and the truth for internal tasks ([task mirror](task-mirror.md)). |
 | `task_links` | What each mirrored task names: its parent, sub-issues, blockers and `Depends on`, indexed both ways. |
-| `task_cursors` | The sync's place in each task repository. |
+| `tasks_to_read` | The [to-read list](task-mirror.md#the-to-read-list): the issues to read again from the tracker, one row each. |
+| `task_cursors` | The sync's place in each task repository: its changes and its daily comparison. |
 | `scorers` | A project's scorers as its runner last reported them, with their version and Score past runs ranges. |
 | `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](experiments-and-benchmarks.md). |
 

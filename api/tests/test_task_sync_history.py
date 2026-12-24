@@ -62,6 +62,7 @@ def _closed(n: int, now: datetime) -> MirroredTask:
 
 async def test_closed_tasks_change_neither_the_rows_nor_the_queries_of_a_pass(app: FastAPI) -> None:
     github = MirrorGitHub()
+    github._limits = lambda _resource: {}  # type: ignore[method-assign]  # noqa: SLF001 - its reset moves with the clock
     github.add(1, READY, "type:feature", body="Depends on #2\n")
     github.add(2, READY, "type:feature")
     for _ in range(2):  # the second lists the changes once, for their ETag

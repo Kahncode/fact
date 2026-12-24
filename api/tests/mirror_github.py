@@ -1,9 +1,6 @@
 """
 A fake GitHub for the task mirror tests: the REST listing and reads, the GraphQL reads and the write-backs.
 
-PRs are read one at a time (`GET /repos/{repo}/pulls/{n}`, from `pulls`: number -> `open`, `merged` or `closed`), and
-a PATCH closes one; a branch's list of open PRs is always empty.
-
 Each issue's GraphQL node carries its history (author, the `fact:ready` label event, edits) for its trust: by default
 written and labeled by `MAINTAINER`; `GET /repos/{repo}/collaborators/{login}/permission` answers `write` for
 `maintainers` (`permission_status` fails it), `read` for anyone else.
@@ -26,6 +23,7 @@ from typing import Any
 import httpx
 from fact.core.github import github_client
 from issues_env import BOT, MAINTAINER, AppInfo, history
+from mirror_github_pulls import FakePulls
 
 REPO = "acme/app"
 _ALIAS = re.compile(r'(n\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\) \{ issueOrPullRequest\(number: (\d+)\)')
@@ -61,7 +59,7 @@ class Fake:
 
 
 @dataclass
-class MirrorGitHub:
+class MirrorGitHub(FakePulls):
     issues: dict[int, Fake] = field(default_factory=dict)
     page_size: int = 100
     remaining: int = 4000  # the rate budget every answer reports
@@ -69,8 +67,6 @@ class MirrorGitHub:
     requests: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
     comments: list[tuple[int, str]] = field(default_factory=list)
     clock: int = 100  # the minute the next write happens at
-    pulls: dict[int, str] = field(default_factory=dict)  # PR number -> `open`, `merged` or `closed`
-    merged_by: dict[int, dict[str, str]] = field(default_factory=dict)  # PR number -> who merged it, else a person
     maintainers: set[str] = field(default_factory=lambda: {MAINTAINER})
     permission_status: int = 200
     compared: list[int] = field(default_factory=list)  # each issue a listing of the open tasks answered
@@ -144,23 +140,6 @@ class MirrorGitHub:
         return httpx.Response(
             200, json={**self._rest(n, self.issues[n]), "sub_issues_summary": {"total": len(children)}}
         )
-
-    def _pulls(self, request: httpx.Request, parts: list[str]) -> httpx.Response:
-        """Answer a branch's open PRs (none listed), or one PR, which a PATCH closes."""
-        if len(parts) == 4:  # noqa: PLR2004 - `/repos/{owner}/{repo}/pulls`
-            return httpx.Response(200, json=[])
-        n = int(parts[4])
-        if request.method == "PATCH" and n in self.pulls:
-            self.pulls[n] = json.loads(request.content).get("state", self.pulls[n])
-        return self._pull(n)
-
-    def _pull(self, n: int) -> httpx.Response:
-        if n not in self.pulls:
-            return httpx.Response(404, json={"message": "Not Found"})
-        merged = self.pulls[n] == "merged"
-        state = "open" if self.pulls[n] == "open" else "closed"
-        merged_by = self.merged_by.get(n, {"login": MAINTAINER, "type": "User"}) if merged else None
-        return httpx.Response(200, json={"number": n, "state": state, "merged": merged, "merged_by": merged_by})
 
     def _found(self, n: int | None) -> httpx.Response:
         if n is None or n not in self.issues:

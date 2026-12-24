@@ -33,7 +33,7 @@ from fact.api.mirror.trust import judge
 from fact.api.projects import registry
 from fact.api.sync.budget import Budgets
 from fact.api.sync.github import repo_client
-from fact.api.sync.lease import Lease, LostLeaseError, holder_id
+from fact.api.sync.lease import Lease, LostLeaseError, holder_id, live_subject
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
@@ -107,6 +107,8 @@ async def read_repo(reader: ListReader, repo: str, woke: Callable[[set[str]], Aw
     while not reader.stopped() and not budgets.low(repo, "graphql"):
         async with reader.sessions() as session:
             if not await to_read.is_due(session, repo, utcnow()):
+                return done
+            if await live_subject(session, lease_name(repo)) is not None:  # a burst's others: only read, never written
                 return done
         lease = Lease(reader.sessions, lease_name(repo), holder_id())
         if not await lease.acquire(repo.lower()):
