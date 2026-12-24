@@ -64,7 +64,7 @@ The workspace is then set up with each repository's `setup` commands from `.fact
 
 Why in the sandbox: setup runs the repository's own code. It also installs the git hooks, so the agent's commits run them.
 
-A run that ends with its work done and pushed is torn down, and so is a stopped one. Any other end (`failed`, `needs_human`) leaves the workspace on disk, unless a long wait already removed it, and `fact cleanup` removes it once the run has ended ([the factory CLI](factory-cli.md)). Chats are always torn down ([sandboxes](sandboxes.md)). Long waits are in [run lifecycle](run-lifecycle.md).
+A run that ends with its work done and pushed is torn down, and so is a stopped one. Any other end (`failed`, `needs_human`) leaves the workspace on disk, unless a long wait already removed it, and the runner's own cleanup or `fact cleanup` removes it later ([What a runner removes by itself](factory-cli.md#what-a-runner-removes-by-itself)). Chats are always torn down ([sandboxes](sandboxes.md)). Long waits are in [run lifecycle](run-lifecycle.md).
 
 A workspace left behind holds only what was never committed: each step that writes pushes its commits. The task's next run clones afresh from the remote branch. No sweep removes such workspaces by itself, because one raced new prepares.
 

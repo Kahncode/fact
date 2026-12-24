@@ -124,7 +124,7 @@ It connects to the Temporal that `GET /api/v1/version` names (address, certifica
 
 ### What a runner removes by itself
 
-A runner removes what drained versions and ended runs leave, with nobody at the machine and no database (`drained_cleanup.py`, `leftovers.py`). This works the same in an installed runner and in one run from a checkout, for what each holds.
+A runner removes what drained versions and ended runs leave, with nobody at the machine and no database (`drained_cleanup.py`, `leftovers.py`). This works the same in an installed runner and in one run from a checkout, for what each holds, except the kept sandboxes below.
 
 Once a generation is drained and none of its workers is alive, the supervisor deletes its record. A pass then removes what no remaining generation names:
 

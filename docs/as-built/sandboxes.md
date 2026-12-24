@@ -185,7 +185,7 @@ Every command of the chat runs in its own folder, and a `cwd` outside it is refu
 
 A chat's `teardown` ends the processes whose working folder is in the session folder, then deletes the folder. The container stays.
 
-The container starts at the first session's use. Once it holds no session folder and nothing used it for `interactive.idle_stop` (30 minutes), the runner stops it, looking every minute, and the next session starts it again. A lock makes the start and the stop take turns, so a session prepared meanwhile is never stopped under it.
+The container starts at the first session's use. Once it holds no session folder and nothing used it for `interactive.idle_stop` (30 minutes), the runner stops it, looking every minute, and the next session starts it again. An installed runner removes one idle for 3 days that no run holds ([What a runner removes by itself](factory-cli.md#what-a-runner-removes-by-itself)). A lock makes the start, the stop and that removal take turns, so a session prepared meanwhile never loses its container.
 
 Each session's start logs `light_session_ready`, with whether the container was already running and how long the folder took.
 
@@ -195,4 +195,4 @@ A runner that starts removes the session folders of chats whose run ended, on it
 
 A run counts as open only while a slot file of this machine holds it and Temporal says its workflow runs. A run claims its slot before it makes its folder and frees it after its teardown, so a live chat is never swept.
 
-`fact cleanup` removes what is still left ([the factory CLI](factory-cli.md)).
+`fact cleanup`, and an installed runner once the container is idle for 3 days, removes what is still left ([the factory CLI](factory-cli.md)).
