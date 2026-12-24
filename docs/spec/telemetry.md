@@ -121,13 +121,15 @@ Each runs daily, as a script first. The script reads the provider's numbers and 
 
 Why a script first: most days find nothing, and a script costs no tokens, so the report can run every day and catch a regression before a monthly quota runs out.
 
-The script runs on the runner without a checkout, since it only reads APIs. It reads with a credential from the runner's environment, read-only wherever the provider offers one, given to its command alone ([script secrets](workflow-sdk.md#project-step-types-run-outside-the-factory)). The agent never holds it. The agent after it gets the usual read-only checkout, to find the code behind each finding.
+The script is a file of fact's repository, run read-only in its clone (`writes=False`): it only reads APIs. It reads with a credential from the runner's environment, read-only wherever the provider offers one, given to its command alone ([script secrets](workflow-sdk.md#project-step-types-run-outside-the-factory)). The agent never holds it. The agent after it gets the usual read-only checkout, to find the code behind each finding.
 
 The reports share one workflow class, `SanityReport`: a script step, then an agent step only when the script's typed output holds a finding. Each report is a small subclass registered as its own workflow (`supabase_sanity`, `railway_sanity`, `error_report`) that sets only its script and the secrets it names. Its schedule file names that workflow and the agent's prompt. The findings reach the prompt wrapped as untrusted data, since they carry the providers' text: an exception's message, a query.
 
 Why subclasses: a schedule passes no parameters to its workflow, and the part that differs per report is code, its command and secrets. A schedule field for workflow input would change the `.fact/` schema for one user.
 
 The agent files ideas (`fact:idea`), not planned tasks as the stock `report` workflow does: a finding is a lead to check, not agreed work.
+
+The ideas are public issues, with their numbers, costs and the providers' text. fact is developed in the open, and what its hosting costs and how it runs are not secrets.
 
 Each report's thresholds and budgets are constants in its script, changed by a commit like any config. The reports, their schedules and their workflows are in fact's own `.fact/`, never in fact's built-in workflows: they read the hosted factory's providers and mean nothing to another project.
 
