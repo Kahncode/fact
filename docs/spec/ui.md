@@ -177,7 +177,7 @@ The UI is a React single-page app in strict TypeScript, built to static files. I
 
 Why not Next.js: there is one API, nothing to index for search engines, and no need for server rendering. Reconsider if fact gets public pages that search engines should find.
 
-**Live updates** arrive over a server-sent stream of change hints, not data: each names what changed (a run, a step, a notification, a project) and the page refetches it. [How fresh a page is](#how-fresh-a-page-is) says what refetches, and when.
+**Live updates** arrive over a server-sent stream of change hints, not data: each names what changed (a run, a step, a notification, a project, a task) and the page refetches it. [How fresh a page is](#how-fresh-a-page-is) says what refetches, and when.
 
 `fact dev` serves the UI with a development server that reloads on change; a pinned factory serves a built bundle, which is never committed. [web-app](../as-built/web-app.md) describes both.
 

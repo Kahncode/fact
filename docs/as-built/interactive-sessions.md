@@ -194,6 +194,8 @@ A chat is a task whose last run is a session run, planning, AI edit or a gate's 
 
 Only the workflow knows `ready_to_commit` and `ready_for_pr`, so its status query is asked, for the chats where the agent spoke last alone. One that does not answer within 3 s reads `your_turn`, and so does one whose last commit failed (`commit_error`), until the agent says the plan is complete again.
 
+`GET /projects/{project}/chat-count` and `GET /chat-count` count the `your_turn` chats of those two lists, under the same access rules and without loading them (`count_your_turn`, `api/src/fact/api/chats.py`). They read the open runs and who spoke last in each, then ask the workflows as the list does.
+
 Unread is per person (`chat_reads`): the last message is not a person's and is newer than their last opening of the chat. `POST /runs/{id}/chat/read` marks it read, and needs write access. A reader who is no person, such as an anonymous visitor of a public project, has nothing unread.
 
 ## AI edit

@@ -12,7 +12,7 @@ A load selects only the columns its numbers use: `RUN_COLUMNS` and `STEP_COLUMNS
 
 Why: those unused columns are about 85% of a step row, which made Insights one of the largest reads of the hosted database.
 
-An open page, and a project's Home, refresh the numbers at most once every 5 minutes, and not when the browser tab regains focus ([live updates](web-app.md#live-updates)).
+An open page, and a project's Home, refresh the numbers at most once every 5 minutes, and only when a run changed ([live updates](web-app.md#live-updates)).
 
 A project's numbers count all its runs, those of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat) included, with their cost. One workflow's numbers count that workflow's runs alone.
 
@@ -85,7 +85,7 @@ The versions with a run in the window are listed, the newest first, each with it
 
 ## Project activity
 
-`GET /project-activity` answers, in one read, what Home's project cards and the Projects page show: runs going, tasks next up (the [scheduler's](scheduler.md#preview) own answer), PRs merged on each of the last 7 UTC days, the latest merge, and the failed runs and known cost of those days. Here each PR counts, not each change set.
+`GET /project-activity` answers, in one read, what Home's project cards, the Projects page and the open project switcher show: runs going, tasks next up (the [scheduler's](scheduler.md#preview) own answer), PRs merged on each of the last 7 UTC days, the latest merge, and the failed runs and known cost of those days. Here each PR counts, not each change set.
 
 ## From a count to its runs
 
