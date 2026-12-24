@@ -29,7 +29,9 @@ for (const theme of THEMES) {
     ]) {
       await page.goto(`/projects/demo/runs/${id}`);
       const details = page.locator("details").filter({ has: page.getByText("Details") });
-      await details.locator("summary").click();
+      // by the keyboard: the sections above it load on their own, and one drawn in the middle of a click moves the card
+      // from under the pointer, which then opens nothing
+      await details.locator("summary").press("Enter");
       await expect(details.getByText(id)).toBeVisible();
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     }
