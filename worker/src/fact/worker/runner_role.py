@@ -225,7 +225,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             pools.served,
             settings.claude,
             newest=lambda: False,
-            enabled=not bills_api(),  # an API key bills the API: no subscription window to watch
+            watch_claude=not bills_api(),  # an API key bills the API: no Claude subscription to watch
         )
         advertiser = Advertiser(
             http,

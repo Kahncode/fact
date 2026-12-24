@@ -134,13 +134,15 @@ It is the project problem `pool_misconfigured`, whose Inbox item is its one noti
 
 ## Usage watch
 
-A runner pauses its own pools when its Claude account nears a limit, so part of the subscription is left to the person (`worker/src/fact/worker/usage_watch.py`).
+A runner pauses its own pools when its Claude or Codex account nears a limit, so part of the subscription is left to the person (`worker/src/fact/worker/usage_watch.py`).
 
 The factory stores no usage window and never reads, stores or hands out a Claude credential. Usage limits belong to the account on the runner's machine, which the API may never see. Why: [Secrets come from the runner, fact stores none](../adr/2026-12-03-secrets-come-from-the-runner-fact-stores-none.md).
 
 ### The reserve
 
-A window is full when its use reaches 1 minus its reserve, or when the account is already refused. `claude.reserve.five_hour` is 0.10 and `claude.reserve.weekly` 0.05, so the watch acts at 90% of the five-hour window and 95% of each weekly one.
+A window is full when its use reaches 1 minus its reserve, or when the account is already refused. `claude.reserve.five_hour` is 0.10 and `claude.reserve.weekly` 0.05, so the watch acts at 90% of the five-hour window and 95% of each weekly one. Codex's windows have the same reserve, from the same settings (`core/src/fact/core/usage_reserve.py`).
+
+Only the windows the plan has are looked at, so a plan with weekly windows alone, Claude's or Codex's, is watched on those. A window of another length counts as full at 100%.
 
 The runner then pauses every pool it serves until the last full window resets, plus 90 seconds. The reason names each full window and its use. It neither reads nor writes until that time, then forgets what it had seen.
 
@@ -154,14 +156,16 @@ A session the account refused (any harness ending `rate_limited`) hands the watc
 
 ### Where the windows come from
 
-- **From each agent step's stream**, always. Every runner process does this, a draining version's included, since older versions run much of the agent work while they drain.
+- **From each agent step's stream**, always. Every runner process does this, a draining version's included, since older versions run much of the agent work while they drain. Codex's come from its session file ([harness adapters](harness-adapters.md#usage-windows)), and are named `codex_five_hour` and `codex_weekly`, so they never replace Claude's.
 - **From the usage endpoint**, with `claude.usage_source: login` (the default is `stream`). Only the newest version's process reads it, at most every 5 minutes, with the machine's own Claude Code login.
 
 `CLAUDE_CODE_OAUTH_TOKEN` cannot read the endpoint, so it is never used there. A refused read waits for `Retry-After` but at least 5 minutes, else a wait doubled at each refusal, up to 1 hour.
 
 With `stream`, a restarted runner knows nothing until its next agent step.
 
-With `ANTHROPIC_API_KEY` set there is no subscription to watch, and the watch does nothing.
+With `ANTHROPIC_API_KEY` set there is no Claude subscription to watch: the watch ignores Claude's windows, never reads the endpoint, and writes no pause for a refused session. It still watches a Codex subscription, whose used up window pauses the pools by itself.
+
+A Codex session signed in with `CODEX_API_KEY` alone reports no window, so nothing of it is watched. There is no endpoint read for Codex.
 
 Runners that share a subscription each see its windows in their own steps, and each pauses its own pools.
 

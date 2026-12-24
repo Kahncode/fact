@@ -91,6 +91,8 @@ def _usage(**utilization: float) -> ClaudeUsage:
         ({"seven_day": 0.94, "seven_day_opus": 0.94, "seven_day_sonnet": 0.94}, []),
         ({"seven_day": 0.95}, ["seven_day"]),
         ({"seven_day_sonnet": 0.95, "five_hour": 0.2}, ["seven_day_sonnet"]),
+        ({"codex_five_hour": 0.89, "codex_weekly": 0.94, "codex_60m": 0.99}, []),
+        ({"codex_five_hour": 0.90, "codex_other_weekly": 0.95}, ["codex_five_hour", "codex_other_weekly"]),
     ],
 )
 def test_per_window_reserves(utilization: dict[str, float], full: list[str]) -> None:

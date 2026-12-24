@@ -1,5 +1,5 @@
 """
-A runner's usage watch: it pauses the pools it serves once its Claude account reaches its reserve (`runner-pools.md`).
+A runner's usage watch: it pauses its pools once its Claude or Codex account reaches its reserve (`runner-pools.md`).
 
 Usage limits are the runner's business: the factory stores no window and never reads a Claude credential. Every
 runner process on a machine, a draining generation's included, learns its account's windows
@@ -13,13 +13,14 @@ runner process on a machine, a draining generation's included, learns its accoun
   `READ_INTERVAL`; a refusal backs off locally (`Retry-After`, else `READ_INTERVAL` doubled per refusal in a row, at
   most `MAX_BACKOFF`).
 
-When a window reaches `1 - claude.reserve` (`fact.core.usage_reserve`: five-hour 90%, weekly 95% by default) it writes
-a pause for every pool it serves (`PUT /api/v1/pools/{project}/{pool}/pause`; they share the machine's account) until that
+When a window reaches `1 - claude.reserve` (`fact.core.usage_reserve`: five-hour 90%, weekly 95% by default, Claude's
+and Codex's alike, over the windows the plan has) it writes a pause for every pool it serves (`PUT /api/v1/pools/{project}/{pool}/pause`; they share the machine's account) until that
 window's reset plus `RESET_MARGIN`, with the windows and their utilization as the reason, then sleeps until the pause
 ends: it neither reads nor writes meanwhile. A session the account refused (`refused`, a `Refusal` from any harness that
 reports one) pauses them too, until the limit's reset plus `RESET_MARGIN`, else for `REFUSED_PAUSE`; the run waits for
 it and resumes the session (`fact.sdk.pool_holds`). A pause not written to every pool is written again each round. Several runners writing is harmless: a runner only moves a pause's end
-later, never earlier. With `ANTHROPIC_API_KEY` set the harness bills the API: nothing is read.
+later, never earlier. With `ANTHROPIC_API_KEY` set Claude Code bills the API: no Claude window
+is read or watched, and a Codex subscription's still are. A Codex session signed in with `CODEX_API_KEY` reports none.
 Pools served by other runners on the same subscription are paused by those runners, which see the same windows in
 their own steps (A runner pool can be paused).
 """
@@ -36,7 +37,7 @@ from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageUnavaila
 from fact.core.logging import get_logger
 from fact.core.runner_auth import MACHINE_HEADER
 from fact.core.settings_sections import ClaudeSettings
-from fact.core.usage_reserve import RESET_MARGIN, full_reason, paused_until, reserve_windows
+from fact.core.usage_reserve import RESET_MARGIN, full_reason, is_codex, paused_until, reserve_windows
 
 log = get_logger(__name__)
 
@@ -72,7 +73,7 @@ def backoff(failures: int, retry_after: float | None) -> timedelta:
 
 
 def bills_api(environ: Mapping[str, str] = os.environ) -> bool:
-    """Whether the harness bills the API key (no subscription windows to watch)."""
+    """Whether Claude Code bills the API key (no Claude subscription to watch)."""
     return bool(environ.get(API_KEY_VAR))
 
 
@@ -88,13 +89,14 @@ class UsageWatch:
         claude: ClaudeSettings,
         *,
         newest: Callable[[], bool] = lambda: True,
-        enabled: bool = True,
+        watch_claude: bool = True,
         read: Callable[[], ClaudeUsage] = read_login_usage,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._http, self._base, self._machine_id = http, api_url.rstrip("/") + API_PREFIX, machine_id
         # the pools it pauses, by key: the runner's own list, so a pool it serves later is paused too
-        self._pools, self._claude, self._enabled, self._read, self._clock = pools, claude, enabled, read, clock
+        self._pools, self._claude, self._read, self._clock = pools, claude, read, clock
+        self._watch_claude = watch_claude  # False: an API key pays for Claude, only a Codex subscription is watched
         self.newest = newest  # whether it reads the endpoint, set once it knows its generation (`still_newest`)
         self.usage = ClaudeUsage()
         self.paused_until: datetime | None = None  # the pause it wrote: no read nor write before then
@@ -103,9 +105,7 @@ class UsageWatch:
         self._failures = 0
 
     def _active(self, now: datetime) -> bool:
-        """Whether the watch may act now: enabled, and not inside its own pause."""
-        if not self._enabled:
-            return False
+        """Whether the watch may act now: not inside its own pause."""
         if self.paused_until is not None and now < self.paused_until:
             return False
         if self.paused_until is not None:  # the pause ended: what it saw before is stale
@@ -114,6 +114,8 @@ class UsageWatch:
 
     async def observe(self, usage: ClaudeUsage) -> None:
         """Take the windows an agent step's stream reported, and pause the pools if one reached the reserve."""
+        if not self._watch_claude:
+            usage = ClaudeUsage(windows=tuple(w for w in usage.windows if is_codex(w.name)))
         if not usage.windows or not self._active(self._clock()):
             return
         self.usage = self.usage.merge(usage)
@@ -123,9 +125,10 @@ class UsageWatch:
         """
         Pause the pools after a session the account refused: until its reset (plus the margin), else `REFUSED_PAUSE`.
 
-        Even inside its own pause, which only moves later: the account refused before the reset it expected.
+        Even inside its own pause, which only moves later: the account refused before the reset it expected. Not where an
+        API key pays for Claude, as a refusal does not say whose it is: a used up Codex window pauses by itself.
         """
-        if not self._enabled:
+        if not self._watch_claude:
             return
         now = self._clock()
         resets = refusal.resets_at
@@ -141,7 +144,7 @@ class UsageWatch:
         if not self._active(now):
             return
         due = self._next_read is None or now >= self._next_read
-        if self._claude.usage_source == "login" and due and self.newest():
+        if self._watch_claude and self._claude.usage_source == "login" and due and self.newest():
             await self._read_login(now)
         await self._decide()
 

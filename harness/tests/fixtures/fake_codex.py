@@ -3,7 +3,8 @@ Stands in for `codex` in tests: records argv, stdin and environment, replays a `
 
 Driven by environment variables: FAKE_STREAM (fixture to replay), FAKE_RECORD (file for argv, prompt and env),
 FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_HANG (sleep forever after the first line), FAKE_VERSION
-(what `--version` prints, nothing when empty), FAKE_MODEL (the model its turns record, none when empty).
+(what `--version` prints, nothing when empty), FAKE_MODEL (the model its turns record, none when empty),
+FAKE_ROLLOUT (recorded `token_count` records its session file gets after its own calls').
 
 It keeps its sessions in CODEX_HOME as Codex does, refusing a home that does not exist: the thread it replays is saved
 as `sessions/2026/12/04/rollout-<time>-<id>.jsonl`, its turn as a `turn_context` record naming its model and its model
@@ -62,6 +63,8 @@ def _record_calls(path: Path, earlier: dict[str, int]) -> None:
         for last, total in (*CALLS, CALLS[-1]):  # the last count repeated, as a rate-limit update repeats it
             info = {"total_token_usage": _plus(total, earlier), "last_token_usage": last}
             file.write(json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": info}}) + "\n")
+        if recorded := os.environ.get("FAKE_ROLLOUT"):
+            file.write(Path(recorded).read_text(encoding="utf-8"))
 
 
 def main() -> int:
