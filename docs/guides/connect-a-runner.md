@@ -6,7 +6,7 @@ A runner opens outbound connections only: the API over HTTPS, and Temporal over 
 
 ## Once for the factory
 
-1. Open Temporal's public frontend. Set `TEMPORAL_PUBLIC = True` in `.railway/railway.py` and [apply it](deploy-railway.md#changing-the-project): `temporal` gets a TCP proxy to port `7233`. Commit the change, so the next plan stays up to date.
+1. Open Temporal's public frontend. Set `TEMPORAL_PUBLIC = True` in `.railway/railway.py` [in a PR](deploy-railway.md#changing-the-project): the next deploy after its merge gives `temporal` a TCP proxy to port `7233`.
 2. Point the `temporal` CNAME at the proxy's host ([DNS](deploy-accounts.md#dns)), and note its port: the service's **Settings > Networking** shows it.
 3. Give the address to the runners. In `fact.production.yaml`, set `temporal.public`:
 

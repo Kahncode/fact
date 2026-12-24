@@ -30,7 +30,7 @@ Once the variables are set, the services come up in this order by themselves:
 
 ### A new service
 
-Railway refuses to create a GitHub source with no branch. Declare a service the project does not have yet with `from_repository(..., first_deploy=True)`: its source names `main`, behind Wait for CI and a watch path on its Dockerfile, until the apply that creates it has run. A later PR drops `first_deploy`, and its apply removes the trigger.
+Railway refuses to create a GitHub source with no branch. Declare a service the project does not have yet with `from_repository(..., first_deploy=True)`: its source names `main`, behind Wait for CI and a watch path on its Dockerfile, until the apply that creates it has run. A later PR drops `first_deploy`, and the deploy that applies it removes the trigger. Merge that PR only after a deploy has created the service: changes waiting for the same deploy are applied as one, which would create it with no branch.
 
 ### What not to do
 
@@ -143,4 +143,4 @@ When a deploy fails on such a change, open a PR that edits `.railway/`. If the c
 
 Never change a setting on the dashboard, secret values aside: it is drift, which the next plan lists. The next deploy reverts it, or fails when that destroys something, such as a variable added there.
 
-Temporal's TCP proxy is `TEMPORAL_PUBLIC = True` in the file. To turn it off, set it to `False` and apply. If the proxy is still there, delete it under the service's **Settings > Networking** too, then check that the plan is up to date.
+Temporal's TCP proxy is `TEMPORAL_PUBLIC = True` in the file. To turn it off, set it to `False` in a PR, as any other change. If, after the deploy that applies it, the proxy is still there, delete it under the service's **Settings > Networking** too, then check that the plan is up to date.
