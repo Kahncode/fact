@@ -16,7 +16,7 @@ A project's tabs and Home's are one list each, `PROJECT_TABS` and `HOME_TABS` (`
 
 Home has no tabs before there is a project of your own.
 
-What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings shows only to an admin. The other tabs are every reader's, their actions disabled without write access. An anonymous visitor gets no project switcher and no notifications. The roles are in [access](../spec/access.md).
+What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings shows only to an admin. The other tabs are every reader's, their actions disabled without write access. An anonymous visitor gets no project switcher, no inbox or chats icon, and no count on a tab. The roles are in [access](../spec/access.md).
 
 ### User menu
 

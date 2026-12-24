@@ -1,6 +1,6 @@
 import { useParams } from "@tanstack/react-router";
 
-import { NotificationsLink } from "@/components/shell/notifications";
+import { ChatsLink, NotificationsLink } from "@/components/shell/notifications";
 import { ProjectSwitcher } from "@/components/shell/project-switcher";
 import { CommandBox } from "@/components/shell/command-box";
 import { UserMenu } from "@/components/shell/user-menu";
@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { useAllowed } from "@/lib/access";
 
 /**
- * The header's top row: the breadcrumb (the project switcher), the search and command box, the notifications and the
- * user menu behind the avatar (who is signed in, the keyboard shortcuts, Sign out). The `?` beside the box opens the
+ * The header's top row: the breadcrumb (the project switcher), the search and command box, the inbox and chats
+ * icons with every project's counts, and the user menu behind the avatar (who is signed in, the keyboard shortcuts, Sign out). The `?` beside the box opens the
  * keyboard shortcuts, as the `?` key does.
  */
 export function Header({ onHelp }: { onHelp: () => void }) {
   const { project } = useParams({ strict: false });
-  // an anonymous visitor has no project switcher and no notifications: neither is public
+  // an anonymous visitor has no project switcher, inbox icon or chats icon: none is public
   const { signedIn } = useAllowed();
   return (
     <div className="flex items-center gap-2 py-2 sm:gap-4">
@@ -38,6 +38,7 @@ export function Header({ onHelp }: { onHelp: () => void }) {
           ?
         </Button>
         {signedIn && <NotificationsLink />}
+        {signedIn && <ChatsLink />}
         <UserMenu />
       </div>
     </div>
