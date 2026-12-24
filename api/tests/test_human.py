@@ -208,7 +208,7 @@ async def test_answering_a_gate_sends_gate_answered_by_its_person_with_its_need_
     sent = posthog.one(AnalyticsEvent.GATE_ANSWERED)
     async with app.state.sessions() as session:
         admin = await session.scalar(select(User.id).where(User.factory_admin.is_(True)).order_by(User.id.desc()))
-    assert (sent.person, sent.groups) == (str(admin), {"project": str(project_id)})
+    assert (sent.person, sent.project) == (str(admin), project_id)
     seconds = sent.properties.pop("seconds_open")
     assert 600 <= seconds < 700  # noqa: PLR2004 - opened ten minutes ago
     assert sent.properties == {"run_id": run_id, "need": "instruction", "answer": "reject"}  # never its question

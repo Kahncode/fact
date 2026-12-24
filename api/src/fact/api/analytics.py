@@ -9,7 +9,8 @@ a failure logs, never failing the request.
 
 Nothing is sent, and no PostHog client is created, without `posthog.api_key` (`start`): dev, self-hosted factories and
 tests send nothing. The event's person is fact's user id (never an email), None for work the scheduler or the factory
-does, which PostHog records with no person; its group is the project (`groups={"project": <project id>}`).
+does, which PostHog records with no person. Its project is the plain property `project` (the project's id), never a
+PostHog group, which is a paid add-on.
 
 Properties are ids, enums, counts and durations only, never a title, body, message, path or code: a string is kept only
 for a property of `TEXT_PROPERTIES` (an id or an enum value); any other string, and any value that is not a number, a
@@ -32,7 +33,7 @@ log = get_logger(__name__)
 
 DEFAULT_HOST = "https://eu.i.posthog.com"  # PostHog's EU cloud
 PENDING = "fact.analytics.pending"  # `Session.info` key: the events the transaction captured, sent at its commit
-GROUP = "project"  # PostHog group type of every event
+PROJECT = "project"  # the property naming an event's project, by its id
 
 
 class AnalyticsEvent(StrEnum):
@@ -177,9 +178,10 @@ def _send(captured: Captured) -> None:
     client = _STATE.client
     if client is None:
         return
-    kwargs: dict[str, Any] = {"properties": dict(captured.properties)}
+    properties = dict(captured.properties)
     if captured.project is not None:
-        kwargs["groups"] = {GROUP: str(captured.project)}
+        properties[PROJECT] = captured.project
+    kwargs: dict[str, Any] = {"properties": properties}
     if captured.person is not None:
         kwargs["distinct_id"] = str(captured.person)  # none: PostHog records the event with no person
     try:

@@ -52,7 +52,7 @@ async def test_a_run_ending_sends_run_ended_once_for_the_person_who_started_it(
 
     assert ended.status_code == HTTPStatus.OK, ended.text
     sent = posthog.one(AnalyticsEvent.RUN_ENDED)
-    assert (sent.person, sent.groups) == (str(user_id), {"project": str(project_id)})
+    assert (sent.person, sent.project) == (str(user_id), project_id)
     wall = sent.properties.pop("wall_seconds")
     assert 3600 <= wall < 3700  # noqa: PLR2004 - started an hour ago
     assert sent.properties == {
@@ -82,7 +82,7 @@ async def test_a_change_set_recorded_merged_sends_change_set_merged_once(
     await client.put(url, json=merged)  # recorded again
 
     sent = posthog.one(AnalyticsEvent.CHANGE_SET_MERGED)
-    assert (sent.person, sent.groups) == (str(user_id), {"project": str(project_id)})
+    assert (sent.person, sent.project) == (str(user_id), project_id)
     seconds = sent.properties.pop("seconds_from_run_start")
     assert 3600 <= seconds < 3700  # noqa: PLR2004
     assert sent.properties == {"run_id": run_id, "workflow": "standard", "merge_review": "human_review"}
