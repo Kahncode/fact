@@ -103,7 +103,7 @@ The long wait first pushes what the session left uncommitted as a `wip:` commit,
 
 ## Drafts
 
-A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch and the saved agent session. A task holds a draft when its last run is a planning run that did not succeed and was not discarded, nor settled by an answer on its task ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)). Any later run of another sort makes it stale. A draft never expires. A draft with a message keeps its ready task from the scheduler until it is committed, answered or discarded ([a chat open on a ready task](task-holds.md#a-chat-open-on-a-ready-task)).
+A draft is what an uncommitted planning session keeps between runs: its proposal, its conversation, its work branch and the saved agent session. A task holds a draft when its last run is a planning run that did not succeed and was not discarded, nor settled by an answer on its task ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)) or, for a gate's chat, by its gate closing ([built-in workflows](builtin-workflows.md#how-it-ends)). Any later run of another sort makes it stale. A draft never expires. A draft with a message keeps its ready task from the scheduler until it is committed, answered or discarded ([a chat open on a ready task](task-holds.md#a-chat-open-on-a-ready-task)).
 
 A session that stops to keep its draft sends no notification and reports nothing to its task: the draft waits in Chats.
 

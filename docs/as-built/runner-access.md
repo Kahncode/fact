@@ -70,6 +70,7 @@ Some of its routes reach a little wider, never outside the run's project:
 
 - `POST /api/v1/notifications` takes notifications about its own run only, a key already used by another run's included;
 - the task writes (`POST /api/v1/tasks/{key}/labels`, `/close`, `/hydrate`) take the project's internal tasks and the issues of its task repository;
+- `POST /api/v1/projects/{project}/tasks/{key}/plan-ending` takes the task the token's own planning run is about. For a gate's chat that is the gated run's task, and the route may answer that run's gate or stop the run ([planning](planning.md#what-becomes-of-the-sessions-task));
 - `GET /api/v1/projects/{project}/open-tasks` and `/started-tasks` take its own project;
 - `PUT /api/v1/runs/{run_id}/scores` takes any run of its project, ended or not, since a scoring run scores others. The token's run is recorded as the scoring run.
 

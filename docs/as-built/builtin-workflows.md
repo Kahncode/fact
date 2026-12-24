@@ -99,7 +99,7 @@ The API builds its first context (`fact.api.gate_chat_context`): the task and it
 
 The agent reads, searches, edits files and runs git, with no general shell. Its prompt has it change files only once the person asks for a plan, and a checkpoint pushes nothing while none changed.
 
-An idle stop or Pause keeps the draft (the proposal, the saved session, the work branch), and the next message resumes it in a new run. Its workflow sets `notify_end = False`: its end sends no notification and reports nothing to its task.
+An idle stop or Pause keeps the draft (the proposal, the saved session, the work branch), and the next message resumes it in a new run. Discard deletes it as [planning's](interactive-sessions.md#discard) does and leaves the chat's task open: the gate still waits, and the next message starts afresh. Its workflow sets `notify_end = False`: its end sends no notification and reports nothing to its task.
 
 ### How it ends
 
@@ -110,6 +110,6 @@ Its output is a `Proposal`, which ends the chat in one of two ways:
 
 `GET .../chat` says `holds_plan` while the chat holds a plan nobody committed. A gate's card reads it as the person answers, and asks them to confirm first, since the answer discards the plan.
 
-The chat ends with its gate (`fact.api.gate_chat_ends`). When the gate's step finishes (`PATCH /steps/{id}`), or the gated run ends (`PATCH /runs/{id}`), the API closes the chat's task `completed`. After the response it settles what the chat did not commit, as an answer on a task does: its `proposal` output is marked `answered`, its open run stopped with that reason, and its work branch deleted.
+The chat ends with its gate (`fact.api.gate_chat_ends`). When the gate's step finishes (`PATCH /steps/{id}`), or the gated run ends (`PATCH /runs/{id}`), the API closes the chat's task `completed`. After the response it settles what the chat did not commit, as an answer on a task does: its `proposal` output is marked `answered`, its open run stopped with that reason, and its work branch deleted, which closes a PR a failed commit left open.
 
 A chat whose Commit plan is running is left alone. That commit answers the gate or stops the gated run, so it closes the very gate its chat ends with, and stopping the run there would cut its own commit short. If the commit fails after all, the chat is settled when its run ends.

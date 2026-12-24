@@ -71,7 +71,7 @@ Outcomes are the same for every workflow (`RunOutcome`). What a run produced is 
 | `nothing_to_do` | `steps()` returned and no output was recorded, or an agent said there was nothing to do and the only output is `tasks` |
 | `failed` | a required step failed, or a Temporal failure escaped `steps()` |
 | `needs_human` | a required step needs a person, a loop ran out of attempts, or a person stopped the run instead of answering a question |
-| `stopped` | a person stopped the run, a planning session paused, idled out, was discarded or was settled by an answer on its task, or a plan's commit ended the run at its gate |
+| `stopped` | a person stopped the run, a planning session paused, idled out, was discarded or was settled by an answer on its task or its gate, or a plan's commit ended the run at its gate |
 
 `steps()` returns None, or a `RunResult` to end another way. A required step that does not pass raises `RunEnded`, which the lifecycle turns into that end.
 
