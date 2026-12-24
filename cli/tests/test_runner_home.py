@@ -175,7 +175,7 @@ def test_status_shows_each_pool_connected_or_not_its_runs_and_how_its_harnesses_
     assert "beta/box: not connected, docker, 0 run(s)" in lines
     assert "  Claude Code: subscription" in lines
     missing = next(line for line in lines if line.startswith("  Codex: missing"))
-    assert "fact runner configure acme/docker" in missing
+    assert "fact runner configure" in missing
     assert "Slots: 2, shared by its pools" in lines
     assert any(line.startswith("Error reports: on") for line in lines)
 

@@ -1,8 +1,8 @@
 """
 `fact runner join` and `configure`: set this machine up to run a pool, by asking (`connecting-a-runner.md`).
 
-`join` adds a pool to the runner home, after the API took its token, and `configure` changes one joined or the
-machine's slots. With a person at the terminal they ask what the options do not say (`fact.cli.runner_setup`); with
+`join` adds a pool to the runner home, after the API took its token, and `configure` changes what every pool shares
+(All pools: slots, harnesses, sign-ins) or one pool joined. With a person at the terminal they ask what the options do not say (`fact.cli.runner_setup`); with
 `--yes`, or no terminal, they ask nothing, and `configure` changes what its options name alone. A runner running reads
 the home again within a second of a change (`fact.worker.runner_config.keep_reading`), so neither needs a restart:
 `join` waits up to `JOIN_WAIT_S` for its pool to be connected, then shows the status. With no runner running, `join`
@@ -23,13 +23,14 @@ from fact.cli.runner_home import Home, HomeError
 from fact.cli.runner_home_pools import Machine, add_pool, change_pool, check_join, copy_env_file
 from fact.cli.runner_home_status import CONNECT_WAIT_S, runner_running, status_lines, wait_connected
 from fact.cli.runner_service import SERVICE_LOG, ServiceError
-from fact.cli.runner_setup import RunnerSetup
+from fact.cli.runner_setup import MachineSetup, PoolSetup
 from fact.cli.runner_version import api_url, warn_outdated
 from fact.core.runner_home import pool_env_file, runner_home
 from fact.core.runner_settings import RunType
 
 JOIN_WAIT_S = 15.0  # how long `join` waits for a running runner to connect its pool: it reads the home within a second
 NOTHING_GIVEN = "without a terminal to ask in, name what to change: --slots, --type or --env-file"
+ALL_POOLS = Option[str | None](None, "All pools", "slots, harnesses, sign-ins shared by every pool")
 PROMPTS: Callable[[], Prompts] = TerminalPrompts  # tests put a stand-in here
 
 RunTypeOption = Annotated[RunType | None, typer.Option("--type", help="How this machine runs the pool.")]
@@ -66,18 +67,16 @@ def join(  # noqa: PLR0913 - its command-line options
     foreground, until Ctrl-C).
     """
     home = Home(runner_home())
-    harnesses: list[str] | None = None
+    machine = Machine(slots)
     asking = prompts.interactive() and not yes
     warn_outdated(api)
     try:
         check_join(home, api=api, pool=pool, token=token)
         if asking:
             typer.echo(f"The factory took the token of {pool}.\n")
-            answers = RunnerSetup(home, pool, PROMPTS()).ask(run_type=run_type, slots=slots)
-            run_type, slots, harnesses = answers.run_type, answers.slots, answers.harnesses
+            run_type, machine = PoolSetup(home, pool, PROMPTS()).join(run_type=run_type, slots=slots)
         elif (run_type or "docker") == "docker":  # its status, below, names the limits Docker cannot apply
             check_docker_pool(pool)
-        machine = Machine(slots, harnesses)
         add_pool(home, api=api, pool=pool, token=token, run_type=run_type, machine=machine, env_file=env_file)
     except HomeError as exc:
         raise _fail(exc) from None
@@ -100,7 +99,7 @@ def _show(home: Home, pool: str) -> None:
         typer.echo(line)
     typer.echo(
         f"Harnesses sign in with the secrets of {home.dotenv} (for this pool alone: "
-        f"{pool_env_file(home.folder, pool)}): `fact runner configure {pool}` asks for them."
+        f"{pool_env_file(home.folder, pool)}): `fact runner configure` asks for them."
     )
 
 
@@ -132,30 +131,37 @@ def _wait(home: Home, pool: str, waiting: str, timeout_s: float = CONNECT_WAIT_S
 
 
 def configure(
-    pool: Annotated[str | None, typer.Argument(help="The pool, <project>/<pool> (default: the one joined).")] = None,
+    pool: Annotated[str | None, typer.Argument(help="One pool, <project>/<pool> (default: asks).")] = None,
     *,
     run_type: RunTypeOption = None,
     slots: SlotsOption = None,
     env_file: EnvFileOption = None,
 ) -> None:
-    """Change how this machine runs a pool it joined, its slots and how its harnesses sign in; an option changes that alone."""
+    """
+    Change what all pools share (slots, harnesses, sign-ins), or how one pool runs and its own sign-ins.
+
+    An option changes that alone and asks nothing else; `--type` and `--env-file` are one pool's.
+    """
     home = Home(runner_home())
-    harnesses: list[str] | None = None
+    machine = Machine(slots)
     given = run_type is not None or slots is not None or env_file is not None
     try:
         if not given and not prompts.interactive():
             raise HomeError(NOTHING_GIVEN)  # noqa: TRY301 - said as every other problem
         warn_outdated(api_url(home))
-        if pool is not None or run_type is not None or env_file is not None or not given:
+        if pool is not None or run_type is not None or env_file is not None:
             pool = _joined(home, pool)
-        if not given and pool is not None:
-            answers = RunnerSetup(home, pool, PROMPTS()).ask(again=True)
-            run_type, slots, harnesses = answers.run_type, answers.slots, answers.harnesses
+        elif not given:
+            pool = PROMPTS().select("What to configure?", [ALL_POOLS, *_pool_options(home)], None)
+        if not given and pool is None:
+            machine = MachineSetup(home, PROMPTS()).ask()
+        elif not given and pool is not None:
+            run_type = PoolSetup(home, pool, PROMPTS()).ask()
         elif run_type == "docker" and pool is not None and (notice := limits_notice(check_docker_pool(pool))):
             typer.echo(notice)
         if env_file is not None and pool is not None:
             copy_env_file(home, pool, env_file)
-        change_pool(home, pool, run_type=run_type, machine=Machine(slots, harnesses))
+        change_pool(home, pool, run_type=run_type, machine=machine)
     except HomeError as exc:
         raise _fail(exc) from None
     except KeyboardInterrupt:
@@ -163,6 +169,15 @@ def configure(
         raise typer.Exit(1) from None
     applied = "The runner applies it now." if runner_running(home.folder) else "`fact runner start` runs it."
     typer.echo(f"Saved. {applied}")
+
+
+def _pool_options(home: Home) -> list[Option[str | None]]:
+    """Return the pools joined, to choose from; `HomeError` when there is none."""
+    pools = [str(e.get("pool")) for e in home.entries(home.read())]
+    if not pools:
+        msg = "this runner serves no pool yet: Connect a runner, in a project's Settings, gives the command to join"
+        raise HomeError(msg)
+    return [Option(p, p) for p in pools]
 
 
 def _joined(home: Home, pool: str | None) -> str:
@@ -173,12 +188,10 @@ def _joined(home: Home, pool: str | None) -> str:
             return pool
         msg = f"this runner does not serve {pool} (`fact runner status`)"
         raise HomeError(msg)
-    if not pools:
-        msg = "this runner serves no pool yet: Connect a runner, in a project's Settings, gives the command to join"
-        raise HomeError(msg)
+    options = _pool_options(home)
     if len(pools) == 1:
         return pools[0]
     if not prompts.interactive():
         msg = f"name the pool to change: {', '.join(pools)}"
         raise HomeError(msg)
-    return PROMPTS().select("Which pool?", [Option(p, p) for p in pools], pools[0])
+    return PROMPTS().select("Which pool?", options, pools[0]) or pools[0]

@@ -67,7 +67,12 @@ A running runner serves a pool joined later within seconds, without a restart: `
 
 **Slots belong to the machine.** Every pool it serves shares them, the next free one going to the pool with the fewest runs there. Each pool's own cap, `max_concurrent_runs`, still applies.
 
-**To change anything later**, run `fact runner configure`: it asks the same questions. `fact runner configure --slots 6` changes that alone. The runner applies it at once, with no restart.
+**To change anything later**, run `fact runner configure`. It asks what to configure:
+
+- **All pools**, the default: how many runs this machine takes at once, which harnesses it runs, and the sign-ins every pool shares.
+- One pool, by name: how this machine runs it, and its own sign-ins, such as another Claude account for that project. Removing a pool's own sign-in puts it back on the shared one.
+
+`fact runner configure <project>/<pool>` goes straight to that pool, and `fact runner configure --slots 6` changes the slots alone. The runner applies a change at once, with no restart.
 
 What `join` is told is not asked: `--type local` runs the pool on the machine itself instead of in containers, `--slots <n>` sets how many runs go at once, and `--env-file <path>` gives a file of secrets to that pool alone. `--yes` asks nothing. Secrets go in the runner home's `.env`, or in the pool's own file, which wins over it. `--no-service` runs the runner in the foreground instead.
 

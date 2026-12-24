@@ -111,14 +111,14 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
             lines.append(f"  Docker: {runner_docker.described(docker)}")
         if home.token(entry) is None:
             lines.append(f"  no token: {entry.get('token_env') or 'token_env'} is not in {home.dotenv}")
-        lines += [line for p in seen for line in _sign_in_lines(pool, p.get("harness_sign_ins", {}))]
+        lines += [line for p in seen for line in _sign_in_lines(p.get("harness_sign_ins", {}))]
     return [*lines, *(runner_docker.status_notices(docker) if in_docker else [])]
 
 
-def _sign_in_lines(pool: str, sign_ins: dict[str, str]) -> list[str]:
-    """Return how each harness signs in for `pool`, one line each, with the command that fixes a missing one."""
+def _sign_in_lines(sign_ins: dict[str, str]) -> list[str]:
+    """Return how each harness signs in for a pool, one line each, with the command that fixes a missing one."""
     names = {h.id: h.name for h in HARNESSES}
-    fix = f" (`fact runner configure {pool}` signs it in)"
+    fix = " (`fact runner configure` signs it in)"
     return [f"  {names.get(h, h)}: {how}{fix if how == 'missing' else ''}" for h, how in sign_ins.items()]
 
 

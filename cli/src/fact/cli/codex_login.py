@@ -14,10 +14,10 @@ from pathlib import Path
 
 from fact.cli import harness_setup
 from fact.cli.harness_setup import CODEX
-from fact.cli.prompts import Option, Prompts
+from fact.cli.prompts import Prompts
 from fact.core.harness_spec import HARNESS_LOGINS
-from fact.core.pools import pool_owner, pool_slug
-from fact.core.runner_home import POOLS_DIR
+from fact.core.pools import pool_slug
+from fact.core.runner_home import POOLS_DIR, shared_login_unused
 
 LOGIN = HARNESS_LOGINS[CODEX.id]
 AUTH_FILE = Path(LOGIN).name
@@ -41,10 +41,10 @@ def make_login(folder: Path, login: Path) -> bool:
 
 @dataclass(frozen=True)
 class CodexSignIn:
-    """Make or remove Codex's login for `pool` (`<project>/<pool>`) on the runner home `folder`."""
+    """Make or remove Codex's login on the runner home `folder`: the shared one, or `pool`'s own (None: no pool)."""
 
     folder: Path
-    pool: str
+    pool: str | None
     prompts: Prompts
 
     @property
@@ -52,28 +52,41 @@ class CodexSignIn:
         return self.folder / LOGIN
 
     @property
-    def own(self) -> Path:
-        return self.folder / POOLS_DIR / pool_slug(self.pool) / LOGIN
+    def own(self) -> Path | None:
+        return self.folder / POOLS_DIR / pool_slug(self.pool) / LOGIN if self.pool else None
 
-    def drop_for_key(self) -> None:
-        """Offer to remove the login, which would sign sessions in before the API key."""
-        for login in (self.own, self.shared):
-            if login.is_file() and self.prompts.confirm(
-                f"The ChatGPT login {login} is used before an API key. Remove it?"
+    def drop_for_key(self, *, everyone: bool) -> None:
+        """Stop using the login, which would sign sessions in before the API key given for every pool, or this one."""
+        for login in (self.own, self.shared if everyone else None):
+            if (
+                login is not None
+                and login.is_file()
+                and self.prompts.confirm(f"The ChatGPT login {login} is used before an API key. Remove it?")
             ):
                 login.unlink()
+        if everyone or self.pool is None:
+            return
+        unused = shared_login_unused(LOGIN, self.pool)  # the other pools keep the shared login
+        unused.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        unused.touch()
+        if self.shared.is_file():
+            self.prompts.say(f"{self.pool} no longer uses the shared ChatGPT login: it would win over the API key.")
 
-    def sign_in(self) -> None:
+    def sets_own(self) -> bool:
+        """Whether the pool has a login of its own, or is kept from the shared one."""
+        if self.pool is None or self.own is None:
+            return False
+        return self.own.is_file() or shared_login_unused(LOGIN, self.pool).is_file()
+
+    def forget_own(self) -> None:
+        """Remove the pool's own login, and what keeps it from the shared one."""
+        if self.pool is not None and self.own is not None:
+            self.own.unlink(missing_ok=True)
+            shared_login_unused(LOGIN, self.pool).unlink(missing_ok=True)
+
+    def sign_in(self, *, everyone: bool) -> None:
         """Make the login with `codex login --device-auth`, for the machine or the pool alone."""
-        everyone = self.prompts.select(
-            "Use this Codex login for:",
-            [
-                Option(value=True, name="Every project on this machine"),
-                Option(value=False, name=f"Only {pool_owner(self.pool)}"),
-            ],
-            default=True,
-        )
-        login = self.shared if everyone else self.own
+        login = self.shared if everyone or self.own is None else self.own
         self.prompts.say(
             "Codex signs in with a code you enter in your browser. The ChatGPT account must allow it first: turn on"
             " device code login in ChatGPT's Settings, Security."
@@ -82,5 +95,5 @@ class CodexSignIn:
             self.prompts.say("Codex did not sign in, so nothing changed. `fact runner configure` tries again.")
             return
         if everyone:  # the pool's own one would still win over it
-            self.own.unlink(missing_ok=True)
+            self.forget_own()
         self.prompts.say(f"Saved Codex's login in {login}.")

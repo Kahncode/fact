@@ -1,5 +1,5 @@
 """
-What `fact runner join` and `configure` ask a person, and what the answers change on the machine.
+What `fact runner join` asks a person, and what the answers change on the machine (`configure`: its own file).
 
 The person is `Person`, which answers by the question's words; the machine (Docker, its size, the harnesses) is a
 stand-in, and nothing is installed or started.
@@ -123,46 +123,6 @@ def test_yes_asks_nothing(home: Path, person: Person) -> None:
     assert _config(home)["runner"]["pools"] == [{"pool": "acme/docker", "token_env": "FACT_POOL_TOKEN_1"}]
 
 
-@pytest.mark.usefixtures("api")
-def test_configure_with_an_option_changes_that_alone_and_asks_nothing(home: Path, person: Person) -> None:
-    _run(*JOIN, "--yes")
-    config = home / "fact.yaml"
-    config.write_text(config.read_text(encoding="utf-8").replace("acme/docker\n", "acme/docker\n    memory: 4g\n"))
-
-    _run("runner", "configure", "--slots", "6")
-    runner = _config(home)["runner"]
-    assert (runner["slots"], runner["pools"][0]["memory"]) == (6, "4g")
-
-    _run("runner", "configure", "--type", "local")
-    runner = _config(home)["runner"]
-    assert runner["slots"] == 6  # noqa: PLR2004
-    assert runner["pools"] == [{"pool": "acme/docker", "token_env": "FACT_POOL_TOKEN_1", "type": "local"}]
-    assert person.asked == []
-
-
-@pytest.mark.usefixtures("api")
-def test_configure_asks_again_with_what_is_set_as_the_defaults(home: Path, person: Person) -> None:
-    _run(*JOIN, "--yes", "--slots", "5", "--type", "local")
-    with (home / ".env").open("a", encoding="utf-8") as env:
-        env.write("CODEX_API_KEY=sk-old\n")
-    person.answers = {"Codex signs in": False, "CODEX_API_KEY (": "sk-added"}
-
-    _run("runner", "configure")
-
-    assert person.offered["Which harnesses will it run?"] == [CODEX]  # never asked: what it signs in with
-    assert person.offered["How does Codex sign in?"] == "api key"
-
-    assert person.offered["How should this machine run tasks?"] == "local"
-    assert person.offered["How many runs at once on this machine?"] == 5  # noqa: PLR2004
-    assert "CODEX_API_KEY=sk-added" in (home / ".env").read_text(encoding="utf-8")
-
-
-@pytest.mark.usefixtures("home", "api")
-def test_configure_without_a_terminal_names_what_it_needs() -> None:
-    _run(*JOIN)
-    assert "--slots" in _run("runner", "configure", code=1)
-
-
 @pytest.mark.usefixtures("home", "api")
 def test_each_harness_ticked_is_asked_a_subscription_or_an_api_key_with_what_each_is_best_for(
     person: Person, machine: dict[str, str | None]
@@ -196,24 +156,6 @@ def test_a_claude_subscription_runs_setup_token_and_an_api_key_takes_its_place(
     assert env["ANTHROPIC_API_KEY"] == "sk-ant-api"
     assert "CLAUDE_CODE_OAUTH_TOKEN" not in env  # the runner would sign in with it, not with the key
     assert len(ran) == 1
-
-
-@pytest.mark.usefixtures("api")
-def test_an_api_key_for_one_project_leaves_the_others_their_subscription(home: Path, person: Person) -> None:
-    person.answers = {"harnesses": (CLAUDE,), "CLAUDE_CODE_OAUTH_TOKEN (": CLAUDE_TOKEN}
-    _run(*JOIN)
-    person.answers |= {
-        "Keep it?": False,
-        "How does Claude": "api key",
-        "ANTHROPIC_API_KEY (": "sk-ant-api",
-        "Use this ANTHROPIC_API_KEY": False,
-    }
-
-    _run("runner", "configure")
-
-    assert Home(home).env()["CLAUDE_CODE_OAUTH_TOKEN"] == CLAUDE_TOKEN
-    own = Home(home).env(home / "pools" / "acme.docker.env")
-    assert own == {"ANTHROPIC_API_KEY": "sk-ant-api", "CLAUDE_CODE_OAUTH_TOKEN": ""}
 
 
 def test_stop_tells_the_factory_for_every_pool(home: Path, api: StandInApi, service: FakeService) -> None:  # noqa: ARG001
