@@ -113,7 +113,7 @@ A live run's result is the head its PRs were last pushed at, compared with its f
 
 An experiment sends a share of a project's live runs down an alternative path of its workflow code. `.fact/project.yaml` declares it under `experiments`: its variants with their probabilities and payloads, a prose `description` for the analysis, the `scorers` of its runs, and an optional `analyze` cron in UTC.
 
-A run gets its variants once, at its start, by hashing the experiment's name with the run's id. The assignment is stable, and independent from one experiment to another.
+A live run gets its variants once, at its start, by hashing the experiment's name with the run's id. The assignment is stable, and independent from one experiment to another.
 
 Variants take their shares in config order and the remaining runs get the default. `default` is reserved and never a variant's name, and the probabilities may not add up to more than 1. A variant at probability 0 is assigned to no run, and Compare can still force it. The run stores only the experiments that gave it a variant, and `RunInput.declared_experiments` the names its project declares.
 
@@ -171,6 +171,8 @@ A copy starts where its task's first run did: a dry run's recorded base, or the 
 
 A benchmark run is a dry run of a benchmark task (trigger `benchmark`), started as a background run after scoring runs, one per task at a time. It starts fresh: no handoff note, no instructions, no conversation.
 
+It takes the default of every experiment, whatever the probabilities, but for the variant its point forces (`FoundTask.benchmark`, set by `fact.api.forced_starts`).
+
 ### Points
 
 A point is a task's runs at one config version, one fact version and one forced variant, if any. It is full when its runs, those still going included, reach the `repetitions` it was made with, and a full point is never run again. A failed run counts: its outcome is a measure.
@@ -189,7 +191,7 @@ A changed key asks for a fill while `on_change` is on. The `drift` cron, read at
 
 **Run** fills one task or all of them. **Compare** fills one point per variant of an experiment, its default included. Both answer 409 when no version was made current yet.
 
-Compare forces a variant on its runs, as [Run on a task](#run-on-a-task) does on a live run. The project's other experiments are assigned as usual.
+Compare forces a variant on its runs, as [Run on a task](#run-on-a-task) does on a live run.
 
 ## Who reads and writes them
 
