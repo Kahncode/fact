@@ -34,6 +34,7 @@ for (const theme of THEMES) {
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     }
     await expect(page.getByText(/^Read from x+$/)).toBeVisible();
+    expect(await sideways(page)).toBeLessThanOrEqual(0); // the note is its own request, drawn after the rest
     expect(errors).toEqual([]);
     await request.dispose();
   });

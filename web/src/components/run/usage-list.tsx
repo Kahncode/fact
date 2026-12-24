@@ -39,7 +39,7 @@ function Item({ row }: { row: StepRow | RouteRow }) {
   const summed = !("label" in row) || !row.step;
   return (
     <li>
-      <details className="group">
+      <details className="group/item">
         <summary className="flex min-h-13 cursor-pointer list-none items-center gap-2 px-4 py-2 text-sm outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1">
             <span className="block font-medium wrap-anywhere">{nameOf(row)}</span>
@@ -55,7 +55,10 @@ function Item({ row }: { row: StepRow | RouteRow }) {
               {usage.durationS === null ? "running" : formatDuration(usage.durationS)}
             </span>
           </span>
-          <Icon name="more" className="text-ink-muted transition-transform group-open:rotate-90" />
+          <Icon
+            name="more"
+            className="text-ink-muted transition-transform group-open/item:rotate-90"
+          />
         </summary>
         <dl className="px-4 pb-3 text-sm">
           {TOKENS.map(({ term, hint, of }) => (
