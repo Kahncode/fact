@@ -56,6 +56,10 @@ It needs an API token of yours ([the API tokens page](https://app.sofact.dev/acc
 - Every call to action has its icon, one per meaning (`src/lib/icons.ts`).
 - A shortcut is declared with `useShortcuts` (`src/lib/shortcuts.ts`), never with a listener of its own, so the `?` sheet lists it.
 
+### Connect a runner
+
+- The rootless Docker steps are the text files of `core/src/fact/core/rootless_docker/`, which `fact runner join` prints too: change them there, never in `src/lib/runner-setup.ts`. The master mockup and [the guide](../docs/guides/connect-a-runner.md) repeat them: change both in the same PR. `src/mockups.test.ts` checks the mockup, nothing checks the guide.
+
 ### Empty states
 
 - An empty state is `Empty` (`src/components/states.tsx`), and its `size` is required: `page` whenever it is all its page or tab shows, `section` for a panel or a main section, `small` for a list among several. Never a grey line of text in place of a list. A list its filters emptied is `NoMatch`. Go through the checks in [patterns](../docs/design/patterns.md#empty) each time you add or change one.
