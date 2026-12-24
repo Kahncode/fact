@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from fact.api.mirror.issue import from_rest
-from fact.api.mirror.store import aware, find, upsert
+from fact.api.mirror.store import aware, find_bare, upsert
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
 from fact.core.github.app_models import split_full_name
@@ -57,7 +57,7 @@ async def _apply(session: AsyncSession, items: list[dict], repo: str, project: s
         newest = max(filter(None, [newest, issue.updated_at]), default=None)
         if issue.is_pr:
             continue
-        if issue.fact_labelled or await find(session, issue.key) is not None:
+        if issue.fact_labelled or await find_bare(session, issue.key) is not None:
             await upsert(session, issue, project, now)
     return newest
 

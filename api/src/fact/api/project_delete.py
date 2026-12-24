@@ -57,15 +57,15 @@ class DeletedProject:
     notifications: list[int] = field(default_factory=list)
 
 
-async def open_runs(session: AsyncSession, project_id: int) -> int:
-    """Count the project's runs queued, running or waiting, its built-in workflows' included."""
-    query = select(func.count(Run.id)).where(Run.project_id == project_id, Run.status.in_(ACTIVE))
-    return int(await session.scalar(query) or 0)
+async def open_runs(session: AsyncSession, project_ids: list[int]) -> dict[int, int]:
+    """Count each project's runs queued, running or waiting, its built-in workflows' included; none: not listed."""
+    query = select(Run.project_id, func.count(Run.id)).where(Run.project_id.in_(project_ids), Run.status.in_(ACTIVE))
+    return dict((await session.execute(query.group_by(Run.project_id))).all())
 
 
 async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject:
     """Delete every row of `project` (locked by the caller); `ProjectBusyError` for an open run."""
-    if count := await open_runs(session, project.id):
+    if count := (await open_runs(session, [project.id])).get(project.id):
         msg = f"Project {project.name} has {count} open run(s): pause it and wait until they end"
         raise ProjectBusyError(msg)
     runs = select(Run.id).where(Run.project_id == project.id)

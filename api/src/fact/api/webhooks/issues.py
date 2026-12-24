@@ -44,7 +44,7 @@ async def _labelled(session: AsyncSession, payload: Payload) -> list[str]:
 
 async def _followed(session: AsyncSession, synced: SyncedRepos, key: str) -> bool:
     repo = parse_key(key).repo
-    return repo is not None and (synced.project_of(repo) is not None or await store.find(session, key) is not None)
+    return repo is not None and (synced.project_of(repo) is not None or await store.find_bare(session, key) is not None)
 
 
 async def refresh_issues(state: State, event: str, payload: Payload) -> set[str]:

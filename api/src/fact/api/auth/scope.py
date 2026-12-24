@@ -115,10 +115,9 @@ async def require_artifact_pool(request: Request, session: AsyncSession, key: st
     pools = pool_limit(request)
     if pools is None:
         return
-    run = await session.scalar(select(Run).where(Run.id == run_id)) if run_id else None
-    if run is None:
-        raise _refused(pools)
-    await require_run_pool(request, session, run)
+    # one statement: a runner asks with every upload of a live output (a missing run is no project, so refused)
+    query = select(Project).join(Run, Run.project_id == Project.id).where(Run.id == run_id)
+    await require_member_pool(request, await session.scalar(query))
 
 
 async def _run_project(session: AsyncSession, run_id: str) -> Project:

@@ -63,19 +63,26 @@ async def _latest(session: AsyncSession, run_ids: list[str]) -> dict[str, Any]:
     return {run_id: row for run_id, (_, row) in latest.items()}
 
 
+async def manifests(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
+    """Each run's stage manifest by run id, read for the runs that show a stage label alone."""
+    rows = await session.execute(select(Run.id, Run.manifest).where(Run.id.in_(run_ids)))
+    return {run_id: manifest or [] for run_id, manifest in rows.all()}
+
+
 async def run_waits(session: AsyncSession, runs: Sequence[Run]) -> dict[str, RunWhere]:
     """Where each of `runs` still going is and what it waits for, by run id; a finished run is not listed."""
     active = [r for r in runs if r.status != RunStatus.FINISHED]
     if not active:
         return {}
     latest = await _latest(session, [r.id for r in active])
+    stages = await manifests(session, [r.id for r in active])
     found: dict[str, RunWhere] = {}
     for run in active:
         step = latest.get(run.id)
         if step is None:
             found[run.id] = RunWhere()
             continue
-        label = next((s.get("label") for s in run.manifest or [] if s.get("id") == step.stage_id), None)
+        label = next((s.get("label") for s in stages.get(run.id, []) if s.get("id") == step.stage_id), None)
         stage = CurrentStage(id=step.stage_id, label=label or step.stage_id, status=step.status)
         found[run.id] = RunWhere(stage=stage, waiting_for=_wait(step))
     return found

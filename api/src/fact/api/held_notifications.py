@@ -22,6 +22,7 @@ releases it (`fact.core.tasks.issue_trust.describe`); any other says to do what 
 from dataclasses import dataclass
 from datetime import datetime
 
+from fact.api.mirror.compute import labels_name
 from fact.api.mirror.trust import distrust_of
 from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
@@ -120,11 +121,17 @@ async def notify_held(session: AsyncSession, row: MirroredTask, now: datetime, d
     return True
 
 
+async def held_rows(session: AsyncSession) -> list[MirroredTask]:
+    """Read the open full rows that may carry `fact:needs-human`: a superset of `is_held`."""
+    query = select(MirroredTask).where(
+        MirroredTask.minimal.is_(False),
+        MirroredTask.project.is_not(None),
+        MirroredTask.state == "open",
+        labels_name(NEEDS_HUMAN),
+    )
+    return list(await session.scalars(query))
+
+
 async def notify_held_tasks(session: AsyncSession, now: datetime) -> list[str]:
     """Add the `task_held` of every held task in the mirror without one (the sweep); return their keys."""
-    rows = await session.scalars(
-        select(MirroredTask).where(
-            MirroredTask.minimal.is_(False), MirroredTask.project.is_not(None), MirroredTask.state == "open"
-        )
-    )
-    return [row.key for row in rows.all() if await notify_held(session, row, now)]
+    return [row.key for row in await held_rows(session) if await notify_held(session, row, now)]

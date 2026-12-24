@@ -18,7 +18,7 @@ view grows without bound, and on the hosted factory crossed the database's egres
 
 from collections.abc import Iterable
 
-from fact.api.mirror.compute import MAX_ANCESTORS, Rows
+from fact.api.mirror.compute import MAX_ANCESTORS, Rows, labels_name
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.store import find_many
 from fact.core.enums import RunStatus
@@ -32,11 +32,6 @@ from sqlalchemy import ColumnElement, String, and_, case, cast, exists, func, no
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-def _labels_name(label: str) -> ColumnElement[bool]:
-    """Whether the row's labels may hold `label`, compared case-insensitively: the JSON text holds it quoted."""
-    return func.lower(cast(MirroredTask.labels, String)).contains(f'"{label.lower()}"', autoescape=True)
-
-
 async def ready_rows(session: AsyncSession, projects: Iterable[str], *, key: str | None = None) -> list[MirroredTask]:
     """Read the open full rows of `projects` (task `key` alone when given) that may be ready: a superset of `is_ready`."""
     names = sorted(set(projects))
@@ -46,7 +41,7 @@ async def ready_rows(session: AsyncSession, projects: Iterable[str], *, key: str
         MirroredTask.project.in_(names),
         MirroredTask.minimal.is_(False),
         MirroredTask.state == "open",
-        or_(MirroredTask.key.startswith(INTERNAL_PREFIX, autoescape=True), _labels_name(READY_LABEL)),
+        or_(MirroredTask.key.startswith(INTERNAL_PREFIX, autoescape=True), labels_name(READY_LABEL)),
     )
     if key is not None:
         query = query.where(func.lower(MirroredTask.key) == key.lower())
@@ -126,7 +121,7 @@ async def candidate_rows(session: AsyncSession, project: str, *, offset: int, li
     SQL leaves out what holds a task by itself (not ready, not trusted, `fact:needs-human`, a dependency, a run in
     progress); the rest (an internal task's rules, a parent not ready, the failure cap) is decided on the page in Python.
     """
-    issue_ready = and_(_labels_name(READY_LABEL), MirroredTask.trust == TRUSTED)
+    issue_ready = and_(labels_name(READY_LABEL), MirroredTask.trust == TRUSTED)
     query = (
         select(MirroredTask)
         .where(
@@ -134,7 +129,7 @@ async def candidate_rows(session: AsyncSession, project: str, *, offset: int, li
             MirroredTask.minimal.is_(False),
             MirroredTask.state == "open",
             or_(MirroredTask.key.startswith(INTERNAL_PREFIX, autoescape=True), issue_ready),
-            not_(_labels_name(NEEDS_HUMAN)),
+            not_(labels_name(NEEDS_HUMAN)),
             _empty(MirroredTask.waiting_on),
             not_(_run_in_progress()),
         )
