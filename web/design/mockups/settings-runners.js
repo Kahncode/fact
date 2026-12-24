@@ -17,8 +17,11 @@
   const isMissing = (signIn) => signIn.endsWith(": missing");
   const signInList = (signIns) => `<ul class="fx-held-runs">${signIns.map((s) => `<li>${isMissing(s) ? chip("waiting", s) : s}</li>`).join("")}</ul>`;
 
+  /** A runner as a row shows it. A quiet project's runners are not asked to serve it, so they are idle, not gone. */
+  const shownRunner = (key, o) => (o.quiet ? RUNNERS[key].map((v, i) => ({ 7: "3 days ago", 9: "Idle", 10: "queued" })[i] ?? v) : RUNNERS[key]);
+
   function tableRow(key, o) {
-    const [machine, name, as, slots, free, shared, runs, seen, version, state, status, signIns] = RUNNERS[key];
+    const [machine, name, as, slots, free, shared, runs, seen, version, state, status, signIns] = shownRunner(key, o);
     const off = state === "Disconnected";
     const who = off ? `<button class="fx-btn link" style="height:auto;padding:0;font-family:var(--font-mono)">${machine}</button>` : mono(machine);
     const slotText = (off ? String(slots) : `${slots} · ${free} free`) + (shared ? `<div class="fx-help">shared with other projects</div>` : "");
@@ -30,8 +33,8 @@
   }
   const tokenRow = { cells: [`<button class="fx-btn link" style="height:auto;padding:0">${TOKEN}</button>`, P.unset, P.unset, P.unset, P.unset, chip("queued", "Waiting to connect"), `<div style="text-align:right">${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: `Cancel ${TOKEN}` })}</div>`], to: ["settings-connect", "Replacing a token"] };
 
-  function listRow(key) {
-    const [machine, name, as, slots, free, , runs, seen, version, state, status, signIns] = RUNNERS[key];
+  function listRow(key, o) {
+    const [machine, name, as, slots, free, , runs, seen, version, state, status, signIns] = shownRunner(key, o);
     const end = state === "Disconnected" ? icon("more") : btn("", { variant: "ghost", size: "icon-xs", icon: "delete", aria: "Remove" });
     const to = state === "Disconnected" ? ["settings-runners", "Reconnect a runner"] : undefined;
     return { title: `${mono(machine)} <span class="cap">${name}</span>`, facts: [dot(status), state, `${as} · ${slots} slots, ${free} free`, `${runs.length} ${runs.length === 1 ? "run" : "runs"}`, ...signIns.map((s) => (isMissing(s) ? `${dot("waiting")} ${s}` : s)), seen, version], end, to };
@@ -41,12 +44,13 @@
   /** Runners and tokens of a card: a `DataTable` wide, a list on a phone, then what Remove does. */
   function runners(keys, token, o, n) {
     const shown = n
-      ? list([...keys.map(listRow), ...(token ? [tokenItem] : [])])
+      ? list([...keys.map((k) => listRow(k, o)), ...(token ? [tokenItem] : [])])
       : table(["Runner", "Runs as", "Slots", "Runs", "Harnesses", "State", ""], [...keys.map((k) => tableRow(k, o)), ...(token ? [tokenRow] : [])]);
     return shown + `<p class="fx-help">The bin removes a runner from this pool: its token stops working, and the runner drops the pool within seconds.</p>`;
   }
 
-  function statusLine(keys, pause) {
+  function statusLine(keys, pause, quiet) {
+    if (quiet) return chip("queued", "Idle");
     const live = keys.filter((k) => RUNNERS[k][9] !== "Disconnected");
     const slots = live.reduce((s, k) => s + RUNNERS[k][3], 0);
     const free = live.reduce((s, k) => s + RUNNERS[k][4], 0);
@@ -64,11 +68,12 @@
     const isEmpty = keys.length === 0 && !o.token;
     const pauseBtn = o.pause ? btn("Resume", { size: "sm", icon: "start" }) : o.pausing ? "" : btn("Pause", { variant: "destructive", size: "sm", icon: "held" });
     const connect = isEmpty || o.panel ? "" : btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] });
-    const top = `<div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="font-family:var(--font-mono)">${name}</h3><span class="fx-set-line" style="display:inline">Priority ${o.priority ?? 0}</span>${statusLine(keys, o.pause)}<span style="flex:1"></span>${pauseBtn}${connect}</div>`;
+    const top = `<div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="font-family:var(--font-mono)">${name}</h3><span class="fx-set-line" style="display:inline">Priority ${o.priority ?? 0}</span>${statusLine(keys, o.pause, o.quiet)}<span style="flex:1"></span>${pauseBtn}${connect}</div>`;
     const why = o.pause === "person" ? P.line("Paused: “Upgrading Docker on build-01” Runs already going carry on; no new run starts.") : o.pause === "reserve" ? P.line("Paused: “Usage reserve reached on build-01” Runs already going carry on; no new run starts.") : o.pause === "fact" ? P.line("runner <code>studio-mac</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets Fix it on that machine, then resume the pool.") : o.pause === "code" ? P.line(".fact/workflows/standard.py, line 41: TypeError: Workflow.gate() got an unexpected keyword argument 'level' Fix the workflow, then resume the pool.") : "";
+    const idle = o.quiet ? P.line("The project is paused with nothing open, so its runners are not serving it. They pick it up again when you resume it or start something.") : "";
     const none = P.factoryEmpty("No runner yet", "Nothing runs until a machine joins.", btn("Connect a runner", { variant: "default", size: "sm", icon: "add", to: ["settings-connect"] }));
     const rest = isEmpty ? (o.panel ? "" : none) : runners(keys, o.token, o, n);
-    return `<div class="fx-surface stack fx-pool" style="gap:12px" role="region" aria-label="Pool ${name}">${top}${o.pausing ? pauseForm(o.pauseError) : ""}${why}${o.panel ?? ""}${rest}</div>`;
+    return `<div class="fx-surface stack fx-pool" style="gap:12px" role="region" aria-label="Pool ${name}">${top}${o.pausing ? pauseForm(o.pauseError) : ""}${why}${idle}${o.panel ?? ""}${rest}</div>`;
   }
   /** The Runners section: its heading and pencil, its line, then `body` (the cards, or loading, error, no pool). */
   const runnersSection = (bodyHtml, several = false) =>
@@ -83,6 +88,7 @@
   const STATES = {
     Connected: (n) => poolCard("docker", { keys: ["mbp", "build"], priority: 10 }, n) + gpu(n),
     "Every runner state": (n) => poolCard("docker", { keys: ALL, token: true }, n),
+    "Project paused, nothing open": (n) => poolCard("docker", { keys: ["mbp", "build"].slice(0, 1), quiet: true, priority: 10 }, n),
     "No runner connected": (n) => poolCard("docker", { keys: ["old"] }, n),
     "No runner yet": (n) => poolCard("docker", {}, n),
     Pausing: (n) => poolCard("docker", { keys: ["mbp", "build"], pausing: true }, n),
@@ -99,7 +105,7 @@
     Error: () => errorBox("Could not load the runners."),
   };
 
-  const draw = (state, n) => P.wrap(P.head(P.headActions(), n) + runnersSection(STATES[state](n), state === "Connected"), n);
+  const draw = (state, n) => (state === "Project paused, nothing open" ? HOME_PARTS.BANNERS.pausedQuiet : "") + P.wrap(P.head(P.headActions(), n) + runnersSection(STATES[state](n), state === "Connected"), n);
 
   screen({
     id: "settings-runners",

@@ -61,7 +61,8 @@ const HOME_PARTS = (() => {
   const BANNERS = {
     public: banner("neutral", "makePublic", "<b>Public view, read only.</b> Sign in to interact.", `<a href="#"${go("login")}>Sign in</a>`),
     viewer: banner("neutral", "user", "<b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here."),
-    paused: banner("neutral", "held", `Paused. No new tasks start in ${DATA.project}; runs in progress continue.`, btn("Resume", { size: "sm", icon: "start" })),
+    paused: banner("neutral", "held", `<b>${DATA.project} is paused</b>: fact starts nothing by itself. <a href="#"${go("runs")}>1 run</a> still open.`, btn("Resume", { size: "sm", icon: "start" })),
+    pausedQuiet: banner("neutral", "held", `<b>${DATA.project} is paused</b>: fact starts nothing by itself.`, btn("Resume", { size: "sm", icon: "start" })),
     noRunner: banner("error", "error", "No runner connected: nothing in this project runs until a machine joins its pool.", btn("Connect a runner", { size: "sm", icon: "settings", to: ["settings"] })),
     misconfigured: banner("error", "error", "Runner pool <code>docker</code> paused until its runner is set up: runner <code>studio-mac</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets", btn("Resume", { size: "sm", icon: "start" })),
     codeError: banner("error", "error", "Runner pool <code>docker</code> paused by an error in a workflow's code: .fact/workflows/standard.py, line 41: TypeError: Workflow.gate() got an unexpected keyword argument 'level'", split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"] }) + btn("Resume", { size: "sm", icon: "start" })),

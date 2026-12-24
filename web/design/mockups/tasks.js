@@ -58,10 +58,9 @@
     (paused ? `<p class="cap" role="status" style="font-size:14px">Its tasks are held: project paused. The banner at the top of the page says why.</p>` : "") +
     group("gate", "Needs you", 1, plain(["#228"])) + group("runs", "Running", 2, plain(["#231", "#226"])) + nextUp(paused) + held(paused);
 
-  const PAUSED_BANNER = `<div class="fx-callout banner" role="status">${icon("held")}<span>Paused. No new tasks start in ${DATA.project}; runs in progress continue.</span>${btn("Resume", { size: "sm", icon: "start" })}</div>`;
   const VIEWER = `<div class="fx-callout banner" role="status">${icon("user")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here.</span></div>`;
   const PUBLIC = `<div class="fx-callout banner" role="status">${icon("makePublic")}<span><b>Public view, read only.</b> Sign in to interact.</span><a href="#" style="color:var(--sage-ink)"${go("login")}>Sign in</a></div>`;
-  const BANNERS = { Paused: PAUSED_BANNER, "Read viewer": VIEWER, "Public visitor": PUBLIC };
+  const BANNERS = { Paused: HOME_PARTS.BANNERS.paused, "Read viewer": VIEWER, "Public visitor": PUBLIC };
   const full = (html) => html.replace('class="fx-page"', 'class="fx-page fx-tfull"');
   const READING = loading("Reading tasks from GitHub…");
 

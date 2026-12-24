@@ -17,9 +17,9 @@ A paused project is one fact starts nothing in by itself. It is the only such st
 A paused project is **quiet** while it has no run or chat open. Quiet is worked out from those two facts, never switched on by anyone.
 
 - While anything is open, webhooks, the sync and the runners work for the whole project, so other tasks stay current too.
-- Once quiet, the sync and the sweeps skip it, its runners stop serving it and its webhooks are dropped. A dropped webhook costs no database work: a busy repository on GitHub must not load fact.
+- Once quiet, the sync and the sweeps skip it, its runners stop serving it and its webhooks are dropped. Its Settings show those runners as idle, not disconnected, and no problem says that none is connected. A dropped webhook costs no database work: a busy repository on GitHub must not load fact.
 - Each API process keeps the list of quiet repositories in memory and reads it again at most once a minute, so a delivery costs no query however busy GitHub is. A repository is dropped only if every project using it is quiet. A project that wakes may miss deliveries for up to that minute, which its runs' own checks and the next sync make up.
-- Opening a quiet project catches it up from GitHub, at most once every few minutes, and its pages then work as usual. A start by hand catches up first.
+- Opening a quiet project catches it up from GitHub, at most once every few minutes, and its pages then work as usual. Only a person with write access triggers this: anyone else, a public visitor among them, sees the project as it was, so a stranger cannot make fact call GitHub. A start by hand catches up first.
 - A run waiting weeks for a review keeps its project from being quiet. The paused banner says how many runs are still open, so they can be finished or stopped.
 
 ## Starting work

@@ -3,7 +3,7 @@
 (() => {
   const P = SETTINGS_PARTS;
   const ME = DATA.project;
-  const PAUSE_LINE = "A paused project starts no new tasks. Runs in progress continue, and Run now still works.";
+  const PAUSE_LINE = "fact starts nothing by itself in a paused project. Runs already going finish, and you can still start work. With nothing open, fact stops syncing the project until someone opens it.";
   const BUSY = "A project with a run in progress cannot be deleted. Wait for it, stop it, or pause the project.";
 
   /** The Danger zone's three rows. o: paused, isPublic, busy (a run open), pending (which button), error (which row). */
