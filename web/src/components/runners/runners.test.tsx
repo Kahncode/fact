@@ -28,7 +28,7 @@ test("each runner shows how it runs the pool, its runs, version and sign-ins; Re
   const studio = within(card).getByRole("row", { name: /studio-mac/ });
   const waiting = within(card).getByRole("row", { name: /Waiting to connect/ });
   expect(kryopc).toHaveTextContent("Docker");
-  expect(kryopc).toHaveTextContent("0.15.0");
+  expect(kryopc).toHaveTextContent("Samuel's PC · 0.15.0 · seen just now");
   expect(kryopc).toHaveTextContent("Connected");
   expect(within(kryopc).getByRole("link", { name: "8f2c41d0" })).toHaveAttribute(
     "href",
@@ -40,9 +40,9 @@ test("each runner shows how it runs the pool, its runs, version and sign-ins; Re
   expect(studio).toHaveTextContent("Claude Code: api key");
   expect(studio).toHaveTextContent("Codex: missing");
 
-  fireEvent.click(within(studio).getByRole("button", { name: "Remove" }));
+  fireEvent.click(within(studio).getByRole("button", { name: "Remove studio-mac" }));
   await expect.poll(() => state.calls).toEqual(["revoke 2"]);
-  fireEvent.click(within(waiting).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(within(waiting).getByRole("button", { name: "Cancel Runner 4" }));
 
   await expect.poll(() => state.calls).toEqual(["revoke 2", "revoke 4"]);
 });
