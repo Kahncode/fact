@@ -109,7 +109,7 @@ A pause without end is stored as a flag, `no_end`, beside a time in the year 999
 
 ### Runner configuration errors
 
-A step that finds its machine not set up for its work raises a `RunnerConfigurationError` (`sdk/src/fact/sdk/runner_configuration.py`). fact raises two of its own, from a session that ended `credential_error`: `MissingSecretError` for a secret the machine lacks (a `Script` step's too), `RefusedCredentialError` for a credential the provider refused. A project's workflow raises the class, or a subclass of its own, for anything else.
+A step that finds its machine not set up for its work raises a `RunnerConfigurationError` (`sdk/src/fact/sdk/runner_configuration.py`). fact raises two of its own: `MissingSecretError` for a secret the machine lacks, from a session that ended `credential_error` or a `Script` step whose command never started, and `RefusedCredentialError` for a credential the provider refused, from such a session. A project's workflow raises the class, or a subclass of its own, for anything else.
 
 1. The run calls the `pause_misconfigured_pool` control activity, which sends `POST /runs/{id}/runner-configuration-error` with what the machine lacks, the machine and the step.
 2. The API pauses the run's pool, the one its slot is in, with no end, `set_by` `fact`. The reason names the machine, what it lacks and the command that fixes it, never a value. The route takes no time and no pool: a runner can pause only its own run's pool, and cannot shorten or clear the pause.
