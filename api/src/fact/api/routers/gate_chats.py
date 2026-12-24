@@ -125,7 +125,7 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
     if run is not None and run.status in ACTIVE_STATUSES:
         raise HTTPException(status.HTTP_409_CONFLICT, f"The chat of gate {gate_id} is open: send it the message")
     if task.state != "open":  # a start that failed closed it: the gate is still open
-        reopen_session_task(task)
+        await reopen_session_task(session, task)
         await session.commit()
     viewer = request.state.viewer.user_id
     prepared = await prepared_sessions.take(session, task.project or "", viewer, "chat", task.key)

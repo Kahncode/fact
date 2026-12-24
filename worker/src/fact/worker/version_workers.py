@@ -43,7 +43,7 @@ from fact.worker.pool_switch import PoolRunner
 from fact.worker.prepare_workflow import prepare_workflow
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
-from fact.worker.secrets import runner_secrets
+from fact.worker.secrets import missing_script_secrets, runner_secrets
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import OnUsage
 from fact.worker.version_activities import ControlCredentials, factory_activities
@@ -153,6 +153,11 @@ class VersionWorkers:
         """Return whether every version of the pool's project running here has its workers on it."""
         found = [v for v in self.on_pools.values() if v[0].project == pool_owner(pool)]
         return all(stacks.running(on_pool(v, pool, self.machine)) for v, stacks in found)
+
+    def scripts_missing(self, pool: str) -> list[str]:
+        """Return the secrets the `Script` steps of the pool's project's versions running here need and it lacks."""
+        found = [v for v, _ in self.on_pools.values() if v.project == pool_owner(pool)]
+        return missing_script_secrets((cls for v in found for cls in v.workflows), runner_secrets(pool))
 
     def _pool_workers(self, project: ProjectWorkflows) -> list[Worker]:
         machine, pool = self.machine, project.pool.name

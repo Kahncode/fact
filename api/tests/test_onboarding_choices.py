@@ -92,11 +92,11 @@ async def test_going_live_with_github_issues_as_the_tasks_creates_facts_labels(
     assert any('"fact:ready"' in body for body in github.created)
 
 
-async def _user_and_project(app: FastAPI, login: str) -> tuple[str, str]:
+async def _user_and_project(app: FastAPI, login: str) -> tuple[str, int | None]:
     async with app.state.sessions() as session:
         user_id = await session.scalar(select(User.id).where(User.supabase_id == login))
         project_id = await session.scalar(select(Project.id).where(Project.name == NAME))
-    return str(user_id), str(project_id)
+    return str(user_id), project_id
 
 
 async def test_new_project_sends_project_registered_with_its_choices_and_starts_no_run(
@@ -106,9 +106,9 @@ async def test_new_project_sends_project_registered_with_its_choices_and_starts_
 
     ada_id, project_id = await _user_and_project(app, "ada")
     registered = posthog.one(AnalyticsEvent.PROJECT_REGISTERED)
-    assert (registered.person, registered.groups, registered.properties) == (
+    assert (registered.person, registered.project, registered.properties) == (
         ada_id,
-        {"project": project_id},
+        project_id,
         {"task_source": "internal"},
     )
     assert temporal.started == []
@@ -126,6 +126,6 @@ async def test_activation_sends_project_activated_once_for_its_registrant(
     assert (first, again) == ([NAME], [])
     ada_id, project_id = await _user_and_project(app, "ada")
     activated = posthog.one(AnalyticsEvent.PROJECT_ACTIVATED)
-    assert (activated.person, activated.groups) == (ada_id, {"project": project_id})
+    assert (activated.person, activated.project) == (ada_id, project_id)
     assert activated.properties["task_source"] == "internal"
     assert isinstance(activated.properties["seconds_since_registered"], int)

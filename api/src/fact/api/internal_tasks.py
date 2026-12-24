@@ -63,15 +63,13 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
         work_type=work_type,
         body=body,
         workflow=workflow,
-        sub_issues=[],
-        blockers=[],
-        depends_on=[],
+        links=[],
         waiting_on=[],
         synced_at=now,
         relations_synced_at=now,
     )
     session.add(row)
-    await link_runs(session, row)
+    await link_runs(session, [row])
     await refresh(session, [key])
     await session.commit()
     log.info("internal_task_created", task_key=key, workflow=workflow)

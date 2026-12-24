@@ -82,7 +82,7 @@ It is never ready, whatever else it carries, `fact:ready` included: `fact.api.mi
 
 It is due once everything it depends on is closed and every ancestor is ready (`compute.human_waits_on`). A dependency closed without completing counts too, so the person decides whether the task still makes sense. Until then its state is `planned`, with what it waits on in `blocked_by` (`fact.core.tasks.views.open_state`'s `human_waits`), and it has no `task_held`.
 
-`fact.api.human_tasks.notify_due` sends its one `task_held` once it is due. It runs after each hydrate (`fact.api.mirror.hydrate`) over the rows its refresh read, every one the change can move with the ancestors and dependencies its rules read, so a write-through closing its last blocker brings it in at once, and in each sync pass's sweep, which reads the held tasks, their ancestors and their dependencies, never the whole mirror. `held_notifications.notify_held` sends none for a human task unless `notify_due` asks. A dependency closed without completing is named in the body.
+`fact.api.human_tasks.notify_due` sends its one `task_held` once it is due. It runs after each hydrate (`fact.api.mirror.hydrate`) over the rows its [save](task-mirror.md#saving-issues) read, every one the change can move with the ancestors and dependencies its rules read, so a write-through closing its last blocker brings it in at once, and in each sync pass's sweep, which reads the held tasks, their ancestors and their dependencies, never the whole mirror. `held_notifications.notify_held` sends none for a human task unless `notify_due` asks. A dependency closed without completing is named in the body.
 
 Why only once due: asking earlier asks for something the person cannot do yet.
 

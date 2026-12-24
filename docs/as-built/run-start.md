@@ -145,7 +145,7 @@ The workflow starts on `wf-<project>` (`builtin-<project>` for a [built-in workf
 
 The repositories come in merge order, each with the task's branch. They are only those the API admitted, never one a refused version adds on the default branch. A task with a [workspace of its own](internal-tasks.md#a-workspace-of-its-own) gets that one.
 
-A built-in run is in no experiment. Otherwise each experiment the project declares assigns the run a variant, recorded on the row ([experiments](experiments-and-benchmarks.md)). A forced variant overrides its experiment's assignment and is recorded too: a benchmark run's point, Run on a task's pick, or, for a start with `restart_of`, the variant forced on that run while the project still declares it (`fact.api.forced_starts`). Any other start is assigned afresh.
+A built-in run is in no experiment, and a benchmark run takes the default of every experiment but the one its point forces. Otherwise each experiment the project declares assigns the run a variant or the default, a variant being recorded on the row ([experiments](experiments-and-benchmarks.md)). A forced variant overrides its experiment's assignment and is recorded too: a benchmark run's point, Run on a task's pick, or, for a start with `restart_of`, the variant forced on that run while the project still declares it (`fact.api.forced_starts`). Any other live start is assigned afresh.
 
 Plan on a task whose last planning session left an uncommitted draft passes that draft and its saved session, so the planning resumes.
 

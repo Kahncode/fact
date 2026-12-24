@@ -74,7 +74,7 @@ These commands operate one machine. Everything else is the UI.
 | `fact runner join --api <url> --pool <project>/<pool> --token <token>` | Adds the pool to the runner home, installs the service if missing and starts it. A runner already running takes it within seconds, and `join` waits until it is connected |
 | `fact runner configure [<project>/<pool>]` | Changes what `join` set: for all pools (the machine's slots, harnesses and shared sign-ins) or for one pool joined (how it runs, its own sign-ins), the current settings as the defaults. It needs no token, and takes the same options ([What `configure` asks](#what-configure-asks)) |
 | `fact runner leave <project>/<pool>` | Removes the pool and revokes its token |
-| `fact runner status` | The service, the machine's slots, and for each pool whether it is connected, its runs, and how each harness it runs signs in, with the command that fixes a missing one |
+| `fact runner status` | The service, the machine's slots, and for each pool whether it is connected, its runs, how each harness it runs signs in, with the command that fixes a missing one, and the secrets its project's scripts name and the machine lacks |
 | `fact runner` | Runs the runner in the foreground. While one already runs on the home, it shows its status and how to stop it instead |
 | `fact runner start`, `stop`, `service install`, `service uninstall` | Operate the service |
 | `fact runner update` | Brings the installed `fact` to the factory's version while runs go on: it replaces the launcher, never the workers. From a checkout it refuses: git updates that one |

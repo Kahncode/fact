@@ -155,7 +155,7 @@ def _workspace_activities(
 ) -> list[Activity]:
     """Return every workspace activity of a version (`extra`: `on_usage`, `secrets`, `logins`, the push's GitHub and held, settings)."""
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
-    held = {"secrets": extra["secrets"], "logins": extra["logins"]}  # what the pool supplies to harnesses
+    held = {"secrets": extra["secrets"], "logins": extra["logins"]}  # what the pool supplies
     agent = AgentActivities(reporter, runner, extra["on_usage"], base_root=extra["base_root"], **held)
     machine = MachineActivities(runner, **held)
     sessions, shell = SessionActivities(runner, reporter), ShellActivities(runner, reporter)
@@ -174,7 +174,7 @@ def _workspace_activities(
         push.workspace_changed,
         shell.shell_step,
         shell.fact_dir_changed,
-        ScriptActivities(runner, reporter).script_step,
+        ScriptActivities(runner, reporter, extra["secrets"]).script_step,
         agent.agent_step,
         machine.has_secret,
         machine.can_use_harness,
@@ -222,7 +222,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     `Advertiser.after_step`, which each agent step hands the windows it saw. `control`: the run-scoped credentials of
     the control activities (the module's docstring); None: the workspace activities alone. `http`: the process's
     credential, which the workspace activities report with. `run_github`: the runner's GitHub through the API, which the
-    push asks its write token of. `secrets`: the pool's environment the harnesses' secrets are filled from (default:
+    push asks its write token of. `secrets`: the pool's environment the harnesses' and scripts' secrets are filled from (default:
     the runner's `.env` and environment; a GitHub runners job's, the project's Actions secrets). `logins`: which login
     files the runner home holds for it. `machine_id`: the machine its workspace steps run on, recorded with each (None:
     the control activities' steps, on none). What the activities upload is scrubbed of the secrets the settings hold,

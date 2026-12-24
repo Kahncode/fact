@@ -4,7 +4,7 @@ import json
 
 from fact.core.enums import RunOutcome
 from fact.core.types import RunResult
-from fact.sdk import Agent, ChangeSet, ChangeSetFacts, PRDescription, Script, Workflow, workflow
+from fact.sdk import Agent, ChangeSet, ChangeSetFacts, PRDescription, Script, Workflow, secret, workflow
 from pydantic import BaseModel
 
 WHERE = 'import json, os; json.dump({"cwd": os.getcwd()}, open(os.environ["FACT_RESULT"], "w"))'
@@ -91,3 +91,29 @@ class ScriptContext(Workflow):
     async def steps(self) -> RunResult:
         result = await self.context()
         return RunResult(outcome=RunOutcome.SUCCEEDED, summary=json.dumps(result.context))
+
+
+SCRIPT_SECRET = "USAGE_TOKEN_FOR_THIS_TEST"  # noqa: S105 - the secret's name
+# says it got the secret by its length, and leaks it in its log, its result and an event
+LEAK = (
+    "import json, os; token = os.environ['TOKEN']; print('token', token);"
+    ' open(os.environ["FACT_EVENTS"], "a").write(json.dumps({"progress": "read " + token}));'
+    ' json.dump({"text": token, "length": len(token)}, open(os.environ["FACT_RESULT"], "w"))'
+)
+
+
+@workflow("reads_with_a_secret")
+class ReadsWithASecret(Workflow):
+    """A `Script` whose command gets a secret of the runner under a name of its own, and a plain variable."""
+
+    usage = Script(
+        "Read usage",
+        run=["python", "-c", LEAK],
+        output=Reply,
+        workspace=False,
+        env={"TOKEN": secret(SCRIPT_SECRET), "REGION": "eu"},
+    )
+
+    async def steps(self) -> RunResult:
+        read = await self.usage()
+        return RunResult(outcome=RunOutcome.SUCCEEDED, summary=f"{read.text} ({read.length})")

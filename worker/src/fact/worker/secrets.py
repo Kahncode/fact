@@ -1,7 +1,7 @@
 """
-The secrets a runner's pool supplies to harness commands (`docs/spec/harnesses.md`, Harnesses: Secrets).
+The secrets a runner's pool supplies to harness and `Script` commands (`docs/spec/harnesses.md`, Harnesses: Secrets).
 
-A harness value references each secret by name (`fact.sdk.secret`); the runner fills it when it starts that command,
+A harness value, or a `Script`'s `env`, references each secret by name (`fact.sdk.secret`); the runner fills it when it starts that command,
 from the environment its pool supplies: on your own machine (`local`, `docker`) the pool's env file
 (`pools/<project>.<pool>.env` beside `fact.yaml`) over the runner's shared `.env` over its process environment, read
 again at each use (`fact.core.runner_home`), the project's Actions secrets on GitHub runners (the runner workflow passes them as JSON in `FACT_SECRETS`,
@@ -18,7 +18,7 @@ the session is told where it is (`fact.worker.harness_logins`).
 
 import json
 import os
-from collections.abc import Callable, Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -27,6 +27,7 @@ from fact.core.harness_spec import Harness, LoginFile, Secret
 from fact.core.runner_home import held_login
 from fact.core.settings import dotenv_values_here, pool_dotenv_values
 from fact.sdk.base import FactWorkflow
+from fact.sdk.check_workflows import workflow_scripts
 from fact.sdk.harnesses import CLAUDE_CODE_TOKEN, PI_PROVIDER_KEYS, claude_code, codex, secret
 from fact.sdk.interactive import Interactive
 from fact.sdk.runner_configuration import MissingSecretError
@@ -45,7 +46,7 @@ SHIPPED_SIGN_INS: dict[str, tuple[Secret | LoginFile, ...]] = {
 
 def runner_secrets(pool: str | None = None) -> dict[str, str]:
     """
-    Return what a runner on its own machine supplies to `pool`'s harnesses, read now.
+    Return what a runner on its own machine supplies to `pool`'s harnesses and scripts, read now.
 
     Its environment, the shared `.env` (beside `fact.yaml`) over it, and the pool's own env file over both
     (`pools/<project>.<pool>.env`), so a key there wins for that pool alone (such as another Claude account).
@@ -84,14 +85,35 @@ def login_used(harness: Harness, secrets: Mapping[str, str], logins: Logins = MA
     return logins(used.login_file) if isinstance(used, LoginFile) else None
 
 
+def missing_references(environment: Mapping[str, str | Secret], secrets: Mapping[str, str]) -> set[str]:
+    """Return the names of the secrets `environment` references that `secrets` lacks, an empty one included."""
+    return {v.secret for v in environment.values() if isinstance(v, Secret) and not secrets.get(v.secret)}
+
+
 def missing_secrets(harness: Harness, secrets: Mapping[str, str], logins: Logins = MACHINE_LOGINS) -> list[str]:
     """Return the names the harness lacks, sorted; empty: it can sign in. Without any sign-in, its first secret's."""
-    referenced = {v.secret for v in harness.environment.values() if isinstance(v, Secret)}
-    missing = {name for name in referenced if not secrets.get(name)}
+    missing = missing_references(harness.environment, secrets)
     if harness.sign_ins and _sign_in(harness.sign_ins, secrets, logins) is None:
         ways = [s.secret for s in harness.sign_ins if isinstance(s, Secret)]
         missing.add(ways[0] if ways else str(harness.sign_ins[0].login_file))
     return sorted(missing)
+
+
+def _filled(
+    environment: Mapping[str, str | Secret], secrets: Mapping[str, str]
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Return `environment` with each secret filled in, and the secrets it holds by name; none may be missing."""
+    env = {name: secrets[v.secret] if isinstance(v, Secret) else v for name, v in environment.items()}
+    return env, {v.secret: secrets[v.secret] for v in environment.values() if isinstance(v, Secret)}
+
+
+def fill_script(
+    environment: Mapping[str, str | Secret], secrets: Mapping[str, str], stage_id: str
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Return a `Script`'s `env` with each secret filled in, and the secrets it holds by name (to scrub)."""
+    if missing := missing_references(environment, secrets):
+        raise MissingSecretError(missing, f"step {stage_id}")
+    return _filled(environment, secrets)
 
 
 def fill(
@@ -105,14 +127,7 @@ def fill(
     """
     if missing := missing_secrets(harness, secrets, logins):
         raise MissingSecretError(missing, f"harness {harness.name}")
-    env: dict[str, str] = {}
-    held: dict[str, str] = {}
-    for name, value in harness.environment.items():
-        if isinstance(value, Secret):
-            env[name] = secrets[value.secret]
-            held[value.secret] = env[name]
-        else:
-            env[name] = value
+    env, held = _filled(harness.environment, secrets)
     used = _sign_in(harness.sign_ins, secrets, logins)
     for way in harness.sign_ins:
         if isinstance(way, Secret):
@@ -128,6 +143,12 @@ def missing_choice_secrets(
     """Return the secret names the version's chat choices need and the machine lacks, sorted; names only."""
     chats = [step for cls in workflows for step in declarations(cls) if isinstance(step, Interactive)]
     return sorted({n for chat in chats for h in chat.choices.values() for n in missing_secrets(h, secrets, logins)})
+
+
+def missing_script_secrets(workflows: Iterable[type[FactWorkflow]], secrets: Mapping[str, str]) -> list[str]:
+    """Return the secret names the workflows' `Script` steps need and the machine lacks, sorted; names only."""
+    scripts = [script for cls in workflows for script in workflow_scripts(cls)]
+    return sorted({name for script in scripts for name in missing_references(script.env, secrets)})
 
 
 def sign_ins_held(harnesses: Sequence[str] | None, pool: str) -> dict[str, SignIn]:

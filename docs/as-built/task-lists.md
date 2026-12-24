@@ -20,7 +20,7 @@ Why: the page refetches on every change, so a list that read the whole project c
 
 `api/src/fact/api/mirror/conditions.py` is the one place that writes a task's state in SQL, over its row's columns and the project's runs going. It decides what `open_state` (`core/src/fact/core/tasks/views.py`) decides of a row already read. `api/tests/test_task_states.py` checks both over one table of cases.
 
-What blocks a task is stored on its row (`gated_by`, `waiting_on`, `waits_on_open`, `waits_on_sub_issues`), so no condition walks other tasks.
+What blocks a task is stored on its row (`gated_by`, `waiting_on`, `waits_on_open`, `waits_on_sub_issues`), so no condition walks other tasks. Whether it has sub-issues is a lookup in its [links](task-mirror.md#what-the-mirror-holds).
 
 `task_groups.py` adds the two answers that depend on the project's runs too: a task's group in the Queue view, and the one state the UI shows (`shown_state`, the Status filter). `web/src/lib/task-status.ts` writes the same state for a row: change both together.
 

@@ -55,6 +55,8 @@ An edit lives in workflow state as the current output, so what a person edited i
 
 A check that failed is the agent's to fix. Its output goes into the agent's notes, wrapped by `untrusted_block` as data, and no `fact` message says it. The session then starts the agent's own turn on it (`fix_message`), without a message of the person: twice at most per message of theirs (`FIXES`, `Session.fixes`). The second asks the reply to say in plain words what is wrong and what the agent needs, since the session waits for the person after it. A message of the person's sent before the fix started goes first, the failure with it, and its fixes start over. Such a turn shows as any other: the agent's reply alone.
 
+A check whose `env` names a secret the machine lacks did not fail: the agent cannot fix the machine, so no fix turn starts. The pool is paused ([runner configuration errors](runner-pools.md#runner-configuration-errors)), a `fact` message tells the person what is missing, and the check counts as not run, so nothing can be committed yet. In a chat, which never waits for a machine, the check runs after the next turn; any other run waits for a machine and runs it again there.
+
 ### The save after a turn
 
 The save is the turn's checkpoint, then what it found (paths outside the limit, a merge conflict), then the check, then the turn's timings, in a task of the workflow (`fact.sdk.interactive_saves`) started once the reply is in. The session's status says `saving` meanwhile, its state `waiting`, and `can_commit` is off.

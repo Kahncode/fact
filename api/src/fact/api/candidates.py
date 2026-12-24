@@ -23,6 +23,7 @@ from collections import Counter
 
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, not_ready_ancestor
+from fact.api.mirror.links import load_links
 from fact.api.mirror.reads import candidate_rows, offered_counts, previewed_rows, with_ancestors
 from fact.api.mirror.store import find
 from fact.api.open_chats import chat_runs, may_hold_chat
@@ -110,6 +111,7 @@ async def _with_holds(
 ) -> list[ReadyTask]:
     """Return the rows the scheduler offers, each with its hold; their ancestors and runs are read for them alone."""
     rows = await with_ancestors(session, ready)
+    await load_links(session, ready)
     tasks = [_task(r, rows, by_project[r.project]) for r in ready if _offered(r, by_project[r.project])]
     histories = await run_histories(session, keys={t.task_key for t in tasks})
     max_failed = settings.concurrency.max_failed_runs

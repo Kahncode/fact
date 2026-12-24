@@ -10,7 +10,7 @@ Secrets are scrubbed where text is written, and nothing is scrubbed on read. Why
 | --- | --- |
 | API | The GitHub App key, the database password, the storage credentials, the service token, the session secret, the webhook secret, the Temporal JWT key, the Supabase secret key, the Resend API key. |
 | Task sync | The GitHub App key, the database password, the service token. |
-| Runner | Its pools' tokens and its harnesses' secrets and login files. It gets every GitHub and Temporal token it uses from the API. |
+| Runner | Its pools' tokens, its harnesses' secrets and login files, and its scripts' secrets. It gets every GitHub and Temporal token it uses from the API. |
 
 A runner refuses to start while its settings or environment hold the GitHub App key or the service token.
 
@@ -20,7 +20,7 @@ On a person's machine the value comes from the pool's env file (`pools/<project>
 
 A GitHub runners job gets the project's Actions secrets as JSON in `FACT_SECRETS`, reads them once and removes the variable, so no subprocess inherits them.
 
-A harness secret goes only to the command whose step names it, never into a Temporal payload. A runner serves a project whatever secrets it holds. A step whose harness names a secret the runner lacks ends a [runner configuration error](runner-pools.md#runner-configuration-errors), naming the secret and never a value, and its pool waits for a person. The runner's heartbeat says how each harness the machine runs signs in, `missing` included ([runners](runners.md)), which Settings shows on it; nothing is held for it.
+A harness secret goes only to the command whose step names it, never into a Temporal payload. A `Script` step's `env` names secrets the same way, filled and scrubbed alike ([Script](workflows.md#script)). A runner serves a project whatever secrets it holds. A step whose harness or script names a secret the runner lacks ends a [runner configuration error](runner-pools.md#runner-configuration-errors), naming the secret and never a value, and its pool waits for a person. The runner's heartbeat says how each harness the machine runs signs in, `missing` included ([runners](runners.md)), which Settings shows on it; nothing is held for it.
 
 A Codex login is a file and not a variable, so it goes further than the command that uses it. On `docker`, the folder that holds it is mounted in every container of a pool it signs in ([sandboxes](sandboxes.md#a-harnesss-login)), whichever harness the run uses, as a mount is fixed before the run chooses one. An agent there can read it. To keep it from a project, give the login to the other pools alone. The tokens the file holds as a session starts are scrubbed from what the step stores (`fact.worker.harness_logins`); one Codex gets by a refresh during the session is not known to the runner until the next.
 

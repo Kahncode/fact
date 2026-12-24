@@ -17,8 +17,8 @@ from dataclasses import dataclass, field
 
 from fact.api.events import ChangeEvent, ChangeType, Publisher
 from fact.api.mirror import store
-from fact.api.mirror.affected import references
 from fact.api.mirror.derived import refresh
+from fact.api.mirror.links import load_links, references
 from fact.api.run_counts import ACTIVE
 from fact.core.access_models import ProjectAccess
 from fact.core.analysis_models import AnalysisRequest
@@ -95,8 +95,11 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     await _bulk(session, delete(BenchmarkRun).where(BenchmarkRun.run_id.in_(runs)))
     for model in (BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask):
         await _bulk(session, delete(model).where(model.project_id == project.id))
+    used = select(Run.task_id).where(Run.project_id == project.id)
+    kept = select(MirroredTask.key).where(MirroredTask.minimal.is_(True), MirroredTask.id.in_(used))
+    unused = set(await session.scalars(kept))  # the minimal rows its runs may have been the last to need
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
-    await _delete_mirror(session, project.name)  # after its runs: the rows they reference go with them
+    await _delete_mirror(session, project.name, unused)  # after its runs: the rows they reference go with them
     await _bulk(session, delete(ProjectAccess).where(ProjectAccess.project_id == project.id))
     await _bulk(session, delete(PushCheck).where(PushCheck.project_id == project.id))
     await _bulk(session, delete(AuditEntry).where(AuditEntry.project_id == project.id))
@@ -110,11 +113,13 @@ async def _bulk(session: AsyncSession, statement: Delete) -> None:
     await session.execute(statement.execution_options(synchronize_session=False))
 
 
-async def _delete_mirror(session: AsyncSession, name: str) -> None:
+async def _delete_mirror(session: AsyncSession, name: str, unused: set[str]) -> None:
     """Delete the project's mirror rows and the task cursors of repositories only it syncs; recompute the rest."""
     mine = await _repos_of(session, name)
-    gone, named = set[str](), set[str]()
-    for row in list(await session.scalars(select(MirroredTask).where(MirroredTask.project == name))):
+    gone, named = set[str](), set(unused)
+    rows = list(await session.scalars(select(MirroredTask).where(MirroredTask.project == name)))
+    await load_links(session, rows)
+    for row in rows:
         gone.add(row.key)
         named |= references(row)
         await store.delete(session, row)

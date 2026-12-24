@@ -4,7 +4,7 @@ What a step attempt received, recorded at its start on the step's row (`steps.in
 The row holds structured data, one source of truth per field: an agent step's context values, whole (never cut: they
 are what the step was given), harness, model, prompt and resume flag, with its rendered prompt (the template filled
 in, or the text a resumed session was woken with) kept as the artifact `prompt.md`, named by `prompt_artifact`; a
-Script step's `FACT_INPUT` data and argv, the data moved to the artifact `input.json` (`input_artifact`) only when
+Script step's `FACT_INPUT` data, argv and `env` (a secret by its name), the data moved to the artifact `input.json` (`input_artifact`) only when
 over `INPUT_MAX_BYTES`. A value fact cut before the agent got it (`fact.core.payload_text.cut_text`, such as a fix session's
 failure context over 32 KB) carries the cut's notice, and the step records a warning for it in its log and in
 `warnings`. Best effort, like every report: a failed one leaves the step without inputs, never fails it.
@@ -83,6 +83,8 @@ async def record_script(step: StepContext, spec: ScriptStepInput) -> None:
     """Record a Script step's argv and input on its row; an input over `INPUT_MAX_BYTES` goes to `input.json`."""
     text = json.dumps(spec.input, indent=2, ensure_ascii=False)
     inputs: dict[str, Any] = {"argv": spec.argv, "repo": spec.repo}
+    if spec.env:
+        inputs["env"] = spec.model_dump(mode="json", include={"env"})["env"]  # names: the worker fills no value here
     if len(text.encode("utf-8")) > INPUT_MAX_BYTES:
         inputs["input_artifact"] = await attach_text(step, INPUT_NAME, text)
     else:

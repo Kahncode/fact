@@ -236,6 +236,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         usage.newest = lambda: still_newest(settings, served)  # a draining generation never reads the endpoint
         control = await run_scoped(stack, settings, http, github=run_github is not None)
         workers = VersionWorkers(clients, settings, http, local, machine_, control, run_github=run_github)
+        advertiser.scripts_missing = workers.scripts_missing
 
         builtins = await builtin_versions(settings, factory := await factory_sha(), workers, served, refs, pools=pools)
         stack.push_async_callback(builtins.aclose)

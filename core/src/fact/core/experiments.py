@@ -3,7 +3,8 @@ Experiments: alternative paths a share of a project's runs takes (`docs/spec/exp
 
 A project declares them under `experiments` in `.fact/project.yaml` (`ExperimentConfig`: its variants, a prose
 `description` for the analysis agent, the `scorers` that score its exposed runs and an optional `analyze` cron). When a
-run starts, `assign` gives it a variant or the default of each one, by hashing the experiment's name with the run's id;
+run starts, `assign` gives it a variant or the default of each one, by hashing the experiment's name with the run's id
+(a benchmark run takes every default but for the variant Compare forces);
 the run's *experiments* keep only those that gave a variant (`RunExperiments`). They are stored on the run
 (`runs.experiments`) and passed in `RunInput.experiments`, which only the SDK reads: workflow code asks for one with
 `self.experiment(name)`, whose first call per experiment records the run's *exposure* (`RecordExposureInput`, table
@@ -106,16 +107,23 @@ def assign_one(experiment: str, config: ExperimentConfig, run_id: str) -> Assign
 
 
 def assign(
-    experiments: Mapping[str, ExperimentConfig], run_id: str, forced: tuple[str, str] | None = None
+    experiments: Mapping[str, ExperimentConfig],
+    run_id: str,
+    forced: tuple[str, str] | None = None,
+    *,
+    by_probability: bool = True,
 ) -> RunExperiments:
     """
     Return the run's experiments: each one that gave it a variant; `{}` when it got only defaults.
 
     `forced` (experiment, variant) overrides the hash for that experiment: the run gets that variant, or the default
     for `DEFAULT_VARIANT` (a benchmark's Compare, Run on a task, a restart of a forced run). ValueError when the project
-    declares no such experiment or variant.
+    declares no such experiment or variant. Without `by_probability` (a benchmark run), every experiment but the forced
+    one gives the default.
     """
-    found = {name: a for name, config in experiments.items() if (a := assign_one(name, config, run_id)) is not None}
+    found: RunExperiments = {}
+    if by_probability:
+        found = {name: a for name, config in experiments.items() if (a := assign_one(name, config, run_id)) is not None}
     if forced is None:
         return found
     experiment, variant = forced

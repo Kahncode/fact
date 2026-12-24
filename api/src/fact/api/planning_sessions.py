@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import delete, find
 from fact.api.notification_resolve import task_released
 from fact.core.conversation_models import TaskMessage
@@ -91,13 +92,15 @@ async def create_session_task(
 async def close_session_task(session: AsyncSession, row: MirroredTask, reason: str) -> None:
     """Close the session task's row with `reason` and resolve its `task_held`; the caller commits."""
     row.state, row.close_reason, row.closed_at = "closed", reason, datetime.now(UTC)
+    await refresh(session, [row.key])
     await task_released(session, row.key)
     log.info("session_task_closed", task_key=row.key, reason=reason)
 
 
-def reopen_session_task(row: MirroredTask) -> None:
+async def reopen_session_task(session: AsyncSession, row: MirroredTask) -> None:
     """Open an uncommitted session's closed task again, for Continue's new planning run; the caller commits."""
     row.state, row.close_reason, row.closed_at = "open", None, None
+    await refresh(session, [row.key])
     log.info("session_task_reopened", task_key=row.key)
 
 

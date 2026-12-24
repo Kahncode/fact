@@ -13,28 +13,29 @@ runs at the next pass that can decide rather than at its next re-read.
 
 It is `fact.api.mirror.hydrate` over many rows. A row the batch did not return is not removed on that: it is read
 again alone, and only an issue GitHub confirms is gone (or moved to another key) leaves the mirror (`store.remove`: a
-row a run references stays, closed). Read as found, it is upserted; a failed second read leaves the row for a later
-pass. Rows are only ever upserted with the project that syncs
+row a run references stays, closed). Read as found, it is saved; a failed second read leaves the row for a later
+pass. Rows are only ever saved with the project that syncs
 their repository (`SyncedRepos`, the last known repositories of a project whose config could not be read included).
 
 Every GitHub read of a batch (the batch, the single reads, the trust lookups) is done before its first write, with no
-transaction open, and each row is then written and committed in a transaction of its own: the webhook and
-`POST /tasks/{key}/hydrate` write the same rows in their own order, and a lock held across a GitHub call, or over a
-hundred rows, is what made them deadlock. A write that meets another writer (`fact.api.mirror.conflicts`: the same new
-row, or a deadlock) is rolled back and written again; one that keeps conflicting is logged
-(`task_sync_hydrate_conflict`), left for the next pass and not taken again this pass, so a round cannot spin on it.
+transaction open, and the batch is then saved in one short transaction (`fact.api.mirror.save`): only what differs is
+written, and its rows are locked in one order. A save that meets another writer (`fact.api.mirror.conflicts`: the same
+new row, or a deadlock) is rolled back and done again; when it keeps conflicting, each issue is saved in a transaction
+of its own, and one that conflicts even so is logged (`task_sync_hydrate_conflict`), left for the next pass and not
+taken again this pass, so a round cannot spin on it.
 """
 
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from functools import partial
 
 import httpx
+from fact.api.mirror.compute import labels_name
 from fact.api.mirror.conflicts import committed, is_conflict
 from fact.api.mirror.graphql import BATCH, Wanted, read_batch, read_one
 from fact.api.mirror.issue import Issue
-from fact.api.mirror.store import find, remove, upsert
+from fact.api.mirror.links import named_outside
+from fact.api.mirror.save import save_issues
 from fact.api.mirror.trust import judge
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
@@ -58,7 +59,7 @@ class Hydrated:
     conflicted: set[str] = field(default_factory=set)  # lower-cased keys whose writes kept conflicting: the next pass
 
 
-async def _scope(ctx: SyncContext, repos: set[str] | None) -> ColumnElement[bool]:
+def _scope(ctx: SyncContext, repos: set[str] | None) -> ColumnElement[bool]:
     """
     Match the rows this pass reads: every one of a repository, or those of `repos` (a first sync's).
 
@@ -70,14 +71,8 @@ async def _scope(ctx: SyncContext, repos: set[str] | None) -> ColumnElement[bool
         return repo.in_({r.lower() for r in repos})
     if not asleep:
         return MirroredTask.repo.is_not(None)
-    names = select(MirroredTask.parent, MirroredTask.sub_issues, MirroredTask.blockers, MirroredTask.depends_on).where(
-        MirroredTask.minimal.is_(False), or_(MirroredTask.repo.is_(None), repo.not_in(asleep))
-    )
-    named: set[str] = set()
-    for parent, *lists in (await ctx.session.execute(names)).all():
-        named.update(key.lower() for key in [parent, *(k for keys in lists for k in keys or [])] if key)
     awake = and_(MirroredTask.minimal.is_(False), repo.not_in(asleep))
-    return and_(MirroredTask.repo.is_not(None), or_(awake, func.lower(MirroredTask.key).in_(named)))
+    return and_(MirroredTask.repo.is_not(None), or_(awake, named_outside(asleep)))
 
 
 @dataclass(frozen=True)
@@ -88,12 +83,13 @@ class _Cutoffs:
     other: datetime  # open, or its state not read yet
 
 
-async def _due(
-    session: AsyncSession, cutoffs: _Cutoffs, found: Hydrated, scope: ColumnElement[bool]
-) -> list[MirroredTask]:
+_Due = list[tuple[str, Wanted]]  # each row to read, by its repository
+
+
+async def _due(session: AsyncSession, cutoffs: _Cutoffs, found: Hydrated, scope: ColumnElement[bool]) -> _Due:
     read, closed = MirroredTask.relations_synced_at, MirroredTask.state.is_not_distinct_from("closed")
     query = (
-        select(MirroredTask)
+        select(MirroredTask.repo, MirroredTask.key, MirroredTask.node_id)
         .where(scope)
         .where(or_(read.is_(None), and_(closed, read < cutoffs.closed), and_(~closed, read < cutoffs.other)))
         .order_by(read.asc().nulls_first(), MirroredTask.id)
@@ -103,23 +99,20 @@ async def _due(
         query = query.where(MirroredTask.repo.not_in(found.skipped))
     if found.conflicted:  # a row this pass gave up writing is not read again until the next
         query = query.where(func.lower(MirroredTask.key).not_in(found.conflicted))
-    return list(await session.scalars(query))
+    return [(repo or "", Wanted(key, node_id)) for repo, key, node_id in await session.execute(query)]
 
 
-async def _undecided(
-    session: AsyncSession, before: datetime, found: Hydrated, scope: ColumnElement[bool]
-) -> list[MirroredTask]:
+async def _undecided(session: AsyncSession, before: datetime, scope: ColumnElement[bool]) -> _Due:
     """Return the open ready issues whose trust is not decided, not read since `before`."""
     query = (
-        select(MirroredTask)
+        select(MirroredTask.repo, MirroredTask.key, MirroredTask.node_id)
         .where(scope)
-        .where(MirroredTask.minimal.is_(False), MirroredTask.state == "open")
+        .where(MirroredTask.minimal.is_(False), MirroredTask.state == "open", labels_name(READY_LABEL))
         .where(MirroredTask.trust.is_(None), MirroredTask.relations_synced_at < before)
         .order_by(MirroredTask.id)
+        .limit(BATCH)
     )
-    rows = await session.scalars(query)
-    ready = [r for r in rows if r.repo not in found.skipped and READY_LABEL in (n.lower() for n in r.labels or [])]
-    return ready[:BATCH]
+    return [(repo or "", Wanted(key, node_id)) for repo, key, node_id in await session.execute(query)]
 
 
 @dataclass(frozen=True)
@@ -141,31 +134,36 @@ async def _read_repo(ctx: SyncContext, repo: str, wanted: list[Wanted]) -> list[
     return reads
 
 
-async def _write(ctx: SyncContext, read: _Read, now: datetime) -> bool:
-    """Write one read to the mirror; return whether its row left (deleted, or transferred: its key went)."""
-    issue, gone = read.issue, read.issue is None or read.issue.key.lower() != read.key.lower()
-    if gone and (row := await find(ctx.session, read.key)) is not None:
-        await remove(ctx.session, row, "deleted" if issue is None else "transferred")
-    if issue is not None:
-        await upsert(ctx.session, issue, ctx.synced.project_of(issue.repo), now)
-    return gone
+async def _write(ctx: SyncContext, reads: list[_Read], now: datetime) -> list[str]:
+    """Save the reads to the mirror and commit; return the keys whose row left (deleted, or transferred)."""
+    gone = {r.key: "deleted" if r.issue is None else "transferred" for r in reads if _left(r)}
+    issues = [r.issue for r in reads if r.issue is not None]
+    await committed(ctx.session, lambda: save_issues(ctx.session, issues, ctx.synced, now, gone=gone))
+    return list(gone)
 
 
-async def _write_all(ctx: SyncContext, reads: list[_Read], found: Hydrated) -> None:
-    """Write each read in a transaction of its own; one that keeps conflicting is left for the next pass."""
-    now = datetime.now(UTC)
-    for read in reads:
+def _left(read: _Read) -> bool:
+    return read.issue is None or read.issue.key.lower() != read.key.lower()
+
+
+async def _write_all(ctx: SyncContext, reads: list[_Read], now: datetime, found: Hydrated) -> None:
+    """Save the batch; one that keeps conflicting is saved issue by issue, and those that still do are left."""
+    batches = [reads]
+    while batches:
+        batch = batches.pop()
         try:
-            gone = await committed(ctx.session, partial(_write, ctx, read, now))
+            gone = await _write(ctx, batch, now)
         except DBAPIError as exc:
             if not is_conflict(exc):
                 raise
-            log.warning("task_sync_hydrate_conflict", task_key=read.key, error=str(exc))
-            found.conflicted.add(read.key.lower())
+            if len(batch) > 1:
+                batches = [[read] for read in batch]
+                continue
+            log.warning("task_sync_hydrate_conflict", task_key=batch[0].key, error=str(exc))
+            found.conflicted.add(batch[0].key.lower())
             continue
-        found.read += 1
-        if gone:
-            found.gone.append(read.key)
+        found.read += len(batch)
+        found.gone += gone
 
 
 async def _round(ctx: SyncContext, repo: str, wanted: list[Wanted], found: Hydrated) -> None:
@@ -179,8 +177,9 @@ async def _round(ctx: SyncContext, repo: str, wanted: list[Wanted], found: Hydra
         found.skipped.add(repo)
         return
     await session.commit()  # no transaction is open while GitHub answers
+    asked_at = datetime.now(UTC)
     try:
-        await _write_all(ctx, await _read_repo(ctx, repo, wanted), found)
+        await _write_all(ctx, await _read_repo(ctx, repo, wanted), asked_at, found)
     except GitHubNotFoundError as exc:  # the App is not installed there
         log.warning("task_sync_repo_unreadable", repo=repo, error=str(exc))
         found.skipped.add(repo)
@@ -193,11 +192,11 @@ async def _round(ctx: SyncContext, repo: str, wanted: list[Wanted], found: Hydra
     await session.commit()
 
 
-def _by_repo(rows: list[MirroredTask]) -> dict[str, list[Wanted]]:
-    """Each repository's share of the rows, read now: a rollback in a round expires every row the session holds."""
+def _by_repo(due: _Due) -> dict[str, list[Wanted]]:
+    """Each repository's share of the rows."""
     by_repo: dict[str, list[Wanted]] = defaultdict(list)
-    for row in rows:
-        by_repo[row.repo or ""].append(Wanted(row.key, row.node_id))
+    for repo, wanted in due:
+        by_repo[repo].append(wanted)
     return by_repo
 
 
@@ -205,7 +204,7 @@ async def hydrate_due(
     ctx: SyncContext, max_age: timedelta, closed_max_age: timedelta, repos: set[str] | None = None
 ) -> Hydrated:
     """
-    Re-read due rows until none is left or the time box is up, committing each row's write on its own.
+    Re-read due rows until none is left or the time box is up, committing each batch.
 
     `closed_max_age` is a closed row's age, `max_age` every other's. `repos`: only the rows of these repositories (a
     first sync's); None: every row (`_scope`).
@@ -213,8 +212,8 @@ async def hydrate_due(
     found = Hydrated()
     start = datetime.now(UTC)
     cutoffs = _Cutoffs(closed=start - closed_max_age, other=start - max_age)
-    scope = await _scope(ctx, repos)
-    for repo, wanted in _by_repo(await _undecided(ctx.session, start, found, scope)).items():
+    scope = _scope(ctx, repos)
+    for repo, wanted in _by_repo(await _undecided(ctx.session, start, scope)).items():
         await _round(ctx, repo, wanted, found)
     while True:
         if ctx.deadline.passed():

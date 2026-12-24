@@ -436,7 +436,7 @@ dict(**kwargs) -> new dictionary initialized with the name=value pairs
 ## `Script`
 
 ```python
-class Script(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None) -> None
+class Script(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None, env: Mapping[str, str | Secret] | None = None) -> None
 ```
 
 A command of the project's repository, run in the run's runner by the step protocol.
@@ -659,7 +659,7 @@ scoring run scores at most.
 def secret(name: str) -> Secret
 ```
 
-Return a reference to the secret `name` of the runner pool's environment, for a harness's `env`.
+Return a reference to the secret `name` of the runner pool's environment, for a harness's or a `Script`'s `env`.
 
 ## `workflow`
 

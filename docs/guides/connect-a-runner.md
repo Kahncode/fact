@@ -41,7 +41,7 @@ Change them there when the proxy's port or the CA changes.
 
    It asks how the machine runs the pool, how many runs it takes at once, and which harnesses it runs, then connects. For each harness you tick, it asks for a subscription or an API key: a subscription is best on your own machine (a flat price, and fact leaves you a share), an API key on a server or an unattended machine (billed per call, no usage windows). Claude Code's token is made with `claude setup-token`, which it starts for you. Codex with a ChatGPT plan signs in with `codex login --device-auth`, which it starts too: first allow device code login in ChatGPT's Settings, Security.
 
-4. Check it any time with `fact runner status`: the service, each pool (connected or not), how Docker runs, and how each harness signs in, such as "Codex: missing".
+4. Check it any time with `fact runner status`: the service, each pool (connected or not), how Docker runs, how each harness signs in, such as "Codex: missing", and the secrets the project's [scripts](script-steps.md#secrets) name and the machine lacks.
 
 **On a Linux server**, the UI's **Connect a runner** gives these commands, for Debian 12 and Ubuntu 22.04, or later. There are two blocks: the first, with `sudo`, installs Docker's rootless parts and makes an account for the runner; the second, as that account, starts a Docker of its own, which cannot touch anything outside the account. The steps come from Docker's own guide, [Rootless mode](https://docs.docker.com/engine/security/rootless/). `<account>` is the runner's account, `fact` by default.
 
@@ -142,7 +142,7 @@ To try it, press **Run now** on a task of the project: its run page shows the st
 
 **The `fact` command is updated by hand.** `fact runner update` brings it to the factory's version. `fact runner status` says when it is needed, and so do `join` and `configure`. It runs while runs are going on and interrupts none: only the launcher is replaced, and the runner's workers keep running. A `fact` installed before this command existed needs the install line above once more, with `--force`. An older `fact`, whose update stopped the runner, still does on its own update, and refuses while runs are going on unless `--force`; from the next update on, the runs carry on.
 
-**A missing or refused credential pauses the pool.** The runner serves the project whatever secrets it holds. A step that needs one it lacks, or whose credential the provider refuses, pauses the pool, and one item in the Inbox names the machine and what it lacks. Run `fact runner configure` on that machine, then **Resume** the pool: the runs that waited go on.
+**A missing or refused credential pauses the pool.** The runner serves the project whatever secrets it holds. A step that needs one it lacks, or whose credential the provider refuses, pauses the pool, and one item in the Inbox names the machine and what it lacks. Run `fact runner configure` on that machine for a harness's, or add a script's secret to the runner home's `.env` or the pool's own file, then **Resume** the pool: the runs that waited go on.
 
 **Pool tokens are its only credentials.** It refuses to start while its `.env` or environment holds `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_PRIVATE_KEY` or `FACT_GITHUB_APP_PRIVATE_KEY_PATH`.
 

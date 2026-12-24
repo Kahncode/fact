@@ -268,5 +268,5 @@ async def test_messages_and_a_commit_send_their_events_with_turns_and_tasks_crea
     assert [s.properties["turns"] for s in sent] == [1, 2]  # never the message's text
     committed = posthog.one(AnalyticsEvent.PLAN_COMMITTED)
     assert committed.person == sent[0].person is not None
-    assert committed.groups == sent[0].groups
+    assert committed.project == sent[0].project is not None
     assert committed.properties == {"run_id": run_id, "workflow": "one_session", "turns": 2, "tasks_created": 2}
