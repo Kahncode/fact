@@ -138,7 +138,7 @@ A person sees the notifications of their own projects, and a factory admin also 
 
 A person's browser that turned on [Notify this device](web-app.md#notify-this-device) holds one notification of what waits on them. The code is `fact.api.push`; the rules are the spec's ([On a device](../spec/notifications.md#on-a-device)).
 
-**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `checks.WAITING_TYPES`, and the open chats the person wrote in where the agent spoke last. Both only in the projects listed for the person where they are at least a member; a factory admin also has the factory's own projects and the notifications about no project. A person's own pause of a pool (`info`) is left out.
+**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `checks.WAITING_TYPES`, and the open chats the person wrote in where the agent spoke last. Both only in the projects listed for the person where they are at least a member; a factory admin also has the [internal projects](auth.md) and the notifications about no project. A person's own pause of a pool (`info`) is left out.
 
 `project_paused`, `budget_warning`, `chat_open` and `default_branch_red` send nothing: a person set the first, and the others stop no project.
 
