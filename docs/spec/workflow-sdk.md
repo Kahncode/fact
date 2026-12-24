@@ -141,7 +141,10 @@ A script names the secrets it needs the way a harness does, by name in its `env`
 
 ```python
 check = Script(
-    "Read usage", run=["uv", "run", ".fact/steps/supabase_usage.py"], output=Findings, workspace=False,
+    "Read usage",
+    run=["uv", "run", ".fact/steps/supabase_usage.py"],
+    output=Findings,
+    workspace=False,
     env={"SUPABASE_READ_TOKEN": secret("SUPABASE_READ_TOKEN")},
 )
 ```
