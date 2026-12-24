@@ -137,7 +137,7 @@ A run is assigned once, when it starts, by hashing the experiment's name with th
 
 Assignment is therefore random across runs, independent between experiments, and the same when the start is retried.
 
-Every run of the project takes part, scheduled or manual. A variant is forced only by a [benchmark comparison](benchmarks.md#benchmarks) and by [Run on a task](#run-on-a-task).
+Every live run of the project takes part, scheduled or manual. A benchmark run is assigned none: it takes [the default of every experiment](benchmarks.md#benchmark-runs), but for a variant forced on it. A variant is forced only by a [benchmark comparison](benchmarks.md#benchmarks) and by [Run on a task](#run-on-a-task).
 
 The assignments are fixed for the run's whole life, restarts and resumes included. A later run of the same task is assigned afresh, unless fact restarts a [forced](#run-on-a-task) one.
 
