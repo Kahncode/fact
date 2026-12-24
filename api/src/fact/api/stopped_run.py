@@ -1,6 +1,9 @@
 """
 Record a run whose workflow no worker will end as `stopped`, and hold its task as a stopped run's `report_end` does.
 
+The hold comes first (`hold_and_stop`), as in the workflow's own end (`LifecycleSteps.end_run`): recording the end frees
+the task, and a scheduler pass must find it held already.
+
 A forced stop (`fact.api.routers.human`) does it after terminating the workflow; the task sync does it for a run whose
 workflow closed in Temporal without recording its end (`fact.api.sync.closed_runs`). No workflow code runs at such an
 end, so the run leaves no handoff note, and the task's next run gets none (`fact.api.run_start.latest_handoff`).
@@ -31,6 +34,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 log = get_logger(__name__)
 
 FORCED = "forced"
+
+
+async def hold_and_stop(settings: Settings, session: AsyncSession, run: Run, ended_at: datetime, note: str) -> str:
+    """Hold the run's task (`hold_stopped`), then record the run `stopped` even if that failed; the hold's error, or ""."""
+    hold_error = await hold_stopped(settings, session, run, note)
+    await record_stopped(session, run, ended_at)
+    return hold_error
 
 
 async def record_stopped(session: AsyncSession, run: Run, ended_at: datetime) -> None:

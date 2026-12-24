@@ -12,17 +12,19 @@ never refuses a project version: its step ends a runner configuration error (`fa
 runner's heartbeat says how each harness the machine runs signs in (`sign_ins_held`).
 
 A harness declares the ways it can sign in (`Harness.sign_ins`): the first the machine holds is used, never another when
-it fails. One may be a login file of the runner home (`holds_login`), which no variable carries.
+it fails. One may be a login file of the runner home (`fact.core.runner_home.held_login`), which no variable carries:
+the session is told where it is (`fact.worker.harness_logins`).
 """
 
 import json
 import os
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from functools import partial
+from pathlib import Path
 
 from fact.core.capacity import SignIn
 from fact.core.harness_spec import Harness, LoginFile, Secret
-from fact.core.runner_home import login_files
+from fact.core.runner_home import held_login
 from fact.core.settings import dotenv_values_here, pool_dotenv_values
 from fact.sdk.base import FactWorkflow
 from fact.sdk.harnesses import CLAUDE_CODE_TOKEN, PI_PROVIDER_KEYS, claude_code, codex, secret
@@ -30,7 +32,7 @@ from fact.sdk.interactive import Interactive
 from fact.sdk.runner_configuration import MissingSecretError
 from fact.sdk.stages import declarations
 
-type Logins = Callable[[str], bool]  # whether the machine holds a login file, by its path in the runner home
+type Logins = Callable[[str], Path | None]  # the login file the machine holds, by its path in the runner home
 
 JOB_SECRETS_VAR = "FACT_SECRETS"  # pragma: allowlist secret
 # each harness fact ships and what it can sign in with, the preferred first; Pi with any provider's key
@@ -63,12 +65,7 @@ def job_secrets(environ: MutableMapping[str, str]) -> dict[str, str]:
     return {str(k): str(v) for k, v in parsed.items() if isinstance(v, str)}
 
 
-def holds_login(pool: str | None, login_file: str) -> bool:
-    """Whether the runner home holds `login_file`, for `pool` alone or for the machine, read now."""
-    return any(path.is_file() for path in login_files(login_file, pool))
-
-
-MACHINE_LOGINS: Logins = partial(holds_login, None)
+MACHINE_LOGINS: Logins = partial(held_login, None)
 
 
 def _sign_in(
@@ -79,6 +76,12 @@ def _sign_in(
         if logins(way.login_file) if isinstance(way, LoginFile) else secrets.get(way.secret):
             return way
     return None
+
+
+def login_used(harness: Harness, secrets: Mapping[str, str], logins: Logins = MACHINE_LOGINS) -> Path | None:
+    """Return the login file that signs the harness in; None: a secret does, or nothing."""
+    used = _sign_in(harness.sign_ins, secrets, logins)
+    return logins(used.login_file) if isinstance(used, LoginFile) else None
 
 
 def missing_secrets(harness: Harness, secrets: Mapping[str, str], logins: Logins = MACHINE_LOGINS) -> list[str]:
@@ -133,7 +136,7 @@ def sign_ins_held(harnesses: Sequence[str] | None, pool: str) -> dict[str, SignI
 
     None (a machine never asked which it runs): each harness fact ships that can sign in.
     """
-    held, logins = runner_secrets(pool), partial(holds_login, pool)
+    held, logins = runner_secrets(pool), partial(held_login, pool)
     found: dict[str, SignIn] = {}
     for name, sign_ins in SHIPPED_SIGN_INS.items():
         if harnesses is not None and name not in harnesses:

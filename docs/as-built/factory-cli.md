@@ -153,7 +153,7 @@ The runner home is `FACT_DATA_DIR`, else `%LOCALAPPDATA%\fact` on Windows, `~/Li
 - `fact.yaml`: the API's URL, `runner.slots` and `runner.harnesses` for the whole machine, and `runner.pools`, each entry naming the variable of its token. It never holds a token.
 - `.env`: the pool tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares.
 - `pools/<project>.<pool>.env`: a pool's own secrets.
-- `codex/auth.json`, or `pools/<project>.<pool>/codex/auth.json` for one pool alone: a Codex login, which `join` does not make yet: it says how to make it by hand ([harness adapters](harness-adapters.md#sign-in-and-configuration-1)).
+- `codex/auth.json`, or `pools/<project>.<pool>/codex/auth.json` for one pool alone: a Codex login, which Codex refreshes in place ([harness adapters](harness-adapters.md#sign-in-and-configuration-1)).
 
 A harness's secret is read from the pool's file, then `.env`, then the environment.
 
@@ -169,9 +169,13 @@ No harness is ticked on a machine's first `join`; later, those it runs are. `con
 
 For each harness ticked it asks a subscription or an API key, saying which suits which machine. A sign-in the machine has is named, and kept unless the person says no. Pi has no subscription: it asks for the model provider, then its key. The API names no secret a project needs, because a workflow picks its harness from what the machine has.
 
-A session signs in with the subscription when the machine holds both, so a Claude Code API key given in a token's place ends the token's use: it is removed from `.env`, or, for a key given to one project alone, set empty in the pool's own file, which leaves the other pools the shared token. A Codex login is never removed: `join` names the file to remove.
+A session signs in with the subscription when the machine holds both, so a Claude Code API key given in a token's place ends the token's use: it is removed from `.env`, or, for a key given to one project alone, set empty in the pool's own file, which leaves the other pools the shared token. For a Codex API key, it offers to remove a login already there.
 
 For Claude Code it runs `claude setup-token` in the same terminal, and the person pastes the token. Why not read it from the command: it draws its own screen, which another program reads badly, on Windows above all.
+
+For a Codex subscription, a ChatGPT plan, it says that the account must allow device code login, then runs `codex login --device-auth` in the same terminal, installing Codex first when the machine lacks it (`codex_login.py`). The login is for every project, or for this pool alone.
+
+The command runs in a Codex home of its own inside the runner home, removed afterwards, and only `auth.json` is kept. Why not straight in `codex/`: containers can write that folder, so Codex would read there a configuration an agent left, on the machine itself. A login that fails also leaves the one before.
 
 It writes the token, then the entry, then installs and starts the user service. A runner already running takes the pool within seconds, and nothing is installed: `join` waits up to 15 s for the pool to be connected, then shows the status, or says it is not connected yet and names the service log. With no runner running, it waits up to 180 s when asking, since a first start installs a version. `--no-service` runs the runner in the foreground.
 
@@ -185,7 +189,7 @@ When that Docker is rootless but cannot apply the CPU, memory or process limit, 
 
 It removes the entry first, waits up to 150 s until no heartbeat lists the pool (a running runner drops it within seconds), then revokes the token, and only then drops its variable. Why that order: one invalid token refuses the runner's whole call, so revoking first would cut its other pools off.
 
-`leave` keeps the pool's env file, which may hold secrets a person wrote.
+`leave` keeps the pool's env file and its own Codex login, which a person gave.
 
 `fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, how each harness signs in, with the command that fixes a missing one, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
 

@@ -24,6 +24,8 @@ from runner_home_fakes import (
 )
 from runner_join_fakes import CLAUDE_TOKEN, JOIN, Person, _run, machine, person, ran  # noqa: F401 - fixtures
 
+WITH_A_KEY = {"How does Codex sign in?": "api key"}
+
 
 @pytest.mark.usefixtures("api")
 def test_join_asks_for_all_the_machine_needs_and_never_shows_a_secret(
@@ -65,8 +67,8 @@ def test_a_second_project_is_asked_only_what_the_machine_does_not_have(home: Pat
 @pytest.mark.usefixtures("api")
 def test_a_secret_for_one_project_goes_in_its_own_file(home: Path, person: Person) -> None:
     person.answers = {
+        **WITH_A_KEY,
         "harnesses": (CODEX,),
-        "How does Codex": "api key",
         "CODEX_API_KEY (": "sk-acme",
         "Use this CODEX_API_KEY": False,
     }
@@ -113,7 +115,7 @@ def test_a_missing_harness_is_installed_only_where_it_runs_and_once_agreed(
     machine["claude"] = None
     installed: list[str] = []
     monkeypatch.setattr(harness_setup, "install", lambda h: installed.append(h.name) or True)
-    person.answers = {"Which harnesses": [[CLAUDE, CODEX]], "Install Codex": False}
+    person.answers = {**WITH_A_KEY, "Which harnesses": [[CLAUDE, CODEX]], "Install Codex": False}
 
     _run(*JOIN, "--type", run_type, "--slots", "1")
 
@@ -169,7 +171,10 @@ def test_configure_without_a_terminal_names_what_it_needs() -> None:
 
 
 @pytest.mark.usefixtures("home", "api")
-def test_each_harness_ticked_is_asked_a_subscription_or_an_api_key_with_what_each_is_best_for(person: Person) -> None:
+def test_each_harness_ticked_is_asked_a_subscription_or_an_api_key_with_what_each_is_best_for(
+    person: Person, machine: dict[str, str | None]
+) -> None:
+    machine["codex"] = "/bin/codex"
     person.answers = {"harnesses": (CLAUDE, CODEX, PI)}
 
     _run(*JOIN)

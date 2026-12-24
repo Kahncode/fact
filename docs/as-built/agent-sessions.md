@@ -37,7 +37,7 @@ A step that resumes its session needs a harness that declares `resume`: an `Inte
 
 A harness value references a secret by name only (`secret("ZAI_API_KEY")`), so no value reaches a Temporal payload. The runner fills it when it starts the command, gives it to that command alone, and scrubs it from the step's log, transcripts and result.
 
-A value also declares its sign-ins in order (`Harness.sign_ins`), the subscription first. The session gets the first the machine holds and never falls back to another. The variables of the others are set empty, and the harness leaves an empty one out, so a key in the worker's own environment never wins over the subscription. Which they are is in [harness-adapters.md](harness-adapters.md).
+A value also declares its sign-ins in order (`Harness.sign_ins`), the subscription first. The session gets the first the machine holds and never falls back to another. The variables of the others are set empty, and the harness leaves an empty one out, so a key in the worker's own environment never wins over the subscription. A sign-in that is a login file, such as Codex's, reaches the command as a path in `FACT_HARNESS_LOGIN`, never as a value. Which they are is in [harness-adapters.md](harness-adapters.md).
 
 A secret the runner cannot supply, or no sign-in at all, ends the session `credential_error` before it starts, naming the secret, and never refuses the project version. It is a [runner configuration error](runner-pools.md#runner-configuration-errors). Where values come from is in [secrets.md](secrets.md).
 

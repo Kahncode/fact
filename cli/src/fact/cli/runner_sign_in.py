@@ -3,8 +3,9 @@ How a harness signs in on this machine, as `fact runner join` and `configure` as
 
 `docs/spec/connecting-a-runner.md`, What `join` asks. A secret goes to the runner home as it is given: the shared
 `.env`, or the pool's own file (`pools/<project>.<pool>.env`), whose keys win for that pool. The runner signs a harness
-in with its subscription when it holds both (`fact.worker.secrets`), so an API key given in its place ends the
-subscription's use where it is saved. Never prints a secret.
+in with its subscription when it holds both (`fact.worker.secrets`), so an API key given in its place ends the use of
+Claude Code's token where it is saved, and offers to remove Codex's login (`fact.cli.codex_login`). Never prints a
+secret.
 """
 
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from pathlib import Path
 from typing import Literal
 
 from fact.cli import harness_setup
+from fact.cli.codex_login import CodexSignIn
 from fact.cli.harness_setup import CLAUDE, CLAUDE_TOKEN, CODEX, PI_PROVIDERS, Harness
 from fact.cli.prompts import Option, Prompts
 from fact.cli.runner_home import Home
@@ -59,6 +61,10 @@ class SignInSetup:
     def _own(self) -> Path:
         return pool_env_file(self.home.folder, self.pool)
 
+    @property
+    def _codex(self) -> CodexSignIn:
+        return CodexSignIn(self.home.folder, self.pool, self.prompts)
+
     def held(self, harness: Harness) -> Held | None:
         """Return what the runner signs `harness` in with for this pool, its subscription first; None: nothing."""
         if harness.subscription and (file := self._file_of(harness.subscription)):
@@ -88,7 +94,7 @@ class SignInSetup:
         elif harness is CLAUDE:
             self._claude_token(installed=installed)
         else:
-            self._codex_login()
+            self._codex_login(installed=installed)
 
     def _way(self, harness: Harness, held: Held | None) -> Way:
         if not harness.subscription:
@@ -103,13 +109,10 @@ class SignInSetup:
             self.prompts.say("Make it with `claude setup-token`, here in another terminal or on any other machine.")
         self._secret(CLAUDE_TOKEN)
 
-    def _codex_login(self) -> None:
-        login = self.home.folder / CODEX.subscription
-        self.prompts.say(
-            "`fact runner` does not sign Codex in with a subscription yet. Until it does, run "
-            f"`codex login --device-auth` with CODEX_HOME set to {login.parent}, which must exist: it writes "
-            f"{login.name} there, for every pool of this machine."
-        )
+    def _codex_login(self, *, installed: bool) -> None:
+        if not installed:  # a sandbox has its own: here it only makes the login
+            offer_install(self.prompts, CODEX)
+        self._codex.sign_in()
 
     def _api_key(self, harness: Harness) -> None:
         key = harness.api_keys[0]
@@ -117,14 +120,10 @@ class SignInSetup:
             providers = [Option(name, PI_PROVIDERS[name]) for name in harness.api_keys]
             key = self.prompts.select(f"{harness.name}'s model provider?", providers, key)
         saved = self._secret(key)
-        if saved is None:
-            return
-        if harness is CLAUDE:
+        if harness is CLAUDE and saved is not None:
             self._end_token(saved)
-        elif harness is CODEX and (login := self._file_of(CODEX.subscription)):
-            self.prompts.say(
-                f"Codex still signs in with its subscription while {login} exists: remove it to use the key."
-            )
+        elif harness is CODEX and self._file_of(key):  # given now or before
+            self._codex.drop_for_key()
 
     def _end_token(self, saved: Path) -> None:
         """Stop using Claude Code's token where its API key was `saved`: it would win over the key."""

@@ -51,12 +51,16 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
 
     False when the run ended meanwhile (its own end got through): nothing is recorded.
     """
+    restart_of = await session.scalar(select(LostRun.run_id).where(LostRun.restart_run_id == run.id))
+    hold_error = ""
+    if restart_of is not None:  # before its end frees the task, and before the lock: it calls GitHub
+        reason = f"{LOST}: Temporal no longer has its workflow, and it was the restart of lost run {restart_of}"
+        hold_error = await hold_stopped(state.settings, session, run, reason)
     await lock_run(session, run.id)
     await session.refresh(run)
     if run.status == RunStatus.FINISHED:
         await session.commit()
         return False
-    restart_of = await session.scalar(select(LostRun.run_id).where(LostRun.restart_run_id == run.id))
     planning = run.trigger == RunTrigger.PLAN
     restarts = not planning and restart_of is None
     store: ArtifactStore = state.artifacts
@@ -66,10 +70,7 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
     lost = LostRun(run_id=run.id, lost_at=now, note=PLANNING if planning else None)
     session.add(lost)
     await session.commit()  # recorded before the start, which may roll its own writes back
-    hold_error = ""
     if restart_of is not None:
-        reason = f"{LOST}: Temporal no longer has its workflow, and it was the restart of lost run {restart_of}"
-        hold_error = await hold_stopped(state.settings, session, run, reason)
         lost.note = f"the restart of lost run {restart_of}: its task is held"
     elif restarts:
         await asyncio.to_thread(store.put_bytes, handoff_key(run.id), _note(store, run, older).encode())

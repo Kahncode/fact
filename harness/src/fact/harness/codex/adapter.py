@@ -4,7 +4,9 @@
 It runs in the run's sandbox, in the workspace root, and starts `codex` in the request's working directory (the clone
 of a workspace's one repository, whose `AGENTS.md` Codex then reads itself), else in the root, which is no git
 repository (`--skip-git-repo-check`). Codex keeps its state in `CODEX_HOME` under the workspace root, outside every
-clone (`fact.harness.codex.sessions`), so no session reads this machine's own Codex config or another run's, and signs in with its home's `auth.json`, else `CODEX_API_KEY` (given to this command alone by the runner). The
+clone (`fact.harness.codex.sessions`), so no session reads this machine's own Codex config or another run's. It signs in
+with the machine's ChatGPT login, linked into that home (`fact.harness.codex.login`), else `CODEX_API_KEY` (given to this
+command alone by the runner). A session whose login could not be refreshed, for a reason that passes, is tried again. The
 answer comes through `--output-schema`, in the strict form Codex's model needs (`fact.harness.codex.schema`); a session
 resumes with `codex exec resume <id>`. Nothing waits on an approval (`approval_policy="never"`): Codex's sandbox decides
 what a command may do. Every `--json` line is printed on stdout as it comes (the raw transcript), translated into
@@ -24,6 +26,7 @@ import os
 import shutil
 import sys
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from fact.core.harness_protocol import (
@@ -33,31 +36,28 @@ from fact.core.harness_protocol import (
     HarnessRequest,
     HarnessResult,
     MessageEvent,
-    SessionEnd,
+    NoticeEvent,
+    ProgressEvent,
 )
-from fact.core.types import Usage
+from fact.core.harness_spec import LOGIN_ENV
 from fact.harness.codex import sessions
-from fact.harness.codex.schema import answer_from, strict_schema
-from fact.harness.codex.stream import APPLY_PATCH, CREDENTIAL_RE, LIMIT_RE, Collector, EventTranslator, parse_line
-from fact.harness.codex.usage_windows import AUTH_FILE, limit_reset, subscription_windows
+from fact.harness.codex.errors import CredentialError, HarnessError
+from fact.harness.codex.login import LoginRetries, link_login
+from fact.harness.codex.result import login_failure, protocol_result
+from fact.harness.codex.schema import strict_schema
+from fact.harness.codex.stream import APPLY_PATCH, Collector, EventTranslator, parse_line
+from fact.harness.codex.usage_windows import AUTH_FILE
 from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args, cli_version
 from fact.harness.protocol_io import Events, agent_folder
 
 API_KEY_ENV = "CODEX_API_KEY"  # what `codex exec` signs in with
 HOME_ENV = "CODEX_HOME"
-NOT_INHERITED = frozenset({HOME_ENV, REQUEST_ENV, EVENTS_ENV, RESULT_ENV})
+NOT_INHERITED = frozenset({HOME_ENV, REQUEST_ENV, EVENTS_ENV, RESULT_ENV, LOGIN_ENV})
 READ_ONLY, WORKSPACE_WRITE, FULL_ACCESS = "read-only", "workspace-write", "danger-full-access"
 SANDBOX_MODES = frozenset({READ_ONLY, WORKSPACE_WRITE, FULL_ACCESS})
 WEB_SEARCH = "web_search"
+GO_ON = "The connection was lost for a moment. Go on where you stopped, and give your final answer once done."
 SCHEMA_FILE = "fact-answer-schema.json"  # in the Codex home: the strict answer schema `--output-schema` reads
-
-
-class HarnessError(RuntimeError):
-    """The session cannot start (no `codex`, a refused sandbox): the result says `error`."""
-
-
-class CredentialError(HarnessError):
-    """Nothing to sign in with: the result says `credential_error`."""
 
 
 def _option(arguments: Sequence[str], i: int) -> tuple[str, str | None, int]:
@@ -164,7 +164,8 @@ def build_env(home: Path, inherited: Mapping[str, str] | None = None) -> dict[st
         env.pop(API_KEY_ENV, None)  # given empty: a login signs in, never a key of the machine's own
     if not env.get(API_KEY_ENV) and not (home / AUTH_FILE).is_file():
         msg = (
-            f"{API_KEY_ENV} is not set: make an OpenAI API key and put it in .env (or the repository's Actions secrets)"
+            f"Codex has no login and {API_KEY_ENV} is not set: `fact runner configure` signs it in with a ChatGPT plan or"
+            " an API key (on GitHub runners, set the key in the repository's Actions secrets)"
         )
         raise CredentialError(msg)
     env[HOME_ENV] = str(home)
@@ -189,7 +190,8 @@ async def run_codex(
     schema_path = home / SCHEMA_FILE if request.answer_schema is not None else None
     try:
         cwd = agent_folder(root, request)
-        argv = build_argv(request, command, schema_path)
+        build_argv(request, command, schema_path)  # a request it refuses starts nothing
+        login = link_login(home)
         env = build_env(home)
     except CredentialError as exc:
         return HarnessResult(end="credential_error", final_message=str(exc))
@@ -205,92 +207,64 @@ async def run_codex(
         else None
     )
     events.write(MessageEvent(role="user", text=request.prompt))
-    collector = Collector()
-    translator = EventTranslator(earlier)
+    tries = _Tries(command, schema_path, cwd, env, events, Collector(), EventTranslator(earlier), LoginRetries(login))
     try:
-        child = await Child.start(argv, cwd, env, request.prompt.encode("utf-8"))
+        code, stderr = await tries.run(request)
     except OSError as exc:
-        return HarnessResult(end="error", final_message=f"cannot start {argv[0]} in {cwd}: {exc}")
-    try:
-        async for line in child.stdout():
-            _write_raw(line)
-            if (event := parse_line(line)) is not None:
-                collector.add(event)
-                for out in translator.events(event):
-                    events.write(out)
-        code = await child.wait()
-    except BaseException:
-        child.kill()
-        raise
-    result = protocol_result(collector, request, home, code, child.stderr_tail, earlier=earlier)
+        return HarnessResult(end="error", final_message=f"cannot start codex in {cwd}: {exc}")
+    result = protocol_result(tries.collector, request, home, code, stderr, earlier=earlier)
     return result.model_copy(update={"harness_version": version})
 
 
-def session_end(collector: Collector, answer: dict | None, exit_code: int, stderr: str) -> SessionEnd:
-    """How the session ended, from the fixed set: its answer, else what stopped it, its key or a limit first."""
-    if collector.turns_completed and answer is not None:
-        return "answered"
-    stopped = collector.failure or (stderr if exit_code != 0 or not collector.turns_completed else "")
-    if CREDENTIAL_RE.search(stopped):
-        return "credential_error"
-    if LIMIT_RE.search(stopped):
-        return "rate_limited"
-    if collector.turns_completed and exit_code == 0:
-        return "no_answer"
-    return "error"
+@dataclass(frozen=True)
+class _Tries:
+    """One session's runs of `codex`: one, and another each time its login could not be refreshed for now."""
 
+    command: Sequence[str] | None
+    schema_path: Path | None
+    cwd: Path
+    env: Mapping[str, str]
+    events: Events
+    collector: Collector
+    translator: EventTranslator
+    retries: LoginRetries
 
-def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
-    collector: Collector,
-    request: HarnessRequest,
-    home: Path,
-    exit_code: int,
-    stderr: str = "",
-    *,
-    earlier: sessions.Earlier | None = None,
-) -> HarnessResult:
-    """
-    Return the protocol's result: usage from the last completed turn, turns and peak context from the session file.
+    async def run(self, request: HarnessRequest) -> tuple[int, str]:
+        """Return the last run's exit code and stderr; `OSError` when `codex` cannot start."""
+        attempt = request
+        while True:
+            self.retries.starting()
+            argv = build_argv(attempt, self.command, self.schema_path)
+            child = await Child.start(argv, self.cwd, self.env, attempt.prompt.encode("utf-8"))
+            code = await self._follow(child)
+            if not await self._again(code, child.stderr_tail):
+                return code, child.stderr_tail
+            self.collector.failure = None
+            if self.collector.worked and self.collector.session_id is not None:  # its work is kept, not done twice
+                go_on = {"prompt": GO_ON, "resume_session_id": self.collector.session_id}
+                attempt = request.model_copy(update=go_on)
 
-    `earlier` is what a resumed session's file held before this invocation: only what came after it counts.
-    """
-    session_id = collector.session_id
-    path = sessions.session_file(home, session_id) if session_id else None
-    recorded = sessions.rollout_usage(path, earlier)
-    if collector.usage is not None:
-        usage = sessions.tokens(sessions.since(collector.usage, earlier))
-    elif recorded is not None and recorded.turns:
-        usage = recorded.model_copy(update={"partial": True})  # cut short: what its calls recorded
-    else:
-        usage = Usage()
-    if recorded is not None:
-        usage = usage.model_copy(update={"turns": recorded.turns, "peak_context_tokens": recorded.peak_context_tokens})
-    elif collector.turns_completed:
-        usage = usage.model_copy(update={"turns": collector.turns_completed})
-    answer = (
-        answer_from(collector.last_message, request.answer_schema)
-        if collector.last_message is not None and request.answer_schema is not None
-        else None
-    )
-    end = session_end(collector, answer, exit_code, stderr)
-    windows = subscription_windows(home, path, earlier)
-    final = collector.last_message if end in {"answered", "no_answer"} else None
-    if end == "answered":  # with `--output-schema` the last message is the answer: the text before it is the reply
-        final = collector.previous_message or final
-    final = final or collector.failure or stderr.strip() or f"codex exited with code {exit_code} without an answer"
-    return HarnessResult(
-        end=end,
-        answer=answer if end == "answered" else None,
-        final_message=final,
-        session_id=session_id,
-        session_files=[str(path)] if path is not None else [],
-        usage=usage,
-        limit_resets_at=limit_reset(windows) if end == "rate_limited" else None,
-        usage_windows=windows,
-        denied_tools=collector.denials,
-        served_model=sessions.rollout_model(path, earlier),
-        detail=(
-            f"{collector.turns_completed} turn(s) completed, {usage.turns or 0} model calls,"
-            f" peak context {usage.peak_context_tokens} tokens, exit code {exit_code}"
-        ),
-    )
+    async def _follow(self, child: Child) -> int:
+        """Read `codex`'s output to its end, into the transcript, the events and the collector; return its exit code."""
+        try:
+            async for line in child.stdout():
+                _write_raw(line)
+                if (event := parse_line(line)) is not None:
+                    self.collector.add(event)
+                    for out in self.translator.events(event):
+                        self.events.write(out)
+            return await child.wait()
+        except BaseException:
+            child.kill()
+            raise
+
+    async def _again(self, code: int, stderr: str) -> bool:
+        """Whether to run `codex` again: its login could not be refreshed, and what that needed was waited for."""
+        failure = None if self.collector.turns_completed else login_failure(self.collector, code, stderr)
+        if failure in {"unreachable", "replaced"}:
+            self.events.write(ProgressEvent(text=f"Codex's login could not be refreshed ({failure}): waiting"))
+        if not await self.retries.again(failure):
+            return False
+        text = "Codex's login could not be refreshed: trying the session again"
+        self.events.write(NoticeEvent(notice_type="api_retry", severity="warning", text=text))
+        return True

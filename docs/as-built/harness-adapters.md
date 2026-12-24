@@ -110,9 +110,23 @@ Why: a skill and `/compact` were checked by hand in `claude -p` with the message
 
 ### Sign-in and configuration
 
-Codex signs in with a ChatGPT plan's login, else `CODEX_API_KEY`. The login is `codex/auth.json` in the runner home, or `pools/<project>.<pool>/codex/auth.json` for one pool alone (`fact.core.runner_home.login_files`). When it is there the session gets no key. Nothing makes that file or links it into a session's home yet, so today a session needs the key. A session without it, and without an `auth.json` in its own home, ends `credential_error` before it starts.
+Codex signs in with a ChatGPT plan's login, else `CODEX_API_KEY`. The login is `codex/auth.json` in the runner home, or `pools/<project>.<pool>/codex/auth.json` for one pool alone (`fact.core.runner_home.login_files`). When it is there the session gets no key. A session with neither ends `credential_error` before it starts.
 
-`CODEX_HOME` is `.codex-home` under the workspace root, on every pool, the runner's own machine included. No session reads that machine's Codex login or configuration, or another run's. The harness makes the folder first, because Codex refuses a missing one.
+`fact runner join` makes the file ([factory CLI](factory-cli.md#joining-and-leaving-a-pool)), and Codex alone refreshes it. The runner names it in `FACT_HARNESS_LOGIN`, and the harness puts a symlink to it in the session's `CODEX_HOME` (`harness/src/fact/harness/codex/login.py`). Codex writes a refresh through the link, with its lock beside the real file, so all the machine's sessions share one login. On Windows a symlink needs Developer Mode; without it the session ends `credential_error`, saying so.
+
+On `docker` the file is in a folder the container mounts ([sandboxes](sandboxes.md#a-harnesss-login)).
+
+A refresh that fails is told apart by Codex's own message (codex-cli 0.180.0):
+
+| What failed | What the harness does |
+| --- | --- |
+| OpenAI could not be reached, or answered with an error | Runs Codex again after 5, 15, 45, then 120 s, and then ends `error` |
+| The refresh token was already used, or the machine signed in to another account since | Runs Codex again once the file has changed, at most three times. After 120 s without a change it ends `error`, never `credential_error`, naming `fact runner configure` |
+| The refresh token expired, was revoked, or was refused otherwise (`invalid_grant`) | Ends `credential_error` |
+
+A session that had already worked is resumed with a short message to go on; one that had not starts over. The retries are in the harness and not in the workflow, because only the harness can tell these failures apart.
+
+`CODEX_HOME` is `.codex-home` under the workspace root, on every pool, the runner's own machine included. No session reads the Codex login or configuration of that machine's own user (`~/.codex`), or another run's home; the runner home's login is the one file sessions share. The harness makes the folder first, because Codex refuses a missing one.
 
 ### The sandbox mode
 
@@ -166,7 +180,7 @@ A window is named by its length, never by its place: a plan with weekly windows 
 ### How it ends
 
 - `answered`: a turn completed and its answer parses as JSON.
-- `credential_error`: what stopped it reads as a refused or missing key (`401 Unauthorized`, `invalid_api_key`, not logged in).
+- `credential_error`: what stopped it reads as a refused or missing key (`401 Unauthorized`, `invalid_api_key`, not logged in), or as a login a person must make again.
 - `rate_limited`: it reads as a usage limit, an exhausted quota or a 429. The reset is the one of the used up usage windows, else unknown: the error gives it only as a sentence in local time.
 - `no_answer`: a turn completed with no usable answer.
 - `error`: anything else, a missing `codex` included.

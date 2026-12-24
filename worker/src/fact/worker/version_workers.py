@@ -36,6 +36,7 @@ from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings, keyed, pool_owner
+from fact.core.runner_home import held_login
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.sdk.check_workflows import workflow_name
@@ -48,7 +49,7 @@ from fact.worker.pool_switch import PoolRunner
 from fact.worker.prepare_workflow import prepare_workflow
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
-from fact.worker.secrets import holds_login, runner_secrets
+from fact.worker.secrets import runner_secrets
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import OnUsage
 from fact.worker.version_activities import ControlCredentials, factory_activities
@@ -196,7 +197,7 @@ class VersionWorkers:
             on_usage=machine.on_usage,
             run_github=self.run_github,
             secrets=partial(runner_secrets, pool),  # the pool's env file over the shared `.env`
-            logins=partial(holds_login, pool),
+            logins=partial(held_login, pool),
         )
         return activity_workers(
             self.clients.of(project.project),

@@ -14,6 +14,7 @@ The harness reads a request file, appends events to a file, prints the agent's n
 | `FACT_HARNESS_EVENTS` | the events, JSON lines, append-only |
 | `FACT_HARNESS_RESULT` | where the result goes, JSON |
 | `FACT_HARNESS_STEERING` | a person's instructions, JSON lines; only for a session that takes them |
+| `FACT_HARNESS_LOGIN` | the machine's login file that signs the session in, which every session shares; only for a harness that declares one, when the machine holds it |
 
 ### Request
 

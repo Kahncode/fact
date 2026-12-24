@@ -69,7 +69,7 @@ Answering a gate, giving an instruction, acting in a session and stopping each a
 
 `POST stop` cancels the workflow with the reason and answers 202: accepted, not done. The run's own worker version handles the cancellation ([Run lifecycle](run-lifecycle.md)). It answers 409 when the run has ended.
 
-With `force` the API terminates the workflow instead, which needs no worker. It records the run `stopped` and holds the task itself, at once. There is no handoff note, and the workspace stays on disk.
+With `force` the API terminates the workflow instead, which needs no worker. It holds the task and records the run `stopped` itself, at once. There is no handoff note, and the workspace stays on disk.
 
 An update or a query needs a worker of the workflow, so each call gives up after 8 s rather than wait for Temporal's own deadline.
 

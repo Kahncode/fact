@@ -44,7 +44,7 @@ The lifecycle runs in this order:
 2. Run `steps()`.
 3. File the follow-ups its agents left, on every end but a stop.
 4. Write the handoff note, then record the outcome.
-5. Report the end to the task and send the run-end notification.
+5. Report the end to the task and send the run-end notification. An end that holds the task is reported [before step 4 records the outcome](#what-the-end-says-to-the-task).
 6. Tear the workspace down, when nothing is left on it.
 
 Recording the start, the end, the outputs and the gates are activities that make no step row, and they are best effort. They are bookkeeping a reviewer does not inspect, and an API outage must not fail a run that did its work.
@@ -103,6 +103,10 @@ The end closes the task, holds it for a person, or says nothing; the table of ev
 - Held: `needs_human`, `stopped`, and a change set left open or closed without merging.
 - Nothing: `failed`. The scheduler starts the task again, until the failure cap holds it. A [workflow code error](#workflow-code-errors) counts toward no cap, and the paused pool holds the next start.
 
+An end that holds the task is reported before the run is recorded finished (`LifecycleSteps.end_run`); any other is reported after. A run the API ends itself follows the same order (`fact.api.stopped_run.hold_and_stop`).
+
+Why: recording the end frees the task, and the [scheduler](scheduler.md) fills the slot in the same request. The label is the hold, so it must be there first. While its write is retried, the run is still in progress, keeping its task and its slot. A write that fails for good (refused, or out of retries) still lets the run end, its task not held.
+
 `nothing_to_do` closes the task because a ready task whose run finds nothing would otherwise start again at once.
 
 A planning run's end never closes or holds the task it plans when it ends `stopped` or `nothing_to_do`, or when its output is tasks.
@@ -134,7 +138,7 @@ Handling it there keeps the cleanup in one place every project workflow inherits
 1. No new step starts: `Run.raise_if_stopped` refuses one. An activity the stop interrupts raises `CancelledError` from `Run.activity`, not the `ActivityError` a best-effort step logs and goes on from: Temporal delivers a stop once, so a run that took it for a failed teardown would wait at its gate for good.
 2. A running agent or shell step is stopped at its next heartbeat. The workflow waits until the process has ended before it touches the workspace.
 3. The interrupted step checkpoints: its commits are pushed, and what it left uncommitted goes as one `wip:` commit ([pushes.md](pushes.md)).
-4. The handoff note is written, the workspace torn down, and the outcome recorded last.
+4. The handoff note is written, the workspace torn down, the task held, and the outcome recorded last.
 
 The outcome is recorded last so that a run shown `stopped` already has its note and a free task branch: starting the task again at once is safe.
 
@@ -142,7 +146,7 @@ A stop that arrives as `steps()` returns still ends the run `stopped`, unless th
 
 The remote branch and the PRs stay. The task's next run starts from the branch, reuses the open PRs and gets the note.
 
-Stop with `force` ("Terminate at once") terminates the workflow instead. No workflow code runs, so the API records the end and holds the task itself (a planning run's task is not held), and the run leaves no note.
+Stop with `force` ("Terminate at once") terminates the workflow instead. No workflow code runs, so the API holds the task and records the end itself (a planning run's task is not held), and the run leaves no note.
 
 The cancellation is handled by the worker version the run is pinned to. A run whose version no worker serves never ends by a plain stop: it needs a forced one.
 
