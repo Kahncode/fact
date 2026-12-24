@@ -139,6 +139,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/chat-count",
+    "class": "user",
+    "policy": "listed"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/chats",
     "class": "user",
     "policy": "listed"
@@ -172,6 +178,12 @@
     "path": "/api/v1/invitations",
     "class": "user",
     "policy": "factory_admin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/needs-you-counts",
+    "class": "user",
+    "policy": "listed"
   },
   {
     "method": "GET",
@@ -342,6 +354,12 @@
     "policy": "project(read, by_project(project))"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/chat-count",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/chat/prepare",
     "class": "user",
@@ -424,6 +442,12 @@
     "path": "/api/v1/projects/{project}/github/check",
     "class": "user",
     "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/improve-counts",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "GET",
