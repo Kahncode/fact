@@ -40,9 +40,10 @@ async def record_scores(run_id: str, body: Scores, request: Request, session: Se
     if (run := await session.get(Run, run_id)) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
     await require_project_run(request, session, run)
-    writer = caller_run(request)
+    writer, project_id = caller_run(request), run.project_id  # read now: a rollback in `_save` expires `run`
     for score in _last_of_each(body):
-        await _save(session, run_id, score if writer is None else score.model_copy(update={"scoring_run_id": writer}))
+        written = score if writer is None else score.model_copy(update={"scoring_run_id": writer})
+        await _save(session, run_id, project_id, written)
     return await _scores(session, run_id)
 
 
@@ -59,12 +60,17 @@ def _last_of_each(scores: list[ScoreIn]) -> list[ScoreIn]:
     return list({(s.name, s.scorer, s.scorer_version): s for s in scores}.values())
 
 
-async def _save(session: AsyncSession, run_id: str, score: ScoreIn) -> None:
-    """Create the score or replace the one of the same name, scorer and scorer version, and commit."""
+async def _save(session: AsyncSession, run_id: str, project_id: int, score: ScoreIn) -> None:
+    """
+    Create the score or replace the one of the same name, scorer and scorer version, and commit.
+
+    Hints the scored run: its page shows the score, and the run that wrote it is another one. No query runs between the
+    `add` and the commit: it would flush the new row, and raise the race's `IntegrityError` outside the `try`.
+    """
     row = await _score(session, run_id, score)
     if row is None:
         session.add(RunScore(run_id=run_id, **score.model_dump()))
-        await _hint(session, run_id)
+        changed(session, ChangeType.RUN, [run_id], project_id)
         try:
             await session.commit()
         except IntegrityError:  # the same score written at the same moment: update the row that won
@@ -76,13 +82,8 @@ async def _save(session: AsyncSession, run_id: str, score: ScoreIn) -> None:
             return
     row.value, row.note, row.scoring_run_id = score.value, score.note, score.scoring_run_id
     row.recorded_at = utcnow()
-    await _hint(session, run_id)
+    changed(session, ChangeType.RUN, [run_id], project_id)
     await session.commit()
-
-
-async def _hint(session: AsyncSession, run_id: str) -> None:
-    """Hint the scored run: its page shows the score, and the run that wrote it is another one."""
-    changed(session, ChangeType.RUN, [run_id], await session.scalar(select(Run.project_id).where(Run.id == run_id)))
 
 
 async def _score(session: AsyncSession, run_id: str, score: ScoreIn) -> RunScore | None:
