@@ -83,12 +83,16 @@ The runs it scores are its input, and each score names the scoring run that wrot
 
 A scorer runs only when something asks for it:
 
-- an active experiment that lists it scores every run exposed to the experiment, in both arms;
-- the project's benchmark settings that list it score every benchmark run;
-- **Score past runs**, in the Scorers view, scores the runs of a date range its current version has not scored;
-- its own `sample` rate, declared with it, default 0.
+- **Analyze**, or the `analyze` cron, on an experiment that lists it: the experiment's exposed runs that ended, in both arms, and its forced runs, those it has never scored;
+- the project's benchmark settings that list it: every benchmark run, as it ends;
+- **Score past runs**, in the Scorers view: the runs that ended in a date range and that its current version has not scored when the person asks;
+- its own `sample` rate, declared with it, default 0: that share of the runs, as they end.
 
-These make the scorer's *waiting runs*: ended runs one of them asks for that its current version has not scored. They are read from state; only a Score past runs range is stored.
+**Each ask scores a run once.** A new version of a scorer never scores a run again by itself: its version moves with every change of `.fact/`, most of which leave the scorer as it was, and a judge costs money on every run. A person who wants older runs judged by the new version asks with Score past runs.
+
+An experiment's runs are scored when a person wants the result, not as they end: one that is stopped early costs no judging. Benchmark runs are scored as they end, because their timeline is read continuously.
+
+These make the scorer's *waiting runs*: ended runs an ask covers and has not had scored yet.
 
 Whenever a scorer has waiting runs and its task no run going, a scoring run starts on the oldest, up to its `batch`.
 
@@ -122,7 +126,7 @@ experiments:
 
 - `variants`: each has the probability a run gets it and an optional `payload`, any YAML mapping, handed to the code as is. The probabilities add up to at most 1, and the rest of the runs get the default. At 0, no run gets the variant unless a person [runs it on a task](#run-on-a-task). No variant is named `default`.
 - `description`: prose for the analysis agent. It says what is tried, what would count as a win and what to watch. There is no structured hypothesis and no threshold.
-- `scorers`: the scorers to run on its exposed runs.
+- `scorers`: the scorers to run on its exposed runs, before each analysis.
 - `analyze`: an optional cron (UTC) for scheduled analysis.
 
 A change takes effect with the next config version. Deleting an experiment ends it. Renaming an experiment or a variant is not supported: its later runs read as a new one.
@@ -194,6 +198,10 @@ A change to fact itself (the SDK, a harness adapter) is a task on fact, not an e
 ### Analysis is an agent
 
 **Analyze** on an experiment's page, or its `analyze` cron, starts a run of the [built-in](project-config.md#built-in-workflows) `analyze` workflow, on the project's runner. Its cost is the project's.
+
+**Its scorers run first.** Analyze has the experiment's scorers score the runs they have never scored, and the analysis starts by itself once they are done. The experiment's page says how many runs are left to score. An experiment that lists no scorer is analysed at once.
+
+The runs are those that had ended when Analyze was pressed. One that could not be scored does not hold the analysis back: the report says how many runs have no score. Runs judged at two analyses may have been judged by two versions of a scorer, in both arms alike.
 
 It reads the experiment's description and every exposed run's measures and scores per arm, and samples the transcripts of both arms to explain differences.
 
