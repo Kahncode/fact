@@ -2107,7 +2107,7 @@
         "shares_stages": "attribute: bool",
         "step": "async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]"
       },
-      "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None) -> None"
+      "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None, env: Mapping[str, str | Secret] | None = None) -> None"
     },
     "Secret": {
       "entry_type": "class",
@@ -2458,5 +2458,5 @@
       "passed": 0
     }
   },
-  "version": "0.31.0"
+  "version": "0.31.1"
 }

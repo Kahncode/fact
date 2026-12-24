@@ -30,10 +30,14 @@ A script with an effect outside its sandbox (a deploy, a message) declares `exte
 run (`fact.sdk.dry_runs`), which `fact.sdk.check` requires: `dry="self"` runs it with `dry: true` in its run context
 (`FACT_CONTEXT`), for it to handle; `dry=<output>` (the `output` model, or its data) skips it and returns that output.
 A script that is not external runs as usual in a dry run: its effects stay in the sandbox.
+
+`env` gives the command, and it alone, variables of its own: a string, or `secret(name)`, a secret by its name, as a
+harness's `env` does. The runner fills it when it starts the command and scrubs it from what the step stores; one the
+machine lacks is a `MissingSecretError` (`fact.sdk.runner_configuration`), raised before the command starts.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -45,11 +49,14 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_specs import spec_for
     from fact.core.enums import NotificationType, StepExecutor, StepOutcome
     from fact.core.git_inputs import StepChangesInput
+    from fact.core.harness_spec import ENV_NAME, Secret
     from fact.core.payload_text import limit_text
     from fact.core.step_inputs import ScriptStepInput, StepNotice, StepOutcomeInput
+    from fact.core.step_protocol import CONTEXT_ENV, EVENTS_ENV, INPUT_ENV, RESULT_ENV
     from fact.core.types import SUMMARY_MAX_BYTES, RunOutput, StepResult
     from fact.sdk.checkpoints import wip_message
     from fact.sdk.outcomes import RunEnded, step_ended
+    from fact.sdk.runner_configuration import script_configuration_error
     from fact.sdk.steps import Step
 
 if TYPE_CHECKING:
@@ -59,6 +66,7 @@ REPORT_SLACK = timedelta(seconds=60)  # on top of the script's own limit, for wr
 _DURATION = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([smhd])\s*$")
 _UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
 DRY_SELF = "self"  # `Script(dry=...)`: the script runs in a dry run and handles it itself
+PROTOCOL_ENV = frozenset({INPUT_ENV, CONTEXT_ENV, RESULT_ENV, EVENTS_ENV})  # the framework's, never a script's `env`
 DrySetting = Literal["self"] | BaseModel | dict[str, Any] | None
 
 
@@ -78,6 +86,19 @@ def parse_duration(value: timedelta | str) -> timedelta:
     return duration
 
 
+def _environment(label: str, env: Mapping[str, str | Secret] | None) -> dict[str, str | Secret]:
+    """Return a script's `env`, checked: each name a variable's, none of the protocol's, each value a string or a secret."""
+    own = dict(env or {})
+    for name, value in own.items():
+        if not isinstance(name, str) or re.fullmatch(ENV_NAME, name) is None or name in PROTOCOL_ENV:
+            msg = f"Script {label!r}: `env` cannot set {name!r}: name a variable that is not one of the step protocol's"
+            raise ValueError(msg)
+        if not isinstance(value, (str, Secret)):  # its type alone: the value may be sensitive
+            msg = f"Script {label!r}: `env` {name} is a string or `secret(name)`, not {type(value).__name__}"
+            raise TypeError(msg)
+    return own
+
+
 class Script[I: BaseModel, O: BaseModel](Step):
     """A command of the project's repository, run in the run's runner by the step protocol."""
 
@@ -93,12 +114,14 @@ class Script[I: BaseModel, O: BaseModel](Step):
         writes: bool = True,
         external: bool = False,
         dry: DrySetting = None,
+        env: Mapping[str, str | Secret] | None = None,
     ) -> None:
         super().__init__(label, StepExecutor.SHELL)
         if not run or any(not isinstance(arg, str) for arg in run):
             msg = f"Script {label!r}: `run` is the command's argv, a non-empty list of strings"
             raise TypeError(msg)
         self.argv = list(run)
+        self.env = _environment(label, env)
         self.input = input
         self.output = output
         self.max_duration = parse_duration(max_duration or spec_for(SCRIPT_STEP).max_duration - REPORT_SLACK)
@@ -135,7 +158,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
         Run one attempt on `data` (the input as JSON data) and return its result, validated, with the step.
 
         It records the step's outputs and sends its notifications; a result that does not match `output` makes the
-        step `failed_error`, in its record too. A dry run skips an external script with a `dry` output: it returns
+        step `failed_error`, in its record too. A secret of `env` the machine lacks raises `MissingSecretError`. A dry run skips an external script with a `dry` output: it returns
         that output and a passed step, recording nothing.
         """
         if self._skipped_when_dry(run):
@@ -151,6 +174,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
             task=run.input.task,
             handle=handle,
             argv=self.argv,
+            env=self.env,
             input=data,
             repo=self._repo(run) if self.workspace else None,
             timeout_s=self.max_duration.total_seconds(),
@@ -182,6 +206,8 @@ class Script[I: BaseModel, O: BaseModel](Step):
         if step.outcome != reported.outcome:
             await self._correct(run, step)
         run.human.note_outcome(self.id, spec.attempt, step.outcome)
+        if (error := script_configuration_error(step, self.id)) is not None:
+            raise error
         return result, step
 
     def parse(self, step: StepResult) -> tuple[O | None, StepResult]:

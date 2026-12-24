@@ -9,6 +9,7 @@ from fact.core.activity_contract import (
     CHECKPOINT,
     NOTIFY,
     OPEN_CHANGE_SET,
+    PAUSE_MISCONFIGURED_POOL,
     RECORD_MESSAGE,
     RECORD_OUTPUT,
     REPORT_STATUS,
@@ -18,6 +19,7 @@ from fact.core.conversation import AuthorType, RecordMessageInput
 from fact.core.enums import ChangeSetState, RunOutcome, StepOutcome
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.git_inputs import CheckpointResult
+from fact.core.harness_protocol import MISSING_SECRETS_OUTPUT
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import REPO_ROOT
 from fact.core.step_inputs import AgentStepInput, ScriptStepInput
@@ -156,6 +158,36 @@ async def test_an_edit_waits_for_the_person_after_two_failed_fixes_and_fixes_aga
     assert "cannot import name 'Old'" in answer.context
     assert FIX in fix.context  # its fixes started over
     assert all(m.author_type != AuthorType.FACT for m in session.messages)  # fact never says the check
+
+
+class LacksASecret(Session):
+    """The first check's secret is not on the machine."""
+
+    @activity.defn(name=SCRIPT_STEP)
+    async def script_step(self, spec: ScriptStepInput) -> StepResult:
+        if self.scripts:
+            return await super().script_step(spec)
+        self.scripts.append(spec)
+        return StepResult(outcome=StepOutcome.FAILED_ERROR, outputs={MISSING_SECRETS_OUTPUT: ["CHECK_KEY"]})
+
+
+async def test_a_check_whose_secret_is_missing_is_told_to_the_person_and_runs_after_the_next_turn() -> None:
+    session, fakes = LacksASecret([StepOutcome.PASSED]), FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Edit, real=session.real):
+        handle = await env.client.start_workflow(
+            Edit.run, _input(), id="run-edit-lacking", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            lacking = await _waiting(handle, 1)  # no turn of the agent's own: it cannot fix the machine
+            await _act(handle, SessionActionType.SEND, "It is set now")
+            checked = await _waiting(handle, 2)
+        finally:
+            await terminate_if_running(handle)
+
+    assert (lacking.check_passed, lacking.can_commit, checked.check_passed) == (None, False, True)
+    assert ["CHECK_KEY" in p.reason for p in fakes.of(PAUSE_MISCONFIGURED_POOL)] == [True]
+    assert any("CHECK_KEY" in m.body for m in session.messages if m.author_type == AuthorType.FACT)
 
 
 async def test_a_message_sent_while_the_turn_saves_goes_before_the_fix_with_the_failure() -> None:

@@ -12,7 +12,8 @@ runs signs in for the pool (`sign_ins_held`, read at each heartbeat, never a val
 it pauses its pools in the factory. After each agent step it
 hands the windows the step's stream reported to the watch and advertises at once. An API out of reach is logged.
 Each heartbeat is also written to `record` (`<data_dir>/run/heartbeats/<generation>.json`, with when it was sent and
-whether the API took it), which `fact runner status` reads. Nothing here is a run's state.
+whether the API took it), which `fact runner status` reads, with the names of the secrets each pool's `Script` steps
+need and the machine lacks (`script_secrets_missing`, in that file alone). Nothing here is a run's state.
 
 Of the worker generations alive on one machine, only one advertises (`machine_generations.py`): an older one sends no
 heartbeat and removes its record once a newer one's is fresh, on its rounds and after its agent steps alike, so its
@@ -69,6 +70,8 @@ class Advertiser:
         self._record = record  # where the last heartbeat is written, for `fact runner status`
         self._generations = generations  # the machine's other generations: None, it is alone
         self._standing_down = False  # a newer generation advertises the machine
+        # the secrets a pool's `Script` steps lack, by name (`VersionWorkers.scripts_missing`), once versions run here
+        self.scripts_missing: Callable[[str], Sequence[str]] = lambda _pool: ()
         self.woken = Wake()  # set: the next round runs now (a pool joined, left or changed)
 
     def heartbeat(self) -> dict[str, Any]:
@@ -121,7 +124,11 @@ class Advertiser:
             return
         try:
             self._record.parent.mkdir(parents=True, exist_ok=True)
-            sent = {"sent_at": datetime.now(UTC).isoformat(), "ok": ok, **body}
+            pools = [
+                {**p, "script_secrets_missing": list(lacking)} if (lacking := self.scripts_missing(p["pool"])) else p
+                for p in body["pools"]
+            ]
+            sent = {"sent_at": datetime.now(UTC).isoformat(), "ok": ok, **body, "pools": pools}
             self._record.write_text(json.dumps(sent), encoding="utf-8")
         except OSError as exc:
             log.warning("runner_heartbeat_unwritten", error=str(exc))

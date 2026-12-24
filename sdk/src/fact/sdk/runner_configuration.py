@@ -6,7 +6,8 @@ waits without slot or workspace for the next pool that can take it, and what rai
 (`PoolHoldSteps.wait_until_configured`, `docs/spec/runner-pools.md`, A runner configuration error pauses its pool). A chat, whose person is there, is told
 instead and never waits.
 
-fact makes its own from how an agent session ended (`configuration_error`). A project's workflow raises
+fact makes its own from how an agent session ended (`configuration_error`) and from a `Script` naming a secret the
+machine lacks (`script_configuration_error`). A project's workflow raises
 `RunnerConfigurationError`, or a subclass of its own, for anything else its steps need from the machine: raised in a
 step (a slot of `Checks` or `ChangeSet`), that step runs again after the wait; raised in `steps()`, `steps()` does.
 """
@@ -44,7 +45,7 @@ class MissingSecretError(RunnerConfigurationError):
         self.names = sorted(names)
         self.needed_by = needed_by
         super().__init__(
-            f"{needed_by} needs {', '.join(self.names)}, which is not set there: {CONFIGURE}, or {ON_GITHUB}"
+            f"{needed_by} needs {', '.join(self.names)}, which is not set there: {CONFIGURE} or add it to its `.env`, or {ON_GITHUB}"
         )
 
 
@@ -64,3 +65,11 @@ def configuration_error(result: StepResult, harness: str) -> RunnerConfiguration
     if isinstance(names, list) and names:
         return MissingSecretError([str(name) for name in names], f"harness {harness}")
     return RefusedCredentialError(harness, result.summary)
+
+
+def script_configuration_error(result: StepResult, stage_id: str) -> MissingSecretError | None:
+    """Return the runner configuration error of a `Script` step whose command never started for want of a secret."""
+    names = result.outputs.get(MISSING_SECRETS_OUTPUT)
+    if isinstance(names, list) and names:
+        return MissingSecretError([str(name) for name in names], f"step {stage_id}")
+    return None

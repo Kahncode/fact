@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from fact.core.conversation import StepInstruction
 from fact.core.enums import StepOutcome
-from fact.core.harness_spec import ENV_NAME, Harness
+from fact.core.harness_spec import ENV_NAME, Harness, Secret
 from fact.core.turn_timings import TurnTimings
 from fact.core.types import Task, WorkspaceHandle
 from pydantic import BaseModel, ConfigDict, Field
@@ -139,6 +139,8 @@ class ScriptStepInput(_Input):
     folder of the workspace. `input` is the step's input as JSON data, written to the file `FACT_INPUT` names.
     `project` and `task` are the run's, filled by the SDK and never by the workflow: with the run, stage and attempt
     they make the run context the worker writes to the file `FACT_CONTEXT` names (`fact.core.step_protocol`).
+    `env` is what the command alone gets beside the protocol's variables: a secret by its name, never its value, which
+    the runner fills in when it starts the command (`fact.worker.secrets`).
     """
 
     run_id: str
@@ -148,6 +150,7 @@ class ScriptStepInput(_Input):
     task: Task
     handle: WorkspaceHandle
     argv: list[str] = Field(min_length=1)
+    env: dict[str, str | Secret] = Field(default_factory=dict)
     input: dict[str, Any] = Field(default_factory=dict)
     repo: str | None = None
     timeout_s: float = 900.0
