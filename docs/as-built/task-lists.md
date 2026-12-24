@@ -12,7 +12,7 @@ Three routes (`api/src/fact/api/routers/task_lists.py`) read the [task mirror](t
 
 ## What a list reads
 
-The database filters, orders, counts and pages (`task_list.py`, `task_list_sql.py`). A list then reads, for its page alone: the rows, their sub-issues, their newest runs, totals and schedules, and the states of the tasks they wait on. A page with a ready task also reads the scheduler's [preview](scheduler.md#preview), at most 50 more rows, for its place in the queue.
+The database filters, orders, counts and pages (`task_list.py`, `task_list_sql.py`). A list then reads, for its page alone: the rows, their sub-issues, their newest runs, totals and schedules, and the states of the tasks they wait on. A page with a ready task, or of one group of the queue, also reads the scheduler's [preview](scheduler.md#preview), at most 50 more rows, for its place in the queue.
 
 Why: the page refetches on every change, so a list that read the whole project cost the whole project per open tab and change.
 
@@ -32,4 +32,4 @@ A task among the preview's first 50 has the position the preview gives it. A rea
 
 `optimistic_queue.py` decides which held tasks of the preview join Next up, and after which. They are listed there and not among the held, so both counts are the server's. Next up lists the numbered tasks, then those that join, then the other ready tasks in start order.
 
-A paused project's ready tasks stay in Next up, none counted as startable now.
+A paused project's ready tasks that nothing else holds stay in Next up, none counted as startable now.

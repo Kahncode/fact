@@ -148,6 +148,8 @@ In a row that leads somewhere, the smaller links and buttons inside still work o
 
 A table whose columns say nothing stays a table there, scrolling sideways in its own box.
 
+**Paged.** A list the API pages ends with `LoadMore` (`load-more`): it loads the next page as the list's end nears the window, with a small secondary **Load more** button for the same. Its columns do not sort, since the rows loaded are not the whole list. With groups, `groupPages` gives each its whole count and its own `LoadMore`, in the table and the list alike.
+
 ### Filters
 
 `filters` (`FilterSelect`, `FiltersSheet`, `FilterChips`). From `lg` a list's filters are a row of fields above it. Below it they are one **Filters** button with how many are on, in mono, beside the view's button, or beside the title on a page with no sidebar.

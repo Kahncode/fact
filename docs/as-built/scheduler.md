@@ -159,9 +159,8 @@ In a dev environment, `fact scheduler off` stops new tasks and `on` fills every 
 - For each pool: its priority, cap, active runs, slots held, pause, connected runners and why they take no new run.
 - The runs asking for a slot, oldest first, each with the pool it would get, or what holds it.
 - The first 50 ready tasks of each project in start order, held ones included, with the pool it would get, or what holds it. One whose [`route` call](run-start.md#a-kept-call) has not been read yet says it waits for that answer.
-
 - How many more ready tasks each project has (`more_ready`).
 
 The pools are given out in turn (`core/src/fact/core/start_queue.py`): each planned run takes a slot of its pool before the next is planned, so the preview shows the spill to lower pools.
 
-The code is `api/src/fact/api/scheduler_preview.py`. The Tasks page, Home and the Projects page read the same preview, so no page computes the queue again. Projects' next up count adds the startable tasks past the 50, counted in SQL. The preview does not show the factory's halt; the UI shows that in a banner.
+The code is `api/src/fact/api/scheduler_preview.py`. The Tasks page, Home and the Projects page read the same preview, so no page computes the queue again. A project's next up count (`project_activity.py`) adds the startable tasks past the 50, counted in SQL, unless something holds the whole project. The preview does not show the factory's halt; the UI shows that in a banner.

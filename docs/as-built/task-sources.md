@@ -94,6 +94,8 @@ Mark ready (`POST .../ready`) adds `fact:ready` and removes `fact:planned`. It r
 6. `blocked`: an ancestor is not ready, or a dependency is not done
 7. `ready`
 
+A human task that still waits on a dependency or an ancestor is `planned`, not `needs_human` ([holds](task-holds.md#human-tasks)). The task lists filter by the same rule [written in SQL](task-lists.md#a-state-is-a-sql-condition): change both together.
+
 `blocked` stays in the published API, though the UI shows such a task as ready with what holds it.
 
 ## What a run reports
