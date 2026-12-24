@@ -139,7 +139,7 @@ Until the API answers, the viewer may only read, so nothing is offered that they
 
 `read` shows every page but Settings, AI edit and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read. `write` enables the actions and the setup page. `admin` adds Settings, the Danger zone, AI edit and the actions on a project's problems.
 
-Signed out, the switcher, the notifications and Notify this device are gone too.
+Signed out, the switcher, the inbox and chats icons, the tabs' counts and Notify this device are gone too.
 
 An admin page shows "not found" to anyone who is not a factory admin, and the API refuses them its reads anyway.
 
