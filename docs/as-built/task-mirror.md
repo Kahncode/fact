@@ -91,7 +91,7 @@ A GitHub failure, an error or the rate floor leaves the request and sets when it
 7. **Access**: people's roles older than their limit ([auth](auth.md)).
 8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold, old webhook deliveries.
 9. **Runs**: the database and Temporal brought in step, both ways.
-10. **Starts**: due benchmark fills and experiment analyses, then `start_next` for every project.
+10. **Starts**: due benchmark fills and experiment analyses, then `start_next` for every project that is not quiet.
 
 ### Quiet projects
 
@@ -168,7 +168,7 @@ The reverse is an open workflow over 5 minutes old that no run row holds. It is 
 
 `POST /github/webhook` takes the App's deliveries when `github_webhooks` is on. A delivery must carry a valid HMAC signature of `github_webhook_secret`.
 
-The delivery's id is committed first, then the answer is sent and the delivery handled. GitHub waits 10 seconds at most, and handling can take longer. A repeated id does nothing; a delivery whose handling failed is forgotten, so its redelivery is handled. Ids are pruned after 30 days.
+A delivery about a repository only [quiet projects](scheduler.md#a-quiet-project) use is answered and dropped, with nothing stored ([GitHub](github.md#webhooks)). For any other, the delivery's id is committed first, then the answer is sent and the delivery handled. GitHub waits 10 seconds at most, and handling can take longer. A repeated id does nothing; a delivery whose handling failed is forgotten, so its redelivery is handled. Ids are pruned after 30 days.
 
 | Event | Effect |
 | --- | --- |

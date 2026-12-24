@@ -19,12 +19,13 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | A hydrate changed what the scheduler reads of a task | its project |
 | A heartbeat brought a pool's capacity back from none | that pool's project |
 | A scheduled task fires | its project |
-| A new config version released routing holds | its project |
+| A runner makes a version of a project current, and that released routing holds, a [start waits for a runner](run-start.md#a-start-in-a-quiet-project), or its runners had left the project out while it was [quiet](#a-quiet-project) | its project |
+| A person's start waits for a runner | its project |
 | A project is resumed | that project |
 | A person clears a pool's pause | that pool's project |
 | A factory admin releases the halt | every project |
 | A breaking upgrade's tasks started again | every project |
-| A task sync pass ends | every project |
+| A task sync pass ends | every project that is not quiet |
 | `fact scheduler on` (dev) | every project |
 | `fact scheduler run-next` | one call for each project |
 
