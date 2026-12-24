@@ -17,7 +17,8 @@ run, whatever happened:
 - a person stopped the run (Stop on its page): `stop` (`fact.sdk.stop`).
 
 Every end writes the run's handoff note first (`StopSteps.write_note`, best effort: a note that fails to write never
-changes the end), so a run shown finished already has it and the task's next run gets it in its sessions' task block; then it records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
+changes the end), so a run shown finished already has it and the task's next run gets it in its sessions' task block; then it records the outcome and reports it to the task,
+an end that holds the task (`HELD_ENDS`) reported first: recording the end frees the task, and the scheduler must find it held already (`end_run`: a `succeeded` run with a change set reports its
 state (but an AI edit's open PR, which its person reviews already: it reports
 nothing, and its merge or close is recorded by the API, `fact.api.webhooks.change_set_ends`, and the task sync, `fact.api.sync.pull_requests`), one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`, and `nothing_to_do`
 closes it too, with the run's reason), sends the run-end notification
@@ -53,6 +54,7 @@ with workflow.unsafe.imports_passed_through():
         RunOutcome,
         StartedBy,
     )
+    from fact.core.holds import HELD_ENDS
     from fact.core.plan_subjects import PLAN_STOPS
     from fact.core.run_output_keys import CHANGE_SET_KEY, TASKS_KEY
     from fact.core.step_inputs import StepOutcomeInput
@@ -115,7 +117,12 @@ class LifecycleSteps(Component):
         return await self.end_run(result)
 
     async def end_run(self, result: RunResult, detail: str | None = None) -> RunResult:
-        """Write the note, record the end, report it (`detail`, else the summary), notify, tear down."""
+        """
+        Write the note, record the end, report it (`detail`, else the summary), notify, tear down.
+
+        Recording the end frees the task and starts the pool's next one in the same request, so an end that holds the
+        task is reported before it: while the label is written, and retried, the run in progress keeps the task.
+        """
         run = self.run
         run.stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
         dry = run.input.dry  # a dry run keeps its result, and tells no one: no note, report or notification
@@ -124,24 +131,28 @@ class LifecycleSteps(Component):
         else:
             await run.stops.write_note(result.outcome, result.summary)  # none if the stop path wrote it already
         finished = RunFinishedInput(run_id=run.input.run_id, outcome=result.outcome, end=result.end)
+        event = None if dry else self._end_event(result)
+        if event in HELD_ENDS:
+            await self._report_end(event, result, detail)
         await run.record(RECORD_RUN_FINISHED, finished)
+        if event is not None and event not in HELD_ENDS:
+            await self._report_end(event, result, detail)
         if not dry:
-            await self._report_end(result, detail)
             await self.notify_run_end(result)
         if (self._done(result) or self._chat_left(result) or self._dry_kept(result)) and not run.github_runner.enabled:
             await run.teardown()
         await run.github_runner.cancel()  # a `github` pool's job: its VM goes with it, so nothing is torn down there
         return result
 
-    async def _report_end(self, result: RunResult, detail: str | None) -> None:
-        """Report the run's end to its task (`detail`, else the summary), naming the tasks it filed when it closes it."""
+    async def _report_end(self, event: TaskEvent, result: RunResult, detail: str | None) -> None:
+        """Report `event`, the run's end, to its task (`detail`, else the summary), naming the tasks it filed when it closes it."""
         run = self.run
-        if (event := self._end_event(result)) == "completed":
+        if event == "completed":
             await run.tasks.report_end(event, filed_tasks(result))
         elif event == "nothing_to_do":
             filed = f"\n\nIt filed {filed}." if (filed := filed_tasks(result)) else ""
             await run.tasks.report_end(event, f"{result.summary if detail is None else detail}{filed}")
-        elif event is not None:
+        else:
             await run.tasks.report_end(event, result.summary if detail is None else detail)
 
     async def record_output(self, output: RunOutput) -> None:
