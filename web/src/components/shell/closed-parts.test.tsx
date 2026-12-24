@@ -25,8 +25,20 @@ const PROJECT = {
   starved: false,
 };
 
+/** Each count the shell shows, as its own read. */
+const COUNTS = [
+  "/api/v1/projects/demo/chat-count",
+  "/api/v1/chat-count",
+  "/api/v1/needs-you-counts",
+  "/api/v1/notifications?limit=0", // the badge
+];
+
 test("a project page shows its counts and loads no chat list, no inbox and no projects' activity", async () => {
   const read: string[] = [];
+  let allRead: () => void = () => undefined;
+  const countsRead = new Promise<void>((resolve) => {
+    allRead = resolve;
+  });
   server.use(
     sse(`${window.location.origin}/api/v1/stream`, ({ client }) => {
       client.send({ retry: 10_000 });
@@ -34,6 +46,7 @@ test("a project page shows its counts and loads no chat list, no inbox and no pr
     http.untyped.get("/api/v1/*", ({ request }) => {
       const { pathname, search } = new URL(request.url);
       read.push(pathname + search);
+      if (COUNTS.every((path) => read.includes(path))) allRead();
       const answers: Record<string, unknown> = {
         "/api/v1/auth/session": { auth_class: "user", name: "Ada" },
         "/api/v1/projects/demo": PROJECT,
@@ -58,11 +71,13 @@ test("a project page shows its counts and loads no chat list, no inbox and no pr
     </QueryClientProvider>,
   );
 
+  // The page asks for its counts only once it is loaded and the session known: a `findBy` from the start would time all
+  // of that against its one second.
+  await countsRead;
   expect(await screen.findByLabelText("3 your turn")).toBeInTheDocument();
   expect(await screen.findByRole("link", { name: "Chats, 5 your turn" })).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: /demo.*2\s*need you/ })).toBeInTheDocument();
   expect(await screen.findByText("No open tasks")).toBeInTheDocument();
-  expect(read).toContain("/api/v1/notifications?limit=0"); // the badge
   expect(
     read.filter((path) => /\/chats|project-activity|notifications(?!\?limit=0)/.test(path)),
   ).toEqual([]);
