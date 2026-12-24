@@ -59,7 +59,7 @@ function opensEmpty(task: Task): boolean {
 
 function Planning({ project, task }: { project: string; task: Task }) {
   const latest = planningRun(task);
-  const model = useSession(latest?.id, latest?.status, undefined, true);
+  const model = useSession(latest?.id, latest?.status, true);
   const { run, live, waiting, stale } = model;
   const commit = useCommitPlan(model.runId);
   const [tab, setTab] = useState<PlanTab>("tasks");

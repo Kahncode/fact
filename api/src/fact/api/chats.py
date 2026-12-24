@@ -21,6 +21,9 @@ cleared by the next action).
 Unread is per person (`fact.core.conversation_models.ChatRead`): a chat whose last message is not a person's and is
 newer than the reader's last opening of it (`mark_read`). A reader who is no person (an anonymous visitor of a public
 project, the service) has read nothing and has nothing unread: every chat reads `unread` false.
+
+`count_your_turn` counts the list's `your_turn` chats, for the badges of the Chats tabs, without loading the list: the
+open runs, who spoke last in each and, as the list does, whether its session may commit.
 """
 
 import asyncio
@@ -68,8 +71,18 @@ class ChatOut(BaseModel):
     unread: bool  # the reader has not opened it since its last message
 
 
-async def _last_runs(session: AsyncSession, projects: frozenset[int] | None) -> list[Run]:
-    """Return each chat's last run, among the tasks of `projects` (None: every project) that had a session run."""
+class ChatCount(BaseModel):
+    """How many chats of the list are the person's turn (`your_turn`): the count of the Chats tabs."""
+
+    your_turn: int
+
+
+async def _last_runs(session: AsyncSession, projects: frozenset[int] | None, *, only_open: bool = False) -> list[Run]:
+    """
+    Return each chat's last run, among the tasks of `projects` (None: every project) that had a session run.
+
+    `only_open`: of those, the runs still open, the only ones whose chat can wait on a person.
+    """
     task = func.lower(Run.task_key)
     counted = or_(Run.status.in_(ACTIVE_STATUSES), Run.started_at.is_not(None))
     scope = [Run.project_id.in_(projects)] if projects is not None else []
@@ -86,6 +99,8 @@ async def _last_runs(session: AsyncSession, projects: frozenset[int] | None) -> 
         .join(latest, and_(latest.c.id == Run.id, latest.c.rank == 1))
         .where(Run.trigger == RunTrigger.PLAN, unsettled, ~discarded)
     )
+    if only_open:
+        query = query.where(Run.status.in_(ACTIVE_STATUSES))
     return list(await session.scalars(query))
 
 
@@ -229,6 +244,44 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
             )
         )
     return sorted(chats, key=lambda chat: chat.last_at, reverse=True)
+
+
+async def _agent_spoke_last(session: AsyncSession, runs: list[Run]) -> list[Run]:
+    """Return the open `runs` whose task's last message is the agent's, said in that run (`_agent_spoke`), no body read."""
+    if not runs:
+        return []
+    task = func.lower(TaskMessage.task_key)
+    rank = func.row_number().over(
+        partition_by=(TaskMessage.project_id, task), order_by=(TaskMessage.at.desc(), TaskMessage.id.desc())
+    )
+    ranked = (
+        select(TaskMessage.run_id, TaskMessage.author_type, rank.label("rank"))
+        .where(task.in_({run.task_key.lower() for run in runs}))
+        .where(TaskMessage.project_id.in_({run.project_id for run in runs}))
+        .subquery()
+    )
+    query = select(ranked.c.run_id).where(ranked.c.rank == 1, ranked.c.author_type != AuthorType.PERSON)
+    spoke = set(await session.scalars(query))
+    return [run for run in runs if run.id in spoke]
+
+
+async def _open_gate_chats(session: AsyncSession, runs: list[Run]) -> list[Run]:
+    """Return `runs` less the gates' chats whose task closed (`_task_closed`: an open run settles no other chat)."""
+    keys = {run.task_key.lower() for run in runs if is_gate_chat_task(run.task_key)}
+    if not keys:
+        return runs
+    query = select(func.lower(MirroredTask.key)).where(
+        func.lower(MirroredTask.key).in_(keys), MirroredTask.state == "open"
+    )
+    settled = keys - set(await session.scalars(query))
+    return [run for run in runs if run.task_key.lower() not in settled]
+
+
+async def count_your_turn(request: Request, session: AsyncSession, projects: frozenset[int] | None) -> ChatCount:
+    """Count the chats `list_chats` gives as `your_turn`, reading only what tells them."""
+    runs = await _open_gate_chats(session, await _last_runs(session, projects, only_open=True))
+    waiting = await _agent_spoke_last(session, runs)
+    return ChatCount(your_turn=len(waiting) - len(await _ready(request, session, waiting)))
 
 
 async def mark_read(session: AsyncSession, user_id: int, task_key: str) -> None:

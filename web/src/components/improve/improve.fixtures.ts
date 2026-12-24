@@ -170,6 +170,13 @@ export function serveImprove() {
         starved: false,
       }),
     ),
+    http.get("/api/v1/projects/{project}/improve-counts", ({ response }) =>
+      response(200).json({
+        benchmarks: TASKS.length,
+        experiments: EXPERIMENTS.length,
+        scorers: SCORERS.length,
+      }),
+    ),
     http.get("/api/v1/projects/{project}/benchmarks", ({ response }) => response(200).json(TASKS)),
     http.get("/api/v1/projects/{project}/benchmarks/tasks/{key}", ({ response }) =>
       response(200).json(TASK),

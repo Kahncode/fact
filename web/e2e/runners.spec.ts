@@ -61,5 +61,8 @@ test("Connect a runner turns Connected at the runner's first heartbeat", async (
   });
   expect(beat.ok()).toBe(true);
 
-  await expect(panel.getByRole("status")).toHaveText("Connected: new-pc, 1 slot.");
+  // the heartbeat's hint refetches the pools at the end of a 5 second window (`src/lib/refresh-times.ts`)
+  await expect(panel.getByRole("status")).toHaveText("Connected: new-pc, 1 slot.", {
+    timeout: 15_000,
+  });
 });

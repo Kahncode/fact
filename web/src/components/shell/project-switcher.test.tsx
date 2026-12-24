@@ -43,15 +43,20 @@ test.each([
   expect(tabRoute(pathname, current)).toBe(expected);
 });
 
-test("the switcher opens on g p and lists Home, each project on the same tab, and All projects", async () => {
+test("the switcher opens on g p and lists Home, each project on the same tab, and All projects, read as it opens", async () => {
+  const read: string[] = [];
   server.use(
-    http.get("/api/v1/projects", ({ response }) =>
-      response(200).json([project(1, "acme"), project(2, "shop")]),
+    http.get("/api/v1/projects", ({ response }) => {
+      read.push("projects");
+      return response(200).json([project(1, "acme"), project(2, "shop")]);
+    }),
+    http.get("/api/v1/needs-you-counts", ({ response }) =>
+      response(200).json([{ project: "acme", tasks: 2 }]),
     ),
-    http.get("/api/v1/notifications", ({ response }) =>
-      response(200).json({ items: [], count: 0 }),
-    ),
-    http.get("/api/v1/project-activity", ({ response }) => response(200).json([])),
+    http.get("/api/v1/project-activity", ({ response }) => {
+      read.push("activity");
+      return response(200).json([]);
+    }),
   );
   const root = createRootRoute({ component: () => <ProjectSwitcher current="acme" /> });
   const router = createRouter({
@@ -64,7 +69,8 @@ test("the switcher opens on g p and lists Home, each project on the same tab, an
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  await screen.findByRole("button", { name: /acme/ });
+  await screen.findByRole("button", { name: /acme.*2\s*need you/ });
+  expect(read).toEqual([]); // closed, it reads its count alone
 
   act(() => {
     openProjectSwitcher();

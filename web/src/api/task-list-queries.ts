@@ -7,6 +7,7 @@ import {
 
 import { api, type Schemas } from "@/api/client";
 import type { paths } from "@/api/schema";
+import { LABELS_STALE_MS } from "@/lib/refresh-times";
 import { isFieldLabel } from "@/lib/task-labels";
 
 // The Tasks tab's lists (docs/spec/ui-tasks.md, Views): the API filters, orders, counts and pages them, and the page
@@ -123,6 +124,6 @@ export function taskLabelsQuery(project: string) {
       if (error) throw new Error(`could not load the labels of ${project}`, { cause: error });
       return data.filter((label) => !isFieldLabel(label));
     },
-    staleTime: 60_000,
+    staleTime: LABELS_STALE_MS,
   });
 }

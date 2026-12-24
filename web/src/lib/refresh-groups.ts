@@ -1,0 +1,170 @@
+import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
+
+import type { Schemas } from "@/api/client";
+import type { RefreshGroup } from "@/lib/refresh-times";
+
+// Which queries a change hint makes stale, and how fast each must show it (docs/spec/ui.md, How fresh a page is). Both
+// are read from the query's key, whose first level names the rows it shows (`runs`, `tasks`, `notifications`, ...).
+
+export type Change = Schemas["ChangeEvent"];
+type RunRef = { id: string } | null | undefined;
+type TaskRef = { last_run?: RunRef; runs?: { id: string }[] } | undefined;
+/** What a gate's chat and an AI edit say of their own run. */
+type ChatRef = { run_id?: string | null; running?: boolean; state?: string } | undefined;
+
+/** The second level of the `runs` keys that are no run's own read. */
+const RUN_GROUPS: Record<string, RefreshGroup> = {
+  session: "chat",
+  conversation: "chat",
+  "gate-chat": "chat",
+  edit: "chat",
+  "chat-choices": "chat",
+  "chat-count": "count",
+  chats: "list",
+  list: "list",
+  preview: "list",
+  active: "list",
+  improve: "list",
+  "project-activity": "list",
+};
+/** The `projects` keys a person watches while they set something up: the onboarding page, a runner connecting. */
+const WATCHED = new Set<unknown>(["onboarding", "pools"]);
+
+/** How fast the query must show a change; undefined for one no hint is about (the session, a written artifact). */
+export function refreshGroup(key: QueryKey): RefreshGroup | undefined {
+  const [root, second, third] = key;
+  switch (root) {
+    case "runs":
+      if (second === "artifact") return undefined; // written once
+      return RUN_GROUPS[String(second)] ?? "open";
+    case "tasks":
+      return third === "one" ? "open" : "list";
+    case "notifications":
+      return "count";
+    case "projects":
+      // the list says which projects have nothing to start, a row of the inbox (`useStarvedProjects`)
+      if (second === undefined) return "count";
+      return WATCHED.has(third) ? "open" : "list";
+    case "insights":
+      return "insights";
+    default:
+      return undefined;
+  }
+}
+
+/** The query's group: its key's, but an open chat's own run (its state, how it ended) is as fresh as the chat. */
+export function groupOf(client: QueryClient, { queryKey }: Query): RefreshGroup | undefined {
+  const [root, second, run] = queryKey;
+  if (root === "runs" && second === "detail") {
+    const chat = client.getQueryCache().find({ queryKey: ["runs", "conversation", run] });
+    if (chat?.isActive()) return "chat";
+  }
+  return refreshGroup(queryKey);
+}
+
+/** The project a key names, where it does at a fixed level; undefined for one across projects. */
+function projectOf([root, second, third]: QueryKey): unknown {
+  if (root !== "runs") return root === "notifications" ? undefined : second;
+  return ["chats", "chat-count", "active", "edit", "improve"].includes(String(second))
+    ? third
+    : undefined;
+}
+
+/** Whether the run is one of the cached task's (its runs, its last run). */
+function runOf(task: TaskRef, run: string): boolean {
+  return task?.last_run?.id === run || (task?.runs ?? []).some((each) => each.id === run);
+}
+
+/** The tasks a `tasks` query holds: a list, a page of one, the pages loaded so far, else one task. */
+function tasksIn(data: unknown): TaskRef[] {
+  if (Array.isArray(data)) return data as TaskRef[];
+  const { pages, tasks } = (data ?? {}) as { pages?: { tasks: TaskRef[] }[]; tasks?: TaskRef[] };
+  return pages?.flatMap((page) => page.tasks) ?? tasks ?? [data as TaskRef];
+}
+
+/**
+ * Whether a run hint is about the open task: a run its page shows, or a run no cached task holds (a run just started
+ * may be its). A run the lists give to another task is not.
+ */
+function aboutTask(client: QueryClient, query: Query, run: string): boolean {
+  if (runOf(query.state.data as TaskRef, run)) return true;
+  return !client
+    .getQueriesData({ queryKey: ["tasks"] })
+    .flatMap(([, data]) => tasksIn(data))
+    .some((task) => runOf(task, run));
+}
+
+/**
+ * Whether a run hint may be about a gate's chat or an AI edit: its own run, or any while it has none going (its next
+ * one may just have started).
+ */
+function aboutChat(query: Query, run: string): boolean {
+  const chat = query.state.data as ChatRef;
+  return !(chat?.running ?? chat?.state === "running") || chat.run_id === run;
+}
+
+/** Whether a hint about `run`, its row or one of its steps, makes the `runs` query stale. */
+function staleByRun(query: Query, run: string, step: boolean): boolean {
+  const [, second, third] = query.queryKey;
+  switch (second) {
+    case "chats": // a turn's reply is a step: it moves its chat up and says whose turn it is
+    case "chat-count":
+      return true;
+    case "detail":
+    case "status":
+      return third === run;
+    case "gate-chat": // `third`: the gated run, whose gate step says whether the gate is open
+      return third === run || (!step && aboutChat(query, run));
+    case "edit":
+      return !step && aboutChat(query, run);
+    case "session":
+    case "conversation": // a message recorded is its run's hint
+    case "scores":
+    case "chat-choices":
+      return !step && third === run;
+    case "task": {
+      const runs = query.state.data as { id: string }[] | undefined;
+      return !step && (runs?.some((each) => each.id === run) ?? true);
+    }
+    default:
+      // a list of runs, else the inbox's copy of a run's detail (`["runs", <id>]`)
+      return RUN_GROUPS[String(second)] === undefined ? second === run : !step;
+  }
+}
+
+/** Whether a task's hint makes the `runs` query stale: a chat is settled as its task closes, and Next up counts tasks. */
+function staleByTask([, second]: QueryKey): boolean {
+  return ["chats", "chat-count", "gate-chat", "edit", "project-activity"].includes(String(second));
+}
+
+/** The list of projects, never one's own reads: whether each is starved follows its runs and its problems. */
+function isProjectList([root, second]: QueryKey): boolean {
+  return root === "projects" && second === undefined;
+}
+
+/** Whether the hint makes the query stale. */
+export function isStaleBy(client: QueryClient, query: Query, change: Change): boolean {
+  const key = query.queryKey;
+  const [root] = key;
+  const project = projectOf(key);
+  // a key across projects (`null`, or none) follows every project's hints
+  if (change.project && typeof project === "string" && project !== change.project) return false;
+  switch (change.type) {
+    case "step":
+      return root === "runs" && Boolean(change.run) && staleByRun(query, change.run ?? "", true);
+    case "run": {
+      const run = change.run ?? change.id;
+      if (root === "runs") return staleByRun(query, run, false);
+      if (root === "tasks") return key[2] !== "one" || aboutTask(client, query, run);
+      return root === "insights" || isProjectList(key);
+    }
+    case "task":
+      if (root === "runs") return staleByTask(key);
+      if (root !== "tasks") return false;
+      return key[2] !== "one" || String(key[3]).toLowerCase() === change.id.toLowerCase();
+    case "notification":
+      return root === "notifications" || isProjectList(key);
+    case "project":
+      return root === "projects";
+  }
+}

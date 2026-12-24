@@ -1,6 +1,7 @@
 """Server push: change hints on `/stream`, and a step's output followed as it is appended."""
 
 import json
+from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Any
 
@@ -8,8 +9,10 @@ from fact.api.events import ChangeEvent, ChangeType, Forwarder, session_class
 from fact.core.db import session_factory
 from fact.core.enums import RunStatus
 from fact.core.models import Run, Step
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import select
 from sse_stream import SseStream, open_stream
 
 RUN = {
@@ -23,6 +26,7 @@ RUN = {
 }
 T0 = "2026-01-01T00:00:00+00:00"
 STEP = {"stage_id": "implement", "executor": "agent", "attempt": 1, "queued_at": T0, "started_at": T0}
+TASK = "gh:fact/app#1"
 MARK = ChangeEvent(type=ChangeType.PROJECT, id="mark", project="fact")
 
 
@@ -86,6 +90,27 @@ async def test_a_recorded_message_is_its_runs_hint_once(app: FastAPI, client: As
 
         seen = await _until_mark(app, stream)
     assert seen == [{"type": "run", "id": run["id"], "project": "fact", "run": run["id"]}]
+
+
+async def test_a_task_hints_when_what_a_page_shows_of_it_changed_and_not_when_it_was_only_read(app: FastAPI) -> None:
+    async def write(**fields: object) -> list[dict[str, Any]]:
+        async with app.state.sessions() as session:
+            row = await session.scalar(select(MirroredTask).where(MirroredTask.key == TASK))
+            if row is None:
+                session.add(row := MirroredTask(key=TASK))
+            for name, value in fields.items():
+                setattr(row, name, value)
+            await session.commit()
+        return _of(await _until_mark(app, stream), "task")
+
+    hint = {"type": "task", "id": TASK, "project": "fact", "run": None}
+    async with open_stream(app, "/api/v1/stream?topic=project:fact") as stream:
+        shown = {"project": "fact", "title": "One", "state": "open", "labels": ["fact:ready"]}
+        assert await write(**shown) == [hint]
+        assert await write(**shown, synced_at=datetime.now(UTC), relations_synced_at=datetime.now(UTC)) == []
+        assert await write(labels=["fact:planned"]) == [hint]
+        assert await write(project=None, minimal=True) == [hint]  # it leaves its project's lists
+        assert await write(state="closed") == []  # a minimal row is on no page
 
 
 async def test_a_project_topic_gets_no_hint_of_another_project(app: FastAPI, client: AsyncClient) -> None:

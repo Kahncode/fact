@@ -74,6 +74,10 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/benchmarks", "GET"): [
         "test_benchmark_tasks.test_adding_a_benchmark_task_copies_the_task_and_never_reads_it_again",
     ],
+    ("/api/v1/projects/{project}/improve-counts", "GET"): [
+        "test_experiments.test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_it_cost",
+        "test_benchmark_tasks.test_a_benchmark_task_written_by_hand_names_every_base_and_deletes_keeping_its_history",
+    ],
     ("/api/v1/projects/{project}/benchmarks/points", "GET"): [
         "test_benchmark_tasks.test_points_report_medians_of_cost_machine_time_and_each_score_and_the_runtime_versions_seen",
     ],

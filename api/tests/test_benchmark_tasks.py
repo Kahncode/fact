@@ -118,8 +118,11 @@ async def test_a_benchmark_task_written_by_hand_names_every_base_and_deletes_kee
     assert added.status_code == HTTPStatus.CREATED, added.text
     assert (added.json()["copied_from"], added.json()["base_sha"]) == (None, {"acme/home": MAIN})
     key = added.json()["key"]
+    counts = URL.replace("/benchmarks", "/improve-counts")
+    assert (await client.get(counts)).json()["benchmarks"] == 1
 
     assert (await client.delete(f"{URL}/tasks/{key}")).status_code == HTTPStatus.OK
+    assert (await client.get(counts)).json()["benchmarks"] == 0
     assert (await client.get(f"{URL}/tasks/{key}")).status_code == HTTPStatus.NOT_FOUND
     assert (await client.get(URL)).json() == []
     again = await client.post(URL, json={**body, "base_sha": {"acme/home": MAIN}})

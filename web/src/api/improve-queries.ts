@@ -7,6 +7,20 @@ import { refusal } from "@/api/refusal";
 // benchmark tasks and their points, its experiments and their reports, its scorers. Every key starts with `runs`, so
 // a run's change hint (a benchmark run ending, an analysis recording its report) reads them again.
 
+/** How many benchmark tasks, experiments and scorers the project has: the Improve tab's sidebar, which shows no list. */
+export function improveCountsQuery(project: string) {
+  return queryOptions({
+    queryKey: ["runs", "improve", project, "counts"],
+    queryFn: async () => {
+      const { data, error, response } = await api.GET("/api/v1/projects/{project}/improve-counts", {
+        params: { path: { project } },
+      });
+      if (!response.ok || !data) throw refusal(error, response);
+      return data;
+    },
+  });
+}
+
 export function benchmarksQuery(project: string) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "benchmarks"],

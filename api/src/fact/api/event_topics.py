@@ -23,6 +23,7 @@ class ChangeType(StrEnum):
     STEP = "step"
     NOTIFICATION = "notification"
     PROJECT = "project"
+    TASK = "task"  # its row in the task mirror, `id` its key: what a list or its page shows of it changed
 
 
 class ChangeEvent(BaseModel):
@@ -42,7 +43,7 @@ class Topic(BaseModel, frozen=True):
     """
     What a `/stream` client subscribes to: `project:<name>`, `run:<id>`, `home` or `notifications` (`parse`).
 
-    - `project:<name>`: every hint of that project (its runs, their steps, its notifications, the project itself).
+    - `project:<name>`: every hint of that project (its runs, their steps, its notifications, its tasks, the project itself).
     - `run:<id>`: that run and its steps (its notifications come with `notifications`).
     - `home`: the cross-project rows Home, the Runs and Projects pages and the global inbox show: every hint (a run
       row shows its current stage and cost, which its steps change).

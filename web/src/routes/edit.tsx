@@ -29,9 +29,6 @@ import { cn } from "@/lib/utils";
 
 type Edit = Schemas["CurrentEdit"];
 
-/** How often a going session's run and conversation are read again: no stream hint follows the factory's run. */
-const POLL_MS = 3_000;
-
 function Crumbs({ project, edit }: { project: string; edit: Edit }) {
   return (
     <>
@@ -67,7 +64,6 @@ function Editing({
   const model = useSession(
     edit.run_id ?? undefined,
     edit.state === "running" ? "running" : "finished",
-    POLL_MS,
   );
   const { run, live, waiting, stale } = model;
   const commit = useCommitPlan(model.runId);

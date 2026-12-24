@@ -1,11 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import { RUN_STATUS_POLL_MS } from "@/lib/refresh-times";
 
 // The run page's reads. Every key starts with `runs`, so a run change hint refetches them, and a step hint
-// its own run's (`@/lib/live-updates`).
-
-const LIVE_STATUS_MS = 10_000; // an instruction shows delivered once a session takes it, which sends no hint
+// its own run's (`@/lib/refresh-groups`).
 
 /** A step's output files: its log and, for an agent step, its transcript (fact's events) and raw transcript. */
 export type OutputName = "log" | "transcript" | "raw_transcript";
@@ -82,7 +81,8 @@ export function liveStatusQuery(runId: string, active: boolean) {
     },
     enabled: active,
     retry: false,
-    refetchInterval: active ? LIVE_STATUS_MS : false,
+    // an instruction shows delivered once a session takes it, which sends no hint
+    refetchInterval: active ? RUN_STATUS_POLL_MS : false,
   });
 }
 

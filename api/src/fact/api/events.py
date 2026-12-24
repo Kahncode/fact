@@ -2,8 +2,8 @@
 Change hints for open pages (`docs/spec/ui.md`, Frontend tech): an in-process broker.
 
 The API is one process in v0, so a write and the pages streaming from it meet here. Every session of the API's
-factory (`session_factory(engine, session_class(broker))`) collects the runs, steps, notifications and projects a transaction
-inserts, changes or deletes, and publishes one `ChangeEvent` for each once it commits: a hint to refetch, not the
+factory (`session_factory(engine, session_class(broker))`) collects the runs, steps, notifications, projects and tasks
+(`fact.api.task_hints`) a transaction inserts, changes or deletes, and publishes one `ChangeEvent` for each once it commits: a hint to refetch, not the
 data. Bulk `UPDATE`s bypass the ORM's tracking, so their callers name the rows with `changed`. Artifact appends wake
 the output streams watching their key (`touch`).
 
@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from typing import Any, Protocol, Self
 
 import httpx
-from fact.api import analytics, scrubbing
+from fact.api import analytics, scrubbing, task_hints
 from fact.api.event_topics import EVERYTHING, ChangeEvent, ChangeType, Scope, Subscription, Topic
 from fact.api.push import checks
 from fact.core.logging import get_logger
@@ -169,6 +169,7 @@ def _tracked(obj: object) -> tuple[ChangeType, str, int | None, str | None] | No
 
 
 def _after_flush(session: Session, _context: object) -> None:
+    task_hints.collect(session)
     pending: Pending = session.info.setdefault(PENDING, {})
     dirty = [o for o in session.dirty if session.is_modified(o, include_collections=False)]
     steps: dict[str, str] = {}
@@ -221,9 +222,12 @@ def session_class(broker: Publisher, held: Held | None = None) -> type[Session]:
         for (change_type, row_id), (project_id, run_id) in pending.items():
             project = names.get(project_id) if project_id else None
             broker.publish(ChangeEvent(type=change_type, id=row_id, project=project, run=run_id))
+        for key, project in task_hints.take(session).items():
+            broker.publish(ChangeEvent(type=ChangeType.TASK, id=key, project=project))
 
     def after_rollback(session: Session) -> None:
         session.info.pop(PENDING, None)
+        task_hints.take(session)
 
     event.listen(cls, "after_flush", _after_flush)
     event.listen(cls, "before_commit", before_commit)

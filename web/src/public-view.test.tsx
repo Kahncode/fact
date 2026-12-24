@@ -246,7 +246,6 @@ test.each([
     serve(role);
     server.use(
       http.get("/api/v1/projects/{project}/benchmarks", ({ response }) => response(200).json([])),
-      http.get("/api/v1/projects/{project}/experiments", ({ response }) => response(200).json([])),
     );
     const router = renderAt("/projects/demo/chats");
 
@@ -265,8 +264,6 @@ test("Improve, after Insights, opens Benchmarks with its sidebar item current", 
   serve("member");
   server.use(
     http.get("/api/v1/projects/{project}/benchmarks", ({ response }) => response(200).json([])),
-    http.get("/api/v1/projects/{project}/experiments", ({ response }) => response(200).json([])),
-    http.get("/api/v1/projects/{project}/scorers", ({ response }) => response(200).json([])),
   );
   const router = renderAt("/projects/demo/improve");
 

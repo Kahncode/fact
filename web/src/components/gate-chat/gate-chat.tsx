@@ -30,9 +30,6 @@ import { cn } from "@/lib/utils";
 
 type GateChatOut = Schemas["GateChat"];
 
-/** How often a going session's run and conversation are read again: no stream hint follows the factory's run. */
-const POLL_MS = 3_000;
-
 const PLACEHOLDER = "Message the agent…";
 
 function Crumbs({ chat }: { chat: GateChatOut }) {
@@ -103,11 +100,7 @@ function Session({
   answer: AnswerGate;
   title: string;
 }) {
-  const model = useSession(
-    chat.run_id ?? undefined,
-    chat.running ? "running" : "finished",
-    POLL_MS,
-  );
+  const model = useSession(chat.run_id ?? undefined, chat.running ? "running" : "finished");
   const { live, run } = model;
   // the live session's proposal, else the one stored on the run, unless Discard or the gate's answer settled it
   const settled = !model.going && isSettled(run);

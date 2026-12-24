@@ -2,7 +2,12 @@
 
 from http import HTTPStatus
 
+import pytest
+from fact.api.routers import run_scores
+from fact.api.run_schemas import ScoreIn
+from fact.core.score_models import RunScore
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 RUN = {"workflow_id": "wf-1", "project": "fact", "task_key": "M1-03", "workflow_type": "standard"}
 
@@ -32,6 +37,27 @@ async def test_scores_written_again_replace_those_of_the_same_name_scorer_and_ve
     assert read.status_code == HTTPStatus.OK
     scores = [(s["name"], s["scorer_version"], s["value"], s["note"]) for s in read.json()]
     assert scores == [("lines", None, 42, None), ("quality", "v1", 0.75, "better"), ("quality", "v2", 0.5, "terse")]
+
+
+async def test_a_score_written_at_the_same_moment_updates_the_row_that_won(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = f"/api/v1/runs/{await _run(client, 'wf-1')}/scores"
+    judged = {"name": "quality", "value": 0.5, "scorer": "judge", "scorer_version": "v1"}
+    find, raced = run_scores._score, []  # noqa: SLF001 - the read the race slips behind
+
+    async def find_then_beaten(session: AsyncSession, run_id: str, score: ScoreIn) -> RunScore | None:
+        row = await find(session, run_id, score)
+        if not raced:  # the other writer commits the same score between this one's read and its insert
+            raced.append(True)
+            assert (await client.put(url, json=[judged])).status_code == HTTPStatus.OK
+        return row
+
+    monkeypatch.setattr(run_scores, "_score", find_then_beaten)
+    beaten = await client.put(url, json=[{**judged, "value": 0.75}])
+
+    assert beaten.status_code == HTTPStatus.OK, beaten.text
+    assert [s["value"] for s in beaten.json()] == [0.75]
 
 
 async def test_a_run_token_scores_its_projects_runs_and_none_of_another_project(client: AsyncClient) -> None:

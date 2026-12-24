@@ -4,14 +4,13 @@ import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
 import { useRefetchTasks } from "@/api/task-queries";
 import type { Proposal } from "@/lib/proposal";
+import { SESSION_POLL_MS } from "@/lib/refresh-times";
 
 // The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state and
 // the task's conversation, New task and Plan (Continue), and the person's actions in the session (Send, edit the
-// proposal, Commit plan, Pause) and Discard of a draft. Every key starts with `runs`, so a run or step hint on the stream refetches them; while a turn or an Apply
-// runs, which sends no hint until it records its reply, they also poll.
-
-const BUSY_MS = 1_500; // a turn or an Apply runs: its reply lands any moment
-const WAITING_MS = 15_000;
+// proposal, Commit plan, Pause) and Discard of a draft. Every key starts with `runs`, so its run's hint on the stream
+// refetches them: a message recorded in the conversation sends one. While a turn, an Apply or a commit runs, or the last
+// turn is saved, the session is polled too: its phase sends no hint.
 
 /** The step's state, last reply, output and what the last Apply wrote; only while its run goes. */
 export function sessionQuery(runId: string, active: boolean) {
@@ -26,13 +25,13 @@ export function sessionQuery(runId: string, active: boolean) {
     },
     enabled: active,
     retry: false,
-    refetchInterval: (query) =>
-      !active ? false : query.state.data?.state === "waiting" ? WAITING_MS : BUSY_MS,
+    refetchInterval: ({ state: { data } }) =>
+      active && (data?.state !== "waiting" || data.saving) ? SESSION_POLL_MS : false,
   });
 }
 
-/** The task's whole conversation, across its runs, oldest first; read again every `poll` ms besides, when given. */
-export function conversationQuery(runId: string, busy: boolean, poll?: number) {
+/** The task's whole conversation, across its runs, oldest first. */
+export function conversationQuery(runId: string) {
   return queryOptions({
     queryKey: ["runs", "conversation", runId],
     queryFn: async () => {
@@ -42,7 +41,6 @@ export function conversationQuery(runId: string, busy: boolean, poll?: number) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    refetchInterval: busy ? BUSY_MS : (poll ?? false),
   });
 }
 

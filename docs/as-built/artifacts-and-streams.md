@@ -106,7 +106,7 @@ A visitor of a public project gets the same stored bytes as a member: nothing is
 
 ## Change hints
 
-`GET /api/v1/stream?topic=...` tells open pages that something changed. Each event names a run, step, notification or project, with its project and run, and carries no data: the page reads it again through the route it already uses.
+`GET /api/v1/stream?topic=...` tells open pages that something changed. Each event names a run, step, notification, project or task, with its project and run, and carries no data: the page reads it again through the route it already uses.
 
 Hints rather than payloads keep one source of truth, and a lost hint costs one refetch. There are no event ids and no replay: a client that reconnects reads again what it shows.
 
@@ -117,7 +117,7 @@ Hints rather than payloads keep one source of truth, and a lost hint costs one r
 | `home` | Every hint, for the pages showing several projects. |
 | `notifications` | Notifications only, for the badge every page has. |
 
-No topic, or an unknown one, is refused (400). A page subscribes to its own topic plus `notifications`, so it does not receive every project's hints.
+No topic, or an unknown one, is refused (400). A project's page, a run's included, subscribes to its project plus `notifications`, so it does not receive every project's hints. How a page turns hints into reads is in [the web app](web-app.md#live-updates).
 
 A person hears only of the projects listed for them and the public ones they follow; a factory admin also gets hints about no project. A project or run they may not read is 404, and one they can read that is neither listed for them nor public is 403.
 
@@ -127,9 +127,11 @@ A subscriber 1000 hints behind is ended, so it reconnects and reads again. Both 
 
 ### How hints are made
 
-The API's session class collects the runs, steps, notifications and projects a transaction changed, and publishes them in the process after the commit. Hooking the session rather than each route means a new write path cannot forget, and a rolled-back write says nothing.
+The API's session class collects the runs, steps, notifications, projects and mirrored tasks a transaction changed, and publishes them in the process after the commit. Hooking the session rather than each route means a new write path cannot forget, and a rolled-back write says nothing.
 
-A bulk `UPDATE` bypasses that tracking, so its caller names the rows with `events.changed`.
+A task's hint (`fact.api.task_hints`, its `id` the task's key) is sent only when a column a list or its page shows changed. A sync that stamps a row it found unchanged says nothing.
+
+A bulk `UPDATE` bypasses that tracking, so its caller names the rows with `events.changed`. So does a write to a table no hint tracks that changes what a page shows, with its run's hint: a message recorded in a conversation, a draft discarded, a score saved. The UI polls none of these.
 
 The task sync is another process. Its sessions use a `Forwarder`, which posts each commit's changes to `POST /api/v1/stream/events` for the API to publish. A failed post is logged and dropped.
 

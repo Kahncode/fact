@@ -265,7 +265,11 @@ async def test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_
     await client.put("/api/v1/runs/r-default/scores", json=[{**scores[0], "name": "scope"}])
 
     listed = await client.get(f"/api/v1/projects/{PROJECT}/scorers")
+    counted = await client.get(f"/api/v1/projects/{PROJECT}/improve-counts")
 
+    experiments = (await client.get(f"/api/v1/projects/{PROJECT}/experiments")).json()
+    assert len(experiments) > 0
+    assert counted.json() == {"benchmarks": 0, "experiments": len(experiments), "scorers": 2}
     assert listed.status_code == HTTPStatus.OK, listed.text
     judge, lines = listed.json()  # by name, the deleted one left out
     assert (judge["name"], judge["version"], judge["scores"]) == ("judge", "cfg-2", ["quality", "scope"])

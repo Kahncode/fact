@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import { HandCircle } from "@/components/hand-drawn";
 import { Icon } from "@/components/icons";
 import { CountBadge } from "@/components/ui/count-badge";
-import { useNeedsYou, useProjectTabs, useYourTurnCount, type Tab } from "@/components/shell/tabs";
+import {
+  useNeedsYouCount,
+  useProjectTabs,
+  useYourTurnCount,
+  type Tab,
+} from "@/components/shell/tabs";
 import { useAllowed } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
@@ -81,7 +86,7 @@ export function TabCount({ value, what }: { value: number; what: string }) {
 
 /** How many of the project's tasks need the person. */
 function NeedsYouCount({ project }: { project: string }) {
-  return <TabCount value={useNeedsYou(project)} what="need you" />;
+  return <TabCount value={useNeedsYouCount(project)} what="need you" />;
 }
 
 /** How many of the project's chats wait on the person (Your turn). */

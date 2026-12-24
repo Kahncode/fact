@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ProjectMenuRow } from "@/components/projects/project-summary";
 import { useProjectSummaries } from "@/components/projects/summary";
+import { useNeedsYouCount } from "@/components/shell/tabs";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuFooter, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
@@ -110,17 +111,13 @@ function ProjectList({
   );
 }
 
-/** The open menu: a search over the projects, Home, each project on the tab you are on, and All projects. */
-function SwitcherMenu({
-  current,
-  summaries,
-  onPick,
-}: {
-  current: string | undefined;
-  summaries: ReturnType<typeof useProjectSummaries>;
-  onPick: () => void;
-}) {
+/**
+ * The open menu: a search over the projects, Home, each project on the tab you are on, and All projects. It reads the
+ * projects and their activity as it opens; the closed switcher reads its button's count alone.
+ */
+function SwitcherMenu({ current, onPick }: { current: string | undefined; onPick: () => void }) {
   const [filter, setFilter] = useState("");
+  const summaries = useProjectSummaries();
   const total = summaries.summaries.reduce((sum, summary) => sum + summary.needsYou, 0);
   return (
     <Menu label="Switch project">
@@ -228,12 +225,9 @@ export function ProjectSwitcher({
     setOpen(true);
   }, []);
   useOpenEvent(show);
-  const summaries = useProjectSummaries();
   const narrow = useNarrow();
-  const here = summaries.summaries.find((summary) => summary.project.name === current);
-  const total = summaries.summaries.reduce((sum, summary) => sum + summary.needsYou, 0);
-  const count = current === undefined ? total : (here?.needsYou ?? 0);
-  const menu = <SwitcherMenu current={current} summaries={summaries} onPick={close} />;
+  const count = useNeedsYouCount(current);
+  const menu = <SwitcherMenu current={current} onPick={close} />;
   if (narrow)
     return (
       <>

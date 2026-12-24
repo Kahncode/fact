@@ -8,8 +8,6 @@ import { refusal } from "@/api/refusal";
 // starts its run. The key starts with `runs`, so whatever refetches the runs (a session action, a run's hint, the gate's
 // answer) reads it again.
 
-const RUNNING_MS = 5_000;
-
 export function gateChatQuery(runId: string, gateId: string) {
   return queryOptions({
     queryKey: ["runs", "gate-chat", runId, gateId],
@@ -23,8 +21,6 @@ export function gateChatQuery(runId: string, gateId: string) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    // its run is the factory's, whose hints the project's stream does not carry: while it goes, read it again
-    refetchInterval: (query) => (query.state.data?.running ? RUNNING_MS : false),
   });
 }
 

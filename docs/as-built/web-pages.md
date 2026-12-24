@@ -194,9 +194,9 @@ After the run ended, a draft keeps its composer, where Send resumes the session.
 
 A task created by a plan links the session that planned it.
 
-An AI edit opens at `chats/edit`, which goes to the edit's own key once it has one: every link to it works before an edit exists. At its key the page reads that task's edit (`GET /projects/{project}/edit?key=`), so it still shows once its PR merged or closed. Its page polls the edit while its run is going. Once its PR is open the conversation ends with the PR's card (`PrCard`), Review PR its main action, and the composer offers Send alone, which starts a new session on the PR's branch; once the PR merged or closed, New AI edit alone. Chats keeps it listed, In review, until then.
+An AI edit opens at `chats/edit`, which goes to the edit's own key once it has one: every link to it works before an edit exists. At its key the page reads that task's edit (`GET /projects/{project}/edit?key=`), so it still shows once its PR merged or closed. The hints of its run refresh the page ([live updates](web-app.md#live-updates)). Once its PR is open the conversation ends with the PR's card (`PrCard`), Review PR its main action, and the composer offers Send alone, which starts a new session on the PR's branch; once the PR merged or closed, New AI edit alone. Chats keeps it listed, In review, until then.
 
-A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit, until the agent drafts a plan. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. Its page polls too while its run is going. Once its session ended while the gate waits, its composer stays, and Send starts a new run with the message; Discard draft is beside it when the session left a plan.
+A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit, until the agent drafts a plan. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. The hints of its run refresh the page too. Once its session ended while the gate waits, its composer stays, and Send starts a new run with the message; Discard draft is beside it when the session left a plan.
 
 Once its proposal has a task or its work branch a spec change, the page is planning's (`gate-plan.tsx`, the `gate_plan` variant): the Spec and Tasks panel, Discard, and Commit plan. What the commit does names the gated run's task. When the task goes on, the gate's answer is above the tabs; when it waits, its next run's instructions are. An edit of either is stored in the proposal, and Commit plan waits for it (`use-stored-answer.ts`, which planning's answer uses too).
 
@@ -254,7 +254,7 @@ Pause or resume the project, make it public or private, delete it. Making it pub
 
 ## Projects and New project
 
-The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted from the open notifications, one per task as the Inbox groups them; the rest comes from one read of every project's activity. The state filter and the order are in the address (`?state=paused&sort=cost`, `lib/projects-search.ts`). The order is picked in the Filters sheet below 1024 px, where the projects are a list; on a wide window a column header sorts instead.
+The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted by the API (`GET /needs-you-counts`), one per task as the Inbox groups them; the rest comes from one read of every project's activity. The state filter and the order are in the address (`?state=paused&sort=cost`, `lib/projects-search.ts`). The order is picked in the Filters sheet below 1024 px, where the projects are a list; on a wide window a column header sorts instead.
 
 New project offers the repositories fact's GitHub App reaches. It asks where the tasks come from only when the repository has no `.fact/project.yaml`, and never where they run, which Connect a runner settles.
 

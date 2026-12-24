@@ -128,6 +128,8 @@ Its card (`web/src/components/needs-you/chat-open.tsx`) has Open chat and Discar
 
 A page holds 100 items by default and at most 500 (`limit`, `offset`). The answer's `count` is how many match the same filters over every page; `limit=0` returns the count alone, for the badge.
 
+`GET /api/v1/needs-you-counts` counts the tasks that need the person in each project their pages list, for the project switcher, the bottom bar, Home and the Projects page. A task counts once however many unresolved notifications ask about it, and those that only inform do not count. A project where nothing does is left out.
+
 A person sees the notifications of their own projects, and a factory admin also those about no project. `GET /projects/{project}/notifications` is the same list as a project read, so a viewer, and anyone on a public project, reads it too.
 
 `GET /notifications/{id}` returns one whatever the filters, which is what an inbox link opens.

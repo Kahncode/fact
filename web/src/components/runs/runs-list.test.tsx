@@ -1,14 +1,20 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { sse } from "msw";
 import { useState } from "react";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import { RunsList } from "@/components/runs/runs-list";
-import { COALESCE_MS, useLiveUpdates } from "@/lib/live-updates";
+import { useLiveUpdates } from "@/lib/live-updates";
 import { parseRunsSearch, type RunsSearch } from "@/lib/runs-search";
 import { runRow } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
+
+// the stream's hints refetch at the end of a window: a short one here, their real lengths are `live-updates.refetch.test.tsx`'s
+vi.mock("@/lib/refresh-times", async (original) => ({
+  ...(await original<object>()),
+  WINDOW_MS: { chat: 20, open: 20, count: 20, list: 20, insights: 20 },
+}));
 
 function workflow(name: string) {
   return {
@@ -149,9 +155,7 @@ test("a run change on the stream refreshes its row", async () => {
   send();
 
   // the stream coalesces its hints: the refetch comes at the end of the window
-  expect(
-    await within(table).findByText("Succeeded", {}, { timeout: COALESCE_MS + 2_000 }),
-  ).toBeInTheDocument();
+  expect(await within(table).findByText("Succeeded")).toBeInTheDocument();
   const row = within(table).getByRole("row", { name: /Succeeded/ });
   expect(row).toHaveTextContent("5m 00s");
   expect(

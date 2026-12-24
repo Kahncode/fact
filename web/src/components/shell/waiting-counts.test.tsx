@@ -14,7 +14,6 @@ import { Header } from "@/components/shell/header";
 import { HomeTabs } from "@/components/shell/home-tabs";
 import { ProjectTabs } from "@/components/shell/project-tabs";
 import { AccessContext } from "@/lib/access";
-import { notification } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // What waits on the person, counted in the shell (docs/spec/ui.md, Navigation): the tabs count one project, the
@@ -37,42 +36,30 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
   };
 }
 
-function chat(key: string, state: Schemas["ChatOut"]["state"]): Schemas["ChatOut"] {
-  return {
-    project: "acme",
-    key,
-    title: key,
-    workflow: "plan",
-    state,
-    run_id: key,
-    last_author_type: "agent",
-    last_message: "Which one?",
-    last_at: "2026-11-29T09:00:00Z",
-    unread: false,
-  };
-}
-
-const TURNS = [chat("a", "your_turn"), chat("b", "your_turn"), chat("c", "your_turn")];
-
-/** `acme` has two tasks that need you (one twice) and one chat; every project, four items and three chats. */
+/** `acme` has two tasks that need you and one chat; every project, four items and three chats. */
 function serve({ waiting }: { waiting: boolean }) {
-  const items = [
-    notification({ id: 1, project_id: 1, task_key: "gh:acme/app#1" }),
-    notification({ id: 2, project_id: 1, task_key: "gh:acme/app#1" }),
-    notification({ id: 3, project_id: 1, task_key: "gh:acme/app#2" }),
-    notification({ id: 4, project_id: 2, task_key: "gh:shop/app#1" }),
-  ];
   server.use(
     http.get("/api/v1/projects", ({ response }) =>
       response(200).json([project(1, "acme"), project(2, "shop")]),
     ),
-    http.get("/api/v1/project-activity", ({ response }) => response(200).json([])),
-    http.get("/api/v1/notifications", ({ response }) =>
-      response(200).json(waiting ? { items, count: 4 } : { items: [], count: 0 }),
+    http.get("/api/v1/needs-you-counts", ({ response }) =>
+      response(200).json(
+        waiting
+          ? [
+              { project: "acme", tasks: 2 },
+              { project: "shop", tasks: 1 },
+            ]
+          : [],
+      ),
     ),
-    http.get("/api/v1/chats", ({ response }) => response(200).json(waiting ? TURNS : [])),
-    http.get("/api/v1/projects/{project}/chats", ({ response }) =>
-      response(200).json(waiting ? TURNS.slice(0, 1) : [chat("d", "draft")]),
+    http.get("/api/v1/notifications", ({ response }) =>
+      response(200).json({ items: [], count: waiting ? 4 : 0 }),
+    ),
+    http.get("/api/v1/chat-count", ({ response }) =>
+      response(200).json({ your_turn: waiting ? 3 : 0 }),
+    ),
+    http.get("/api/v1/projects/{project}/chat-count", ({ response }) =>
+      response(200).json({ your_turn: waiting ? 1 : 0 }),
     ),
   );
 }

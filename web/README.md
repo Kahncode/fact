@@ -44,6 +44,15 @@ It needs an API token of yours ([the API tokens page](https://app.sofact.dev/acc
 - A prompt for a person's own agent links a page of the docs for agents only through `agentDocUrl` (`src/lib/agent-docs.ts`): its `AgentPage` is generated from the API's list, so a page that does not exist fails the type-check.
 - A button that starts a chat is an `AgentSplitButton` with `useAgentStart` (`src/components/agent-prompt/`), never a plain `Button`, and its prompt is written by `chatPrompt` (`chat-prompts.ts`) alone. Text fact did not write goes into a prompt through `untrustedBlock` (`src/lib/untrusted.ts`), and a token never does.
 
+### Refreshing
+
+How it works is in [live updates](../docs/as-built/web-app.md#live-updates).
+
+- A refresh time or a poll is a constant of `src/lib/refresh-times.ts`, never a number in a query.
+- A query's key decides its window and which hints refetch it (`src/lib/refresh-groups.ts`). A new key goes under the root of the rows it shows, with its group and its hints there.
+- Poll only what no hint tells. When a write sends no hint, add the hint in the API ([its rules](../api/README.md#data)).
+- A closed menu, sheet, panel or tab reads nothing until it opens, and a count comes from a count route, never from its list.
+
 ### What a viewer may do
 
 - A component reads `useAllowed()` (or `useReadOnly()`) from `src/lib/access.ts`, never the role nor who is signed in. `src/lib/access.test.tsx` fails on a role check anywhere else.

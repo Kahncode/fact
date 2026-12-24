@@ -6,7 +6,7 @@ import {
   BAR_TABS,
   useHomeCounts,
   useHomeTabs,
-  useNeedsYou,
+  useNeedsYouCount,
   useProjectTabs,
   useYourTurnCount,
   type Tab,
@@ -131,7 +131,7 @@ function Bar({ label, children }: { label: string; children: ReactNode }) {
 function ProjectBar({ project, more }: { project: string; more: MoreOpen }) {
   const tabs = useProjectTabs();
   const yourTurn = useYourTurnCount(project);
-  const needsYou = useNeedsYou(project);
+  const needsYou = useNeedsYouCount(project);
   const counts: Record<string, number> = { Inbox: needsYou, Chats: yourTurn };
   return (
     <Bar label="Project">

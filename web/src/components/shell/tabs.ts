@@ -1,9 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { chatsQuery } from "@/api/chat-queries";
-import { projectsQuery, unresolvedCountQuery } from "@/api/queries";
-import { isYourTurn } from "@/components/chats/model";
-import { useProjectSummaries } from "@/components/projects/summary";
+import { yourTurnCountQuery } from "@/api/chat-queries";
+import { needsYouCountsQuery, projectsQuery, unresolvedCountQuery } from "@/api/queries";
 import { useAllowed, type Allowed } from "@/lib/access";
 import type { IconName } from "@/lib/icons";
 
@@ -72,16 +70,22 @@ export function useHomeTabs(): readonly HomeTab[] {
   return HOME_TABS.filter((tab) => signedIn || !tab.signedIn);
 }
 
-/** How many chats wait on the person (Your turn), as the bottom bar and the tabs count it; `undefined` for Home's. */
+/**
+ * How many chats wait on the person (Your turn), as the bottom bar and the tabs count it; `undefined` for Home's. The
+ * API counts them: a page that shows no chat never loads their list.
+ */
 export function useYourTurnCount(project: string | undefined): number {
-  const chats = useQuery(chatsQuery(project));
-  return (chats.data ?? []).filter(isYourTurn).length;
+  return useQuery(yourTurnCountQuery(project)).data ?? 0;
 }
 
-/** How many of the project's tasks need you: the switcher's count, on its Inbox tab at every width. */
-export function useNeedsYou(project: string): number {
-  const { summaries } = useProjectSummaries();
-  return summaries.find((summary) => summary.project.name === project)?.needsYou ?? 0;
+/**
+ * How many tasks need the person in `project` (every project's when undefined): the switcher's count, and a project's
+ * Inbox tab at every width.
+ */
+export function useNeedsYouCount(project: string | undefined): number {
+  const counts = useQuery(needsYouCountsQuery).data ?? {};
+  if (project !== undefined) return counts[project] ?? 0;
+  return Object.values(counts).reduce((sum, count) => sum + count, 0);
 }
 
 /** What is open in every project's inbox: Home's Inbox tab and the header's inbox icon count the same. */
