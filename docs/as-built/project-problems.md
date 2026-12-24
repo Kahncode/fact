@@ -21,6 +21,8 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `pool_paused` | a person paused one of its pools; one per pool | info |
 | `default_branch_red` | a repository's default branch has a failed check; one per repository | warning |
 
+`project_paused` carries how many runs and chats are still open (`open_runs`, `open_chats`), which its banner says and links to. A chat counts by its open planning run.
+
 The API's own read of `.fact/project.yaml` counts for `config_refused` only when the file is missing, does not parse or does not validate, and only while no worker's refusal says it already. A read that fails because GitHub is unreachable neither raises nor clears it.
 
 A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner and Inbox card show **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.

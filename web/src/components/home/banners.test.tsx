@@ -47,7 +47,9 @@ const REFUSED = {
 const PAUSED = {
   case: "project_paused",
   severity: "info",
-  title: "Paused. No new tasks start in acme; runs in progress continue.",
+  title: "acme is paused: fact starts nothing by itself.",
+  open_runs: 0,
+  open_chats: 0,
   detail: "",
   reason: "",
 } satisfies Schemas["ProjectProblem"];
@@ -81,7 +83,7 @@ test("an admin sees a refused config with no version running as an error banner 
   const banner = await screen.findByRole("status");
   // the most severe alone: the paused project is in the Inbox, not here
   expect(banner).toHaveTextContent("The worker refused .fact/ of acme: no version of it runs");
-  expect(banner).not.toHaveTextContent("Paused");
+  expect(banner).not.toHaveTextContent("paused");
   expect(banner).toHaveAttribute("data-tone", "error");
   const fix = await within(banner).findByRole("button", { name: "Fix with AI" });
   await waitFor(() => {
@@ -118,14 +120,33 @@ test("the paused banner is case 9: info, and an admin's Resume resumes the proje
   renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
 
   const banner = await screen.findByRole("status");
-  expect(banner).toHaveTextContent(
-    "Paused. No new tasks start in acme; runs in progress continue.",
-  );
+  expect(banner).toHaveTextContent(/^acme is paused: fact starts nothing by itself\.Resume$/);
   expect(banner).toHaveAttribute("data-tone", "neutral");
   fireEvent.click(within(banner).getByRole("button", { name: "Resume" }));
   await waitFor(() => {
     expect(resumed).toEqual(["acme"]);
   });
+});
+
+test.each([
+  { runs: 1, chats: 0, says: "1 run still open.", links: ["/projects/acme/runs"] },
+  { runs: 0, chats: 2, says: "2 chats still open.", links: ["/projects/acme/chats"] },
+  {
+    runs: 1,
+    chats: 1,
+    says: "1 run and 1 chat still open.",
+    links: ["/projects/acme/runs", "/projects/acme/chats"],
+  },
+])("the paused banner links what is open: $says", async ({ runs, chats, says, links }) => {
+  serve([{ ...PAUSED, open_runs: runs, open_chats: chats }]);
+  renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
+
+  const banner = await screen.findByRole("status");
+  expect(banner).toHaveTextContent(`acme is paused: fact starts nothing by itself. ${says}`);
+  const hrefs = within(banner)
+    .getAllByRole("link")
+    .map((link) => link.getAttribute("href"));
+  expect(hrefs).toEqual(links);
 });
 
 test("a usage reserve's pause says its end from its own field, in the local time zone", async () => {

@@ -21,11 +21,12 @@ from fact.core.enums import ProjectStatus
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask
+from fake_schedules import FakeSchedules
 from fastapi import FastAPI
 from httpx import AsyncClient
-from onboarding_env import FakeSchedules
 from runner_github_env import runner_headers
-from scheduler_env import write_config
+from scheduler_env import add_run, write_config
+from sqlalchemy import update
 from task_repo import PROJECT, write
 from temporalio.client import Client, Schedule, ScheduleActionStartWorkflow, ScheduleSpec, ScheduleState
 
@@ -94,6 +95,54 @@ async def test_a_sync_pass_keeps_one_schedule_per_scheduled_task(
     await _sync(app, temporal)
 
     assert await _fact_schedules(temporal) == []
+
+
+async def test_pausing_the_project_pauses_its_schedules_through_later_syncs_and_resuming_unpauses_them(
+    app: FastAPI, client: AsyncClient, checkout: Path, temporal: Client
+) -> None:
+    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 3 * * *")})
+    await _sync(app, temporal)
+    await add_run(client, 1, "gh:acme/app#1", status="running")  # else the project is quiet: the pass skips it
+    app.state.temporal = LocalTemporal(temporal)
+
+    async def paused() -> bool:
+        return (await temporal.get_schedule_handle(SCHEDULE_ID).describe()).schedule.state.paused
+
+    await client.post(f"/api/v1/projects/{PROJECT}/pause")
+    assert await paused()
+    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="0 5 * * *")})
+    await _sync(app, temporal)
+    assert await paused()
+
+    await client.post(f"/api/v1/projects/{PROJECT}/resume")
+    assert not await paused()
+
+
+class PausedMeanwhile(FakeSchedules):
+    """A Temporal whose first answer comes after a person paused every project."""
+
+    def __init__(self, app: FastAPI) -> None:
+        super().__init__()
+        self._app, self._paused = app, False
+
+    async def client(self, _namespace: str | None = None) -> PausedMeanwhile:
+        if not self._paused:
+            self._paused = True
+            async with self._app.state.sessions() as session:
+                await session.execute(update(Project).values(paused=True))
+                await session.commit()
+        return self
+
+
+async def test_a_sync_that_read_the_project_before_its_pause_leaves_its_schedules_paused(app: FastAPI) -> None:
+    temporal = PausedMeanwhile(app)
+    async with app.state.sessions() as session:
+        session.add(MirroredTask(key=KEY, project=PROJECT, cron="0 3 * * *"))
+        await session.commit()
+
+        await sync_schedules(session, temporal, PROJECT)  # type: ignore[arg-type]
+
+    assert temporal.schedules[SCHEDULE_ID].state.paused
 
 
 async def test_the_task_list_reads_the_next_fire_from_the_temporal_schedule(

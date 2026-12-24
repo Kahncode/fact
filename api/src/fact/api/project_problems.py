@@ -26,7 +26,7 @@ Inbox, resolved by the same state:
 7. `pool_reserve`: one of its pools is paused by a runner's usage reserve, until its reset: a warning.
 8. `budget_reached`: the project spent its daily budget (`fact.api.budgets`), held until 00:00 UTC unless an admin
    lifted it for today: a warning.
-9. `project_paused`: the project is paused: info.
+9. `project_paused`: the project is paused: info; it counts the runs and the chats still open.
 10. `pool_paused`: one of its pools is paused by a person: info.
 11. `default_branch_red`: a registered repository's default branch head has a failed check run or status, as last
    read (`fact.api.branch_checks`, never GitHub from here): a warning per repository, informational (no action).
@@ -231,8 +231,10 @@ def problems_of(state: ProblemState) -> list[ProjectProblem]:
             ProjectProblem(
                 case=ProblemCase.PROJECT_PAUSED,
                 severity=NotificationSeverity.INFO,
-                title=f"Paused. No new tasks start in {state.project}; runs in progress continue.",
+                title=f"{state.project} is paused: fact starts nothing by itself.",
                 dedupe_key=f"{NotificationType.PROJECT_PAUSED}:{state.project}",
+                open_runs=state.open_work.runs,
+                open_chats=state.open_work.chats,
             )
         )
     return ordered(found)

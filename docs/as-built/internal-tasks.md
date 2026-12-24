@@ -73,11 +73,23 @@ A task with no row answers 404, which fails the workflow without a retry. The ne
 
 ### Keeping the Schedules in step
 
-A Schedule is in step when its note matches: the key, the cron and `SCHEDULE_FORMAT`. Raise that constant with any change to the action or spec fact builds, and every existing Schedule is rewritten at the next pass.
+A Schedule is in step when its note matches: the key, the cron and `SCHEDULE_FORMAT`. Raise that constant with any change to the action or spec fact builds, and every existing Schedule is rewritten at the next pass. It must also be paused exactly while its project is.
 
 Every `fact-schedule-*` Schedule of an active project's namespace without a row is deleted, and a deleted project's go with its namespace. Temporal out of reach skips all of this until the next pass, and one namespace that fails leaves the others' alone.
 
 `fact reset` deletes the Schedules first, in each project's namespace.
+
+### A paused project
+
+Pausing or resuming a project brings its Schedules in step right after the response (`follow_pause`), and every later sync keeps them so. With Temporal out of reach, the next pass does it, or the next catch-up once the project is [quiet](scheduler.md#a-quiet-project).
+
+After writing, a sync reads which projects are paused again and puts back any that changed meanwhile. Otherwise a pass that read the project just before its pause could unpause its Schedules, and no pass visits a quiet project to correct it.
+
+Temporal does not make up for a paused Schedule's fires, so the resume does (`api/src/fact/api/missed_fires.py`). `projects.paused_at` says since when; a task whose cron fired after it gets `due_since`, once however many fires it missed. What does not count:
+
+- a fire before the task's last run, since a run started by hand consumed it;
+- a fire before the task existed;
+- any fire of a task while it was switched off, also when it was switched on again before the resume (`tasks.switched_on_at`).
 
 ### The runner that fires
 
@@ -90,7 +102,7 @@ With no runner connected, the fire waits in Temporal and happens once one connec
 A person switches a scheduled task from its page, with no commit.
 
 - **Off** (`POST /projects/{project}/tasks/{key}/planned`) adds `fact:planned` to its row and drops a fire no run consumed.
-- **On** (`POST .../ready`) removes the label. Nothing starts until the next fire.
+- **On** (`POST .../ready`) removes the label and records when (`switched_on_at`). Nothing starts until the next fire.
 
 While off, the task ignores its fires, and the fire's answer says `ignored`. Run now still starts it. `enabled: false` in the file is the off switch in code.
 

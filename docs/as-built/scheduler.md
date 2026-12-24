@@ -143,7 +143,7 @@ Such a run still counts against its pool's cap, so new tasks skip that pool unti
 
 ## Pausing a project
 
-`POST /projects/{project}/pause` and `/resume` set `projects.paused`. The scheduler holds every ready task of a paused project, so the tasks stay visible with their reason instead of vanishing. Runs already going continue, and Run now still starts one.
+`POST /projects/{project}/pause` and `/resume` set `projects.paused`. What else stops with it, and what a resume starts, is in [projects](projects.md#pausing-a-project). The scheduler holds every ready task of a paused project, so the tasks stay visible with their reason instead of vanishing. Runs already going continue, and Run now still starts one.
 
 The start refuses a paused project's scheduled start too, for a call that raced the pause.
 

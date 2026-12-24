@@ -1361,7 +1361,7 @@ export interface paths {
         put?: never;
         /**
          * Pause Project
-         * @description Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.
+         * @description Start nothing in the project by itself; runs already going continue, and Run now still starts.
          */
         post: operations["pause_project_api_v1_projects__project__pause_post"];
         delete?: never;
@@ -1481,7 +1481,7 @@ export interface paths {
         put?: never;
         /**
          * Resume Project
-         * @description Let the scheduler start the project's tasks again, filling its pool's free slots after the response.
+         * @description Let fact start the project's work again, its missed scheduled tasks too, filling its pools after the response.
          */
         post: operations["resume_project_api_v1_projects__project__resume_post"];
         delete?: never;
@@ -6134,6 +6134,10 @@ export interface components {
             machine_id?: string | null;
             /** Notification Id */
             notification_id?: number | null;
+            /** Open Chats */
+            open_chats?: number | null;
+            /** Open Runs */
+            open_runs?: number | null;
             /** Paused Until */
             paused_until?: string | null;
             /** Pool */

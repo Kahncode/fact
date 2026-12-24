@@ -88,6 +88,7 @@ class MirroredTask(Base):
     workflow: Mapped[str | None] = mapped_column(String(100))  # the workflow its runs take
     source_path: Mapped[str | None] = mapped_column(String(300))  # `.fact/schedules/<name>.yaml`
     due_since: Mapped[datetime | None] = _ts()  # the fire not consumed yet; None: not due
+    switched_on_at: Mapped[datetime | None] = _ts()  # a scheduled task's last switch from off to on; None: never
     # unused since a project's choices are its own (`Project.onboarding_choices`) and onboarding runs nothing; dropped
     # later
     onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON)

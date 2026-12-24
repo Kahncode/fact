@@ -6,7 +6,7 @@ from fact.api.pools import read_member
 from fact.api.project_problem_model import RedBranch
 from fact.api.project_problems import ProblemState, ProjectProblem, is_kept, problems_of
 from fact.api.projects import ref_of
-from fact.api.quiet import project_is_quiet
+from fact.api.quiet import OpenWork, open_work, project_is_quiet
 from fact.core.branch_check_models import BranchChecks
 from fact.core.enums import NotificationType, ProjectStatus
 from fact.core.models import Notification, Project, Repository
@@ -48,6 +48,7 @@ async def state_of(settings: Settings, session: AsyncSession, project: Project) 
         project=project.name,
         paused=project.paused,
         quiet=await project_is_quiet(session, project.name),
+        open_work=await open_work(session, project.id) if project.paused else OpenWork(),
         incompatible=member.incompatible,
         factory_problem=member.factory_problem,
         pools=await pool_loads(session, member.pools),

@@ -90,13 +90,46 @@ export function ProblemBanner({ project }: { project: string }) {
       className="sm:px-6"
       actions={admin && <ProblemAction project={project} problem={problem} />}
     >
-      <ProblemTitle problem={problem} />
+      <ProblemTitle project={project} problem={problem} />
     </Callout>
   );
 }
 
+/** How many of the paused project's runs or chats are open, linking to them. */
+function OpenCount({ project, count, of }: { project: string; count: number; of: "run" | "chat" }) {
+  return (
+    <Link
+      to={of === "run" ? "/projects/$project/runs" : "/projects/$project/chats"}
+      params={{ project }}
+      className="text-sage-ink hover:underline"
+    >
+      {count} {count === 1 ? of : `${of}s`}
+    </Link>
+  );
+}
+
+/** A paused project's line, with what is still open in it; nothing about it when nothing is. */
+function PausedTitle({ project, problem }: { project: string; problem: Problem }) {
+  const runs = problem.open_runs ?? 0;
+  const chats = problem.open_chats ?? 0;
+  return (
+    <>
+      <span className="font-semibold">{project} is paused</span>: fact starts nothing by itself.
+      {(runs > 0 || chats > 0) && (
+        <>
+          {" "}
+          {runs > 0 && <OpenCount project={project} count={runs} of="run" />}
+          {runs > 0 && chats > 0 && " and "}
+          {chats > 0 && <OpenCount project={project} count={chats} of="chat" />} still open.
+        </>
+      )}
+    </>
+  );
+}
+
 /** A problem's line; a usage reserve's pause says its end in the local time zone, from its own field. */
-function ProblemTitle({ problem }: { problem: Problem }) {
+function ProblemTitle({ project, problem }: { project: string; problem: Problem }) {
+  if (problem.case === "project_paused") return <PausedTitle project={project} problem={problem} />;
   if (problem.case !== "pool_reserve" || !problem.paused_until || !problem.pool) {
     return <CodeSpans text={problem.title} />;
   }

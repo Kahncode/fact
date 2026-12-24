@@ -12,6 +12,7 @@ from fact.core.hooks import HookOutput
 from fact.core.model_columns import utcnow
 from fact.core.slot_grants import GrantedPool
 from fact.core.types import RunResult
+from fake_schedules import FakeSchedules
 from fastapi import FastAPI
 from httpx import AsyncClient
 from pydantic import BaseModel
@@ -110,7 +111,7 @@ async def add_run(
         await client.patch(f"/api/v1/runs/{run['id']}", json=update)
 
 
-class FakeTemporal(FakeRoute):
+class FakeTemporal(FakeSchedules, FakeRoute):
     """
     `app.state.temporal` whose client records each started workflow id and each signal; `forbid` fails any use.
 
