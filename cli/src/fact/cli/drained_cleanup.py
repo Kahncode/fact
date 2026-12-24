@@ -1,8 +1,8 @@
 """
-A runner's and the control worker's supervisor removes by itself what drained versions and ended runs leave.
+A runner's supervisor removes by itself what drained versions and ended runs leave.
 
 `DrainedCleanup` is polled by the supervisor after `Generations` (`fact.cli.runner_follow`). On every poll it forgets
-each generation `Generations` found drained once none of its workers is alive (its record goes; quick, on the
+each generation `Generations` found drained once its worker exited (its record goes; quick, on the
 supervisor's loop). The removals themselves (`fact.cli.leftovers.sweep`) run in a thread of their own, every
 `SWEEP_INTERVAL_S` and as soon as a generation was forgotten, one pass at a time: a slow removal never holds the
 supervisor's loop, a new version's start or the workers' heartbeats (sent by the workers themselves). A pass that
@@ -18,7 +18,7 @@ from fact.cli.generations import Generations
 from fact.cli.processes import RunDir
 from fact.cli.supervisor import Changes
 from fact.core import generations
-from fact.core.generations import worker_names
+from fact.core.generations import worker_name
 from fact.core.process_records import find_process
 
 SWEEP_INTERVAL_S = 600.0
@@ -59,15 +59,15 @@ class DrainedCleanup:
         return None
 
     def _forget_drained(self) -> bool:
-        """Delete the record of each drained generation none of whose workers is alive; return whether one went."""
+        """Delete the record of each drained generation whose worker exited; return whether one went."""
         directory = self._workers.directory
         records = self._run_dir.records()
         forgot = False
         for generation in generations.all_generations(directory):
             if generation.id not in self._workers.drained or generation.id in self._workers.running:
                 continue
-            found = [records.get(name) for name in worker_names(generation)]
-            if any(r is not None and find_process(r) is not None for r in found):
+            record = records.get(worker_name(generation))
+            if record is not None and find_process(record) is not None:
                 continue  # still stopping gracefully
             generations.delete(directory, generation.id)
             self._log(f"generation {generation.id} is drained: removing it")

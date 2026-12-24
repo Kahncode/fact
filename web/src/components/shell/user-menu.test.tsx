@@ -79,7 +79,7 @@ function signedIn(factoryAdmin: boolean) {
 }
 
 test.each([
-  ["a factory admin sees API tokens, then Admin, which opens /admin/pools", true],
+  ["a factory admin sees API tokens, then Admin, which opens /admin", true],
   ["anyone else sees API tokens and no Admin", false],
 ])("%s", async (_, factoryAdmin) => {
   signedIn(factoryAdmin);
@@ -95,7 +95,7 @@ test.each([
   expect(screen.getAllByRole("menuitem")[1]).toBe(admin);
   fireEvent.click(screen.getByRole("menuitem", { name: "Admin" }));
   await vi.waitFor(() => {
-    expect(router.state.location.pathname).toBe("/admin/pools");
+    expect(router.state.location.pathname).toBe("/admin");
   });
 });
 

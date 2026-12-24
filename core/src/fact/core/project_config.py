@@ -8,10 +8,8 @@ from fact.core.benchmarks import BenchmarksConfig
 from fact.core.classification import ClassifyPaths
 from fact.core.config_files import _parse, load_config_file
 from fact.core.experiments import ExperimentConfig, valid_name
-from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings, check_pools, keyed
 from fact.core.project_extends import Extends
-from fact.core.settings import Settings
 from fact.core.step_defaults import StepDefaultsConfig
 from fact.core.version import VERSION, in_range, parse_range, range_above
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -123,11 +121,12 @@ class ProjectConfig(_Model):
         return value
 
 
-class FactoryProjectConfig(ProjectConfig):
+class BuiltinConfig(ProjectConfig):
     """
-    The factory project's `project.yaml` (`factory/.fact/`, `fact.core.factory_project`), which ships with fact.
+    The `project.yaml` of fact's built-in workflows (`builtin/.fact/`, `fact.core.builtin_workflows`), shipped with fact.
 
-    No repositories: each run works on its subject's. It is not a file projects write, so the published `project.yaml` schema (the SDK API snapshot) stays `ProjectConfig`'s.
+    No repositories: each run works on its project's. It is not a file projects write, so the published `project.yaml`
+    schema (the SDK API snapshot) stays `ProjectConfig`'s.
     """
 
     repositories: list[RepositoryConfig] = []
@@ -168,18 +167,6 @@ def incompatible(config: ProjectConfig, version: str = VERSION) -> RangeMismatch
     return RangeMismatch("below", reason)
 
 
-def for_project(name: str, config: ProjectConfig, settings: Settings) -> ProjectConfig:
-    """
-    Return the config project `name` runs by: its file as it is, except the factory project's runner pools.
-
-    The factory project has no `project.yaml` a person edits, so its pools are the factory's own, `pools` of the
-    factory settings.
-    """
-    if name != FACTORY_PROJECT:
-        return config
-    return config.model_copy(update={"pools": list(settings.pools)})
-
-
 def project_pools(project: str, config: ProjectConfig | None) -> list[RunnerPoolSettings]:
     """
     Return every pool `project` declares, the highest priority first, then as declared; one `local` without a config.
@@ -197,14 +184,14 @@ class RepoConfig(_Model):
     build: list[Command] = []
 
 
-def load_project_config(home_path: Path, *, factory: bool = False) -> ProjectConfig:
+def load_project_config(home_path: Path, *, built_in: bool = False) -> ProjectConfig:
     """
-    Load `<home_path>/.fact/project.yaml`; with `factory`, as the factory project's (`FactoryProjectConfig`).
+    Load `<home_path>/.fact/project.yaml`; with `built_in`, as the built-in workflows' (`BuiltinConfig`).
 
-    The caller says which by where it loads from (the factory pin's `factory/.fact`, or the registry name), never by
-    the file's own `name`, so a home cannot opt out of the required repositories and default workflow.
+    The caller says which by where it loads from (the factory pin's `builtin/.fact`), never by the file's own `name`,
+    so a home cannot opt out of the required repositories.
     """
-    model = FactoryProjectConfig if factory else ProjectConfig
+    model = BuiltinConfig if built_in else ProjectConfig
     return load_config_file(Path(home_path) / FACT_DIR / PROJECT_FILE, model)
 
 
@@ -213,9 +200,9 @@ def load_repo_config(repo_path: Path) -> RepoConfig:
     return load_config_file(Path(repo_path) / FACT_DIR / REPO_FILE, RepoConfig)
 
 
-def parse_project_config(text: str, path: str, *, factory: bool = False) -> ProjectConfig:
-    """Parse the text of a `.fact/project.yaml` read elsewhere (a run's container); `factory` as `load_project_config`."""
-    return _parse(text, path, FactoryProjectConfig if factory else ProjectConfig)
+def parse_project_config(text: str, path: str, *, built_in: bool = False) -> ProjectConfig:
+    """Parse the text of a `.fact/project.yaml` read elsewhere (a run's container); `built_in` as `load_project_config`."""
+    return _parse(text, path, BuiltinConfig if built_in else ProjectConfig)
 
 
 class _RepositoriesOnly(BaseModel):

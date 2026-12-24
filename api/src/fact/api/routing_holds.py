@@ -9,8 +9,8 @@ the task's source (`fact.core.tasks.events.hold`), writes the label through to t
 mirror row keeps the error (`route_held_for`) and the build id of the version that answered (`route_held_build`), so
 a second pass with the same error holds nothing again. Best effort: a failure is logged, and the start is refused anyway.
 
-`release_routing_holds` runs once a new config version of the project is current (the control worker says so,
-`POST /api/v1/projects/{project}/route-holds/release`): each routing hold of another version is released, its label
+`release_routing_holds` runs once a new config version of the project is current (the project's runner says so,
+`POST /api/v1/runner/projects/{project}/route-holds/release`): each routing hold of another version is released, its label
 removed and its `task_held` resolved, and the scheduler routes the task again on the new version. A hold a person
 already released (the label removed, its `task_held` resolved) only forgets its error.
 """

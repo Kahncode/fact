@@ -2,41 +2,23 @@
 
 How fact's Temporal workers are split into processes, which queue each activity runs on, and which credentials it uses. How a project version is loaded is in [workflow versions](workflow-versions.md), where a workspace lives is in [runners](runners.md).
 
-## Control and runners
+## The runner
 
-The worker package runs as one of three roles, each its own process: `python -m fact.worker --role control`, `--role runner` (what `fact runner` starts) and `--role github-job` ([GitHub runners](github-runners.md)). `--role` is required.
+The worker package runs as one of two roles, each its own process: `python -m fact.worker --role runner` (what `fact runner` starts) and `--role github-job` ([GitHub runners](github-runners.md)). `--role` is required.
 
-The control plane does no compute: the control worker needs no Docker, no workspace and no project code. Everything that touches a workspace runs on a runner.
+The control plane does no compute and runs no Temporal worker: the API and the task sync only start, signal and read workflows. Every workflow, control activity and workspace runs on a runner of its project. A worker for fact's own work, with the factory's credentials, does not exist: a scheduled task's fire and the restarts after an upgrade are done by the project's runner, through the API.
 
 Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md) and [The worker never runs where the agent runs](../adr/2026-11-28-the-worker-never-runs-where-the-agent-runs.md).
 
-### The control worker
+### What it serves
 
-The control worker (`worker/src/fact/worker/control_role.py`) serves the factory project `_factory` alone, in the factory's namespace: its workflows on `wf-_factory` and its control activities on `control`. It holds the GitHub App key and the factory's service token.
-
-It clones no project home and refuses any other project's version.
-
-It loads the factory project's version from its own pin, checks that each sandbox the version names has its folder, and builds no image.
-
-When it serves the newest generation it makes that version current, resolves the project's refusals and asks the API to release the routing holds another version left. With a generation, it records the factory project's home SHA and then marks the generation started.
-
-It also serves `fire_schedule`, the one unversioned factory workflow, on the `factory` queue ([internal tasks](internal-tasks.md)). An older generation's control worker never polls that queue, and one superseded while running stops polling it at its next config round, so no upgrade has to drain it.
-
-The current control worker checks in to the `control-worker` cron monitor every 5 minutes, only after Temporal answered a health check ([observability](observability.md)).
-
-The scheduler runs in the API, not in a worker ([scheduler](scheduler.md)). Each control worker start deletes a leftover `fact-scheduler` Temporal Schedule if an old dev database still has one.
-
-### The runner
-
-A runner (`worker/src/fact/worker/runner_role.py`) serves one or more pools, each keyed `<project>/<pool>`, and hosts the projects of those pools. For each project but `_factory` it runs the version's workflows on `wf-<project>`, fact's [built-in workflows](builtin-workflows.md) on `builtin-<project>` (a deployment of their own, from the first time the project's `.fact/project.yaml` reads, on each of the project's pools it serves), and its control activities on `control`, in the project's namespace.
+A runner (`worker/src/fact/worker/runner_role.py`) serves one or more pools, each keyed `<project>/<pool>`, and hosts the projects of those pools. For each project it runs the version's workflows on `wf-<project>`, fact's [built-in workflows](builtin-workflows.md) and `fire_schedule` ([internal tasks](internal-tasks.md#firing)) on `builtin-<project>` (a deployment of their own, from the first time the project's `.fact/project.yaml` reads, on each of the project's pools it serves), and its control activities on `control`, in the project's namespace.
 
 A runner hosts a project whichever of the project's pools it serves. A run on a `github` pool is therefore hosted by a long-lived runner of another pool.
 
 Several runners of one project all poll its queues, and Temporal gives each task to one of them. A project's tasks wait, "none connected", while no long-lived runner of its pools is connected, a `github` pool's included ([runner pools](runner-pools.md)).
 
 A runner runs the workspace activities of each version on every pool of its project it serves, one set of workers per pool, builds their sandbox images ([sandboxes](sandboxes.md)), and follows their `.fact/` changes. The newest generation's runner makes its projects' versions current and records them in the generation. On Windows a runner also keeps its machine awake while its projects have runs ([runner pools](runner-pools.md), Keep awake).
-
-A runner serves the factory project's version on the factory's own pools (`_factory/*`) alone: AI edit, analyses and a gate's chat are the project's built-in runs, on its own pools.
 
 A runner holds no GitHub App key and no service token. It refuses to start while its settings or environment carry either. The key's path read from a checkout's `.env` is dropped from its settings instead, and `fact dev` starts its runner without those variables.
 
@@ -68,15 +50,15 @@ Why: holding the slots reuses what happens when Docker is down, so no worker has
 
 ### Connection and namespaces
 
-Each project's workers run in its own Temporal namespace, `fact-<project>`; `_factory` and `fire_schedule` run in the factory's (`temporal.namespace`).
+Each project's workers run in its own Temporal namespace, `fact-<project>`, `fire_schedule` included. `temporal.namespace` is only the one a process connects with; nothing runs there.
 
 A process connects to Temporal once and takes a client per namespace from that connection, so one refresh of its JWT reaches every namespace.
 
-A process connected without a JWT registers a project's namespace, with the factory's retention, before it serves it. A runner connected with a JWT cannot: the API registers the missing ones when it issues the JWT ([runner access](runner-access.md)).
+A process connected without a JWT registers a project's namespace, with the factory's retention, before it serves it. A runner connected with a JWT cannot: the API registers the missing ones at its start and when it issues the JWT ([runner access](runner-access.md)).
 
 A runner that starts while a project's namespace is missing refuses that project, tries it again each config round, and serves the others.
 
-Each project's workers run in an asyncio task of their own (`version_stacks.py`), and the next config round starts again those that ended. Why: the SDK cancels the task that started a worker when the worker fails for good, which ended the whole runner, and every project on it, for one project's missing namespace. The factory project's workers stay in the process's own task, as a generation that cannot serve it must not start.
+Each project's workers run in an asyncio task of their own (`version_stacks.py`), and the next config round starts again those that ended. Why: the SDK cancels the task that started a worker when the worker fails for good, which ended the whole runner, and every project on it, for one project's missing namespace.
 
 With `temporal.jwt` on, a runner asks the API for its JWT and replaces it once two thirds of its life has passed. A failed refresh is tried again every 5 s. With `temporal.tls` it connects over TLS, trusting only `temporal.ca_cert` when set and checking against `temporal.server_name`.
 
@@ -84,14 +66,13 @@ With `temporal.jwt` on, a runner asks the API for its JWT and replaces it once t
 
 | Queue | What runs there | Who polls it |
 | --- | --- | --- |
-| `wf-<project>` | The project's workflows and its `fact.hook` and `fact.prepare_session` workflows | Its runners; the control worker for `_factory` |
-| `builtin-<project>` | fact's [built-in workflows](builtin-workflows.md) served for the project, and the same two framework workflows | Its runners |
-| `control` | Control activities, per namespace | The same processes |
+| `wf-<project>` | The project's workflows and its `fact.hook` and `fact.prepare_session` workflows | Its runners |
+| `builtin-<project>` | fact's [built-in workflows](builtin-workflows.md) served for the project, `fire_schedule`, and the same two framework workflows | Its runners |
+| `control` | Control activities, per namespace | The same runners |
 | `runner-<project>.<pool>` | `prepare_workspace` | Every runner of the pool with a free slot |
 | `past-cap-<project>.<pool>` | `prepare_workspace` of a light workspace | Every runner of the pool, whatever its slots |
 | `runner-<project>.<pool>-<machine id>` | Every workspace activity | That machine alone |
 | `runner-github-<run id>` | Every workspace activity of one run | That run's GitHub runners job |
-| `factory` | `fire_schedule` and its activity | The current control worker, unversioned |
 
 Every activity has an `ActivitySpec` (`core/src/fact/core/activity_specs.py`): its zone (`control` or `workspace`), longest duration, retries, cancellation and whether it has an effect outside its run. The zone decides the queue. A worker refuses to register an activity with no spec.
 
@@ -170,7 +151,7 @@ Both caches are keyed by the whole acting run, so a warm cache never hands a tok
 
 A call outside an acting run sends no token and fails: it never falls back to the process's credential. A refused run token (403, 404, 409) is not retried. Presigned storage requests carry no credential, so no token reaches storage.
 
-The factory project's version and `fire_schedule` keep the App and the service token. `worker/tests/test_control_credentials.py` fails on a control activity that names either outside its allowlist.
+`fire_scheduled_task`, the activity of `fire_schedule`, is the one that acts for no run: it sends the runner's pool tokens, and the API takes them for a task of their projects alone. `worker/tests/test_control_credentials.py` fails on a control activity that names the App or the service token.
 
 ## Stop file
 

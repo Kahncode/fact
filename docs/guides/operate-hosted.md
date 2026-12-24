@@ -66,7 +66,7 @@ Of the changes lost with the factory database, tasks come back from GitHub and P
 For a lost database, or a bad change to undo:
 
 1. In Supabase, **Database > Backups**, restore the newest daily backup that predates the problem, into the same project, so its URL and keys stay as they are. The API's requests fail while it restores.
-2. Redeploy `api`, whose migrations bring the restored schema up to the deployed version, then `control-worker`.
+2. Redeploy `api`, whose migrations bring the restored schema up to the deployed version.
 3. Wait for one [task sync pass](#then-wait-one-task-sync-pass).
 4. Register again each project registered since the backup (**New project**).
 5. Create again each pool token created since, and [give it to its runners](connect-a-runner.md#on-each-machine).
@@ -78,8 +78,8 @@ For a lost or corrupt `temporal-db`:
 
 1. Redeploy `temporal-db` empty. After a disk fault, you may restore its own backup instead when it is minutes old: it only spares the restart of the runs in flight.
 2. Redeploy `temporal`. It creates the schemas and registers the `default` namespace itself.
-3. Redeploy `control-worker`.
-4. Leave the runners on: the API registers each project's namespace again when its runner next asks for a Temporal JWT, within `temporal.jwt_lifetime` (10 minutes), and the runners register their versions again.
+3. Redeploy `api`: it registers every active project's namespace at its start.
+4. Leave the runners on: they register their versions again by themselves.
 5. Wait for one [task sync pass](#then-wait-one-task-sync-pass).
 
 ### Then wait one task sync pass
@@ -88,6 +88,6 @@ Wait for the next full pass, an hour after the last one started, or restart the 
 
 - A run open in the database whose workflow Temporal no longer has is recorded `stopped` (reason `lost`, logged `run_lost`). Its task starts again, resumes its branch and reuses its PR.
 - A planning run keeps its draft instead, which waits in Chats. A closed or dropped task is not started. A restart lost in turn holds its task (`fact:needs-human`) rather than starting again.
-- An open workflow the database does not know (it was restored older than Temporal) is terminated (logged `workflow_orphan_terminated`), except the factory's own `fire_schedule`.
+- An open workflow the database does not know (it was restored older than Temporal) is terminated (logged `workflow_orphan_terminated`), except a scheduled task's `fire_schedule`.
 
 These heal by themselves: tasks and PR states, read again from GitHub; the scheduled tasks' Temporal Schedules, recreated by the pass; worker deployment versions, registered again by the workers.

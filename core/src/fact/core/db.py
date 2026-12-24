@@ -38,7 +38,7 @@ class byte_order(FunctionElement[str]):  # noqa: N801 (a SQL expression, named a
     A text column to order by its bytes, the same on both databases: names starting with `_` (the system's) first.
 
     SQLite compares text by its bytes already; Postgres orders by the database's collation, which in a locale such
-    as `en_US.UTF-8` skips punctuation, so `_factory` would sort as `factory`. `COLLATE "C"` orders by bytes there.
+    as `en_US.UTF-8` skips punctuation, so `_acme` would sort as `acme`. `COLLATE "C"` orders by bytes there.
     """
 
     type = String()

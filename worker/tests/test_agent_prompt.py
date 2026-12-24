@@ -91,29 +91,29 @@ async def test_home_repo_selects_the_prompt_source(env: Env) -> None:
     assert harness.requests[0].working_directory is None  # several repositories: the agent starts in the root
 
 
-async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(env: Env, tmp_path: Path) -> None:
-    factory = tmp_path / "factory"
-    (factory / ".fact" / "prompts").mkdir(parents=True)
-    (factory / ".fact" / "prompts" / "repair.md").write_text("Repair $context against\n$sdk_api", encoding="utf-8")
-    (factory / ".fact" / "prompts" / "repair.schema.json").write_text(
+async def test_a_built_in_run_s_prompts_come_from_fact_with_the_sdk_api(env: Env, tmp_path: Path) -> None:
+    builtin = tmp_path / "builtin"
+    (builtin / ".fact" / "prompts").mkdir(parents=True)
+    (builtin / ".fact" / "prompts" / "repair.md").write_text("Repair $context against\n$sdk_api", encoding="utf-8")
+    (builtin / ".fact" / "prompts" / "repair.schema.json").write_text(
         json.dumps({"properties": {"notes": {"type": "string"}}}), encoding="utf-8"
     )
-    env.base_root = factory  # the folder the factory project's version was loaded from
+    env.base_root = builtin  # the folder fact's own `builtin/` was loaded from
     harness = FakeHarness()
 
     tools = claude_code(tools=["Read", "Bash(git:*)"])
     await env.run(harness, prompt_name="repair", factory_prompts=True, harness=tools)
 
     [request] = harness.requests
-    assert request.prompt.startswith("# Task ")  # the task block, then the factory's prompt
+    assert request.prompt.startswith("# Task ")  # the task block, then fact's prompt
     assert "---\n\nRepair ctx here against\n{" in request.prompt
     assert f'"version": "{VERSION}"' in request.prompt  # the SDK API snapshot
     assert request.answer_schema is not None
     assert "notes" in request.answer_schema["properties"]
     assert request.tools == ["Read", "Bash(git:*)"]
-    assert request.working_directory is None  # a factory run's agent starts in the workspace root
+    assert request.working_directory is None  # a built-in run's agent starts in the workspace root
     inputs = (await env.step())["inputs"]
-    assert inputs["template"] == "factory/.fact/prompts/repair.md"
+    assert inputs["template"] == "builtin/.fact/prompts/repair.md"
     assert inputs["context"]["sdk_api"].startswith("(fact's SDK API snapshot")  # the row keeps a note, not the text
 
 

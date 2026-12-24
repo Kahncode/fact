@@ -1,7 +1,7 @@
 """
 The `fact.hook` framework workflow: a project version's hooks, called outside a run (`fact.core.hooks`).
 
-Every project's workflow worker (`wf-<project>`, and `wf-_factory`) serves one, made for its version
+Every project's workflow worker (`wf-<project>`) serves one, made for its version
 (`hook_workflow`): its input is the hook's name and input JSON, its result the hook's result JSON and the build id of
 the version that answered. It calls the hook's pure function in workflow code, with no activity (`fact.sdk.hooks`);
 an unknown hook, a raise or a result that is not a workflow of the version fails it at once (a non-retryable

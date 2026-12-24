@@ -13,7 +13,6 @@ from fact.api.capacity import connected
 from fact.api.pool_pauses import effective_pauses
 from fact.api.run_counts import active_by_pool, held_by_pool
 from fact.core.capacity import RunnerSeen, capacity_hold
-from fact.core.factory_project import is_factory
 from fact.core.pools import RunnerPoolSettings, pool_owner
 from fact.core.scheduler import PoolLoad
 from fact.core.scheduler_models import PoolGrant
@@ -28,12 +27,12 @@ def _hold(pool: RunnerPoolSettings, runners: dict[str, list[RunnerSeen]]) -> str
 
     A `github` pool has no runners waiting for work: each run dispatches its own job, so its cap holds it, and no
     long-lived runner of its project's pools connected: the project's workflows run on those runners
-    (`docs/spec/project-isolation.md`, Project isolation; the factory's run in the control worker).
+    (`docs/spec/project-isolation.md`, Project isolation).
     """
     if pool.runner_workflow is None:
         return capacity_hold(pool.name, runners.get(pool.name, []))
     owner = pool_owner(pool.name)
-    if is_factory(owner) or any(pool_owner(key) == owner and seen for key, seen in runners.items()):
+    if any(pool_owner(key) == owner and seen for key, seen in runners.items()):
         return ""
     return f"no long-lived runner of project {owner}'s pools is connected to run its workflows"
 

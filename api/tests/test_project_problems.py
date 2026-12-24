@@ -21,8 +21,8 @@ from httpx import AsyncClient
 POOL = "fact/docker"
 PROBLEMS = "/api/v1/projects/fact/problems"
 HEARTBEAT = "/api/v1/runner/heartbeat"
-REFUSAL = {"class": "project", "worker": "control", "home_sha": "a" * 40, "file": ".fact/project.yaml", "line": 3}
-DOCKER = {"class": "machine", "worker": "runner", "machine_id": "studio-mac", "pool": POOL}
+REFUSAL = {"class": "project", "home_sha": "a" * 40, "file": ".fact/project.yaml", "line": 3}
+DOCKER = {"class": "machine", "machine_id": "studio-mac", "pool": POOL}
 
 
 async def _problems(client: AsyncClient) -> list[tuple[str, str]]:

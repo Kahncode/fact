@@ -68,7 +68,6 @@ import {
   KeyRound,
   UserCheck,
   OctagonAlert,
-  Server,
   ShieldUser,
   Star,
   type LucideIcon,
@@ -130,7 +129,6 @@ export const Icons = {
   user: User, // a session without an account: local `fact dev`
   apiTokens: Key, // a person's API tokens (`/account/api-tokens`), the user menu's API tokens
   admin: ShieldUser, // the factory's admin pages (`/admin`), the user menu's Admin
-  pools: Server, // runner pools: Admin's Pools
   dangerZone: OctagonAlert, // the factory's halt and Stop all: Admin's Danger zone
   // actions: a button that does something gets its verb's icon before its label (navigation and Cancel get none)
   start: Play, // starts work now: Run now, Resume project

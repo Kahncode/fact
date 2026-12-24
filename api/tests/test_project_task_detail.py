@@ -6,11 +6,9 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fact.api import organizations
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.store import find
 from fact.api.routers.project_tasks import VIEW_HYDRATE_AFTER
-from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import Notification, Project, Run
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -101,7 +99,7 @@ async def _reader(app: FastAPI, role: str | None) -> AsyncIterator[AsyncClient]:
     async with app.state.sessions() as session, session.begin():
         row = await session.scalar(select(Project).where(Project.name == PROJECT))
         assert row is not None
-        row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        row.internal = False
         row.visibility = "public"
     headers = cookie_headers(await person(app, f"reader-{role}", {PROJECT: role})) if role else {}
     transport = ASGITransport(app=app, raise_app_exceptions=False)

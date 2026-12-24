@@ -4,7 +4,7 @@ The demo snapshot's database: copied read only, then cut down to the listed tabl
 A table is kept because it is listed here (`KEPT`), with the columns listed for it: every other table is emptied and
 named in the report, so a table added later is left out until someone lists it; a column not listed is blanked (NULL),
 and one that cannot be is an error naming it. Users, sessions, tokens, the audit log, webhook deliveries, runner and
-pool rows and the factory project are never listed (`docs/spec/demo.md`, The demo).
+pool rows are never listed (`docs/spec/demo.md`, The demo).
 """
 
 import sqlite3

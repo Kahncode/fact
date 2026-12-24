@@ -11,10 +11,9 @@ import asyncio
 
 import httpx
 from fact.core.config_files import ConfigError
-from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.github import app as github_app
-from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig, for_project, parse_project_config
+from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig, parse_project_config
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
 
@@ -102,7 +101,7 @@ async def project_settings_text(
     path = project_path(ref)
     if path is None:
         text = await _home_text(settings, ref.home, app)
-        return for_project(ref.name, _parse_home(text, ref.home), settings), text
+        return _parse_home(text, ref.home), text
     file = path / FACT_DIR / PROJECT_FILE
     try:
         text = await asyncio.to_thread(file.read_text, "utf-8")
@@ -113,8 +112,7 @@ async def project_settings_text(
         msg = f"{file}: cannot read file: {exc}"
         raise HomeError(msg) from exc
     try:
-        config = parse_project_config(text, str(file), factory=is_factory(ref.name))
-        return for_project(ref.name, config, settings), text
+        return parse_project_config(text, str(file)), text
     except ConfigError as exc:
         raise HomeConfigError(str(exc)) from exc
 

@@ -4,7 +4,7 @@ What each page reads and does, where the code alone does not make it plain. What
 
 ## Home
 
-`/` is Home's Overview: what needs you across projects, then your projects, those needing you first. The factory project has no card there. With no project of your own, it sends you to New project.
+`/` is Home's Overview: what needs you across projects, then your projects, those needing you first. With no project, it sends you to New project.
 
 Needs you there is the first 5 rows of Home's Inbox by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
 
@@ -60,7 +60,8 @@ The card of a refused version says whose problem it is, by the refusal's class. 
 
 - `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. In fact, it opens AI edit with a first message holding the whole error, the commit and the factory's fact version, and nothing starts before Send. With the person's agent, the prompt holds the same.
 - `access` leads to the project's Settings.
-- `factory` and `machine` say that no change in a project fixes it, what whoever runs the factory must do, and link to Admin's Pools. A missing harness or pool also links the project's config, which could name another.
+- `factory` says that no change in a project fixes it and what whoever runs the factory must do. A missing harness also links the project's config, which could name another.
+- `machine` names the runner and its pool, says that no change in `.fact/` fixes it and what to do on that machine, and an admin's **Open Runners** leads to the project's Runners.
 
 ## Tasks
 
@@ -249,4 +250,4 @@ Until it is live, an admin can **Abandon** it, which deletes the project as Dele
 
 ## Admin
 
-Admin is for factory admins: Pools, the factory project's own runner pools, and the Danger zone, framed as a project's: a row halts or releases the factory, another stops all open runs. Halting and releasing each ask for a reason, as does stopping all open runs. Nothing there is deleted, so nothing asks for a confirmation.
+Admin is for factory admins: Invite beta-tester, where the factory can invite, and the Danger zone, which `/admin` opens, framed as a project's: a row halts or releases the factory, another stops all open runs. Halting and releasing each ask for a reason, as does stopping all open runs. Nothing there is deleted, so nothing asks for a confirmation.

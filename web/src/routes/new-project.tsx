@@ -5,7 +5,6 @@ import { Page } from "@/components/page";
 import { DeletedNotice } from "@/components/projects/deleted-notice";
 import { FirstSteps } from "@/components/projects/first-steps";
 import { NewProject } from "@/components/projects/new-project";
-import { noProjectYet } from "@/lib/factory";
 
 /**
  * `/new/project`: create a project, which starts its onboarding, then open its onboarding view (`onRegistered`).
@@ -24,7 +23,7 @@ export function NewProjectPage({
   onRegistered: (name: string) => void | Promise<void>;
 }) {
   const projects = useQuery(projectsQuery);
-  const first = projects.data !== undefined && noProjectYet(projects.data);
+  const first = projects.data?.length === 0;
   const reachable = useQuery(reachableRepositoriesQuery);
   const none = reachable.data && !reachable.data.error && reachable.data.repositories.length === 0;
   return (

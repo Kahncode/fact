@@ -27,13 +27,11 @@ A project extending a repository base (`extends: {repo, ref}`, `fact.worker.base
 its base's SHA together: each round asks the base's ref once (`VersionOps.base`, one `ls-remote` per base and round
 whatever the number of projects naming it, `VersionOps.new_round`), and a base moving loads a new version of every
 project extending it, checked and made current like a home commit, the old one draining; `stock` moves only with the
-generation. A new fact version still needs `fact use` and a new generation. The factory project is never watched: its `.fact/` is
-the factory's own (`factory_loader.py`), so its new version comes only with a new generation.
+generation. A new fact version still needs `fact use` and a new generation.
 """
 
 from collections.abc import Callable
 
-from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.core.refusals import RefusalClass
 from fact.worker.generation import Refused, check_duplicates
@@ -76,12 +74,11 @@ class ConfigVersions:
         `refused` at start by what a commit settles is not loaded again at the same SHA. Every refusal but a `machine`
         one is notified now; those are retried by the rounds, and notified once they last.
         """
-        self._homes = {p: h for p, h in (homes or {}).items() if not is_factory(p)}
+        self._homes = dict(homes or {})
         for version in current:
             self.current[version.project] = version
             self._seen[version.project] = pin(version.home_sha, base_sha_of(version))
-            if not is_factory(version.project):
-                self._homes[version.project] = version.home
+            self._homes[version.project] = version.home
         for item in refused or []:
             if item.project is None or item.project in self.current:
                 continue
@@ -154,7 +151,7 @@ class ConfigVersions:
             log.warning("project_registry_unreadable", error=str(exc))
             return
         for project, home in homes.items():
-            if project not in self._homes and not is_factory(project):
+            if project not in self._homes:
                 log.info("project_registered", project=project, home=home)
                 self._homes[project] = home
                 self.dropping.discard(project)  # registered again: nothing more to remove

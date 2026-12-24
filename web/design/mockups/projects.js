@@ -3,13 +3,12 @@
 (() => {
   addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>' });
   const H = HOME_PARTS;
-  const STATUS = { Active: "passed", Onboarding: "running", Paused: "waiting", "Built in": "queued" };
-  const FACTORY = H.FACTORY;
-  const ALL = [...H.PROJECTS, FACTORY];
+  const STATUS = { Active: "passed", Onboarding: "running", Paused: "waiting" };
+  const ALL = H.PROJECTS;
 
   const n = (value, strong = false) => `<span style="font-family:var(--font-mono);${strong ? "font-weight:700" : "color:var(--ink-muted)"}">${value}</span>`;
   const nameCell = (p) =>
-    `<div class="stack" style="gap:0"><a href="#" style="font:600 16px/24px var(--font-heading);color:inherit;text-decoration:none">${p.name}</a>${p.repo ? `<code class="cap" style="font-family:var(--font-mono)">${p.repo}</code>` : `<span class="cap">${p.about}</span>`}</div>`;
+    `<div class="stack" style="gap:0"><a href="#" style="font:600 16px/24px var(--font-heading);color:inherit;text-decoration:none">${p.name}</a><code class="cap" style="font-family:var(--font-mono)">${p.repo}</code></div>`;
   const merged = (p) =>
     `<span class="row" style="gap:8px;flex-wrap:nowrap;white-space:nowrap">${H.mline(p.merged)}${n(H.total(p), true)}${p.last ? `<span class="cap">· last ${p.last}</span>` : ""}</span>`;
   function row(p) {
@@ -67,7 +66,7 @@
     area: "Projects",
     name: "Projects",
     frame: "plain",
-    note: "Every project the factory works on, the factory's own included, with what needs you and its last 7 days.",
+    note: "Every project the factory works on, with what needs you and its last 7 days.",
     states: Object.keys(BODY),
     desktop: (state) => HOME_PARTS.fill(head + BODY[state]()),
     phone,

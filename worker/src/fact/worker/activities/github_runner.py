@@ -3,8 +3,8 @@ A `github` pool's job, from the control zone (`docs/spec/github-runners.md`, Git
 
 - `dispatch_github_runner`: dispatch the project's runner workflow in the run's home, on its default branch, with the
   run id, the factory SHA and the home SHA as its only inputs (`fact.core.github.actions.dispatch_inputs`), find the
-  Actions run it created (by its name, `run_name`) and record it through the API (`PUT /runs/{id}/github-dispatch`),
-  which the job's OIDC exchange checks. It returns the Actions run id. It dispatches at most once per call: an attempt
+  Actions run it created (by its name, `run_name`), which the API records for the job's OIDC exchange to check. It
+  returns the Actions run id. It dispatches at most once per call: an attempt
   that dispatched heartbeats `DISPATCHED`, and a later attempt that sees it only looks for the run, failing for good
   when it still is not listed (the workflow likely lacks its `run-name`). A retry without it first looks for a run an
   earlier attempt dispatched (waiting `FIND_WINDOW` for it to show) and dispatches only when there is none.
@@ -14,21 +14,18 @@ A `github` pool's job, from the control zone (`docs/spec/github-runners.md`, Git
 The factory SHA is this worker's build (`fact.worker.loader.factory_sha`) and the home SHA its project version's, so
 the job runs the build and the `.fact/` its run is pinned to.
 
-What reaches GitHub is a `GitHubJobs`: `AppGitHubJobs`, the GitHub App and the process's own credential (the control
-worker, for the factory project's version), or `ApiGitHubJobs`, the API's `github-job` routes called with the run's
-own token (a project's version on its runners, which hold no App key: `fact.api.routers.runner_github_jobs`, which
-dispatches with the API's App and records the dispatch itself, so a run's credential never writes the record).
+A runner holds no GitHub App key, so what reaches GitHub is `ApiGitHubJobs`: the API's `github-job` routes, called with
+the run's own token (`fact.api.routers.runner_github_jobs`, which dispatches with the API's App and records the dispatch
+itself, so a run's credential never writes the record).
 """
 
 import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
-from typing import Protocol
 
 import httpx
 from fact.core.activity_contract import CANCEL_GITHUB_RUNNER, DISPATCH_GITHUB_RUNNER
-from fact.core.github import GitHubApp
-from fact.core.github.actions import cancel_run, dispatch_inputs, dispatch_workflow, find_run, run_name
+from fact.core.github.actions import dispatch_inputs, run_name
 from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.logging import bind_run, get_logger
 from fact.worker.heartbeats import previous_details, report
@@ -44,26 +41,6 @@ FIND_INTERVAL = timedelta(seconds=3)
 DISPATCHED = "dispatched"  # the heartbeat of an attempt that dispatched: no later attempt dispatches again
 
 
-class GitHubJobs(Protocol):
-    """What the dispatch does on GitHub, for the run the call names."""
-
-    async def find(self, run_id: str, repository: str, workflow: str, after: int = 0) -> int | None:
-        """Return the Actions run `workflow` was dispatched as for the run, None while GitHub lists none past `after`."""
-        ...
-
-    async def dispatch(self, run_id: str, repository: str, workflow: str, ref: str, inputs: dict[str, str]) -> None:
-        """Dispatch `workflow` for the run on `ref` with `inputs`."""
-        ...
-
-    async def record(self, run_id: str, repository: str, actions_run_id: int) -> None:
-        """Record that the run's job is `actions_run_id` (what the job's OIDC exchange checks)."""
-        ...
-
-    async def cancel(self, run_id: str, repository: str, actions_run_id: int) -> bool:
-        """Cancel the Actions run; False when it had already completed."""
-        ...
-
-
 def _refused(what: str, answer: httpx.Response) -> None:
     """Fail for good on a refusal (4xx), retry on anything else that is not a success."""
     if answer.is_client_error:
@@ -72,53 +49,8 @@ def _refused(what: str, answer: httpx.Response) -> None:
     answer.raise_for_status()
 
 
-class AppGitHubJobs:
-    """The GitHub App and the process's own credential: the control worker's, for the factory project's version."""
-
-    def __init__(self, github: GitHubApp | None, api_base_url: str, http: httpx.AsyncClient) -> None:
-        self._github = github
-        self._base = api_base_url.rstrip("/") + API_PREFIX
-        self._http = http
-
-    def _app(self) -> GitHubApp:
-        if self._github is None:
-            msg = "a github runner pool needs the GitHub App: the control worker has none"
-            raise ApplicationError(msg, non_retryable=True)
-        return self._github
-
-    async def find(self, run_id: str, repository: str, workflow: str, after: int = 0) -> int | None:
-        app = self._app()
-        token = await app.installation_token(repository)
-        async with app.api_client(token.token) as client:
-            return await find_run(client, repository, workflow, run_id, after)
-
-    async def dispatch(self, run_id: str, repository: str, workflow: str, ref: str, inputs: dict[str, str]) -> None:
-        del run_id  # in `inputs`
-        app = self._app()
-        token = await app.installation_token(repository)
-        async with app.api_client(token.token) as client:
-            await dispatch_workflow(client, repository, workflow, ref, inputs)
-
-    async def record(self, run_id: str, repository: str, actions_run_id: int) -> None:
-        body = {"repository": repository, "actions_run_id": actions_run_id}
-        answer = await self._http.put(f"{self._base}/runs/{run_id}/github-dispatch", json=body)
-        _refused(f"recording the job of run {run_id}", answer)
-
-    async def cancel(self, run_id: str, repository: str, actions_run_id: int) -> bool:
-        del run_id
-        app = self._app()
-        token = await app.installation_token(repository)
-        async with app.api_client(token.token) as client:
-            return await cancel_run(client, repository, actions_run_id)
-
-
 class ApiGitHubJobs:
-    """
-    The API's `github-job` routes with the run's own token (`http`, a run-scoped client).
-
-    A project version's on its runners, which hold no App key. The API records the dispatch itself when it finds the
-    job, so `record` does nothing.
-    """
+    """The API's `github-job` routes with the run's own token (`http`, a run-scoped client)."""
 
     def __init__(self, api_base_url: str, http: httpx.AsyncClient) -> None:
         self._base = api_base_url.rstrip("/") + API_PREFIX
@@ -128,6 +60,7 @@ class ApiGitHubJobs:
         return f"{self._base}/runner/runs/{run_id}/github-job/{action}"
 
     async def find(self, run_id: str, repository: str, workflow: str, after: int = 0) -> int | None:
+        """Return the Actions run `workflow` was dispatched as for the run, None while GitHub lists none past `after`."""
         body = {"repository": repository, "workflow": workflow, "after": after}
         answer = await self._http.post(self._url(run_id, "find"), json=body)
         _refused(f"finding the job of run {run_id}", answer)
@@ -135,6 +68,7 @@ class ApiGitHubJobs:
         return None if found is None else int(found)
 
     async def dispatch(self, run_id: str, repository: str, workflow: str, ref: str, inputs: dict[str, str]) -> None:
+        """Dispatch `workflow` for the run on `ref` with `inputs`."""
         body = {
             "repository": repository,
             "workflow": workflow,
@@ -146,10 +80,8 @@ class ApiGitHubJobs:
             f"dispatching the job of run {run_id}", await self._http.post(self._url(run_id, "dispatch"), json=body)
         )
 
-    async def record(self, run_id: str, repository: str, actions_run_id: int) -> None:
-        del run_id, repository, actions_run_id  # the API recorded it when it found it
-
     async def cancel(self, run_id: str, repository: str, actions_run_id: int) -> bool:
+        """Cancel the Actions run; False when it had already completed."""
         body = {"repository": repository, "actions_run_id": actions_run_id}
         answer = await self._http.post(self._url(run_id, "cancel"), json=body)
         _refused(f"cancelling the job of run {run_id}", answer)
@@ -159,14 +91,14 @@ class ApiGitHubJobs:
 class GitHubRunnerActivities:
     def __init__(
         self,
-        jobs: GitHubJobs,
+        jobs: ApiGitHubJobs,
         home_sha: str | None,
         factory: Callable[[], Awaitable[str]] = factory_sha,
         *,
         interval: timedelta = FIND_INTERVAL,
         window: timedelta = FIND_WINDOW,
     ) -> None:
-        """`jobs`: GitHub, through the App or the API; `home_sha`: the project version these activities serve."""
+        """`jobs`: GitHub, through the API; `home_sha`: the project version these activities serve."""
         self._jobs = jobs
         self._home_sha = home_sha
         self._factory = factory
@@ -175,7 +107,7 @@ class GitHubRunnerActivities:
 
     @activity.defn(name=DISPATCH_GITHUB_RUNNER)
     async def dispatch_github_runner(self, spec: DispatchGitHubRunnerInput) -> int:
-        """Dispatch the run's job unless an earlier attempt did; record its Actions run and return its id."""
+        """Dispatch the run's job unless an earlier attempt did; return the id of its Actions run."""
         with bind_run(spec.run_id):
             if self._home_sha is None:
                 msg = f"run {spec.run_id} has no home SHA to dispatch its job with"
@@ -199,8 +131,7 @@ class GitHubRunnerActivities:
                     f" {run_name(spec.run_id)!r}: the workflow needs `run-name: fact run ${{{{ inputs.run_id }}}}`"
                 )
                 raise ApplicationError(msg, non_retryable=True)
-            await self._jobs.record(spec.run_id, spec.repository, found)
-            log.info("github_runner_recorded", repository=spec.repository, actions_run_id=found)
+            log.info("github_runner_found", repository=spec.repository, actions_run_id=found)
             return found
 
     async def _find(self, spec: DispatchGitHubRunnerInput | CancelGitHubRunnerInput, window: timedelta) -> int | None:

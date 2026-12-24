@@ -1,8 +1,8 @@
 """
 A restart is the factory's start, not a person's: a pause, the daily budget, the cap and the capacity hold its run.
 
-A breaking upgrade stops acme's and beta's runs and starts their tasks again (`fact.api.breaking_upgrade`), each on its
-own pool, capped at 2; the lost run's restart is in `test_lost_runs.py`. No worker runs: Temporal is a fake recording
+A breaking upgrade stops acme's and beta's runs (`fact.api.breaking_upgrade`) and their tasks start again once each
+project is served (`fact.api.upgrade_restarts`), each on its own pool, capped at 2; the lost run's restart is in `test_lost_runs.py`. No worker runs: Temporal is a fake recording
 each start and each slot granted, and a test ends a run by recording it.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fact.api import breaking_upgrade
+from fact.api import breaking_upgrade, upgrade_restarts
 from fact.api.scheduler import start_next, start_ready
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
@@ -41,6 +41,7 @@ from scheduler_env import (
 )
 from sqlalchemy import update
 from task_repo import PROJECT
+from upgrade_env import Deployments
 
 FIRST, RESTART = "run-gh-acme-app-4-1", "run-gh-acme-app-4-2"
 BETA_RESTART = f"run-fact-{BETA}-a-2"
@@ -62,6 +63,10 @@ class Handle(FakeHandle):
 
 
 class Temporal(FakeTemporal):
+    def __init__(self, sha: str) -> None:
+        super().__init__()
+        self.workflow_service = Deployments(sha)  # each project's runner made the API's version current
+
     def get_workflow_handle(self, workflow_id: str) -> Handle:
         return Handle(self, workflow_id)
 
@@ -88,7 +93,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp) -> Temporal:
     await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
-    app.state.temporal = Temporal()
+    app.state.temporal = Temporal(app.state.factory_version[0])
     await connect_runner(app.state)
     await connect_runner(app.state, BETA_POOL, machine="m2")
     return app.state.temporal
@@ -105,10 +110,15 @@ async def _stop(app: FastAPI, client: AsyncClient, *projects: str) -> list[str]:
     return runs
 
 
+async def _served(app: FastAPI) -> None:
+    """Each project's runner says it serves the API's version: its stopped tasks start again, then its pool fills."""
+    await upgrade_restarts.serve(app.state, ["acme", BETA])
+
+
 async def _restart(app: FastAPI) -> None:
     """End the upgrade, whose tasks start again and whose projects' pools then fill."""
     await breaking_upgrade.withdraw(app.state)
-    await breaking_upgrade.advance(app.state)
+    await _served(app)
 
 
 async def _pause(client: AsyncClient, clock: Clock, *, minutes: int = 10) -> None:
@@ -190,7 +200,7 @@ async def test_a_restart_waits_for_a_slot_under_the_cap_and_for_a_free_runner_be
     await _stop(app, client, PROJECT)
     await breaking_upgrade.withdraw(app.state)
     mine = [(await client.post("/api/v1/runs", json={"task_key": f"gh:acme/app#{n}"})).json()["run_id"] for n in (5, 6)]
-    await breaking_upgrade.advance(app.state)
+    await _served(app)
     assert temporal.signals == []  # the two runs a person started fill the cap
     assert (await _run(client, RESTART))["pool_hold"] is None  # it waits for a slot, on no hold
 

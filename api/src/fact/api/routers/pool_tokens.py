@@ -1,20 +1,19 @@
 """
 The runner pools and their pool tokens (`user` routes). A pool is keyed `<project>/<pool>` (`fact.core.pools`).
 
-- `GET /api/v1/pools` (a factory admin): every pool, the factory's own and each project's, with its tokens not revoked
+- `GET /api/v1/pools` (a factory admin): every project's every pool, with its tokens not revoked
   (and any other pool that still has some, `pool_type` null), never a token itself, its connected runners
   (`fact.api.capacity`) with why they take no new run, if they do not (`hold`), and the pause that holds it now, with
-  who set it and until when, or none for a person's (`pause`). What Settings' Runners section and `/admin/pools` show
-  is in it too: its priority, its cap and the slots its runs hold, its runners (`connections`: one per token a heartbeat bound to
+  who set it and until when, or none for a person's (`pause`). What Settings' Runners section shows is in
+  it too: its priority, its cap and the slots its runs hold, its runners (`connections`: one per token a heartbeat bound to
   its machine, connected or not, with the token's name, how it runs the pool (`type`, `docker` or `local`), its slots
   and free ones, last seen, fact version, hold, how each harness its machine runs signs in, never a value, and the runs it
   holds with their task titles; plus a runner connected with the
   factory's own credential, with no token) and its tokens no runner used yet (`waiting`, "Waiting to connect").
-- `GET /api/v1/pools/{project}` (an admin of the project; a factory admin for `_factory`): the same for the project's
-  own pools. Both list a project's pools by priority, the one its runs go to first at the top.
-- `POST /api/v1/pools/{project}/{pool}/tokens`: create one (201) for a pool the project declares (the factory's pool:
-  `_factory`); the response is the only time the token is shown. A project's admin, a factory admin for the factory's,
-  by their own session: an API token never makes one.
+- `GET /api/v1/pools/{project}` (an admin of the project): the same for the project's own pools. Both list a project's
+  pools by priority, the one its runs go to first at the top.
+- `POST /api/v1/pools/{project}/{pool}/tokens`: create one (201) for a pool the project declares; the
+  response is the only time the token is shown. A project's admin, by their own session: an API token never makes one.
 - `PATCH /api/v1/pools/{project}/{pool}/tokens/{id}`: rename it, which is its runner's name; the token keeps working.
 - `DELETE /api/v1/pools/{project}/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.
 """
@@ -197,7 +196,7 @@ async def _listed(request: Request, session: AsyncSession, owner: str | None) ->
 
 
 async def declared(request: Request, session: AsyncSession, key: str) -> RunnerPoolSettings:
-    """Return the pool of `key`; 404 when its project (the factory, for `_factory`) declares none by that name."""
+    """Return the pool of `key`; 404 when its project declares none by that name."""
     found = find_pool(await all_pools(request.app.state.settings, session), key)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown runner pool: {key}")

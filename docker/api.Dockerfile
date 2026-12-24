@@ -68,8 +68,8 @@ COPY core/src/fact/core/betterleaks.py core/src/fact/core/release_download.py /t
 RUN python -I /tmp/fact-tools/betterleaks.py /opt/fact/tools && rm -r /tmp/fact-tools
 COPY . .
 RUN uv sync --locked --no-dev --package fact-api
-# The commit the image is built from (the image has no `.git`): `GET /api/v1/version` names it, and the control worker
-# and the runners follow it. Railway passes its own RAILWAY_GIT_COMMIT_SHA to the build; FACT_FACTORY_SHA (CI's
+# The commit the image is built from (the image has no `.git`): `GET /api/v1/version` names it, and the runners
+# follow it. Railway passes its own RAILWAY_GIT_COMMIT_SHA to the build; FACT_FACTORY_SHA (CI's
 # `images` job) takes precedence. Set below every step that does not need it, so a new commit reuses the dependency
 # and betterleaks layers above.
 ARG FACT_FACTORY_SHA=""

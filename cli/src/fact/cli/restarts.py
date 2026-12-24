@@ -1,13 +1,11 @@
 """
-Stop a run and start its task again: shared by the breaking upgrade and the cloud upgrade.
-
-Used by `fact.cli.breaking` and `fact.cli.cloud_upgrade`.
+Stop a run and start its task again, for the local breaking upgrade (`fact.cli.breaking`).
 
 A run is asked to stop gracefully on its own version (`POST /runs/{id}/stop`), once per process: it writes its
-handoff note and keeps its branch and PR. Once it shows `stopped`, its task starts again as a restart
-(`POST /runs` with `restart_of`: the factory's start, which a pool's pause and the project's budget hold; it releases the hold the stop added; the new run resumes the branch,
-reuses the PR and gets the note in its task block). A refused start is logged and skipped. A run that ended another way
-(merged, closed, needs a person) is not started again.
+handoff note and keeps its branch and PR. Once it shows `stopped`, its task starts again as a restart (`POST /runs`
+with `restart_of`: the factory's start, which a pool's pause and the project's budget hold). It releases the hold the
+stop added; the new run resumes the branch, reuses the PR and gets the note in its task block. A refused start is
+logged and skipped. A run that ended another way (merged, closed, needs a person) is not started again.
 """
 
 from collections.abc import Callable
@@ -34,8 +32,7 @@ class Restarts:
         self._log(f"{run.task_key}: ended {outcome or 'with no outcome'} while stopping; not started again")
         return True
 
-    def start_again(self, run: OpenRun, *, handoff: bool = True) -> str | None:
-        """Restart the run's task; return why it was refused (logged), or None."""
-        refused = self._api.start(run.task_key, run.project, handoff=handoff, restart_of=run.run_id)
+    def start_again(self, run: OpenRun) -> None:
+        """Restart the run's task; a refusal is logged."""
+        refused = self._api.start(run.task_key, run.project, restart_of=run.run_id)
         self._log(f"{run.task_key}: not started again: {refused}" if refused else f"{run.task_key}: started again")
-        return refused

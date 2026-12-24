@@ -1,5 +1,5 @@
 """
-`fact dev --pinned`'s worker generations: a control worker and a runner per generation that should run.
+`fact dev --pinned`'s worker generations: a runner per generation that should run.
 
 A generation (`fact.core.generations`) is a factory pin with each project's home SHA, recorded under
 `<data_dir>/run/generations/`. What should run: the newest generation, plus every older one with a version Temporal
@@ -9,11 +9,11 @@ still needs a worker for (`fact.cli.drainage`: current, ramping or `DRAINING`). 
   generation is recorded, the API restarts from the new pin and the new generation's worker starts next to the old
   ones; its worker makes its versions current (the follower also adds one of the same pin when a project's home
   branch moves, `add`);
-- a newest generation whose control worker exits before it started (`<id>.starting` still there; the control worker
-  removes it, and the runner waits for that) failed: it is deleted, so the one before it stays current and newest,
-  and the next check tries again (`exited`); a runner whose generation is gone exits and is not started again;
+- a newest generation whose runner exits before it started (`<id>.starting` still there; the runner removes it)
+  failed: it is deleted, so the one before it stays current and newest,
+  and the next check tries again (`exited`);
 - an older generation that should run and has no worker gets one, from its own pin (after a reboot, say);
-- an older generation whose versions are all drained has its workers stopped gracefully, and so has one whose
+- an older generation whose versions are all drained has its runner stopped gracefully, and so has one whose
   versions are all the newest's once that one started (a home commit outside `.fact/` keeps the build ids): the
   newest's worker polls the same build ids.
 
@@ -31,14 +31,13 @@ from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.supervisor import Changes
 from fact.cli.use import PinError, current_pin, factory_checkout
 from fact.core import generations
-from fact.core.generations import WORKER_PREFIX, Generation, single_worker_name, worker_name, worker_names
+from fact.core.generations import WORKER_PREFIX, Generation, worker_name
 from fact.core.process_records import find_process
 from fact.core.settings import Settings
 
 CHECK_INTERVAL_S = 15.0
 
-# (its pin's checkout, generation) to its workers' commands: the control worker, then the runner
-WorkerSpec = Callable[[Path, Generation], list[ChildSpec]]
+WorkerSpec = Callable[[Path, Generation], ChildSpec]  # (its pin's checkout, generation) to its runner's command
 ApiSpec = Callable[[Path], list[ChildSpec]]  # a pin's checkout to the API's command and those that follow it (the sync)
 InUse = Callable[[Sequence[Version]], InUseAnswer]
 
@@ -84,14 +83,14 @@ class Generations:
         newest = self.newest(checkout)
         self._api_build = checkout.name
         records = run_dir.records()
-        specs = list(self._worker_spec(checkout, newest))
+        specs = [self._worker_spec(checkout, newest)]
         self.running = {newest.id}
         for generation in generations.all_generations(self.directory):
-            found = [records.get(name) for name in worker_names(generation)]
-            if generation.id == newest.id or not any(r is not None and find_process(r) for r in found):
+            record = records.get(worker_name(generation))
+            if generation.id == newest.id or record is None or find_process(record) is None:
                 continue
             if (spec := self._spec(generation)) is not None:
-                specs += spec
+                specs.append(spec)
                 self.running.add(generation.id)
         return specs
 
@@ -106,7 +105,7 @@ class Generations:
         changes = Changes(tuple(start), tuple(stop))
         return changes or None
 
-    def _spec(self, generation: Generation) -> list[ChildSpec] | None:
+    def _spec(self, generation: Generation) -> ChildSpec | None:
         checkout = self._locate(generation.factory)
         if self._ready(checkout):
             return self._worker_spec(checkout, generation)
@@ -119,10 +118,10 @@ class Generations:
         """
         Record a new generation of `checkout` and return its workers, after the API (and the task sync) when it runs another pin.
 
-        Without `api_spec` (`fact runner`, `fact control`: the API runs elsewhere and leads) only the workers.
+        Without `api_spec` (`fact runner`: the API runs elsewhere and leads) only the runner.
         """
         generation = generations.create(self.directory, checkout.name)
-        specs = list(self._worker_spec(checkout, generation))
+        specs = [self._worker_spec(checkout, generation)]
         if self._api_spec is not None and checkout.name != self._api_build:
             self._log(f"pinned {checkout.name[:12]}: restarting the API")
             specs[:0] = self._api_spec(checkout)
@@ -138,24 +137,20 @@ class Generations:
             self._log(f"generation {generation.id} is retired by the breaking upgrade: stopping its workers")
             generations.delete(self.directory, generation.id)
             self.running.discard(generation.id)
-        return [name for g in found[:-1] for name in worker_names(g)]
+        return [worker_name(g) for g in found[:-1]]
 
     def exited(self, name: str, code: int | None) -> bool:
         """
-        Return whether to start a child that exited again: not the newest generation's control worker before it started.
+        Return whether to start a child that exited again: not the newest generation's runner before it started.
 
-        That generation is deleted, so the one before it stays current; the next check adds it again. Nor a worker of
-        a generation no longer recorded: its runner exits once its generation is deleted.
+        That generation is deleted, so the one before it stays current; the next check adds it again. Nor the runner
+        of a generation no longer recorded.
         """
         found = generations.all_generations(self.directory)
-        if name.startswith(WORKER_PREFIX) and all(name not in worker_names(g) for g in found):
+        if name.startswith(WORKER_PREFIX) and all(name != worker_name(g) for g in found):
             return False
         newest = found[-1] if found else None
-        if (
-            len(found) <= 1
-            or newest is None
-            or name not in (worker_name(newest, "control"), single_worker_name(newest))
-        ):
+        if len(found) <= 1 or newest is None or name != worker_name(newest):
             return True  # the first generation has none to fall back on: it is started again
         failed, previous = found[-1], found[-2]
         if generations.started(self.directory, failed.id):
@@ -178,7 +173,7 @@ class Generations:
         if latest is not None and latest.factory == checkout.name:
             if latest.id not in self.running and (spec := self._spec(latest)) is not None:
                 self._log(f"generation {latest.id} is the newest: starting its workers")  # after a failed upgrade
-                start += spec
+                start.append(spec)
                 self.running.add(latest.id)
             return
         if not self._ready(checkout):
@@ -206,12 +201,12 @@ class Generations:
                 drained.add(generation.id)
             if needed and generation.id not in self.running and (spec := self._spec(generation)) is not None:
                 self._log(f"generation {generation.id} still has runs: starting its workers")
-                start += spec
+                start.append(spec)
                 self.running.add(generation.id)
             elif not needed and generation.id in self.running:
                 why = "has the newest generation's versions" if superseded else "has no run left"
                 self._log(f"generation {generation.id} {why}: stopping its workers")
-                stop += worker_names(generation)
+                stop.append(worker_name(generation))
                 self.running.discard(generation.id)
         self.drained = drained
         return stop

@@ -17,8 +17,7 @@ for it to be upgraded (`fact runner update`, `fact.cli.runner_update`, does that
 
 uv installs them with a cache of fact's own (`fact.cli.version_cache`), which keeps what it holds per commit bounded.
 A version found or installed is touched, so a cleanup that runs meanwhile takes it for one in use (`fact.cli.leftovers`,
-which removes a drained version's venv once its workers have exited). A venv of packages serves the factory project (`_factory`) too: its worker
-fetches `factory/.fact` at the version's SHA (`fact.worker.factory_loader`).
+which removes a drained version's venv once its workers have exited).
 """
 
 import contextlib

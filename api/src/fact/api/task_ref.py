@@ -12,9 +12,8 @@ from dataclasses import dataclass, field
 import httpx
 from fact.api.project_home import HomeError, project_settings
 from fact.api.workflow_files import project_workflows
-from fact.core.factory_project import is_factory
 from fact.core.github import GitHubError
-from fact.core.project_config import ProjectConfig, for_project, load_project_config
+from fact.core.project_config import ProjectConfig, load_project_config
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import TaskSource, dependency_key, source_for
@@ -54,9 +53,7 @@ async def project_files(settings: Settings, ref: ProjectRef) -> tuple[ProjectCon
         if path is None:
             config = await project_settings(settings, ref)
             return config, await project_workflows(settings, ref, config)
-        config = for_project(
-            ref.name, await asyncio.to_thread(load_project_config, path, factory=is_factory(ref.name)), settings
-        )
+        config = await asyncio.to_thread(load_project_config, path)
         if config.extends is not None:
             return config, await project_workflows(settings, ref, config)
     except HomeError as exc:

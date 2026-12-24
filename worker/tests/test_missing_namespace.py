@@ -25,7 +25,7 @@ async def noop() -> None:
 async def test_a_missing_namespace_refuses_its_project_alone_and_its_workers_fatal_error_stops_no_other() -> None:
     healthy, missing = version(OLD_SHA, project="healthy"), version(OLD_SHA, project="missing")
     async with await temporal_server.start_local() as env:
-        clients = TemporalClients(env.client, TemporalSettings())
+        clients = TemporalClients(env.client)
         await register_namespace(clients, TemporalSettings(), "healthy")
 
         served = await in_namespaces(clients, Served([missing, healthy], current=True))

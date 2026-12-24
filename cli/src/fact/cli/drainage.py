@@ -1,11 +1,10 @@
 """
 Which worker deployment versions still need a worker, by the rules of `fact.core.version_drainage`.
 
-`fact dev` and `fact control` ask Temporal themselves, as the workers reach it (over TLS when the settings say so). A
-runner whose Temporal connection uses a JWT (`temporal.jwt`, a runner outside the cloud) asks the API instead
+`fact dev` asks Temporal itself, as the workers reach it (over TLS when the settings say so). A runner whose Temporal connection uses a JWT (`temporal.jwt`, a runner outside the cloud) asks the API instead
 (`POST /api/v1/runner/versions-in-use`, `fact.api.routers.runner_versions`), with its credential: its JWT may not
-describe the factory's versions nor count workflows, and reaches no namespace of a project it no longer serves. The
-API answers for the projects of its pools and the factory project; a version of any other is not needed (this runner
+count workflows, and reaches no namespace of a project it no longer serves. The
+API answers for the projects of its pools; a version of any other is not needed (this runner
 can no longer serve it). It asks in batches of `BATCH`, each given the time the API takes over it.
 
 When the question cannot be answered (Temporal or the API down, a refusal, a version past its time), the answer is
@@ -39,9 +38,9 @@ class CannotTell:
 InUseAnswer = set[Version] | CannotTell
 
 
-def in_namespace(base: Client, settings: Settings, version: Version) -> Client:
+def in_namespace(base: Client, version: Version) -> Client:
     """Return a client of the namespace of `version`'s project, on `base`'s connection."""
-    namespace = deployment_namespace(settings.temporal, version[0])
+    namespace = deployment_namespace(version[0])
     return base if namespace == base.namespace else Client(**{**base.config(), "namespace": namespace})
 
 
@@ -59,7 +58,7 @@ async def _in_use(settings: Settings, versions: Sequence[Version]) -> set[Versio
         base = await Client.connect(temporal.address, namespace=temporal.namespace, tls=_tls(temporal))
 
     async def client_of(version: Version) -> Client:
-        return in_namespace(base, settings, version)
+        return in_namespace(base, version)
 
     return await versions_needing_worker(client_of, versions)
 

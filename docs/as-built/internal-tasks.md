@@ -62,9 +62,9 @@ A folder that cannot be read changes nothing. Nor does a home without a checkout
 
 Temporal owns the clock and the API decides what starts. Temporal never starts a project workflow itself, and the API has no timer.
 
-1. Each read of the files above keeps one Temporal Schedule per scheduled task, `fact-schedule-<project>-<name>`, on the row's cron in UTC (`api/src/fact/api/schedule_firing.py`).
-2. At each fire, the Schedule starts the `fire_schedule` workflow with the task's key, on the `factory` queue.
-3. Its one activity calls `POST /tasks/{key}/fire`.
+1. Each read of the files above keeps one Temporal Schedule per scheduled task, `fact-schedule-<project>-<name>`, in the project's own namespace, on the row's cron in UTC (`api/src/fact/api/schedule_firing.py`).
+2. At each fire, the Schedule starts the `fire_schedule` workflow with the task's key, on the project's `builtin-<project>` queue.
+3. Its one activity calls `POST /tasks/{key}/fire` with the runner's pool tokens. The API takes them for a task of their projects alone.
 4. The route sets `due_since`, then fills the project's pools. The scheduler starts the task like any other.
 
 Fires coalesce: a fire while the task is already due changes nothing.
@@ -75,15 +75,15 @@ A task with no row answers 404, which fails the workflow without a retry. The ne
 
 A Schedule is in step when its note matches: the key, the cron and `SCHEDULE_FORMAT`. Raise that constant with any change to the action or spec fact builds, and every existing Schedule is rewritten at the next pass.
 
-Every `fact-schedule-*` Schedule without a row is deleted. Temporal out of reach skips all of this until the next pass.
+Every `fact-schedule-*` Schedule of an active project's namespace without a row is deleted, and a deleted project's go with its namespace. Temporal out of reach skips all of this until the next pass, and one namespace that fails leaves the others' alone.
 
-Two tasks can want the same id, such as `a` + `b-c` and `a-b` + `c`. The second is logged `schedule_id_collision`, at error level, and does not fire.
+`fact reset` deletes the Schedules first, in each project's namespace.
 
-`fact reset` deletes the Schedules first.
+### The runner that fires
 
-### The worker that fires
+The project's own runner serves `fire_schedule` with fact's other [built-in workflows](builtin-workflows.md#serving), which it does even while the project's `.fact/` is refused. No other process is needed: with the API and one runner of the project up, its scheduled tasks fire.
 
-The current control worker serves `fire_schedule` and its activity, unversioned, so no upgrade has to drain it. It stops at the config round after a newer generation is recorded, so two builds never share its tasks.
+With no runner connected, the fire waits in Temporal and happens once one connects. Nothing could have run the task before that anyway.
 
 ### Switching one off and on
 

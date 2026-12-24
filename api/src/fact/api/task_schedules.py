@@ -2,7 +2,7 @@
 What the Tasks page shows of a project's scheduled tasks: each one's cron, next fire and file (`TaskSchedule`).
 
 The cron and the file come from the task's mirror row, its truth. The next fire is read from its Temporal Schedule
-(`fact.api.schedule_firing` keeps one per row), the time Temporal will actually fire it; when Temporal cannot be read
+(`fact.api.schedule_firing` keeps one per row, in the project's namespace), the time Temporal will actually fire it; when Temporal cannot be read
 (down, slow, or the Schedule not made yet) it is computed from the cron instead, so the page always says one. The file
 links to the home repository's default branch on GitHub (`blob/HEAD`, which GitHub resolves to it).
 """
@@ -27,6 +27,7 @@ from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, next_fire,
 from fact.core.settings import Settings, project_path
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, parse_key
+from fact.core.temporal_namespaces import project_namespace
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,10 +39,10 @@ log = get_logger(__name__)
 TEMPORAL_WAIT = timedelta(seconds=3)  # the page does not wait longer for Temporal: past it, the cron says
 
 
-async def _temporal(connection: TemporalConnection) -> Client | None:
+async def _temporal(connection: TemporalConnection, project: str) -> Client | None:
     try:
         async with asyncio.timeout(TEMPORAL_WAIT.total_seconds()):
-            return await connect_temporal(connection)
+            return await connect_temporal(connection, project_namespace(project))
     except (HTTPException, TimeoutError) as exc:
         log.info("schedule_next_fire_from_cron", reason=str(getattr(exc, "detail", exc)) or "timeout")
         return None
@@ -71,7 +72,7 @@ async def schedules_of(
     scheduled = [r for r in rows if r.cron is not None and is_internal(r.key)]
     if not scheduled:
         return {}
-    client = await _temporal(connection)
+    client = await _temporal(connection, project)
     names = [parse_key(r.key).id for r in scheduled]
     fires = await asyncio.gather(*(_temporal_fire(client, temporal_schedule_id(project, n)) for n in names))
     now = clock.now()

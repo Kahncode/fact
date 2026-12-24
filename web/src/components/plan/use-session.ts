@@ -25,8 +25,8 @@ interface Pending {
 /**
  * The session of run `runId` (none before the first run). `status` is the run's status as the page already knows it,
  * until the run itself is read. `poll`: while the run goes, read it and its conversation every `poll` ms, for a run
- * whose hints the page's stream does not carry (an AI edit's is the factory's). `withChoices`: the chat may offer
- * choices of model (planning's; AI edit and a gate's chat run in the factory project, which offers none).
+ * whose hints the page's stream does not carry (an AI edit's is fact's own). `withChoices`: the chat may offer
+ * choices of model (planning's; AI edit and a gate's chat offer none).
  */
 export function useSession(
   runId: string | undefined,

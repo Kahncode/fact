@@ -7,15 +7,13 @@ starts again the workers of a version served without any (`config_versions.py` c
 
 A fatal worker error (Temporal refusing its namespace) cancels the task that entered the worker, so each project's
 workers are entered in a task of their own (`_OwnTask`): one project's error ends its workers alone, never the process
-and the other projects it serves. The factory project's stay in the process's own task: a worker generation that cannot
-serve it must not start.
+and the other projects it serves.
 """
 
 import asyncio
 from collections.abc import Callable
-from contextlib import AbstractAsyncContextManager, AsyncExitStack
+from contextlib import AbstractAsyncContextManager
 
-from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.worker.loader import ProjectWorkflows
 
@@ -82,30 +80,22 @@ class WorkerStacks:
         key: Callable[[ProjectWorkflows], tuple[str, str]] = stack_key,
     ) -> None:
         self._start, self._key = start, key
-        self._stacks: dict[tuple[str, str], AsyncExitStack | _OwnTask] = {}
+        self._stacks: dict[tuple[str, str], _OwnTask] = {}
 
     def running(self, version: ProjectWorkflows) -> bool:
         """Return whether this project's version has its workers: started, and not ended by a fatal error since."""
         stack = self._stacks.get(self._key(version))
-        return stack.running() if isinstance(stack, _OwnTask) else stack is not None
+        return stack is not None and stack.running()
 
     def serves(self, project: str) -> bool:
         """Return whether a version of `project` has its workers running: its workflows run here."""
-        return any(
-            name == project and (not isinstance(stack, _OwnTask) or stack.running())
-            for (name, _), stack in self._stacks.items()
-        )
+        return any(name == project and stack.running() for (name, _), stack in self._stacks.items())
 
     async def start(self, version: ProjectWorkflows) -> None:
         """Start the version's workers; nothing is kept (all closed again) if they fail to start."""
-        if not is_factory(version.project):
-            own = _OwnTask(self._start(version), version)
-            await own.started()
-            self._stacks[self._key(version)] = own
-            return
-        async with AsyncExitStack() as stack:
-            await stack.enter_async_context(self._start(version))
-            self._stacks[self._key(version)] = stack.pop_all()
+        own = _OwnTask(self._start(version), version)
+        await own.started()
+        self._stacks[self._key(version)] = own
 
     async def stop(self, version: ProjectWorkflows) -> None:
         """Stop this project's version's workers, and only those."""

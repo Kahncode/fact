@@ -6,7 +6,7 @@ any other project a viewer may read still opens by link. Each project says its `
 one is New project's onboarding (`fact.api.routers.project_onboarding`).
 
 `DELETE /projects/{project}`, the name repeated in the body as a guard, deletes the project and everything fact holds
-of it (`fact.api.project_delete`); nothing on GitHub changes. It refuses (409) the factory project and a project with
+of it (`fact.api.project_delete`); nothing on GitHub changes. It refuses (409) a project with
 an open run (`open_runs`), which the person pauses and waits for.
 
 `POST /projects/{project}/pause` stops the scheduler from starting the project's tasks (runs already going continue, and
@@ -32,7 +32,7 @@ from fact.api.config_lines import section_lines
 from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
 from fact.api.pool_loads import pool_loads
-from fact.api.project_delete import ProjectBusyError, delete_rows, delete_schedules, forget_files, open_runs, publish
+from fact.api.project_delete import ProjectBusyError, delete_rows, forget_files, open_runs, publish
 from fact.api.project_home import HomeError, project_settings_text
 from fact.api.project_problem_inbox import keep_soon
 from fact.api.project_problem_state import project_problems
@@ -135,7 +135,7 @@ class ProjectDeletion(BaseModel):
 async def delete_project(
     project: str, body: ProjectDeletion, request: Request, session: Session, background: BackgroundTasks
 ) -> None:
-    """Delete the project and everything fact holds of it at once; its files and Schedules go after, best effort."""
+    """Delete the project and everything fact holds of it at once; its files and namespace go after, best effort."""
     if body.name != project:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"The name typed is not {project}")
     row = await session.scalar(select(Project).where(Project.name == project).with_for_update())
@@ -153,8 +153,7 @@ async def delete_project(
     state = request.app.state
     publish(state.broker, deleted)
     background.add_task(forget_files, state.artifacts, state.settings, deleted.runs)
-    background.add_task(delete_schedules, state.temporal, state.sessions, project)
-    background.add_task(delete_namespace, state.temporal, state.settings, project)
+    background.add_task(delete_namespace, state.temporal, project)
 
 
 @router.post("/projects/{project}/pause", dependencies=[project("admin", by_project())])

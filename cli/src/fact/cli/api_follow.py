@@ -1,25 +1,22 @@
 """
-`fact runner` and `fact control` follow the API's version (`docs/spec/upgrades.md`, Upgrades, items 2, 5 and 6).
+`fact runner` follows the API's version (`docs/spec/upgrades.md`, Upgrades, items 2, 5 and 6).
 
 Every `upgrade.poll_seconds` (60) the follower reads `GET /api/v1/version`: the API's factory SHA, and every version
 still holding open runs with the project versions those runs are pinned to (their build ids and home SHAs). When the
 API's SHA is not the newest generation's, it prepares that SHA (a packaged runner installs its packages,
-`fact.cli.version_venvs`; the control worker, and a runner run from a checkout of fact, pin a checkout,
-`fact.cli.worker_pins`) and starts its generation next to
+`fact.cli.version_venvs`; one run from a checkout of fact pins a checkout, `fact.cli.worker_pins`) and starts its generation next to
 the running ones, as `fact dev --follow` does (`fact.cli.generations`); the old generations keep serving their runs
 and stop once Temporal reports their versions drained, as under `fact dev`.
 
-At start, on an empty disk too (the control worker's image after a crash or a redeploy), it first pins and records a
+At start, on an empty disk too, it first pins and records a
 generation for each older version with open runs that no generation on disk is of, its record holding the project
 versions the runs are pinned to, so its worker loads exactly those (a graceful stop needs the run's own workflow code),
-then the API's version, newest. A runner records nothing in its generation (its control worker does, elsewhere), so
-in runner mode each older generation's record also gains every pinned version the API lists for its factory SHA, at
-each check: that is what its drainage is asked about. In runner mode the follower also marks each generation started,
-which a runner waits for and no control worker on this machine would do.
+then the API's version, newest. Each older generation's record also gains every pinned version the API lists for its
+factory SHA, at each check: a run that started on another machine of the pool may need this one's worker.
 
 A failed check (the API down, git, uv) is logged and retried at the next one; so is an older version start()
 cannot pin, once the API's version started: when it is served, the API's version starts again, newest. While the
-newest generation's control worker is not through its start, nothing is added.
+newest generation's runner is not through its start, nothing is added.
 """
 
 import time
@@ -142,16 +139,15 @@ class ApiFollower:
         read: Callable[[], ApiVersion],
         prepare: Callable[[str], Path],
         workers: Generations,
-        runner: bool,
         log: Callable[[str], None],
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         set_current: Callable[[str], None] | None = None,
     ) -> None:
         self._settings, self._read, self._prepare, self._workers = settings, read, prepare, workers
-        # names the version followed now: `pinned/current` (`fact control`), or a runner's `versions/current`
+        # names the version followed now: `pinned/current`, or an installed runner's `versions/current`
         self._set_current = set_current or (lambda sha: use.set_current(settings, sha))
-        self._runner, self._log, self._clock, self._sleep = runner, log, clock, sleep
+        self._log, self._clock, self._sleep = log, clock, sleep
         self._interval = settings.upgrade.poll_seconds
         self._next = clock() + self._interval
         self._waiting: str | None = None  # the generation whose start a check waits for, reported once
@@ -267,13 +263,10 @@ class ApiFollower:
         return Changes(self._workers.add(checkout))
 
     def _settle(self) -> None:
-        """In runner mode: add the API's pinned versions to each older record, and mark every generation started."""
-        if not self._runner or self.latest is None:
+        """Add the API's pinned versions to each older generation's record."""
+        if self.latest is None:
             return
-        found = generations.all_generations(self._directory)
-        for generation in found[:-1]:
+        for generation in generations.all_generations(self._directory)[:-1]:
             updated = with_pins(generation, self.latest.pinned_to(generation))
             if updated != generation:
                 generations.write(self._directory, updated)
-        for generation in found:
-            generations.mark_started(self._directory, generation.id)

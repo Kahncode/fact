@@ -7,8 +7,8 @@ Each check-in declares its monitor's config (upserted by Sentry), so nobody crea
   `error`: `pass_started`, `pass_ended`); down when a pass errors, outruns an hour or none started in time. A pass cut
   by a restart is closed `ok` when the next process starts it again (`fact.api.sync.service`). First syncs never
   check in;
-- `control-worker`: the current control worker checks in every 5 minutes, only after a call to Temporal succeeded
-  (`fact.worker.error_monitor`), so it also tells that `temporal` answers.
+- `temporal`: Temporal answers. The task sync service, which always runs, checks in every 5 minutes, only after a call to
+  Temporal succeeded (`fact.api.sync.temporal_monitor`); down after no check-in for 15 minutes.
 
 Without Sentry (no DSN) nothing is sent and every helper here is a no-op.
 """
@@ -20,8 +20,8 @@ from sentry_sdk.crons import capture_checkin
 from sentry_sdk.crons.consts import MonitorStatus
 
 SYNC_MONITOR = "sync"
-CONTROL_WORKER_MONITOR = "control-worker"
-CONTROL_WORKER_CHECK_IN_SECONDS = 300.0
+TEMPORAL_MONITOR = "temporal"
+TEMPORAL_CHECK_IN_SECONDS = 300.0
 
 # The hosted task sync service starts a full pass an hour after the last one started (`task_sync.interval_seconds`),
 # whatever the minute, each stopping within 55 minutes (`task_sync.max_seconds`): an interval, not a crontab. Late by
@@ -32,9 +32,10 @@ SYNC_CONFIG: dict[str, Any] = {
     "checkin_margin": 10,
     "max_runtime": 60,
 }
-CONTROL_WORKER_CONFIG: dict[str, Any] = {
+# The next check-in is due 5 minutes after the last one, and 10 minutes late is down: 15 minutes without one
+TEMPORAL_CONFIG: dict[str, Any] = {
     "schedule": {"type": "interval", "value": 5, "unit": "minute"},
-    "checkin_margin": 15,
+    "checkin_margin": 10,
 }
 
 

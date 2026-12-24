@@ -2,8 +2,8 @@
 `start_next(project)`: start the project's next task from the task mirror. Nothing ticks: it runs on events.
 
 A project's runs use all the pools it declares, by priority (`fact.core.pool_choice`); a pool is keyed
-`<project>/<pool>` and serves its project alone, the factory's own the factory project (`fact.api.pools`). A pool's
-`max_concurrent_runs` counts the runs holding one of its slots, on every machine of the pool. `start_next`:
+`<project>/<pool>` and serves its project alone (`fact.api.pools`). A pool's `max_concurrent_runs` counts the runs
+holding one of its slots, on every machine of the pool. `start_next`:
 
 1. takes the project's database lease (`fact.api.project_lock`: a lease row on SQLite, an advisory lock on Postgres); a
    call that finds it held returns at once and the holder runs once more for it; the holder renews the lease before
@@ -110,7 +110,7 @@ class SchedulerPreview(BaseModel):
 async def start_next(state: State, project: str, *, ignore_switch: bool = False) -> NextStart:
     """Start the project's next ready task on the pool that takes it, if one does and a re-read allows it."""
     async with state.sessions() as session:
-        held = await upgrade_hold.factory_hold(session)
+        held = await upgrade_hold.start_hold(session, project)
     if held is not None:  # the kill switch or a breaking upgrade: no task starts and no slot is granted
         return NextStart(project=project, reason=held[1], hold=held[0])
     lease = project_lease(state.sessions, project)

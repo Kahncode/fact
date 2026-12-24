@@ -35,11 +35,11 @@ from fact.api.schemas import ProjectOut
 from fact.api.temporal_namespaces import ensure_namespace
 from fact.core.agent_docs import AgentPage, docs_url
 from fact.core.fact_check import FACT_REF, check_line
-from fact.core.factory_project import PROJECT_NAME, check_chosen_name
 from fact.core.github import split_full_name
 from fact.core.models import Project, Repository
 from fact.core.onboarding import SCAFFOLD_POOL, OnboardingChoices, ScaffoldInput, TaskSourceChoice
 from fact.core.project_config import FACT_DIR
+from fact.core.project_names import PROJECT_NAME, check_chosen_name
 from fact.core.starter_config import starter_files
 from fact.core.version import VERSION
 from fastapi import APIRouter, Depends, HTTPException, Request, status

@@ -9,7 +9,6 @@ Never deploy without the owner's explicit yes.
 | Railway service | Built from | Public at |
 | --- | --- | --- |
 | `api` | `docker/api.Dockerfile` (the API and the built UI) | `app.sofact.dev` for browsers, `api.sofact.dev` for the webhook, runners and CI, both proxied by Cloudflare |
-| `control-worker` | `docker/control-worker.Dockerfile` | Private |
 | `sync` | `docker/api.Dockerfile`, the task sync service: always on, one instance | Private |
 | `temporal` | `docker/temporal.Dockerfile` (Temporal's server) | A TCP proxy at `temporal.sofact.dev` (DNS only), only while a runner connects |
 | `temporal-db` | Railway's Postgres | Private |
@@ -22,13 +21,13 @@ The demo (`demo.sofact.dev`) is one service in a Railway environment of its own,
 
 `temporal-ui` and `cloudflared` have no Railway domain and no TCP proxy. Railway's edge routes by Host and SNI, so a request sent straight to a Railway domain would reach Temporal's UI around Cloudflare Access, and that UI can terminate or reset runs. The Tunnel is the only way in.
 
-Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`, Temporal and the API on Railway's private network, webhooks on, and the factory's own pool `_factory/docker`. A `FACT_*` environment variable overrides both files (`__` for nesting). Secrets are never in a file.
+Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`, Temporal and the API on Railway's private network, and webhooks on. A `FACT_*` environment variable overrides both files (`__` for nesting). Secrets are never in a file.
 
 `api` runs `python -m fact.core.migrate` before each deploy. A migration that fails stops the deploy, and the running version keeps serving.
 
 ### Try the API image
 
-CI's `images` job builds the `api` and `control-worker` images, and checks that `api` migrates and serves `/health` and the UI on SQLite. By hand, with Docker:
+CI's `images` job builds the `api` image, and checks that it migrates and serves `/health` and the UI on SQLite. By hand, with Docker:
 
 ```
 docker build -f docker/api.Dockerfile -t fact-api .
@@ -60,7 +59,7 @@ Generate three secrets, each with `python -c "import secrets; print(secrets.toke
 | Secret | Variable | What it does |
 | --- | --- | --- |
 | Session secret | `FACT_SESSION_SECRET` | Signs the UI's session cookie; replacing it signs everyone out |
-| Service token | `FACT_SERVICE_TOKEN` | What the control worker and the task sync send to the API. Anyone holding it can do what they do: never put it in the UI or a log |
+| Service token | `FACT_SERVICE_TOKEN` | What the task sync sends to the API. Anyone holding it can act as the factory: never put it in the UI or a log |
 | Webhook secret | `FACT_GITHUB_WEBHOOK_SECRET` | Signs the GitHub App's deliveries |
 
 Generate the **Temporal JWT key**, `FACT_TEMPORAL_JWT_KEY`, the RSA key the API signs runners' Temporal JWTs with. Save this as a file outside the repository, run it with `uv run python <file>`, and keep what it prints in your password manager:
@@ -120,19 +119,15 @@ How a runner runs the pool (`docker` or `local`) is that runner's own choice. Th
 
 ## The first pool tokens
 
-A runner serves exactly the pools it holds a pool token of: the token is its only credential, and the service token serves no pool. Make one for each pool the runner will serve:
+A runner serves exactly the pools it holds a pool token of: the token is its only credential, and the service token serves no pool. Make one for each pool the runner will serve, the pool a project runs on, such as `fact/docker`: an admin of the project makes its token in the project's Settings, Runners.
 
-- `_factory/docker`, the factory's own pool, where the work fact does for itself runs, such as an AI edit of a project whose config does not read: a factory admin makes its token in Admin, Pools (`/admin/pools`);
-- each pool a project declares, such as `fact/docker`: an admin of the project makes its token in the project's Settings, Runners.
-
-Without the UI, use the API with the service token. Set `FACT_SERVICE_TOKEN` in the shell for these commands only, never in a runner's `.env`, and name the token after the machine (`pc`):
+Without the UI, use the API with the service token. Set `FACT_SERVICE_TOKEN` in the shell for this command only, never in a runner's `.env`, and name the token after the machine (`pc`):
 
 ```
-curl -sS -X POST https://api.sofact.dev/api/v1/pools/_factory/docker/tokens -H "Authorization: Bearer $FACT_SERVICE_TOKEN" -H "Content-Type: application/json" -d '{"name": "pc"}'
 curl -sS -X POST https://api.sofact.dev/api/v1/pools/fact/docker/tokens -H "Authorization: Bearer $FACT_SERVICE_TOKEN" -H "Content-Type: application/json" -d '{"name": "pc"}'
 ```
 
-Each answer's `token` is shown only this once: keep it in your password manager.
+The answer's `token` is shown only this once: keep it in your password manager.
 
 `GET /api/v1/pools` lists every pool's tokens, and `GET /api/v1/pools/<project>` one project's. If a token leaks, revoke it with `DELETE /api/v1/pools/<project>/<pool>/tokens/<id>`.
 
@@ -140,11 +135,9 @@ Each answer's `token` is shown only this once: keep it in your password manager.
 
 - `https://api.sofact.dev/health` answers `{"status":"ok"}`, and the UI loads signed in.
 - The `temporal` log ends with the `default` namespace registered.
-- The `control-worker` log shows `worker_started` and no `workflow_load_failed`.
-- A project's first start logs `temporal_namespace_registered` for its namespace, `fact-<project>`.
+- The `api` log shows `temporal_namespace_registered` for each project's namespace, `fact-<project>`, the first time it is registered.
+- A project's Settings, Runners, shows its runner connected.
 - The `sync` service's log shows a full pass ended, `task_sync_done`, within a few minutes of its start; the next one comes an hour after it started.
 - `uv run --group deploy python scripts/railway_config.py plan` says the configuration is up to date, so nothing was changed on the dashboard.
 
 Read a service's logs as JSON (`railway logs --service <service> --json`, or the dashboard's JSON export): the plain-text export keeps only the level and drops the message and fields.
-
-If `control-worker` keeps starting the previous version after a deploy (a SHA `GET /api/v1/version` no longer names), use **Restart** on its latest deployment: it starts again from the API's current version. That is a bug of its supervisor, not of the configuration.

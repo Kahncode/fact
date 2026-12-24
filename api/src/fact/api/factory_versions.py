@@ -3,8 +3,8 @@ The factory versions, for `GET /api/v1/version`: the API's own, and every older 
 
 The API records its version at start (`record_current`): a factory SHA it has not run before becomes current, and the
 one current until then stops being current now (`FactoryVersion.superseded_at`, which the drain limit counts from,
-`docs/spec/upgrades.md`, Upgrades). The control worker and every runner read the API's version every minute and run
-it next to theirs (`fact.cli.api_follow`); at start they also serve each version listed here with open runs, found
+`docs/spec/upgrades.md`, Upgrades). Every runner reads the API's version every minute and runs
+it next to its own (`fact.cli.api_follow`); at start it also serves each version listed here with open runs, found
 from those runs' build ids (`Run.worker_version`, `<factory SHA[:12]>+<config version>`), with the project versions
 the runs are pinned to, so a worker on an empty disk serves them again until they end.
 """

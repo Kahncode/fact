@@ -11,11 +11,11 @@ from pathlib import Path
 
 import httpx
 from config_world import NEW_SHA, OLD_SHA, World, _started, version
-from fact.core.refusals import RefusalClass, RefusalWorker
+from fact.core.refusals import RefusalClass
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.docker_watch import DockerWatch
 from fact.worker.load_errors import IncompatibleProjectError
-from fact.worker.refusals import Who, sweep_control, sweep_runner
+from fact.worker.refusals import Who, sweep_runner
 
 API = "http://api.test"
 
@@ -51,37 +51,6 @@ async def test_a_failed_sweep_is_tried_again_after_the_next_round() -> None:
     assert world.swept == [set()]
 
 
-async def test_the_control_worker_sweeps_its_own_and_the_settings_problems_but_those_still_failing_or_a_runners() -> (
-    None
-):
-    listed = [
-        "factory_refused:fact_version:~9.0",  # the upgrade it needed is done
-        "factory_refused:pool:gpu",  # still failing
-        "machine_refused:control:git",
-        "machine_refused:runner:kryopc:docker",  # a runner's own
-        "version_refused:acme:abc:",  # a project's: resolved when it loads
-    ]
-    by_runner = {"class": "factory", "worker": "runner", "machine_id": "kryopc", "project": "acme"}
-    sent = [{"dedupe_key": key} for key in listed]
-    sent.append({"dedupe_key": "factory_refused:fact_version:~8.0", "refusal": by_runner})  # the runner's to resolve
-    resolved: list[tuple[str, dict]] = []
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        if request.method == "GET":
-            items = [{"id": i, **item} for i, item in enumerate(sent)]
-            return httpx.Response(200, json={"items": items, "count": len(items)})
-        resolved.append((request.url.path, json.loads(request.content)))
-        return httpx.Response(204)
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        await sweep_control(http, API, {"factory_refused:pool:gpu"})
-
-    assert resolved == [
-        ("/api/v1/refusals/resolve", {"dedupe_key": "factory_refused:fact_version:~9.0"}),
-        ("/api/v1/refusals/resolve", {"dedupe_key": "machine_refused:control:git"}),
-    ]
-
-
 async def test_a_runner_sweeps_its_own_machine_by_key_but_docker_and_what_still_fails() -> None:
     sent: list[str] = []
 
@@ -90,7 +59,7 @@ async def test_a_runner_sweeps_its_own_machine_by_key_but_docker_and_what_still_
         return httpx.Response(204)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        who = Who(RefusalWorker.RUNNER, "kryopc", ("docker",))
+        who = Who("kryopc", ("docker",))
         await sweep_runner(http, API, who, {"machine_refused:runner:kryopc:git"})
 
     assert sent == [
@@ -111,7 +80,7 @@ async def test_a_runner_restarted_once_docker_is_up_resolves_its_docker_refusal(
         return None
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        who = Who(RefusalWorker.RUNNER, "kryopc", ("docker",))
+        who = Who("kryopc", ("docker",))
         watch = DockerWatch(http, API, who, ["docker"], {}, cwd=tmp_path, check=docker_up)
         await watch.check()
         await watch.check()  # once

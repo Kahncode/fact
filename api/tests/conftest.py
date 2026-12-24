@@ -15,6 +15,7 @@ from fact.core.local_auth import auth_headers
 from fact.core.settings import CONFIG_VAR, ENV_VAR, REPO_ROOT, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from starlette.datastructures import State
 
 # Test modules import shared helpers (such as `task_repo`) by name; `--import-mode=importlib` adds no path.
 if str(Path(__file__).parent) not in sys.path:
@@ -119,6 +120,10 @@ class NoTemporal:
         raise RuntimeError(msg)
 
 
+async def _registers_none(_state: State) -> None:
+    """Stand in for the start's registration of every active project's namespace (`test_project_namespaces`)."""
+
+
 @pytest.fixture(scope="session")
 def sqlite_template(sqlite_at_head: Path) -> Path:
     """Return a SQLite database at head for `app` to copy, migrated once per run (the root `sqlite_at_head`)."""
@@ -126,10 +131,11 @@ def sqlite_template(sqlite_at_head: Path) -> Path:
 
 
 @pytest.fixture
-async def app(settings: Settings, sqlite_template: Path) -> AsyncIterator[FastAPI]:
+async def app(settings: Settings, sqlite_template: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FastAPI]:
     if database_url(settings).get_backend_name() == "sqlite" and not settings.db_path.exists():
         settings.db_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(sqlite_template, settings.db_path)  # at head: the start's migration finds nothing to do
+    monkeypatch.setattr("fact.api.app.register_active", _registers_none)  # nor at its start
     application = create_app(settings)
     async with application.router.lifespan_context(application):
         # A run ending starts the next task in the background: it must not reach a real Temporal.

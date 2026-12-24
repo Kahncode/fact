@@ -9,7 +9,6 @@ import { PickFirst } from "@/components/agent-prompt/pick-first";
 import { NEW_CHAT_LABEL as LABEL, useNewChat, useOpenNew } from "@/components/chats/use-new-chat";
 import { allowed, useReadOnly } from "@/lib/access";
 import { rememberChatPlace, useChatPlace, type ChatPlace } from "@/lib/chat-place";
-import { FACTORY_PROJECT } from "@/lib/factory";
 import { useShortcuts } from "@/lib/shortcuts";
 
 // New chat (docs/spec/ui-chats.md, Chats): in fact it opens an empty chat in the project, where the first message
@@ -68,9 +67,7 @@ export function NewChatPicker() {
   ]);
   const writable = (projects.data ?? []).filter(
     (project) =>
-      project.status === "active" &&
-      allowed({ access: project.access, signedIn: true }).write &&
-      project.name !== FACTORY_PROJECT,
+      project.status === "active" && allowed({ access: project.access, signedIn: true }).write,
   );
   // whether fact can run it is known once the project is: without a runner, the prompt opens, saying why
   const pick = async (project: string) => {

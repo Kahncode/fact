@@ -71,7 +71,7 @@ def test_a_new_service_deploys_from_main_only_when_its_image_changes(services: d
     assert config["build"]["watchPatterns"] == [config["build"]["dockerfilePath"]]
 
 
-@pytest.mark.parametrize("name", ["api", "control-worker", "sync", "temporal"])
+@pytest.mark.parametrize("name", ["api", "sync", "temporal"])
 def test_a_service_railway_has_names_no_branch(services: dict[str, Node], name: str) -> None:
     assert "branch" not in services[name].config["source"]
     assert "watchPatterns" not in services[name].config["build"]

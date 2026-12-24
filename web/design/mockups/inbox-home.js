@@ -12,16 +12,16 @@
   /** A factory problem: a setting of the factory refuses a project's version; it appears nowhere else. */
   const FACTORY = {
     state: "Factory problem",
-    row: { look: "error", title: "The worker refused the newest `.fact/` of ledger", ask: "runner pool `gpu` is not in the factory's settings", age: "35 min", unread: true },
+    row: { look: "error", title: "The worker refused the newest `.fact/` of ledger", ask: "harness `codex` is not in the factory's settings", age: "35 min", unread: true },
     pane: {
       title: "The worker refused the newest `.fact/` of ledger: runs use the previous version.",
       card: () =>
         needsCard({
           look: "error",
-          reason: "Runner pool `gpu` is not in the factory's settings. It is in the factory: no change in a project fixes it.",
-          message: "ledger's `.fact/project.yaml` names runner pool `gpu`, which this factory does not have.",
-          body: "<p class=\"fx-reading\">Whoever runs the factory fixes it: provide runner pool <code>gpu</code> in the factory's settings, or name one the factory has in the project's <code>.fact/project.yaml</code>.</p>",
-          actions: btn("Open .fact/project.yaml", { size: "sm", after: "external" }) + btn("Open Pools", { size: "sm", icon: "pools", to: ["admin"] }),
+          reason: "Harness `codex` is not in the factory's settings. It is in the factory: no change in a project fixes it.",
+          message: "ledger's `.fact/project.yaml` names harness `codex`, which this factory does not have.",
+          body: "<p class=\"fx-reading\">Whoever runs the factory fixes it: provide harness <code>codex</code> in the factory's settings, or name one the factory has in the project's <code>.fact/project.yaml</code>.</p>",
+          actions: btn("Open .fact/project.yaml", { size: "sm", after: "external" }),
         }),
     },
   };

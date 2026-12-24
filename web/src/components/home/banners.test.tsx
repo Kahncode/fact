@@ -36,7 +36,6 @@ const REFUSED = {
   reason: "",
   refusal: {
     class: "project",
-    worker: "control",
     home_sha: SHA,
     file: ".fact/project.yaml",
     line: 3,

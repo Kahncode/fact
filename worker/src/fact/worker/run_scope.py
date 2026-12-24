@@ -7,8 +7,7 @@ takes the run id from the activity's input and the workflow id from Temporal, wi
 
 - every call to the factory API goes through `run_http`, whose `RunAuth` sends a run token of the acting run
   (`fact.api.auth.run_tokens`), valid for that run alone: `RunTokens` asks `POST /api/v1/runner/runs/{id}/run-token`
-  for it with the process's own credential (the control worker's service token today, a runner's pool token once the
-  activities move there), naming the project and the workflow, so a workflow that lies about its run id in an input
+  for it with the process's own credential (the runner's pool tokens), naming the project and the workflow, so a workflow that lies about its run id in an input
   gets nothing; a token is kept, by the whole acting run, until `REFRESH_MARGIN` before it expires, and asked again
   once refused (401);
 - every GitHub call goes through `RunScopedGitHub`, a `GitHubAccess` whose tokens the API mints for the acting run

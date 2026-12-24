@@ -3,7 +3,7 @@ import { expectNoSidewaysScroll, openFilters, PHONE } from "./phone";
 
 // Projects and New project against the seeded API (`scripts/seeded_api.py`): `demo` has six runs, two failed, `widgets`
 // is onboarding and `empty` has nothing in it; its fake GitHub App also reaches `example/shop` and `example/no-config`.
-// The API registers the factory project, `_factory`, itself; `vault` is listed only to its own people (`roles.spec.ts`).
+// `vault` is listed only to its own people (`roles.spec.ts`).
 // Creating a project is in `new-project.spec.ts`.
 
 test("the projects list shows each project's state and numbers of the last 7 days", async ({
@@ -16,7 +16,6 @@ test("the projects list shows each project's state and numbers of the last 7 day
   // the seeded runs: two of the six failed, the change set is still open
   await expect(demo.getByRole("cell").nth(5)).toHaveText("2");
   await expect(page.getByRole("button", { name: /^Paused/ })).toContainText("1");
-  await expect(page.getByRole("row", { name: /_factory/ })).toContainText("Active");
   await expect(page.getByRole("row", { name: /widgets/ })).toContainText("Onboarding");
   await expect(page.getByRole("row", { name: /empty/ })).toContainText("Active");
   await expect(page.getByRole("row", { name: /vault/ })).toHaveCount(0);

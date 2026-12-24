@@ -55,7 +55,7 @@ async def wake_runs(state: State, event: str, payload: Payload) -> list[str]:
         return []
     async with state.sessions() as session:
         runs = await waiting_runs(session, repo, numbers)
-        namespaces = await workflow_namespaces(session, state.settings, runs)
+        namespaces = await workflow_namespaces(session, runs)
     if not runs:
         return []
     woken = []

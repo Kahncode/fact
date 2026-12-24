@@ -18,7 +18,7 @@ import asyncio
 import json
 from typing import Any
 
-from fact.core.factory_project import FACTORY_DIR
+from fact.core.builtin_workflows import BUILTIN_DIR
 from fact.core.payload_text import CUT_MARKER
 from fact.core.step_inputs import AgentStepInput, ScriptStepInput
 from fact.worker.prompts import prompt_file
@@ -65,7 +65,7 @@ async def record_agent(
         "harness": spec.harness.name,
         "model": spec.harness.model,
         "prompt": spec.prompt_name,
-        "template": f"{FACTORY_DIR}/{template}" if spec.factory_prompts else template,  # the factory's own
+        "template": f"{BUILTIN_DIR}/{template}" if spec.factory_prompts else template,
         "context": values,
         "prompt_artifact": key,
     }

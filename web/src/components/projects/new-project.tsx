@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Field, Input } from "@/components/ui/input";
 import { type RadioCardOption, RadioCards } from "@/components/ui/radio-cards";
-import { suggestedName } from "@/lib/factory";
 import { overLimit } from "@/lib/limits";
 
 // New project (docs/spec/ui-home.md, Projects and New project): pick a repository the GitHub App
@@ -102,6 +101,11 @@ function ConfigOptions({
       />
     </>
   );
+}
+
+/** The name suggested for a repository's project: its own, without the leading `_` the API refuses. */
+function suggestedName(home: string): string {
+  return (home.split("/")[1] ?? "").replace(/^_+/, "");
 }
 
 function Create({

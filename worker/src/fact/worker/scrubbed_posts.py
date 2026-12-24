@@ -105,7 +105,7 @@ def pushed_notification(run_id: str, step_id: str, findings: Sequence[PushFindin
 
 
 async def send_notification(http: httpx.AsyncClient, api_url: str, notification: NotifyInput) -> None:
-    """Send it through the API (the control worker's `POST /notifications`); best effort: a failure is logged."""
+    """Send it through the API (`POST /notifications`); best effort: a failure is logged."""
     url = api_url.rstrip("/") + API_PREFIX + "/notifications"
     try:
         response = await http.post(url, json=notification.model_dump(mode="json"))

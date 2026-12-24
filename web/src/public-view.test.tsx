@@ -91,7 +91,7 @@ test.each(["/", "/projects/secret/runs", "/projects"])(
   },
 );
 
-test.each(["/admin", "/admin/pools"])(
+test.each(["/admin", "/admin/danger-zone"])(
   "signed out, %s goes to the factory admins' login page",
   async (path) => {
     serve("anonymous");

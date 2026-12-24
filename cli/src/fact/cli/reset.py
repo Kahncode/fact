@@ -57,11 +57,11 @@ def delete_schedules(settings: Settings, report: Report) -> None:
             "were not read (a local Temporal's go with temporal.db)."
         )
         return
-    for schedule_id in ids:
+    for namespace, schedule_id in ids:
         report.remove(
-            f"Temporal Schedule {schedule_id}",
+            f"Temporal Schedule {schedule_id} of {namespace}",
             "a scheduled task's fires",
-            lambda s=schedule_id: temporal_admin.delete_schedule(settings, s),
+            lambda n=namespace, s=schedule_id: temporal_admin.delete_schedule(settings, n, s),
         )
 
 

@@ -45,16 +45,7 @@ def test_the_production_overlay_loads(monkeypatch: pytest.MonkeyPatch) -> None:
     assert s.api_url == "http://api.railway.internal:8000"
     assert s.temporal.address == "temporal.railway.internal:7236"
     assert s.github_webhooks
-    assert {p.name: p.type for p in s.pools} == {"docker": None}  # the factory's own pool alone, run by its runners
     assert s.projects == []  # fact.yaml's deprecated list is not imported hosted
-
-
-def test_fact_yaml_holds_only_the_factorys_own_pool(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FACT_CONFIG", str(REPO_ROOT / "fact.yaml"))
-    s = Settings()
-    assert [(p.name, p.type) for p in s.pools] == [("docker", None)]  # every other pool is its project's
-    # the entry the runner `fact dev` starts serves it with: how it runs it is the runner's
-    assert [(e.pool, e.type, e.token) for e in s.runner.pools] == [("_factory/docker", "docker", None)]
 
 
 def test_yaml_loading(tmp_path: Path) -> None:
@@ -147,14 +138,14 @@ def test_a_runner_pool_is_named_with_its_project_and_its_token_comes_from_its_va
 ) -> None:
     (tmp_path / "fact.yaml").write_text(
         "runner:\n  slots: 2\n  pools:\n    - {pool: fact/docker, token_env: FACT_POOL_TOKEN_1}\n"
-        "    - {pool: _factory/docker}\n",
+        "    - {pool: acme/docker}\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("FACT_POOL_TOKEN_1", "fact_pool_one")
     first, second = Settings().runner.pools
 
     assert (first.pool, first.pool_token().get_secret_value()) == ("fact/docker", "fact_pool_one")
-    assert second.pool_token() is None  # the factory's own credential
+    assert second.pool_token() is None  # no variable named: its runner does not start
     with pytest.raises(ValueError, match="pool"):
         Settings(runner={"pools": [{"pool": "docker"}]})  # no project
 

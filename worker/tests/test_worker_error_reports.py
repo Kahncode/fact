@@ -8,12 +8,10 @@ from typing import Any
 import httpx
 import pytest
 import sentry_sdk
-from fact.core.error_monitors import CONTROL_WORKER_MONITOR
 from fact.core.error_reports import close_error_reports
 from fact.core.held_secrets import hold
 from fact.core.secrets import MARKER, scrub_held
 from fact.core.settings import Settings
-from fact.worker.error_monitor import check_in
 from fact.worker.error_reports import ErrorReportInterceptor, RunnerReports, fact_bug
 from sentry_stub import DSN, StubTransport, reporting
 from temporalio.exceptions import ApplicationError
@@ -82,21 +80,6 @@ async def test_a_runner_reports_only_facts_own_bugs() -> None:
 
     (event,) = sent.events
     assert event["exception"]["values"][-1]["stacktrace"]["frames"][-1]["module"] == "fact.core.secrets"
-
-
-async def test_the_control_worker_checks_in_only_once_temporal_answered() -> None:
-    async def answers() -> bool:
-        return True
-
-    async def down() -> bool:
-        raise ConnectionError
-
-    with reporting() as sent:
-        assert not await check_in(down)
-        assert await check_in(answers)
-
-    assert [(c["monitor_slug"], c["status"]) for c in sent.check_ins] == [(CONTROL_WORKER_MONITOR, "ok")]
-    assert sent.check_ins[0]["monitor_config"]["checkin_margin"] == 15  # noqa: PLR2004
 
 
 def _version_api(answers: list[httpx.Response]) -> httpx.AsyncClient:

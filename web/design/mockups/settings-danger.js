@@ -24,7 +24,7 @@
         ? btn("Pause project", { icon: "held", pending: o.pending === "delete-pause" })
         : btn("Delete project", { icon: "delete", disabled: o.busy });
     const remove = P.dangerRow("Delete this project", o.busy ? BUSY : "Deletes its runs, tasks, costs and notifications from fact; GitHub keeps everything.", deleteButton, n);
-    return P.danger(pause + (o.factory ? "" : visibility + remove));
+    return P.danger(pause + visibility + remove);
   }
   P.dangerZone = dangerZone;
 

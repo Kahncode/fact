@@ -68,7 +68,7 @@ test("the page gives the prompt for the person's agent, and Copy prompt copies i
     screen.getByLabelText("The prompt").textContent,
     "",
   );
-  expect(page).not.toMatch(/_factory|\bruns?\b|stage|cost/i); // nothing of fact's insides
+  expect(page).not.toMatch(/\bruns?\b|stage|cost/i); // nothing of fact's insides
 });
 
 test("a pushed config that does not read says what is wrong, and the prompt fixes it", async () => {

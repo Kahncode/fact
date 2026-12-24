@@ -1,8 +1,8 @@
 """
-The factory's versions, for `GET /versions` and `fact versions`: the worker generations, their workers and open runs.
+The factory's versions, for `GET /versions` and `fact versions`: the worker generations, their runners and open runs.
 
 A generation (`fact.core.generations`) is a factory pin with each project's home SHA; the newest is current. For each
-one this reads whether its worker process runs (its record `worker-<id>` in `<data_dir>/run/`, the pid alive with the
+one this reads whether its worker process runs (its record `worker-<id>-runner` in `<data_dir>/run/`, the pid alive with the
 same start time), each project version's state in Temporal (the `wf-<project>` worker deployment, or
 `builtin-<project>` for fact's built-in workflows served for it: current, ramping, `DRAINING`, `DRAINED`) and the runs still open on it (queued, running or waiting, by `Run.worker_version`). It also
 lists the pins on disk no generation names and the SHA in `pinned/current`
@@ -18,9 +18,8 @@ from fact.core import generations, pins, process_records
 from fact.core.activity_contract import workflow_queue
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.enums import RunStatus
-from fact.core.generations import Generation, version_id, worker_names
+from fact.core.generations import Generation, version_id, worker_name
 from fact.core.models import Project, Run
-from fact.core.process_records import ProcessRecord
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import deployment_namespace
 from pydantic import BaseModel
@@ -29,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.api.deployment.v1 import WorkerDeploymentVersion
 from temporalio.api.enums.v1 import VersionDrainageStatus, WorkerDeploymentVersionStatus
 from temporalio.api.workflowservice.v1 import (
+    DescribeWorkerDeploymentRequest,
     DescribeWorkerDeploymentVersionRequest,
     DescribeWorkerDeploymentVersionResponse,
 )
@@ -63,25 +63,15 @@ class ProjectVersionOut(BaseModel):
     open_runs: int
 
 
-class WorkerProcessOut(BaseModel):
-    """One of a generation's worker processes: its control worker or its runner (`worker` for a pin before the split)."""
-
-    name: str  # its record in `<data_dir>/run/`: `worker-<id>-control`, `worker-<id>-runner`
-    role: str  # `control`, `runner`, or `worker`
-    running: bool
-    pid: int | None
-
-
 class GenerationOut(BaseModel):
     id: str
     factory_sha: str
     current: bool  # the newest generation: its versions are the ones new runs start on
-    starting: bool  # its control worker has not got through its start yet
-    worker_running: bool  # one of its worker processes runs
-    worker_pid: int | None  # its control worker's (or a pin's before the split, its one worker's)
+    starting: bool  # its runner has not got through its start yet
+    worker_running: bool  # its runner runs
+    worker_pid: int | None  # its runner's
     open_runs: int
     projects: list[ProjectVersionOut]
-    workers: list[WorkerProcessOut] = []  # its worker processes: the control worker, then the runner
 
 
 class PinOut(BaseModel):
@@ -126,7 +116,19 @@ async def _describe(client: Client, version: Version) -> VersionState:
     return state_of(response)
 
 
-def temporal_drainage(connection: Callable[[], TemporalConnection], settings: Settings) -> DrainageLookup:
+async def current_build(client: Client, deployment: str) -> str | None:
+    """Return the build id new runs of `deployment` start on, in the client's namespace; None while it has none."""
+    request = DescribeWorkerDeploymentRequest(namespace=client.namespace, deployment_name=deployment)
+    try:
+        response = await client.workflow_service.describe_worker_deployment(request)
+    except RPCError as exc:
+        if exc.status == RPCStatusCode.NOT_FOUND:  # never polled
+            return None
+        raise
+    return response.worker_deployment_info.routing_config.current_deployment_version.build_id or None
+
+
+def temporal_drainage(connection: Callable[[], TemporalConnection]) -> DrainageLookup:
     """Return a lookup of each version's state in its project's namespace; it raises while Temporal cannot be asked."""
 
     async def lookup(versions: Sequence[Version]) -> dict[Version, VersionState]:
@@ -135,7 +137,7 @@ def temporal_drainage(connection: Callable[[], TemporalConnection], settings: Se
         async with asyncio.timeout(TEMPORAL_TIMEOUT_S):
             found = {}
             for version in versions:
-                client = await connection().client(deployment_namespace(settings.temporal, version[0]))
+                client = await connection().client(deployment_namespace(version[0]))
                 found[version] = await _describe(client, version)
             return found
 
@@ -161,21 +163,6 @@ def _unused_pins(settings: Settings, found: list[Generation]) -> list[PinOut]:
         for pin in pins.on_disk(settings.pinned_dir)
         if (pin.sha not in factory if pin.project is None else (pin.project, pin.sha) not in projects)
     ]
-
-
-def _workers(generation: Generation, live: dict[str, ProcessRecord]) -> list[WorkerProcessOut]:
-    """Return the generation's two worker processes, plus a pin's before the split, its one worker, while it runs."""
-    control, runner, single = worker_names(generation)
-    found = [(control, "control"), (runner, "runner")]
-    if single in live:
-        found = [(single, "worker"), *found]
-    out = []
-    for name, role in found:
-        record = live.get(name)
-        out.append(
-            WorkerProcessOut(name=name, role=role, running=record is not None, pid=record.pid if record else None)
-        )
-    return out
 
 
 def _project_versions(generation: Generation) -> list[tuple[str, str, str, bool]]:
@@ -211,19 +198,17 @@ async def list_versions(settings: Settings, session: AsyncSession, drainage: Dra
                     project=project, home_sha=home, version_id=build, built_in=built_in, state=state, open_runs=runs
                 )
             )
-        workers = _workers(generation, live)
-        first = next((w for w in workers if w.running), None)
+        worker = live.get(worker_name(generation))
         out.append(
             GenerationOut(
                 id=generation.id,
                 factory_sha=generation.factory,
                 current=generation is found[-1],
                 starting=not generations.started(directory, generation.id),
-                worker_running=first is not None,
-                worker_pid=next((w.pid for w in workers if w.running and w.role != "runner"), None),
+                worker_running=worker is not None,
+                worker_pid=worker.pid if worker else None,
                 open_runs=sum(p.open_runs for p in projects),
                 projects=projects,
-                workers=workers,
             )
         )
     return VersionsOut(

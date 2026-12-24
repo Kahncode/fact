@@ -63,7 +63,6 @@ from fact.core.refusals import (
     VERSION_REFUSED,
     Refusal,
     RefusalClass,
-    RefusalWorker,
 )
 
 CASE_ORDER = list(ProblemCase)
@@ -123,7 +122,7 @@ def _config_unreadable(state: ProblemState) -> ProjectProblem:
         title=f"fact cannot read `{PROJECT_YAML}` of {state.project}: nothing of it runs until it is fixed.",
         detail=state.config_error,
         dedupe_key=f"{CONFIG_UNREADABLE}{state.project}",
-        refusal=Refusal(refusal_class=RefusalClass.PROJECT, worker=RefusalWorker.CONTROL, file=PROJECT_YAML),
+        refusal=Refusal(refusal_class=RefusalClass.PROJECT, file=PROJECT_YAML),
     )
 
 
@@ -172,9 +171,7 @@ def _paused(project: str, pause: PoolPause) -> ProjectProblem:
     if pause.misconfigured and pause.file is not None:
         case, severity = ProblemCase.POOL_MISCONFIGURED, NotificationSeverity.ERROR
         title = f"Runner pool `{name}` paused by an error in a workflow's code: {pause.reason}"
-        refusal = Refusal(
-            refusal_class=RefusalClass.PROJECT, worker=RefusalWorker.RUNNER, file=pause.file, line=pause.line
-        )
+        refusal = Refusal(refusal_class=RefusalClass.PROJECT, file=pause.file, line=pause.line)
     elif pause.misconfigured:
         case, severity = ProblemCase.POOL_MISCONFIGURED, NotificationSeverity.ERROR
         title = f"Runner pool `{name}` paused until its runner is set up: {pause.reason}"

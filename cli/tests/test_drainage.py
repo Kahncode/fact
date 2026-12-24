@@ -23,7 +23,7 @@ async def test_an_old_version_needs_a_worker_until_its_last_run_ends() -> None:
     queue = workflow_queue("drain")
     old, new = (queue, "old"), (queue, "new")
     # a project's versions are in its own namespace, where the check looks for them
-    namespace = project_namespace(Settings().temporal, "drain")
+    namespace = project_namespace("drain")
     env_cm = await temporal_server.start_local(namespace=namespace, dev_server_extra_args=FAST_DRAINAGE)
     async with env_cm as env, AsyncExitStack() as stack:
         settings = Settings(temporal={"address": env.client.service_client.config.target_host})
