@@ -6592,6 +6592,18 @@
             "title": "Project",
             "type": "string"
           },
+          "route_called_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Called At"
+          },
           "task_hold": {
             "anyOf": [
               {

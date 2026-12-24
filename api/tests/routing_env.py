@@ -6,8 +6,10 @@ from datetime import timedelta
 from typing import Any
 
 from fact.core.hooks import HOOK_WORKFLOW, HookInput, HookOutput, TaskInfo
+from temporalio.api.deployment.v1 import RoutingConfig, WorkerDeploymentInfo, WorkerDeploymentVersion
 from temporalio.api.enums.v1 import EventType
 from temporalio.api.history.v1 import HistoryEvent
+from temporalio.api.workflowservice.v1 import DescribeWorkerDeploymentRequest, DescribeWorkerDeploymentResponse
 from temporalio.client import WorkflowFailureError
 from temporalio.exceptions import ApplicationError
 
@@ -23,17 +25,31 @@ class FakeRoute:
     """
     `execute_workflow` for `fact.hook`: answers `route(task)`'s workflow name, or raises what it returns.
 
-    `routed` records each task routed, `route` decides (every task to `standard` by default).
+    `routed` records each task routed and `calls` its call's workflow id, `route` decides (every task to `standard` by
+    default). It is its own `workflow_service`, whose current version is `build_id`.
     """
 
     build_id = BUILD_ID
+    namespace = "test"
     taken = True  # a worker took the call, so a timeout is the hook's
 
     def __init__(self) -> None:
         self.routed: list[TaskInfo] = []
+        self.calls: list[str] = []
+        self.workflow_service: Any = self
         self.route: Callable[[TaskInfo], str | BaseException] = lambda _task: "standard"
 
-    def get_workflow_handle(self, _workflow_id: str) -> FakeRoute:
+    async def describe_worker_deployment(
+        self, _request: DescribeWorkerDeploymentRequest
+    ) -> DescribeWorkerDeploymentResponse:
+        current = WorkerDeploymentVersion(build_id=self.build_id)
+        info = WorkerDeploymentInfo(routing_config=RoutingConfig(current_deployment_version=current))
+        return DescribeWorkerDeploymentResponse(worker_deployment_info=info)
+
+    async def terminate(self, *, reason: str) -> None:
+        """End the last `fact.hook` call."""
+
+    def get_workflow_handle(self, _workflow_id: str, **_kwargs: object) -> FakeRoute:
         return self
 
     async def fetch_history_events(self, **_kwargs: object) -> AsyncIterator[HistoryEvent]:
@@ -47,7 +63,7 @@ class FakeRoute:
         workflow: str,
         arg: HookInput,
         *,
-        id: str,  # noqa: A002, ARG002
+        id: str,  # noqa: A002
         task_queue: str,  # noqa: ARG002
         result_type: type[HookOutput],
         execution_timeout: timedelta,  # noqa: ARG002
@@ -55,6 +71,7 @@ class FakeRoute:
         assert workflow == HOOK_WORKFLOW
         task = TaskInfo.model_validate_json(arg.input)
         self.routed.append(task)
+        self.calls.append(id)
         answer = self.route(task)
         if isinstance(answer, BaseException):
             raise answer

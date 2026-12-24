@@ -9,6 +9,7 @@ pool `fact.core.pool_choice` picks, as `start_next` does, or why none takes it.
 
 from collections import defaultdict, deque
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.pool_choice import PoolPick, given, pick, pick_for
@@ -55,6 +56,11 @@ def hold_detail(task: ReadyTask, hold: Hold | None) -> str:
     return detail(task) if detail else ""
 
 
+def route_wait(called_at: datetime) -> str:
+    """Say that the task waits for the answer of the `route` call made at `called_at`."""
+    return f"waiting for its route answer, since {called_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
+
+
 class _Slots:
     """Each project's pools as `queue` gives their slots out, and each project's active runs."""
 
@@ -83,7 +89,10 @@ class _Slots:
         pool = self._give(task.project, picked)
         if pool is not None:
             self.active[task.project] = self.active.get(task.project, 0) + 1
-        return PlannedTask(task=task, hold=picked.hold, detail=picked.detail, pool=pool)
+        detail = picked.detail
+        if picked.hold is None and task.route_called_at is not None:
+            detail = route_wait(task.route_called_at)
+        return PlannedTask(task=task, hold=picked.hold, detail=detail, pool=pool)
 
 
 def _offer_next(tasks: deque[ReadyTask], slots: _Slots, planned: list[PlannedTask]) -> None:
