@@ -149,14 +149,15 @@ def test_join_with_a_token_the_api_refuses_writes_nothing(home: Path, api: Stand
 
 
 @pytest.mark.usefixtures("api", "started")
-def test_status_shows_each_pool_connected_or_not_its_runs_and_where_to_add_a_missing_secret(home: Path) -> None:
+def test_status_shows_each_pool_connected_or_not_its_runs_and_how_its_harnesses_sign_in(home: Path) -> None:
     _join("--pool", "acme/docker", "--token", "tok-acme", "--slots", "2")
     _join("--pool", "beta/box", "--token", "tok-beta")
+    sign_ins = {"claude-code": "subscription", "codex": "missing"}
     beat = {
         "sent_at": datetime.now(UTC).isoformat(),
         "ok": True,
         "machine_id": "pc",
-        "pools": [{"pool": "acme/docker", "slots": 2, "runs": ["r-1"], "missing_secrets": ["CODEX_API_KEY"]}],
+        "pools": [{"pool": "acme/docker", "slots": 2, "runs": ["r-1"], "harness_sign_ins": sign_ins}],
     }
     (home / HEARTBEATS_SUBDIR).mkdir(parents=True)
     (home / HEARTBEATS_SUBDIR / "source.json").write_text(json.dumps(beat), encoding="utf-8")
@@ -172,8 +173,9 @@ def test_status_shows_each_pool_connected_or_not_its_runs_and_where_to_add_a_mis
     assert "Runner: running" in lines
     assert "acme/docker: connected, docker, 1 run(s): r-1" in lines
     assert "beta/box: not connected, docker, 0 run(s)" in lines
-    missing = next(line for line in lines if "CODEX_API_KEY" in line)
-    assert str(home / "pools" / "acme.docker.env") in missing
+    assert "  Claude Code: subscription" in lines
+    missing = next(line for line in lines if line.startswith("  Codex: missing"))
+    assert "fact runner configure acme/docker" in missing
     assert "Slots: 2, shared by its pools" in lines
     assert any(line.startswith("Error reports: on") for line in lines)
 

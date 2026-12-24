@@ -37,21 +37,36 @@ export const SheetErrorsContext = createContext<HTMLElement | null>(null);
 /** Inside a page's sidebar on a narrow window: a `SideNav` is one button opening its items in a sheet. */
 export const SideNavInSheetContext = createContext(false);
 
+/**
+ * Where a list puts its Filters button (`FiltersSheet`): beside the button of the page's view, else beside its title.
+ * null while that place is not mounted yet; undefined outside a narrow `Page`, where the button stays in place.
+ */
+export const NarrowToolbarContext = createContext<HTMLElement | null | undefined>(undefined);
+
 /** The list a detail page goes back to: its name and its route (a list of `routeTree`'s, with its parameters). */
 export interface BackTo {
   label: string;
   to: string;
   params?: Record<string, string> | undefined;
+  /**
+   * The detail shows at the list's own address, in its search (the Inbox's `?item=`): Back clears the search, or goes
+   * to the history's previous entry when that is the list (`HistoryState.listBehind`).
+   */
+  inPlace?: boolean | undefined;
 }
 
 /**
  * What a page tells the narrow layout's frame: `back`, it is a detail page and the list it goes back to (Back takes
- * the logo's place, the list's name the switcher's); `line`, what shows under that name ("3 of 7"); `bottomBar:
- * false` hides the bottom bar (an open chat, an open step).
+ * the logo's place, the list's name the switcher's); `line`, what shows under that name ("3 of 7"); `title`, the
+ * page's own title in the list's name's place, with its `state` and `cost` after the line (an open chat);
+ * `bottomBar: false` hides the bottom bar (an open chat, an open step).
  */
 export interface NarrowFrame {
   back?: BackTo | undefined;
   line?: string | undefined;
+  title?: string | undefined;
+  state?: string | undefined;
+  cost?: string | undefined;
   bottomBar?: boolean | undefined;
 }
 

@@ -1,7 +1,7 @@
 """
 fact's own refresh of a `docker` pool's repository cache, in a short-lived container no agent session ever runs in.
 
-A run's sandbox mounts the cache volume read-only (`docker_cli.run_args`), so only this step writes it: before the
+A run's sandbox mounts the cache volume read-only (`docker_run_args.run_args`), so only this step writes it: before the
 run's container starts, the cache container (`fact-run-<run_id>-cache`, the run's image and hardening, the pool's
 `run_args`, the cache volume writable at `/repos` and nothing else) runs `repo_cache.refresh` for each repository,
 then is removed, holding the volume's lock on the host (`lock`) so refreshes of one volume take turns; the runner
@@ -17,8 +17,9 @@ from pathlib import Path, PurePath, PurePosixPath
 from fact.core.runner_settings import RunnerPool
 from fact.core.sandboxes import LABEL_REPOS, repos_volume
 from fact.core.types import RepoCheckout, WorkspaceSpec
-from fact.worker.runners import docker_cli
+from fact.worker.runners import docker_cli, docker_exec, docker_run_args
 from fact.worker.runners.base import ExecLine, RunnerError
+from fact.worker.runners.docker_exec import ExecOptions
 from fact.worker.runners.repo_cache import CachedCheckout, cache_name
 from fact.worker.runners.repo_cache import refresh as refresh_cache
 from fact.worker.runners.workspace_files import cache_lock, folder
@@ -41,7 +42,7 @@ async def run(container: str, argv: Sequence[str], cwd: PurePosixPath, env: Mapp
     """Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0."""
     lines: list[str] = []
     code = -1
-    async for item in docker_cli.exec_stream(container, argv, cwd, env, TIMEOUT):
+    async for item in docker_exec.exec_stream(container, argv, cwd, env, ExecOptions(TIMEOUT)):
         if isinstance(item, ExecLine):
             lines.append(item.text)
         else:
@@ -106,7 +107,7 @@ async def refresh(  # noqa: PLR0913 - the run's parts, then where its lock is
     container = docker_cli.cache_container(spec.run_id)
     async with lock(lock_dir, volume):
         await docker_cli.docker_ok(["rm", "--force", container])  # an earlier attempt's
-        await docker_cli.docker_run(docker_cli.cache_run_args(spec.run_id, image, pool, volume))
+        await docker_cli.docker_run(docker_run_args.cache_run_args(spec.run_id, image, pool, volume))
         try:
             host = ContainerCache(container, token_env)
             return volume, {checkout.repo.full_name: await refresh_cache(host, checkout) for checkout in checkouts}

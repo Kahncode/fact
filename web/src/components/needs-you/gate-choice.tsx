@@ -72,7 +72,7 @@ export function DecisionCard({
     </Button>
   );
   return (
-    <NeedsYouCard reason="Choose how the run goes on." body={body} error={error}>
+    <NeedsYouCard reason="Choose how the run goes on." body={body} error={error} chat={chat}>
       {decision(
         "approve",
         <>
@@ -87,7 +87,6 @@ export function DecisionCard({
           {labels?.decline_label ?? "Decline"} {shortcuts && <Kbd>x</Kbd>}
         </>,
       )}
-      {chat}
     </NeedsYouCard>
   );
 }

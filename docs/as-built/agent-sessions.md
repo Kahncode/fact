@@ -25,7 +25,7 @@ Both are activities on the workspace's machine (`worker/src/fact/worker/activiti
 
 A session resumes only on the harness that ran it. When the chooser returns another one, as after a wait that moved the run to another machine, the step starts over with its first context (and the person's answer, when it waited for one).
 
-The project check and the runner's heartbeat know nothing of what a chooser may return: no secret of it is named missing, and a project's own sandbox image is not checked for its CLI.
+The project check knows nothing of what a chooser may return: a project's own sandbox image is not checked for its CLI.
 
 ### What a session may do
 
@@ -37,7 +37,7 @@ A step that resumes its session needs a harness that declares `resume`: an `Inte
 
 A harness value references a secret by name only (`secret("ZAI_API_KEY")`), so no value reaches a Temporal payload. The runner fills it when it starts the command, gives it to that command alone, and scrubs it from the step's log, transcripts and result.
 
-A value also declares its sign-ins in order (`Harness.sign_ins`), the subscription first. The session gets the first the machine holds and never falls back to another. The variables of the others are set empty, and the harness leaves an empty one out, so a key in the worker's own environment never wins over the subscription. Which they are is in [harness-adapters.md](harness-adapters.md).
+A value also declares its sign-ins in order (`Harness.sign_ins`), the subscription first. The session gets the first the machine holds and never falls back to another. The variables of the others are set empty, and the harness leaves an empty one out, so a key in the worker's own environment never wins over the subscription. A sign-in that is a login file, such as Codex's, reaches the command as a path in `FACT_HARNESS_LOGIN`, never as a value. Which they are is in [harness-adapters.md](harness-adapters.md).
 
 A secret the runner cannot supply, or no sign-in at all, ends the session `credential_error` before it starts, naming the secret, and never refuses the project version. It is a [runner configuration error](runner-pools.md#runner-configuration-errors). Where values come from is in [secrets.md](secrets.md).
 
@@ -89,7 +89,7 @@ The row also holds the harness version and the model that served the session, as
 
 The agent starts in the clone when the workspace holds exactly one repository, so its CLI loads that repository's `AGENTS.md`, settings and skills as a developer's session does. With several repositories, and in factory runs, it starts in the workspace root.
 
-Limits come from the project's `step_defaults.agent` over the SDK's: 60 minutes, 300 turns. `permission_mode` is unset by default, so the harness chooses one for its sandbox.
+Limits come from the project's `step_defaults.agent` over the SDK's: 60 minutes, 300 turns, and 3 resumes past a limit (`max_continuations`; [a limit pauses the session](#a-limit-pauses-the-session)). `permission_mode` is unset by default, so the harness chooses one for its sandbox.
 
 Sessions run headless: nothing ever waits on an approval. A denied tool call is logged and kept in the step's `permission_denials`.
 
@@ -106,7 +106,7 @@ A step declared `writes=False` never checkpoints. One that moved a branch head g
 | `answered`, `blocked` | `needs_human` |
 | `answered`, but the answer does not match its schema or is over 64 KiB | `failed_error` |
 | `no_answer` | `failed_error` |
-| `no_answer` at the turn limit | `stopped_by_monitor` |
+| stopped at the step's time or turn limit | `stopped_by_monitor`, `outputs.limit` saying whether the session is resumed; one that answered while it was being stopped at its time limit keeps its answer's outcome |
 | `credential_error` | `failed_error`, marked `session_end: credential_error`; `missing_secrets` names the secrets the machine lacks, when that is why |
 | `rate_limited` | `failed_error`, naming the limit and its reset when known |
 | `error`, a command that cannot start, no result written | `failed_error` |
@@ -115,7 +115,7 @@ The exit code alone never makes a step pass.
 
 A session that answered also returns its final text, cut at 64 KiB with a notice. An interactive turn shows it when its answer has no `reply` ([interactive-sessions.md](interactive-sessions.md)).
 
-The turn limit has an outcome of its own because it is a guard fact imposes: "stopped by our limit" is not "the agent broke".
+A limit has an outcome of its own because it is a guard fact imposes: "stopped by our limit" is not "the agent broke".
 
 An answer that does not parse as the step's `answer` model also makes the step `failed_error`.
 
@@ -128,15 +128,31 @@ Temporal never retries an agent step. `AgentSteps.session` decides (`sdk/src/fac
 - **`failed_error`**: tried once more, counted apart, resuming the session when there is one.
 - **Runner configuration error** (`session_end: credential_error`): no retry; the pool is paused, and the run resumes the session, or starts it again when nothing ran, on the next pool that can take it, or on the same one once a person resumed it ([runner pools](runner-pools.md#runner-configuration-errors)).
 - **Usage limit** (`session_end: rate_limited`): no retry; the run resumes the session on another pool, or after the reset, as often as it is refused ([usage](#usage)).
-- **The turn limit, a timeout, any other block**: final.
+- **The step's time or turn limit**: committed and resumed while it makes progress, counted apart ([below](#a-limit-pauses-the-session)).
+- **Any other block**: final.
 
 A caller may take a blocked answer back first (`hand_back`): it is then neither resumed nor asked about, and goes to the caller marked `handed_back`. Or the caller returns it with a note added to the question, and the person is asked at once, with no resume. The CI fix's slot uses it to re-run the failed jobs when the session found a cause outside the change ([CI and review](ci-and-review.md)).
 
 An interrupted worker is fact's failure, not the agent's, so it must not cost the task. Only the agent knows whether its block is temporary, so it says so, but the workflow caps it, since agents are optimistic about their failures.
 
-One more try of a failed step costs far less than a run started again from a fresh clone. Runaways and timeouts usually repeat, so retrying them would mostly spend money.
+One more try of a failed step costs far less than a run started again from a fresh clone.
 
 A session a person answers is resumed as often as it asks; those resumes are not counted.
+
+### A limit pauses the session
+
+The design is in [the spec](../spec/observability.md#a-limit-pauses-an-agent-session). The worker decides and the workflow follows:
+
+1. `agent_step` counts the time limit from its own start. At the limit it asks the harness to stop ([harnesses.md](harnesses.md#stopping)) and gives it 30 seconds to write its result, then kills it. The turn limit is the harness's to enforce, and its result says so.
+2. It compares every clone's head and uncommitted files with what they were when the stretch started (`fact.worker.step_limits`). A state git cannot read counts as changed, since the bound still holds.
+3. It writes `outputs.limit`: the limit's value, `resumes`, and a `note`. The step's log and its node in the run graph show the note: `reached its 60 min limit, resumed (2 of 4)`, or why it ended: `ran 4 × 60 min`, `the last 60 min changed nothing`.
+4. When it resumes, the workflow makes a checkpoint and resumes the session with a note (`fact.sdk.session_limits`). The next stretch is a new attempt of the stage, with the whole limits again.
+
+A step limited to some paths commits only those at the pause, and what it changed outside them is undone ([pushes.md](pushes.md#path-limits)). A read-only or `writes=False` session is resumed with nothing committed. A harness that cannot `resume` ends at its first limit. After a person answers a question, the count of resumes starts again.
+
+Temporal's own timeout is the step's limit plus 5 minutes (`LIMIT_MARGIN`), so it only ends a step whose worker cannot answer.
+
+A shell step has no session to resume: at its limit it ends `stopped_by_monitor`, says `ran past its 15 min limit` and keeps its output up to then. As a check, it counts as failed, and the fix session is told of the limit instead of an exit code.
 
 ## Usage
 

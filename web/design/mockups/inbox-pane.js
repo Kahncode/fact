@@ -1,6 +1,7 @@
 // Inbox: the opened item (`ItemPane`, item-pane.tsx): what is asked first (its need or notification type, stage, attempt
 // and age, its title, its run and PRs, the message, the card), then the task it is about (`TaskContext`). On a wide
-// window it is one framed card beside the list; in the narrow layout the same parts are the item's own page.
+// window it is one framed card beside the list; in the narrow layout it is the item's own page (`ItemPage`), whose heading is
+// the task's title, its Runs and Details each a folded card (`TaskFolds`).
 (() => {
   const { LOOKS, tile, code, TASKS } = INBOX;
 
@@ -18,26 +19,36 @@
     if (p.run) parts.push(`<li><a href="#"${go("run")}>${dot(p.run.status)}Run <span class="m">· ${p.run.text}</span></a></li>`);
     for (const [number, state] of p.prs ?? []) parts.push(`<li>${prRef(number, state)}</li>`);
     if (parts.length === 0) return "";
-    return `<ul class="fx-ilinks${phone ? " sm" : ""}" aria-label="Run and pull requests">${parts.join("")}</ul>`;
+    return `<ul class="fx-ilinks${phone ? " sm" : ""}" aria-label="Task, run and pull requests">${parts.join("")}</ul>`;
   }
 
-  /** The task's runs: the task page's table, a list in the narrow layout. */
-  function runs(task, phone) {
+  /** The task's runs, as the task page's table. */
+  function runs(task) {
     if (task.runs.length === 0) return `<p class="cap" style="font-size:14px;line-height:20px">fact has not run this task yet.</p>`;
-    if (phone) return list(task.runs.map(([status, id, step, age]) => ({ title: step, facts: [dot(status), mono(id), age], to: ["run"] })));
     const rows = task.runs.map(([status, , step, age, time = "12m", cost = "$0.84"]) => ({ cells: [chip(status, step), age, time, cost], to: ["run"] }));
     return table(["Status", "When", ["Duration", "num"], ["Cost", "num"]], rows);
+  }
+
+  const describe = (task) => `<div class="fx-prose stack" style="gap:8px">${task.text.map((p) => `<p class="fx-reading">${code(p)}</p>`).join("")}</div>`;
+  const details = (task) => keyValue([["State and queue place", [["State", chip(...task.state)], ["Priority", tag(task.priority, true)], ["Labels", task.labels.map((l) => tag(l)).join(" ")]]], ["All runs", [["Runs", mono(task.runs.length)]]]]);
+
+  /** `TaskFolds`: the task in the narrow layout, its title and key the item's own. */
+  function taskFolds(key) {
+    const task = TASKS[key];
+    const row = ([status, , step, , time = "12m", cost = "$0.84"], at) => `<li${go("run")}>${dot(status)}<span class="x">Run ${task.runs.length - at}, ${step.toLowerCase()}</span>${muted(`${time}, ${cost}`)}</li>`;
+    const all = task.runs.length === 0 ? runs(task) : `<ul class="fx-foldrows">${task.runs.map(row).join("")}</ul>`;
+    return `<section class="stack" style="gap:12px" aria-label="Task">${describe(task)}${fold("Runs", task.runs.length, all)}${fold("Details", task.priority, details(task))}</section>`;
   }
 
   /**
    * `TaskContext`: its title, key and tracker link, its description whole, its runs and a compact sidebar, under them:
    * the sidebar goes beside them only from a 48rem pane (`@3xl`), wider than the pane at these widths.
    */
-  function taskPart(key, phone) {
+  function taskPart(key) {
     const task = TASKS[key];
-    const text = `<div class="fx-prose stack" style="gap:8px">${task.text.map((p) => `<p class="fx-reading">${code(p)}</p>`).join("")}</div>`;
-    const about = keyValue([["State and queue place", [["State", chip(...task.state)], ["Priority", tag(task.priority, true)], ["Labels", task.labels.map((l) => tag(l)).join(" ")]]], ["All runs", [["Runs", mono(task.runs.length)]]]]);
-    const main = `<div class="stack" style="gap:16px;min-width:0">${text}<div class="stack" style="gap:8px"><h4>${icon("runs")}Runs</h4>${runs(task, phone)}</div></div>`;
+    const text = describe(task);
+    const about = details(task);
+    const main = `<div class="stack" style="gap:16px;min-width:0">${text}<div class="stack" style="gap:8px"><h4>${icon("runs")}Runs</h4>${runs(task)}</div></div>`;
     return `<section class="fx-itask" aria-label="Task"><div class="stack" style="gap:4px"><h3>${task.title}</h3>${taskRef(key)}</div><div class="cols one">${main}${about}</div></section>`;
   }
 
@@ -51,8 +62,8 @@
     const filed = p.filed && !o.resolved ? INBOX.cards.idea(o) : "";
     const asks = p.card && !o.resolved ? p.card(o) : "";
     const done = p.card && o.resolved ? `<p class="fx-idone">Done: it left the inbox by itself.</p>` : "";
-    const asked = `<section class="fx-iasked" aria-label="What is asked">${meta(item)}<h2 class="fx-ititle">${code(p.title)}</h2>${links(item, o.phone)}${filed}${message}${asks}${done}</section>`;
-    const task = item.row.key ? taskPart(item.row.key, o.phone) : "";
+    const asked = `<section class="fx-iasked" aria-label="What is asked">${meta(item)}<h2 class="fx-ititle">${code(o.phone && item.row.key ? TASKS[item.row.key].title : p.title)}</h2>${links(item, o.phone)}${filed}${message}${asks}${done}</section>`;
+    const task = item.row.key ? (o.phone ? taskFolds : taskPart)(item.row.key) : "";
     return `<aside class="fx-ipane${o.phone ? " page" : ""}" aria-label="Inbox item">${asked}${task}</aside>`;
   };
 })();

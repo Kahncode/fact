@@ -36,6 +36,9 @@ class AgentStepInput(_Input):
     # arguments, model, tools and capabilities, the step's own, else its workflow's, else the SDK's default
     harness: Harness
     max_turns: int | None = None  # None: the harness's own limit
+    timeout_s: float | None = None  # the worker stops the session there, before the activity's timeout; None: never
+    max_continuations: int = 0  # how many times the step resumes its session past a limit (`fact.core.step_limits`)
+    limits_reached: list[str] = Field(default_factory=list)  # the limits its earlier stretches reached, oldest first
     permission_mode: str | None = None  # None: the harness's default
     home_repo: str | None = None  # full name in `handle.repos` holding `.fact/`; None: the first repository
     resume_session_id: str | None = None  # resume this session with the resume prompt; `context` says why
@@ -123,7 +126,7 @@ class ShellStepInput(_Input):
     handle: WorkspaceHandle
     repo: str  # full name, a key of `handle.repos`
     check: Check
-    timeout_s: float = 900.0  # for the whole check, all commands together
+    timeout_s: float = 900.0  # for the whole check, all commands together: the worker stops it there
     # commit what the check changed in the clone (a lint that fixes) with this message, whatever its outcome; "": never
     commit_message: str = ""
 

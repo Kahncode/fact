@@ -5,9 +5,6 @@ RUNNER_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runner/runs/{run_id}/run-token", "POST"): [
         "test_run_scoped_routes.test_the_worker_gets_a_run_token_only_for_its_projects_run_of_that_workflow"
     ],
-    ("/api/v1/runner/projects/{project}/secrets", "GET"): [
-        "test_runner_secrets.test_a_runner_reads_the_secret_names_its_pools_project_needs",
-    ],
     ("/api/v1/runner/heartbeat", "DELETE"): [
         "test_runner_capacity.test_a_runner_that_says_it_stopped_is_gone_at_once_and_back_at_its_next_heartbeat",
     ],

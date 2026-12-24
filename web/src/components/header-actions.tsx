@@ -21,8 +21,14 @@ export function OutsideSheet({ children }: { children: ReactNode }) {
   return slot ? createPortal(children, slot) : children;
 }
 
-/** The `⋯` button and its sheet of the page's other actions. */
-export function MoreActions({ children }: { children: ReactNode }) {
+/** The `⋯` button and its sheet of a page's, or a card's (`sm`), other actions. */
+export function MoreActions({
+  size = "default",
+  children,
+}: {
+  size?: "default" | "sm";
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [errors, setErrors] = useState<HTMLElement | null>(null);
   const close = () => {
@@ -31,12 +37,13 @@ export function MoreActions({ children }: { children: ReactNode }) {
   return (
     <>
       <Button
+        type="button"
         variant="secondary"
         size="icon"
         aria-label="More actions"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="size-11"
+        className={size === "sm" ? "size-9" : "size-11"}
         onClick={() => {
           setOpen(true);
         }}

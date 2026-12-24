@@ -2,21 +2,22 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { useRevokePoolToken } from "@/api/pool-queries";
-import { DataTable, followRowLink } from "@/components/data-table";
+import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
+import { followRowLink } from "@/lib/row-link";
 import { FOCUSED_ROW } from "@/lib/row-keys";
 import type { Column } from "@/lib/table";
-import { runnerState, runTypeLabel, type Pool, type Runner } from "@/lib/runners";
+import { harnessSignIns, runnerState, runTypeLabel, type Pool, type Runner } from "@/lib/runners";
 import { cn } from "@/lib/utils";
 
-// A pool card's runners (docs/spec/ui-settings.md, Runners): one row per runner, which is one connection
-// and its token (its name, machine id, how it runs the pool, slots, the runs it holds, last seen, fact version, its
-// state and Remove), then one per token made and never joined, "Waiting to connect", with Cancel. The row of one not
-// connected opens what connects it (`onOpen`), from anywhere in it but its own button.
+// A pool card's runners (docs/spec/ui-settings.md, Runners): one row per runner, which is one connection and its token
+// (its name, machine id, how it runs the pool, slots, the runs it holds, how its harnesses sign in, last seen, fact
+// version, its state and Remove), then one per token made and never joined, "Waiting to connect", with Cancel. The row
+// of one not connected opens what connects it (`onOpen`), from anywhere in it but its own button.
 
 type Token = Schemas["PoolTokenOut"];
 
@@ -80,6 +81,26 @@ function HeldRuns({ project, runner }: { project: string; runner: Runner }) {
   );
 }
 
+function SignIns({ runner }: { runner: Runner }) {
+  const signIns = harnessSignIns(runner);
+  if (signIns.length === 0) return MUTED;
+  return (
+    <ul className="flex flex-col items-start gap-0.5 text-xs whitespace-nowrap">
+      {signIns.map(({ label, missing }) => (
+        <li key={label}>
+          {missing ? (
+            <StatusChip size="sm" status="waiting">
+              {label}
+            </StatusChip>
+          ) : (
+            label
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function RowAction({ project, pool, row }: { project: string; pool: string; row: Row }) {
   const revoke = useRevokePoolToken(project, pool);
   const tokenId = row.token ? row.token.id : row.runner.token_id;
@@ -133,6 +154,12 @@ function columns(project: string, pool: string, onOpen: OpenRunner): Column<Row>
       id: "runs",
       header: "Runs",
       cell: (row) => (row.runner ? <HeldRuns project={project} runner={row.runner} /> : MUTED),
+    },
+    {
+      id: "harnesses",
+      header: "Harnesses",
+      hint: "How each harness the machine runs signs in: with a subscription, an API key, or missing. On the machine, `fact runner configure` changes it.",
+      cell: (row) => (row.runner ? <SignIns runner={row.runner} /> : MUTED),
     },
     {
       id: "seen",
@@ -196,7 +223,7 @@ export function RunnerTable({
           ? { onClick: followRowLink, className: cn("cursor-pointer", FOCUSED_ROW) }
           : {}
       }
-      minWidth="min-w-[48rem]"
+      minWidth="min-w-[56rem]"
     />
   );
 }

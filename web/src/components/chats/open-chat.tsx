@@ -3,7 +3,7 @@ import { EDIT_CHAT, gateOfChatKey, isEditKey, NEW_CHAT, ShowProjectContext } fro
 import { EditChat } from "@/routes/edit";
 import { NewPlanningChat, PlanningChat } from "@/routes/plan";
 
-// The chat opened beside the Chats list (docs/spec/ui-chats.md, Chats): the session page of its variant,
+// The chat opened beside the Chats list, or in its place on a narrow window (docs/spec/ui-chats.md, Chats): the session page of its variant,
 // its conversation, composer and panel. A new chat (`new`) is planning's empty page, an AI edit the project's edit,
 // a gate's chat its gate's, any other a task's planning. On Home its header names its project.
 
@@ -17,7 +17,10 @@ export function OpenChat({
   showProject: boolean;
 }) {
   return (
-    <section aria-label="Chat" className="flex min-w-0 flex-1 flex-col lg:overflow-y-auto">
+    <section
+      aria-label="Chat"
+      className="flex min-w-0 flex-1 flex-col max-lg:min-h-0 lg:overflow-y-auto"
+    >
       <ShowProjectContext value={showProject}>
         {chatKey === NEW_CHAT ? (
           <NewPlanningChat project={project} />

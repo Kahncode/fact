@@ -134,7 +134,6 @@ export const WORKFLOW: Schemas["WorkflowInsights"] = {
 
 export const WORKFLOWS: Schemas["ProjectWorkflows"] = {
   error: null,
-  secrets: [],
   workflows: [
     {
       name: "standard",

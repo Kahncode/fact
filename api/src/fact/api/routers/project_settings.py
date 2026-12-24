@@ -7,8 +7,7 @@ An answer read from GitHub is kept in the process for `WORKFLOWS_TTL` seconds, p
 (anonymous ones on a public project included) cost no GitHub calls; losing it only costs speed.
 Each workflow also carries its `ChangeSet` steps' merge settings, read from its code's declarations
 (`fact.api.workflow_steps`); code that cannot be read leaves them out. A workflow its code declares with no file beside
-it is listed too, with its code's path and no stages. `secrets` names the secrets the workflows' harnesses reference
-(`fact.api.harness_secrets`), the lines Connect a runner asks for in the runner's `.env`.
+it is listed too, with its code's path and no stages.
 `POST /projects/{project}/github/check` mints an installation token for each of the project's repositories and says
 what the App reached (never the token), and on a `github` pool whether it can dispatch the runner workflow
 (`fact.api.github_runner_check`); `POST /projects/{project}/labels/sync` creates fact's labels on its task
@@ -32,7 +31,6 @@ from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import whole_file
 from fact.api.deps import get_session
 from fact.api.github_runner_check import GitHubRunnerCheck, runner_check
-from fact.api.harness_secrets import referenced_secrets
 from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import ref_of
 from fact.api.routers.projects import project_out
@@ -77,7 +75,6 @@ class WorkflowOut(BaseModel):
 class ProjectWorkflows(BaseModel):
     workflows: list[WorkflowOut] = []
     error: str | None = None  # the files cannot be read: why
-    secrets: list[str] = []  # the secret names their harnesses reference, never a value
 
 
 class RepositoryAccess(BaseModel):
@@ -183,7 +180,7 @@ async def _read_workflows(settings: Settings, row: Project) -> ProjectWorkflows:
         for n, c in sorted(code.items())
         if n not in configs
     ]
-    return ProjectWorkflows(workflows=workflows, secrets=referenced_secrets(files.sources))
+    return ProjectWorkflows(workflows=workflows)
 
 
 @router.put("/projects/{project}/visibility", dependencies=[project("admin", by_project())])

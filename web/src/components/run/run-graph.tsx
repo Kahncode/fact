@@ -33,6 +33,7 @@ type Stage = Schemas["ManifestStage"];
 
 const SIZE = { width: 176, height: 64 };
 const ANNOTATED_SIZE = { width: 216, height: 84 }; // room for a line such as "10 attempts · 100% failed"
+const LIMITED_SIZE = { width: 216, height: 84 }; // room for what a limit did to a stage, on two lines
 const NODE_TYPES = { stage: StageNodeView };
 const EDGE_TYPES = { routed: PathEdge, loop: PathEdge }; // one drawing; `loop` names the back edges
 const MAX_HEIGHT = 560;
@@ -233,7 +234,8 @@ export function RunGraph({
   if (graph.nodes.length === 0) {
     return <Empty title="No stages recorded" sketch="boat" size="small" />;
   }
-  const size = annotations ? ANNOTATED_SIZE : SIZE;
+  const limited = graph.nodes.some((node) => node.limitNote !== undefined);
+  const size = annotations ? ANNOTATED_SIZE : limited ? LIMITED_SIZE : SIZE;
   return (
     <Canvas graph={graph} size={size} options={{ run, selected, onSelect, annotations, link }} />
   );

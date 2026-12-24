@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
-// The shared table's columns and sorting (`@/components/data-table`).
+// The shared table's columns, groups and sorting (`@/components/data-table`), and what its list on a narrow window
+// (`@/components/data-list`) shows of each column.
 
 export type SortValue = string | number | null | undefined;
 
@@ -15,6 +16,42 @@ export interface Column<T> {
   align?: "left" | "right";
   /** Classes of the column's cells. */
   className?: string;
+  /**
+   * Where an item of the list shows the column on a narrow window: its title, or its place on the muted line. The list
+   * leaves out a column without one, and a table where no column is the title stays a table, in its own scrolling box.
+   */
+  item?: "title" | number;
+  /** What an item shows of it, when not the table's cell; null takes no place. */
+  itemCell?: (row: T) => ReactNode;
+  /** Shown in the list alone, never as a column of the table. */
+  itemOnly?: boolean;
+}
+
+/** Extra attributes of a row or an item: `data-*`, a selected state, handlers. */
+export type RowProps = Omit<HTMLAttributes<HTMLElement>, "children"> &
+  Partial<Record<`data-${string}`, string>>;
+
+/** The rows under one group's heading. */
+export interface Section<T> {
+  title: string | undefined;
+  rows: T[];
+}
+
+/** The rows under their groups, in `order` (then any other group as first met); one untitled group without `group`. */
+export function sections<T>(
+  rows: readonly T[],
+  group: ((row: T) => string) | undefined,
+  order: readonly string[] = [],
+): Section<T>[] {
+  if (!group) return [{ title: undefined, rows: [...rows] }];
+  const found = new Map<string, T[]>(order.map((title) => [title, []]));
+  for (const row of rows) {
+    const title = group(row);
+    found.set(title, [...(found.get(title) ?? []), row]);
+  }
+  return [...found]
+    .filter(([, each]) => each.length > 0)
+    .map(([title, each]) => ({ title, rows: each }));
 }
 
 export type Direction = "asc" | "desc";

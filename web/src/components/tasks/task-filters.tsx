@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { trackerQuery } from "@/api/task-queries";
+import { FilterChips, FiltersSheet, FilterSelect } from "@/components/filters";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { Field, Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { tasksFiltersOn } from "@/lib/filters-on";
+import { useNarrow } from "@/lib/narrow";
 import {
   COMPLEXITIES,
   hasFilters,
@@ -24,42 +26,7 @@ import { useSettled } from "@/lib/use-settled";
 // task tracker for everything else. Status is a select like the others, one option per task state
 // (`@/lib/task-status`), All first; Done and Closed list the closed tasks. The Finished view has the same toolbar
 // without the toggle, the Status filter and the order (its tasks are closed, newest closed first), its filters applied
-// by the API.
-
-function Choice<T extends string>({
-  label,
-  value,
-  options,
-  names,
-  any = "Any",
-  onChange,
-}: {
-  label: string;
-  value: T | undefined;
-  options: readonly T[];
-  names?: Partial<Record<T, string>>;
-  /** The first option: what filters nothing. */
-  any?: string;
-  onChange: (value: T | undefined) => void;
-}) {
-  return (
-    <Field label={label}>
-      <Select
-        value={value ?? ""}
-        onChange={(event) => {
-          onChange(options.find((option) => option === event.target.value));
-        }}
-      >
-        <option value="">{any}</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {names?.[option] ?? option}
-          </option>
-        ))}
-      </Select>
-    </Field>
-  );
-}
+// by the API. On a narrow window the filters and the order open in a sheet (`FiltersSheet`), over the same URL.
 
 /** Open or closed tasks, each with its count. */
 function OpenClosed({
@@ -97,26 +64,113 @@ function OpenClosed({
   );
 }
 
-/** The toolbar over the table; `labels` are the Label filter's choices (`labelChoices`). */
-export function TasksToolbar({
-  search,
-  counts,
-  labels,
-  onChange,
-  finished = false,
-}: {
+interface ToolbarProps {
   search: TasksSearch;
   counts: { open: number; closed: number } | undefined;
+  /** The Label filter's choices (`labelChoices`). */
   labels: readonly string[];
   onChange: (search: TasksSearch) => void;
   /** The Finished view's: no Open / Closed toggle, state or order. */
   finished?: boolean;
-}) {
+}
+
+function SearchInput({
+  search,
+  onChange,
+  className,
+}: Pick<ToolbarProps, "search" | "onChange"> & { className?: string }) {
+  return (
+    <Input
+      type="search"
+      size="sm"
+      icon={<Icon name="search" />}
+      className={className ?? "w-56"}
+      placeholder="Key or title"
+      value={search.text ?? ""}
+      onChange={(event) => {
+        onChange({ ...search, text: event.target.value || undefined });
+      }}
+    />
+  );
+}
+
+/** Every filter but the search text, then the order: in the toolbar's row, or in the sheet of a narrow window. */
+function FilterFields({ search, counts, labels, onChange, finished = false }: ToolbarProps) {
   const set = <K extends keyof TasksSearch>(key: K) => {
     return (value: TasksSearch[K]) => {
       onChange({ ...search, [key]: value });
     };
   };
+  return (
+    <>
+      {!finished && <OpenClosed search={search} counts={counts} onChange={onChange} />}
+      {!finished && (
+        <FilterSelect
+          label="Status"
+          any="All"
+          value={search.state}
+          options={FILTER_STATUSES}
+          names={STATUS_LABELS}
+          onChange={(state) => {
+            onChange(withState(search, state));
+          }}
+        />
+      )}
+      <FilterSelect label="Label" value={search.label} options={labels} onChange={set("label")} />
+      <FilterSelect label="Type" value={search.type} options={TASK_TYPES} onChange={set("type")} />
+      <FilterSelect
+        label="Complexity"
+        value={search.complexity}
+        options={COMPLEXITIES}
+        onChange={set("complexity")}
+      />
+      <FilterSelect
+        label="Priority"
+        value={search.priority}
+        options={PRIORITIES}
+        onChange={set("priority")}
+      />
+      {!finished && (
+        <FilterSelect
+          label="Order"
+          any={SORT_LABELS.priority}
+          value={search.sort}
+          options={TASK_SORTS}
+          names={SORT_LABELS}
+          onChange={set("sort")}
+        />
+      )}
+    </>
+  );
+}
+
+/** On a narrow window: the Filters button beside the view's, the search under them, then the filters that are on. */
+function NarrowToolbar(props: ToolbarProps) {
+  const { search, onChange, finished = false } = props;
+  const on = tasksFiltersOn(search, finished);
+  const order = finished || !search.sort ? undefined : `Order: ${SORT_LABELS[search.sort]}`;
+  return (
+    <div className="flex flex-col gap-3">
+      <FiltersSheet
+        count={on.length}
+        onClear={() => {
+          onChange({ view: search.view, sort: search.sort, text: search.text });
+        }}
+      >
+        <FilterFields {...props} />
+      </FiltersSheet>
+      <Field label="Search" hideLabel>
+        <SearchInput search={search} onChange={onChange} className="w-full" />
+      </Field>
+      <FilterChips filters={on} order={order} onChange={onChange} />
+    </div>
+  );
+}
+
+/** The toolbar over the table. */
+export function TasksToolbar(props: ToolbarProps) {
+  const { search, onChange } = props;
+  if (useNarrow()) return <NarrowToolbar {...props} />;
   return (
     <div className="flex flex-col gap-3">
       <form
@@ -128,55 +182,9 @@ export function TasksToolbar({
         }}
       >
         <Field label="Search">
-          <Input
-            type="search"
-            size="sm"
-            icon={<Icon name="search" />}
-            className="w-56"
-            placeholder="Key or title"
-            value={search.text ?? ""}
-            onChange={(event) => {
-              onChange({ ...search, text: event.target.value || undefined });
-            }}
-          />
+          <SearchInput search={search} onChange={onChange} />
         </Field>
-        {!finished && <OpenClosed search={search} counts={counts} onChange={onChange} />}
-        {!finished && (
-          <Choice
-            label="Status"
-            any="All"
-            value={search.state}
-            options={FILTER_STATUSES}
-            names={STATUS_LABELS}
-            onChange={(state) => {
-              onChange(withState(search, state));
-            }}
-          />
-        )}
-        <Choice label="Label" value={search.label} options={labels} onChange={set("label")} />
-        <Choice label="Type" value={search.type} options={TASK_TYPES} onChange={set("type")} />
-        <Choice
-          label="Complexity"
-          value={search.complexity}
-          options={COMPLEXITIES}
-          onChange={set("complexity")}
-        />
-        <Choice
-          label="Priority"
-          value={search.priority}
-          options={PRIORITIES}
-          onChange={set("priority")}
-        />
-        {!finished && (
-          <Choice
-            label="Order"
-            any={SORT_LABELS.priority}
-            value={search.sort}
-            options={TASK_SORTS}
-            names={SORT_LABELS}
-            onChange={set("sort")}
-          />
-        )}
+        <FilterFields {...props} />
         {hasFilters(search) && (
           <Button
             type="button"
@@ -199,6 +207,8 @@ export function SearchNotice({ project, search }: { project: string; search: Tas
   const settled = useSettled(JSON.stringify(search));
   const tracker = useQuery(trackerQuery(project, JSON.parse(settled) as TasksSearch));
   const url = tracker.data?.search_url;
+  const narrow = useNarrow();
+  if (narrow && !search.text) return null; // on a narrow window the list comes first: only a search is worth the line
   return (
     <p
       role="note"

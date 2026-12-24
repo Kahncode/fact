@@ -15,14 +15,16 @@ const WHY =
 
 export function ChatOpenCard({ project, taskKey }: { project: string; taskKey: string }) {
   return (
-    <NeedsYouCard reason={WHY}>
+    <NeedsYouCard
+      reason={WHY}
+      more={<DiscardButton project={project} taskKey={taskKey} label="Discard chat" size="sm" />}
+    >
       <Button size="sm" asChild>
         <Link to="/projects/$project/chats/$key" params={{ project, key: taskKey }}>
           <Icon name="ai" />
           Open chat
         </Link>
       </Button>
-      <DiscardButton project={project} taskKey={taskKey} label="Discard chat" size="sm" />
     </NeedsYouCard>
   );
 }

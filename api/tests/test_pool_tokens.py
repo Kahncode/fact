@@ -224,8 +224,9 @@ async def test_the_pools_read_shows_each_runner_from_its_heartbeat_and_a_token_n
     token = await _token(app, FACT_POOL)
     waiting = (await client.post("/api/v1/pools/fact/docker/tokens", json={"name": "Runner 2"})).json()["record"]
     value = "sk-secret-value"  # pragma: allowlist secret
-    assert await _beat(client, token, missing_secrets=[f"CODEX_API_KEY={value}"]) == HTTPStatus.UNPROCESSABLE_CONTENT
-    beat = {"runs": [run_id], "version": "0.9.0", "missing_secrets": ["CODEX_API_KEY"], "type": "local"}
+    assert await _beat(client, token, harness_sign_ins={"codex": value}) == HTTPStatus.UNPROCESSABLE_CONTENT
+    sign_ins = {"claude-code": "subscription", "codex": "missing"}
+    beat = {"runs": [run_id], "version": "0.9.0", "harness_sign_ins": sign_ins, "type": "local"}
     assert await _beat(client, token, **beat) == HTTPStatus.OK
 
     listed = await client.get("/api/v1/pools/fact")
@@ -241,7 +242,7 @@ async def test_the_pools_read_shows_each_runner_from_its_heartbeat_and_a_token_n
         "free": 1,
         "version": "0.9.0",
     }
-    assert runner["missing_secrets"] == ["CODEX_API_KEY"]
+    assert runner["harness_sign_ins"] == sign_ins
     assert runner["runs"] == [{"id": run_id, "task_key": "M1-03", "title": "Bind tokens to machines"}]
     assert pool["waiting"] == [waiting]  # made, never joined: "Waiting to connect"
     assert (pool["pool_type"], pool["max_concurrent_runs"], pool["pause"]) == ("runners", 3, None)

@@ -82,6 +82,7 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
         gated_by=gated_by,
         hold=_project_hold(member) or own,
         task_hold=own,
+        route_called_at=row.route_called_at,
         incompatible=member.incompatible,
     )
 

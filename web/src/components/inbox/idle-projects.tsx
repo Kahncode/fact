@@ -2,7 +2,9 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
+import { NARROW_LIST } from "@/components/inbox/narrow-row";
 import { Tag } from "@/components/ui/chip";
+import { cn } from "@/lib/utils";
 
 // A project running nothing is something to act on: feed its queue (docs/spec/ui-inbox.md, Inbox). It is
 // not a stored notification but read from state, so it is there while the project is idle and gone the moment a run
@@ -21,7 +23,7 @@ export function IdleProjectRows({
 }) {
   if (projects.length === 0) return null;
   return (
-    <ul aria-label="Idle projects" className="flex flex-col gap-0.5">
+    <ul aria-label="Idle projects" className={cn("flex flex-col gap-0.5", NARROW_LIST)}>
       {projects.map((each) => (
         <li key={each.id}>
           <Link

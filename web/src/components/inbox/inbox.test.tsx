@@ -134,7 +134,7 @@ test("an empty inbox shows only its sketch: no filters, no list, no pane", async
   renderWithRouter(<OpenInbox />);
 
   expect(await screen.findByText("Nothing in your inbox")).toBeInTheDocument();
-  expect(screen.queryByRole("group", { name: "Notification type" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("navigation", { name: "Inbox" })).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Inbox items" })).not.toBeInTheDocument();
 });
 

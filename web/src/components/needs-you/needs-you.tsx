@@ -129,7 +129,18 @@ function Gate({ need, project, gate }: Pick<NeedsYouProps, "need" | "project" | 
 function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
   const runId = need.run_id ?? "";
   return (
-    <NeedsYouCard reason="The pull request waits for your review." body={reasonsList(need.body)}>
+    <NeedsYouCard
+      reason="The pull request waits for your review."
+      body={reasonsList(need.body)}
+      more={
+        runId !== here && (
+          <RunLink project={project} runId={runId}>
+            <Icon name="runs" />
+            Open the run
+          </RunLink>
+        )
+      }
+    >
       {(run?.prs ?? []).map((pr) => (
         <Button key={pr.url} size="sm" asChild>
           <a href={pr.url} target="_blank" rel="noreferrer">
@@ -138,12 +149,6 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
           </a>
         </Button>
       ))}
-      {runId !== here && (
-        <RunLink project={project} runId={runId}>
-          <Icon name="runs" />
-          Open the run
-        </RunLink>
-      )}
     </NeedsYouCard>
   );
 }

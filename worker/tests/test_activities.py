@@ -2,20 +2,22 @@
 
 import subprocess
 import sys
-from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 
 import pytest
+from fact.core.activity_inputs import CheckResult
 from fact.core.fact_check import check_command
 from fact.core.git_inputs import FactDirChangedInput, WorkspaceChangedInput
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
+from fact.sdk.failures import failure_context
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.shell import ShellActivities, ShellStepInput
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.reporting import StepReporter
-from fact.worker.runners import ExecExit, ExecOutput, LocalRunner
+from fact.worker.runners import ExecExit, ExecLine, LocalRunner
 from httpx import AsyncClient
+from recording_runner import RecordingRunner
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
@@ -24,6 +26,7 @@ PY = sys.executable
 BIG = 6000
 SUMMARY_MAX = 2048
 TAIL_MAX = 4096
+LIMIT_S = 900
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -177,11 +180,21 @@ async def test_branch_repo_yaml_applies(shell: ShellActivities, run_id: str, han
     assert result.outcome == "passed"
 
 
-async def test_timeout_is_failed_check(shell: ShellActivities, run_id: str, handle: WorkspaceHandle) -> None:
-    _write_repo_yaml(handle, test=["import time; time.sleep(60)"])
-    result = await ActivityEnvironment().run(shell.shell_step, _input(run_id, handle, "test", timeout_s=1.0))
-    assert result.outcome == "failed_checks"
-    assert "timed out" in result.summary
+async def test_a_check_past_its_limit_is_stopped_with_its_output_so_far(
+    settings: Settings, reporter: StepReporter, client: AsyncClient, run_id: str, handle: WorkspaceHandle
+) -> None:
+    runner = RecordingRunner(settings, ExecLine("halfway"), ExecExit(-1, timed_out=True))
+    shell = ShellActivities(runner, reporter)
+    result = await ActivityEnvironment().run(shell.shell_step, _input(run_id, handle, "test", timeout_s=LIMIT_S))
+    (timeout,) = runner.timeouts  # the runner stops the command, at what is left of the step's limit
+    assert timeout is not None
+    assert 0 < timeout <= LIMIT_S
+    assert result.outcome == "stopped_by_monitor"
+    assert "ran past its 15 min limit" in result.summary
+    assert result.outputs["failure_output"] == "halfway"
+    assert "ran past its 15 min limit" in failure_context([(CheckResult(name="test", outcome=result.outcome), result)])
+    log = (await client.get(f"/api/v1/artifacts/{result.log_ref}")).text
+    assert "halfway\ncommand ran past its 15 min limit" in log
 
 
 async def test_unknown_repo_and_missing_config_are_non_retryable(
@@ -195,24 +208,6 @@ async def test_unknown_repo_and_missing_config_are_non_retryable(
     with pytest.raises(ApplicationError) as err2:
         await ActivityEnvironment().run(shell.shell_step, _input(run_id, handle, "lint"))
     assert err2.value.non_retryable
-
-
-class _RecordingRunner(LocalRunner):
-    """Records each command instead of running it, and says it passed."""
-
-    def __init__(self, settings: Settings) -> None:
-        super().__init__(settings)
-        self.argvs: list[list[str]] = []
-
-    async def exec(  # type: ignore[override]
-        self,
-        handle: WorkspaceHandle,  # noqa: ARG002
-        argv: Sequence[str],
-        *_: object,
-        **__: object,
-    ) -> AsyncIterator[ExecOutput]:
-        self.argvs.append(list(argv))
-        yield ExecExit(0)
 
 
 @pytest.mark.parametrize(
@@ -236,7 +231,7 @@ async def test_fact_check_runs_fact_sdk_check_in_the_clone(  # noqa: PLR0913, PL
     project = f"name: acme\nfact: '~0.30'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\n"
     project += extra
     (Path(handle.repos[FULL_NAME]) / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
-    runner = _RecordingRunner(settings)
+    runner = RecordingRunner(settings)
 
     result = await ActivityEnvironment().run(
         ShellActivities(runner, reporter).shell_step, _input(run_id, handle, "fact_check")

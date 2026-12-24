@@ -6,15 +6,13 @@ import { Page } from "@/components/page";
 
 const route = getRouteApi("/");
 
-// The user home at `/` (docs/spec/ui-home.md, Home): its search holds the opened item (`?item=`).
+/** The user home at `/` (docs/spec/ui-home.md, Home); dismissing its notice clears the history entry that holds it. */
 export function HomePage() {
-  const search = route.useSearch();
   const navigate = route.useNavigate();
   return (
     <UserHome
-      search={search}
-      onSearch={(next) => {
-        void navigate({ search: next, replace: true, resetScroll: false });
+      onDismissDeleted={() => {
+        void navigate({ replace: true, resetScroll: false });
       }}
     />
   );

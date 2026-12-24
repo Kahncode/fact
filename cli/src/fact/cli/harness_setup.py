@@ -1,61 +1,24 @@
 """
 The harnesses fact ships, as `fact runner join` sets a machine up for them: installs, sign-in and secrets.
 
-Each has its official one-line install, run only once the person agrees, and the secret it signs in with
-(`fact.sdk.harnesses` names them). A `docker` pool's harnesses are in its sandbox image, so only Claude Code is
-installed there, to make its token; a `local` pool runs them on the machine.
+Each has its official one-line install, run only once the person agrees, and what it signs in with, a subscription or
+an API key (`fact.sdk.harnesses` names them). A `docker` pool's harnesses are in its sandbox image, so only Claude Code is
+installed there, to make its token, and Codex to sign in with a ChatGPT plan (`fact.cli.codex_login`); a `local` pool
+runs them on the machine.
 """
 
 import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 CLAUDE_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - a secret's name, never a value
+CLAUDE_KEY = "ANTHROPIC_API_KEY"
+CODEX_LOGIN = "codex/auth.json"  # in the runner home: a ChatGPT plan's login, which Codex refreshes
 CODEX_KEY = "CODEX_API_KEY"
-LOCAL_BIN = Path(".local") / "bin"  # in the user's home: where each installer puts its command
-
-
-@dataclass(frozen=True)
-class Harness:
-    """A coding agent fact runs: its command, its official install and how it signs in."""
-
-    id: str
-    name: str
-    command: str
-    install_unix: str  # a shell line, as its vendor gives it
-    install_windows: str  # a PowerShell line
-
-    def install_line(self, platform: str = sys.platform) -> str:
-        return self.install_windows if platform == "win32" else self.install_unix
-
-
-CLAUDE = Harness(
-    "claude-code",
-    "Claude Code",
-    "claude",
-    "curl -fsSL https://claude.ai/install.sh | bash",
-    "irm https://claude.ai/install.ps1 | iex",
-)
-CODEX = Harness(
-    "codex",
-    "Codex",
-    "codex",
-    "curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh",
-    "irm https://chatgpt.com/codex/install.ps1 | iex",
-)
-PI = Harness(
-    "pi",
-    "Pi",
-    "pi",
-    "curl -fsSL https://pi.dev/install.sh | sh",
-    "irm https://pi.dev/install.ps1 | iex",
-)
-HARNESSES = (CLAUDE, CODEX, PI)
-
 PI_PROVIDERS = {  # the secret Pi reads for each model provider, and the provider's name
     "OPENROUTER_API_KEY": "OpenRouter",
     "ANTHROPIC_API_KEY": "Anthropic",
@@ -68,17 +31,52 @@ PI_PROVIDERS = {  # the secret Pi reads for each model provider, and the provide
     "ZAI_API_KEY": "Z.ai",
     "MOONSHOT_API_KEY": "Moonshot AI",
 }
+LOCAL_BIN = Path(".local") / "bin"  # in the user's home: where each installer puts its command
 
 
-def used_by(secrets: Sequence[str]) -> list[Harness]:
-    """Return the harnesses a project uses, as the secrets it references tell."""
-    found = {CLAUDE: CLAUDE_TOKEN in secrets, CODEX: CODEX_KEY in secrets, PI: any(s in PI_PROVIDERS for s in secrets)}
-    return [h for h, used in found.items() if used]
+@dataclass(frozen=True)
+class Harness:
+    """A coding agent fact runs: its command, its official install and what it signs in with."""
+
+    id: str
+    name: str
+    command: str
+    install_unix: str  # a shell line, as its vendor gives it
+    install_windows: str  # a PowerShell line
+    api_keys: tuple[str, ...]  # the secrets that are an API key of it: one, or one per model provider
+    subscription: str = ""  # its subscription's secret or login file; "": it takes none
+
+    def install_line(self, platform: str = sys.platform) -> str:
+        return self.install_windows if platform == "win32" else self.install_unix
 
 
-def to_install(harnesses: Sequence[Harness], *, local: bool) -> list[Harness]:
-    """Return those this machine needs itself: every one on a `local` pool, else Claude Code, to make its token."""
-    return [h for h in harnesses if local or h is CLAUDE]
+CLAUDE = Harness(
+    "claude-code",
+    "Claude Code",
+    "claude",
+    "curl -fsSL https://claude.ai/install.sh | bash",
+    "irm https://claude.ai/install.ps1 | iex",
+    (CLAUDE_KEY,),
+    CLAUDE_TOKEN,
+)
+CODEX = Harness(
+    "codex",
+    "Codex",
+    "codex",
+    "curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh",
+    "irm https://chatgpt.com/codex/install.ps1 | iex",
+    (CODEX_KEY,),
+    CODEX_LOGIN,
+)
+PI = Harness(
+    "pi",
+    "Pi",
+    "pi",
+    "curl -fsSL https://pi.dev/install.sh | sh",
+    "irm https://pi.dev/install.ps1 | iex",
+    tuple(PI_PROVIDERS),
+)
+HARNESSES = (CLAUDE, CODEX, PI)
 
 
 def secret_problem(name: str) -> Callable[[str], str]:
@@ -101,14 +99,15 @@ def find(command: str) -> str | None:
     return shutil.which(command) or shutil.which(command, path=str(Path.home() / LOCAL_BIN))
 
 
-def _run(argv: Sequence[str]) -> int:
+def _run(argv: Sequence[str], env: Mapping[str, str] | None = None) -> int:
+    """Run `argv` in this terminal, `env` over this process's environment; return its exit code."""
     try:
-        return subprocess.run(list(argv), check=False).returncode  # noqa: S603 - an argument list, the person's terminal
+        return subprocess.run(list(argv), check=False, env={**os.environ, **(env or {})}).returncode  # noqa: S603 - an argument list
     except OSError:
         return 127
 
 
-RUN: Callable[[Sequence[str]], int] = _run  # in this terminal, as the person would; tests put a stand-in here
+RUN: Callable[..., int] = _run  # in this terminal, as the person would; tests put a stand-in here
 
 
 def install(harness: Harness, platform: str = sys.platform) -> bool:

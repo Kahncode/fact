@@ -107,7 +107,7 @@ def leave(
 
 
 def status() -> None:
-    """Show the runner home: its service, each pool, connected or not, its slots and runs, and the secrets it lacks."""
+    """Show the runner home: its service, each pool, connected or not, its slots and runs, and how its harnesses sign in."""
     home = Home(runner_home())
     for line in status_lines(home, service=SERVICE(home.folder).state()):
         typer.echo(line)

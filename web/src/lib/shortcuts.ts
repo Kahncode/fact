@@ -180,7 +180,7 @@ export function sheetSections(
 export type GoKey = "h" | "t" | "r" | "n" | "s";
 
 /**
- * Where `g <key>` goes: `g h` is always Home (`/`, your inbox across projects); the others go to the project's page
+ * Where `g <key>` goes: `g h` is always Home (`/`); the others go to the project's page
  * inside a project; outside one there are no tasks nor runs across projects, so `g t` and `g r` list the projects, and
  * no Insights nor Settings, so `g n` and `g s` lead Home.
  */

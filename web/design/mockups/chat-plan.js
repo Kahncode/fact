@@ -109,10 +109,10 @@
     return panel("Answer", head, "done", form);
   }
 
-  /** The narrow layout's Plan tab: the tasks, then the spec files, as lists. */
+  /** The narrow layout's Plan: the tasks' cards, then the spec files, each folded to its path and stat. */
   function phonePlan() {
-    const tasks = list(TASKS().map((t) => ({ title: t.title, facts: [chip(t.badge === "edited" ? "waiting" : "passed", t.badge ?? "new"), t.ready ? "ready" : "planned"], to: ["chat", "Ready to commit"] })));
-    const spec = list(FILES.map(([p, s]) => ({ title: mono(p), facts: [mono(s)] })));
+    const tasks = tasksBody({ editable: true });
+    const spec = FILES.map(([p, s, l]) => fold(mono(p), mono(s), `<div class="fx-diff">${l.map((r) => `<div>${r}</div>`).join("")}</div>`)).join("");
     return `<div class="panel"><h3>Tasks ${mono("3")}</h3>${tasks}<h3>Spec ${mono("2")}</h3>${spec}</div>`;
   }
 

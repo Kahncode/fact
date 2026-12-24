@@ -6,7 +6,9 @@ from typing import Any
 import jsonschema
 import pytest
 from fact.core.harness_protocol import HarnessRequest, ToolCallEvent, ToolDenial, ToolResultEvent
-from fact.harness.codex.adapter import CredentialError, HarnessError, build_argv, build_env, protocol_result
+from fact.harness.codex.adapter import build_argv, build_env
+from fact.harness.codex.errors import CredentialError, HarnessError
+from fact.harness.codex.result import protocol_result
 from fact.harness.codex.schema import answer_from, strict_schema
 from fact.harness.codex.stream import Collector, EventTranslator, parse_line
 

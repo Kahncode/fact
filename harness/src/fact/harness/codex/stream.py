@@ -46,6 +46,7 @@ ITEM_TYPES = frozenset(
     {"agent_message", "reasoning", "command_execution", "file_change", "mcp_tool_call", "collab_tool_call"}
     | {"web_search", "todo_list", "error"}
 )
+WORK_ITEMS = ITEM_TYPES - {"reasoning", "todo_list", "error"}  # what the agent wrote or did
 SHELL = "shell"  # the tool name of a command Codex ran
 APPLY_PATCH = "apply_patch"  # the tool name of the file changes Codex made
 
@@ -61,10 +62,12 @@ class Collector:
         self.turns_completed = 0
         self.failure: str | None = None  # what stopped the session: `turn.failed`'s message, else the last `error`'s
         self.denials: list[ToolDenial] = []
+        self.worked = False  # the agent wrote or ran something: another try resumes the session, never starts it over
 
     def add(self, event: dict[str, Any]) -> None:
         kind = event.get("type")
         item = event.get("item") if isinstance(event.get("item"), dict) else {}
+        self.worked = self.worked or item.get("type") in WORK_ITEMS
         if kind == "thread.started" and isinstance(tid := event.get("thread_id"), str):
             self.session_id = tid
         elif kind == "turn.completed":

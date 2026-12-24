@@ -1,25 +1,25 @@
 import { useState, type ReactNode, type RefObject } from "react";
 
 import { useChatCommands } from "@/api/command-queries";
-import { Icon } from "@/components/icons";
 import { CommandMenu } from "@/components/plan/command-menu";
+import { ComposerBar, type ComposerActions } from "@/components/plan/composer-bar";
 import { useCommandMenu } from "@/components/plan/use-command-menu";
 import { Writes } from "@/components/read-only";
-import { Button } from "@/components/ui/button";
 import { HeightHandle } from "@/components/ui/height-handle";
 import { Field } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useReadOnly } from "@/lib/access";
 import { overLimit } from "@/lib/limits";
+import { useNarrow } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's docked composer (docs/spec/ui-chats.md, The composer; DESIGN.md, Components: `Composer`): what
-// the person can do now, the message field and every action on one bar beside Send: what comes before it (Discard,
-// Pause) at its left, what comes after it (Commit plan) at its right. Nothing sits above it; an error that stops a
+// the person can do now, the message field, then every action on one bar (`ComposerBar`). Nothing sits above it; an error that stops a
 // message shows under the bar. While an action runs, the field and Send are off (`disabled`). Enter sends,
 // Shift+Enter starts a new line, which no hint says. The field grows with its text up to 40% of the window, then scrolls. Docked at
 // the bottom, it is resized from its top edge and top right corner (`HeightHandle`), up to 45% of the window, so the bar under it stays in view.
+// On a narrow window the field starts as one row, in 16 px so that iOS does not zoom into it, and has no handle.
 // In a planning chat, `/` at the start of the message opens the menu of the repository's commands above the field
 // (`CommandMenu`), with the keyboard of `useCommandMenu`.
 
@@ -36,13 +36,11 @@ export function Composer({
   sendPrimary,
   placeholder,
   error,
-  before,
-  beside,
-  after,
   fieldRef,
   project,
   disabled = false,
-}: {
+  ...actions
+}: ComposerActions & {
   value: string;
   /** The API's longest message here (`LIMITS`): Send waits past it. */
   max: number;
@@ -56,10 +54,6 @@ export function Composer({
   placeholder: string;
   /** Why the last message was not sent, or what the composer says of it (it replaced the one queued). */
   error?: ReactNode;
-  before?: ReactNode;
-  /** Right before Send: a committed plan's New chat. */
-  beside?: ReactNode;
-  after?: ReactNode;
   fieldRef?: RefObject<HTMLTextAreaElement | null>;
   /** The chat's project: its home repository's commands make the menu (a planning chat's alone). */
   project?: string;
@@ -68,7 +62,9 @@ export function Composer({
 }) {
   const copy = useSessionCopy();
   const readOnlyPage = useReadOnly();
-  const [height, setHeight] = useState<number>(); // the dragged one; its text's own until then
+  const narrow = useNarrow();
+  const [dragged, setHeight] = useState<number>(); // its text's own until it is dragged
+  const height = narrow ? undefined : dragged;
   const menu = useCommandMenu(useChatCommands(project), value, onChange);
   const sendable = canSend && !disabled && Boolean(value.trim()) && !overLimit(value, max);
   const send = () => {
@@ -77,7 +73,7 @@ export function Composer({
   return (
     <form
       aria-label={copy.composer}
-      className="flex flex-col gap-2 border-t pt-3"
+      className="flex flex-col gap-2 border-t pt-3 max-lg:border-t-0 max-lg:pt-0"
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -89,7 +85,7 @@ export function Composer({
             {(readOnly) => (
               <Textarea
                 ref={fieldRef}
-                rows={2}
+                rows={narrow ? 1 : 2}
                 aria-autocomplete={menu.open ? "list" : undefined}
                 aria-expanded={menu.open || undefined}
                 aria-controls={menu.open ? menu.id : undefined}
@@ -99,8 +95,10 @@ export function Composer({
                 placeholder={placeholder}
                 style={height === undefined ? undefined : { height }}
                 className={cn(
-                  "min-h-[3.75rem] resize-none",
-                  height === undefined ? "field-sizing-content max-h-[40vh]" : "max-h-[45vh]",
+                  "min-h-[3.75rem] resize-none max-lg:min-h-11 max-lg:py-2.5 max-lg:text-base",
+                  height === undefined
+                    ? "field-sizing-content max-h-[40vh] max-lg:max-h-[calc(var(--fill)*0.4)]"
+                    : "max-h-[45vh]",
                 )}
                 onChange={(event) => {
                   menu.onChange(event.target.value);
@@ -127,7 +125,7 @@ export function Composer({
           />
         )}
         {/* outside the field's label, which would take its name for the message's */}
-        {!readOnlyPage && (
+        {!readOnlyPage && !narrow && (
           <HeightHandle
             name="message"
             min={MIN_PX}
@@ -136,22 +134,7 @@ export function Composer({
           />
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {before}
-        <span className="flex-1" />
-        {beside}
-        <Button
-          writes
-          type="submit"
-          variant={sendPrimary ? "default" : "secondary"}
-          disabled={!sendable}
-          pending={sending}
-        >
-          <Icon name="send" />
-          Send
-        </Button>
-        {after}
-      </div>
+      <ComposerBar {...actions} sendable={sendable} sending={sending} sendPrimary={sendPrimary} />
       {error}
     </form>
   );

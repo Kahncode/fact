@@ -8,10 +8,11 @@ from typing import Any
 
 from fact.cli import machine_size, runner_docker
 from fact.cli.dev_lock import LOCK_NAME, DevLock
+from fact.cli.harness_setup import HARNESSES
 from fact.cli.runner_home import Home
 from fact.cli.runner_service import ServiceState
 from fact.core.capacity import GONE_AFTER
-from fact.core.runner_home import HEARTBEATS_SUBDIR, pool_env_file
+from fact.core.runner_home import HEARTBEATS_SUBDIR
 
 CONNECT_WAIT_S = 180.0  # how long `join` waits for its pool's first heartbeat: a first start installs a version
 LEAVE_WAIT_S = 150.0  # how long `leave` waits for a running runner to drop the pool: its next read and heartbeat
@@ -110,10 +111,15 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
             lines.append(f"  Docker: {runner_docker.described(docker)}")
         if home.token(entry) is None:
             lines.append(f"  no token: {entry.get('token_env') or 'token_env'} is not in {home.dotenv}")
-        if missing := sorted({s for p in seen for s in p.get("missing_secrets", [])}):
-            target = pool_env_file(home.folder, pool)
-            lines.append(f"  missing secret(s) {', '.join(missing)}: add each to {home.dotenv} or {target}")
+        lines += [line for p in seen for line in _sign_in_lines(pool, p.get("harness_sign_ins", {}))]
     return [*lines, *(runner_docker.status_notices(docker) if in_docker else [])]
+
+
+def _sign_in_lines(pool: str, sign_ins: dict[str, str]) -> list[str]:
+    """Return how each harness signs in for `pool`, one line each, with the command that fixes a missing one."""
+    names = {h.id: h.name for h in HARNESSES}
+    fix = f" (`fact runner configure {pool}` signs it in)"
+    return [f"  {names.get(h, h)}: {how}{fix if how == 'missing' else ''}" for h, how in sign_ins.items()]
 
 
 def wait_stopped(folder: Path, *, timeout_s: float = STOP_WAIT_S) -> bool:

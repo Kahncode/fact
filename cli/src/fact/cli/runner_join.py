@@ -20,7 +20,7 @@ from fact.cli import prompts, runner_home_commands
 from fact.cli.prompts import Option, Prompts, TerminalPrompts
 from fact.cli.runner_docker import check_docker_pool, limits_notice
 from fact.cli.runner_home import Home, HomeError
-from fact.cli.runner_home_pools import add_pool, change_pool, check_join, copy_env_file, needed_secrets
+from fact.cli.runner_home_pools import Machine, add_pool, change_pool, check_join, copy_env_file
 from fact.cli.runner_home_status import CONNECT_WAIT_S, runner_running, status_lines, wait_connected
 from fact.cli.runner_service import SERVICE_LOG, ServiceError
 from fact.cli.runner_setup import RunnerSetup
@@ -66,18 +66,19 @@ def join(  # noqa: PLR0913 - its command-line options
     foreground, until Ctrl-C).
     """
     home = Home(runner_home())
+    harnesses: list[str] | None = None
     asking = prompts.interactive() and not yes
     warn_outdated(api)
     try:
         check_join(home, api=api, pool=pool, token=token)
         if asking:
             typer.echo(f"The factory took the token of {pool}.\n")
-            setup = RunnerSetup(home, pool, PROMPTS())
-            answers = setup.ask(needed_secrets(api, pool, token), run_type=run_type, slots=slots)
-            run_type, slots = answers.run_type, answers.slots
+            answers = RunnerSetup(home, pool, PROMPTS()).ask(run_type=run_type, slots=slots)
+            run_type, slots, harnesses = answers.run_type, answers.slots, answers.harnesses
         elif (run_type or "docker") == "docker":  # its status, below, names the limits Docker cannot apply
             check_docker_pool(pool)
-        add_pool(home, api=api, pool=pool, token=token, run_type=run_type, slots=slots, env_file=env_file)
+        machine = Machine(slots, harnesses)
+        add_pool(home, api=api, pool=pool, token=token, run_type=run_type, machine=machine, env_file=env_file)
     except HomeError as exc:
         raise _fail(exc) from None
     except KeyboardInterrupt:
@@ -98,8 +99,8 @@ def _show(home: Home, pool: str) -> None:
     for line in status_lines(home):
         typer.echo(line)
     typer.echo(
-        f"Secrets: add those its project needs to {home.dotenv} (for this pool alone: "
-        f"{pool_env_file(home.folder, pool)}), or run `fact runner configure {pool}`."
+        f"Harnesses sign in with the secrets of {home.dotenv} (for this pool alone: "
+        f"{pool_env_file(home.folder, pool)}): `fact runner configure {pool}` asks for them."
     )
 
 
@@ -137,8 +138,9 @@ def configure(
     slots: SlotsOption = None,
     env_file: EnvFileOption = None,
 ) -> None:
-    """Change how this machine runs a pool it joined, its slots, harnesses and secrets; an option changes that alone."""
+    """Change how this machine runs a pool it joined, its slots and how its harnesses sign in; an option changes that alone."""
     home = Home(runner_home())
+    harnesses: list[str] | None = None
     given = run_type is not None or slots is not None or env_file is not None
     try:
         if not given and not prompts.interactive():
@@ -147,13 +149,13 @@ def configure(
         if pool is not None or run_type is not None or env_file is not None or not given:
             pool = _joined(home, pool)
         if not given and pool is not None:
-            answers = RunnerSetup(home, pool, PROMPTS()).ask(_secrets(home, pool), again=True)
-            run_type, slots = answers.run_type, answers.slots
+            answers = RunnerSetup(home, pool, PROMPTS()).ask(again=True)
+            run_type, slots, harnesses = answers.run_type, answers.slots, answers.harnesses
         elif run_type == "docker" and pool is not None and (notice := limits_notice(check_docker_pool(pool))):
             typer.echo(notice)
         if env_file is not None and pool is not None:
             copy_env_file(home, pool, env_file)
-        change_pool(home, pool, run_type=run_type, slots=slots)
+        change_pool(home, pool, run_type=run_type, machine=Machine(slots, harnesses))
     except HomeError as exc:
         raise _fail(exc) from None
     except KeyboardInterrupt:
@@ -180,11 +182,3 @@ def _joined(home: Home, pool: str | None) -> str:
         msg = f"name the pool to change: {', '.join(pools)}"
         raise HomeError(msg)
     return PROMPTS().select("Which pool?", [Option(p, p) for p in pools], pools[0])
-
-
-def _secrets(home: Home, pool: str) -> list[str]:
-    """Return the secret names the pool's project needs, asked of the home's factory with the pool's token."""
-    data = home.read()
-    entry = next(e for e in home.entries(data) if e.get("pool") == pool)
-    api, token = (data.get("api") or {}).get("url"), home.token(entry)
-    return needed_secrets(api, pool, token) if api and token else []

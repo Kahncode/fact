@@ -76,16 +76,15 @@ function ProjectRefusal({
 }) {
   const known = useProject(project);
   const file = refusal.file ?? FACT_DIR;
+  const open = known && (
+    <External href={githubUrl(known, refusal.home_sha, file, refusal.line)}>Open {file}</External>
+  );
   return (
     <NeedsYouCard
+      more={open}
       reason={`Fix \`.fact/\` in ${known?.home_repo ?? project ?? "its home"}. This ends once a fixed version loads.`}
     >
       {known && <FixWithAi project={known.name} fix={{ refusal, error }} />}
-      {known && (
-        <External href={githubUrl(known, refusal.home_sha, file, refusal.line)}>
-          Open {file}
-        </External>
-      )}
     </NeedsYouCard>
   );
 }

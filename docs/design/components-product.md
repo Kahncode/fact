@@ -46,6 +46,8 @@ Its line opens with the need in words, "Needs human action." or "Needs instructi
 
 Its buttons are always on a line of their own, at its left, and the action it asks for leads. The Inbox shows their keys on them (`a`, `x`).
 
+In the [narrow layout](patterns.md#the-narrow-layout) the leading action and Chat stay in view, and the others (Stop, Drop, Open the run) are behind `⋯`. A choice keeps both its buttons, since either is an answer.
+
 | Card | Buttons |
 | --- | --- |
 | An action gate | **Done** (primary, `done`), **Stop** (destructive, `stop`), **Chat** (secondary, `ai`) |
@@ -84,6 +86,7 @@ A row is the task's title linking to its page, its short key (mono, muted) and t
 `run/graph-*`. Nodes and edges on `paper-raised` with soft `graph-dot` dots. It follows the theme and takes no hand-drawn touch.
 
 - A node's 2 px border is its status, dashed when not started.
+- A stage a limit stopped says so under its status, on two lines at most, whole in its title: that its session was resumed, or why it ended. The graph's nodes are then all bigger.
 - An edge the run took is solid `graph-taken`; one it did not take is dashed `graph-untaken`.
 - A loop back to an earlier row runs up the left margin, and overlapping loops stack.
 - Every graph canvas, the stage graph's included, uses the same dots.
@@ -176,7 +179,7 @@ A row is a button. From the left: its state's `StatusDot`; the title, semibold w
 | In review | `waiting` |
 | Draft | `queued` |
 
-Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is in [chats](../spec/ui-chats.md).
+Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window the rows are one card: the title whole, the last message, then one line with the state, the tags and the age; no `Kbd` footer. What a chat does is in [chats](../spec/ui-chats.md).
 
 ### Composer
 
@@ -188,6 +191,8 @@ Hover is a light sunken fill; the opened row is `sage-soft`. What a chat does is
 4. Under the bar, only an error that stopped a message (Small, `status-failed`), or that the message sent replaced the one queued.
 
 There is one primary on the page: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`); with an AI edit's PR open, the PR card's Review PR, Send then secondary. Commit plan reads **Update task** when the plan only updates the chat's own task. When the planner proposes an answer for the task and no plan, **Reschedule** (`retry`), **Done** (`done`) or **Drop** (destructive, `drop`) takes Commit plan's place (`plan/task-answer`); the panel shows the answer above its tabs, with its instructions in a field, none for Drop. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
+
+On a [narrow window](patterns.md#the-narrow-layout) it is on `paper-raised` at the window's bottom edge (`plan/composer-bar`). Its field starts at one row, in 16 px so that iOS does not zoom, with no `HeightHandle`. The bar keeps `⋯`, the model's name, the commit and Send (its icon alone), each 44 px high. `⋯` opens a sheet with Pause, Change model (the choices in a sheet of their own) and Discard, last and apart. A row that is off says why under it, and a tap on the commit while it is off opens its tooltip. A viewer reads why everything is off in one line under the bar.
 
 The field says where the session stands: "Message the planner…", "Ask for a change to the plan…" once it is complete, "Ask for a follow-up…" once it commits; AI edit's "Message the agent…", "Ask for another change…", "Ask for a change to this PR…".
 
@@ -231,7 +236,7 @@ A failure no step recorded (the API refused the click) is a failed row at the co
 
 ### ModelPicker
 
-`plan/model-picker`. The composer's model picker, after Discard and Pause, for a chat whose step offers choices; with none it shows nothing. A secondary `Button` with the choice's harness mark, its name and the `picker` chevron opens, above it (`Popover` with `side="top"`), a [menu](components.md#menu) of the choices, 384 px wide, grouped by harness under a `MenuGroupTitle` (its label, such as Claude Code). Each row (`menuitemradio`) has its mark and name, `default` in Small muted after the default, and the chosen one is ticked. A choice that cannot be picked now is off (muted, disabled), its reason where the mark would be: "CODEX_API_KEY is not set on the runner", "New chat only: this one runs on Claude Code". The pick goes with the next message.
+`plan/model-picker`. The composer's model picker, after Discard and Pause, for a chat whose step offers choices; with none it shows nothing. A secondary `Button` with the choice's harness mark, its name and the `picker` chevron opens, above it (`Popover` with `side="top"`), a [menu](components.md#menu) of the choices, 384 px wide, grouped by harness under a `MenuGroupTitle` (its label, such as Claude Code). Each row (`menuitemradio`) has its mark and name, `default` in Small muted after the default, and the chosen one is ticked. A choice that cannot be picked now is off (muted, disabled), its reason where the mark would be: "CODEX_API_KEY is not set on the runner", "New chat only: this one runs on Claude Code". The pick goes with the next message. On a narrow window it is the row **Change model** of the composer's `⋯` sheet, the chosen model's name at its right, and the menu opens in a sheet of its own, each reason on as many lines as it needs.
 
 A harness's mark is `HarnessMark` (`components/icons`), by the icon name its harness value gives: Claude's in its own orange (`mark-claude`, both themes), OpenAI's in the text's colour, the `agent` icon for any other.
 
@@ -278,7 +283,7 @@ A card holds:
 - **Pause** (destructive, `held`, opening an inline reason whose own Pause is destructive too) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
 - a `DataTable` of its runners, or the `factory` sketch's empty state with Connect a runner when there is none at all.
 
-The table has a row per runner: its machine id over its token's name, version and last seen (small, muted: `Runner 1 · 0.28.3 · seen 12 s ago`), Runs as (Docker or Local), slots, the runs it holds as links, its state chip, and **Remove** (`ghost`, `icon-sm`, `delete`, named "Remove <machine id>", with a `Tooltip`). A token still waiting has its own row, with **Cancel** (`ghost`, `icon-sm`, `close`, the same way). The bin is no `destructive` fill: the card's Pause is its one red action, and a fill per row would compete with it.
+The table has a row per runner: its machine id over its token's name, version and last seen (small, muted: `Runner 1 · 0.28.3 · seen 12 s ago`), Runs as (Docker or Local), slots, the runs it holds as links, how each harness signs in (one line each, `Claude Code: subscription`, a missing one a small `waiting` chip, `Codex: missing`), its state chip, and **Remove** (`ghost`, `icon-sm`, `delete`, named "Remove <machine id>", with a `Tooltip`). A token still waiting has its own row, with **Cancel** (`ghost`, `icon-sm`, `close`, the same way). The bin is no `destructive` fill: the card's Pause is its one red action, and a fill per row would compete with it.
 
 ### OnboardingSteps
 

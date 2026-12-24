@@ -1,29 +1,17 @@
 import { Navigate, useLocation } from "@tanstack/react-router";
 
+import { OverviewNeedsYou } from "@/components/home/overview-needs-you";
 import { YourProjects } from "@/components/home/your-projects";
-import { Inbox } from "@/components/inbox/inbox";
 import { DeletedNotice } from "@/components/projects/deleted-notice";
 import { useProjectSummaries } from "@/components/projects/summary";
 import { Page } from "@/components/page";
-import { Heading } from "@/components/ui/heading";
 
-// The user home (docs/spec/ui-home.md, Home): your projects, each card a link to it, then your inbox
-// across projects; each row names its project. Nothing else: what runs and what finished are on each project.
-// Before there is a project of your own, New project instead: creating one is the only thing to do.
-// Deleting a project lands here with its name in the history entry (`HistoryState`), shown as a notice until dismissed.
+// The user home, Home's Overview (docs/spec/ui-home.md, The user home): what needs you across projects, then your
+// projects, each card a link to it. Nothing else: what runs and what finished are on each project. Before there is a
+// project of your own, New project instead: creating one is the only thing to do. Deleting a project lands here with
+// its name in the history entry (`HistoryState`), shown as a notice until dismissed.
 
-export interface HomeSearch {
-  item?: number;
-}
-
-export function UserHome({
-  search,
-  onSearch,
-}: {
-  search: HomeSearch;
-  onSearch: (search: HomeSearch) => void;
-}) {
-  const { item } = search;
+export function UserHome({ onDismissDeleted }: { onDismissDeleted: () => void }) {
   // only this value: reading the whole location would render, so redirect, again on every navigation
   const deletedProject = useLocation({ select: ({ state }) => state.deletedProject });
   const summaries = useProjectSummaries();
@@ -33,27 +21,9 @@ export function UserHome({
   }
   return (
     <Page title="Home">
-      {deletedProject && (
-        <DeletedNotice
-          project={deletedProject}
-          onDismiss={() => {
-            onSearch(item !== undefined ? { item } : {});
-          }}
-        />
-      )}
+      {deletedProject && <DeletedNotice project={deletedProject} onDismiss={onDismissDeleted} />}
+      <OverviewNeedsYou />
       <YourProjects summaries={summaries} />
-      <section aria-labelledby="home-inbox" className="flex flex-col gap-3">
-        <Heading id="home-inbox" level="section">
-          Inbox
-        </Heading>
-        <Inbox
-          showProject
-          selected={item}
-          onSelect={(id) => {
-            onSearch(id !== undefined ? { item: id } : {});
-          }}
-        />
-      </section>
     </Page>
   );
 }

@@ -8,8 +8,8 @@ returns None for it. Any other start calls `route` with the task's `TaskInfo` an
   runner of the run's pool is connected, or that those connected do not run the project's workflows. A scheduled start
   is usually held by its pool before it gets here: none connected, or the runner's own hold;
 - a worker took the call and did not answer in time (`RoutingError.timeout`) is the runner's load, not the project's
-  code: a scheduled start is refused (409) holding nothing, so `start_next` takes its next candidate and tries this
-  one again on its next pass; a person's start answers 502, holding nothing;
+  code: a scheduled start is refused (409) holding nothing, so `start_next` takes its next candidate and reads that
+  call's answer on its next pass (`fact.api.kept_routes`); a person's start answers 502, holding nothing;
 - any other error holds a scheduled task (`fact.api.routing_holds`, once per error) and refuses it (409), so
   `start_next` takes its next candidate; a person's start answers the error, 409, holding nothing;
 - Temporal refusing the call is 502, holding nothing.
@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fact.api.capacity import connected
+from fact.api.kept_routes import forget, scheduled_route
 from fact.api.mirror import store as mirror_store
 from fact.api.routing import Routed, RoutingError, pinned, route, task_info
 from fact.api.routing_holds import hold_routing_failed
@@ -30,6 +31,7 @@ from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
+from fact.core.start_queue import route_wait
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import Client
@@ -81,9 +83,15 @@ async def route_start(  # noqa: PLR0913 - the start's facts, each a keyword
     if found.workflow is not None:
         return None
     task = found.check.task
-    info = task_info(task, await mirror_store.find(session, task.key), trigger, found.check.missing_deps)
+    row = await mirror_store.find(session, task.key)
+    info = task_info(task, row, trigger, found.check.missing_deps)
     try:
-        routed = await route(client, found.ref.name, info)
+        if scheduled and row is not None:
+            routed = await scheduled_route(session, client, found.ref.name, row, info)
+        else:
+            routed = await route(client, found.ref.name, info)
+            if row is not None:
+                forget(row)  # a call a scheduled start left is older than this answer
     except RPCError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Temporal refused to route {task.key}: {exc}") from exc
     except RoutingError as exc:
@@ -109,7 +117,8 @@ async def _refusal(  # noqa: PLR0913 - the start's facts
         return HTTPException(status.HTTP_409_CONFLICT, detail)
     if error.timeout:  # a worker took it: the runner's load, as the check already saw the hook answer
         log.warning("route_slow", task_key=key, project=found.ref.name, error=error.message, scheduled=scheduled)
-        detail = f"{key} did not start: {error.message}"
+        why = route_wait(error.kept.called_at) if error.kept is not None else error.message
+        detail = f"{key} did not start: {why}"
         return HTTPException(status.HTTP_409_CONFLICT if scheduled else status.HTTP_502_BAD_GATEWAY, detail)
     log.warning("routing_failed", task_key=key, project=found.ref.name, error=error.message, scheduled=scheduled)
     detail = f"routing failed: {error.message}"

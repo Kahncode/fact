@@ -77,24 +77,28 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
     const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Tasks</h2><span class="row" style="gap:8px">${split("New task", { variant: "default", to: ["chat"] })}${btn("", { icon: "actions", size: "icon", aria: "More actions" })}</span></div>`;
     const name = VIEWS.find((v) => v[0] === view)[1];
     const filters = btn(`Filters${on ? ` ${mono(`<b>${on}</b>`)}` : ""}`, { icon: "filters", size: "lg" });
-    return head + `<div class="row" style="gap:8px;flex-wrap:nowrap"><button class="fx-pick" style="flex:1">${icon(name)}${view}${icon("picker")}</button>${filters}</div>`;
+    return head + `<div class="row" style="gap:8px;flex-wrap:nowrap"><button class="fx-pick" style="width:auto;margin-right:auto">${icon(name)}${view}${icon("picker")}</button>${filters}</div>`;
   }
   const phoneRow = (r) => {
     const facts = [dot(r[2]), r[4] ? `${r[3]} · ${r[4]}` : r[3], mono(r[0]), r[5]];
-    if (r[7]) facts.push(`${r[7][0]} run${r[7][0] === 1 ? "" : "s"}, ${r[7][2]}`);
-    return { title: r[1], facts, to: ["task", r[9]] };
+    if (r[7]) facts.push(`${r[7][0]} run${r[7][0] === 1 ? "" : "s"}, ${r[7][1]}, ${r[7][2]}`);
+    return { title: r[1], facts, end: "", to: ["task", r[9]] };
   };
   const filtersSheet = (finished) => {
     const wide = (label, value) => labeled(label, select(value, { size: "", width: 334 }));
     const fields = [finished ? "" : wide("Status", "All"), wide("Label", "Any"), wide("Type", "Any"), wide("Complexity", "Any"), wide("Priority", "high"), finished ? "" : wide("Order", "Priority")];
-    const html = `<div class="stack" style="padding:8px 12px">${finished ? "" : showToggle(false)}${fields.join("")}<div class="row">${btn("Clear filters", { variant: "link", size: "sm" })}</div></div>`;
+    const html = `<div class="stack" style="padding:8px 12px">${finished ? "" : showToggle(false)}${fields.join("")}<div class="row">${btn("Clear filters", { variant: "link", size: "sm" })}</div>${btn("Show results", { variant: "default" })}</div>`;
     return sheet([{ title: "Filters" }, { html }], "Filters");
   };
   const field = (text) => `<input class="fx-field" placeholder="Key or title"${text ? ` value="${text}"` : ""} style="width:100%">`;
+  /** A filter that is on, above the list: a tap removes it. */
+  const chipOn = (label, value) => `<button class="fx-filter" aria-pressed="true" aria-label="Remove ${label}: ${value}">${label}: ${value}${icon("close")}</button>`;
   function allPhone(state) {
     const on = { "Searched and filtered": 1, "Filters sheet": 1 }[state] ?? 0;
     const text = { "Searched and filtered": "webhook", "Filter matches nothing": "invoice" }[state] ?? "";
-    const head = phoneHead("All tasks", on) + field(text);
+    const closed = state === "Closed tasks";
+    const chips = (closed ? chipOn("Show", "Closed") : "") + (on ? chipOn("Priority", "high") : "");
+    const head = phoneHead("All tasks", on + (closed ? 1 : 0)) + field(text) + (chips ? `<div class="row" style="gap:8px">${chips}</div>` : "");
     const body = {
       "Open tasks": () => list(OPEN.map(phoneRow)),
       "Closed tasks": () => list(CLOSED.map(phoneRow)),
@@ -139,7 +143,7 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
   };
   function finishedPhone(state) {
     const head = phoneHead("Finished", 0) + field(state === "Filter matches nothing" ? "invoice" : "");
-    const row = (r) => ({ title: r[1], facts: [dot(r[2] === "Merged" || r[2] === "Completed" ? "passed" : "queued"), r[2], mono(r[0]), r[5], ...(r[4] ? [`${r[4][1]}, ${r[4][2]}`] : [])], to: ["task", r[6]] });
+    const row = (r) => ({ title: r[1], facts: [dot(r[2] === "Merged" || r[2] === "Completed" ? "passed" : "queued"), r[2], mono(r[0]), r[3], r[5], ...(r[4] ? [`${r[4][0]} run${r[4][0] === 1 ? "" : "s"}, ${r[4][1]}, ${r[4][2]}`] : [])], end: "", to: ["task", r[6]] });
     if (state === "Finished") return head + list(FINISHED.map(row)) + more;
     if (state === "Loading more") return head + list(FINISHED.map(row)) + loading("Loading more…");
     return head + FINISHED_BODY[state]().replace(/^<form[\s\S]*?<\/p>/, "");

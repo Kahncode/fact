@@ -25,10 +25,11 @@ from fact.sdk.runner_configuration import MissingSecretError
 from fact.worker import harness_files
 from fact.worker.activities.agent import AgentActivities
 from fact.worker.agent_requests import harness_request
+from fact.worker.harness_logins import signed_in
 from fact.worker.light_sessions import held_runs
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.runners.workspace_files import WORKSPACE_MD, workspace_md
-from fact.worker.secrets import MACHINE_LOGINS, Logins, fill
+from fact.worker.secrets import MACHINE_LOGINS, Logins
 from fact.worker.step_protocol import root_path
 from fact.worker.workspace_git import WorkspaceGit
 from temporalio import activity
@@ -98,7 +99,7 @@ class PreparedActivities:
         if not (spec.harness.can(PREPARE) and spec.harness.can(LIVE_SESSION)) or spec.keep_alive_s is None:
             return False
         try:
-            env, _ = fill(spec.harness, self._secrets(), self._logins)
+            env, _ = await signed_in(self._runner, spec.handle, spec.harness, self._secrets(), self._logins)
         except MissingSecretError:
             return False  # the turn says so
         request = harness_request(spec, self._runner, prepare=True)

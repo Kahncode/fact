@@ -23,7 +23,10 @@ A caller may take a blocked answer back before either (`hand_back`, a CI fix's t
 the session is then neither resumed nor asked about, and its result marked `handed_back` goes to the caller. The hand
 back may instead return the result with a note for the person (why it could not take it): it is asked at once.
 
-Everything else (the turn limit, a timeout, a blocked answer that is neither retryable nor asks a person) is final.
+A session its step's time or turn limit stopped is resumed while it makes progress, which these rules do not count either
+(`fact.sdk.session_limits`).
+
+Everything else (a session the limit's guard ended, a blocked answer that is neither retryable nor asks a person) is final.
 """
 
 from collections.abc import Awaitable, Callable

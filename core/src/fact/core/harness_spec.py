@@ -35,6 +35,11 @@ ENV_NAME = r"^[A-Za-z_][A-Za-z0-9_]*$"  # an environment variable's name
 LOGIN_FILE = (
     r"^[A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$"  # `<folder>/<file>`, never a path out of its home
 )
+# the protocol's variable naming the machine's login file that signs the session in, which the agent's CLI refreshes in
+# place and every session shares; set only when the harness declares one (`LoginFile`) and the machine holds it
+LOGIN_ENV = "FACT_HARNESS_LOGIN"
+# the login file of each harness fact ships that has one, in the runner home (`fact.core.runner_home`)
+HARNESS_LOGINS: dict[str, str] = {"codex": "codex/auth.json"}
 ICON_NAME = r"^[a-z][a-z0-9-]*$"  # a harness's icon, which the UI draws by name (an unknown one: its generic icon)
 
 

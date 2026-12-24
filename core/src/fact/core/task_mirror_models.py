@@ -69,6 +69,11 @@ class MirroredTask(Base):
     # that answered it (None: none answered, a timeout); a new config version made current releases it
     route_held_for: Mapped[str | None] = mapped_column(Text)
     route_held_build: Mapped[str | None] = mapped_column(String(200))
+    # the `route` call a scheduled start left running, whose answer the next one reads (`fact.api.kept_routes`): its
+    # Temporal workflow id, the build id of the version then current (None: none was) and when it was called
+    route_call_id: Mapped[str | None] = mapped_column(String(400))
+    route_call_build: Mapped[str | None] = mapped_column(String(200))
+    route_called_at: Mapped[datetime | None] = _ts()
     # an internal task's (`fact:<project>/<name>`), whose row is its truth: a scheduled task's file, as last read
     # the task body inline; most of a row's bytes, so a query that uses it asks (`undefer`) and any other read raises
     body: Mapped[str | None] = mapped_column(Text, deferred=True, deferred_raiseload=True)

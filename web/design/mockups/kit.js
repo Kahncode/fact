@@ -107,6 +107,9 @@ const pencil = (name, size) => `<span class="fx-pencil" data-name="${name}"${siz
 
 /** A card (`Surface`): `card(html)`, `card(html, "compact")`. */
 const card = (html, variant = "") => `<div class="fx-surface ${variant}">${html}</div>`;
+/** A `FoldedCard`: a closed card a long narrow page folds what is read less often into, its number at the right. */
+const fold = (title, value, html, open = false) =>
+  `<details class="fx-fold"${open ? " open" : ""}><summary><b>${title}</b><span class="v">${value}</span>${icon("more")}</summary><div class="body">${html}</div></details>`;
 /** A section's heading with its count and its link to everything: `sectionHead("Runs", 4, ["All runs", "runs"])`. */
 function sectionHead(title, count, link) {
   const n = count === undefined ? "" : ` <b>${count}</b>`;

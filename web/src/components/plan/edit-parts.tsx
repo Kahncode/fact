@@ -127,12 +127,12 @@ export function EditEnded({
         sendPrimary={!onPr}
         placeholder={onPr ? "Ask for a change to this PR…" : "Message the agent…"}
         error={error}
-        before={draft && <DiscardButton project={project} taskKey="" label="Discard draft" />}
+        discard={draft && <DiscardButton project={project} taskKey="" label="Discard draft" />}
       />
     );
   }
   return (
-    <div className="flex flex-col items-end gap-2 border-t pt-3">
+    <div className="flex flex-col items-end gap-2 border-t pt-3 max-lg:border-t-0 max-lg:pt-0">
       <AgentSplitButton label={label} start={another} pending={start.isPending} />
       {error}
     </div>

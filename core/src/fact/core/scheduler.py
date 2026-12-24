@@ -69,6 +69,9 @@ class ReadyTask(_Model):
     # the task's own hold (NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP), whatever holds its whole project: `hold`
     # names the project's first (PAUSED, BUDGET, FACTORY, INCOMPATIBLE), which is what the scheduler reads; this is for display
     task_hold: Hold | None = None
+    # when a scheduled start called its `route` hook, whose answer it still waits for (`fact.api.kept_routes`); no hold:
+    # the task keeps its turn, and `start_next` reads the answer
+    route_called_at: datetime | None = None
     incompatible: str = ""  # why this fact cannot run its project (`project_config.incompatible`), with INCOMPATIBLE
 
 
@@ -122,7 +125,7 @@ class ReadyTasks(_Model):
 class PlannedTask(_Model):
     task: ReadyTask
     hold: Hold | None = None  # None: `start_next` would start it
-    detail: str = ""
+    detail: str = ""  # why it waits: its hold's reason, or with none, that its route answer has not come yet
     pool: str | None = None  # the key of the pool it would run on; None while it is held
 
 

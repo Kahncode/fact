@@ -216,7 +216,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             usage,
             holds=ChainMap(holds, pools.switching, unserved),
             pools=pools.pools,
-            harnesses=machine_.harnesses,
+            harnesses=lambda: pools.settings.runner.harnesses,  # as read last
             record=heartbeat_path(settings.data_dir, generation),
             generations=MachineGenerations(settings.data_dir, generation),  # only the newest advertises the machine
         )

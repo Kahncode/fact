@@ -13,7 +13,7 @@ from fact.core.factory_sha import UNKNOWN
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.worker.runners import docker_cli, sandbox_harness
-from fact.worker.runners.docker_cli import run_args
+from fact.worker.runners.docker_run_args import run_args
 
 SHA = "c" * 40
 VOLUME = f"fact-tools-harness-{SHA}"

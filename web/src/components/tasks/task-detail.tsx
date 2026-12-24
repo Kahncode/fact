@@ -180,7 +180,7 @@ export function TaskDetail({
   return (
     <div className="flex flex-col gap-6">
       <Header project={project} task={task} note={note} now={now} />
-      {/* The main column, then the sidebar at its right from 1280 px (under it below). */}
+      {/* The main column, then the sidebar at its right from 1280 px (under it below; the narrow layout's Details card). */}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="flex min-w-0 flex-col gap-6">
           {!placeholder && <TaskNeedsYou project={project} task={task} />}
@@ -199,8 +199,13 @@ export function TaskDetail({
             )}
           </section>
         </div>
-        <aside className="min-w-0 border-t pt-4 xl:border-t-0 xl:pt-0">
-          <TaskSidebar project={project} task={task} />
+        <aside className="flex min-w-0 flex-col gap-2 lg:border-t lg:pt-4 xl:border-t-0 xl:pt-0">
+          <Heading level="section" className="lg:hidden">
+            Details
+          </Heading>
+          <div className="max-lg:rounded-md max-lg:border max-lg:bg-card max-lg:px-4 max-lg:py-3">
+            <TaskSidebar project={project} task={task} />
+          </div>
         </aside>
       </div>
     </div>

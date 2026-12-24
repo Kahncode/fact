@@ -14,6 +14,7 @@ The harness reads a request file, appends events to a file, prints the agent's n
 | `FACT_HARNESS_EVENTS` | the events, JSON lines, append-only |
 | `FACT_HARNESS_RESULT` | where the result goes, JSON |
 | `FACT_HARNESS_STEERING` | a person's instructions, JSON lines; only for a session that takes them |
+| `FACT_HARNESS_LOGIN` | the machine's login file that signs the session in, which every session shares; only for a harness that declares one, when the machine holds it |
 
 ### Request
 
@@ -52,6 +53,12 @@ A native line a harness neither translates nor drops as noise gives one `unknown
 The result also holds the structured answer, the final text, the session id and the paths that hold the session, the usage, the denied tools, a limit's reset when known, the subscription windows, and the version and model that ran.
 
 A value the agent did not report is None, never a guess: a cost, a version, a model.
+
+### Stopping
+
+The worker asks a harness to stop with SIGTERM to its process group (Ctrl-Break on Windows), then kills it after a grace. `fact-harness` stops its agent, killing it after 10 seconds, and writes a result ending `interrupted`, with the session, its transcript and the usage so far (`harness/src/fact/harness/stopping.py`). Only a step's time limit does this: a worker that shuts down kills the harness at once.
+
+On Windows the signal needs a console the two share; without one the harness is killed after the grace, and the step takes the session's id and usage from its events.
 
 ### Steering
 

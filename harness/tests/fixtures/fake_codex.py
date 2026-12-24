@@ -4,7 +4,11 @@ Stands in for `codex` in tests: records argv, stdin and environment, replays a `
 Driven by environment variables: FAKE_STREAM (fixture to replay), FAKE_RECORD (file for argv, prompt and env),
 FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_HANG (sleep forever after the first line), FAKE_VERSION
 (what `--version` prints, nothing when empty), FAKE_MODEL (the model its turns record, none when empty),
-FAKE_ROLLOUT (recorded `token_count` records its session file gets after its own calls').
+FAKE_ROLLOUT (recorded `token_count` records its session file gets after its own calls'), FAKE_CALLS (a file getting one
+line per run: its argv, prompt and login).
+
+When its home's `auth.json` holds `fails`, the turn fails with that message, after a first command when it also holds
+`works`: what Codex does when it cannot refresh its login.
 
 It keeps its sessions in CODEX_HOME as Codex does, refusing a home that does not exist: the thread it replays is saved
 as `sessions/2026/12/04/rollout-<time>-<id>.jsonl`, its turn as a `turn_context` record naming its model and its model
@@ -67,6 +71,30 @@ def _record_calls(path: Path, earlier: dict[str, int]) -> None:
             file.write(Path(recorded).read_text(encoding="utf-8"))
 
 
+def _login(home: Path) -> dict:
+    path = home / "auth.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def _record_run(run: dict) -> None:
+    if calls := os.environ.get("FAKE_CALLS"):
+        with Path(calls).open("a", encoding="utf-8") as file:
+            file.write(json.dumps(run) + "\n")
+
+
+def _failing(lines: list[str], login: dict) -> list[str]:
+    """Return the stream of a turn that `login`'s failed refresh stops."""
+    command = {"id": "item_0", "type": "command_execution", "command": "ls", "status": "completed", "exit_code": 0}
+    worked = [json.dumps({"type": "item.completed", "item": command})] if login.get("works") else []
+    message = login["fails"]
+    return [
+        *lines[:2],
+        *worked,
+        json.dumps({"type": "error", "message": message}),
+        json.dumps({"type": "turn.failed", "error": {"message": message}}),
+    ]
+
+
 def main() -> int:
     sys.stdout.reconfigure(newline="\n")  # LF on every platform, as the real CLI writes
     if sys.argv[1:] == ["--version"]:  # never recorded as a call
@@ -84,6 +112,8 @@ def main() -> int:
         }
         Path(record).write_text(json.dumps(recorded), encoding="utf-8")
     home = _home()
+    login = _login(home)
+    _record_run({"argv": args, "prompt": prompt, "login": login})
     resumed = args[args.index("-") - 1] if args[:2] == ["exec", "resume"] else None
     if resumed is not None and not _rollout(home, resumed).is_file():
         sys.stderr.write(f"Error: thread/resume: thread/resume failed: no rollout found for thread id {resumed}\n")
@@ -92,6 +122,7 @@ def main() -> int:
     sys.stderr.write(os.environ.get("FAKE_STDERR", ""))
     sys.stderr.flush()
     lines = Path(os.environ["FAKE_STREAM"]).read_text(encoding="utf-8").splitlines()
+    lines = _failing(lines, login) if "fails" in login else lines
     for i, line in enumerate(lines):
         if resumed is not None and json.loads(line).get("type") == "thread.started":
             line = json.dumps({"type": "thread.started", "thread_id": resumed})  # noqa: PLW2901 - a resume keeps its id
@@ -104,7 +135,7 @@ def main() -> int:
             _record_calls(_rollout(home, thread), earlier)
         if i == 0 and os.environ.get("FAKE_HANG"):
             time.sleep(3600)
-    return int(os.environ.get("FAKE_EXIT", "0"))
+    return 1 if "fails" in login else int(os.environ.get("FAKE_EXIT", "0"))
 
 
 if __name__ == "__main__":

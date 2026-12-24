@@ -1,16 +1,17 @@
 import type { Task } from "@/api/task-queries";
-import {
-  NotificationTypeIcon,
-  NotificationTypeLine,
-} from "@/components/inbox/notification-type-icon";
-import { askOf, INFORMS, type InboxRow } from "@/components/inbox/model";
+import { AskLine, NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
+import { askOf, INFORMS, lookOf, type InboxRow } from "@/components/inbox/model";
+import { NarrowRowBody } from "@/components/inbox/narrow-row";
 import { RelativeTime } from "@/components/relative-time";
 import { Tag } from "@/components/ui/chip";
+import { useNarrow } from "@/lib/narrow";
+import { isHigh } from "@/lib/tasks-search";
 import { cn } from "@/lib/utils";
 
 // One row of the inbox (direction A, a quiet list): its newest item's notification type icon, the task's title (bold
 // while unread) over the notification type and what it needs, and its priority over its age at the right. An item for
-// information only is muted, a resolved one dimmed. No border: hover is a light fill, the opened row a soft sage one.
+// information only is muted, a resolved one dimmed. No border: hover is a light fill, the opened row a soft sage one. On a narrow window
+// the title takes the full width and the rest goes under it (`NarrowRowBody`).
 
 export function InboxRowView({
   row,
@@ -29,6 +30,7 @@ export function InboxRowView({
   opened: boolean;
   onOpen: () => void;
 }) {
+  const narrow = useNarrow();
   const [item] = row.items;
   if (!item) return null;
   const unread = row.items.some((each) => each.read_at === null);
@@ -36,7 +38,6 @@ export function InboxRowView({
   const resolved = item.resolved_at !== null;
   const title = [task?.title, row.taskKey].find(Boolean) ?? item.title; // an untitled task shows its key
   const priority = task && (task.effective_priority ?? task.priority);
-  const high = priority === "urgent" || priority === "high";
   return (
     <li>
       <button
@@ -52,33 +53,53 @@ export function InboxRowView({
         )}
       >
         <NotificationTypeIcon item={item} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span
-            className={cn(
-              "truncate text-sm",
-              quiet ? "text-ink-muted" : "text-ink",
-              unread && !quiet && "font-semibold",
-            )}
-          >
-            {title}
-          </span>
-          <NotificationTypeLine item={item} ask={askOf(item)} />
-          {project && (
-            <span className="mt-1 flex">
-              <Tag muted>{project}</Tag>
+        {narrow ? (
+          <NarrowRowBody
+            title={title}
+            ask={askOf(item)}
+            label={lookOf(item).label}
+            project={project}
+            priority={priority}
+            at={item.created_at}
+            unread={unread}
+            quiet={quiet}
+          />
+        ) : (
+          <>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span
+                className={cn(
+                  "truncate text-sm",
+                  quiet ? "text-ink-muted" : "text-ink",
+                  unread && !quiet && "font-semibold",
+                )}
+              >
+                {title}
+              </span>
+              <AskLine label={lookOf(item).label} ask={askOf(item)} />
+              {project && (
+                <span className="mt-1 flex">
+                  <Tag muted>{project}</Tag>
+                </span>
+              )}
             </span>
-          )}
-        </span>
-        <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground">
-          {priority && (
-            <span className={cn("font-mono", high && "font-semibold text-status-failed")}>
-              {priority}
+            <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground">
+              {priority && (
+                <span
+                  className={cn(
+                    "font-mono",
+                    isHigh(priority) && "font-semibold text-status-failed",
+                  )}
+                >
+                  {priority}
+                </span>
+              )}
+              <span className="whitespace-nowrap">
+                <RelativeTime value={item.created_at} />
+              </span>
             </span>
-          )}
-          <span className="whitespace-nowrap">
-            <RelativeTime value={item.created_at} />
-          </span>
-        </span>
+          </>
+        )}
       </button>
     </li>
   );

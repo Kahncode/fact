@@ -9,29 +9,38 @@ again at each use (`fact.core.runner_home`), the project's Actions secrets on Gi
 fact stores none. A value goes to the command whose step references it and nowhere else: never into a Temporal payload,
 and the step's log and transcripts are scrubbed of it (`fact.core.secrets.scrub_held`). A name the runner cannot supply
 never refuses a project version: its step ends a runner configuration error (`fact.sdk.runner_configuration`), and the
-runner's heartbeat names the ones it lacks (`lacking`).
+runner's heartbeat says how each harness the machine runs signs in (`sign_ins_held`).
 
 A harness declares the ways it can sign in (`Harness.sign_ins`): the first the machine holds is used, never another when
-it fails. One may be a login file of the runner home (`holds_login`), which no variable carries.
+it fails. One may be a login file of the runner home (`fact.core.runner_home.held_login`), which no variable carries:
+the session is told where it is (`fact.worker.harness_logins`).
 """
 
 import json
 import os
-from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from functools import partial
+from pathlib import Path
 
+from fact.core.capacity import SignIn
 from fact.core.harness_spec import Harness, LoginFile, Secret
-from fact.core.runner_home import login_files
+from fact.core.runner_home import held_login
 from fact.core.settings import dotenv_values_here, pool_dotenv_values
-from fact.sdk import check
 from fact.sdk.base import FactWorkflow
+from fact.sdk.harnesses import CLAUDE_CODE_TOKEN, PI_PROVIDER_KEYS, claude_code, codex, secret
 from fact.sdk.interactive import Interactive
 from fact.sdk.runner_configuration import MissingSecretError
 from fact.sdk.stages import declarations
 
-type Logins = Callable[[str], bool]  # whether the machine holds a login file, by its path in the runner home
+type Logins = Callable[[str], Path | None]  # the login file the machine holds, by its path in the runner home
 
 JOB_SECRETS_VAR = "FACT_SECRETS"  # pragma: allowlist secret
+# each harness fact ships and what it can sign in with, the preferred first; Pi with any provider's key
+SHIPPED_SIGN_INS: dict[str, tuple[Secret | LoginFile, ...]] = {
+    "claude-code": claude_code().sign_ins,
+    "codex": codex().sign_ins,
+    "pi": tuple(secret(key) for key in PI_PROVIDER_KEYS.values()),
+}
 
 
 def runner_secrets(pool: str | None = None) -> dict[str, str]:
@@ -56,27 +65,30 @@ def job_secrets(environ: MutableMapping[str, str]) -> dict[str, str]:
     return {str(k): str(v) for k, v in parsed.items() if isinstance(v, str)}
 
 
-def holds_login(pool: str | None, login_file: str) -> bool:
-    """Whether the runner home holds `login_file`, for `pool` alone or for the machine, read now."""
-    return any(path.is_file() for path in login_files(login_file, pool))
+MACHINE_LOGINS: Logins = partial(held_login, None)
 
 
-MACHINE_LOGINS: Logins = partial(holds_login, None)
-
-
-def _sign_in(harness: Harness, secrets: Mapping[str, str], logins: Logins) -> Secret | LoginFile | None:
-    """Return the first of the harness's sign-ins that is there; None: none is, or it declares none."""
-    for way in harness.sign_ins:
+def _sign_in(
+    sign_ins: Sequence[Secret | LoginFile], secrets: Mapping[str, str], logins: Logins
+) -> Secret | LoginFile | None:
+    """Return the first of a harness's sign-ins that is there; None: none is, or it declares none."""
+    for way in sign_ins:
         if logins(way.login_file) if isinstance(way, LoginFile) else secrets.get(way.secret):
             return way
     return None
+
+
+def login_used(harness: Harness, secrets: Mapping[str, str], logins: Logins = MACHINE_LOGINS) -> Path | None:
+    """Return the login file that signs the harness in; None: a secret does, or nothing."""
+    used = _sign_in(harness.sign_ins, secrets, logins)
+    return logins(used.login_file) if isinstance(used, LoginFile) else None
 
 
 def missing_secrets(harness: Harness, secrets: Mapping[str, str], logins: Logins = MACHINE_LOGINS) -> list[str]:
     """Return the names the harness lacks, sorted; empty: it can sign in. Without any sign-in, its first secret's."""
     referenced = {v.secret for v in harness.environment.values() if isinstance(v, Secret)}
     missing = {name for name in referenced if not secrets.get(name)}
-    if harness.sign_ins and _sign_in(harness, secrets, logins) is None:
+    if harness.sign_ins and _sign_in(harness.sign_ins, secrets, logins) is None:
         ways = [s.secret for s in harness.sign_ins if isinstance(s, Secret)]
         missing.add(ways[0] if ways else str(harness.sign_ins[0].login_file))
     return sorted(missing)
@@ -101,7 +113,7 @@ def fill(
             held[value.secret] = env[name]
         else:
             env[name] = value
-    used = _sign_in(harness, secrets, logins)
+    used = _sign_in(harness.sign_ins, secrets, logins)
     for way in harness.sign_ins:
         if isinstance(way, Secret):
             env[way.secret] = secrets[way.secret] if way == used else ""
@@ -118,12 +130,21 @@ def missing_choice_secrets(
     return sorted({n for chat in chats for h in chat.choices.values() for n in missing_secrets(h, secrets, logins)})
 
 
-def declared_harnesses(workflows: Sequence[type[FactWorkflow]]) -> list[Harness]:
-    """Return the harnesses the version declares (of a chat's choices, the default); none for one a chooser picks."""
-    return [h for cls in workflows for h in check.workflow_harnesses(cls)]
+def sign_ins_held(harnesses: Sequence[str] | None, pool: str) -> dict[str, SignIn]:
+    """
+    Return how each of the machine's `harnesses` signs in for `pool`, by name, read now; never a value.
 
-
-def lacking(harnesses: Iterable[Harness], pool: str) -> list[str]:
-    """Return the secret names `harnesses` need and this runner supplies to `pool` nowhere, read now; names only."""
-    held, logins = runner_secrets(pool), partial(holds_login, pool)
-    return sorted({name for harness in harnesses for name in missing_secrets(harness, held, logins)})
+    None (a machine never asked which it runs): each harness fact ships that can sign in.
+    """
+    held, logins = runner_secrets(pool), partial(held_login, pool)
+    found: dict[str, SignIn] = {}
+    for name, sign_ins in SHIPPED_SIGN_INS.items():
+        if harnesses is not None and name not in harnesses:
+            continue
+        way = _sign_in(sign_ins, held, logins)
+        if way is not None:
+            subscription = isinstance(way, LoginFile) or way.secret == CLAUDE_CODE_TOKEN
+            found[name] = "subscription" if subscription else "api key"
+        elif harnesses is not None:
+            found[name] = "missing"
+    return found

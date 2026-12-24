@@ -15,7 +15,7 @@ import { http, server } from "@/test/server";
 
 // Settings' Runners section against the pools read, as a project admin sees it.
 
-test("each runner shows how it runs the pool, its runs, version and hold; Remove and Cancel revoke its token", async () => {
+test("each runner shows how it runs the pool, its runs, version and sign-ins; Remove and Cancel revoke its token", async () => {
   const state: State = { pools: [pool()], calls: [] };
   serve(state);
   renderWithRouter(<RunnersSection project={PROJECT} />);
@@ -36,7 +36,9 @@ test("each runner shows how it runs the pool, its runs, version and hold; Remove
   );
   expect(kryopc).toHaveTextContent("Retry a failed push once");
   expect(studio).toHaveTextContent("Local");
-  expect(studio).toHaveTextContent("Missing CODEX_API_KEY");
+  expect(kryopc).toHaveTextContent("Claude Code: subscription");
+  expect(studio).toHaveTextContent("Claude Code: api key");
+  expect(studio).toHaveTextContent("Codex: missing");
 
   fireEvent.click(within(studio).getByRole("button", { name: "Remove" }));
   await expect.poll(() => state.calls).toEqual(["revoke 2"]);

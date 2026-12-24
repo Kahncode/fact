@@ -54,13 +54,25 @@ export function nextRunnerName(pool: Pool | undefined): string {
   return `Runner ${String(taken + 1)}`;
 }
 
-/** A runner's state: Connected, Disconnected, or what holds it (Docker down, a secret missing). */
+/** A runner's state: Connected, Disconnected, or what holds it (Docker down). */
 export function runnerState(runner: Runner): { status: Status; label: string } {
   if (!runner.connected) return { status: "queued", label: "Disconnected" };
-  const missing = runner.missing_secrets ?? [];
   if (runner.hold) return { status: "waiting", label: runner.hold };
-  if (missing.length > 0) return { status: "waiting", label: `Missing ${missing.join(", ")}` };
   return { status: "passed", label: "Connected" };
+}
+
+const HARNESS_NAMES: Record<string, string> = {
+  "claude-code": "Claude Code",
+  codex: "Codex",
+  pi: "Pi",
+};
+
+/** How each harness the machine runs signs in, from its heartbeat: "Codex: missing". */
+export function harnessSignIns(runner: Runner): { label: string; missing: boolean }[] {
+  return Object.entries(runner.harness_sign_ins ?? {}).map(([harness, signIn]) => ({
+    label: `${HARNESS_NAMES[harness] ?? harness}: ${signIn}`,
+    missing: signIn === "missing",
+  }));
 }
 
 /** How a runner runs the pool, from its heartbeat. */

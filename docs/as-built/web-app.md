@@ -30,7 +30,7 @@ Routes are declared in code, not generated from files, so a fresh clone type-che
 
 A path level holds fixed words or one parameter, never both, and `src/router.test.ts` fails otherwise. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md). A chat's level takes a task key, `new` or `edit` (the project's AI edit): a key always holds a `:`, so neither is ever one.
 
-Outside a project: `/`, `/chats`, `/projects`, `/new/project`, `/github/installed` (no page: it redirects at once, see [web pages](web-pages.md)), `/account/api-tokens`, `/admin` (its Danger zone), `/admin/invite`, `/admin/danger-zone`, `/login` and `/admin/login`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
+Outside a project: `/`, `/inbox` and `/chats` (Home's tabs Overview, Inbox and Chats), `/projects`, `/new/project`, `/github/installed` (no page: it redirects at once, see [web pages](web-pages.md)), `/account/api-tokens`, `/admin` (its Danger zone), `/admin/invite`, `/admin/danger-zone`, `/login` and `/admin/login`. A project is at `/projects/<project>`, its tabs Home, Inbox, Chats, Tasks, Runs, Insights, Improve and Settings. There is no page of runs across projects.
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
 
@@ -52,7 +52,7 @@ A field shows a counter from 90% of its limit, and past it an error, with its fo
 
 ## The shell
 
-From `lg` the header holds the project switcher, the command box, the `?` button, the inbox badge with its unresolved count, and the user menu. Under them are a project's tabs, or Home's.
+From `lg` the header holds the project switcher, the command box, the `?` button, the inbox badge with its unresolved count across projects, which opens `/inbox`, and the user menu. Under them are a project's tabs, or Home's.
 
 The two login pages have no frame around them. An onboarding project shows no tabs, since it has one page.
 
@@ -63,9 +63,10 @@ The switcher keeps the tab you are on when you pick another project.
 Below `lg` (1024 px) the shell takes the [narrow layout](../design/patterns.md#the-narrow-layout). `useNarrow` (`src/lib/narrow.ts`) follows the window through `matchMedia`, and the shell renders the narrow header (`shell/narrow-header.tsx`) and the bottom bar (`shell/bottom-bar.tsx`) in place of the wide header and the floating version line. A component never mounts twice with one copy hidden by CSS. jsdom has no `matchMedia`, so a component test renders the wide layout unless it stubs one.
 
 - **The header** is one row of 56 px: the logo, the project switcher with the page's name under it (`pageName`, `shell/tabs.ts`), the search icon, which opens the command box across the row, and the avatar. Keyboard hints (`Kbd`) are hidden.
-- **A detail page** declares itself with `useNarrowFrame({ back, line, bottomBar })`: Back takes the logo's place and the list's name the switcher's; `bottomBar: false` hides the bar. The task and run pages use it. Back takes the history's previous entry when it is that list, else the list's address with the search it was left with (`rememberLocation`, `backTarget`), a cache of the tab's own navigation that a reload only empties.
+- **A detail page** declares itself with `useNarrowFrame({ back, line, bottomBar })`: Back takes the logo's place and the list's name the switcher's; `bottomBar: false` hides the bar. An open chat also gives its `title`, `state` and `cost`, which take the list's name's place. The task and run pages use it, the Chats pages' open chat, and the Inbox's opened item, whose list is the same address without the item (`back.inPlace`, Home's Chats too). Back takes the history's previous entry when it is that list, else the list's address with the search it was left with (`rememberLocation`, `backTarget`), a cache of the tab's own navigation that a reload only empties.
 - **The bottom bar** reads the tab lists of `shell/tabs.ts`, which the wide tab rows read too: a project's Home, Inbox, Chats and Tasks, then More with the others the viewer may see; Home's tabs outside a project. It sticks to the window's bottom at the end of the frame, so it takes its own room and never covers the end of a page.
 - **Menus** (the switcher, the avatar's, which ends with fact's version there) open in a `Sheet`. A sidebar is one button under the title (`SideNav` in `SideNavInSheetContext`, set by `WithSidebar`), and a header's other actions (`more` of `PageTitle` and `DetailHeader`) sit in a `⋯` sheet where each `Button` is a row (`SheetRowsContext`, reset inside a `Dialog`, so a confirmation an action opens keeps a dialog's buttons). The sheet closes on a pick and stays mounted hidden, so an action's error is drawn through `OutsideSheet`, in the header beside `⋯`.
+- **A list's Filters button** (`FiltersSheet`) is rendered by the list, which owns the filters, and drawn through a portal in the place `Page` keeps for it (`NarrowToolbarContext`): beside the sidebar's button, else beside the title.
 
 The Your turn count of the Chats tabs is the inbox icon's `CountBadge`, at every width.
 
@@ -178,4 +179,4 @@ Every worker signs in once as `fact dev` does, with a one-time code, and its sce
 
 The theme scenarios render every page the others visit, light and dark; `pnpm e2e:screens` keeps their screenshots in the git-ignored `web/e2e/.screens/`.
 
-The scenarios run at the desktop's 1280 px; a spec file of the narrow layout puts its scenarios in a 390 px window that takes taps with `test.use(PHONE)` (`e2e/phone.ts`, with `sheet` and `openMore`). `e2e/narrow.spec.ts` covers the shell's frame there.
+The scenarios run at the desktop's 1280 px; scenarios of the narrow layout run in a 390 px window that takes taps, with `test.use(PHONE)` for a spec file or one `describe` of it (`e2e/phone.ts`, with the helpers they share: `sheet`, `openMore`, `openFilters`, `expectNoSidewaysScroll`, `chatSwitch`, `expectFillsWindow`). `e2e/narrow.spec.ts` covers the shell's frame there.

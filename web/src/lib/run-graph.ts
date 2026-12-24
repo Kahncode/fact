@@ -51,6 +51,8 @@ export interface GraphNode {
   status?: NodeStatus;
   attempts: Step[]; // in attempt order
   seconds: number | null; // every attempt's duration added up; null before the first starts
+  /** What a limit did to the stage: "reached its 60 min limit, resumed (2 of 4)", or why it ended there. */
+  limitNote?: string;
 }
 
 export interface GraphEdge {
@@ -109,6 +111,18 @@ export function nodeStatus(attempts: readonly Step[], passedOver: boolean): Node
   if (latest.outcome === "passed") return "passed";
   if (latest.outcome === "stopped") return "skipped";
   return "failed";
+}
+
+/** The note of the limit that stopped an attempt (`outputs.limit`, `fact.core.step_limits`). */
+function noteOf(step: Step | undefined): string | undefined {
+  const limit = step?.outputs?.limit as { note?: unknown } | undefined;
+  return typeof limit?.note === "string" ? limit.note : undefined;
+}
+
+/** What the node says of a limit: the latest attempt's; while that one goes, the previous one's. */
+export function limitNote(attempts: readonly Step[]): string | undefined {
+  const latest = attempts.at(-1);
+  return noteOf(latest) ?? (latest?.ended_at === null ? noteOf(attempts.at(-2)) : undefined);
 }
 
 function secondsOf(attempts: readonly Step[], now: Date): number | null {
@@ -184,6 +198,8 @@ export function buildGraph(
     const attempts = attemptsOf[index] ?? [];
     const node: GraphNode = { ...row, attempts, seconds: secondsOf(attempts, now) };
     if (run) node.status = nodeStatus(attempts, run.finished || index < lastRan);
+    const note = limitNote(attempts);
+    if (note !== undefined) node.limitNote = note;
     return node;
   });
   return { nodes, edges: edgesOf(rows, manifest ?? [], steps), cursor: cursorOf(nodes, steps) };

@@ -45,7 +45,6 @@ WEEK = UsageWindow(name="seven_day", utilization=0.5, resets_at=datetime(2030, 1
             "nothing_to_do without a `reason`",
         ),
         ("no_answer", {"answer": None}, StepOutcome.FAILED_ERROR, "the agent ended without a structured answer"),
-        ("no_answer", {"answer": None, "turn_limit_reached": True}, StepOutcome.STOPPED_BY_MONITOR, "all done"),
         ("credential_error", {"answer": None}, StepOutcome.FAILED_ERROR, "credential is missing or refused"),
         ("rate_limited", {"answer": None}, StepOutcome.FAILED_ERROR, "the usage limit refused the session"),
         ("error", {"answer": None}, StepOutcome.FAILED_ERROR, "all done"),

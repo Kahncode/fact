@@ -23,6 +23,7 @@ from typing import Annotated, Any, Literal
 
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.harness_commands import CommandsEvent
+from fact.core.harness_spec import LOGIN_ENV
 from fact.core.types import Usage
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
@@ -290,7 +291,7 @@ def event_line(event: BaseModel) -> str:
 def contract() -> dict[str, Any]:
     """Return the protocol as data, for the SDK API snapshot."""
     return {
-        "env": [REQUEST_ENV, EVENTS_ENV, RESULT_ENV, STEERING_ENV],
+        "env": [REQUEST_ENV, EVENTS_ENV, RESULT_ENV, STEERING_ENV, LOGIN_ENV],
         "request": HarnessRequest.model_json_schema(),
         "steering": SteeringMessage.model_json_schema(),
         "events": {name: model.model_json_schema() for name, model in EVENT_MODELS.items()},

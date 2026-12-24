@@ -14,6 +14,7 @@ import { NewVersionBanner } from "@/components/shell/new-version-banner";
 import { UpgradeBanner } from "@/components/shell/upgrade-banner";
 import { ProjectTabs } from "@/components/shell/project-tabs";
 import { Shortcuts } from "@/components/shell/shortcuts-help";
+import { HOME_TABS } from "@/components/shell/tabs";
 import { VersionLine } from "@/components/shell/version-line";
 import { AccessContext, allowed, useProjectAccess } from "@/lib/access";
 import { useDesktopNotifications } from "@/lib/desktop-notifications";
@@ -30,8 +31,8 @@ import { ADMIN_LOGIN_PATH, LOGIN_PATH } from "@/lib/session";
  * frame is the narrow layout's (docs/design/patterns.md, The narrow layout): a one-row header, the bottom bar with the
  * tabs, and the version in the user menu; a page says it is a detail, or hides the bottom bar, with `useNarrowFrame`.
  */
-/** The paths of Home's tabs, Overview and Chats: the header's tab row shows Home's tabs on them. */
-const HOME_TABS = new Set(["/", "/chats"]);
+/** The paths of Home's tabs: the header's tab row shows them there. */
+const HOME_PATHS: ReadonlySet<string> = new Set(HOME_TABS.map((tab) => tab.to));
 /** The pages without the frame: signed out, the two login pages show nothing around them. */
 const FRAMELESS = new Set([LOGIN_PATH, ADMIN_LOGIN_PATH]);
 
@@ -70,7 +71,7 @@ function WideHeader({
       <div className="flex min-w-0 flex-1 flex-col px-4 sm:px-6">
         <Header onHelp={onHelp} />
         {project && !onboarding && <ProjectTabs project={project} />}
-        {!project && HOME_TABS.has(pathname) && <HomeTabs />}
+        {!project && HOME_PATHS.has(pathname) && <HomeTabs />}
       </div>
     </header>
   );
@@ -101,7 +102,7 @@ function SignedInShell() {
   return (
     <AccessContext value={viewing}>
       <NarrowFrameContext value={setFrame}>
-        <div className="flex min-h-screen flex-col">
+        <div className="flex min-h-screen flex-col max-lg:min-h-dvh">
           {narrow ? (
             <NarrowHeader frame={frame} />
           ) : (

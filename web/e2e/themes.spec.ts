@@ -35,6 +35,7 @@ for (const theme of THEMES) {
       ["/projects/widgets/onboarding", "widgets-onboarding"],
       ["/projects/demo/tasks/gh%3Aexample%2Fdemo%231", "demo-task"],
       ["/projects/demo/chats/gh%3Aexample%2Fdemo%231", "demo-task-plan"],
+      ["/inbox", "home-inbox"],
       ["/chats", "home-chats"],
       ["/projects/demo/chats", "demo-chats"],
       ["/projects/demo/improve/benchmarks", "demo-benchmarks"],

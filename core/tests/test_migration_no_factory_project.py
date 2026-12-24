@@ -8,7 +8,7 @@ from fact.core.db import database_url, render
 from fact.core.migrate import upgrade
 from fact.core.settings import Settings
 
-BEFORE = "b3d5f7a9c1e4"
+BEFORE = "e6a8c0d2f4b7"
 NO_FACTORY = "c5e7a9b1d3f4"
 NOW = datetime(2026, 12, 23, tzinfo=UTC)
 OF_RUNS = ("run_outputs", "notifications", "upgrade_restarts", "lost_runs")

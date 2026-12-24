@@ -3,20 +3,23 @@ A runner pool's live capacity: the free slots its connected runners advertise (`
 
 Every `HEARTBEAT_S` a runner sends `PUT /api/v1/runner/heartbeat` (`fact.worker.capacity`): its machine id, and for
 each pool it serves how it runs it (`type`), its machine's slots and how many are free, whether other pools share them, and `hold` while it holds its slots (Docker unavailable on a
-`docker` pool), with the ids of the runs holding its slots, its fact version and the names of the secrets its project's
-harnesses reference that it lacks (names only, never a value). Usage is not in it: a runner whose account reaches its reserve pauses its pools instead
+`docker` pool), with the ids of the runs holding its slots, its fact version and how each harness the machine runs signs in
+(`SignIn`, never a value). Usage is not in it: a runner whose account reaches its reserve pauses its pools instead
 (`fact.core.pool_pause`). A runner unseen for `GONE_AFTER` counts as gone. `start_next` starts
 a new task only within the free slots the pool's connected runners advertise (`fact.api.capacity`), and
 `capacity_hold` says why a pool takes none.
 """
 
 from datetime import datetime, timedelta
+from typing import Literal
 
 from fact.core.runner_settings import RunType
 from pydantic import BaseModel, ConfigDict, Field
 
 HEARTBEAT_S = 30.0  # how often a runner advertises its slots
 GONE_AFTER = timedelta(minutes=2)  # a runner unseen this long counts as gone
+
+SignIn = Literal["subscription", "api key", "missing"]  # how a harness signs in on a machine, for one pool
 
 
 class RunnerSeen(BaseModel):
@@ -32,7 +35,7 @@ class RunnerSeen(BaseModel):
     type: RunType | None = None  # how it runs the pool, `docker` or `local` (None: a runner that does not say)
     version: str | None = None  # its fact version (`fact.core.version.VERSION`); None from a runner predating it
     runs: list[str] = Field(default_factory=list)  # the ids of the runs holding one of its slots
-    missing_secrets: list[str] = Field(default_factory=list)  # secret names its harnesses reference that it lacks
+    harness_sign_ins: dict[str, SignIn] = Field(default_factory=dict)  # by name, each harness the machine runs
     shared: bool = False  # other pools use its slots too: some may be taken by runs not in `runs`
     stopped: bool = False  # it said it stopped (`fact runner stop`)
 

@@ -15,7 +15,6 @@ import { Plan } from "@/components/plan/planning-panel";
 import { CommitButton } from "@/components/plan/session-actions";
 import { AnswerButton, AnswerRow, AnswerSection } from "@/components/plan/task-answer";
 import { useAnswer } from "@/components/plan/use-answer";
-import { ModelPicker } from "@/components/plan/model-picker";
 import { FirstMessage, SessionView } from "@/components/plan/session-view";
 import { TaskFirstMessage } from "@/components/plan/task-first-message";
 import { useSession } from "@/components/plan/use-session";
@@ -121,6 +120,8 @@ function Planning({ project, task }: { project: string; task: Task }) {
         )
       }
       ended={<PlanEnded project={project} task={task} run={run} />}
+      panelName={answer.alone && "Answer"}
+      panelCount={answer.alone ? undefined : changes.length + taskCount}
       panel={
         <Plan
           project={project}
@@ -195,7 +196,7 @@ export function NewPlanningChat({ project }: { project: string }) {
   return (
     <SessionVariantContext value="planning">
       <FirstMessage
-        picker={<ModelPicker choices={choices.data} picked={picked} onPick={setPicked} />}
+        picker={{ choices: choices.data, picked, onPick: setPicked }}
         project={project}
         title="New chat"
         crumbs={<TaskCrumbs project={project} taskKey={undefined} />}
@@ -241,6 +242,7 @@ export function NewPlanningChat({ project }: { project: string }) {
             onAsk={setComposing}
           />
         }
+        panelCount={0}
       />
     </SessionVariantContext>
   );

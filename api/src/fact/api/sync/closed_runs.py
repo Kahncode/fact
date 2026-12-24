@@ -28,7 +28,7 @@ from fact.api.run_schemas import OutputIn
 from fact.api.run_totals import close_running_steps, lock_run
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
-from fact.api.stopped_run import hold_stopped, record_stopped
+from fact.api.stopped_run import hold_and_stop
 from fact.api.sync.lost_runs import record_lost
 from fact.api.temporal import connect_temporal, run_client
 from fact.core.enums import RunStatus
@@ -136,8 +136,7 @@ async def _record_closed(
     if status not in ENDED_BADLY:
         return False
     note = f"workflow {status.name.lower()} in Temporal"
-    await record_stopped(session, run, _closed_at(described))
-    hold_error = await hold_stopped(state.settings, session, run, note)
+    hold_error = await hold_and_stop(state.settings, session, run, _closed_at(described), note)
     log.info(
         "run_reconciled",
         run_id=run.id,

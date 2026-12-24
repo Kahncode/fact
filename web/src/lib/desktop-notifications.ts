@@ -94,14 +94,14 @@ export function useDesktopNotifications(enabled = true) {
         shown.onclick = () => {
           window.focus();
           shown.close();
-          // One without a project opens in the inbox of every project, on Home.
+          // One without a project opens in Home's Inbox, across projects.
           void (project
             ? navigate({
                 to: "/projects/$project/inbox",
                 params: { project },
                 search: { item: item.id },
               })
-            : navigate({ to: "/", search: { item: item.id } }));
+            : navigate({ to: "/inbox", search: { item: item.id } }));
         };
       }
     };

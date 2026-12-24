@@ -156,7 +156,7 @@ export function ConnectRunner({
         <RunnerCommand command={command()} token={token} firstName={firstName} />
         <p className="text-sm">
           It then asks the rest in the terminal: Docker or not, how many tasks at once, the
-          harnesses and their secrets. Secrets stay on the machine; fact never sees them.
+          harnesses and how each signs in. Secrets stay on the machine; fact never sees them.
         </p>
       </>
     ),

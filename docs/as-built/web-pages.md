@@ -4,7 +4,11 @@ What each page reads and does, where the code alone does not make it plain. What
 
 ## Home
 
-`/` shows your projects, those needing you first, then the Inbox across projects. With no project, it sends you to New project.
+`/` is Home's Overview: what needs you across projects, then your projects, those needing you first. With no project, it sends you to New project.
+
+Needs you there is the first 5 rows of Home's Inbox by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
+
+Your projects are cards, and below 1024 px the rows of one list (`home/your-projects.tsx`).
 
 Deleting a project lands here with a notice.
 
@@ -14,21 +18,31 @@ The queue names no pool, cap or slot: a run asking for its slot back is shown ru
 
 ## Inbox
 
-Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads the Inbox on Home, under Factory, and never shows in a project's.
+A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every project's items) are one component, `Inbox`, with and without a project. Its state is `useInbox` (`inbox/use-inbox.ts`). Across projects each row names its project. The header's inbox icon opens Home's from every page, inside a project too. A desktop notification opens its item in its project's Inbox, or in Home's when it has no project. The command box's Inbox is the project's inside a project, and Home's elsewhere.
 
-The filters are the two needs (human action, instruction), reviews, ideas and failures. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
+Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads Home's Inbox, under Factory, and never shows in a project's.
+
+The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, ideas and failures. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
 
 A project that is active, not paused and running nothing also has a row, linking to its queue. It is read from state, not a stored notification, so it goes the moment a run starts.
 
-An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a desktop notification names, is read by its id. One that a filter hides is not opened: the Inbox selects another. An item with no project opens on Home, since there is no project's Inbox to open it in.
+An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a desktop notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
 
 Opening an item marks it read for everyone, when the viewer may write the project. Nothing dismisses an item: it leaves once what it asks for is done, or once read when it only informs.
 
 Across projects, each item offers what its own project's role allows.
 
+### On a narrow window
+
+Below 1024 px the list has the whole width and nothing opens by itself. An item opens in the list's place (`ItemPage`), with Back to the list where it was scrolled. Answering opens the next row's item, and after the last one the list shows (`use-kept-open.ts`).
+
+Opening an item from the list adds a history entry marked `listBehind`, and going from one item to the next replaces it. Back then takes the previous entry when it is the list, and otherwise, as from a desktop notification, puts the list in the item's place.
+
+The item's heading is the task's title, with the task's key, its run and its PRs on one wrapping line under it. A message the card does not write itself, such as a step's notice, shows under the item's own title. After the card come the description, then Runs and Details, each a folded card.
+
 ### What an item offers
 
-The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel.
+The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel. On a narrow window it keeps its first action and Chat in view, and its other actions are behind `⋯`; a choice keeps both its buttons.
 
 A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats. While that chat holds a plan, an answer asks to confirm first, as it discards the plan (`usePlanConfirm`; the inbox's keys too).
 
@@ -59,11 +73,15 @@ The Tasks tab reads fact's copy of the tasks, the task mirror ([task mirror](tas
 
 Rows have no actions, so a run starts only where the task is in view.
 
+Below 1024 px each view is a list (`DataList`, from the same columns): a task's title, then its status with its detail, its key, its priority, what the view adds (when it closed; its next fire, cron and last run) and its runs' totals. Its type is left out. All tasks and Finished put their filters in the Filters sheet (`components/filters.tsx`), over the same address (`lib/filters-on.ts` names those that are on). The Queue and Scheduled have none and keep their own order. The notice linking the same search in the tracker shows only once a search is typed. Home's finished tasks and a task's runs, wherever they show, are the same lists.
+
 A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held; a held one stays Needs you), Planned, Ready, Running, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
 
 What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate and a task held for a person, the failure cap included, show as Needs you.
 
 A task's page shows fact's copy first, then the tracker's live text, and says which parts are still being read. The description is shown whole and never parsed. Everything fact does not control is edited in the tracker.
+
+On a narrow window the sidebar's fields come last, in one Details card, editable as on a wide one.
 
 Run now is off with its reason while the task cannot start. It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead.
 
@@ -74,6 +92,8 @@ A task's run time is machine time, never wall time, and a cost fact does not kno
 ## Runs
 
 The Runs tab lists a project's runs, 50 a page, in progress first. It asks for one row more than it shows, to know whether another page follows. A column header sorts the page shown.
+
+Below 1024 px each run is an item: its task's title, then its status and stage, its task's key, its time and its cost. The Filters sheet also orders every run by cost or time, with the address's `sort`, which Insights links set too: alone it shows as the order, never as a From Insights chip.
 
 Its own date filter is in local days on the run's creation. A link from Insights counts UTC days, as Insights does, on the time that number is about: the creation, the merge, the run's end, or the days its steps cost something. What the link set shows as removable chips.
 
@@ -94,6 +114,8 @@ Insights counts finished steps only, so a running step's tokens show here first.
 The graph draws the stages of the version that ran, from the run's own manifest, plus any stage a step ran that the manifest does not list. An old run therefore keeps its shape.
 
 A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. A stage that never ran is skipped once a later one ran or the run ended. Its time adds up every attempt.
+
+A stage stopped at a limit shows the limit's note under its status (`outputs.limit`, [agent sessions](agent-sessions.md#a-limit-pauses-the-session)): the latest attempt's, or the previous one's while the latest runs.
 
 The canvas pans and zooms. It opens on the stage running or waiting and follows the run until you move it by hand.
 
@@ -120,6 +142,15 @@ A project's Chats tab lists its planning sessions, its AI edit and the chats of 
 Opening a chat marks it read for that person, and so does a message arriving while it is open.
 
 New chat and New task open an empty chat, or give its prompt. Nothing exists before the first Send, which creates the session's task and opens its chat. The older planning addresses redirect here.
+
+### Chats on a narrow window
+
+Below 1024 px `ChatsView` renders the list or the open chat, never both, and opens none by itself. The list scrolls with the page. An open chat takes the window's height (`FillMain`'s `fillsNarrow`), so the page does not scroll.
+
+- **The height** (`lib/use-fill-height.ts`) ends where the visual viewport does, above an open keyboard. Why not CSS alone: iOS opens its keyboard over the page and resizes no viewport unit.
+- **The header** is the shell's. `PlanHeader` gives it the title, state and cost through `useChatHead` (`lib/chat-head.ts`), and `ChatsView` declares the frame, with no bottom bar. Where the chat is, its turns and its run's link are the conversation's first line.
+- **Chat | Plan** (`plan/narrow-session.tsx`) keeps both panes mounted and laid out, the other one `invisible`, so the conversation's place and the typed message stay. The switch names the panel by the variant (Plan, Changes, Answer) with its count, none for Answer. Ask the planner about this, on a task's card, goes back to Chat with the field focused.
+- **The plan** has no tabs there: the tasks, then the spec files, each folded to its path and count of lines.
 
 ### In fact or with your agent
 
@@ -203,7 +234,7 @@ Pause or resume the project, make it public or private, delete it. Making it pub
 
 ## Projects and New project
 
-The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted from the open notifications, one per task as the Inbox groups them; the rest comes from one read of every project's activity.
+The projects page is one table sorted by what needs you, with a search and filters by state. What needs you is counted from the open notifications, one per task as the Inbox groups them; the rest comes from one read of every project's activity. The state filter and the order are in the address (`?state=paused&sort=cost`, `lib/projects-search.ts`). The order is picked in the Filters sheet below 1024 px, where the projects are a list; on a wide window a column header sorts instead.
 
 New project offers the repositories fact's GitHub App reaches. It asks where the tasks come from only when the repository has no `.fact/project.yaml`, and never where they run, which Connect a runner settles.
 

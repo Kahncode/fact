@@ -61,6 +61,17 @@ export function HumanTaskCard({
         )
       }
       error={release.error?.message}
+      more={
+        !dropping && (
+          <DropButton
+            size="sm"
+            onClick={() => {
+              setDropping(true);
+            }}
+          />
+        )
+      }
+      chat={chatButton}
     >
       <Button
         writes
@@ -74,15 +85,6 @@ export function HumanTaskCard({
         <Icon name="done" />
         Done
       </Button>
-      {!dropping && (
-        <DropButton
-          size="sm"
-          onClick={() => {
-            setDropping(true);
-          }}
-        />
-      )}
-      {chatButton}
       {confirming && (
         <DiscardPlan
           action="Done"

@@ -52,6 +52,7 @@ function describe(node: GraphNode, lines: readonly string[]): string {
   if (node.status) parts.push(NODE_STATUS_LABELS[node.status]);
   if (node.attempts.length > 1) parts.push(`${String(node.attempts.length)} attempts`);
   if (node.seconds !== null) parts.push(formatDuration(node.seconds));
+  if (node.limitNote) parts.push(node.limitNote);
   parts.push(...lines);
   return parts.join(", ");
 }
@@ -79,6 +80,11 @@ function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] 
           {node.seconds !== null && (
             <span className="font-mono">{formatDuration(node.seconds)}</span>
           )}
+        </span>
+      )}
+      {node.limitNote && (
+        <span className="line-clamp-2 text-xs text-muted-foreground" title={node.limitNote}>
+          {node.limitNote}
         </span>
       )}
       {lines.map((line) => (

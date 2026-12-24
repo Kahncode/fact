@@ -67,7 +67,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `email` | `resend_api_key` and `sender` (`fact <no-reply@sofact.dev>`) of the email fact sends itself, an invitation. Without the key, none. |
 | `sentry`, `posthog` | Error reports and analytics; nothing is sent while they are unset ([observability](observability.md)). |
 | `claude` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05, `usage_source` `stream` or `login`. The reserve covers a Codex subscription too ([usage watch](runner-pools.md#usage-watch)). |
-| `runner` | `slots`: how many runs this machine takes at once, 1 by default. `pools`: the pools its runner serves, each with its token and how it runs it ([runners](runners.md)). |
+| `runner` | `slots`: how many runs this machine takes at once, 1 by default. `pools`: the pools its runner serves, each with its token and how it runs it ([runners](runners.md)). `harnesses`: those fact ships that the machine runs (`claude-code`, `codex`, `pi`), as ticked in `fact runner join`. |
 
 There is no factory-wide cap on runs. Concurrency is each pool's `max_concurrent_runs` (default 2), and a pool belongs to one project.
 
@@ -125,7 +125,7 @@ A pool entry is a name, a `priority` (an integer, 0 by default) and `max_concurr
 
 The factory keys every pool by its owner and name, `<project>/<pool>`, and writes it `<project>.<pool>` in queue and file names. No pool name holds a dot, so the last one always splits them, and two projects may each have a pool named `docker`.
 
-`step_defaults` has a typed section per executor. `agent` takes `timeout_minutes` (60), `max_turns` (300) and `permission_mode`; `shell` takes `timeout_minutes` (15). The defaults are the SDK's (`fact.sdk.step_defaults`).
+`step_defaults` has a typed section per executor. `agent` takes `timeout_minutes` (60), `max_turns` (300), `max_continuations` (3, how often a session resumes past a limit; 0 never) and `permission_mode`; `shell` takes `timeout_minutes` (15). The defaults are the SDK's (`fact.sdk.step_defaults`).
 
 Typed sections rather than a free mapping let a file set one value and keep the others' defaults.
 

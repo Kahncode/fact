@@ -10,10 +10,11 @@ from functools import partial
 from pathlib import Path
 
 from fact.core.pools import RunnerPoolSettings
+from fact.core.runner_home import held_login
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.sdk.base import FactWorkflow
-from fact.worker.secrets import MACHINE_LOGINS, holds_login, missing_choice_secrets, runner_secrets
+from fact.worker.secrets import MACHINE_LOGINS, missing_choice_secrets, runner_secrets
 from fact.worker.version_checks import check_sandbox_args, sandbox_images, sandbox_names
 
 
@@ -71,5 +72,5 @@ def pool_choices_missing(
     if job is not None:
         supplied = [(job, MACHINE_LOGINS)]
     else:
-        supplied = [(runner_secrets(entry.pool), partial(holds_login, entry.pool)) for entry in entries]
+        supplied = [(runner_secrets(entry.pool), partial(held_login, entry.pool)) for entry in entries]
     return tuple(sorted({n for held, logins in supplied for n in missing_choice_secrets(workflows, held, logins)}))

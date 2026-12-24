@@ -7,8 +7,8 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
   who set it and until when, or none for a person's (`pause`). What Settings' Runners section shows is in
   it too: its priority, its cap and the slots its runs hold, its runners (`connections`: one per token a heartbeat bound to
   its machine, connected or not, with the token's name, how it runs the pool (`type`, `docker` or `local`), its slots
-  and free ones, last seen, fact version, hold, the secret names it lacks, never a value, and the runs it holds with
-  their task titles; plus a runner connected with the
+  and free ones, last seen, fact version, hold, how each harness its machine runs signs in, never a value, and the runs it
+  holds with their task titles; plus a runner connected with the
   factory's own credential, with no token) and its tokens no runner used yet (`waiting`, "Waiting to connect").
 - `GET /api/v1/pools/{project}` (an admin of the project): the same for the project's own pools. Both list a project's
   pools by priority, the one its runs go to first at the top.
@@ -31,7 +31,7 @@ from fact.api.deps import get_session
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import all_pools
 from fact.core.auth_models import PoolToken
-from fact.core.capacity import RunnerSeen
+from fact.core.capacity import RunnerSeen, SignIn
 from fact.core.models import Run
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import RunnerPoolSettings, find_pool, pool_key, pool_owner
@@ -82,7 +82,7 @@ class RunnerOut(BaseModel):
     last_seen: datetime | None = None  # None: bound, yet no heartbeat of this pool is kept
     version: str | None = None  # its fact version
     hold: str | None = None  # why it takes no new run (Docker not running)
-    missing_secrets: list[str] = Field(default_factory=list)  # names only, never a value
+    harness_sign_ins: dict[str, SignIn] = Field(default_factory=dict)  # by name, each harness its machine runs
     runs: list[HeldRun] = Field(default_factory=list)
 
 

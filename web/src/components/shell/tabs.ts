@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { chatsQuery } from "@/api/chat-queries";
-import { projectsQuery } from "@/api/queries";
+import { projectsQuery, unresolvedCountQuery } from "@/api/queries";
 import { isYourTurn } from "@/components/chats/model";
 import { useAllowed, type Allowed } from "@/lib/access";
 import type { IconName } from "@/lib/icons";
@@ -49,14 +49,15 @@ export const PROJECT_TABS: readonly Tab[] = [
 /** Home's tab, and whether it is a signed-in person's alone (a public view has no chat). */
 export interface HomeTab extends Pick<Tab, "label" | "to" | "exact" | "icon"> {
   signedIn: boolean;
-  /** It counts the chats waiting on you (Your turn). */
-  yourTurn?: boolean;
+  /** What its badge counts: what is open in the inbox, or the chats waiting on you (Your turn). */
+  counts?: "inbox" | "chats";
 }
 
 /** Home's tabs, the header's row and the narrow layout's bottom bar alike. */
 export const HOME_TABS: readonly HomeTab[] = [
   { label: "Overview", to: "/", exact: true, icon: "home", signedIn: false },
-  { label: "Chats", to: "/chats", exact: false, icon: "ai", signedIn: true, yourTurn: true },
+  { label: "Inbox", to: "/inbox", exact: false, icon: "inbox", signedIn: true, counts: "inbox" },
+  { label: "Chats", to: "/chats", exact: false, icon: "ai", signedIn: true, counts: "chats" },
 ];
 
 /**
@@ -74,6 +75,16 @@ export function useHomeTabs(): readonly HomeTab[] {
 export function useYourTurnCount(project: string | undefined): number {
   const chats = useQuery(chatsQuery(project));
   return (chats.data ?? []).filter(isYourTurn).length;
+}
+
+/** What is open in every project's inbox: Home's Inbox tab and the header's inbox icon count the same. */
+export function useInboxCount(): number {
+  return useQuery(unresolvedCountQuery).data ?? 0;
+}
+
+/** The count of each of Home's tabs that has one. */
+export function useHomeCounts(): Record<NonNullable<HomeTab["counts"]>, number> {
+  return { inbox: useInboxCount(), chats: useYourTurnCount(undefined) };
 }
 
 /** A project's tabs the viewer sees. */

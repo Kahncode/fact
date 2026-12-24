@@ -106,6 +106,9 @@ REVIEW_POLL = timedelta(seconds=60)  # between two rounds of `wait_for_review`
 # a wait whose every attempt is one poll: an attempt that finds nothing yet fails (`NOTHING_YET`), and Temporal's retry
 # timer waits for the next poll on the server, holding no worker slot and adding nothing to the run's history
 POLL_RETRY = Retry(maximum_attempts=0, initial_interval=REVIEW_POLL, maximum_interval=REVIEW_POLL)
+# past an agent or shell step's own time limit, which the worker enforces: enough to stop the step, collect its result
+# and upload it, so the activity's timeout fires only for a dead worker
+LIMIT_MARGIN = timedelta(minutes=5)
 NOTHING_YET = "NothingYet"  # the error type of a poll that found nothing yet
 
 
@@ -147,13 +150,13 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     SAVE_SESSION: ActivitySpec("workspace", CONTROL_DURATION),  # one file through the runner, then an upload
     RESTORE_SESSION: ActivitySpec("workspace", CONTROL_DURATION),
     # a stop tears the workspace down only once the session, the check or git has stopped in it
-    AGENT_STEP: ActivitySpec("workspace", timedelta(minutes=60), NO_RETRY, "wait"),
+    AGENT_STEP: ActivitySpec("workspace", timedelta(minutes=60) + LIMIT_MARGIN, NO_RETRY, "wait"),
     HAS_SECRET: ActivitySpec("workspace", CONTROL_DURATION),  # reads the runner's env files only
     CAN_USE_HARNESS: ActivitySpec("workspace", CONTROL_DURATION),  # and looks its CLI up in the sandbox
     # as long as its agent step at most (the workflow passes the step's); a retry appends nothing twice
-    DELIVER_STEERING: ActivitySpec("workspace", timedelta(minutes=60)),
+    DELIVER_STEERING: ActivitySpec("workspace", timedelta(minutes=60) + LIMIT_MARGIN),
     STEERING_DELIVERED: ActivitySpec("workspace", CONTROL_DURATION),  # reads the attempt's events file only
-    SHELL_STEP: ActivitySpec("workspace", timedelta(minutes=16), cancellation="wait"),
+    SHELL_STEP: ActivitySpec("workspace", timedelta(minutes=15) + LIMIT_MARGIN, cancellation="wait"),
     FACT_DIR_CHANGED: ActivitySpec("workspace", CONTROL_DURATION),  # reads the diff only
     # a step's `max_duration` replaces the default; only an infrastructure error (the runner) is retried
     SCRIPT_STEP: ActivitySpec("workspace", timedelta(minutes=16), cancellation="wait"),

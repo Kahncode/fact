@@ -22,7 +22,7 @@ class ExecLine:
 
 @dataclass(frozen=True)
 class ExecExit:
-    """Always the last item of an `exec` stream. `exit_code` is -1 when the command timed out."""
+    """Always the last item of an `exec` stream. `exit_code` is -1 when the command timed out, stopped in its grace or not."""
 
     exit_code: int
     timed_out: bool = False
@@ -128,9 +128,13 @@ class Runner(Protocol):
         *,
         stdin: bytes | None = None,
         merge_stderr: bool = True,
+        grace: float = 0.0,
     ) -> AsyncIterator[ExecOutput]:
         """
         Run `argv` (never a shell string) and stream its output lines, then one `ExecExit`.
+
+        At `timeout` the command is killed; with `grace`, its processes are asked to stop first (SIGTERM, Ctrl-Break on
+        Windows) and killed if they still run `grace` seconds later. What it had written comes out either way.
 
         `stdin` is written to the command's standard input, then closed (without it, stdin is closed at once).
         `merge_stderr=False` keeps stderr apart: its lines come with `ExecLine.stderr` set.
@@ -155,6 +159,15 @@ class Runner(Protocol):
 
         Installed ahead, never fetched (`fact.worker.fact_tools`): a `docker` runner's harness volume, a `local`
         runner's own environment. None when it is not there.
+        """
+        ...
+
+    async def login_file(self, handle: WorkspaceHandle, login: Path) -> str:
+        """
+        Return where the workspace's commands find `login`, a harness's login file of this machine, readable there.
+
+        The file itself on `local`, its mounted folder on `docker` (`docker_logins`): never a copy, as the agent's CLI
+        refreshes it in place. A path that is not there tells the harness it has no login.
         """
         ...
 

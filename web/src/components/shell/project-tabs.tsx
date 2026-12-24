@@ -63,19 +63,17 @@ export function TabLink({
   );
 }
 
-/** How many chats wait on the person (Your turn), in a count badge beside the Chats tab's label; nothing at none. */
-export function YourTurnCount({
-  project,
-  className,
-}: {
-  project: string | undefined;
-  className?: string;
-}) {
-  const count = useYourTurnCount(project);
-  if (count === 0) return null;
+/** A tab's count of what waits on the person, in a badge beside its label ("3 your turn"); nothing at none. */
+export function TabCount({ value, what }: { value: number; what: string }) {
+  if (value === 0) return null;
   return (
-    <span aria-label={`${String(count)} your turn`} className={className}>
-      <CountBadge value={count} />
+    <span aria-label={`${String(value)} ${what}`}>
+      <CountBadge value={value} />
     </span>
   );
+}
+
+/** How many of the project's chats wait on the person (Your turn). */
+function YourTurnCount({ project }: { project: string }) {
+  return <TabCount value={useYourTurnCount(project)} what="your turn" />;
 }

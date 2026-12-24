@@ -27,6 +27,7 @@ class Person:
         self.asked: list[str] = []
         self.told: list[str] = []
         self.offered: dict[str, Any] = {}
+        self.hints: dict[str, list[str]] = {}  # of each choice's options
 
     def _answer(self, question: str, default: Any) -> Any:  # noqa: ANN401 - whatever the question is for
         self.asked.append(question)
@@ -43,13 +44,14 @@ class Person:
         self.told.append(line)
 
     def select(self, question: str, options: Sequence[Option[Any]], default: Any) -> Any:  # noqa: ANN401
+        self.hints[question] = [o.hint for o in options]
         answer = self._answer(question, default)
         assert answer in [o.value for o in options]
         return answer
 
-    def pick(self, question: str, options: Sequence[Option[Any]], picked: Sequence[Any], locked: Sequence[Any]) -> Any:  # noqa: ANN401
+    def pick(self, question: str, options: Sequence[Option[Any]], picked: Sequence[Any]) -> Any:  # noqa: ANN401
         chosen = self._answer(question, picked)
-        return [o.value for o in options if o.value in locked or o.value in chosen]
+        return [o.value for o in options if o.value in chosen]
 
     def number(self, question: str, default: int) -> int:
         return self._answer(question, default)
@@ -79,8 +81,16 @@ def machine(monkeypatch: pytest.MonkeyPatch, home: Path) -> dict[str, str | None
     monkeypatch.setattr(machine_size, "RUN", lambda argv: has[argv[0]])
     monkeypatch.setattr(machine_size, "LINUX", True)
     monkeypatch.setattr(harness_setup, "find", has.get)
-    monkeypatch.setattr(harness_setup, "RUN", lambda _argv: 0)
+    monkeypatch.setattr(harness_setup, "RUN", lambda *_a: 0)
     return has
+
+
+@pytest.fixture
+def ran(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """Record the commands run in the person's terminal, and run none."""
+    commands: list[list[str]] = []
+    monkeypatch.setattr(harness_setup, "RUN", lambda argv: commands.append(list(argv)) or 0)
+    return commands
 
 
 def _run(*args: str, code: int = 0) -> str:

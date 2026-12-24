@@ -61,6 +61,32 @@ export function RunLink({ run, project }: { run: Run; project: string | undefine
   );
 }
 
+/** The run's task, by its title: the link its item follows on a narrow window, to the run. */
+export function RunItemTitle({ run, project }: { run: Run; project: string }) {
+  return (
+    <Link
+      data-row-link
+      to="/projects/$project/runs/$runId"
+      params={{ project, runId: run.id }}
+      className="hover:underline focus-visible:outline-none"
+    >
+      {run.task_title ?? run.task_key}
+    </Link>
+  );
+}
+
+/** Where the run stands on its item's line: "Running · Implement", or how it ended, with what holds it. */
+export function RunItemStatus({ run }: { run: Run }) {
+  const stage = run.status === "finished" ? undefined : run.current_stage?.label;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5">
+      <StatusBadge run={run} />
+      {stage && <span>· {stage}</span>}
+      <RunHeld run={run} />
+    </span>
+  );
+}
+
 /** "Held" beside a run its pool's pause holds, until when and why in its tooltip; nothing for any other run. */
 export function RunHeld({ run }: { run: Run }) {
   const hold = run.pool_hold;

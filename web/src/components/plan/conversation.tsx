@@ -24,7 +24,8 @@ import { cn } from "@/lib/utils";
 // runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
 // live (what it does folded into one line above its reply, which grows as it is written, in the place its recorded
 // message then takes), and the planner's
-// numbered questions as one-click answers. A command the agent ran by itself (`/compact`) is a notice row. It scrolls; the composer is docked under it.
+// numbered questions as one-click answers. A command the agent ran by itself (`/compact`) is a notice row. It scrolls (on a narrow window with
+// the pane it is in); the composer is docked under it.
 
 type Message = Schemas["MessageOut"];
 type Session = Schemas["SessionStatus"];
@@ -228,7 +229,10 @@ export function Conversation({
   const last = messages.at(-1);
   const ids = waiting && last?.author_type === "agent" ? questionIds(last.body) : [];
   return (
-    <section aria-label="Conversation" className="flex min-h-0 flex-1 flex-col overflow-auto">
+    <section
+      aria-label="Conversation"
+      className="flex min-h-0 flex-1 flex-col overflow-auto max-lg:flex-none max-lg:overflow-visible"
+    >
       <ol className="flex flex-col gap-4 p-1 pb-4">
         {!opening && listed.length === 0 && empty}
         {opening && <PersonMessage author="You" body={opening} />}

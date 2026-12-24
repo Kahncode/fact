@@ -78,6 +78,8 @@ def _show_preview(preview: dict[str, Any]) -> None:
     for planned in tasks:
         task, hold = planned["task"], planned.get("hold")
         why = f"waits ({hold}): {planned['detail']}" if hold else f"starts next, on {planned['pool']}"
+        if not hold and planned.get("detail"):  # it keeps its turn: its route answer has not come yet
+            why = planned["detail"]
         typer.echo(f"  {task['task_key']:<28} {task['project']:<12} {_priority(task):<16} {why}")
 
 

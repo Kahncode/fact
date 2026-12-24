@@ -11,7 +11,7 @@ import { API_STATE_STATUS, STATUS_LABELS } from "@/lib/task-states";
 // projects, tasks and runs `GET /api/v1/search` found.
 
 export type Target =
-  | { to: "/" | "/projects" }
+  | { to: "/" | "/inbox" | "/projects" }
   | {
       to:
         | "/projects/$project"

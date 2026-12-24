@@ -81,7 +81,7 @@ Routing fails when the hook raises, answers something that is not a workflow of 
 | --- | --- |
 | Scheduled | no run is made, the task is [held](task-holds.md#routing-holds) with the error, 409 |
 | A person's | nothing is held; 409 with the error |
-| Scheduled, on a timeout when a worker took the call | nothing is held; 409, and the scheduler tries the task again on its next pass |
+| Scheduled, on a timeout when a worker took the call | nothing is held; 409, and the call is kept: the scheduler's next pass reads its answer |
 | A person's, on a timeout when a worker took the call | nothing is held; 502 saying the runner was too slow to answer |
 | Either, on a timeout when no worker took the call | nothing is held; 409 saying that no runner is connected, or which connected ones do not run the project and their hold |
 | Either, when Temporal refuses the call | nothing is held; 502 |
@@ -89,6 +89,26 @@ Routing fails when the hook raises, answers something that is not a workflow of 
 After a timeout, `route` reads the call's own history in Temporal: with no workflow task ever started, no worker took it. Why not the heartbeats: a runner can be connected and not run the project. A history that cannot be read counts as a worker that took it.
 
 Why a late answer holds nothing: the check already called the hook over sample tasks and got a workflow for each, and a hook is pure, so a late answer is the runner's load. A hold would send a person to fix code that works, and nothing but a person would release it.
+
+### A kept call
+
+A scheduled start stops waiting after the same 10 seconds, but its call goes on, for 4 minutes in all. The task's mirror row records it: its workflow id, the build id of the project's version current when it was called, and the time (`route_call_id`, `route_call_build`, `route_called_at`). The next pass reads that call instead of calling the hook again (`api/src/fact/api/kept_routes.py`):
+
+| The call | What the pass does |
+| --- | --- |
+| answered | starts the task, pinned to the build id that answered |
+| still runs | puts the task off again |
+| failed | holds the task with the error, as a hook that raised |
+| was made on another version than the current one | ends it and calls the hook again |
+| ended with no answer, or Temporal no longer has it | calls the hook again |
+
+The record is cleared once the call is used, failed or dropped, and when a person's start routes the task. It stays while Temporal cannot be asked. A call no worker took is ended at once and never recorded.
+
+The preview shows such a task as `waiting for its route answer, since <time>`. It has no hold: it keeps its turn.
+
+Why the whole build id and not the config version alone: a new fact version changes it too, and a run pinned to a version that is no longer current may find no worker.
+
+Why 4 minutes: the task sync ends every workflow over 5 minutes old that [no run row holds](task-mirror.md#lost-and-orphan-runs).
 
 ## The run row
 
