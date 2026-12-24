@@ -39,7 +39,8 @@ export function TabRow({ label, children }: { label: string; children: ReactNode
   return (
     // The padding leaves room for the active tab's loop (it overhangs the link by 6 px, plus its stroke), which would
     // otherwise overflow this scroll container and show scrollbars; the negative margins keep the tabs where they were.
-    <nav aria-label={label} className="-mt-1 -mr-2 -ml-5 overflow-x-auto">
+    // The bottom one takes in the header's border, so the header stays at its 96 px (`min-h-24`) with tabs too.
+    <nav aria-label={label} className="-mt-1 -mr-2 -mb-px -ml-5 overflow-x-auto">
       <ul className="flex min-w-max items-center gap-1 px-3 pt-2 pb-2">{children}</ul>
     </nav>
   );
@@ -78,7 +79,8 @@ export function TabLink({
 export function TabCount({ value, what }: { value: number; what: string }) {
   if (value === 0) return null;
   return (
-    <span aria-label={`${String(value)} ${what}`}>
+    // as tall as the label's line, the 24 px badge overhanging it, so a count never makes the header taller
+    <span aria-label={`${String(value)} ${what}`} className="flex h-5 items-center">
       <CountBadge value={value} />
     </span>
   );
