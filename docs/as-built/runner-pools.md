@@ -103,7 +103,7 @@ A runner only moves the end later so that a stale one cannot reopen a pool. A dr
 
 A member gets 403, someone who cannot read the project 404, and an unknown pool is 404. A person's pause and a resume are in the audit log.
 
-A pause that ends is noticed by the next event that fills the project's pools, at the latest the next task sync pass.
+The first heartbeat of any of the pool's runners after a pause's end [fills the project's pools](scheduler.md#triggers).
 
 A pause without end is stored as a flag, `no_end`, beside a time in the year 9999, and shown as `paused_until: null`. Making the time nullable would be a breaking migration, and the far time keeps an older worker generation seeing the pool paused.
 
