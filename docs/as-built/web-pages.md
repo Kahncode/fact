@@ -114,6 +114,8 @@ The graph draws the stages of the version that ran, from the run's own manifest,
 
 A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. A stage that never ran is skipped once a later one ran or the run ended. Its time adds up every attempt.
 
+A stage stopped at a limit shows the limit's note under its status (`outputs.limit`, [agent sessions](agent-sessions.md#a-limit-pauses-the-session)): the latest attempt's, or the previous one's while the latest runs.
+
 The canvas pans and zooms. It opens on the stage running or waiting and follows the run until you move it by hand.
 
 In Insights the same graph carries numbers and no status.
@@ -139,6 +141,15 @@ A project's Chats tab lists its planning sessions, its AI edit and the chats of 
 Opening a chat marks it read for that person, and so does a message arriving while it is open.
 
 New chat and New task open an empty chat, or give its prompt. Nothing exists before the first Send, which creates the session's task and opens its chat. The older planning addresses redirect here.
+
+### Chats on a narrow window
+
+Below 1024 px `ChatsView` renders the list or the open chat, never both, and opens none by itself. The list scrolls with the page. An open chat takes the window's height (`FillMain`'s `fillsNarrow`), so the page does not scroll.
+
+- **The height** (`lib/use-fill-height.ts`) ends where the visual viewport does, above an open keyboard. Why not CSS alone: iOS opens its keyboard over the page and resizes no viewport unit.
+- **The header** is the shell's. `PlanHeader` gives it the title, state and cost through `useChatHead` (`lib/chat-head.ts`), and `ChatsView` declares the frame, with no bottom bar. Where the chat is, its turns and its run's link are the conversation's first line.
+- **Chat | Plan** (`plan/narrow-session.tsx`) keeps both panes mounted and laid out, the other one `invisible`, so the conversation's place and the typed message stay. The switch names the panel by the variant (Plan, Changes, Answer) with its count, none for Answer. Ask the planner about this, on a task's card, goes back to Chat with the field focused.
+- **The plan** has no tabs there: the tasks, then the spec files, each folded to its path and count of lines.
 
 ### In fact or with your agent
 

@@ -110,6 +110,7 @@ function Editing({
         />
       }
       ended={<EditEnded project={project} edit={edit} message={message} onStarted={onStarted} />}
+      panelCount={changes.length}
       panel={
         <EditChanges
           changes={changes}

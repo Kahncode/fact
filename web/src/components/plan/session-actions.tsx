@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 
 import { useDiscardEdit } from "@/api/edit-queries";
 import { useDiscardDraft } from "@/api/planning-queries";
@@ -8,18 +8,31 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
+import { SheetRowsContext, useNarrow } from "@/lib/narrow";
 import { useSessionCopy, useSessionVariant } from "@/lib/session-variant";
 
 // The session page's actions beside Send (docs/spec/planning-sessions.md, Drafts; docs/spec/ui-chats.md, AI edit):
 // Discard, which asks to confirm, Pause, and the commit (planning's Commit plan, AI edit's Open PR), disabled with a
 // tooltip saying why until the session may commit. Each has its icon.
 
-/** A button that is off for a reason: its tooltip says it (a `read` viewer gets the read-only one from `writes`). */
+/**
+ * A button that is off for a reason: its tooltip says it (a `read` viewer gets the read-only one from `writes`). With no
+ * hover on a phone, a tap on the button opens the tooltip on a narrow window, and a row of the `⋯` sheet says it under.
+ */
 export function WhyOff({ why, children }: { why: string | undefined; children: ReactNode }) {
   const readOnly = useReadOnly();
+  const narrow = useNarrow();
+  const inSheet = useContext(SheetRowsContext);
   if (!why || readOnly) return <>{children}</>;
+  if (inSheet)
+    return (
+      <div>
+        {children}
+        <p className="pr-3 pb-2 pl-10 text-xs text-ink-muted">{why}</p>
+      </div>
+    );
   return (
-    <Tooltip content={why}>
+    <Tooltip content={why} opensOnTap={narrow}>
       <TooltipTarget>{children}</TooltipTarget>
     </Tooltip>
   );
@@ -57,12 +70,14 @@ export function DiscardButton({
   const editDraft = useDiscardEdit(project);
   const discard = edit ? editDraft : draft;
   const [confirming, setConfirming] = useState(false);
+  const inSheet = useContext(SheetRowsContext); // there the destructive row stands apart, in its colour
   return (
     <>
       <WhyOff why={disabled ? why : undefined}>
         <Button
           writes
-          variant="secondary"
+          type="button"
+          variant={inSheet ? "destructive" : "secondary"}
           size={size}
           disabled={disabled}
           pending={discard.isPending}
@@ -120,7 +135,14 @@ export function PauseButton({
 }) {
   return (
     <WhyOff why={disabled ? why : undefined}>
-      <Button writes variant="secondary" disabled={disabled} pending={pending} onClick={onPause}>
+      <Button
+        writes
+        type="button"
+        variant="secondary"
+        disabled={disabled}
+        pending={pending}
+        onClick={onPause}
+      >
         <Icon name="held" />
         Pause
       </Button>
@@ -150,6 +172,7 @@ export function CommitButton({
     <WhyOff why={why}>
       <Button
         writes
+        type="button"
         variant={why ? "secondary" : "default"}
         disabled={why !== undefined}
         pending={pending}

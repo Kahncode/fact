@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { chatsQuery, useMarkChatRead } from "@/api/chat-queries";
 import { projectsQuery } from "@/api/queries";
@@ -11,15 +11,19 @@ import { FillMain } from "@/components/fill-main";
 import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { PanelHandle } from "@/components/ui/panel-handle";
 import { ProjectAccess, useAllowed } from "@/lib/access";
+import { ChatHeadContext, type ChatHead } from "@/lib/chat-head";
 import { chatToOpen, rememberChat } from "@/lib/last-chat";
+import { useNarrow, useNarrowFrame } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 import { usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 
 // Chats (docs/spec/ui-chats.md, Chats): one view in two scopes, a project's tab (`project`) and Home's
 // across projects (no `project`: each row names its project, and New chat asks which). The list is the page's left sidebar
 // and the opened chat takes the rest of the window; opening one marks it read for this person, and so does a message arriving while it is open.
+// On a narrow window (On a narrow window) the list and the opened chat never share it: the list is the page, and a chat
+// opens in its place, with Back.
 
-/** The list's width, dragged from the window's width its panes sit side by side at (`lg`). */
+/** The list's width, dragged from `lg`, where the panes sit side by side. */
 const LIST_PANEL: PanelType = {
   name: "chat list",
   storageKey: "fact:chat-list-width",
@@ -28,7 +32,6 @@ const LIST_PANEL: PanelType = {
   maxShare: 0.25,
   defaultShare: 0.18,
 };
-const SIDE_BY_SIDE_PX = 1024;
 
 export interface OpenedChat {
   project: string;
@@ -55,7 +58,7 @@ function OpenedAccess({
   return <ProjectAccess access={access}>{children}</ProjectAccess>;
 }
 
-/** The opened chat and its read mark, under its project's access. */
+/** The opened chat and its read mark, under its project's access; on a narrow window, a detail page of the list. */
 function OpenedPane({
   opened,
   chat,
@@ -66,7 +69,23 @@ function OpenedPane({
   home: boolean;
 }) {
   useReadWhileOpen(chat);
-  return <OpenChat project={opened.project} chatKey={opened.key} showProject={home} />;
+  const { project } = opened;
+  const [head, setHead] = useState<ChatHead | null>(null);
+  useNarrowFrame({
+    back: home
+      ? { label: "Chats", to: "/chats", inPlace: true }
+      : { label: "Chats", to: "/projects/$project/chats", params: { project } },
+    line: project,
+    title: head?.title ?? chat?.title, // the list knows it while the chat loads
+    state: head?.state,
+    cost: head?.cost,
+    bottomBar: false,
+  });
+  return (
+    <ChatHeadContext value={setHead}>
+      <OpenChat project={project} chatKey={opened.key} showProject={home} />
+    </ChatHeadContext>
+  );
 }
 
 /** Marks the opened chat read whenever it is unread in the list (opened now, or a message came while open). */
@@ -97,12 +116,12 @@ export function ChatsView({
 }) {
   const chats = useQuery(chatsQuery(project));
   const sized = usePanelWidth(LIST_PANEL);
-  const beside = sized.windowWidth >= SIDE_BY_SIDE_PX;
+  const beside = !useNarrow();
   const none = chats.data?.length === 0;
   const home = project === undefined;
   const openedId = opened ? chatId(opened) : undefined;
   const openedChat = chats.data?.find((chat) => chatId(chat) === openedId);
-  // below the width they sit side by side at, the tab opens on its list
+  // on a narrow window the tab opens on its list
   const next =
     !opened && beside && chats.data ? chatToOpen(project, chats.data, filter) : undefined;
   useEffect(() => {
@@ -110,39 +129,41 @@ export function ChatsView({
     else if (next) onOpen({ project: next.project, key: next.key }, true);
   }, [project, opened, next, onOpen]);
   return (
-    <FillMain>
-      <div
-        className="flex min-h-0 shrink-0 flex-col border-b px-4 pt-6 pb-3 lg:border-b-0"
-        style={beside ? { width: `${String(sized.width)}px` } : undefined}
-      >
-        {chats.isPending && <Loading label="Loading the chats…" />}
-        {chats.isError && (
-          <ErrorState
-            message={`Could not load the chats: ${chats.error.message}`}
-            onRetry={() => void chats.refetch()}
-          />
-        )}
-        {chats.data && (
-          <ChatList
-            chats={chats.data}
-            showProject={home}
-            opened={openedId}
-            filter={filter}
-            onFilter={onFilter}
-            onOpen={(chat) => {
-              onOpen({ project: chat.project, key: chat.key });
-            }}
-            newChat={home ? <NewChatPicker /> : <NewChatButton project={project} shortcut />}
-            empty={
-              none ? (
-                opened && <p className="py-6 text-sm text-muted-foreground">So quiet in here.</p>
-              ) : (
-                <NoMatch title="Nobody's waiting. You're off the hook!" />
-              )
-            }
-          />
-        )}
-      </div>
+    <FillMain fillsNarrow={opened !== undefined}>
+      {(beside || !opened) && (
+        <div
+          className="flex min-h-0 shrink-0 flex-col px-4 pt-6 pb-3 max-lg:pb-6"
+          style={beside ? { width: `${String(sized.width)}px` } : undefined}
+        >
+          {chats.isPending && <Loading label="Loading the chats…" />}
+          {chats.isError && (
+            <ErrorState
+              message={`Could not load the chats: ${chats.error.message}`}
+              onRetry={() => void chats.refetch()}
+            />
+          )}
+          {chats.data && (
+            <ChatList
+              chats={chats.data}
+              showProject={home}
+              opened={openedId}
+              filter={filter}
+              onFilter={onFilter}
+              onOpen={(chat) => {
+                onOpen({ project: chat.project, key: chat.key });
+              }}
+              newChat={home ? <NewChatPicker /> : <NewChatButton project={project} shortcut />}
+              empty={
+                none ? (
+                  opened && <p className="py-6 text-sm text-muted-foreground">So quiet in here.</p>
+                ) : (
+                  <NoMatch title="Nobody's waiting. You're off the hook!" />
+                )
+              }
+            />
+          )}
+        </div>
+      )}
       {beside && <PanelHandle name={LIST_PANEL.name} sized={sized} />}
       {opened ? (
         <OpenedAccess home={home} project={opened.project}>

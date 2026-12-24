@@ -26,7 +26,7 @@
 .fx-msg-user .text { font-size: 14px; white-space: pre-wrap; } .fx-msg-user.pending { border-style: dashed; } .fx-msg-user .act { display: flex; justify-content: flex-end; }
 .fx-turn { display: flex; flex-direction: column; gap: 4px; max-width: 72ch; } .fx-turn .who { display: flex; align-items: baseline; gap: 8px; font-size: 14px; } .fx-turn .who b { font-weight: 500; } .fx-turn .who span { font-size: 12px; color: var(--muted-foreground); }
 .fx-turn .reply p { margin: 0; } .fx-turn .reply p + p { margin-top: 8px; } .fx-turn .reply code { padding: 0 4px; border-radius: 4px; background: var(--paper-sunken); font: 12px var(--font-mono); }
-.fx-fold { margin: 0 0 4px 24px; padding: 2px 8px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); } .fx-fold .say { font: 14px/20px var(--font-sans); color: var(--ink-muted); }
+div.fx-fold { margin: 0 0 4px 24px; padding: 2px 8px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); } div.fx-fold .say { font: 14px/20px var(--font-sans); color: var(--ink-muted); }
 .fx-waiton { padding-left: 28px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); }
 .fx-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -41,8 +41,7 @@
 
 /* the narrow layout's chat: it fills the phone, Chat | Plan at its top, the composer at its bottom edge */
 .fx-pchat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.fx-pchat .top { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--border); }
-.fx-pchat .top .tl { display: flex; align-items: center; gap: 8px; } .fx-pchat .top b { flex: 1; min-width: 0; font: 600 16px/24px var(--font-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-pchat > .top { padding: 8px 12px; border-bottom: 1px solid var(--border); } .fx-pchat > .top > * { display: flex; } .fx-pchat > .top button { flex: 1; min-height: 36px; justify-content: center; }
 .fx-pchat .fx-convo { padding: 16px; }
 .fx-pchat .bar { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--paper-raised); border-top: 1px solid var(--border); position: relative; }
 .fx-pchat .bar .row { display: flex; align-items: center; gap: 8px; } .fx-pchat .bar .model { flex: 1; font-size: 12px; color: var(--ink-muted); }

@@ -8,8 +8,9 @@ import pytest
 from fact.core.light_sandbox import END_SESSION, LABEL_LIGHT
 from fact.core.sandboxes import repos_volume
 from fact.core.types import WorkspaceSpec
-from fact.worker.runners import docker_cache, docker_cli, docker_clones, sandbox_harness, sandbox_tools
+from fact.worker.runners import docker_cache, docker_cli, docker_clones, docker_exec, sandbox_harness, sandbox_tools
 from fact.worker.runners.base import ExecExit, ExecLine, ExecOutput
+from fact.worker.runners.docker_exec import ExecOptions
 
 BRANCH = "fact/plan-1"
 
@@ -60,16 +61,13 @@ class FakeDocker:
             ]
         return 0, []
 
-    async def exec_stream(  # noqa: PLR0913 - `docker_cli.exec_stream`'s
+    async def exec_stream(
         self,
         container: str,
         argv: Sequence[str],
         workdir: PurePosixPath,
         env: Mapping[str, str],  # noqa: ARG002
-        timeout: float | None,  # noqa: ARG002, ASYNC109
-        *,
-        stdin: bytes | None = None,  # noqa: ARG002
-        merge_stderr: bool = True,  # noqa: ARG002
+        options: ExecOptions,  # noqa: ARG002
     ) -> AsyncIterator[ExecOutput]:
         self.execs.append(Exec(container, list(argv), workdir))
         code, out = self._run(self.containers[container], container, list(argv))
@@ -103,7 +101,7 @@ def fake_docker(monkeypatch: pytest.MonkeyPatch) -> FakeDocker:
     """Fake the docker runner's command layer, and what a light prepare does beside it (the cache, the volumes)."""
     fake = FakeDocker()
     monkeypatch.setattr(docker_cli, "docker", fake.docker)
-    monkeypatch.setattr(docker_cli, "exec_stream", fake.exec_stream)
+    monkeypatch.setattr(docker_exec, "exec_stream", fake.exec_stream)
 
     async def refresh(spec: WorkspaceSpec, image: str, pool: object, *_args: object, **_kw: object) -> tuple:  # noqa: ARG001
         names = [repo.full_name for repo in spec.repos]

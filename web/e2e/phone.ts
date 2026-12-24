@@ -35,3 +35,23 @@ export async function expectNoSidewaysScroll(page: Page, list: Locator) {
   expect(await page.locator("html").evaluate(over)).toBeLessThanOrEqual(0);
   expect(await list.evaluate(over)).toBeLessThanOrEqual(0);
 }
+
+/** The open chat's Chat | Plan switch. */
+export function chatSwitch(page: Page, view: string | RegExp) {
+  return page
+    .getByRole("region", { name: "Chat" })
+    .getByRole("group", { name: "Show" })
+    .getByRole("button", { name: view });
+}
+
+/** The page itself does not scroll: what is on it fits the window. */
+export async function expectFillsWindow(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { scrollHeight, scrollWidth, clientHeight, clientWidth } = document.documentElement;
+        return scrollHeight <= clientHeight && scrollWidth <= clientWidth;
+      }),
+    )
+    .toBe(true);
+}

@@ -6,6 +6,8 @@ workspace's own SDK in fact's repository (its `.fact/project.yaml` gives it the 
 through `uvx` elsewhere (`fact.core.fact_check`). `fact_dir_changed` says whether the change touches `.fact/`, so the
 `Checks` step adds it only then.
 
+A check past its time limit is stopped and ends `stopped_by_monitor`, its output up to then kept.
+
 With `commit_message` (the `lint` check, which may fix what it finds), what the check left changed in its clone is
 committed once it ends, passed or not, and its outputs name the commit it started from (`fixed_from`) and the one it made
 (`fix_commit`): the workflow then pushes it with a checkpoint.
@@ -13,6 +15,7 @@ committed once it ends, passed or not, and its outputs name the commit it starte
 
 import time
 from collections import deque
+from typing import Any
 
 from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP
 from fact.core.config_files import ConfigError
@@ -22,12 +25,14 @@ from fact.core.git_inputs import FactDirChangedInput
 from fact.core.payload_text import cut_text, limit_text
 from fact.core.project_config import FACT_DIR, REPO_FILE, RepoConfig, parse_repo_config
 from fact.core.step_inputs import ShellStepInput
+from fact.core.step_limits import LIMIT_OUTPUT
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult
 from fact.worker.factory_clone import is_factory_clone
 from fact.worker.git_push import PushError
 from fact.worker.plan_land import commit_pending, stopped_merge
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
+from fact.worker.step_limits import shell_limit
 from fact.worker.workspace_git import WorkspaceGit
 from fact.worker.workspace_read import read_text
 from temporalio import activity
@@ -115,14 +120,20 @@ class ShellActivities:
             tail = _Tail()
             code, timed_out = await self._exec(spec, argv, worktree, deadline, step, tail)
             if code != 0:
-                reason = "timed out" if timed_out else f"exited with {code}"
-                step.log(f"command {reason}")
                 text = tail.text()
-                outputs = {"command": argv, "exit_code": code, "failure_output": text}
+                outputs: dict[str, Any] = {"command": argv, "failure_output": text}
+                if timed_out:
+                    limit = shell_limit(spec.timeout_s)
+                    outcome, reason = StepOutcome.STOPPED_BY_MONITOR, limit.note
+                    outputs[LIMIT_OUTPUT] = limit.model_dump()
+                else:
+                    outcome, reason = StepOutcome.FAILED_CHECKS, f"exited with {code}"
+                    outputs["exit_code"] = code
+                step.log(f"command {reason}")
                 header = f"`{' '.join(argv)}` {reason}" + NL
                 header = limit_text(header, SUMMARY_MAX_BYTES // 2)
                 summary = header + _tail_bytes(text, SUMMARY_MAX_BYTES - len(header.encode("utf-8")))
-                step.finish(StepOutcome.FAILED_CHECKS, summary, outputs)
+                step.finish(outcome, summary, outputs)
                 return
         step.finish(StepOutcome.PASSED, outputs={"commands": len(commands)})
 

@@ -5,10 +5,10 @@ import { Composer } from "@/components/plan/composer";
 import { Conversation } from "@/components/plan/conversation";
 import { PlanHeader, type SessionState } from "@/components/plan/plan-header";
 import { PlanLayout } from "@/components/plan/plan-panel";
-import { ModelPicker } from "@/components/plan/model-picker";
 import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
 import type { SessionModel } from "@/components/plan/use-session";
 import { useActionRows, type ActionOptions } from "@/components/plan/use-action-rows";
+import type { ModelPick } from "@/lib/model-choice";
 import { withoutActionMessages } from "@/lib/session-action";
 import { useSessionCopy } from "@/lib/session-variant";
 
@@ -24,6 +24,9 @@ interface Frame {
   crumbs: ReactNode;
   /** The side panel: planning's Spec and Tasks, AI edit's `.fact/` changes. */
   panel: ReactNode;
+  /** What the panel holds, and its name when the variant's does not fit: on a narrow window, the switch beside Chat. */
+  panelCount?: number | undefined;
+  panelName?: string | undefined;
   /** The commit beside Send: Commit plan, Open PR. */
   commit: ReactNode;
 }
@@ -34,6 +37,8 @@ export function SessionView({
   title,
   crumbs,
   panel,
+  panelCount,
+  panelName,
   commit,
   model,
   opening,
@@ -139,32 +144,30 @@ export function SessionView({
                 )
               )
             }
-            before={
-              <>
-                {discard && (
-                  <DiscardButton
-                    project={project}
-                    taskKey={discardKey}
-                    disabled={acting}
-                    why={`${copy.committing}…`}
-                  />
-                )}
-                <PauseButton
-                  disabled={!waiting}
-                  why={acting ? `${copy.committing}…` : working}
-                  pending={pause.isPending}
-                  onPause={() => {
-                    pause.mutate(undefined, { onSuccess: () => onPaused?.() });
-                  }}
+            discard={
+              discard && (
+                <DiscardButton
+                  project={project}
+                  taskKey={discardKey}
+                  disabled={acting}
+                  why={`${copy.committing}…`}
                 />
-                {!acting && (
-                  <ModelPicker
-                    choices={model.choices}
-                    picked={model.picked}
-                    onPick={model.setPicked}
-                  />
-                )}
-              </>
+              )
+            }
+            pause={
+              <PauseButton
+                disabled={!waiting}
+                why={acting ? `${copy.committing}…` : working}
+                pending={pause.isPending}
+                onPause={() => {
+                  pause.mutate(undefined, { onSuccess: () => onPaused?.() });
+                }}
+              />
+            }
+            model={
+              acting
+                ? undefined
+                : { choices: model.choices, picked: model.picked, onPick: model.setPicked }
             }
             after={commit}
           />
@@ -173,6 +176,7 @@ export function SessionView({
         )
       }
       panel={panel}
+      tab={{ label: panelName ?? copy.panel, count: panelCount }}
     />
   );
 }
@@ -187,6 +191,8 @@ export function FirstMessage({
   title,
   crumbs,
   panel,
+  panelCount,
+  panelName,
   commit,
   value,
   max,
@@ -200,7 +206,7 @@ export function FirstMessage({
   discard = true,
 }: Frame & {
   /** The model picker, after Discard and Pause, when the chat offers choices. */
-  picker?: ReactNode;
+  picker?: ModelPick;
   /** Whether the session will keep a draft Discard deletes: a gate's chat has none. */
   discard?: boolean;
   value: string;
@@ -214,6 +220,7 @@ export function FirstMessage({
   empty: ReactNode;
   placeholder: string;
 }) {
+  const copy = useSessionCopy();
   const before = "Nothing exists before your first message";
   return (
     <PlanLayout
@@ -257,17 +264,14 @@ export function FirstMessage({
               </p>
             )
           }
-          before={
-            <>
-              {discard && <DiscardButton project={project} taskKey="" disabled why={before} />}
-              <PauseButton disabled why={before} pending={false} onPause={() => undefined} />
-              {picker}
-            </>
-          }
+          discard={discard && <DiscardButton project={project} taskKey="" disabled why={before} />}
+          pause={<PauseButton disabled why={before} pending={false} onPause={() => undefined} />}
+          model={picker}
           after={commit}
         />
       }
       panel={panel}
+      tab={{ label: panelName ?? copy.panel, count: panelCount }}
     />
   );
 }

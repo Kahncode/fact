@@ -67,7 +67,7 @@ Why: `--env NAME=value` would show the token in the host's process list, and `do
 
 The agent's git reads the token through a credential helper in the container user's git config, which holds the helper and never the token. fact's own git ignores that config and gets the same helper with `-c`.
 
-A command runs under a small `/bin/sh` wrapper that records its process group. When it ends, a second `docker exec` kills that group, because killing the `docker` client stops nothing inside. This happens on a timeout or a cancellation, and after a normal exit too, so background children end with their command.
+A command runs under a small `/bin/sh` wrapper that records its process group. When it ends, a second `docker exec` kills that group, because killing the `docker` client stops nothing inside. This happens on a timeout or a cancellation, and after a normal exit too, so background children end with their command. A timeout with a grace sends the group SIGTERM the same way first; the wrapper ignores it and returns the command's own exit.
 
 ## Fact's own tools in a container
 

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import signal
 import sys
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ from fact.harness.claude_code import adapter
 from fact.harness.claude_code.adapter import run_claude_code
 from fact.harness.claude_code.sessions import project_folder
 from fact.harness.protocol_io import Events
+from fact.harness.stopping import listening, stopped_result
 from pydantic import BaseModel
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -188,6 +190,24 @@ async def test_cancel_kills_claude(run: Run, monkeypatch: pytest.MonkeyPatch) ->
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await asyncio.wait_for(task, 30)  # returns only once the fake process has been killed
+
+
+async def test_the_runners_signal_stops_claude_and_the_result_names_the_session_to_resume(
+    run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_HANG", "1")
+    with listening():
+        task = asyncio.create_task(run(HarnessRequest(prompt="go")))
+        async with asyncio.timeout(30):
+            await run.session_known.wait()
+            signal.raise_signal(signal.SIGBREAK if sys.platform == "win32" else signal.SIGTERM)
+            result = stopped_result(await task)
+    assert (result.end, result.session_id) == ("interrupted", SESSION)
+
+
+def test_an_answer_given_before_the_stop_took_effect_stands() -> None:
+    answered = HarnessResult(end="answered", answer={"status": "done"})
+    assert stopped_result(answered) == answered
 
 
 async def test_a_process_that_ignores_stdin_is_an_error_not_a_crash(run: Run, monkeypatch: pytest.MonkeyPatch) -> None:

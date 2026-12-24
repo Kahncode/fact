@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { chatSwitch, PHONE, sheet } from "./phone";
 
 // The planning page against the seeded API (`scripts/seeded_api.py`): `demo` names `plan` as its planning workflow, and
 // `seeded_planning` stands in for its interactive step: an opening reply with numbered questions, then a reply carrying a
@@ -85,4 +86,40 @@ test("Pause keeps the draft, a message resumes it; Discard asks first and delete
   await expect(page.getByRole("textbox", { name: "Message" })).toBeEditable();
   await expect(page.getByRole("button", { name: "Discard draft" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Plan", exact: true })).toHaveCount(0);
+});
+
+test.describe("on a phone", () => {
+  test.use(PHONE);
+
+  test("a plan is read and asked about beside its chat, and the draft discarded from the sheet", async ({
+    page,
+  }) => {
+    await page.goto("/projects/demo/chats/new");
+    const field = page.getByRole("textbox", { name: "Message" });
+    await field.fill("Export items as CSV");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByText(/Should the export cover archived items/)).toBeVisible();
+    await field.fill("1.1 yes, 1.2 medium");
+    await page.getByRole("button", { name: "Send" }).click();
+
+    await expect(page.getByRole("button", { name: /Commit plan/ })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /Commit plan/ })).toBeInViewport({ ratio: 1 });
+    await chatSwitch(page, "Plan 3").click(); // two tasks and a spec file, one under the other
+    const plan = page.getByRole("region", { name: "Plan" });
+    await expect(plan.getByRole("heading", { name: "Tasks 2" })).toBeVisible();
+    await expect(plan.getByRole("heading", { name: "Spec 1" })).toBeVisible();
+    const route = plan.getByRole("listitem", { name: "feat(api): the CSV export route" });
+    await route.getByRole("button", { name: "Details" }).click();
+    await route.getByRole("button", { name: "Ask the planner about this" }).click();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(/the CSV export route/);
+
+    await page.getByRole("button", { name: "More actions" }).click();
+    await sheet(page, "More actions").getByRole("button", { name: "Discard" }).click();
+    await page
+      .getByRole("dialog", { name: "Discard this draft?" })
+      .getByRole("button", { name: "Discard draft" })
+      .click();
+    await expect(page.getByRole("status").getByText("Discarded")).toBeVisible();
+  });
 });

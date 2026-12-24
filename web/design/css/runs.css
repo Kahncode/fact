@@ -26,6 +26,7 @@
 .fx-node .n .fx-icon { width: 14px; height: 14px; color: var(--ink-muted); } .fx-node .n .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-node .x { margin-left: auto; padding: 0 4px; border-radius: 2px; background: var(--paper-sunken); font: 700 12px/16px var(--font-mono); }
 .fx-node .m { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-sans); color: var(--muted-foreground); } .fx-node .m span + span { font-family: var(--font-mono); }
+.fx-node .lim { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: 12px/16px var(--font-sans); color: var(--muted-foreground); }
 .fx-gctl { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; }
 .fx-gctl button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
 .fx-gctl button[aria-pressed="true"] { background: var(--sage-soft); border-color: var(--sage-ink); } .fx-gctl .fx-icon { width: 14px; height: 14px; }

@@ -48,6 +48,7 @@ These hold for fact's own workflows and for every project's.
 - Declare each stage once, as a class attribute. Its id is the attribute's name; never write it a second time.
 - Never catch `FailureError` or `ActivityError`, never pass a workspace, never call `limit_text`: the framework does all three. Stop needs no handling either.
 - Set a harness or a model in code only (`claude_code(model=...)`), never in a workflow file or `project.yaml`.
+- A session stopped at its step's time or turn limit is committed and resumed by the framework, at most `max_continuations` times (`step_defaults.agent`, 3) and only while it changes the workspace. It ends `stopped_by_monitor` past that, as a shell step does at its limit. Never write a loop for it.
 - A step that resumes its session (`Interactive`, or an `Agent` that asks) needs a harness that declares `resume`.
 - A `Script` with an effect outside its sandbox declares `external=True` and how it runs dry (`dry=`).
 - A project has exactly one `@route` function, in `hooks/route.py`, its own or its base's. There is no fallback workflow. A hook is a pure function.

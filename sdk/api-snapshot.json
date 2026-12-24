@@ -879,6 +879,18 @@
       "AgentStepDefaults": {
         "additionalProperties": false,
         "properties": {
+          "max_continuations": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "max_turns": {
             "anyOf": [
               {
@@ -1296,6 +1308,7 @@
         "$ref": "#/$defs/StepDefaultsConfig",
         "default": {
           "agent": {
+            "max_continuations": null,
             "max_turns": null,
             "permission_mode": null,
             "timeout_minutes": null
@@ -2438,5 +2451,5 @@
       "passed": 0
     }
   },
-  "version": "0.30.3"
+  "version": "0.30.4"
 }

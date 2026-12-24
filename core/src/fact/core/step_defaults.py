@@ -15,11 +15,15 @@ class _Section(BaseModel):
 
 
 class StepDefaults(_Section):
-    timeout_minutes: float | None = Field(default=None, gt=0)  # the activity's start-to-close timeout
+    timeout_minutes: float | None = Field(
+        default=None, gt=0
+    )  # the worker stops the step there (`fact.core.step_limits`)
 
 
 class AgentStepDefaults(StepDefaults):
     max_turns: int | None = Field(default=None, ge=1)  # caps the agent's turns
+    # how many times a session that reached its time or turn limit is resumed, while it changes the workspace
+    max_continuations: int | None = Field(default=None, ge=0)
     # Harness permission mode, such as Claude Code's "auto" (a classifier approves or denies, nobody is asked) or
     # "bypassPermissions" (checks off: only the docker pool accepts it). Unset: the pool's default, "auto" on local,
     # "bypassPermissions" on docker.

@@ -7,7 +7,8 @@ writes the request, starts the command through `Runner.exec` (`fact-harness <nam
 `fact.core.fact_harness`; any other command as it is) with the protocol's variables, the value's environment and each
 secret it references filled from the pool's environment, or the login file it signs in with named
 (`fact.worker.harness_logins`: to that command alone, and scrubbed
-from the step's log, transcripts and result), heartbeats with the progress its events give, kills it on cancel, stores both transcripts, records the session files
+from the step's log, transcripts and result), heartbeats with the progress its events give, kills it on cancel, stops it at the
+step's time limit (asked first, so it writes its result: `fact.worker.step_limits`), stores both transcripts, records the session files
 its result names (for `save_session`), gives a session that takes a person's instructions its
 `FACT_HARNESS_STEERING` file (`fact.worker.activities.steering`), validates its structured answer and maps how the session ended to the step's
 outcome (`fact.worker.activities.agent_outcome`); a session that answered also returns the agent's final text
@@ -17,6 +18,7 @@ outcome (`fact.worker.activities.agent_outcome`); a session that answered also r
 
 import asyncio
 import json
+import time
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 
@@ -34,11 +36,12 @@ from fact.core.harness_protocol import (
 )
 from fact.core.harness_spec import FACT_HARNESS
 from fact.core.step_inputs import AgentStepInput
+from fact.core.step_limits import LIMIT_OUTPUT
 from fact.core.turn_timings import TIMINGS_KEY
 from fact.core.types import StepResult
 from fact.sdk.runner_configuration import MissingSecretError
 from fact.worker import harness_files
-from fact.worker.activities.agent_outcome import denied, final_text, judge
+from fact.worker.activities.agent_outcome import Judged, denied, final_text, judge, limited, reached_limit
 from fact.worker.activities.agent_prompt import Prompts, home
 from fact.worker.agent_requests import harness_request, session_folder
 from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
@@ -48,6 +51,7 @@ from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.secrets import MACHINE_LOGINS, Logins, runner_secrets
 from fact.worker.step_inputs import record_agent
+from fact.worker.step_limits import WorkspaceState, after_limit, time_left, workspace_state
 from fact.worker.turn_timing import step_timing
 from fact.worker.usage_watch import OnUsage, Refusal
 from fact.worker.workspace_git import branch_heads, moved_warning
@@ -160,12 +164,12 @@ class AgentActivities:
 
     async def _start(
         self, spec: AgentStepInput, step: StepContext, progress: Progress
-    ) -> tuple[HarnessRequest, str, list[str]]:
+    ) -> tuple[HarnessRequest, str, list[str], WorkspaceState | None]:
         """
-        Render the prompt; return the request, the attempt's folder and the harness command.
+        Render the prompt; return the request, the attempt's folder, the harness command and what the clones hold.
 
-        Then the step's inputs are recorded, the request written and the command resolved side by side: a person may
-        wait on the turn. The first failure of the three is the step's, as it would be alone.
+        Then the step's inputs are recorded, the request written and the command resolved side by side, while
+        git reads the clones: a person may wait on the turn. The first failure is the step's, as it would be alone.
         """
         prompt, schema, values, instructions = await self._prompts.prompt(spec, await self._prompts.handoff(spec, step))
         progress.timing.mark_rendered()
@@ -176,10 +180,11 @@ class AgentActivities:
                 group.create_task(record_agent(step, spec, values, prompt, instructions))  # the step's Inputs
                 group.create_task(self._prepare(spec, folder, request))
                 command = group.create_task(self._command(spec))
+                state = group.create_task(workspace_state(self._runner, spec.handle))
         except ExceptionGroup as failed:
             raise failed.exceptions[0] from None
         progress.timing.mark_written()
-        return request, folder, command.result()
+        return request, folder, command.result(), state.result()
 
     async def _prepare(self, spec: AgentStepInput, folder: str, request: HarnessRequest) -> None:
         try:
@@ -188,6 +193,7 @@ class AgentActivities:
             raise ApplicationError(str(exc)) from exc  # the runner's trouble: retried
 
     async def _run(self, spec: AgentStepInput, step: StepContext, progress: Progress) -> None:
+        started = time.monotonic()
         try:
             harness_env, held = await signed_in(self._runner, spec.handle, spec.harness, self._secrets(), self._logins)
         except MissingSecretError as exc:  # a runner configuration error: the workflow pauses the pool and waits
@@ -196,7 +202,7 @@ class AgentActivities:
             step.finish(StepOutcome.FAILED_ERROR, str(exc), outputs)
             return
         step.held = held
-        request, folder, argv = await self._start(spec, step, progress)
+        request, folder, argv, before = await self._start(spec, step, progress)
         env = harness_env | harness_files.protocol_env(self._runner, folder)
         if spec.steering:  # a person's instructions, appended by `deliver_steering` while it runs
             env[STEERING_ENV] = harness_files.steering_path(self._runner, spec.handle, spec.stage_id, spec.attempt)
@@ -214,9 +220,11 @@ class AgentActivities:
         run = HarnessRun(self._runner, spec.handle, folder, step, progress, interval, push=interactive)
         try:
             progress.timing.mark_command()
-            code = await run.run(argv, env)
+            code = await run.run(argv, env, time_left(spec, started))
             progress.timing.mark_ended()
             result = await harness_files.read_result(self._runner, spec.handle, folder)
+            if isinstance(result, str) and run.timed_out:  # killed before it wrote one
+                result = progress.interrupted(result)
             step.reported_usage = progress.reported_usage() if isinstance(result, str) else result.usage
         except OSError as exc:  # the command does not exist or cannot start: the step failed
             step.log(f"harness error: {exc}")
@@ -232,11 +240,22 @@ class AgentActivities:
             step.log(summary)
             step.finish(StepOutcome.FAILED_ERROR, summary, usage=step.reported_usage)
             return
-        await self._after(spec, step, progress, result)
-        self._finish(step, result, request)
+        reached = reached_limit(spec, result, timed_out=run.timed_out)
+        await self._after(spec, step, progress, result, stopped=reached is not None)
+        judged = judge(result, request.answer_schema)
+        if reached is not None:
+            limit = await after_limit(self._runner, spec, reached, before, progress.session_id)
+            judged = limited(spec, result, limit)
+        self._finish(step, result, judged)
 
-    async def _after(self, spec: AgentStepInput, step: StepContext, progress: Progress, result: HarnessResult) -> None:
-        """Handle any result as the runner does: log it, feed the usage watch, keep its session files' paths."""
+    async def _after(
+        self, spec: AgentStepInput, step: StepContext, progress: Progress, result: HarnessResult, *, stopped: bool
+    ) -> None:
+        """
+        Handle any result as the runner does: log it, feed the usage watch, keep its session files' paths.
+
+        One interrupted fails the activity, so its next attempt resumes it, unless it was `stopped` at the step's limit.
+        """
         progress.timings = progress.timing.timings(result, resumed=spec.resume_session_id is not None)
         for line in progress.timing.lines():
             step.log(line)
@@ -255,7 +274,7 @@ class AgentActivities:
                 f"ran {spec.harness.name} {result.harness_version or '(version unknown)'}"
                 f" on {result.served_model or '(model unknown)'}"
             )
-        if result.end == "interrupted":
+        if result.end == "interrupted" and not stopped:
             msg = f"the {spec.stage_id} session was interrupted: {result.final_message}"
             raise ApplicationError(msg, progress.session_id, type=AGENT_INTERRUPTED, non_retryable=True)
         if result.session_id and result.session_files:
@@ -267,13 +286,14 @@ class AgentActivities:
                 step.log(f"cannot record session {result.session_id}'s files: {exc}")
 
     @staticmethod
-    def _finish(step: StepContext, result: HarnessResult, request: HarnessRequest) -> None:
+    def _finish(step: StepContext, result: HarnessResult, judged: Judged) -> None:
         step.log(f"session ended {result.end}: {result.detail}")
         for denial in result.denied_tools:
             step.log(f"permission denied: {denial.tool_name} {json.dumps(denial.tool_input)[:500]}")
         if line := denied(result):
             step.log(line)
-        outcome, summary, outputs = judge(result, request.answer_schema)
-        step.finish(outcome, summary, outputs, result.usage)
+        step.finish(*judged, result.usage)
+        if LIMIT_OUTPUT in judged[2]:
+            step.log(judged[1])
         if result.end in {"answered", "command"} and step.result is not None:  # an interactive turn's reply, or notice
             step.result = step.result.model_copy(update={"final_message": final_text(step.scrub(result.final_message))})
