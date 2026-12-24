@@ -8,7 +8,7 @@ The same pass sends a project's daily budget warning (`warn_budget`): once its s
 budget, one `budget_warning` item a day, keyed `budget_warning:<project>:<UTC day>`; it only informs.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.project_problem_state import state_of
@@ -108,9 +108,9 @@ async def keep_project(settings: Settings, session: AsyncSession, project: Proje
     await session.commit()
 
 
-async def keep_all(settings: Settings, session: AsyncSession) -> None:
-    """Keep every project's Inbox items of its problems (the task sync's pass): one failing never stops the others."""
-    for project in list(await session.scalars(select(Project).order_by(Project.id))):
+async def keep_all(settings: Settings, session: AsyncSession, skip: Collection[str] = ()) -> None:
+    """Keep the Inbox items of every project not in `skip` (the task sync's pass): one failing never stops the others."""
+    for project in list(await session.scalars(select(Project).where(Project.name.not_in(skip)).order_by(Project.id))):
         try:
             await keep_project(settings, session, project)
         except Exception as exc:  # noqa: BLE001 - its config unreadable, a race: the next pass

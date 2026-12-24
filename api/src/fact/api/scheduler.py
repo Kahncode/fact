@@ -36,6 +36,7 @@ heartbeat brought a pool's capacity back (`PUT /runner/heartbeat`), a person cle
 waits, and each pool's load; it never calls GitHub.
 """
 
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 import httpx
@@ -268,11 +269,11 @@ async def start_ready(state: State, project: str) -> list[NextStart]:
         return results
 
 
-async def start_all(state: State) -> list[NextStart]:
-    """`start_ready` for every registered project (the end of a sync pass, `fact scheduler on`)."""
+async def start_all(state: State, skip: Collection[str] = ()) -> list[NextStart]:
+    """`start_ready` for every registered project not in `skip` (the end of a sync pass, `fact scheduler on`)."""
     try:
         async with state.sessions() as session:
-            projects = [ref.name for ref in await registered(session)]
+            projects = [ref.name for ref in await registered(session) if ref.name not in skip]
     except Exception:
         log.exception("start_next_failed")
         return []

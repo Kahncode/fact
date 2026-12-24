@@ -12,6 +12,7 @@ repository whose record is older than its head (a home's head recorded by a push
 delivery, or no webhooks at all, still settles within a pass (`read_stale`).
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -105,12 +106,16 @@ async def registering(session: AsyncSession, full_name: str) -> list[str]:
     return sorted(set(await session.scalars(query)))
 
 
-async def stale(session: AsyncSession, now: datetime) -> list[str]:
-    """Return each repository of an active project whose record is missing, older than its head or than `READ_AGAIN`."""
+async def stale(session: AsyncSession, now: datetime, skip: Collection[str] = ()) -> list[str]:
+    """
+    Return each repository whose record is missing, older than its head or than `READ_AGAIN`.
+
+    Those of an active project that is not one of `skip`.
+    """
     rows = await session.execute(
         select(Repository.full_name, Project.home_repo, Project.home_pushed_sha)
         .join(Project, Project.id == Repository.project_id)
-        .where(Project.status != ProjectStatus.ONBOARDING)
+        .where(Project.status != ProjectStatus.ONBOARDING, Project.name.not_in(skip))
     )
     records = {r.full_name: r for r in await session.scalars(select(BranchChecks))}
     found: dict[str, str] = {}
@@ -126,14 +131,14 @@ def _aware(at: datetime) -> datetime:
     return at if at.tzinfo is not None else at.replace(tzinfo=UTC)  # SQLite gives naive datetimes back
 
 
-async def read_stale(session: AsyncSession, app: GitHubApp) -> list[str]:
+async def read_stale(session: AsyncSession, app: GitHubApp, skip: Collection[str] = ()) -> list[str]:
     """
-    Read again every stale repository (`stale`), and commit; return those read.
+    Read again every stale repository of a project not in `skip` (`stale`), and commit; return those read.
 
     Past the pass's time box too, as `keep_all` after it: a few light reads per repository, which the box would
     otherwise starve when the pass's earlier phases spend it.
     """
-    read = await stale(session, datetime.now(UTC))
+    read = await stale(session, datetime.now(UTC), skip)
     for full_name in read:
         await read_branch(session, app, full_name)
         await session.commit()

@@ -19,6 +19,7 @@ and the second path to see a PR changes nothing. A repository under the rate flo
 left for a later pass.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -35,7 +36,7 @@ from fact.core.github.app_models import split_full_name
 from fact.core.github.authorship import by_app
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
-from fact.core.models import Run, RunOutputRow
+from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import CHANGE_SET_KEY, MERGE_REVIEW_FIELD
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -59,8 +60,9 @@ class PrReads:
     budgets: Budgets
 
 
-def finished_open_change_sets() -> Select[tuple[RunOutputRow]]:
-    """Select the open change sets of finished runs, the longest unread first."""
+def finished_open_change_sets(skip: Collection[str] = ()) -> Select[tuple[RunOutputRow]]:
+    """Select the open change sets of finished runs but those of the projects `skip`, the longest unread first."""
+    skipped = select(Project.id).where(Project.name.in_(skip))
     return (
         select(RunOutputRow)
         .join(Run, Run.id == RunOutputRow.run_id)
@@ -69,6 +71,7 @@ def finished_open_change_sets() -> Select[tuple[RunOutputRow]]:
             RunOutputRow.key == CHANGE_SET_KEY,
             RunOutputRow.output_type == OutputType.CHANGE_SET,
             RunOutputRow.state == ChangeSetState.OPEN,
+            *([Run.project_id.not_in(skipped)] if skip else []),
         )
         .order_by(RunOutputRow.updated_at)  # the longest unread first, should a time box cut the phase
     )
@@ -176,10 +179,10 @@ async def record_if_ended(ctx: PrReads, row: RunOutputRow) -> bool:
     return True
 
 
-async def read_pull_requests(ctx: SyncContext) -> PullRequests:
+async def read_pull_requests(ctx: SyncContext, skip: Collection[str] = ()) -> PullRequests:
     """Record the end of each open change set of a finished run whose PRs all merged or closed, committing each."""
     found, reads = PullRequests(), PrReads(ctx.session, ctx.app, ctx.budgets)
-    for row in (await ctx.session.scalars(finished_open_change_sets())).all():
+    for row in (await ctx.session.scalars(finished_open_change_sets(skip))).all():
         if ctx.deadline.passed():
             found.finished = False
             break

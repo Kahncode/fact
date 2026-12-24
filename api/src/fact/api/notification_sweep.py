@@ -19,45 +19,51 @@ the `task_held` of every held task without one, with `notify_open_chats` (`fact.
 `chat_open` of each forgotten chat.
 """
 
+from collections.abc import Collection
 from datetime import datetime
 
 from fact.api.chat_open_notifications import resolve_settled
 from fact.api.filed_notifications import resolve_triaged
 from fact.api.held_notifications import is_held
 from fact.api.notification_resolve import ENDED_CHANGE_SET, answers_review, resolve
+from fact.api.quiet import not_about
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import NotificationType, OutputType, RunStatus, StepExecutor, StepStatus
 from fact.core.models import Notification, Run, RunOutputRow, Step
 from fact.core.task_mirror_models import MirroredTask
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-async def resolve_stale(session: AsyncSession) -> int:
-    """Resolve the notifications whose ask no longer applies, by state; return how many."""
-    count = await _released_holds(session)
+async def resolve_stale(session: AsyncSession, skip: Collection[str] = ()) -> int:
+    """Resolve the notifications whose ask no longer applies, but those of the projects `skip`; return how many."""
+    about = not_about(skip)
+    count = await _released_holds(session, about)
     finished = select(Run.id).where(Run.status == RunStatus.FINISHED)
     closed = select(func.lower(MirroredTask.key)).where(MirroredTask.state == "closed")
     of_closed = finished.where(func.lower(Run.task_key).in_(closed))
     count += await resolve(
-        session, Notification.notification_type == NotificationType.RUN_FAILED, Notification.run_id.in_(of_closed)
+        session,
+        Notification.notification_type == NotificationType.RUN_FAILED,
+        Notification.run_id.in_(of_closed),
+        about,
     )
     ended = select(RunOutputRow.run_id).where(
         RunOutputRow.output_type == OutputType.CHANGE_SET, RunOutputRow.state.in_([str(s) for s in ENDED_CHANGE_SET])
     )
     count += await resolve(
-        session, Notification.notification_type == NotificationType.PRS_READY, Notification.run_id.in_(ended)
+        session, Notification.notification_type == NotificationType.PRS_READY, Notification.run_id.in_(ended), about
     )
-    count += await _answered_reviews(session)
-    count += await resolve_triaged(session)
-    count += await resolve_settled(session)
+    count += await _answered_reviews(session, about)
+    count += await resolve_triaged(session, about)
+    count += await resolve_settled(session, skip)
     return count
 
 
-async def _answered_reviews(session: AsyncSession) -> int:
+async def _answered_reviews(session: AsyncSession, about: ColumnElement[bool]) -> int:
     """Resolve each `prs_ready` created before the latest `wait_for_review` step of its run that answered a review."""
     asked = select(Notification.run_id).where(
-        Notification.notification_type == NotificationType.PRS_READY, Notification.resolved_at.is_(None)
+        Notification.notification_type == NotificationType.PRS_READY, Notification.resolved_at.is_(None), about
     )
     waits = await session.scalars(
         select(Step).where(
@@ -80,11 +86,11 @@ async def _answered_reviews(session: AsyncSession) -> int:
     return await resolve(session, Notification.notification_type == NotificationType.PRS_READY, before)
 
 
-async def _released_holds(session: AsyncSession) -> int:
+async def _released_holds(session: AsyncSession, about: ColumnElement[bool]) -> int:
     query = (
         select(Notification.id, func.coalesce(Notification.task_key, Run.task_key), Run.status)
         .outerjoin(Run, Run.id == Notification.run_id)
-        .where(Notification.notification_type == NotificationType.TASK_HELD, Notification.resolved_at.is_(None))
+        .where(Notification.notification_type == NotificationType.TASK_HELD, Notification.resolved_at.is_(None), about)
     )
     held = [(id_, key.lower(), status) for id_, key, status in (await session.execute(query)).all() if key]
     if not held:

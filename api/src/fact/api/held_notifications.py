@@ -19,6 +19,7 @@ Its body is the reason the card shows: an issue held for untrusted text says who
 releases it (`fact.core.tasks.issue_trust.describe`); any other says to do what the task asks.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -120,11 +121,14 @@ async def notify_held(session: AsyncSession, row: MirroredTask, now: datetime, d
     return True
 
 
-async def notify_held_tasks(session: AsyncSession, now: datetime) -> list[str]:
-    """Add the `task_held` of every held task in the mirror without one (the sweep); return their keys."""
+async def notify_held_tasks(session: AsyncSession, now: datetime, skip: Collection[str] = ()) -> list[str]:
+    """Add the `task_held` of every held task without one, but those of the projects `skip`; return their keys."""
     rows = await session.scalars(
         select(MirroredTask).where(
-            MirroredTask.minimal.is_(False), MirroredTask.project.is_not(None), MirroredTask.state == "open"
+            MirroredTask.minimal.is_(False),
+            MirroredTask.project.is_not(None),
+            MirroredTask.project.not_in(skip),
+            MirroredTask.state == "open",
         )
     )
     return [row.key for row in rows.all() if await notify_held(session, row, now)]

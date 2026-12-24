@@ -125,6 +125,8 @@ class Project(Base):
     first_sync_requested_at: Mapped[datetime | None] = _ts()
     first_sync_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     first_sync_retry_at: Mapped[datetime | None] = _ts()
+    # when a person last caught it up from GitHub while it was quiet (`fact.api.sync.catch_up`)
+    caught_up_at: Mapped[datetime | None] = _ts()
     # New project's choices (`OnboardingChoices`), which onboarding's starter `project.yaml` is written from
     onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
@@ -204,6 +206,8 @@ class Run(Base):
     dry: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # a scoring run's (`fact.core.scorers`): the runs it scores, its input (`RunInput.scores_runs`); None for any other
     scores_runs: Mapped[list[str] | None] = mapped_column(JSON)
+    # a start waiting for a runner to serve its project, quiet until then (`fact.api.waiting_starts`); None: started
+    waiting_start: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
 
 
 class RunOutputRow(Base):

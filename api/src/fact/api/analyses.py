@@ -14,6 +14,7 @@ analysis going makes another start 409, which the pass skips.
 """
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -148,12 +149,16 @@ def _utc(when: datetime) -> datetime:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-async def start_due_analyses(state: State, now: datetime | None = None) -> list[str]:
-    """Start the analyses whose `analyze` cron fired since their anchor (`_anchor`); return the run ids started."""
+async def start_due_analyses(state: State, now: datetime | None = None, skip: Collection[str] = ()) -> list[str]:
+    """
+    Start the analyses whose `analyze` cron fired since their anchor (`_anchor`); return the run ids started.
+
+    None for the projects `skip`.
+    """
     now = now or datetime.now(UTC)
     started: list[str] = []
     async with state.sessions() as session:
-        projects = list(await session.scalars(select(Project)))
+        projects = list(await session.scalars(select(Project).where(Project.name.not_in(skip))))
     for project in projects:
         experiments = await declared(state.settings, ref_of(project)) or {}
         for name, config in experiments.items():

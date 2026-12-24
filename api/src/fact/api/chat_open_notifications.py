@@ -15,12 +15,14 @@ The sweep reads the open chats on open tasks alone (`_open_chats`: the planning 
 the task's open mirror row), never the history of every run or message.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from fact.api.mirror.compute import has_label, is_ready
 from fact.api.mirror.store import aware
 from fact.api.notification_resolve import resolve
+from fact.api.quiet import not_about
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
@@ -97,10 +99,16 @@ async def _last_message(session: AsyncSession, run: Run) -> TaskMessage | None:
     return await session.scalar(query)
 
 
-async def notify_open_chats(session: AsyncSession, now: datetime) -> list[str]:
-    """Send the `chat_open` of each chat holding a ready task whose last message is `QUIET` old; return their keys."""
+async def notify_open_chats(session: AsyncSession, now: datetime, skip: Collection[str] = ()) -> list[str]:
+    """
+    Send the `chat_open` of each chat holding a ready task whose last message is `QUIET` old; return their keys.
+
+    None for the projects `skip`.
+    """
     sent: list[str] = []
     for chat in await _open_chats(session):
+        if chat.row.project in skip:
+            continue
         message = await _last_message(session, chat.run)
         if message is None or now - (aware(message.at) or now) < QUIET:
             continue
@@ -125,10 +133,12 @@ async def notify_open_chats(session: AsyncSession, now: datetime) -> list[str]:
     return sent
 
 
-async def resolve_settled(session: AsyncSession) -> int:
+async def resolve_settled(session: AsyncSession, skip: Collection[str] = ()) -> int:
     """Resolve each `chat_open` whose chat no longer holds a ready task: settled, or the task not ready; return how many."""
     asked = select(Notification.id, Notification.run_id).where(
-        Notification.notification_type == NotificationType.CHAT_OPEN, Notification.resolved_at.is_(None)
+        Notification.notification_type == NotificationType.CHAT_OPEN,
+        Notification.resolved_at.is_(None),
+        not_about(skip),
     )
     found = (await session.execute(asked)).all()
     if not found:

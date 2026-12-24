@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from fact.api.mirror.compute import load
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_and_start
+from fact.api.sync.full_pass import sync_and_start
 from fact.core.enums import NotificationType
 from fact.core.github import app as github_app
 from fact.core.models import Notification, Run

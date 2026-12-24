@@ -26,8 +26,9 @@ from datetime import UTC, datetime, timedelta
 
 from fact.api.sync.budget import Claim, Deadline
 from fact.api.sync.first_sync_run import run_next
+from fact.api.sync.full_pass import sync_and_start
 from fact.api.sync.lease import FIRST_SYNC, FULL_PASS, Lease, LostLeaseError, holder_id, live_subject
-from fact.api.sync.run import SyncReport, sync_and_start
+from fact.api.sync.run import SyncReport
 from fact.api.sync.temporal_monitor import check_temporal
 from fact.core.error_monitors import TEMPORAL_CHECK_IN_SECONDS, pass_ended, pass_started
 from fact.core.github.app import GitHubApp

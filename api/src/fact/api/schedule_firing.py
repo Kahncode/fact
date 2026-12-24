@@ -12,6 +12,7 @@ disabled, a renamed one, or one a failed pass left behind. Temporal out of reach
 namespace that fails leaves the others' alone; the next pass catches up. A deleted project's go with its namespace. The API never fires anything itself (`docs/spec/scheduling.md`, No timers in the API).
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 
 from fact.api.temporal import TemporalConnection, connect_temporal
@@ -140,10 +141,10 @@ async def put_schedules(client: Client, wanted: dict[str, Wanted], done: Schedul
 
 
 async def sync_schedules(
-    session: AsyncSession, temporal: TemporalConnection, project: str | None = None
+    session: AsyncSession, temporal: TemporalConnection, project: str | None = None, *, skip: Collection[str] = ()
 ) -> ScheduleSync | None:
     """
-    Bring each active project's Schedules (or `project`'s alone) in step with its scheduled tasks' rows.
+    Bring each active project's Schedules (or `project`'s alone, never those of `skip`) in step with its scheduled tasks' rows.
 
     None when Temporal could not be reached; a namespace that fails is logged and left.
     """
@@ -151,6 +152,8 @@ async def sync_schedules(
     await session.commit()  # no transaction stays open while Temporal answers
     done = ScheduleSync()
     for name, schedules in wanted.items():
+        if name in skip:
+            continue
         try:
             await put_schedules(await connect_temporal(temporal, project_namespace(name)), schedules, done)
         except HTTPException as exc:
