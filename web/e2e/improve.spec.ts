@@ -17,7 +17,7 @@ test("Add task copies a task into a benchmark task and opens its timeline", asyn
 
   await page.getByRole("button", { name: "Add task" }).click();
   const form = page.getByRole("form", { name: "Add task" });
-  await form.getByRole("textbox", { name: "Task to copy" }).fill("gh:example/demo#2");
+  await form.getByRole("combobox", { name: "Task to copy" }).fill("gh:example/demo#2");
   await form.getByRole("button", { name: "Add task" }).click();
 
   // the new task's page: no point yet

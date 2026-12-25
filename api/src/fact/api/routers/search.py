@@ -15,7 +15,7 @@ tracker read, and no transcript, body or comment is searched.
   in its mirrored title; newest first.
 
 Each match is case-insensitive, and only the viewer's own projects are searched (`listed`: their projects, the tasks
-and runs of those; every project for the service).
+and runs of those; every project for the service), or one of them alone (`project`: a form that picks a task).
 """
 
 import re
@@ -124,6 +124,12 @@ def _in(query: Select[Any], column: ColumnElement[Any], ids: Ids, *, by_name: bo
     if by_name:
         return query.where(column.in_(select(Project.name).where(Project.id.in_(ids))))
     return query.where(column.in_(ids))
+
+
+async def _only(session: AsyncSession, name: str, ids: Ids) -> frozenset[int]:
+    """Narrow `ids` to the project `name`; none when it is not one of them."""
+    found = await session.scalar(select(Project.id).where(Project.name == name))
+    return frozenset() if found is None or (ids is not None and found not in ids) else frozenset({found})
 
 
 async def _projects(session: AsyncSession, text: str, limit: int, ids: Ids) -> list[SearchProject]:
@@ -243,6 +249,7 @@ async def search(
     limit: Annotated[
         int, Query(ge=1, le=SEARCH_MAX, description="At most this many of each sort of result")
     ] = SEARCH_DEFAULT,
+    project: Annotated[str | None, Query(max_length=200, description="Search this project alone")] = None,
 ) -> SearchResults:
     """
     Find projects, tasks and runs; nothing for no text.
@@ -253,6 +260,8 @@ async def search(
     if not text:
         return SearchResults(projects=[], tasks=[], runs=[])
     ids = listed_ids(request.state.viewer)
+    if project is not None:
+        ids = await _only(session, project, ids)
     return SearchResults(
         projects=await _projects(session, text, limit, ids),
         tasks=await _tasks(session, text, limit, ids),

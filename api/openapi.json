@@ -23349,6 +23349,25 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "description": "Search this project alone",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search this project alone",
+              "title": "Project"
+            }
           }
         ],
         "responses": {

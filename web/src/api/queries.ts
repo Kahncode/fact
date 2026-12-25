@@ -245,6 +245,23 @@ export function searchQuery(text: string) {
   });
 }
 
+/** The tasks of one project `text` finds, for a field that takes a task (`TaskPicker`). */
+export function taskSearchQuery(project: string, text: string) {
+  return queryOptions({
+    queryKey: ["search", project, text],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/search", {
+        params: { query: { q: text, project, limit: 20 } },
+      });
+      if (error) {
+        throw new Error("could not search", { cause: error });
+      }
+      return data.tasks;
+    },
+    enabled: text.trim() !== "",
+  });
+}
+
 /** Who is signed in (the header's user menu): the provider's name, email and avatar; all null for a local session. */
 export const sessionQuery = queryOptions({
   queryKey: ["session"],

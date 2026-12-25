@@ -67,8 +67,8 @@ test("Run on a task shows a refusal in its form, then opens the run it started",
   fireEvent.click(await screen.findByRole("button", { name: "Run on a task" }));
   const form = within(screen.getByRole("form", { name: "Run on a task" }));
   expect(form.getByText("This is a live run: it opens a PR and can merge it.")).toBeInTheDocument();
-  expect(form.queryByRole("combobox")).toBeNull(); // one variant: nothing to pick
-  fireEvent.change(form.getByRole("textbox", { name: /^Task/ }), {
+  expect(form.queryByRole("combobox", { name: "Variant" })).toBeNull(); // one variant: nothing to pick
+  fireEvent.change(form.getByRole("combobox", { name: "Task" }), {
     target: { value: "gh:example/demo#7" },
   });
   fireEvent.click(form.getByRole("button", { name: "Start" }));
@@ -76,7 +76,7 @@ test("Run on a task shows a refusal in its form, then opens the run it started",
   expect(await form.findByRole("alert")).toHaveTextContent(
     "gh:example/demo#7 has unfinished dependencies",
   );
-  fireEvent.change(form.getByRole("textbox", { name: /^Task/ }), {
+  fireEvent.change(form.getByRole("combobox", { name: "Task" }), {
     target: { value: " gh:example/demo#4 " },
   });
   fireEvent.click(form.getByRole("button", { name: "Start" }));

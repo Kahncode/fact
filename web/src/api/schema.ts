@@ -14563,6 +14563,8 @@ export interface operations {
                 q?: string;
                 /** @description At most this many of each sort of result */
                 limit?: number;
+                /** @description Search this project alone */
+                project?: string | null;
             };
             header?: never;
             path?: never;

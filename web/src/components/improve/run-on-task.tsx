@@ -3,11 +3,13 @@ import { useState, type SyntheticEvent } from "react";
 import { useRunExperiment } from "@/api/improve-queries";
 import { LIMITS } from "@/api/limits";
 import { Icon } from "@/components/icons";
+import { TaskPicker } from "@/components/tasks/task-picker";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/input";
+import { Field } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { CARD } from "@/components/ui/surface";
 import { overLimit } from "@/lib/limits";
+import { isTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
 // Run on a task's form, under the experiment's header (docs/spec/experiments.md, Run on a task), as Run
@@ -31,7 +33,7 @@ export function RunOnTaskForm({
   const [taskKey, setTaskKey] = useState("");
   const [variant, setVariant] = useState(variants[0] ?? "");
   const max = LIMITS.ExperimentRunIn.task_key;
-  const ready = taskKey.trim() !== "" && !overLimit(taskKey, max) && variant !== "";
+  const ready = isTaskKey(taskKey.trim()) && !overLimit(taskKey, max) && variant !== "";
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (!ready || run.isPending) return;
@@ -50,21 +52,15 @@ export function RunOnTaskForm({
       onSubmit={submit}
       className={cn(CARD, "flex flex-col gap-3 p-3")}
     >
-      <Field
+      <TaskPicker
+        project={project}
         label="Task"
-        help="The task's key, as shown on the task's page. Any open task of the project, ready or not."
-        limit={{ value: taskKey, max }}
-      >
-        <Input
-          mono
-          autoFocus
-          value={taskKey}
-          placeholder="gh:owner/repo#12"
-          onChange={(event) => {
-            setTaskKey(event.target.value);
-          }}
-        />
-      </Field>
+        help="Any open task of the project, ready or not."
+        value={taskKey}
+        max={max}
+        openOnly
+        onChange={setTaskKey}
+      />
       {variants.length > 1 && (
         <Field label="Variant">
           <Select
