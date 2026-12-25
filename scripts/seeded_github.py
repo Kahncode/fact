@@ -16,6 +16,7 @@ into the task mirror as the task sync would, trusted, for the Tasks page's list.
 
 import json
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from typing import Any
 from urllib.parse import unquote
 
@@ -185,7 +186,9 @@ def _project_files(demo_yaml: str) -> dict[str, str | None]:
     }
 
 
+@cache
 def _private_key() -> str:
+    """Return the App's key, made once: it takes a tenth of a second, and each reset installs the App again."""
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
     return pem.decode()
