@@ -1,6 +1,6 @@
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw";
-import { beforeAll, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
 import { LIMITS } from "@/api/limits";
 import { PlanningChat } from "@/routes/plan";
@@ -13,17 +13,6 @@ import { http, server } from "@/test/server";
 // the routes the task's card uses, or with a plan whose button reads Update task when it only updates the chat's task.
 
 const NO_SPEC = runDetail({ ...RUN, steps: [] }); // the session changed no spec file
-
-// The first render of the chat in a process is about three times slower than the next ones (nothing is compiled yet, no
-// request was answered), near a `findBy`'s one second on an idle machine and past it on a busy one: pay for it here,
-// once, so no test's own wait does, whichever runs first.
-beforeAll(async () => {
-  serve(COMPLETE, NO_SPEC);
-  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
-  await screen.findByRole("button", { name: /Commit plan/ }, { timeout: 9000 });
-  cleanup();
-  server.resetHandlers();
-});
 
 test("a plan that only updates the chat's own task commits with Update task", async () => {
   const update = { create: [], edit: [{ key: KEY, ready: true }], subject: "updated" };
@@ -50,7 +39,7 @@ test("the planner's Reschedule sends the instructions as edited, and shows as a 
   fireEvent.change(field, { target: { value: "Retry with the new key." } });
   fireEvent.click(screen.getByRole("button", { name: "Reschedule" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(released).toEqual([{ instructions: "Retry with the new key." }]);
   });
   expect(await screen.findByRole("listitem", { name: "Answered" })).toBeInTheDocument();
@@ -70,7 +59,7 @@ test("the planner's Drop drops the task from its chat", async () => {
 
   fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(dropped).toEqual([{ note: "", chat: true }]);
   });
 });

@@ -50,7 +50,10 @@ A gate can stay open for weeks. Its only cost is that its run's version keeps it
 - the declared range includes this fact version;
 - the stage manifest can be derived;
 - every prompt and script they name exists;
-- the step declarations, workflow files and hooks are valid.
+- the step declarations, workflow files and hooks are valid;
+- the types of its Python files are right: a field or a step option that does not exist, a missing or wrong argument.
+
+The type check blocks like the rest, wherever the check runs. Why: the workflows import and derive their manifest with such a mistake in them, which would show only in the middle of a run. It uses ty at the version fact pins, with fact's own choice of rules, never the project's: only rules that name a real mistake, so a warning or a matter of style refuses nothing. A line ty is wrong about takes `# ty: ignore[<rule>]`.
 
 It runs in four places:
 

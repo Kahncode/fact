@@ -43,6 +43,7 @@ What the task itself refuses is checked before Temporal is needed, so an unknown
 | An ancestor is not marked ready, unless overridden (`not_ready_ancestor`) | 409 |
 | A dependency is not done, unless overridden (`missing_deps`) | 409 |
 | A planning session's task, started as anything else | 409 |
+| `restart_of` names a [dry run](experiments-and-benchmarks.md#dry-runs), as a restart is a live run | 409 |
 | Plan, in a project that names no planning workflow | 422 |
 | The task already has a run queued, running or waiting; the answer names it | 409 |
 | Temporal is out of reach | 503 |

@@ -849,7 +849,7 @@
         "type": "object"
       },
       "BenchmarkTaskOut": {
-        "description": "A benchmark task: its copied text and routing fields, where each repository starts, and its latest point.",
+        "description": "A benchmark task: its copied text and routing fields, where each repository starts, and where it stands.",
         "properties": {
           "base_sha": {
             "additionalProperties": {
@@ -900,15 +900,8 @@
             "title": "Labels",
             "type": "array"
           },
-          "latest": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PointOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "progress": {
+            "$ref": "#/components/schemas/TaskProgress"
           },
           "title": {
             "title": "Title",
@@ -934,6 +927,85 @@
         ],
         "title": "BenchmarkTaskOut",
         "type": "object"
+      },
+      "BenchmarkTaskRow": {
+        "description": "A benchmark task in the list: what it is, where it stands and its newest points.",
+        "properties": {
+          "complexity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complexity"
+          },
+          "copied_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/TaskProgress"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/PointOut"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "work_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Type"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "created_at"
+        ],
+        "title": "BenchmarkTaskRow",
+        "type": "object"
+      },
+      "BenchmarkTaskState": {
+        "enum": [
+          "never_run",
+          "waiting",
+          "running",
+          "up_to_date",
+          "outdated"
+        ],
+        "title": "BenchmarkTaskState",
+        "type": "string"
       },
       "Bucket": {
         "description": "How a run ended, as Insights' runs per day stacks it.",
@@ -2448,6 +2520,49 @@
           "started_at"
         ],
         "title": "FillOut",
+        "type": "object"
+      },
+      "FillProgress": {
+        "description": "The project's fill still going: what asked for it and how far it is, comparisons included.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "runs_ended": {
+            "title": "Runs Ended",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          },
+          "triggers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Triggers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "triggers",
+          "started_at",
+          "tasks",
+          "runs_ended",
+          "runs"
+        ],
+        "title": "FillProgress",
         "type": "object"
       },
       "Fired": {
@@ -5197,11 +5312,11 @@
             "title": "Repetitions",
             "type": "integer"
           },
-          "run_ids": {
+          "run_list": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PointRun"
             },
-            "title": "Run Ids",
+            "title": "Run List",
             "type": "array"
           },
           "running": {
@@ -5217,6 +5332,13 @@
               "$ref": "#/components/schemas/PointRuntime"
             },
             "title": "Runtime Versions",
+            "type": "array"
+          },
+          "score_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Score Names",
             "type": "array"
           },
           "scores": {
@@ -5269,6 +5391,50 @@
           "succeeded"
         ],
         "title": "PointOut",
+        "type": "object"
+      },
+      "PointRun": {
+        "description": "One run of a point, going or ended.",
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "machine_seconds": {
+            "title": "Machine Seconds",
+            "type": "number"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "cost_usd",
+          "machine_seconds",
+          "created_at"
+        ],
+        "title": "PointRun",
         "type": "object"
       },
       "PointRuntime": {
@@ -11146,8 +11312,7 @@
             "title": "Ended At"
           },
           "executor": {
-            "title": "Executor",
-            "type": "string"
+            "$ref": "#/components/schemas/StepExecutor"
           },
           "harness": {
             "anyOf": [
@@ -12760,6 +12925,33 @@
           "closed"
         ],
         "title": "TaskPage",
+        "type": "object"
+      },
+      "TaskProgress": {
+        "description": "A benchmark task's state, and how far its point of the current key is.",
+        "properties": {
+          "repetitions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repetitions"
+          },
+          "runs_ended": {
+            "default": 0,
+            "title": "Runs Ended",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BenchmarkTaskState",
+            "default": "never_run"
+          }
+        },
+        "title": "TaskProgress",
         "type": "object"
       },
       "TaskQueue": {
@@ -16226,7 +16418,7 @@
     },
     "/api/v1/projects/{project}/benchmarks": {
       "get": {
-        "description": "Return the project's benchmark tasks, oldest first, each with its latest point with no variant forced.",
+        "description": "Return the project's benchmark tasks, oldest first, each with where it stands and its newest points.",
         "operationId": "list_benchmark_tasks_api_v1_projects__project__benchmarks_get",
         "parameters": [
           {
@@ -16245,7 +16437,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/BenchmarkTaskOut"
+                    "$ref": "#/components/schemas/BenchmarkTaskRow"
                   },
                   "title": "Response List Benchmark Tasks Api V1 Projects  Project  Benchmarks Get",
                   "type": "array"
@@ -16364,6 +16556,54 @@
           }
         },
         "summary": "Compare Benchmarks"
+      }
+    },
+    "/api/v1/projects/{project}/benchmarks/fill": {
+      "get": {
+        "description": "Return how far the project's fill still going is; null without one.",
+        "operationId": "read_benchmark_fill_api_v1_projects__project__benchmarks_fill_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FillProgress"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read Benchmark Fill Api V1 Projects  Project  Benchmarks Fill Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Benchmark Fill"
       }
     },
     "/api/v1/projects/{project}/benchmarks/points": {
@@ -16509,7 +16749,7 @@
         "summary": "Delete Benchmark Task"
       },
       "get": {
-        "description": "Return the benchmark task with its latest point with no variant forced; 404 for none or a deleted one.",
+        "description": "Return the benchmark task with where it stands; 404 for none or a deleted one.",
         "operationId": "read_benchmark_task_api_v1_projects__project__benchmarks_tasks__key__get",
         "parameters": [
           {
@@ -16558,7 +16798,7 @@
     },
     "/api/v1/projects/{project}/benchmarks/tasks/{key}/points": {
       "get": {
-        "description": "Return the benchmark task's points, oldest first: its timeline, comparisons included.",
+        "description": "Return the benchmark task's `limit` newest points, oldest first: its timeline, comparisons included.",
         "operationId": "benchmark_task_points_api_v1_projects__project__benchmarks_tasks__key__points_get",
         "parameters": [
           {
@@ -16577,6 +16817,18 @@
             "schema": {
               "title": "Key",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
             }
           }
         ],
@@ -23456,6 +23708,25 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Search this project alone",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search this project alone",
+              "title": "Project"
             }
           }
         ],

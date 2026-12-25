@@ -103,7 +103,7 @@ async def _reconcile(state: State, run_id: str, now: datetime) -> _Ended | None:
         if run is None or run.status not in OPEN:
             return None
         client = await run_client(state.temporal, session, run)  # its project's namespace
-        handle = client.get_workflow_handle(run.workflow_id)
+        handle = client.get_workflow_handle(run.workflow_id, result_type=RunResult)
         try:
             described = await handle.describe()
         except RPCError as exc:
@@ -125,7 +125,7 @@ async def _record_closed(
     """Record the end of a run whose workflow closed; False while it is still open, or if it ended meanwhile."""
     status = described.status
     if status == WorkflowExecutionStatus.COMPLETED:
-        result = await handle.result(result_type=RunResult)
+        result = await handle.result()
         if not await _record_finished(session, run, result, _closed_at(described)):
             return False
         log.info(

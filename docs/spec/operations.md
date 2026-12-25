@@ -41,9 +41,10 @@ A pass acts only on a run or workflow more than 5 minutes old, and only on Tempo
 
 **A run open in the database whose workflow Temporal does not have** is recorded `stopped` with reason `lost`, and its slot is freed. Its task starts again as an upgrade restarts one: a restart (the factory's start, held by a pause and the budget) with its dependencies overridden, no failure counted, and the new run told that its previous run was lost.
 
-Three runs are not restarted:
+Four runs are not restarted:
 
 - a planning run, whose draft is kept so the person can continue it
+- a dry run (a benchmark's, a scoring run): it is only recorded, and a benchmark's fill runs what its point still needs
 - a run whose task was closed or dropped meanwhile
 - a run that was itself the restart of a lost run, so nothing loops
 
@@ -87,7 +88,7 @@ Stop all changes nothing else, so a person usually halts first.
 
 ### Terminate at once
 
-A forced stop ends one run at once, without its stop handling: the workflow is terminated in Temporal, and the API records the run `stopped` and holds its task, which the terminated workflow cannot do. A planning run's task is not held, as after its graceful stop.
+A forced stop ends one run at once, without its stop handling: the workflow is terminated in Temporal, and the API records the run `stopped` and holds its task, which the terminated workflow cannot do. A planning run's task and a dry run's are not held, as after their graceful stop.
 
 It writes no handoff note and keeps the workspace. The task's next run gets no note either, since an older one would describe an older branch.
 

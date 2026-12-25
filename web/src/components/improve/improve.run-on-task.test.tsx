@@ -67,8 +67,8 @@ test("Run on a task shows a refusal in its form, then opens the run it started",
   fireEvent.click(await screen.findByRole("button", { name: "Run on a task" }));
   const form = within(screen.getByRole("form", { name: "Run on a task" }));
   expect(form.getByText("This is a live run: it opens a PR and can merge it.")).toBeInTheDocument();
-  expect(form.queryByRole("combobox")).toBeNull(); // one variant: nothing to pick
-  fireEvent.change(form.getByRole("textbox", { name: /^Task/ }), {
+  expect(form.queryByRole("combobox", { name: "Variant" })).toBeNull(); // one variant: nothing to pick
+  fireEvent.change(form.getByRole("combobox", { name: "Task" }), {
     target: { value: "gh:example/demo#7" },
   });
   fireEvent.click(form.getByRole("button", { name: "Start" }));
@@ -76,7 +76,7 @@ test("Run on a task shows a refusal in its form, then opens the run it started",
   expect(await form.findByRole("alert")).toHaveTextContent(
     "gh:example/demo#7 has unfinished dependencies",
   );
-  fireEvent.change(form.getByRole("textbox", { name: /^Task/ }), {
+  fireEvent.change(form.getByRole("combobox", { name: "Task" }), {
     target: { value: " gh:example/demo#4 " },
   });
   fireEvent.click(form.getByRole("button", { name: "Start" }));
@@ -106,7 +106,7 @@ test("the forced runs are listed apart, each with its outcome, cost and scores, 
   expect(going?.queryByText("Never reached the experiment's code")).toBeNull(); // still running
   expect(docs?.getByText("Never reached the experiment's code")).toBeInTheDocument();
   expect(docs?.getByText("$1.25")).toBeInTheDocument();
-  expect(docs?.getByText("code_quality 0.80")).toBeInTheDocument();
+  expect(docs?.getByText("Code quality 0.8")).toBeInTheDocument();
 });
 
 test("with no forced run, the section is absent", async () => {

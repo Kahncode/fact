@@ -9,13 +9,22 @@
   const T1 = M.turn(
     [
       "Blocked is used for a task that waits on another task, and Waiting for a run that waits on you. In the queue they read the same.",
-      '<b>1.1</b> Should Blocked become Waiting? Recommended: yes, with what it waits for beside it: "Waiting on #228".',
-      "<b>1.2</b> Should the glossary keep Blocked for the tracker's own dependency? Recommended: no, one word is enough.",
+      "I'd keep Waiting everywhere, and say beside it what it waits for. Two things to settle first.",
     ],
     { work: M.fold("Worked 41s · ran 3 commands · read 2 files", { failed: 1 }) },
   );
   const ASKED = [H1, EDITED, T1];
-  const H2 = M.user("1.1 yes, 1.2 yes", { who: me });
+  const ASK = {
+    at: 1,
+    of: 2,
+    text: "Should Blocked become Waiting?",
+    options: [
+      ["Yes, with what it waits for", 'Such as "Waiting on #228", linked.', true],
+      ["Yes, the word alone", "Shorter, but the reason takes a click."],
+      ["No, keep both", "Blocked for tasks, Waiting for runs."],
+    ],
+  };
+  const H2 = M.answers([["Should Blocked become Waiting?", "Yes, with what it waits for"], ["Should the glossary keep Blocked?", "No, one word is enough"]], { who: me });
   const T2 = M.turn(["The plan is complete: two spec files and three tasks, the first one ready.", "The glossary keeps one word, Waiting: I edited its entry rather than adding one."], {
     work: M.fold("Worked 1m 02s · ran 5 commands · edited 2 files"),
     age: "12 min ago",
@@ -33,9 +42,9 @@
     opened: "c-12",
     head: head(o.state ?? WAITING, o.facts),
     rows,
-    composer: M.composer({ model: o.model ?? "closed", sendPrimary: !o.ready, placeholder: o.placeholder, value: o.value, menu: o.menu, readOnly: o.readOnly, after: M.commit({ ready: o.ready, label: o.label, count: o.count ?? "2 + 3" }) }),
+    composer: M.composer({ model: o.model ?? "closed", sendPrimary: !o.ready, placeholder: o.placeholder, value: o.value, menu: o.menu, ask: o.ask, readOnly: o.readOnly, after: M.commit({ ready: o.ready, label: o.label, count: o.count ?? "2 + 3" }) }),
     panel: M.plan({ tab: o.tab ?? "Spec", live: "done", editable: !o.readOnly, open: o.open }),
-    phone: { tabs: TABS, tab: o.phoneTab, plan: M.phonePlan(), composer: M.phoneComposer({ placeholder: o.placeholder, value: o.value, menu: o.menu, readOnly: o.readOnly, commit: phoneCommit(o.ready, o.count ?? "2 + 3", o.label), sendPrimary: !o.ready }) },
+    phone: { tabs: TABS, tab: o.phoneTab, plan: M.phonePlan(), composer: M.phoneComposer({ placeholder: o.placeholder, value: o.value, menu: o.menu, ask: o.ask, readOnly: o.readOnly, commit: phoneCommit(o.ready, o.count ?? "2 + 3", o.label), sendPrimary: !o.ready }) },
   });
 
   const NEW_EMPTY = `<li>${empty("cups", `What should ${DATA.project} do?`, "Tell me what's on your mind.")}</li>`;
@@ -45,7 +54,7 @@
     rows: [NEW_EMPTY],
     composer: M.composer({ discardOff: true, pauseOff: true, model: pickerOpen ? "open" : "closed", sendPrimary: true, sendOff: true, after: M.commit() }),
     panel: "",
-    phone: { composer: M.phoneComposer({}), overlay: pickerOpen ? M.modelSheet() : "" },
+    phone: { tabs: false, composer: M.phoneComposer({}), overlay: pickerOpen ? M.modelSheet() : "" },
   });
 
   const working = (rows, o = {}) => ({
@@ -108,7 +117,7 @@
     rows: DRAFT_ROWS,
     composer: M.composer({ discard: "Discard draft", pause: false, sendPrimary: true }),
     panel: "",
-    phone: { composer: M.phoneComposer({}) },
+    phone: { tabs: false, composer: M.phoneComposer({}) },
   });
 
   const DISCARD = dialog(
@@ -128,7 +137,7 @@
     }),
     Answering: () => working([...ASKED, M.user("/compact", { who: me }), M.notice("Context compacted · 182K → 2.7K tokens"), H2, M.live("Thinking", "12s")]),
     "Background work": () => working([...ASKED, H2, BACKGROUND, M.queued("Also say it on the Inbox's cards.")], { line: REPLACED }),
-    "Your turn with a question": () => waiting([...ASKED, M.choices(["1.1", "1.2"])]),
+    "Your turn with a question": () => waiting(ASKED, { ask: ASK }),
     "Command menu": () => waiting([...ASKED, M.user("/compact", { who: me }), M.notice("Context compacted · 182K → 2.7K tokens")], { value: "/", menu: true }),
     "Ready to commit": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12" }),
     "Plan: a task opened": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", open: true, facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…", phoneTab: "Plan" }), opened: "c-12" }),
@@ -138,7 +147,7 @@
     "Plan committed": committed,
     Draft: draft,
     "Turn failed": () => waiting([...ASKED, H2, M.failedTurn("timed out · no answer in 10 minutes")]),
-    "Discard confirm": () => ({ ...waiting([...ASKED, M.choices(["1.1", "1.2"])]), overlay: DISCARD, phoneOverlay: DISCARD }),
-    Viewer: () => waiting([...ASKED, M.choices(["1.1", "1.2"], true)], { readOnly: true }),
+    "Discard confirm": () => ({ ...waiting(ASKED, { ask: ASK }), overlay: DISCARD, phoneOverlay: DISCARD }),
+    Viewer: () => waiting(ASKED, { ask: ASK, readOnly: true }),
   });
 })();

@@ -53,7 +53,7 @@ RUNS: dict[str, tuple[list[tuple[str, str, str | None]], tuple[str, str] | None]
     "17": ([("plan", "running", None)], None),
     "18": ([("plan", "running", None)], None),
     "19": ([("manual", "waiting", None)], ("approve", "gate")),
-    "20": ([("manual", "waiting", None)], ("wait_for_review", "github")),
+    "20": ([("manual", "waiting", None)], ("wait_for_review", "gate")),
     "21": ([("scheduler", "finished", "failed")] * 3, None),
 }
 

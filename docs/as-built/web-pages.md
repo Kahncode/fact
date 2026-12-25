@@ -77,7 +77,7 @@ Below 1024 px each view is a list (`DataList`, from the same columns): a task's 
 
 A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open on a task not held; a held one stays Needs you), Planned, Ready, Running, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
 
-What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate and a task held for a person, the failure cap included, show as Needs you.
+What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate and a task held for a person, the failure cap included, show as Needs you; a run waiting for its PR's review shows as In review.
 
 A task's page shows fact's copy first, then the tracker's live text, and says which parts are still being read. The description is shown whole and never parsed. Everything fact does not control is edited in the tracker.
 
@@ -228,13 +228,15 @@ On a narrow window the views are behind one button, and a stage opens full scree
 
 Improve holds Benchmarks, Experiments and Scorers ([experiments and benchmarks](experiments-and-benchmarks.md)). Every reader sees it, with the actions off.
 
-A benchmark's timeline marks the points before which something changed: the config, fact, the harness's version or the served model, the first change it finds. A comparison's points are shown apart, since a forced variant is not on the timeline.
+A benchmark's history (`lib/benchmark-history.ts`) names everything that changed before each version: the config, fact, the harness's version and the served model. A comparison's points are shown apart, since a forced variant is not on the timeline.
 
-An experiment compares its default arm with its first variant, and shows "too few" instead of a change while either arm has fewer than 5 exposed runs.
+An experiment compares every variant with its default arm (`lib/arm-change.ts`). It shows "too few runs" while either arm has fewer than 5 exposed runs, and "no clear change" while their 90% intervals overlap, because the difference may be chance. The share of runs that succeeded has a Wilson interval, worked out in the browser.
+
+**Add to benchmarks**, on a task's and a run's page, copies the task as Add task does and opens the benchmark task. fact's internal tasks do not have it.
 
 New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
 
-On a narrow window a benchmark task and an experiment are detail pages, with Back to their list in the header.
+A benchmark task and an experiment give `Page` a `header` of their own instead of a title. On a narrow window they are detail pages, without the sidebar, with Back to their list in the header.
 
 ## Settings
 

@@ -49,6 +49,20 @@ export default defineConfig([
     rules: { "react-refresh/only-export-components": "off" },
   },
   {
+    // `vi.waitFor` and `vi.waitUntil` give up after 1 s, which no config raises (docs/guides/testing.md, Deterministic).
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        ...["waitFor", "waitUntil"].map((property) => ({
+          object: "vi",
+          property,
+          message: "Use Testing Library's waitFor: src/test/setup.ts sets its limit.",
+        })),
+      ],
+    },
+  },
+  {
     // docs/ is inert (AGENTS.md): nothing imports it. Path strings that name it are scripts/docs_inert.py's.
     files: ["**/*.{ts,tsx}"],
     rules: {

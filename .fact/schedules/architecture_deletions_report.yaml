@@ -1,8 +1,8 @@
 # A report of what can be removed (dead code, routes nothing calls, unused tables and columns, stale hacks and
 # workarounds), run by `report` like `security_report`: unattended, it files the findings as `planned` issues and ends. Changes no
-# code. The cron fires once, 2026-12-24 at 20:00 UTC, for a first look at its findings; set the real one after the first run.
+# code.
 title: Architecture report, deletions
-cron: "0 20 24 12 *"
+cron: "0 20 1,15 * *" # twice a month, at 20:00 UTC
 workflow: report
 prompt: architecture_deletions_report
 type: chore

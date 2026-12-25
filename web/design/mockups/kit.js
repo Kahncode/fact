@@ -176,7 +176,7 @@ function menu(rows, width = 280) {
     const [name, label, extra = ""] = r.row;
     return `<div class="item ${r.danger ? "danger" : ""} ${r.active ? "active" : ""}">${name ? icon(name) : ""}${label}${extra}</div>`;
   };
-  return `<div class="fx-popover fx-menu" style="width:${width}px">${rows.map(row).join("")}</div>`;
+  return `<div class="fx-popover fx-menu" style="width:${typeof width === "number" ? `${width}px` : width}">${rows.map(row).join("")}</div>`;
 }
 /** A modal `Dialog` (and `ConfirmDialog`) over a backdrop, centred on the frame: its title beside the close button. */
 const dialog = (title, body, actions) =>

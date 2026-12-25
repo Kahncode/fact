@@ -30,9 +30,11 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 `home/banners`, `shell/halt-banner`, `shell/upgrade-banner`, `shell/new-version-banner`. A page-level banner is a `Callout` with `banner`: full width, no radius.
 
+**Every banner is one line, at every width.** Its text is cut with an ellipsis where it does not fit, its action stays whole at the right, and pressing the text shows all of it in place (`aria-expanded`), pressing it again cuts it back. A text that fits is not a button. Write the text with what matters first, as a phone shows about 20 characters beside an action. Why: a banner is on every page, so it must take no more room than a line until somebody asks for more.
+
 | Banner | Tone | Action |
 | --- | --- | --- |
-| `ProblemBanner`: the project's most severe problem, a paused project included | By severity: error `error`, warning `attention`, info `neutral` | The problem's own (Fix with AI, Connect a runner, Open Runners, Resume), for an admin only |
+| `ProblemBanner`: the project's most severe problem, a paused project included; "+2 more" (ghost, small, icon `picker`, "+2" on a phone) at the far right opens the others under it, a line each with its own icon and action, a rule between them | By severity, the most severe one's for the whole banner: error `error`, warning `attention`, info `neutral` | The problem's own (Fix with AI, Connect a runner, Open Runners, Resume, Lift for today), for an admin only, and Plan for whoever may write. On a phone, a second action shows only with the whole line |
 | `HaltBanner`: the factory is halted; who, since when, why | `error`, icon `held` | **Release** (secondary, small, `start`) for a factory admin, its reason form opening under it |
 | `UpgradeBanner`, under the halt's: "fact is upgrading to a new version. Work resumes by itself once it is in place.", while a breaking upgrade holds the factory | `attention`, icon `sync` | None: nobody needs to act |
 | `NewVersionBanner`: "A new version of fact is available. Reload to use it.", once the API's commit differs from the first one the page load saw (built UI only) | `neutral` | **Reload** (secondary, small, icon `sync`), which reloads the page; never automatic |
@@ -220,9 +222,10 @@ Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window 
 `plan/composer`. The session page's docked composer: what the person can do now. Planning, AI edit and a gate's chat are one page in variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). Nothing sits between it and the conversation: no callout, no hint. From the top:
 
 1. A top rule.
-2. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line; no hint says so.
-3. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the model picker when the chat's step offers choices, then at its right Send (`send`) and Commit plan (`done`).
-4. Under the bar, only an error that stopped a message (Small, `status-failed`), or that the message sent replaced the one queued.
+2. While the agent asks, its question (`fx-ask` in the mockup): a `Surface` on `card`, the question in medium weight with its place in mono 12 and a ghost `back` when there are several, then a row per option: its number as a `Kbd`, its label in medium weight, "recommended" in `sage-ink`, its line in Small muted. Hover is a light sunken fill. **Take every recommendation** (tertiary, `sm`) closes it when there are several. The field then says "Or answer in your own words…".
+3. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line; no hint says so.
+4. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the model picker when the chat's step offers choices, then at its right Send (`send`) and Commit plan (`done`), which wrap together and stay at the right.
+5. Under the bar, only an error that stopped a message (Small, `status-failed`), or that the message sent replaced the one queued.
 
 There is one primary on the page: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`); with an AI edit's PR open, the PR card's Review PR, Send then secondary. Commit plan reads **Update task** when the plan only updates the chat's own task. When the planner proposes an answer for the task and no plan, **Reschedule** (`retry`), **Done** (`done`) or **Drop** (destructive, `drop`) takes Commit plan's place (`plan/task-answer`); the panel shows the answer above its tabs, with its instructions in a field, none for Drop. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
 
@@ -239,7 +242,9 @@ In a planning chat, `/` at the start of the message opens the **command menu** (
 - A row is the popover's row: the name in mono 14 (`/fact-diagnose`), the argument hint in mono 12 muted, the description in Small muted, cut with an ellipsis. The active row is `accent`.
 - Typing filters by name; the arrows move, Enter or Tab puts the command in the field, Escape closes it (`plan/use-command-menu`).
 
-A gate's chat has no Discard and no commit beside Send while it only has an answer. Its panel (`gate-chat/answer-panel`) shows the gate's question and the agent's proposed answer: a `Segmented` Go on / Decline, the instructions in a `Textarea` with their limit, and **Send answer** (primary, `send`), which answers the gate. The proposal fills them until the person edits them; a newer one is then offered with **Use the new proposal** (secondary, `ai`). Once it has a plan, its panel and its actions are planning's (`gate-chat/gate-plan`), the gate's answer above the tabs when the commit gives it.
+A chat opened on something shows it as its conversation's first row: a held task's reason as an `attention` `Callout`, what a run asks as a `Surface` headed "The run asks" (Small, medium, muted) with its text as `Markdown`. Until the agent's first reply the field says "Add anything it should know…".
+
+A chat that ends with an answer has a panel only once the agent proposes one: the answer as `Markdown` under its heading (**Your answer**, **Your note** for a choice, **Reason** for a stop, **Answer: Reschedule** on a held task), with **Edit** (secondary, `edit`), which turns it into a `Textarea` with its limit and **Use the agent's version** (secondary, `ai`). The button that sends it takes Commit plan's place, named as on the [card](#needsyoucard): **Answer** (`done`, as Send beside it has `send`), **Done**, **Try again**, a choice's two buttons, the recommended one primary, or **Stop the run** (destructive, `stop`). On a narrow window the Answer tab has it at its bottom edge too. A gate's chat has no Discard while it only has an answer. Once it has a plan, its panel and its actions are planning's (`gate-chat/gate-plan`), the answer above the tabs when the commit gives it.
 
 Once a session ended, what takes the composer's place depends on how:
 
@@ -371,23 +376,33 @@ Each button gives way to its reason form, under its row, as Stop run's: a requir
 
 The tab's `SideNav`: Benchmarks, Experiments and Scorers with their counts. On a task's or an experiment's page, its view's item holds it as the current sub-item.
 
-Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `seedling` for experiments, `folder` for scorers, and `clock` for a task with no points.
+Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `seedling` for experiments, `folder` for scorers, and `clock` for a benchmark task that never ran.
 
 An experiment not analysed yet is `coffee` at the `section` size, as its page shows its numbers and arms too.
 
 ### Change
 
-A change since the point before, or of a variant against the default: mono, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For a score, higher is better, so the colours swap. Under five runs an arm it reads `too few`, muted.
+A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%.
+
+A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted.
+
+### RunDots
+
+A version's runs, one status dot each, linking to its run and named in its `aria-label`.
 
 ### Sparkline
 
-A row's cost line: 96 × 24 px, one `sage-ink` 1.5 px stroke, no axis, its values in its `aria-label`.
+A row's line for one measure, under its latest value: 96 × 24 px, one `sage-ink` 1.5 px stroke, no axis, its values in its `aria-label`.
 
-### PointsChart
+### MeasureChart
 
-A benchmark task's cost and machine time over its points: a `sage-ink` median line with dots, and the spread from the lowest to the highest run as a `sage/40` band, as Insights' spread charts draw theirs.
+One measure of a benchmark task over its history, on a `Surface`: its name, its newest value with its `Change`, then the chart. The runs that succeeded, cost, machine time and each score get the same card, in a grid of two, so none reads as the main one.
 
-A dashed `muted-foreground` mark, its label above, shows where the config, fact, harness version or served model changed. Each point has the `ChartTooltip`.
+The chart is a `sage-ink` median line with dots over a `sage/40` band from the lowest to the highest run, as Insights' spread charts draw theirs. A dashed `line` mark with a number above shows where something changed, and the History table under the charts has the same numbers. Each version has the `ChartTooltip`. A narrow window has no marks and no tooltip.
+
+### TaskPicker
+
+`tasks/task-picker`. The one field that takes a task: Add task, Run on a task. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is.
 
 ### ChoiceButton
 

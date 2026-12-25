@@ -15,10 +15,24 @@ if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 
 import demo_snapshot  # noqa: E402
-from demo_factory import AT, EMAIL, ENV_SECRET, MACHINE, PROXY, TOKEN, UNLISTED, USER, Factory, contents, make_factory  # noqa: E402
+from demo_factory import (  # noqa: E402
+    AT,
+    EMAIL,
+    ENV_SECRET,
+    MACHINE,
+    OLD_MANIFEST,
+    PROXY,
+    TOKEN,
+    UNLISTED,
+    USER,
+    Factory,
+    contents,
+    make_factory,
+)
 from demo_snapshot import Options, Outcome, make_bundle  # noqa: E402
 from demo_snapshot_tables import SnapshotError  # noqa: E402
 from fact.core.secrets import SecretsError  # noqa: E402
+from fact.core.stage_manifest_models import shape_hash  # noqa: E402
 
 EDITS = """
 leave_out:
@@ -68,6 +82,11 @@ def test_only_the_project_is_kept_and_an_unlisted_table_is_emptied_and_named(mad
     assert "artifacts/runs/going/handoff.md" not in files
     assert "home/.fact/project.yaml" in files
     assert "demo.json" in files
+
+
+def test_a_runs_manifest_keeps_its_shape_by_which_insights_finds_the_moves(made: tuple) -> None:
+    _, bundle, _, _ = made
+    assert _query(bundle, "SELECT manifest_shape FROM runs WHERE id = 'old'") == [(shape_hash(OLD_MANIFEST),)]
 
 
 def test_the_factory_is_left_as_it_was(made: tuple) -> None:

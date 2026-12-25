@@ -1,99 +1,109 @@
-import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { benchmarkPointsQuery } from "@/api/improve-queries";
+import { Change } from "@/components/improve/change";
+import type { Measure } from "@/components/improve/measures";
 import { Sparkline } from "@/components/improve/sparkline";
-import { change, formatChange } from "@/lib/improve";
-import { formatDuration, formatUsd } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { RunDot } from "@/components/runs/run-bits";
+import { StatusChip } from "@/components/ui/chip";
+import { change } from "@/lib/improve";
+import { runState } from "@/lib/run-status";
+import type { Status } from "@/lib/status";
 
-// The Benchmarks list's cells that read a task's whole timeline (`GET .../benchmarks/tasks/{key}/points`): its latest
-// cost and machine time with the change since the point before, and its cost over time. Only points with no variant
-// forced count: a comparison's points are beside the timeline, not on it.
+// What the Benchmarks list and a benchmark task's page both show (docs/spec/benchmarks.md, The Benchmarks view): where
+// a task stands, its latest runs as dots, and a measure's latest median with its change and its line.
 
 type Point = Schemas["PointOut"];
+type Progress = Schemas["TaskProgress"];
 
-/** The task's points with no variant forced, oldest first, once read. */
-function useTimeline(project: string, key: string): Point[] | undefined {
-  const points = useQuery(benchmarkPointsQuery(project, key)).data;
-  return points?.filter((point) => point.experiment === null || point.experiment === undefined);
+const STATES: Record<Progress["state"], { status: Status; label: string }> = {
+  never_run: { status: "queued", label: "Never run" },
+  waiting: { status: "queued", label: "Waiting" },
+  running: { status: "running", label: "Running" },
+  up_to_date: { status: "passed", label: "Up to date" },
+  outdated: { status: "queued", label: "Out of date" },
+};
+
+/** Where a benchmark task stands: up to date, running with how many of its runs ended, waiting, never run. */
+export function ProgressChip({
+  progress,
+  size = "default",
+}: {
+  progress: Progress | undefined;
+  size?: "default" | "sm";
+}) {
+  const { status, label } = STATES[progress?.state ?? "never_run"];
+  const repetitions = progress?.repetitions;
+  return (
+    <StatusChip status={status} size={size}>
+      {label}
+      {progress?.state === "running" &&
+        repetitions &&
+        `, ${String(progress.runs_ended)} of ${String(repetitions)}`}
+    </StatusChip>
+  );
 }
 
-/**
- * A change for the worse in `status-failed`, for the better in `status-passed`: a rise in cost or time is worse, a rise
- * in a score (`higherIsBetter`) better.
- */
-export function Change({
-  fraction,
-  higherIsBetter = false,
+/** A version's runs, a dot each, linking to its run. */
+export function RunDots({
+  project,
+  runs,
 }: {
-  fraction: number | undefined;
-  higherIsBetter?: boolean;
+  project: string;
+  runs: readonly Schemas["PointRun"][];
 }) {
-  if (fraction === undefined) return null;
-  const better = higherIsBetter ? fraction > 0.005 : fraction < -0.005;
-  const worse = higherIsBetter ? fraction < -0.005 : fraction > 0.005;
+  if (runs.length === 0) return <span className="text-muted-foreground">—</span>;
   return (
-    <span className={cn("text-xs", worse && "text-status-failed", better && "text-status-passed")}>
-      {formatChange(fraction)}
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {runs.map((run, index) => {
+        const at = { status: run.status, outcome: run.outcome ?? null };
+        return (
+          <Link
+            key={run.id}
+            to="/projects/$project/runs/$runId"
+            params={{ project, runId: run.id }}
+            aria-label={`Run ${String(index + 1)}: ${runState(at)}`}
+            className="inline-flex rounded-xs p-0.5 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <RunDot run={at} />
+          </Link>
+        );
+      })}
     </span>
   );
 }
 
-function Latest({
-  project,
-  taskKey,
+/** A measure's newest median and its change since the one before, over its line. */
+export function LatestMeasure({
+  points,
   measure,
-  format,
+  title,
+  line = true,
 }: {
-  project: string;
-  taskKey: string;
-  measure: "cost_usd" | "machine_seconds";
-  format: (value: number) => string;
-}) {
-  const timeline = useTimeline(project, taskKey) ?? [];
-  const withValue = timeline.filter((point) => point[measure]);
-  const last = withValue.at(-1)?.[measure]?.median;
-  const before = withValue.at(-2)?.[measure]?.median;
-  if (last === undefined) return <span className="text-muted-foreground">—</span>;
+  /** Oldest first. */
+  points: readonly Point[];
+  measure: Measure;
+  /** The benchmark task's, which names the line. */
+  title: string;
+  line?: boolean;
+}): ReactNode {
+  const values = points.flatMap((point) => measure.spread(point)?.median ?? []);
+  const last = values.at(-1);
+  if (last === undefined) return line ? <span className="text-muted-foreground">—</span> : null;
+  const { value } = measure.format;
   return (
-    <span className="inline-flex items-baseline gap-1.5">
-      {format(last)} <Change fraction={change(before, last)} />
+    <span className="inline-flex flex-col items-end gap-1">
+      <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+        {value(last)}
+        <Change fraction={change(values.at(-2), last)} better={measure.better} />
+      </span>
+      {line && values.length > 1 && (
+        <Sparkline
+          values={values}
+          label={`${measure.label} of ${title}, oldest first: ${values.map(value).join(", ")}`}
+        />
+      )}
     </span>
   );
-}
-
-export function LatestCost({ project, taskKey }: { project: string; taskKey: string }) {
-  return <Latest project={project} taskKey={taskKey} measure="cost_usd" format={formatUsd} />;
-}
-
-export function LatestTime({ project, taskKey }: { project: string; taskKey: string }) {
-  return (
-    <Latest project={project} taskKey={taskKey} measure="machine_seconds" format={formatDuration} />
-  );
-}
-
-export function CostLine({
-  project,
-  taskKey,
-  title,
-}: {
-  project: string;
-  taskKey: string;
-  title: string;
-}) {
-  const timeline = useTimeline(project, taskKey) ?? [];
-  const values = timeline.flatMap((point) => (point.cost_usd ? [point.cost_usd.median] : []));
-  return (
-    <Sparkline
-      values={values}
-      label={`Cost of ${title} over its points: ${values.map(formatUsd).join(", ")}`}
-    />
-  );
-}
-
-/** How many points the timeline holds. */
-export function PointCount({ project, taskKey }: { project: string; taskKey: string }) {
-  const timeline = useTimeline(project, taskKey);
-  return <>{timeline?.length ?? "–"}</>;
 }

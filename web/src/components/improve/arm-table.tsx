@@ -2,16 +2,18 @@ import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
-import { Change } from "@/components/improve/benchmark-cells";
+import { ArmChangeText } from "@/components/improve/experiment-parts";
 import { Section } from "@/components/ui/heading";
 import { Segmented } from "@/components/ui/segmented";
+import { armChange, splitArms, successEstimate } from "@/lib/arm-change";
 import { formatDuration, formatUsd } from "@/lib/format";
-import { change, DEFAULT_ARM } from "@/lib/improve";
+import { DEFAULT_ARM, formatScore, scoreLabel } from "@/lib/improve";
 import type { Column } from "@/lib/table";
 
-// An experiment's By arm table (docs/spec/experiments.md, Experiments): each built-in measure and
-// score, the median of each arm's exposed runs, and the change from the default arm to the variant with the variant's
-// 90% interval; whole, or split by work type or by complexity, each sort of task under its own heading.
+// An experiment's By arm table (docs/spec/experiments.md, Experiments): the runs that succeeded, each built-in measure
+// and each score, a column per arm: the median of its exposed runs, and under a variant's its change from the default
+// arm, once the runs tell them apart (`armChange`). Whole, or split by work type or by complexity, each sort of task
+// under its own heading.
 
 type Arm = Schemas["ArmSummary"];
 type Estimate = Schemas["Estimate"];
@@ -31,16 +33,19 @@ interface Row {
   id: string;
   group: string;
   label: string;
-  score: boolean;
+  better: "lower" | "higher" | "unknown";
   format: (value: number) => string;
   values: Record<string, Estimate | undefined>; // by arm
 }
 
-const scoreFormat = (value: number) => value.toFixed(2);
+const formatShare = (value: number) => `${String(Math.round(value * 100))}%`;
 
 /** The estimates of each arm under `group`: whole, or one work type's or complexity's. */
 function estimates(arm: Arm, split: Split, group: string): Record<string, Estimate> {
-  if (split === "all") return { ...arm.measures, ...arm.scores };
+  if (split === "all") {
+    const succeeded = successEstimate(arm);
+    return { ...arm.measures, ...arm.scores, ...(succeeded && { succeeded }) };
+  }
   const by = split === "work_type" ? arm.by_work_type : arm.by_complexity;
   return by?.[group] ?? {};
 }
@@ -59,59 +64,56 @@ function rows(arms: readonly Arm[], split: Split): Row[] {
   const scores = [...new Set(arms.flatMap((arm) => Object.keys(arm.scores ?? {})))].sort();
   return groups.flatMap((group) => {
     const of = Object.fromEntries(arms.map((arm) => [arm.variant, estimates(arm, split, group)]));
-    const row = (id: string, label: string, score: boolean, format: Row["format"]): Row => ({
+    const row = (id: string, label: string, better: Row["better"], format: Row["format"]): Row => ({
       id: `${group}:${id}`,
-      group: score && split === "all" ? "Scores" : group,
+      group: better === "unknown" && split === "all" ? "Scores" : group,
       label,
-      score,
+      better,
       format,
       values: Object.fromEntries(arms.map((arm) => [arm.variant, of[arm.variant]?.[id]])),
     });
     return [
-      ...MEASURES.map((measure) => row(measure.id, measure.label, false, measure.format)),
-      ...scores.map((name) => row(name, name, true, scoreFormat)),
+      row("succeeded", "Succeeded", "higher", formatShare),
+      ...MEASURES.map((measure) => row(measure.id, measure.label, "lower", measure.format)),
+      ...scores.map((name) => row(name, scoreLabel(name), "unknown", formatScore)),
     ].filter((each) => Object.values(each.values).some(Boolean));
   });
 }
 
+function ArmValue({ row, arm }: { row: Row; arm: string }) {
+  const value = row.values[arm];
+  if (!value) return "—";
+  return (
+    <span className="inline-flex flex-col items-end max-lg:flex-row max-lg:items-baseline max-lg:gap-1.5">
+      {row.format(value.median)}
+      {arm !== DEFAULT_ARM && (
+        <ArmChangeText
+          reading={armChange(row.values[DEFAULT_ARM], value)}
+          better={row.better}
+          format={row.format}
+        />
+      )}
+    </span>
+  );
+}
+
 function columns(arms: readonly Arm[]): Column<Row>[] {
-  const variant = arms.find((arm) => arm.variant !== DEFAULT_ARM)?.variant;
+  const { base, variants } = splitArms(arms);
   return [
-    {
-      id: "measure",
-      header: "Measure",
-      cell: (row) => <span className={row.score ? "font-mono" : undefined}>{row.label}</span>,
-    },
-    ...arms.map((arm): Column<Row> => ({
-      id: `arm-${arm.variant}`,
-      header: arm.variant,
+    { id: "measure", header: "Measure", cell: (row) => row.label, item: "title" },
+    ...[...(base ? [base] : []), ...variants].map(({ variant: arm }, index): Column<Row> => ({
+      id: `arm-${arm}`,
+      header: arm,
       align: "right",
       className: "font-mono whitespace-nowrap",
-      cell: (row) => {
-        const value = row.values[arm.variant];
-        return value ? row.format(value.median) : "—";
-      },
+      cell: (row) => <ArmValue row={row} arm={arm} />,
+      item: index,
+      itemCell: (row) => (
+        <span className="inline-flex items-baseline gap-1.5">
+          {arm} <ArmValue row={row} arm={arm} />
+        </span>
+      ),
     })),
-    {
-      id: "change",
-      header: "Change (90% interval)",
-      hint: "From the default arm's median to the variant's; the interval is where the variant's median may be.",
-      align: "right",
-      className: "font-mono whitespace-nowrap",
-      cell: (row) => {
-        const base = row.values[DEFAULT_ARM];
-        const other = variant ? row.values[variant] : undefined;
-        if (!base || !other) return "—";
-        return (
-          <span className="inline-flex items-baseline gap-1.5">
-            <Change fraction={change(base.median, other.median)} higherIsBetter={row.score} />
-            <span className="text-xs text-muted-foreground">
-              ({row.format(other.low)} … {row.format(other.high)})
-            </span>
-          </span>
-        );
-      },
-    },
   ];
 }
 
@@ -132,6 +134,7 @@ export function ArmTable({ arms }: { arms: readonly Arm[] }) {
           ]}
           value={split}
           onChange={setSplit}
+          className="overflow-x-auto"
         />
       }
     >
@@ -141,11 +144,11 @@ export function ArmTable({ arms }: { arms: readonly Arm[] }) {
         rows={shown}
         rowKey={(row) => row.id}
         group={(row) => row.group}
-        minWidth="min-w-[40rem]"
+        minWidth="min-w-[32rem]"
       />
       <p className="mt-2 text-xs text-muted-foreground">
-        Counts exposed runs only. A benchmark comparison of the arms shows under Benchmarks, with
-        Compare.
+        The median of each arm&apos;s exposed runs. A change shows once each arm has 5 runs and
+        their 90% intervals no longer overlap. Compare the arms on fixed tasks under Benchmarks.
       </p>
     </Section>
   );

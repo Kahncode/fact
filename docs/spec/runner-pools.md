@@ -179,7 +179,7 @@ When a step raises one:
 
 - the step ends, the run is not retried on that pool, it does not count toward the task's failure cap, and the task is not held;
 - fact pauses the pool with no end, the reason naming the machine and what it lacks; only a person resumes it, the project's admin or a factory admin;
-- it is a [project problem](project-problems.md), with one notification to the project's admins;
+- it is a [project problem](project-problems.md), shown in its banner and on Home;
 - the run enters a long wait and is granted a slot in the next pool that can take it, by [priority](#a-projects-pools-have-priorities).
 
 Why the whole pool and with no end: every pool must be set up right to take runs, and a pool is usually one party's machines. The pause already exists, and a hold per machine would be new machinery for little gain. A machine of the pool that is set up right waits with it.

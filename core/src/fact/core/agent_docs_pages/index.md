@@ -1,10 +1,10 @@
-# fact 0.31.4
+# fact 0.31.5
 
 > fact is a software factory: it turns a project's tasks into reviewed GitHub pull requests, running coding agents
 > through workflows written in Python. These pages are for a person's own coding agent working for a project that uses
 > fact, in the project's repositories, with nothing of fact installed.
 
-Everything here is for fact 0.31.4. A prompt that names one of these pages links the copy of the factory the project
+Everything here is for fact 0.31.5. A prompt that names one of these pages links the copy of the factory the project
 runs on: read that copy, never another's, as an SDK name or a field may differ between versions. Each page is plain
 Markdown, and its links are relative to it.
 

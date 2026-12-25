@@ -73,7 +73,7 @@ test("Connect a runner shows the command with a new token once, then Connected a
   hint?.();
 
   await expect
-    .poll(() => within(panel).getByRole("status").textContent, { timeout: 3000 })
+    .poll(() => within(panel).getByRole("status").textContent)
     .toBe("Connected: new-pc, 2 slots.");
   expect(state.calls).toEqual(["token Runner 4"]);
 });

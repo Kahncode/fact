@@ -86,7 +86,7 @@ function RunBody({
 }) {
   const now = useNow();
   const live = useQuery(liveStatusQuery(run.id, run.status !== "finished"));
-  const actions = useRunActions(run);
+  const actions = useRunActions(run, project);
   useRemember(
     project
       ? {

@@ -97,7 +97,7 @@ The new pin is prepared but not made current. The upgrade then goes through thre
 2. **Upgrading.** The pin is made current and its generation started, and the API migrates. Once its worker is through its start, the older generations are stopped and forgotten.
 3. **Restarting.** Each stopped run's task is started again as a [restart](scheduler.md#slots) that overrides its dependencies, as it was already running, and the scheduler goes back to its previous state.
 
-A run that ended another way meanwhile (merged, closed, needing a person) is not started again. A start the API refuses is logged and skipped.
+A run that ended another way meanwhile (merged, closed, needing a person) is not started again. A start the API refuses is logged and skipped. It refuses to start a dry run again (a benchmark's, a scoring run), here as on the hosted factory: a restart is a live run.
 
 A run that will not stop keeps the upgrade waiting, since forcing it is a person's decision. An API out of reach is asked again at the next check, every 5 s. No follow check runs meanwhile.
 

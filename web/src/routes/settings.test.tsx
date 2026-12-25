@@ -1,5 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, test } from "vitest";
 
 import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { SettingsPage } from "@/routes/settings";
@@ -59,7 +59,7 @@ test("AI edit starts the project's edit and opens its chat, where the agent spea
   const { router } = renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "AI edit" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(router.state.location.pathname).toBe("/projects/acme/chats/edit");
   });
   expect(state.calls).toEqual(['edit ""']);
@@ -81,7 +81,7 @@ test("while an edit's PR is open the header says so, and AI edit continues it", 
     pr.url,
   );
   fireEvent.click(screen.getByRole("button", { name: "AI edit" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(state.calls).toEqual(['edit ""']);
   });
 });

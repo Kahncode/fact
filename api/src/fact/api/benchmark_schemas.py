@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Self
 
 from fact.api.benchmark_points import PointOut
+from fact.api.benchmark_progress import TaskProgress
 from fact.core.benchmarks import BenchmarkTask
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.types import Complexity, TaskType
@@ -39,8 +40,36 @@ class BenchmarkAdd(BaseModel):
         return self
 
 
+class BenchmarkTaskRow(BaseModel):
+    """A benchmark task in the list: what it is, where it stands and its newest points."""
+
+    key: str
+    title: str
+    work_type: str | None = None
+    complexity: str | None = None
+    copied_from: str | None = None  # the original's key, for reference: fact never reads it again
+    created_at: datetime
+    progress: TaskProgress = Field(default_factory=TaskProgress)
+    recent: list[PointOut] = Field(default_factory=list)  # its newest points with no variant forced, oldest first
+
+    @classmethod
+    def row_of(
+        cls, bench: BenchmarkTask, row: MirroredTask, progress: TaskProgress, recent: list[PointOut]
+    ) -> BenchmarkTaskRow:
+        return cls(
+            key=bench.task_key,
+            title=row.title,
+            work_type=row.work_type,
+            complexity=row.complexity,
+            copied_from=bench.copied_from,
+            created_at=bench.created_at,
+            progress=progress,
+            recent=recent,
+        )
+
+
 class BenchmarkTaskOut(BaseModel):
-    """A benchmark task: its copied text and routing fields, where each repository starts, and its latest point."""
+    """A benchmark task: its copied text and routing fields, where each repository starts, and where it stands."""
 
     key: str
     title: str
@@ -51,10 +80,10 @@ class BenchmarkTaskOut(BaseModel):
     base_sha: dict[str, str] = Field(default_factory=dict)
     copied_from: str | None = None  # the original's key, for reference: fact never reads it again
     created_at: datetime
-    latest: PointOut | None = None  # its latest point with no variant forced
+    progress: TaskProgress = Field(default_factory=TaskProgress)
 
     @classmethod
-    def of(cls, bench: BenchmarkTask, row: MirroredTask, latest: PointOut | None = None) -> BenchmarkTaskOut:
+    def of(cls, bench: BenchmarkTask, row: MirroredTask, progress: TaskProgress | None = None) -> BenchmarkTaskOut:
         return cls(
             key=bench.task_key,
             title=row.title,
@@ -65,7 +94,7 @@ class BenchmarkTaskOut(BaseModel):
             base_sha=dict(bench.base_sha),
             copied_from=bench.copied_from,
             created_at=bench.created_at,
-            latest=latest,
+            progress=progress or TaskProgress(),
         )
 
 

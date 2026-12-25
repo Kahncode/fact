@@ -91,6 +91,16 @@ benchmarks:
 
 ### The Benchmarks view
 
-The [Improve tab](experiments.md#the-improve-tab)'s Benchmarks view lists the benchmark tasks: what each was copied from, its points, its latest cost and time with the change since the point before, and a line of its cost over time.
+The [Improve tab](experiments.md#the-improve-tab)'s Benchmarks view lists the benchmark tasks: what each was copied from, where it stands, its latest runs, and its latest cost, time and main score, each with the change since the version before and a line over time. While a fill goes, the view says how far it is and what asked for it.
 
-A task's page shows its timeline: its points in order, with cost, time, outcome and each score. It is marked where the config version, the fact version, the harness version or the served model changed. A comparison's points show side by side.
+A task *stands* in one of five states: never run, waiting, running, up to date or out of date. **Run** is disabled on a task that is up to date, and says why, since a full point is never run again.
+
+A task's page has three tabs:
+
+- **Results**: a chart per measure, the same for the runs that succeeded, cost, time and each score, then the history: what changed (the workflow, fact, the harness version, the served model), the runs that followed and what they measured. A comparison is shown in the history's place, picked by its experiment, each variant against the default.
+- **Runs**: every run of the task.
+- **Task**: the copied text and where it starts from.
+
+The UI never says "point". It says what changed and shows the runs that followed, so nobody has to learn a term to read a result.
+
+A score's name is shown in words, "Code quality" for `code_quality`.

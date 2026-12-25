@@ -188,17 +188,21 @@ A copy starts where its task's first run did: a dry run's recorded base, or the 
 
 `benchmarks:` in `.fact/project.yaml` sets `repetitions` (3, at most 20), `scorers`, `on_change` (true) and `drift`, a UTC cron. fact's own sets only `scorers`, to `rework` and `code_quality`.
 
-A benchmark run is a dry run of a benchmark task (trigger `benchmark`), started as a background run after scoring runs, one per task at a time. It starts fresh: no handoff note, no instructions, no conversation.
+A benchmark run is a dry run of a benchmark task (trigger `benchmark`), started as a background run after scoring runs, one per task at a time. It starts fresh: no handoff note, no instructions, no conversation. It is never restarted: `RunStart.restart_of` refuses a dry run, and a [lost](task-mirror.md#lost-and-orphan-runs) one is only recorded `stopped`.
 
 It takes the default of every experiment, whatever the probabilities, but for the variant its point forces (`FoundTask.benchmark`, set by `fact.api.forced_starts`).
 
 ### Points
 
-A point is a task's runs at one config version, one fact version and one forced variant, if any. It is full when its runs, those still going included, reach the `repetitions` it was made with, and a full point is never run again. A failed run counts: its outcome is a measure.
+A point is a task's runs at one config version, one fact version and one forced variant, if any. It is full when its runs, those still going included, reach the `repetitions` it was made with, and a full point is never run again. A failed run counts: its outcome is a measure. A [lost](task-mirror.md#lost-and-orphan-runs) one does not, as it measured nothing, so the fill starts another.
 
 A run counts for a point only when the versions it recorded match the point's, or are not recorded yet. A run whose version moved while it waited belongs to no point, and the fill starts another.
 
-A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key.
+A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key, and lists its runs, the ones still going included.
+
+A scorer's main score, the one named as the scorer is, comes before its others (`score_names`).
+
+The list reads each task's newest points in one query, and a task's page its 200 newest at most (`fact.api.benchmark_points`).
 
 ### Fills
 
@@ -207,6 +211,8 @@ A fill runs the missing repetitions of the points it names. A project has at mos
 The current key is the config and fact version a runner last made current. The API learns it from `POST .../route-holds/release`, the one call that already says "this version is now current" for a config change and a fact upgrade alike.
 
 A changed key asks for a fill while `on_change` is on. The `drift` cron, read at each task sync pass, makes a new point beside a full one, to measure what changed outside the code. A paused project gets no drift fill.
+
+Each task says where it stands against the current key, no variant forced (`fact.api.benchmark_progress`): `never_run`, `waiting`, `running`, `up_to_date` or `outdated`. `GET .../benchmarks/fill` says how far the open fill is and what asked for it, and answers null once its runs ended.
 
 **Run** fills one task or all of them. **Compare** fills one point per variant of an experiment, its default included. Both answer 409 when no version was made current yet.
 

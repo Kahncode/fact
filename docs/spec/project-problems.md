@@ -4,28 +4,32 @@ What stops a project from running, or weakens it, how fact shows it, and how a r
 
 ## Project problems
 
-A problem of a whole project is one of a short list of cases, all shown the same way, in two places and nowhere else:
+A problem of a whole project is one of a short list of cases, all shown the same way:
 
-- **A banner** on every page of the project but its setup's, for every member. It shows the most severe problem that applies, styled by its severity, with its action for admins only.
-- **An item in the project's Inbox** for each problem, resolved by the same state. The Inbox lists them all.
+- **In the project, a [banner](#the-banner)** on every page but its setup's, for every member. The project's Inbox never lists a problem or counts it.
+- **On Home, one row per project**, for the problems a person must fix (the table's last column): the most severe one, and how many more the project has. It opens the project, whose banner holds the action. It is in Needs you and in [Home's Inbox](ui-home.md#homes-inbox).
+- **On a [device](notifications.md#on-a-device)**, what has a row on Home.
 
-Why one mechanism: these things are configured once and go wrong rarely, so one way of showing them beats several, and the Inbox already lists what needs a person.
+Why not in the project's Inbox: the banner is on every page already, so an item there says the same thing twice, and a count that a pause raises sends a person to look at what they did themselves. Why a row on Home: no banner of a project shows there, so nothing else would say that another project is stuck.
 
-Both are read from state and gone as soon as their cause is. The banner takes errors first, then warnings, then info; within a severity, the order below.
+Why no pause on Home: a pause, by a person, a usage reserve or the daily budget, is what somebody asked for, and there is nothing to fix.
 
-| # | Case | Severity | Admin's action |
-| --- | --- | --- | --- |
-| 1 | **Config refused** | Error while no version of the project runs, else warning: "runs use the previous version" | **Fix with AI**, **Open `<file>`** |
-| 2 | **Held by a factory problem** | Error | None: the factory's admins see it on Home |
-| 3 | **Repository to confirm** | Error while no version runs, else warning | **Confirm**, for an admin who is `admin` on it on GitHub |
-| 4 | **No runner connected** to its pool | Error | **Connect a runner**: Settings, scrolled to Runners (`settings#runners`) |
-| 5 | **A runner's problem** | Error while no runner of the pool can take work, else warning: "other runners carry on" | **Open Runners** |
-| 6 | **Deprecated uses in `.fact/`** | Warning | **Fix with AI** |
-| 7 | **Runner pool paused by its usage reserve**, until a reset | Warning | **Resume** |
-| 8 | **Daily budget reached**, until 00:00 UTC | Warning | **Lift for today** |
-| 9 | **Project paused** | Info | **Resume** |
-| 10 | **Runner pool paused by a person** | Info | **Resume** |
-| 11 | **Default branch red** | Warning | None: it informs |
+All of it is read from state and gone as soon as its cause is. One computation decides a problem's severity for every place that shows it. Errors come first, then warnings, then info; within a severity, the order below.
+
+| # | Case | Severity | Admin's action | Row on Home |
+| --- | --- | --- | --- | --- |
+| 1 | **Config refused** | Error while no version of the project runs, else warning: "runs use the previous version" | **Fix with AI**; the line links the file | Yes |
+| 2 | **Held by a factory problem** | Error | None: the factory's admins see it on Home | No: the factory's own item is there |
+| 3 | **Repository to confirm** | Error while no version runs, else warning | **Confirm**, for an admin who is `admin` on it on GitHub | Yes |
+| 4 | **No runner connected** to its pool | Error | **Connect a runner**: Settings, scrolled to Runners (`settings#runners`) | Yes |
+| 5 | **A runner's problem** | Error while no runner of the pool can take work, else warning: "other runners carry on" | **Open Runners** | While an error |
+| 6 | **Runner pool stopped by fact**: its machine is not set up, or a workflow's code raised an error | Error | **Resume**; for a code error, **Fix with AI** before it, and the line links the file | Yes |
+| 7 | **Deprecated uses in `.fact/`** | Warning | **Fix with AI** | No |
+| 8 | **Runner pool paused by its usage reserve**, until a reset | Warning | **Resume** | No |
+| 9 | **Daily budget reached**, until 00:00 UTC | Warning | **Lift for today** | No |
+| 10 | **Project paused** | Info | **Resume** | No |
+| 11 | **Runner pool paused by a person** | Info | **Resume** | No |
+| 12 | **Default branch red** | Warning | **Plan**, for whoever may write; the line links the commit and its failed checks | Yes |
 
 What each case covers:
 
@@ -38,36 +42,49 @@ Not project problems: a failed run or a held task, which are the task's, and a f
 
 A task held by a project-wide cause says so in its detail, which points at the banner.
 
-Each Inbox item belongs to its project and its cause, and to the pool or machine when there is one, so a cause that lasts is one item, not one per check.
+Each problem belongs to its project and its cause, and to the pool or machine when there is one, so a cause that lasts is one problem, not one per check.
+
+### The banner
+
+The banner is **one line**, closed by default: the most severe problem, its action at the right, then "+2 more" when there are others. Pressing that opens the others under it, each a line of its own with its action at the right. It is closed again on the next page load.
+
+- The line says what is wrong first, then the error as it was sent. The file, the commit and the checks it names are links.
+- A line that does not fit is cut with an ellipsis, at every width. Pressing the line shows all of it in place, and pressing it again cuts it back.
+- On a phone a line shows its first action alone; the second one shows with the whole line.
+- An action is for an admin, except Plan. Everyone else reads the same lines.
+
+Why no dialog and no details page: the error is one press away where it is read, and the banner takes no room from the page until somebody asks.
+
+Every banner of fact follows the one-line rule: the kill switch, an upgrade, a new version, read only, the public view ([components](../design/components-product.md#page-banners)).
 
 ### An unreadable config
 
-fact reads `.fact/project.yaml` itself, so a file that does not parse or validate, or is missing, is reported even when no worker ever loaded the project. The item carries the whole error.
+fact reads `.fact/project.yaml` itself, so a file that does not parse or validate, or is missing, is reported even when no worker ever loaded the project. The banner carries the whole error.
 
-- It resolves once the file reads again.
+- It goes once the file reads again.
 - When a worker refuses the project for it, the refusal says it instead: one problem, never two.
 - A read that fails for another reason, such as GitHub being unreachable or a rate limit, neither raises nor clears it.
 
 ### Default branch red
 
-A registered repository's default branch is red when its newest commit has a failed check or status. There is one item per repository, titled `<owner/repo>: <branch> is red`. It names the commit and lists each failed check with its link.
+A registered repository's default branch is red when its newest commit has a failed check or status. There is one problem per repository: "`main` is red in `<owner/repo>`", then each failed check and the commit, with their links.
 
 It starts nothing and files nothing. Why: an issue filed per failed job would stay open once the branch is green.
 
 - A check counts as failed when it concluded in failure, timed out, needs an action or failed to start; a status, when it is a failure or an error.
 - While the newest commit's checks still run, the last answer stands: red stays red, green stays green. A failed read changes nothing either.
 - A commit with no check at all is green, once it is a couple of minutes old; a fresh push lists none yet.
-- The item follows the failed checks from one red commit to the next, resolves once the branch is green, and reopens when it turns red again.
+- It follows the failed checks from one red commit to the next, goes once the branch is green, and comes back when it turns red again.
 
 fact keeps a record of each repository's default branch, updated on GitHub's webhooks for checks, statuses and pushes. Each task sync also reads the branches whose record is out of date, so a lost webhook, or a factory without webhooks, settles within minutes. Showing the problem never calls GitHub.
 
-The item's card has **Plan**, for whoever may write: it opens a new chat with the failed checks as its first message, prefilled and editable. Nothing starts before Send.
+**Plan**, for whoever may write, opens a new chat with the failed checks as its first message, [sent with the click](planning-sessions.md#starting).
 
 ## Workflow code errors
 
 The check imports a project's workflows without running them, so a call that no longer matches `fact.sdk` (an argument removed or renamed) is only found when a run reaches it. Temporal would retry such an error for ever, leaving the run running with nobody told.
 
-An error a workflow's code raises is a configuration error of the project, handled as a [runner configuration error](runner-pools.md#a-runner-configuration-error-pauses-its-pool) is: it pauses the run's pool with no end, only a person resumes it, the run does not count toward the task's failure cap, the task is not held, and the project's admins get one notification.
+An error a workflow's code raises is a configuration error of the project, handled as a [runner configuration error](runner-pools.md#a-runner-configuration-error-pauses-its-pool) is: it pauses the run's pool with no end, only a person resumes it, the run does not count toward the task's failure cap, the task is not held, and the project has one problem (case 6).
 
 - One difference: the run ends instead of waiting. A run never moves to another version, so it would raise the same error again. A new run takes the task once the pool is resumed.
 - The problem names the file, the line and the message. **Fix with AI** opens AI edit with them; a chat is not held by a pause.
@@ -78,7 +95,7 @@ An error a workflow's code raises is a configuration error of the project, handl
 
 A worker that cannot load a project version refuses it and keeps serving every other one. Its notification says whose problem it is and how to fix it, by the refusal's class.
 
-The worker decides the class from what failed and sends it as data, with the file and line when known. The UI never guesses it from the error's text, which the card still shows whole.
+The worker decides the class from what failed and sends it as data, with the file and line when known. The UI never guesses it from the error's text, which the banner still holds whole.
 
 | Class | Fixed in | Addressed to |
 | --- | --- | --- |
@@ -101,10 +118,10 @@ The causes:
 
 A range refusal says what to change: "`<project>` declares fact `~0.2`; this factory runs 0.4.1: move its range in `.fact/project.yaml` and its workflows to it."
 
-The card reads "Needs you: fix `.fact/` in `<home>`; this ends once a fixed version loads". It resolves once a newer version of the project becomes current, so merging a fix resolves it; a newer refusal replaces it.
+The banner's line says that the newest `.fact/` is refused, the file and line, and the error. It goes once a newer version of the project becomes current, so merging a fix resolves it; a newer refusal replaces it.
 
-- **Open `<file>`** opens the file at its line, at the refused commit on GitHub, or the `.fact/` folder when no file is known.
-- **Fix with AI** opens [AI edit](ui-chats.md) with its first message prefilled and editable: the whole error, the file and line, the refused commit with its link, the factory's fact version, and what fixed means.
+- The file and line are a link: to the file at its line, at the refused commit on GitHub, or the `.fact/` folder when no file is known.
+- **Fix with AI** opens [AI edit](ui-chats.md) with its first message [sent with the click](planning-sessions.md#starting): the whole error, the file and line, the refused commit with its link, the factory's fact version, and what fixed means.
 - Fix with AI runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent): the same text becomes the prompt for the person's own agent, with the link to fact's [docs for agents](site.md#docs). While AI edit cannot run, only With your agent is offered.
 
 Fixed means that `fact-check` passes, the sandbox builds, and the range includes the factory's version with the workflows passing the check at it.
@@ -113,7 +130,7 @@ An AI edit passes `fact-check` before it opens its PR, and the prompt asks the p
 
 ### An `access` refusal
 
-GitHub refuses the factory one of the project's repositories, as when the App lost access to it. Its card leads to the project's Settings, **Repository setup**.
+GitHub refuses the factory one of the project's repositories, as when the App lost access to it. Its action leads to the project's Settings, **Repository setup**.
 
 ### A `factory` refusal
 
@@ -125,7 +142,7 @@ GitHub refuses the factory one of the project's repositories, as when the App lo
 
 Docker missing or stopped, no network to GitHub, a disk or file-system error, or a harness input missing on that machine. It is tried again at each round and notified only once it lasts ([sandboxes.md](sandboxes.md)).
 
-**A runner of a project's pool is the project's problem.** Its card is in the project's Inbox, seen by every member and titled by the machine ("Runner `studio-mac`: Docker is not running"), with the fix on that machine and, for an admin, **Open Runners**. It is case 5 above.
+**A runner of a project's pool is the project's problem.** Every member sees it in the project's banner, which names the machine and the fix on it ("Runner `studio-mac`: Docker is not running. Start it there."), with **Open Runners** for an admin. It is case 5 above.
 
 ## Factory problems
 
