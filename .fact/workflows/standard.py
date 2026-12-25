@@ -32,6 +32,11 @@ implement, the checks' fixes, address and every session of `ship` (its CI fixes 
 and learn stay on the workflow's. The default, and every project that does not declare `coder` (one extending
 `stock`), runs every step on the workflow's harness, as without it.
 
+A run without a `coder` variant asks for the Sonnet experiment of its complexity: `sonnet_coder` for a trivial or
+standard run, `sonnet_coder_complex` for a complex one, so neither counts the other's runs. The variant of both,
+`sonnet`, runs implement, the checks' fixes and address on Claude Code with Sonnet, in `rework` too. Every session of
+`ship` stays on the workflow's harness with review and learn: a harness given to its call would move classify too.
+
 The workflow's harness is chosen before each session from what the machine that runs it has (`claude_or_codex`): Claude
 Code when its CLI and a sign-in are there, else Codex. It is the class's, so the framework's own sessions (a question's
 answer, a conflict's resolve, the follow-ups' dedupe) follow the machine too.
@@ -69,6 +74,9 @@ MAX_CI_FIX_ATTEMPTS = 2
 CODER = "coder"  # the experiment on the harness that writes the code
 # each `coder` variant's harness; the default runs on the workflow's
 CODERS: dict[str, Harness] = {"codex": codex(), "pi": pi(provider="openrouter", model="z-ai/glm-5.4")}
+SONNET_CODER = "sonnet_coder"  # the experiment on Sonnet writing the code of trivial and standard runs
+SONNET_CODER_COMPLEX = "sonnet_coder_complex"  # the same on complex runs
+SONNET_CODERS: dict[str, Harness] = {"sonnet": claude_code(model="sonnet")}  # the variant of both
 CLAUDE_CODE = claude_code(model="opus")  # every agent step, review included: opus for now, `claude_code()` is sonnet
 CODEX = codex()
 
@@ -239,14 +247,14 @@ class Standard(Workflow):
 
     async def steps(self) -> RunResult | None:
         coder = await self._coder()
-        review = await self._implemented(coder=coder)
+        review = await self._implemented(coder=coder or await self._sonnet_coder())
         await self.learn()
-        await self.ship(review=review, harness=coder)
+        await self.ship(review=review, harness=coder)  # never Sonnet's: it would run classify too
         return None
 
     async def rework(self, context: str) -> Review:
         """Run the chain again from implement, with the review that asked for changes as its steering."""
-        review = await self._implemented(context, coder=await self._coder())
+        review = await self._implemented(context, coder=await self._coder() or await self._sonnet_coder())
         await self.learn()
         return review
 
@@ -254,6 +262,12 @@ class Standard(Workflow):
         """Return the harness the run's `coder` variant writes the code on; None: the workflow's, as by default."""
         assignment = await self.experiment(CODER)  # the exposure is recorded once, on the first read
         return CODERS[assignment.variant] if assignment is not None else None
+
+    async def _sonnet_coder(self) -> Harness | None:
+        """Return Sonnet when the run got it from its complexity's experiment, the only one read; None: the default."""
+        name = SONNET_CODER_COMPLEX if self.input.complexity == "complex" else SONNET_CODER
+        assignment = await self.experiment(name)
+        return SONNET_CODERS[assignment.variant] if assignment is not None else None
 
     async def _implemented(self, context: str = "", *, coder: Harness | None = None) -> Review:
         """Implement (with `context`) on `coder`, loop the checks, review and address it; return the review."""
