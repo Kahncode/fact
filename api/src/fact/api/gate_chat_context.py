@@ -13,6 +13,7 @@ import json
 
 from fact.api.gate_chats import Gate
 from fact.api.mirror.store import find
+from fact.api.question_answers import said_in
 from fact.core.conversation_models import TaskMessage
 from fact.core.models import Run, RunOutputRow, Step
 from fact.core.payload_text import untrusted_block
@@ -62,7 +63,7 @@ def _conversation(heading: str, messages: list[TaskMessage]) -> list[str]:
     if not messages:
         return [*lines, "None yet.", ""]
     for each in messages:
-        lines += [f"**{each.author_type}** ({each.author}, {each.source}): {each.body}", ""]
+        lines += [f"**{each.author_type}** ({each.author}, {each.source}): {said_in(each)}", ""]
     return lines
 
 

@@ -43,7 +43,11 @@ class InteractiveActionSteps(InteractiveTurnSteps):
         if action.action == SessionActionType.SEND and self._busy(session):
             replaced = session.queued is not None
             session.queued = QueuedMessage(
-                text=action.text, author=action.author, at=workflow.now(), choice=action.choice
+                text=action.text,
+                author=action.author,
+                at=workflow.now(),
+                choice=action.choice,
+                answers=action.answers,
             )
             return SessionAck(queued=True, replaced=replaced)
         self._actions.append(action)

@@ -3026,7 +3026,8 @@ export interface paths {
          * @description Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).
          *
          *     409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)
-         *     is refused: unknown, on another harness than the chat's, or missing a secret on the runner.
+         *     is refused: unknown, on another harness than the chat's, or missing a secret on the runner. `answers` instead of a
+         *     text answers what the agent asked (`fact.api.question_answers`).
          */
         post: operations["send_message_api_v1_runs__run_id__session_messages_post"];
         delete?: never;
@@ -4181,6 +4182,50 @@ export interface components {
             /** Task Key */
             task_key?: string | null;
         };
+        /**
+         * ChatQuestion
+         * @description A question of the agent's: with options to pick from, or open.
+         */
+        ChatQuestion: {
+            /**
+             * Options
+             * @description 2 to 4 options, each with its own label; none for an open question.
+             */
+            options?: components["schemas"]["ChatQuestionOption"][];
+            /**
+             * Several
+             * @description True when the person may pick several of the options.
+             * @default false
+             */
+            several: boolean;
+            /**
+             * Text
+             * @description The question, one or two plain text sentences, without a number.
+             */
+            text: string;
+        };
+        /**
+         * ChatQuestionOption
+         * @description One answer the person may pick, by its label.
+         */
+        ChatQuestionOption: {
+            /**
+             * Label
+             * @description The answer in a few words, plain text.
+             */
+            label: string;
+            /**
+             * Meaning
+             * @description One line, plain text: what picking it means.
+             */
+            meaning: string;
+            /**
+             * Recommended
+             * @description True on the option you recommend, for a decision; never when you ask for a fact.
+             * @default false
+             */
+            recommended: boolean;
+        };
         /** ChoiceOut */
         ChoiceOut: {
             /**
@@ -4511,6 +4556,8 @@ export interface components {
         };
         /** EditIn */
         EditIn: {
+            /** Answers */
+            answers?: components["schemas"]["QuestionAnswer"][];
             /**
              * Message
              * @default
@@ -4874,9 +4921,14 @@ export interface components {
         };
         /** GateChatIn */
         GateChatIn: {
+            /** Answers */
+            answers?: components["schemas"]["QuestionAnswer"][];
             /** Choice */
             choice?: string | null;
-            /** Message */
+            /**
+             * Message
+             * @default
+             */
             message: string;
         };
         /**
@@ -5281,9 +5333,14 @@ export interface components {
         MergedBy: "person" | "no_person";
         /** MessageIn */
         MessageIn: {
+            /** Answers */
+            answers?: components["schemas"]["QuestionAnswer"][];
             /** Choice */
             choice?: string | null;
-            /** Text */
+            /**
+             * Text
+             * @default
+             */
             text: string;
         };
         /**
@@ -5291,6 +5348,8 @@ export interface components {
          * @description One message of a task's conversation, with its author and source.
          */
         MessageOut: {
+            /** Answers */
+            answers: components["schemas"]["QuestionAnswer"][];
             /**
              * At
              * Format: date-time
@@ -5303,6 +5362,8 @@ export interface components {
             body: string;
             /** Id */
             id: number;
+            /** Questions */
+            questions: components["schemas"]["ChatQuestion"][];
             /** Run Id */
             run_id: string;
             source: components["schemas"]["MessageSource"];
@@ -5729,6 +5790,8 @@ export interface components {
         };
         /** PlanIn */
         PlanIn: {
+            /** Answers */
+            answers?: components["schemas"]["QuestionAnswer"][];
             /** Choice */
             choice?: string | null;
             /**
@@ -6388,6 +6451,21 @@ export interface components {
             public_key: string;
         };
         /**
+         * QuestionAnswer
+         * @description The person's answer to one question: the options they picked, their own words, both, or neither (skipped).
+         */
+        QuestionAnswer: {
+            /** Chosen */
+            chosen?: string[];
+            /** Question */
+            question: string;
+            /**
+             * Words
+             * @default
+             */
+            words: string;
+        };
+        /**
          * QueueGroup
          * @description A group of the Queue view (`ui-tasks.md`, Queue), in the page's order.
          * @enum {string}
@@ -6423,6 +6501,8 @@ export interface components {
          * @description A message the person sent while a turn ran: held (one at most) until the turn and its checkpoint end.
          */
         QueuedMessage: {
+            /** Answers */
+            answers?: components["schemas"]["QuestionAnswer"][];
             /**
              * At
              * Format: date-time
@@ -6499,6 +6579,8 @@ export interface components {
         };
         /** RecordedMessageIn */
         RecordedMessageIn: {
+            /** Answers */
+            answers?: components["schemas"]["QuestionAnswer"][];
             /**
              * At
              * Format: date-time
@@ -6509,6 +6591,8 @@ export interface components {
             author_type: components["schemas"]["AuthorType"];
             /** Body */
             body: string;
+            /** Questions */
+            questions?: components["schemas"]["ChatQuestion"][];
             source: components["schemas"]["MessageSource"];
             /** Stage Id */
             stage_id?: string | null;
@@ -7658,6 +7742,8 @@ export interface components {
              * @default false
              */
             plan_complete: boolean;
+            /** Questions */
+            questions?: components["schemas"]["ChatQuestion"][];
             queued?: components["schemas"]["QueuedMessage"] | null;
             /**
              * Reply

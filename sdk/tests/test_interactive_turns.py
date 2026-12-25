@@ -21,7 +21,7 @@ def test_every_turns_answer_requires_its_reply_written_first(output: type[BaseMo
 @pytest.mark.parametrize("final", ["Asking round 1.", "", '{"reply": "x"}'])
 def test_the_reply_is_the_answers_reply_whatever_the_final_text(final: str) -> None:
     # a progress update (a `thinking` block) leaves no text, or only a summary: the answer holds the whole reply
-    reply = "**Round 1**\n\n1.1 Which store? Recommended: Postgres."
+    reply = "**Round 1**\n\nTwo things on the store."
     assert turn_reply(final, {"reply": reply, "question": "Which store?"}) == reply
 
 

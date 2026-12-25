@@ -32,6 +32,7 @@ import httpx
 from fact.api.edit_prs import OpenPR, open_prs
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.planning_sessions import Draft, latest_draft, next_session_name
+from fact.api.question_answers import said_in
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.builtin_workflows import EDIT_WORKFLOW
 from fact.core.conversation_models import TaskMessage
@@ -206,7 +207,7 @@ async def continuation(settings: Settings, session: AsyncSession, task: Mirrored
         *([f"**person**: {task.body}", ""] if (task.body or "").strip() else []),
     ]
     for each in messages:
-        lines += [f"**{each.author_type}** ({each.author}): {each.body}", ""]
+        lines += [f"**{each.author_type}** ({each.author}): {said_in(each)}", ""]
     lines += ["## The PR's review comments", "", await review_comments(settings, pr)]
     return "\n".join(lines)
 

@@ -15,6 +15,8 @@ Every start takes the task's pending instructions for its next run (`fact.api.ru
 `instructions` stored first: the run gets them in `RunInput.instructions`, and they are taken only once Temporal took it.
 """
 
+from collections.abc import Sequence
+
 from fact.api import analytics_runs, capacity, run_instructions
 from fact.api.chat_choices import start_pick
 from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input
@@ -41,6 +43,7 @@ from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
 from fact.core.benchmarks import Forced
 from fact.core.builtin_workflows import builtin_queue
+from fact.core.chat_questions import QuestionAnswer
 from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
 from fact.core.logging import get_logger
@@ -99,6 +102,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     opening_context: str = "",
     workflow: str | None = None,
     message: str = "",
+    answers: Sequence[QuestionAnswer] = (),
     dry: DryStart | None = None,
     scores_runs: list[str] | None = None,
     benchmark: BenchmarkStart | None = None,
@@ -114,7 +118,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     starts it (`runs.started_by_user`), None for the scheduler or the factory itself; `author` names them on
     `body.instructions`. The run gets every instruction pending for the task (`fact.api.run_instructions`), and
     `opening_context` as `RunInput.opening_context` (AI edit's continuation of an open PR), and `message`, said by
-    `author`, as `RunInput.resume_message` (a chat's message that resumes its draft: its first turn's prompt), and
+    `author`, as `RunInput.resume_message` (a chat's message that resumes its draft: its first turn's prompt; `answers`, what it answers), and
     `choice`, the chat's pick among its step's choices (`fact.api.chat_choices.start_pick`, which refuses a bad one).
     A planning start leaves a hold as it is: `fact:needs-human` stays, and so does its `task_held` (`run_created`).
 
@@ -200,6 +204,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
         link, started_by = run_link(settings, found.ref.name, run.id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
+        said = RunInstruction(author=author, at=utcnow(), text=message, answers=list(answers)) if message else None
         spec = run_input(
             found,
             run.id,
@@ -216,7 +221,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
             update={
                 "instructions": [each.instruction for each in given],
                 "opening_context": opening_context,
-                "resume_message": RunInstruction(author=author, at=utcnow(), text=message) if message else None,
+                "resume_message": said,
                 "scores_runs": list(scores_runs or []),
                 "starts_without_slot": restart,
                 **picked,

@@ -1275,6 +1275,65 @@
         "title": "ChatPrepareIn",
         "type": "object"
       },
+      "ChatQuestion": {
+        "description": "A question of the agent's: with options to pick from, or open.",
+        "properties": {
+          "options": {
+            "description": "2 to 4 options, each with its own label; none for an open question.",
+            "items": {
+              "$ref": "#/components/schemas/ChatQuestionOption"
+            },
+            "maxItems": 4,
+            "title": "Options",
+            "type": "array"
+          },
+          "several": {
+            "default": false,
+            "description": "True when the person may pick several of the options.",
+            "title": "Several",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "The question, one or two plain text sentences, without a number.",
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ChatQuestion",
+        "type": "object"
+      },
+      "ChatQuestionOption": {
+        "description": "One answer the person may pick, by its label.",
+        "properties": {
+          "label": {
+            "description": "The answer in a few words, plain text.",
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "meaning": {
+            "description": "One line, plain text: what picking it means.",
+            "title": "Meaning",
+            "type": "string"
+          },
+          "recommended": {
+            "default": false,
+            "description": "True on the option you recommend, for a decision; never when you ask for a fact.",
+            "title": "Recommended",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "meaning"
+        ],
+        "title": "ChatQuestionOption",
+        "type": "object"
+      },
       "ChoiceOut": {
         "properties": {
           "default": {
@@ -1936,6 +1995,14 @@
       },
       "EditIn": {
         "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionAnswer"
+            },
+            "maxItems": 20,
+            "title": "Answers",
+            "type": "array"
+          },
           "message": {
             "default": "",
             "maxLength": 16000,
@@ -2773,6 +2840,14 @@
       },
       "GateChatIn": {
         "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionAnswer"
+            },
+            "maxItems": 20,
+            "title": "Answers",
+            "type": "array"
+          },
           "choice": {
             "anyOf": [
               {
@@ -2786,15 +2861,12 @@
             "title": "Choice"
           },
           "message": {
+            "default": "",
             "maxLength": 16000,
-            "minLength": 1,
             "title": "Message",
             "type": "string"
           }
         },
-        "required": [
-          "message"
-        ],
         "title": "GateChatIn",
         "type": "object"
       },
@@ -3861,6 +3933,14 @@
       },
       "MessageIn": {
         "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionAnswer"
+            },
+            "maxItems": 20,
+            "title": "Answers",
+            "type": "array"
+          },
           "choice": {
             "anyOf": [
               {
@@ -3874,21 +3954,25 @@
             "title": "Choice"
           },
           "text": {
+            "default": "",
             "maxLength": 16000,
-            "minLength": 1,
             "title": "Text",
             "type": "string"
           }
         },
-        "required": [
-          "text"
-        ],
         "title": "MessageIn",
         "type": "object"
       },
       "MessageOut": {
         "description": "One message of a task's conversation, with its author and source.",
         "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionAnswer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
           "at": {
             "format": "date-time",
             "title": "At",
@@ -3908,6 +3992,13 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ChatQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
           },
           "run_id": {
             "title": "Run Id",
@@ -3936,6 +4027,8 @@
           "author",
           "source",
           "body",
+          "questions",
+          "answers",
           "at"
         ],
         "title": "MessageOut",
@@ -5119,6 +5212,14 @@
       },
       "PlanIn": {
         "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionAnswer"
+            },
+            "maxItems": 20,
+            "title": "Answers",
+            "type": "array"
+          },
           "choice": {
             "anyOf": [
               {
@@ -6802,6 +6903,34 @@
         "title": "PushKeyOut",
         "type": "object"
       },
+      "QuestionAnswer": {
+        "description": "The person's answer to one question: the options they picked, their own words, both, or neither (skipped).",
+        "properties": {
+          "chosen": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Chosen",
+            "type": "array"
+          },
+          "question": {
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "words": {
+            "default": "",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "QuestionAnswer",
+        "type": "object"
+      },
       "QueueGroup": {
         "description": "A group of the Queue view (`ui-tasks.md`, Queue), in the page's order.",
         "enum": [
@@ -6878,6 +7007,13 @@
       "QueuedMessage": {
         "description": "A message the person sent while a turn ran: held (one at most) until the turn and its checkpoint end.",
         "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionAnswer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
           "at": {
             "format": "date-time",
             "title": "At",
@@ -7090,6 +7226,13 @@
       },
       "RecordedMessageIn": {
         "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionAnswer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
           "at": {
             "format": "date-time",
             "title": "At",
@@ -7106,6 +7249,13 @@
           "body": {
             "title": "Body",
             "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ChatQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
           },
           "source": {
             "$ref": "#/components/schemas/MessageSource"
@@ -10464,6 +10614,13 @@
             "default": false,
             "title": "Plan Complete",
             "type": "boolean"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ChatQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
           },
           "queued": {
             "anyOf": [
@@ -23180,7 +23337,7 @@
     },
     "/api/v1/runs/{run_id}/session/messages": {
       "post": {
-        "description": "Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).\n\n409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)\nis refused: unknown, on another harness than the chat's, or missing a secret on the runner.",
+        "description": "Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).\n\n409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)\nis refused: unknown, on another harness than the chat's, or missing a secret on the runner. `answers` instead of a\ntext answers what the agent asked (`fact.api.question_answers`).",
         "operationId": "send_message_api_v1_runs__run_id__session_messages_post",
         "parameters": [
           {

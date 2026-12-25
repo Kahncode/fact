@@ -10,6 +10,7 @@ retried attempt records it once.
 from datetime import datetime
 from enum import StrEnum
 
+from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from pydantic import BaseModel, ConfigDict, Field
 
 MESSAGE_MAX_CHARS = 16000  # of a person's message; an agent's reply is kept whole
@@ -44,6 +45,8 @@ class RecordMessageInput(BaseModel):
     source: MessageSource
     body: str
     stage_id: str | None = None  # the step it was said in, if any
+    questions: list[ChatQuestion] = Field(default_factory=list)  # what the agent asks with its reply
+    answers: list[QuestionAnswer] = Field(default_factory=list)  # a person's, to those questions: `body` says them too
     at: datetime  # when it was said, the workflow's clock
 
 
@@ -60,6 +63,7 @@ class RunInstruction(BaseModel):
     author: str
     at: datetime
     text: str
+    answers: list[QuestionAnswer] = Field(default_factory=list)  # a chat's message that answers its draft's questions
 
 
 class InstructionSource(StrEnum):
