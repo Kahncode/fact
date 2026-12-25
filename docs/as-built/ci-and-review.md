@@ -34,7 +34,7 @@ Rules the App may not read (403, 404) leave GitHub Actions alone to decide, and 
 
 The merge reads the same rules before it merges (`not_green`, in `worker/src/fact/worker/activities/merge.py`): a check that does not count never stops it. A planning session's commit (`merge_plan_pr`) waits instead for GitHub's `mergeable_state`, and reads these rules only to name the required checks it waits on or that failed ([Planning](planning.md#when-it-merges)).
 
-`success`, `neutral` and `skipped` pass; any other conclusion fails. Only the latest run of each check counts, and at most 1,000 check runs of a commit are read.
+`success`, `neutral` and `skipped` pass; any other conclusion fails. Only the latest run of each check counts. Every check run and commit status of the commit is read: a list of more than 10,000 fails the read instead of being cut (`fact.core.github.pages`).
 
 ### When the wait ends
 

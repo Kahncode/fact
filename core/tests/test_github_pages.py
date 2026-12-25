@@ -20,7 +20,9 @@ def _listing(items: list[dict], *, key: str | None = None, link: bool = True) ->
         body = items[(page - 1) * size : page * size]
         headers = {}
         if link and page * size < len(items):
-            headers["Link"] = f'<{request.url.copy_set_param("page", page + 1)}>; rel="next"'
+            # GitHub names the repository by its numeric id in `Link`
+            linked = request.url.copy_with(path=request.url.path.replace("/repos/acme/app/", "/repositories/1300192/"))
+            headers["Link"] = f'<{linked.copy_set_param("page", page + 1)}>; rel="next"'
         return httpx.Response(200, json=body if key is None else {key: body}, headers=headers)
 
     return httpx.MockTransport(handle)

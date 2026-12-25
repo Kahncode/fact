@@ -40,7 +40,7 @@ async def pages(client: httpx.AsyncClient, path: str, *, key: str | None = None,
         found = body if key is None else body[key]
         items.extend(found)
         if len(items) > most:
-            msg = f"GitHub list {url.path} holds more than the {most} items fact reads"
+            msg = f"GitHub list {path} holds more than the {most} items fact reads"
             raise GitHubListTooLongError(msg)
         url = _next_page(response, url, len(found))
     return items

@@ -21,6 +21,7 @@ from fact.api.projects import projects_by_home
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.github.app_models import install_url
+from fact.core.github.pages import GitHubListTooLongError
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,7 +58,7 @@ async def reachable_repositories(request: Request, session: Session) -> Reachabl
         names = await app.reachable_repositories()
     except GitHubAppConfigError as exc:
         return ReachableRepositories(error=f"the GitHub App is not configured: {exc}")
-    except (GitHubError, httpx.HTTPError) as exc:
+    except (GitHubError, GitHubListTooLongError, httpx.HTTPError) as exc:
         return ReachableRepositories(error=f"cannot list the App's repositories: {exc}")
     names = await admin_homes(session, app, request.state.viewer, names)
     homes = await projects_by_home(session)

@@ -3,6 +3,7 @@ import json
 
 import pytest
 from fact.core.github import GitHubApp, GitHubError
+from fact.core.github.pages import GitHubListTooLongError
 from fake_github_app import INSTALLATION_ID, FakeGitHub, clock, fake, gh, rsa_key  # noqa: F401 - fixtures
 
 
@@ -18,6 +19,23 @@ async def test_reachable_repositories_lists_every_page(gh: GitHubApp, fake: Fake
 async def test_reachable_repositories_skip_an_installation_that_fails(gh: GitHubApp, fake: FakeGitHub) -> None:
     fake.more_installations = [7]
     fake.suspended = {7}
+
+    assert await gh.reachable_repositories() == ["kahncode/fact"]
+
+
+async def test_reachable_repositories_skip_an_installation_with_too_long_a_list(
+    gh: GitHubApp, fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    listed = gh._installation_repositories  # noqa: SLF001 - the one installation's listing to make too long
+
+    async def too_long(installation_id: int) -> list[str]:
+        if installation_id != INSTALLATION_ID:
+            msg = "too long"
+            raise GitHubListTooLongError(msg)
+        return await listed(installation_id)
+
+    fake.more_installations = [7]
+    monkeypatch.setattr(gh, "_installation_repositories", too_long)
 
     assert await gh.reachable_repositories() == ["kahncode/fact"]
 

@@ -41,6 +41,7 @@ from fact.api.workflow_steps import SOURCE_SUFFIX, ChangeSetSettings, workflow_c
 from fact.core.enums import ProjectVisibility
 from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, sync_labels
 from fact.core.github import app as github_app
+from fact.core.github.pages import GitHubListTooLongError
 from fact.core.models import Project, Repository
 from fact.core.settings import Settings, project_path
 from fact.core.workflow_config import WORKFLOW_SUFFIX, WorkflowConfig
@@ -266,7 +267,7 @@ async def sync_project_labels(project: str, request: Request, session: Session) 
         token = await app.installation_token(repo)
         async with app.api_client(token.token) as client:
             changes = await sync_labels(client, repo)
-    except (GitHubError, httpx.HTTPError) as exc:
+    except (GitHubError, GitHubListTooLongError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot sync the labels of {repo}: {exc}") from exc
     labels = [LabelOut(name=c.name, action=c.action) for c in changes]
     await audit.record(session, request, "project.labels_sync", repo, project=row)
