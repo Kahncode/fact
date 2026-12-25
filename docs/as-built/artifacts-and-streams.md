@@ -42,7 +42,7 @@ Every reader takes both, through `core/src/fact/core/text_artifacts.py`:
 - Offsets and sizes count the text's bytes, never the stored ones.
 - A reader that takes a compressed file in pieces fetches it once, keeps it compressed in memory while it reads, and decompresses each piece when it is sent.
 
-`ArtifactStore.open`, `stat` and `read` give the stored bytes, and so does a presigned `GET`, on both stores: the runner's `download` decompresses. `GET /api/v1/artifacts/{key}` answers with the text.
+`ArtifactStore.open`, `stat` and `read` give the stored bytes, and so does a presigned `GET`, on both stores: the runner's `download` decompresses. `GET /api/v1/artifacts/{key}` answers with the text, and `HEAD` with the text's size, which takes reading a compressed file whole.
 
 ### Retention
 
@@ -117,7 +117,7 @@ On the local store every write goes through the API and wakes the stream, so it 
 
 On S3 a stream reads the store only when woken, by a runner's notice of an upload or a commit of the step. It also looks every 30 s, for an upload whose notice was lost. A look asks the file's size and version (its ETag), so a file that did not change costs one request. One that did is read only from the bytes the stream does not have yet, never past its end, which S3 answers with an error.
 
-A stream already past the start first reads the file's first two bytes, which say whether the compressed final version replaced the live file. If so it fetches that version whole, once, and goes on from its offset in the text, with no `reset`. Each read checks the version it came from: when the file was replaced between two reads, the stream stops there and the next look goes on from the same offset.
+A stream already past the start first reads the file's first two bytes, which say whether the compressed final version replaced the live file. If so it fetches that version whole, once, and goes on from its offset in the text, with no `reset`. Only a final version whose text is shorter than what was sent resets the stream, as an agent step's `events.jsonl` can, written again [without its deltas](harnesses.md). Each read checks the version it came from: when the file was replaced between two reads, the stream stops there and the next look goes on from the same offset.
 
 Why so slow: every look is a storage request and a log line of the hosted store, for as long as a tab stays open.
 
