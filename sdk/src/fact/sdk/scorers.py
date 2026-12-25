@@ -17,10 +17,11 @@ class DiffShape(Scorer):
 
 A scorer is a workflow (`fact.sdk.Workflow`) in `.fact/scorers/<name>.py`, marked `@fact.sdk.scorer(name, sample=0.0,
 batch=10)` and subclassing `fact.sdk.Scorer`. Its runs are *scoring runs*: dry runs of its scorer task
-(`fact.core.scorers`) over a batch of ended runs, `self.targets`, each with its task, workflow, outcome, outputs,
-steps and their measures, and artifact keys. `await self.checkout(target)` puts the batch's one workspace at that run's
-result (a live run's last pushed head; a dry run's base with its bundle applied), set up once for the batch. `steps()`
-returns the scores of each run it scored, by run id: names to floats, or to `Score` for a note too. A run left out
+(`fact.core.scorers`) over a batch of ended runs, `self.targets`, each with its task (title, body, acceptance
+criteria), workflow, outcome, outputs, steps with their measures and an agent step's structured answer, and artifact
+keys. The task's text is untrusted: it goes into a prompt through `fact.sdk.untrusted_block`.
+`await self.checkout(target)` puts the batch's one workspace at that run's result (a live run's last pushed head; a dry
+run's base with its bundle applied), set up once for the batch. `steps()` returns the scores of each run it scored, by run id: names to floats, or to `Score` for a note too. A run left out
 stays unscored and a later batch takes it again. The framework writes them (`PUT /runs/{id}/scores`) with the scorer's
 name, its version (the config version it ran from) and the scoring run's id, and the run ends `succeeded`.
 """
@@ -117,10 +118,11 @@ class ScoringSteps:
 
     async def read_targets(self) -> None:
         run = self.owner.fact_run
-        spec = ReadTargetsInput(run_id=run.input.run_id)
-        found = await run.activity(READ_SCORE_TARGETS, spec, list[ScoreTarget])
-        order = {run_id: n for n, run_id in enumerate(run.input.scores_runs)}
-        self.targets = sorted(found, key=lambda t: order.get(t.run_id, len(order)))
+        found: dict[str, ScoreTarget] = {}
+        for run_id in run.input.scores_runs:  # one at a time: a batch's texts and answers may pass one payload's limit
+            spec = ReadTargetsInput(run_id=run.input.run_id, scored=run_id)
+            found |= {t.run_id: t for t in await run.activity(READ_SCORE_TARGETS, spec, list[ScoreTarget])}
+        self.targets = [found[run_id] for run_id in run.input.scores_runs if run_id in found]
 
     async def checkout(self, target: ScoreTarget) -> CheckedOut:
         run = self.owner.fact_run

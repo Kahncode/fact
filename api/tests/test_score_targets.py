@@ -1,13 +1,17 @@
 """
 A scoring run's reads and writes: its scored runs' facts (`GET /runner/runs/{id}/score-targets`) and their scores.
 
-Each target says where its run's result is: a dry run's bundles on their bases, a live run's PRs' heads. Scores are
+Each target says where its run's result is: a dry run's bundles on their bases, a live run's PRs' heads; and holds its
+task's text and its agent steps' answers, whole. Scores are
 written on the scored run, naming the scorer, its version and the scoring run; the scoring run's cost stays its own.
 """
 
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
-from fact.core.models import Run
+import pytest
+from fact.core.models import Run, Step
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 
@@ -63,6 +67,52 @@ async def test_score_targets_say_where_each_runs_result_is_and_scores_name_the_s
     ]
     runs = {r["id"]: r for r in (await client.get("/api/v1/runs", params={"project": "fact"})).json()}
     assert float(runs[dry]["cost_usd"]) == 0  # the scoring run's cost is its own, never the scored run's
+
+
+@pytest.mark.parametrize("task_key", ["gh:acme/app#4", "fact:fact/bench-1"])
+async def test_a_target_has_its_tasks_text_and_its_agent_steps_answers(
+    app: FastAPI, client: AsyncClient, task_key: str
+) -> None:
+    scored, other = await _run(client, "wf-1", task_key=task_key), await _run(client, "wf-2", task_key=task_key)
+    scoring = await _run(client, "wf-s", task_key="fact:fact/scorer-judge", workflow_type="scorer-judge")
+    body = f"{'Long. ' * 20_000}\n\n## Acceptance criteria\n\n- [ ] It works\n- [x] It is tested\n"
+    answer = {"criteria": [], "findings": [{"severity": "low", "file": "", "line": None, "message": "m" * 5000}]}
+    start = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+    run_end = start + timedelta(hours=5)
+
+    def step(stage: str, attempt: int, minute: int, ended_at: datetime, **fields: object) -> Step:
+        started_at = start + timedelta(minutes=minute)
+        times = {"queued_at": started_at, "started_at": started_at, "ended_at": ended_at}
+        return Step(run_id=scored, stage_id=stage, attempt=attempt, **({"executor": "agent"} | times | fields))
+
+    async with app.state.sessions() as session:
+        row = await session.get(Run, scoring)
+        assert row is not None
+        row.scores_runs, row.trigger, row.dry = [scored, other], "score", True
+        session.add(MirroredTask(key=task_key, project="fact", title="Do it", body=body))
+        session.add_all(
+            [
+                step("implement", 1, 0, run_end),  # its worker died: closed with the run
+                step("implement", 2, 10, start + timedelta(minutes=30)),
+                step("test", 1, 30, start + timedelta(minutes=31), executor="shell", outputs={"exit_code": 0}),
+                step("review", 1, 31, start + timedelta(minutes=40), outputs=answer),
+            ]
+        )
+        await session.commit()
+    token = await _token(client, scoring, "wf-s")
+
+    read = await client.get(f"/api/v1/runner/runs/{scoring}/score-targets", params={"scored": scored}, headers=token)
+
+    assert read.status_code == HTTPStatus.OK, read.text
+    (target,) = read.json()
+    assert (target["run_id"], target["task_title"], target["task_body"]) == (scored, "Do it", body)
+    assert target["acceptance_criteria"] == ["It works", "It is tested"]
+    assert [(s["stage_id"], s["seconds"], s["answer"]) for s in target["steps"]] == [
+        ("implement", 600, None),  # over by its next attempt's start, never the run's end
+        ("implement", 1200, None),
+        ("test", 60, None),
+        ("review", 540, answer),
+    ]
 
 
 async def test_score_targets_are_empty_for_a_run_that_scores_nothing(client: AsyncClient) -> None:

@@ -69,6 +69,7 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runner/runs/{run_id}/score-targets", "GET"): [
         "test_score_targets.test_score_targets_say_where_each_runs_result_is_and_scores_name_the_scoring_run",
+        "test_score_targets.test_a_target_has_its_tasks_text_and_its_agent_steps_answers",
         "test_score_targets.test_score_targets_are_empty_for_a_run_that_scores_nothing",
     ],
     ("/api/v1/projects/{project}/scorers", "GET"): [
