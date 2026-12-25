@@ -118,6 +118,8 @@ The shared container stops once no session used it for `interactive.idle_stop`. 
 
 A session left alone for any time is revived from what lives off the machine: its work branch, its `proposal` output, its conversation and its saved session file.
 
+The saved session file is deleted 30 days after the run that saved it ended ([retention](observability.md#retention)). A session revived later opens a new agent session from the rest.
+
 ## Spec and backlog edits stay in the session until its commit
 
 The agent edits the spec in its workspace, but nothing reaches the default branch or the tracker before **Commit plan**.

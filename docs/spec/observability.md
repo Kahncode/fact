@@ -67,11 +67,15 @@ An interactive turn's timings record only the phases that applied. They are aggr
 
 ## Retention
 
-The hosted factory keeps logs, transcripts, saved agent sessions and other artifacts forever, like rows.
+The hosted factory deletes a run's files 30 days after the run ended: logs, transcripts, prompts, diffs, CI logs, saved agent sessions and every other artifact. One rule covers every file and every project, with no setting per project.
 
-Storage costs little at fact's size, and Insights, the public view and handoff notes read them.
+Rows stay forever: runs, steps, costs, scores, outputs and conversations. Insights keeps all its numbers, and an old run still opens. Where its output would be, it says the files were deleted.
 
-This is revisited when storage costs show. The choice then is a daily cleanup of the artifacts of runs that ended more than a set number of days ago, with rows, steps and costs kept, and not a setting per project.
+- The 30 days count from the end of the run. A run that has not ended keeps its files, however old it is.
+- The handoff note of a task that is still open stays, since the task's next run reads it.
+- What reads an old run's files goes on without them: a session that cannot be restored opens a new one, and an experiment's analysis leaves out the transcripts that are gone.
+
+Why: the files grow with every run and their value fades quickly, while the rows are small and are the history. Keeping everything stored about half a gigabyte a day with two projects. Thirty days leaves time to look into a run, and one rule is simpler than one per type of file.
 
 A local factory is cleaned by hand: `fact cleanup` deletes the artifacts and step logs of ended runs and keeps their rows ([operations](operations.md)).
 
