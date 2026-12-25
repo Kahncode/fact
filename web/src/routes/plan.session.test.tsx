@@ -256,14 +256,14 @@ test.each([
     target: { value: "And JSON too" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(client.isMutating()).toBeGreaterThan(0);
   });
 
   unmount();
   answer();
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(client.isMutating()).toBe(0); // answered, and what follows the answer done
   });
   expect(router.history.location.pathname).toBe("/");
