@@ -124,7 +124,7 @@ The names are the same in every task source: label groups in Linear, plain label
 | --- | --- | --- |
 | `fact:ready` | You, or the planner | The factory may pick this issue up. A sub-issue also needs every ancestor ready, and waits on every ancestor's dependencies |
 | `fact:planned` | The planner | Planned, not approved. A parent stays so until you approve its plan by setting it `fact:ready` |
-| `fact:idea` | You, the planner, or a run's follow-ups | Still needs a [planning session](planning.md#ideas). fact never runs it nor lets it be marked ready, whatever else it carries |
+| `fact:idea` | You, the planner, or a run's follow-ups | Not planned yet ([ideas](planning.md#ideas)). fact never runs it until it is planned or marked ready |
 | `fact:needs-human` | The factory, or the planner on a human task; removed by your answer on its card, or by hand | Waiting on a person. The factory does not touch the issue until a person answers |
 | `fact:factory-<name>` | A maintainer | Routes the issue to the factory of that name instead of production |
 | `fact:auto-merge`, `fact:needs-review` | The factory, on PRs | How [classify](change-sets.md) routed the change set. A PR carries exactly one |
@@ -133,6 +133,8 @@ The names are the same in every task source: label groups in Linear, plain label
 | `type:human` | You, the planner, or a run's human actions | A [human task](planning.md#human-tasks): only a person can do it. Always with `fact:needs-human`, never beside a work type. fact never runs it nor lets it be marked ready, whatever else it carries |
 | `complexity:trivial`, `complexity:standard`, `complexity:complex` | You or the planner | How large or risky the change is. The default is standard |
 | `priority:urgent`, `priority:high`, `priority:medium`, `priority:low` | You or the planner | Orders ready tasks within a project. The default is medium |
+
+`fact:idea`, `fact:planned` and `fact:ready` are the steps of one state: an issue carries one of them. Whatever sets one in fact removes the other two. Where labels edited in the tracker leave several, `fact:ready` wins, then `fact:idea`. Why ready wins: a person who adds it means the task to start. A human task is never ready, whatever it carries.
 
 Only the factory named by `fact:factory-<name>` (such as `fact:factory-staging`) may start the issue, and every other factory treats it as not ready. Without one the issue is production's. Two on one issue hold it with `fact:needs-human`.
 

@@ -32,7 +32,7 @@
     },
     idea: {
       key: "gh:acme/atlas#242", title: "Export runs to CSV", tone: "queued", state: "Idea",
-      main: split("Plan", { variant: "default", to: ["chat"] }), more: [DROP], sheet: [["drop", "Drop", true]],
+      main: split("Plan", { variant: "default", to: ["chat"] }), more: [B("Mark ready", "ready"), DROP], sheet: [["ready", "Mark ready"], ["drop", "Drop", true]],
       body: desc("Filed by the weekly performance report: people copy the Runs table into a spreadsheet by hand to share costs. A CSV of the filtered runs would save it."),
       runs: [], place: "Not marked ready", ready: false, priority: "low", type: "feature", complexity: "standard", labels: ["fact:idea"],
     },
