@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -42,7 +42,7 @@ test("the avatar opens who is signed in and the menu; Sign out ends the session"
   expect(menu).toHaveTextContent("Signed in with GitHub");
   expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(assign).toHaveBeenCalledWith("/login");
   });
   expect(loggedOut).toBe(true);
@@ -101,7 +101,7 @@ test.each([
   }
   expect(screen.getAllByRole("menuitem")[1]).toBe(admin);
   fireEvent.click(screen.getByRole("menuitem", { name: "Admin" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(router.state.location.pathname).toBe("/admin");
   });
 });
@@ -111,7 +111,7 @@ test("API tokens opens the person's own tokens page", async () => {
   const { router } = renderWithRouter(<UserMenu />);
   fireEvent.click(await screen.findByRole("button", { name: "Account menu, Ada" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "API tokens" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(router.state.location.pathname).toBe("/account/api-tokens");
   });
 });

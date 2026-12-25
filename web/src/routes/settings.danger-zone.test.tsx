@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { SettingsPage } from "@/routes/settings";
@@ -36,7 +36,7 @@ test("with no open run, typing the project's name enables Delete, which deletes 
   fireEvent.change(name, { target: { value: "acme" } });
   fireEvent.click(confirm);
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(onDeleted).toHaveBeenCalledWith("acme");
   });
   expect(state.calls).toEqual(["delete acme"]);

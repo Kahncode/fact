@@ -79,7 +79,7 @@ function renderHome(
 
 type AppRouter = ReturnType<typeof renderHome>;
 
-/** Resolves when the router opens `path`: the redirect's own event, however long the first render before it takes. */
+/** Resolves when the router opens `path`: the redirect's own event. */
 function opened(router: AppRouter, path: string): Promise<void> {
   return new Promise((resolve) => {
     const unsubscribe = router.subscribe("onResolved", ({ toLocation }) => {

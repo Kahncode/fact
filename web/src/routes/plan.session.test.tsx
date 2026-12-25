@@ -1,5 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, test } from "vitest";
 
 import { NewPlanningChat, PlanningChat } from "@/routes/plan";
 import {
@@ -26,13 +26,13 @@ test("Discard asks first, naming what it deletes; Pause pauses and goes back to 
   expect(confirm).toHaveTextContent("work branch");
   expect(calls).toEqual([]);
   fireEvent.click(within(confirm).getByRole("button", { name: "Discard draft" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(calls).toEqual(["discard"]);
   });
 
   fireEvent.click(screen.getByRole("button", { name: "Spec 1" }));
   fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(calls).toEqual(["discard", "pause"]);
   });
   expect(await screen.findByRole("button", { name: "Tasks 2" })).toHaveAttribute(
@@ -77,7 +77,7 @@ test("a stopped session's draft keeps its composer: Send resumes it with the mes
     target: { value: "Leave archived items out" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(plans).toEqual([{ key: KEY, message: "Leave archived items out" }]);
   });
 });
@@ -139,7 +139,7 @@ test("a committed session links the tasks it created, and a follow-up opens the 
     target: { value: "And JSON too" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(router.state.location.pathname).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-2");
   });
   expect(asked).toEqual(["And JSON too"]);
@@ -191,12 +191,12 @@ test("a new chat creates nothing until its first Send, which opens its chat", as
     target: { value: "Export items as CSV" },
   });
   expect(started).toEqual([]);
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(prepared).toEqual([null]); // the first keystroke prepares its session, once
   });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(router.state.location.pathname).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-1");
   });
   expect(started).toEqual(["Export items as CSV"]);
