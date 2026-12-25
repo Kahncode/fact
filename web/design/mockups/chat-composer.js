@@ -42,7 +42,7 @@
     const pager = of > 1 ? `<span class="n">${at} of ${of}</span>${btn("", { variant: "ghost", size: "icon-sm", icon: "back", aria: "Previous question", disabled: at === 1 })}` : "";
     const row = ([label, why, pick], i) =>
       `<button type="button" class="opt"${off ? " disabled" : ""}>${kbd(i + 1)}<span class="t"><b>${label}</b>${pick ? ` <span class="pick">recommended</span>` : ""}<small>${why}</small></span></button>`;
-    const all = of > 1 ? `<div class="row" style="justify-content:flex-end">${btn("Take every recommendation", { variant: "tertiary", size: "sm", disabled: off })}</div>` : "";
+    const all = of > 1 ? `<div class="row" style="justify-content:flex-end">${btn("Take every recommendation", { variant: "tertiary", icon: "approve", size: "sm", disabled: off })}</div>` : "";
     return `<div class="fx-ask" role="group" aria-label="The agent asks"><div class="h"><b>${text}</b>${pager}</div>${options.map(row).join("")}${all}</div>`;
   }
   const OWN_WORDS = "Or answer in your own words…";

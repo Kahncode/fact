@@ -170,10 +170,11 @@ Every call to action has its icon, one per meaning, before its label; Cancel has
 | `improve`, `benchmark`, `scorer` | FlaskConical, Gauge, Star | The Improve tab and its Experiments; Benchmarks; Scorers. |
 | `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker, a sidebar's views, a step's tabs and its attempts on a narrow window, where a chat runs (`AgentSplitButton`). |
 | `previous`, `next` | ChevronUp, ChevronDown | Moves to the one before or after in what is stepped through: an error, a search match (the narrow layout). |
+| `enter` | DoorOpen | Enters a project once its setup is over: onboarding's Open. |
 | `back` | ArrowLeft | Back to the list a detail page came from, in the narrow layout's header. |
 | `menu` | Menu | More in the narrow layout's bottom bar: the project's other tabs. |
 | `actions` | Ellipsis | `⋯`: a page's other actions, in a sheet (the narrow layout). |
-| `filters` | ListFilter | Opens a list's filters and order in a sheet (the narrow layout). |
+| `filters` | ListFilter | Opens a list's filters and order in a sheet (the narrow layout), and that sheet's Show results. |
 
 `needsHuman` and `question` are the two needs' icons, on the inbox row, its chip and the Needs you card; never on a button.
 

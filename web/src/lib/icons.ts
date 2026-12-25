@@ -19,6 +19,7 @@ import {
   ChevronRight,
   ChevronUp,
   DiagramFlowHorizontal,
+  DoorOpen,
   ExternalLink,
   FlaskConical,
   Gauge,
@@ -112,11 +113,12 @@ export const Icons = {
   done: CircleCheck, // finishes something (Done on a held task, Commit plan), and a finished run
   external: ExternalLink,
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
+  enter: DoorOpen, // enters a project once its setup is over (onboarding's Open <project>)
   back: ArrowLeft, // a detail page's Back to its list, in the narrow layout's header
   menu: Menu, // the narrow layout's More: the project's other tabs, in a sheet
   actions: Ellipsis, // `⋯`: a page's other actions, in a sheet (the narrow layout)
   navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
-  filters: ListFilter, // opens a list's filters and order in a sheet
+  filters: ListFilter, // opens a list's filters and order in a sheet, and its Show results
   picker: ChevronDown, // a button opening a list to pick from (the composer's model picker)
   edit: Pencil,
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Chat, Open chat, Continue)

@@ -32,9 +32,9 @@
   const modal = (title, body) =>
     `<div class="mk-backdrop" style="padding:0 16px"><div class="fx-popover fx-dialog" role="dialog" aria-label="${title}" style="width:100%;max-width:448px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="font-size:18px;line-height:28px">${title}</h2>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close" })}</div>${body}</div></div>`;
   /** The typed name that enables the destructive button, the API's refusal over the buttons. */
-  function typedName(typed, action, { pending, error } = {}) {
+  function typedName(typed, action, icon, { pending, error } = {}) {
     const input = `<label class="stack" style="gap:4px;font-size:14px"><span>Type <b style="font-family:var(--font-mono);font-weight:500">${ME}</b> to confirm</span><input class="fx-field mono" autocomplete="off"${typed ? ` value="${typed}"` : ""}></label>`;
-    const buttons = `<div class="row" style="justify-content:flex-end">${btn("Cancel")}${btn(action, { variant: "destructive", disabled: typed !== ME, pending })}</div>`;
+    const buttons = `<div class="row" style="justify-content:flex-end">${btn("Cancel")}${btn(action, { variant: "destructive", icon, disabled: typed !== ME, pending })}</div>`;
     return `<div class="stack" style="gap:12px">${input}${error ? errorBox(error) : ""}${buttons}</div>`;
   }
 
@@ -43,14 +43,14 @@
     const list = `<div class="stack" style="gap:4px;font-size:14px"><p>Anyone, signed in or not, can then read ${ME}:</p><ul style="margin:0;padding-left:20px">${EXPOSED.map((i) => `<li>${i}</li>`).join("")}</ul></div>`;
     const risk = `<p style="font-size:14px">Agents echo whatever they read or run: environment values, file contents, command output. A secret that reaches a log becomes public with it. fact scrubs what visitors see, but the scrubber is best-effort, not a guarantee.</p>`;
     const after = P.line("Making the project private again stops access, but cannot recall what was already seen or cached elsewhere. Every repository of the project must be public on GitHub; fact checks when you confirm.");
-    return modal(`Make ${ME} public`, list + risk + after + typedName(typed, "Make public", more));
+    return modal(`Make ${ME} public`, list + risk + after + typedName(typed, "Make public", "makePublic", more));
   }
   function deleteDialog(typed, more = {}) {
     const goes = more.counting
       ? "its runs (with their steps, logs and outputs) and tasks, its costs and its notifications"
       : "its 48 runs (with their steps, logs and outputs) and 64 tasks, its costs ($112.40) and its notifications";
     const body = `<p style="font-size:14px">This deletes ${ME} from fact at once, with ${goes}. It cannot be undone.</p>${P.line("Nothing on GitHub changes: issues, labels, pull requests, branches and the App installation stay as they are, so adding the repository again picks them up.")}`;
-    return modal(`Delete ${ME}`, body + typedName(typed, "Delete project", more));
+    return modal(`Delete ${ME}`, body + typedName(typed, "Delete project", "delete", more));
   }
 
   const ZONE = {
