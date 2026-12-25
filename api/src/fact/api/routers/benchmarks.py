@@ -17,6 +17,7 @@ Benchmarks' routes (`docs/spec/benchmarks.md`, Benchmarks; `fact.core.benchmarks
   409 without a current key or a benchmark task, and fill the project's pool after the response.
 """
 
+from dataclasses import replace
 from typing import Annotated
 
 from fact.api import audit
@@ -101,7 +102,7 @@ async def _copy(request: Request, session: AsyncSession, project: Project, body:
     except (GitHubAppConfigError, GitHubError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read the task's base commits: {exc}") from exc
     bases = {**copy.base_sha, **body.base_sha}
-    return TaskCopy(**{**copy.__dict__, "base_sha": check_bases(config, bases)})
+    return replace(copy, base_sha=check_bases(config, bases))
 
 
 @router.post("/projects/{project}/benchmarks", status_code=status.HTTP_201_CREATED, dependencies=WRITE)

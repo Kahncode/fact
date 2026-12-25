@@ -52,14 +52,14 @@ async def temporal(app: FastAPI) -> FakeTemporal:
 
 
 async def _sync(app: FastAPI, github: MirrorGitHub) -> None:
-    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
 
 
 async def test_a_task_labelled_ready_starts_at_the_next_sync_pass(
     app: FastAPI, github: MirrorGitHub, temporal: FakeTemporal
 ) -> None:
     github.add(1, READY, "type:bug")
-    report = await sync_and_start(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    report = await sync_and_start(app.state, FakeApp(github), Deadline(60))
     assert report.started == temporal.started == ["run-gh-acme-app-1-1"]
 
 
@@ -73,7 +73,7 @@ async def test_a_project_registered_without_a_checkout_starts_its_ready_task(
         await session.execute(update(Project).where(Project.name == PROJECT).values(path=None))
         await session.commit()
 
-    report = await sync_and_start(app.state, FakeApp(home), Deadline(60))  # type: ignore[arg-type]
+    report = await sync_and_start(app.state, FakeApp(home), Deadline(60))
 
     assert report.started == temporal.started == ["run-gh-acme-app-1-1"]
 

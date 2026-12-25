@@ -66,7 +66,10 @@ def agent_input(
 ) -> AgentStepInput:
     """Return the agent step input of the chat's first turn, as far as its launch goes (`fact.sdk.agents`)."""
     picked = opening_choice(step, run)
-    own: Harness | None = step.choices.get(picked or "", step.harness)
+    chosen = step.choices.get(picked or "", step.harness) or cls.harness or HARNESS
+    if not isinstance(chosen, Harness):  # `fact.sdk.check` refuses a chooser for an `Interactive` step
+        msg = f"{step.id} needs a harness value, not a chooser: its turns resume one session"
+        raise TypeError(msg)
     limits = resolve(run.step_defaults).agent
     return AgentStepInput(
         run_id=run.run_id,
@@ -75,7 +78,7 @@ def agent_input(
         handle=handle,
         task=run.task,
         prompt_name=step.prompt,
-        harness=own or cls.harness or HARNESS,
+        harness=chosen,
         max_turns=limits.max_turns,
         permission_mode=limits.permission_mode,
         home_repo=run.home_repo,
@@ -147,7 +150,7 @@ def prepare_workflow(project: str, build_id: str, workflows: Mapping[str, type[F
         return chat is not None and await prepare(chat, spec.run)
 
     run.__module__, run.__qualname__ = __name__, f"{name}.run"  # Temporal: defined on the class itself
-    cls.run = workflow.run(run)  # type: ignore[attr-defined]
+    cls.run = workflow.run(run)  # ty: ignore[missing-attribute] - `PrepareWorkflow` declares no `run`: this adds it
     workflow.defn(name=PREPARE_WORKFLOW)(cls)
     setattr(module, name, cls)
     return cls

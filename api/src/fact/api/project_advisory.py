@@ -15,6 +15,7 @@ took it meanwhile started after the request and serves it. So no call is lost.
 import contextlib
 import hashlib
 
+from fact.core.db import changed_rows
 from fact.core.scheduler_models import ProjectRequest
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -93,8 +94,8 @@ class AdvisoryLease:
     async def _take_request(self, *, only_if_free: bool = False) -> bool:
         """Delete the project's request; True when there was one (with `only_if_free`: and the lock is ours again)."""
         async with self._sessions() as session:
-            found = await session.execute(delete(ProjectRequest).where(ProjectRequest.project == self.project))
-            if found.rowcount != 1:  # type: ignore[attr-defined]
+            found = await changed_rows(session, delete(ProjectRequest).where(ProjectRequest.project == self.project))
+            if found != 1:
                 return False
             if only_if_free and not await self._try_lock():
                 return False  # the request stays for whoever holds the lock now (rolled back below)

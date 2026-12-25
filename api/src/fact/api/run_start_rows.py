@@ -26,11 +26,7 @@ RESERVE_ATTEMPTS = 3
 
 
 def _trigger(*, scheduled: bool, plan: bool, restart: bool) -> RunTrigger:
-    if restart:
-        return RunTrigger.RESTART
-    if plan:
-        return RunTrigger.PLAN
-    return RunTrigger.SCHEDULER if scheduled else RunTrigger.MANUAL
+    return RunTrigger(_route_trigger(scheduled=scheduled, plan=plan, restart=restart))
 
 
 def _background_trigger(scores: list[str] | None, benchmark: BenchmarkStart | None) -> RunTrigger | None:
@@ -42,7 +38,11 @@ def _background_trigger(scores: list[str] | None, benchmark: BenchmarkStart | No
 
 def _route_trigger(*, scheduled: bool, plan: bool, restart: bool) -> RouteTrigger:
     """Say what started the run, as the `route` hook reads it (`TaskInfo.trigger`)."""
-    return _trigger(scheduled=scheduled, plan=plan, restart=restart).value  # type: ignore[return-value] - a value of both
+    if restart:
+        return "restart"
+    if plan:
+        return "plan"
+    return "scheduler" if scheduled else "manual"
 
 
 async def _reserve(  # noqa: PLR0913 - the run's fields

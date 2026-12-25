@@ -10,7 +10,6 @@ import contextlib
 import json
 import subprocess
 import sys
-from typing import Any
 
 from fact.harness.claude_code.live_relay import Relay
 
@@ -20,18 +19,14 @@ MODULE = "fact.harness.claude_code.live_launch"
 def _launch() -> int:
     """Start the relay detached (its own session, or process group on Windows) and exit, its stdout passed on."""
     config = sys.stdin.buffer.read()
-    if sys.platform == "win32":
-        detach: dict[str, Any] = {
-            "creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW,
-        }
-    else:
-        detach = {"start_new_session": True}
+    windows = sys.platform == "win32"
     relay = subprocess.Popen(  # noqa: S603 - this interpreter, this module
         [sys.executable, "-P", "-m", MODULE, "serve"],
         stdin=subprocess.PIPE,
         stdout=sys.stdout.fileno(),
         stderr=subprocess.DEVNULL,
-        **detach,
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW if windows else 0,
+        start_new_session=not windows,
     )
     assert relay.stdin is not None  # noqa: S101
     with relay.stdin:

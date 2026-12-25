@@ -21,7 +21,7 @@ from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from fact.core.version_models import FactoryVersion
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import NotNullable, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -139,7 +139,7 @@ async def version(
     """Return the API's version and every version with open runs, with the project versions they are pinned to."""
     rows = (
         await session.execute(
-            select(Project.name, Run.worker_version, Run.home_sha, Run.config_version, Run.built_in)
+            select(Project.name, NotNullable(Run.worker_version), Run.home_sha, Run.config_version, Run.built_in)
             .join(Project, Project.id == Run.project_id)
             .where(Run.status.in_(OPEN), Run.worker_version.is_not(None))
         )

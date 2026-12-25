@@ -91,7 +91,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `AGENTS.md`, `CLAUDE.md` | Instructions for agents; `CLAUDE.md` only imports `AGENTS.md` |
 | `fact.yaml` | The factory settings of `fact dev`. Its `projects` list is deprecated: imported once into the registry, in dev only |
 | `fact.production.yaml` | The hosted factory's overlay (`FACT_ENV=production`) |
-| `pyproject.toml` | The uv workspace, fact's version, and the ruff, import-linter and pytest settings |
+| `pyproject.toml` | The uv workspace, fact's version, and the ruff, ty, import-linter and pytest settings |
 | `core/` | `fact.core`: settings, logging, database models, migrations, artifact store, shared types |
 | `api/` | `fact.api`: the FastAPI app |
 | `worker/` | `fact.worker`: the Temporal workers and activities |
@@ -130,6 +130,7 @@ fact commits no skill of its own. Skills come from the `kahnclaude` plugin, enab
 | Web UI | Vite, React, TypeScript, TanStack Router and Query, Tailwind CSS, pnpm | A typed client generated from the API's OpenAPI snapshot |
 | Site | Astro (static), Tailwind CSS, pnpm | |
 | Lint and format | ruff check (`select = ALL`), ruff format (120 columns) | Enforced by pre-commit |
+| Types | ty, on each package's `src/` (`[tool.ty]`) | Checked by `scripts/check.py lint` and CI. A line it is wrong about takes `# ty: ignore[<rule>] - <reason>`; an ignore no longer needed fails the check |
 | Package boundaries | import-linter | Checked by pre-commit and CI |
 | Tests | pytest with pytest-asyncio (auto mode), pytest-timeout (60 s), pytest-randomly and pytest-xdist | A deadlocked test fails with its stack; the order is shuffled on each run |
 

@@ -57,7 +57,7 @@ async def test_a_parent_runs_by_its_work_type_whatever_the_label_order() -> None
     github.add(issue(3, labels=(READY, "type:chore", "type:epic")))
     github.add(issue(5, labels=(READY,)))  # a leaf without a type label runs as a feature
     src = source(github)
-    assert [(await src.get(f"gh:acme/app#{n}")).type for n in (1, 3, 5)] == ["chore", "chore", "feature"]  # type: ignore[union-attr]
+    assert [(await src.get(f"gh:acme/app#{n}")).type for n in (1, 3, 5)] == ["chore", "chore", "feature"]
 
 
 async def test_one_parent_request_per_issue_per_read() -> None:

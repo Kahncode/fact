@@ -28,7 +28,7 @@ open runs, who spoke last in each and, as the list does, whether its session may
 
 import asyncio
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.temporal import run_client
@@ -47,6 +47,7 @@ from pydantic import BaseModel
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
+from temporalio.client import WorkflowHandle
 
 log = get_logger(__name__)
 
@@ -148,10 +149,10 @@ async def _ready(request: Request, session: AsyncSession, runs: list[Run]) -> se
             continue
         handles.append((run.id, client.get_workflow_handle(run.workflow_id)))
 
-    async def ready(run_id: str, handle: object) -> str | None:
+    async def ready(run_id: str, handle: WorkflowHandle[Any, Any]) -> str | None:
         try:
             status = await asyncio.wait_for(
-                handle.query(STATUS, result_type=WorkflowStatus),  # type: ignore[attr-defined]
+                handle.query(STATUS, result_type=WorkflowStatus),
                 STATUS_TIMEOUT,
             )
         except Exception as exc:  # noqa: BLE001 - a status that cannot be read: the chat reads `your_turn`

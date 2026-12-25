@@ -19,7 +19,7 @@ A request outside an acting run raises `NoActingRunError`: never a fallback to t
 storage request is sent without them (`auth=None`). The caches are process-local and only save calls.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -69,7 +69,7 @@ def acting_run() -> ActingRun:
 
 
 @contextmanager
-def acting(run: ActingRun | None) -> Iterator[None]:
+def acting(run: ActingRun | None) -> Generator[None]:
     """Act for `run` within the block (the interceptor's, and tests')."""
     token = _acting.set(run)
     try:

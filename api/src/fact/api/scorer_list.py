@@ -22,7 +22,7 @@ from fact.core.project_config import ProjectConfig
 from fact.core.scorers import ScorerRow
 from fact.core.settings import Settings
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import NotNullable, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -62,7 +62,7 @@ def _used_by(config: ProjectConfig | None, name: str) -> list[str]:
 async def _scores(session: AsyncSession, project: Project) -> tuple[dict[str, list[str]], dict[str, int]]:
     """Each scorer's score names, and how many of the project's runs it scored."""
     query = (
-        select(RunScore.scorer, RunScore.name, func.count(func.distinct(RunScore.run_id)))
+        select(NotNullable(RunScore.scorer), RunScore.name, func.count(func.distinct(RunScore.run_id)))
         .join(Run, Run.id == RunScore.run_id)
         .where(Run.project_id == project.id, RunScore.scorer.is_not(None))
         .group_by(RunScore.scorer, RunScore.name)
@@ -71,7 +71,7 @@ async def _scores(session: AsyncSession, project: Project) -> tuple[dict[str, li
     for scorer, name, _ in await session.execute(query):
         names.setdefault(scorer, []).append(name)
     runs = (
-        select(RunScore.scorer, func.count(func.distinct(RunScore.run_id)))
+        select(NotNullable(RunScore.scorer), func.count(func.distinct(RunScore.run_id)))
         .join(Run, Run.id == RunScore.run_id)
         .where(Run.project_id == project.id, RunScore.scorer.is_not(None))
         .group_by(RunScore.scorer)

@@ -81,7 +81,7 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
         project=member.project,
         task_key=row.key,
         task_id=parse_key(row.key).id,
-        priority=row.priority,  # type: ignore[arg-type]
+        priority=row.priority,
         waiting_on=list(row.waiting_on or []),
         gated_by=gated_by,
         hold=project_hold(member) or own,
@@ -112,7 +112,8 @@ async def _with_holds(
     """Return the rows the scheduler offers, each with its hold; their ancestors and runs are read for them alone."""
     rows = await with_ancestors(session, ready)
     await load_links(session, ready)
-    tasks = [_task(r, rows, by_project[r.project]) for r in ready if _offered(r, by_project[r.project])]
+    members = [(r, by_project[r.project]) for r in ready if r.project is not None]
+    tasks = [_task(r, rows, member) for r, member in members if _offered(r, member)]
     histories = await run_histories(session, keys={t.task_key for t in tasks})
     max_failed = settings.concurrency.max_failed_runs
     kept = (apply_history(t, histories.get((t.project, t.task_key), []), max_failed) for t in tasks)

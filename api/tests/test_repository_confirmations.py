@@ -216,7 +216,7 @@ async def test_a_runs_workspace_holds_only_the_confirmed_repositories(app: FastA
         await session.commit()
         listed = [RepositoryConfig(full_name=n, role="code") for n in (HOME, LIB, "other/repo")]
         config = ProjectConfig.model_construct(repositories=listed)
-        found = FoundTask(ProjectRef(name=NAME, home=HOME), config, check=None)  # type: ignore[arg-type]
+        found = FoundTask(ProjectRef(name=NAME, home=HOME), config, check=None)
 
         workspace = await admitted_workspace(session, found)
 

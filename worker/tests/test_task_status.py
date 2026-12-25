@@ -60,7 +60,7 @@ def _spec(event: TaskEvent, **kw: object) -> ReportStatusInput:
 
 async def _report(event: TaskEvent, **kw: object) -> list[tuple[str, Any]]:
     source = FakeSource()
-    await report(source, _spec(event, **kw))  # type: ignore[arg-type]
+    await report(source, _spec(event, **kw))
     return source.calls
 
 
@@ -199,7 +199,7 @@ async def test_activity_does_not_retry_a_refusal(tmp_path: Path, monkeypatch: py
         await TaskStatusActivities(Settings(), registry=_project(tmp_path)).report_status(_spec("run_started"))
     assert isinstance(err.value, ApplicationError) == permanent
     if permanent:
-        assert err.value.non_retryable  # type: ignore[union-attr]
+        assert err.value.non_retryable
 
 
 @pytest.mark.parametrize(

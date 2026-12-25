@@ -98,7 +98,7 @@ async def test_a_renewal_that_raises_is_tried_again_and_the_lease_stays_held(
     async with held.held():
         await asyncio.wait_for(held.renewed.wait(), timeout=5)
 
-    assert (await held.row()).holder == "holder"  # type: ignore[union-attr]
+    assert (await held.row()).holder == "holder"
 
 
 async def test_renewals_failing_until_the_ttl_ran_out_lose_the_lease(
@@ -187,6 +187,6 @@ async def test_the_service_checks_in_to_the_temporal_monitor_only_once_temporal_
     checked_in: list[str],
 ) -> None:
     with reporting() as sent:
-        await check_temporal(Temporal(health))  # type: ignore[arg-type]
+        await check_temporal(Temporal(health))
 
     assert [(c["monitor_slug"], c["status"]) for c in sent.check_ins] == [("temporal", status) for status in checked_in]

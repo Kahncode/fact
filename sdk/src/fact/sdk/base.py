@@ -269,7 +269,7 @@ def define[W: FactWorkflow](name: str) -> Callable[[type[W]], type[W]]:
             return await self.fact_run.lifecycle.run_lifecycle(run_input)
 
         run.__module__, run.__qualname__ = cls.__module__, f"{cls.__qualname__}.run"  # Temporal: defined on `cls`
-        cls.run = workflow.run(run)  # type: ignore[attr-defined]
+        cls.run = workflow.run(run)  # ty: ignore[missing-attribute] - `FactWorkflow` declares no `run`: this adds it
         return workflow.defn(name=name)(cls)
 
     return apply

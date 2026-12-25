@@ -92,7 +92,7 @@ class FakeGitHub:
 async def _merge(fake: FakeGitHub, prs: list[PRRef], method: str = "squash", api: FakeApi | None = None) -> str:
     """Merge as a project run's control activity does: with the run's own `merge` token, from the API."""
     github = for_merge(run_scoped(api or FakeApi(TOKEN), httpx.MockTransport(fake.handle)))
-    spec = MergeChangeSetInput(run_id="r", prs=prs, method=method)  # type: ignore[arg-type]
+    spec = MergeChangeSetInput(run_id="r", prs=prs, method=method)
     activities = MergeActivities(github, merge_state_delay_s=0)
     with acting(RUN):
         return await ActivityEnvironment().run(activities.merge_change_set, spec)

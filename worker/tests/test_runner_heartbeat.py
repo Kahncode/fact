@@ -54,8 +54,8 @@ async def test_each_pool_carries_its_held_runs_the_version_and_how_its_harnesses
 
 async def test_the_record_status_reads_names_the_secrets_the_loaded_scripts_lack(tmp_path: Path, home: Path) -> None:
     version = ProjectWorkflows("acme", "o/acme", "a" * 40, tmp_path, "v", (ReadsWithASecret,))
-    workers = VersionWorkers(None, None, None, None, Machine("pc", {}), None)  # type: ignore[arg-type] - never reached
-    workers.on_pools["acme", "v"] = version, None  # type: ignore[assignment] - its workers are never asked
+    workers = VersionWorkers(None, None, None, None, Machine("pc", {}), None)
+    workers.on_pools["acme", "v"] = version, None
     record, slots = tmp_path / "beat.json", Slots(POOL, MachineSlots(1), tmp_path / "slots.json")
     transport = httpx.MockTransport(lambda _request: httpx.Response(200))
     async with httpx.AsyncClient(transport=transport) as http:

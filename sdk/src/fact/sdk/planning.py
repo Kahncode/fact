@@ -143,8 +143,8 @@ class PlanningSteps(Component):
             return await self.write(proposal, task_key=task_key)
         except ActivityError as exc:
             self.run.raise_if_stopped()
-            if _started_refusal(exc):
-                msg = f"the spec landed, but no task was written: {exc.cause.message} Then commit again to write the rest."
+            if (refusal := _started_refusal(exc)) is not None:
+                msg = f"the spec landed, but no task was written: {refusal} Then commit again to write the rest."
             else:
                 msg = f"the spec landed, but the tasks were not written: {exc.cause or exc}. Commit again to retry."
             raise CommitError(msg) from exc
@@ -225,6 +225,7 @@ def _written(result: ApplyResult) -> str:
     return "; ".join(p for p in parts if p) or "no task to write"
 
 
-def _started_refusal(exc: ActivityError) -> bool:
-    """Say whether Apply refused the proposal for a started task (`started_refusal`), writing nothing."""
-    return isinstance(exc.cause, ApplicationError) and exc.cause.type == STARTED_TASK_ERROR
+def _started_refusal(exc: ActivityError) -> str | None:
+    """Return why Apply refused the proposal for a started task (`started_refusal`), writing nothing; else None."""
+    refused = isinstance(exc.cause, ApplicationError) and exc.cause.type == STARTED_TASK_ERROR
+    return exc.cause.message if refused else None

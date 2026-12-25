@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from fact.api.project_advisory import AdvisoryLease
+from fact.core.db import changed_rows
 from fact.core.scheduler_models import ProjectLock
 from sqlalchemy import delete, update
 from sqlalchemy.exc import IntegrityError
@@ -58,51 +59,55 @@ class ProjectLease:
                     await session.rollback()
                 else:
                     return True
-                taken = await session.execute(
+                taken = await changed_rows(
+                    session,
                     update(ProjectLock)
                     .where(ProjectLock.project == self.project, ProjectLock.expires_at < now)
-                    .values(holder=self.holder, expires_at=now + LEASE, again=False)
+                    .values(holder=self.holder, expires_at=now + LEASE, again=False),
                 )
-                if taken.rowcount == 1:  # type: ignore[attr-defined]
+                if taken == 1:
                     await session.commit()
                     return True
-                asked = await session.execute(
-                    update(ProjectLock).where(ProjectLock.project == self.project).values(again=True)
+                asked = await changed_rows(
+                    session, update(ProjectLock).where(ProjectLock.project == self.project).values(again=True)
                 )
                 await session.commit()
-                if asked.rowcount == 1:  # type: ignore[attr-defined]
+                if asked == 1:
                     return False
                 # the holder let go between the insert and the update: no one would run for this call
 
     async def renew(self) -> bool:
         """Push the lease's expiry out again; False when it is not ours any more (it expired and was taken)."""
         async with self._sessions() as session:
-            renewed = await session.execute(
+            renewed = await changed_rows(
+                session,
                 update(ProjectLock)
                 .where(ProjectLock.project == self.project, ProjectLock.holder == self.holder)
-                .values(expires_at=datetime.now(UTC) + LEASE)
+                .values(expires_at=datetime.now(UTC) + LEASE),
             )
             await session.commit()
-            return renewed.rowcount == 1  # type: ignore[attr-defined]
+            return renewed == 1
 
     async def release(self) -> bool:
         """Let the lease go; False, keeping it, when a call came meanwhile: run once more, then release again."""
         async with self._sessions() as session:
-            gone = await session.execute(
+            gone = await changed_rows(
+                session,
                 delete(ProjectLock).where(
                     ProjectLock.project == self.project, ProjectLock.holder == self.holder, ~ProjectLock.again
-                )
+                ),
             )
-            if gone.rowcount == 1:  # type: ignore[attr-defined]
+            if gone == 1:
                 await session.commit()
                 return True
-            renewed = await session.execute(
+            renewed = await changed_rows(
+                session,
                 update(ProjectLock)
                 .where(ProjectLock.project == self.project, ProjectLock.holder == self.holder)
-                .values(again=False, expires_at=datetime.now(UTC) + LEASE)
+                .values(again=False, expires_at=datetime.now(UTC) + LEASE),
             )
             await session.commit()
-            return renewed.rowcount != 1  # type: ignore[attr-defined]  # not ours any more: nothing to do
+            return renewed != 1  # not ours any more: nothing to do
 
     async def drop(self) -> None:
         """Let the lease go whatever `again` says (the holder failed)."""

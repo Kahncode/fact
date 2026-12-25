@@ -103,7 +103,10 @@ def _describe(obj: object) -> dict[str, Json]:
         return {"entry_type": "enum", "values": {member.name: member.value for member in obj}}
     if inspect.isclass(obj):
         return _describe_class(obj)
-    return {"entry_type": "function", "signature": _signature(obj)}  # type: ignore[arg-type]
+    if not callable(obj):
+        msg = f"{obj!r} is neither a class nor a function: the snapshot describes nothing else"
+        raise TypeError(msg)
+    return {"entry_type": "function", "signature": _signature(obj)}
 
 
 def sdk_api() -> dict[str, Json]:

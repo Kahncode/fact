@@ -31,7 +31,7 @@ def route_table(app: FastAPI) -> list[Entry]:
             "policy": ", ".join(str(p) for p in route_policies(ctx.dependant)),
         }
         for route in app.routes
-        for ctx in route.effective_route_contexts()
+        for ctx in route.effective_route_contexts()  # ty: ignore[missing-attribute] - FastAPI's routes have it, but `app.routes` is typed Starlette's `BaseRoute`
         for method in sorted(ctx.methods or ())
         if method != "OPTIONS"
     ]

@@ -5,7 +5,7 @@ An internal task's (`fact:<project>/<name>`) is the mirror's own rows, any other
 `.fact/project.yaml` declares (`fact.api.task_ref.project_tasks`).
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fact.api.mirror.internal import internal_source
@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 @asynccontextmanager
 async def key_source(
     settings: Settings, session: AsyncSession, ref: ProjectRef, key: str
-) -> AsyncIterator[TaskSource | None]:
+) -> AsyncGenerator[TaskSource | None]:
     """
     Open the source of task `key` of project `ref`; None when the project names no task source.
 

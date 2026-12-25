@@ -106,10 +106,10 @@ class InteractiveSteps(InteractiveActionSteps):
                     continue
                 session.commit_error = None
                 if action.action == SessionActionType.FINISH:
-                    return session.output  # type: ignore[return-value] - always validated as `step.output`
+                    return session.output
                 if action.action == SessionActionType.COMMIT:
                     if await self._commit(session):
-                        return session.output  # type: ignore[return-value] - always validated as `step.output`
+                        return session.output
                     continue
                 if action.action == SessionActionType.APPLY:
                     await self._apply(session)

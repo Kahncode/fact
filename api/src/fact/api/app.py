@@ -1,7 +1,7 @@
 """The FastAPI app."""
 
 import asyncio
-from collections.abc import AsyncIterator, Coroutine
+from collections.abc import AsyncGenerator, Coroutine
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
@@ -110,7 +110,7 @@ from fastapi import FastAPI
 
 
 @asynccontextmanager
-async def background(work: Coroutine[None, None, None]) -> AsyncIterator[None]:
+async def background(work: Coroutine[None, None, None]) -> AsyncGenerator[None]:
     """Run `work` beside the block, canceled with it."""
     task = asyncio.create_task(work)
     try:
@@ -129,7 +129,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     analytics.start(settings)  # product events to PostHog, with `posthog.api_key` only
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         url = database_url(settings)
         # upgrade() starts its own event loop, so it runs in a thread.
         await asyncio.to_thread(migrate.upgrade, url)

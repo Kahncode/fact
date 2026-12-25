@@ -217,6 +217,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         for r in sorted(workspace, key=lambda r: r.merge_order)
     ]
     holding = found.ref.home.lower()
+    given: dict[str, Any] = {} if idle_stop is None else {"idle_stop": idle_stop}
     return RunInput(
         run_id=run_id,
         project=found.ref.name,
@@ -242,7 +243,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         reviewers=found.config.reviewers,
         proposal=proposal,
         resumed_session=resumed_session,
-        **({} if idle_stop is None else {"idle_stop": idle_stop}),
+        **given,
     )
 
 
