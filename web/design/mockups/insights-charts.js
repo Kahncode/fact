@@ -148,13 +148,13 @@ const INSIGHT_CHARTS = (() => {
   }
 
   /**
-   * A spread over columns (`SpreadChart`, `PointsChart`): each column's median as the line over a band from `low` to
-   * `high`; null leaves a gap. opts: marks [{ index, label }] (dashed, labelled), fade(i), rings [i], fmt, labels.
+   * A spread over columns (`SpreadChart`, `MeasureChart`): each column's median as the line over a band from `low` to
+   * `high`; null leaves a gap. opts: marks [{ index, label }] (dashed, labelled), fade(i), rings [i], fmt, labels, max (the top, when not the highest value).
    */
-  function spread(cols, { labels, marks = [], fade, rings = [], fmt = String, height = 150, picked } = {}) {
+  function spread(cols, { labels, marks = [], fade, rings = [], fmt = String, height = 150, picked, max } = {}) {
     const TOP = 36, BASE = TOP + height, H = BASE + (rings.length ? 38 : 24);
     const n = cols.length;
-    const top = niceTop(Math.max(...cols.filter(Boolean).map((c) => c.high)));
+    const top = max ?? niceTop(Math.max(...cols.filter(Boolean).map((c) => c.high)));
     const y = (v) => BASE - (v / top) * height;
     const cx = columns(n, 48, 16);
     const runs = [];
