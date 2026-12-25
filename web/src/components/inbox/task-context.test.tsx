@@ -16,19 +16,22 @@ import { http, server } from "@/test/server";
 
 // the API refuses a key it cannot parse (422), as it did the seed's `task:seed-running`
 function serveRefusal() {
+  const reads: string[] = [];
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json(taskPage([])),
     ),
-    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
-      response(422).json({
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ params, response }) => {
+      reads.push(params.key);
+      return response(422).json({
         detail: [{ loc: ["path", "key"], msg: "not a task key", type: "value_error" }],
-      }),
-    ),
+      });
+    }),
   );
+  return reads;
 }
 
-// the app's own query client, retries included, so the test sees how long the error takes to show
+// the app's own query client, retries included, so the test sees whether the refusal is asked again
 function renderTask(taskKey: string) {
   const client = new QueryClient();
   const ui = <TaskContext project="demo" taskKey={taskKey} />;
@@ -42,12 +45,12 @@ function renderTask(taskKey: string) {
 }
 
 test("a task the API refuses shows its error at once, not after the retries", async () => {
-  serveRefusal();
+  const reads = serveRefusal();
   renderTask("task:seed-running");
 
   const section = await screen.findByRole("region", { name: "Task" });
-  // findBy waits 1 s: the default retries' backoff alone would take 7 s
   expect(await screen.findByText("Could not load task:seed-running.")).toBeInTheDocument();
+  expect(reads).toHaveLength(1); // the default retries would have asked 4 times before the error showed
   expect(section).not.toHaveTextContent("Loading the task…");
   expect(screen.getByRole("button", { name: /Try again/ })).toBeInTheDocument();
 });
