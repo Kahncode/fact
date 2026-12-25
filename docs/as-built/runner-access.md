@@ -112,9 +112,9 @@ A `write` token is minted fresh for each push and revoked when the push ends ([p
 
 `GET /api/v1/runner/github-identity` gives the App's bot user, the author of a runner's commits.
 
-`POST /api/v1/runner/projects/{project}/base-token` mints a `contents: read` token for the repository a project extends. It is refused (403) unless the App reaches that repository through the installation of the home's own account, so a project never reads another account's private repository through fact.
+`POST /api/v1/runner/projects/{project}/base-token` mints a `contents: read` token for the project's home or the repository it extends. It is refused (403) unless the App reaches that repository through the installation of the home's own account, so a project never reads another account's private repository through fact, or when GitHub refuses to mint it for good. A rate limit or an outage is a 502, which the runner tries again.
 
-The runner asks for a base token only after git was refused without one. A public base needs none.
+The runner asks for it only after GitHub refused git without one. A public repository needs none.
 
 ## A project's control activities use the project's credentials
 

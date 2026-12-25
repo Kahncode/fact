@@ -60,7 +60,6 @@ from fact.core.pools import pool_owner
 from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import default_machine_id, runner_headers
 from fact.core.settings import Settings, get_settings
-from fact.worker.base_token import api_base_token
 from fact.worker.bases import Bases
 from fact.worker.builtin_versions import builtin_versions
 from fact.worker.capacity import Advertiser
@@ -74,6 +73,7 @@ from fact.worker.loader import ProjectWorkflows, factory_sha
 from fact.worker.machine_generations import MachineGenerations, heartbeat_path
 from fact.worker.namespaces import TemporalClients, in_namespaces
 from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task
+from fact.worker.read_token import api_read_token
 from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
 from fact.worker.route_holds import release_route_holds
@@ -230,7 +230,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             docker_watch.check()
         )  # before loading: without Docker it holds and refuses once, and the rounds load later
         refs = await (registry := ApiRegistry(http, settings.api_url)).projects()
-        bases = Bases.of(settings, local.remote_url, api_base_token(http, settings.api_url))  # one per process
+        bases = Bases.of(settings, local.remote_url, api_read_token(http, settings.api_url))  # one per process
         served = await in_namespaces(clients, await serve(settings, local, generation, refs, bases=bases))
         await _refuse_now(http, settings, served, runner_who(machine_))
         usage.newest = lambda: still_newest(settings, served)  # a draining generation never reads the endpoint

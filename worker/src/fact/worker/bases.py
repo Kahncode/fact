@@ -10,17 +10,17 @@ cache, `<data_dir>/repos/bases/`: one bare repository per base repository (`<own
 extracted once, by its tree hash (`trees/<tree>/`), which nothing writes again.
 
 Access (`docs/spec/project-config.md`, Shared workflows): git runs with no credential of the machine (no helper,
-no prompt), so a public base is read without one; when git is refused, `token` asks the API for a read token of the
-App installation of the home's own account, narrowed to the base (`POST /api/v1/runner/projects/{project}/base-token`,
-`fact.worker.base_token`),
-and a base fact cannot read even so is an `access` refusal. A ref is never interpreted: a full SHA is taken as is,
+no prompt), so a public base is read without one; when git is refused, `read_token` asks the API for a read token of
+the App installation of the home's own account, narrowed to the base (`fact.worker.read_token`,
+`fact.worker.remote_git`), and a base fact cannot read even so is an `access` refusal. The home is read with the same
+`read_token` (`fact.worker.home_git`). A ref is never interpreted: a full SHA is taken as is,
 anything else is what `ls-remote` lists under that name (`refs/heads/`, `refs/tags/`, peeled).
 """
 
 import asyncio
 import os
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,15 +30,15 @@ from fact.core.refusals import RefusalClass
 from fact.core.settings import REPO_ROOT, Settings
 from fact.sdk.extends import ExtendsError, combine, combined_version
 from fact.worker.base_store import BASES_SUBDIR, extracted, factory_repo, fresh, git, has_commit, init_bare, land
-from fact.worker.git_token import GITHUB_URL, push_config, redactor
+from fact.worker.git_token import GITHUB_URL, push_config
 from fact.worker.host_git import run_git
 from fact.worker.load_errors import BASE as BASE_CAUSE
-from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError, git_error
+from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError
+from fact.worker.read_token import ReadToken
+from fact.worker.remote_git import remote_git
 
 COMBINED_DIR = "fact-extends"  # in a home clone's `.git/`: each combined `.fact/`, by config version
 _SHA = re.compile(r"^[0-9a-f]{40}$")
-
-BaseToken = Callable[[str, str], Awaitable[str | None]]  # (project, base `owner/name`) to a read token, None: none
 
 
 @dataclass(frozen=True)
@@ -82,22 +82,22 @@ class Bases:
         store: Path,
         remote_url: Callable[[str], str],
         *,
-        token: BaseToken | None = None,
+        read_token: ReadToken | None = None,
         factory_root: Path = REPO_ROOT,
         factory_repository: str = "https://github.com/Kahncode/fact.git",
     ) -> None:
-        self._store, self._remote_url, self._token = store, remote_url, token
+        self._store, self._remote_url, self.read_token = store, remote_url, read_token
         self._factory_root, self._factory_repository = factory_root, factory_repository
         self._heads: dict[tuple[str, str], str] = {}  # (base, ref) to its SHA, this round
         self._extends: dict[str, ExtendsConfig] = {}  # project to the repository base it last named
         self.ls_remotes = 0  # `ls-remote`s run, for the round's own accounting (logs, tests)
 
     @classmethod
-    def of(cls, settings: Settings, remote_url: Callable[[str], str], token: BaseToken | None = None) -> Bases:
+    def of(cls, settings: Settings, remote_url: Callable[[str], str], read_token: ReadToken | None = None) -> Bases:
         return cls(
             settings.data_dir / BASES_SUBDIR,
             remote_url,
-            token=token,
+            read_token=read_token,
             factory_repository=settings.upgrade.repository,
         )
 
@@ -176,19 +176,17 @@ class Bases:
 
     async def _remote(self, project: str, base: str, args: list[str], cwd: Path) -> str:
         """Run a git command reaching the base: with no credential first, then with the API's token for it."""
-        code, lines = await run_git(args, cwd, push_config(GITHUB_URL, None))
-        if code == 0:
-            return "\n".join(lines)
-        first = git_error(args, cwd, code, lines)
-        if first.refusal_class != RefusalClass.ACCESS:
-            raise first
-        token = await self._token(project, base) if self._token is not None else None
-        if token is None:
-            raise _access_error(project, base, "it is private, or does not exist") from first
-        code, lines = await run_git(args, cwd, push_config(GITHUB_URL, token), redactor(token))
-        if code != 0:
-            raise _access_error(project, base, " ".join(lines)) from git_error(args, cwd, code, lines)
-        return "\n".join(lines)
+
+        async def token() -> str | None:
+            return await self.read_token(project, base) if self.read_token is not None else None
+
+        return await remote_git(
+            args,
+            cwd,
+            env=push_config(GITHUB_URL, None),
+            token=token,
+            refused=lambda why: _access_error(project, base, why),
+        )
 
     async def _tree(self, repo: Path, sha: str, path: str, name: str) -> str:
         code, lines = await run_git(["rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}:{path}"], repo)

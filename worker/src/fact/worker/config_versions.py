@@ -190,7 +190,7 @@ class ConfigVersions:
     async def _check_project(self, project: str, home: str) -> None:
         current = self.current.get(project)
         try:
-            sha = await self._ops.head(home)
+            sha = await self._ops.head(project, home)
         except Exception as exc:  # noqa: BLE001 - the home unreachable: asked again next round
             log.warning("config_head_unreadable", project=project, error=str(exc))
             await self._failed(refused_of(project, exc))

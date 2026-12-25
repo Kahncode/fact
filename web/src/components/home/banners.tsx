@@ -127,9 +127,32 @@ function PausedTitle({ project, problem }: { project: string; problem: Problem }
   );
 }
 
+/** A repository GitHub refuses fact: the line links its Inbox item, which holds the error and leads to Check access. */
+function AccessTitle({ project, problem }: { project: string; problem: Problem }) {
+  return (
+    <>
+      <CodeSpans text={problem.title} />
+      {problem.notification_id != null && (
+        <>
+          {" "}
+          <Link
+            to="/projects/$project/inbox"
+            params={{ project }}
+            search={{ item: problem.notification_id }}
+            className="text-sage-ink hover:underline"
+          >
+            See the error
+          </Link>
+        </>
+      )}
+    </>
+  );
+}
+
 /** A problem's line; a usage reserve's pause says its end in the local time zone, from its own field. */
 function ProblemTitle({ project, problem }: { project: string; problem: Problem }) {
   if (problem.case === "project_paused") return <PausedTitle project={project} problem={problem} />;
+  if (problem.case === "access_refused") return <AccessTitle project={project} problem={problem} />;
   if (problem.case !== "pool_reserve" || !problem.paused_until || !problem.pool) {
     return <CodeSpans text={problem.title} />;
   }

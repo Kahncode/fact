@@ -13,6 +13,7 @@ from fact.api.auth import pool_tokens
 from fact.api.project_home import HomeAccessError
 from fact.api.project_problem_inbox import keep_all
 from fact.core import generations
+from fact.core.capacity import not_running_hold
 from fact.core.generations import Generation
 from fact.core.settings import REPO_ROOT
 from fastapi import FastAPI
@@ -89,6 +90,32 @@ async def test_a_refusal_is_an_error_while_no_version_runs_and_a_warning_once_on
         REFUSAL["file"],
     )
     assert problem["notification_id"] is not None
+
+
+async def test_a_refused_repository_stands_for_the_hold_of_the_runners_it_keeps_from_running_the_project(
+    client: AsyncClient,
+) -> None:
+    await _heartbeat(client, "m1", not_running_hold("fact"))
+    error = "project fact: cannot read its home Kahncode/fact"
+    body = {
+        "notification_type": "error",
+        "project": "fact",
+        "title": "Project fact: GitHub refuses the factory its home",
+        "body": error,
+        "dedupe_key": "version_refused:fact:access",
+        "refusal": {"class": "access"},
+    }
+    made = await client.post("/api/v1/notifications", json=body)
+
+    (problem,) = (await client.get(PROBLEMS)).json()
+    assert (problem["case"], problem["severity"]) == ("access_refused", "error")
+    assert (problem["detail"], problem["notification_id"]) == (error, made.json()["id"])
+
+    await _heartbeat(client, "m2", "Docker is not available on this runner")  # another cause is still said
+    assert await _problems(client) == [("access_refused", "error"), ("runner_problem", "error")]
+
+    await _heartbeat(client, "m1")  # a version of it runs there
+    assert await _problems(client) == [("access_refused", "warning"), ("runner_problem", "warning")]
 
 
 async def test_no_runner_connected_is_an_error_and_an_inbox_item_until_one_connects(
