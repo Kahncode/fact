@@ -1,8 +1,8 @@
 """Shared by the scheduler tests: a factory with project `acme` (its issues in `task_repo`), `beta`, and fakes."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -157,8 +157,8 @@ class FakeTemporal(FakeSchedules, FakeRoute):
         self.started.append(id)
         self.inputs[id] = (wf_type, arg)
 
-    def get_workflow_handle(self, workflow_id: str, **_kwargs: object) -> FakeHandle:
-        return FakeHandle(self, workflow_id)
+    def get_workflow_handle(self, workflow_id: str, *, result_type: type[BaseModel] | None = None) -> FakeHandle:
+        return FakeHandle(self, workflow_id, result_type)
 
     async def list_schedules(self) -> AsyncIterator[object]:
         """No Schedule: the task sync finds nothing of its own to delete."""
@@ -175,8 +175,8 @@ async def _nothing() -> AsyncIterator[object]:
 
 
 class FakeHandle:
-    def __init__(self, temporal: FakeTemporal, workflow_id: str) -> None:
-        self.temporal, self.workflow_id = temporal, workflow_id
+    def __init__(self, temporal: FakeTemporal, workflow_id: str, result_type: type[BaseModel] | None = None) -> None:
+        self.temporal, self.workflow_id, self.result_type = temporal, workflow_id, result_type
 
     def fetch_history_events(self, **kwargs: object) -> AsyncIterator[HistoryEvent]:
         return self.temporal.fetch_history_events(**kwargs)
@@ -195,12 +195,20 @@ class FakeHandle:
     async def terminate(self, *, reason: str) -> None:  # noqa: ARG002
         self.temporal.terminated.append(self.workflow_id)
 
-    async def result(self, *, result_type: type[BaseModel] | None = None) -> BaseModel:
+    async def result(
+        self,
+        *,
+        follow_runs: bool = True,  # noqa: ARG002 - `WorkflowHandle.result`'s own parameters, and no others
+        rpc_metadata: Mapping[str, str | bytes] | None = None,  # noqa: ARG002
+        rpc_timeout: timedelta | None = None,  # noqa: ARG002
+    ) -> BaseModel | dict[str, Any]:
         closed = self.temporal.closed[self.workflow_id]
         if closed.failure is not None:
             raise closed.failure
         assert closed.result is not None
-        return (result_type or type(closed.result)).model_validate(closed.result.model_dump())
+        data = closed.result.model_dump()
+        # as the real converter: without the handle's result type, the payload decodes to plain data
+        return data if self.result_type is None else self.result_type.model_validate(data)
 
 
 @dataclass(frozen=True)

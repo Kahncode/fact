@@ -9,10 +9,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import temporal_server
 from analytics_stub import StubPostHog
 from fact.api.analytics import AnalyticsEvent
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
+from fact.api.sync.closed_runs import record_closed_runs
 from fact.api.sync.full_pass import sync_and_start
 from fact.api.sync.run import sync_pass
 from fact.core.enums import ChangeSetState, MergeReview, RunOutcome, RunStatus
@@ -21,11 +23,15 @@ from fact.core.run_output_keys import change_set_output
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import PRRef, RunResult
 from fastapi import FastAPI
+from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
 from scheduler_env import Closed, FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
 from task_repo import PROJECT
-from temporalio.client import WorkflowExecutionStatus
+from temporalio import workflow
+from temporalio.client import Client, WorkflowExecutionStatus
+from temporalio.contrib.pydantic import pydantic_data_converter
+from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
 POOL = "acme/local"  # acme's own pool
 FIRST, NEXT = "run-gh-acme-app-4-1", "run-gh-acme-app-5-1"  # the first two in start order
@@ -47,6 +53,27 @@ async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
     app.state.temporal = FakeTemporal()
     await connect_runner(app.state)
     return app.state.temporal
+
+
+@workflow.defn(name="ended_unreported")
+class EndedUnreported:
+    """Completes with a result, and never records its end."""
+
+    @workflow.run
+    async def run(self) -> RunResult:
+        return RunResult(outcome=RunOutcome.SUCCEEDED, summary="done")
+
+
+class OneClient:
+    """`app.state.temporal` on a real server: its one client for every namespace."""
+
+    address = "test"
+
+    def __init__(self, client: Client) -> None:
+        self._client = client
+
+    async def client(self, _namespace: str | None = None) -> Client:
+        return self._client
 
 
 async def _running(app: FastAPI, age: timedelta = timedelta(minutes=30)) -> str:
@@ -87,6 +114,27 @@ async def test_a_run_whose_workflow_succeeded_is_recorded_finished_and_its_slot_
     assert report.reconciled == [FIRST]
     assert temporal.described == [("fact-acme", FIRST)]  # read in its project's namespace
     assert temporal.started == [FIRST, NEXT]  # the freed slot went to the next task within the pass
+
+
+@pytest.mark.usefixtures("temporal")
+async def test_a_completed_workflow_whose_end_was_never_reported_is_recorded_from_a_real_server(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    run_id = await _running(app)
+    assert (await client.post("/api/v1/scheduler/off")).is_success  # the freed slot starts nothing on the server
+    async with await temporal_server.start_time_skipping(data_converter=pydantic_data_converter) as env:
+        worker = Worker(
+            env.client, task_queue="ends", workflows=[EndedUnreported], workflow_runner=UnsandboxedWorkflowRunner()
+        )
+        async with worker:
+            await env.client.execute_workflow(EndedUnreported.run, id=FIRST, task_queue="ends")
+        app.state.temporal = OneClient(env.client)
+
+        recorded = await record_closed_runs(app.state)
+
+    run = await _run(app, run_id)
+    assert recorded == [FIRST]
+    assert (run.status, run.outcome, run.holds_slot) == (RunStatus.FINISHED, RunOutcome.SUCCEEDED, False)
 
 
 async def test_a_run_whose_workflow_was_terminated_is_recorded_as_a_forced_stop(

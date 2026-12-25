@@ -5,7 +5,7 @@ A run is asked to stop gracefully on its own version (`POST /runs/{id}/stop`), o
 handoff note and keeps its branch and PR. Once it shows `stopped`, its task starts again as a restart (`POST /runs`
 with `restart_of`: the factory's start, which a pool's pause and the project's budget hold). It releases the hold the
 stop added; the new run resumes the branch, reuses the PR and gets the note in its task block. A refused start is
-logged and skipped. A run that ended another way (merged, closed, needs a person) is not started again.
+logged and skipped, and the API refuses a dry run's (a restart is a live run). A run that ended another way (merged, closed, needs a person) is not started again.
 """
 
 from collections.abc import Callable

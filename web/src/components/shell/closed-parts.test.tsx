@@ -71,8 +71,7 @@ test("a project page shows its counts and loads no chat list, no inbox and no pr
     </QueryClientProvider>,
   );
 
-  // The page asks for its counts only once it is loaded and the session known: a `findBy` from the start would time all
-  // of that against its one second.
+  // the page asks for its counts only once it is loaded and the session known
   await countsRead;
   expect(await screen.findByLabelText("3 your turn")).toBeInTheDocument();
   expect(await screen.findByRole("link", { name: "Chats, 5 your turn" })).toBeInTheDocument();

@@ -1,5 +1,5 @@
 """
-A run's end that holds its task holds it before the task is free: no scheduler pass starts it in between.
+A run's end that holds or closes its task does so before the task is free: no scheduler pass starts it in between.
 
 acme's issues on a pool of one slot: the run of #4, first in start order, ends while #5 waits.
 """
@@ -145,6 +145,22 @@ async def test_a_run_that_needs_a_person_leaves_its_task_held_though_the_label_f
     assert len(refused_labels) == 1
     assert NEEDS_HUMAN in acme_github.issues[4].labels
     assert temporal.started == [FIRST, NEXT]  # the freed slot went to the task that waited
+
+
+async def test_a_run_that_found_nothing_to_do_never_has_its_task_started_again(
+    client: AsyncClient,
+    env: WorkflowEnvironment,
+    temporal: FakeTemporal,
+    reports: TaskStatusActivities,
+    acme_github: MirrorGitHub,
+) -> None:
+    spec = temporal.inputs[FIRST][1]
+    assert isinstance(spec, RunInput)
+
+    await _end(client, env, spec, reports, RunOutcome.NOTHING_TO_DO)
+
+    assert acme_github.issues[4].state == "closed"
+    assert temporal.started == [FIRST, NEXT]  # its task was closed before the run freed it
 
 
 async def test_a_run_that_failed_under_the_cap_frees_its_task_at_once(

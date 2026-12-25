@@ -2,9 +2,9 @@
 A benchmark task's points (`fact.core.benchmarks.BenchmarkPoint`), read from its runs.
 
 A point's runs are the benchmark runs started for it (`BenchmarkRun`) that count (`counts_as_run`: a start that never
-reached Temporal does not) and ran its key: a run whose worker recorded another config or fact version (the version
-changed while it waited) belongs to no point. A point is *full* once that many reach its `repetitions`, the runs still
-going included, so a fill never starts more than it needs.
+reached Temporal does not; nor does a lost run, `LostRun`, which measured nothing) and ran its key: a run whose worker
+recorded another config or fact version (the version changed while it waited) belongs to no point. A point is *full*
+once that many reach its `repetitions`, the runs still going included, so a fill never starts more than it needs.
 
 `points_out` aggregates the ended ones: how many, how many succeeded, the median and spread (lowest, highest) of cost,
 machine time, wall time and each score (each run's latest value of that name), and the runtime versions its agent
@@ -21,9 +21,10 @@ from fact.api.run_start import counts_as_run
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus
 from fact.core.models import Run, Step
+from fact.core.recovery_models import LostRun
 from fact.core.score_models import RunScore
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
@@ -107,7 +108,7 @@ async def point_runs(session: AsyncSession, points: Sequence[BenchmarkPoint]) ->
     query = (
         select(BenchmarkRun.point_id, Run)
         .join(Run, Run.id == BenchmarkRun.run_id)
-        .where(BenchmarkRun.point_id.in_(by_id), counts_as_run())
+        .where(BenchmarkRun.point_id.in_(by_id), counts_as_run(), ~exists().where(LostRun.run_id == Run.id))
         .order_by(Run.created_at, Run.id)
         .options(load_only(*RUN_COLUMNS))
     )
