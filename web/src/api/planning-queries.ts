@@ -5,6 +5,7 @@ import { refusal } from "@/api/refusal";
 import { useRefetchTasks } from "@/api/task-queries";
 import type { Proposal } from "@/lib/proposal";
 import { SESSION_POLL_MS } from "@/lib/refresh-times";
+import { useWhileMounted } from "@/lib/while-mounted";
 
 // The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state and
 // the task's conversation, New task and Plan (Continue), and the person's actions in the session (Send, edit the
@@ -51,13 +52,14 @@ function useRefetchRuns() {
 
 /**
  * New task: start a planning session, its session task's body the first message, and its run. `onStarted` hears of it at
- * once, before what the page shows is read again.
+ * once, before what the page shows is read again, unless the person has left the page.
  */
 export function useNewTask(
   project: string,
   onStarted: (started: Schemas["PlanningStarted"]) => void,
 ) {
   const refetch = useRefetchTasks();
+  const show = useWhileMounted(onStarted);
   return useMutation({
     /** `choice`: the model picker's pick, else the step's default. */
     mutationFn: async ({ message, choice }: { message: string; choice?: string | undefined }) => {
@@ -72,7 +74,7 @@ export function useNewTask(
       return data;
     },
     onSuccess: (started) => {
-      onStarted(started);
+      show(started);
       return refetch();
     },
   });
@@ -82,13 +84,14 @@ export function useNewTask(
  * Plan: start the project's planning workflow on the task. A draft resumes, `message` (a message sent to it) its first
  * turn's prompt. On a closed session task it is Continue: an uncommitted session resumes on the same task, a committed
  * one starts a new session task; the answer's `key` names it. `onStarted` hears of the run at once, before the task is read
- * again.
+ * again, unless the person has left the page.
  */
 export function usePlanTask(
   project: string,
   onStarted?: (started: Schemas["PlanningStarted"]) => void,
 ) {
   const refetch = useRefetchTasks();
+  const show = useWhileMounted(onStarted);
   return useMutation({
     mutationFn: async ({
       key,
@@ -108,7 +111,7 @@ export function usePlanTask(
       return data;
     },
     onSuccess: (started) => {
-      onStarted?.(started);
+      show(started);
       return refetch();
     },
   });

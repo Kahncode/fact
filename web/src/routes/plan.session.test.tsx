@@ -230,3 +230,41 @@ test("a new chat creates nothing until its first Send, which opens its chat", as
   });
   expect(started).toEqual(["Export items as CSV"]);
 });
+
+test.each([
+  ["a new chat's first message", <NewPlanningChat key="new" project="acme" />],
+  ["a committed plan's follow-up", <PlanningChat key="ended" project="acme" taskKey={KEY} />],
+])("%s opens nothing once the person left the page", async (_case, page) => {
+  serve(SESSION, { ...RUN, status: "finished", outcome: "succeeded" });
+  let answer: () => void = () => undefined;
+  const left = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const started = { key: "fact:acme/plan-2", run: STARTED };
+  server.use(
+    http.post("/api/v1/projects/{project}/planning-sessions", async ({ response }) => {
+      await left;
+      return response(201).json(started);
+    }),
+    http.post("/api/v1/projects/{project}/tasks/{key}/plan", async ({ response }) => {
+      await left;
+      return response(201).json(started);
+    }),
+  );
+  const { router, client, unmount } = renderWithRouter(page);
+  fireEvent.change(await screen.findByRole("textbox", { name: "Message" }), {
+    target: { value: "And JSON too" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await vi.waitFor(() => {
+    expect(client.isMutating()).toBeGreaterThan(0);
+  });
+
+  unmount();
+  answer();
+
+  await vi.waitFor(() => {
+    expect(client.isMutating()).toBe(0); // answered, and what follows the answer done
+  });
+  expect(router.history.location.pathname).toBe("/");
+});
