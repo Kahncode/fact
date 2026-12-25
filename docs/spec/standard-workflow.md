@@ -12,7 +12,7 @@ flowchart LR
     C2 --> U
     U --> P[open PRs] --> CI{CI}
     CI -- failed, max 2 fixes --> FC[fix CI] -- push --> P
-    CI -- green --> CL[classify]
+    CI -- green --> D[describe the change] --> CL[classify]
     CL -- auto_merge --> MG[merge]
     CL -- human_review --> W[wait for review]
     W -- approved, CI green --> MG
@@ -36,7 +36,7 @@ The workflow has no plan gate: the label `fact:ready`, which planning or a perso
 3. **Review** is an agent session that reads the change against the project's checklist (`.fact/prompts/review.md`), which always asks whether the change meets the task's acceptance criteria. It changes nothing.
 4. **Address review** runs when the review asks for changes, then the checks loop again. There is one round.
 5. **Learn** brings the repository's docs and context files in line with the change. An agent's context lives in the repositories, so every change keeps it current.
-6. **Ship** opens the PRs, gets CI green, classifies the change set, then merges it or waits for a person.
+6. **Ship** opens the PRs, gets CI green, describes the change again from its final diff, classifies the change set, then merges it or waits for a person.
 
 Each agent role is a session of its own, in the same sandbox and on the same branches. Merging needs no agent.
 
@@ -56,11 +56,13 @@ An agent step that does not pass ends the run, except `learn`.
 
 It is not required, so the run then goes on with the docs as they were.
 
-## The PR text comes from the sessions that write the change
+## The PR text comes from the sessions that write the change, then from the final diff
 
 `implement` answers the first title and summary. `address_review` answers new ones only when its change alters what the PR does: a new behaviour, a dropped part, a different approach. Otherwise the earlier text stays.
 
 `learn` never touches the PR's text.
+
+The PR opens with that text. Once CI is green, a read-only session [describes the change again](change-sets.md#described-again-from-the-final-diff) from the final diff: title, summary, assumptions and a verdict per criterion. It does so again after a rework, so the description matches the code that merges.
 
 ## A run without a change ships nothing
 
@@ -81,7 +83,7 @@ fact's own `Standard` uses `on_green="merge_all"`. A change set routed `human_re
 
 Waiting for an approval that always came held tasks back and cost base merges. What matters is knowing about the risky changes without blocking the flow.
 
-Two things still wait for a person: a path listed to be reviewed before the merge, such as the deploy files ([security](security.md)), and a deployment approval.
+Three things still wait for a person: a path listed to be reviewed before the merge, such as the deploy files ([security](security.md)), an acceptance criterion the final change does not meet, and a deployment approval.
 
 An ambiguous spec does not force a review on its own there (`review_spec_ambiguous` is off): before 1.0 fact makes broad breaking changes on purpose, so that signal flagged nearly every PR.
 

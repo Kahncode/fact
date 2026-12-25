@@ -5,12 +5,14 @@ Its title and body are the `describe` slot's; the framework adds `## Review` onc
 
 It reads the branch's head from GitHub, never from the run's clone: this is the control zone.
 
+`update_change_set`: give the PRs already open a new title and description, as another step in stage `open_pr`.
+
 `label_change_set`: label each PR with its classification and re-render its description with `## Review`, as a
 `github` step whose outputs hold the classification.
 """
 
-from fact.core.activity_contract import LABEL_CHANGE_SET, OPEN_CHANGE_SET
-from fact.core.change_set_inputs import LabelChangeSetInput, OpenChangeSetInput
+from fact.core.activity_contract import LABEL_CHANGE_SET, OPEN_CHANGE_SET, UPDATE_CHANGE_SET
+from fact.core.change_set_inputs import LabelChangeSetInput, OpenChangeSetInput, UpdateChangeSetInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL, GitHubAccess, GitHubError
 from fact.core.types import PRRef, WorkspaceHandle
@@ -21,6 +23,7 @@ from fact.worker.pull_requests import (
     repo_info,
     swap_label,
     update_pr_body,
+    update_pr_text,
 )
 from fact.worker.reporting import StepContext, StepReporter
 from temporalio import activity
@@ -71,6 +74,25 @@ class ChangeSetActivities:
                 raise
             step.finish(StepOutcome.PASSED, pr.url, outputs={"prs": [pr.model_dump()]})
         return [pr]
+
+    @activity.defn(name=UPDATE_CHANGE_SET)
+    async def update_change_set(self, spec: UpdateChangeSetInput) -> None:
+        """Update each PR by its number, so one merged or closed meanwhile is never opened again."""
+        change_set = spec.change_set
+        async with self._reporter.step(spec.run_id, OPEN_PR_STAGE, StepExecutor.GITHUB, change_set.attempt) as step:
+            github = self._app()
+            try:
+                for pr in spec.prs:
+                    token = await github.installation_token(pr.repo)
+                    async with github.api_client(token.token) as client:
+                        await update_pr_text(client, pr.repo, pr.number, change_set.title, _body(change_set))
+                    step.log(f"{pr.url}: title and description updated")
+            except GitHubError as exc:
+                if exc.status_code in PERMANENT_STATUSES:
+                    raise _non_retryable(str(exc)) from exc
+                raise
+            urls = ", ".join(pr.url for pr in spec.prs)
+            step.finish(StepOutcome.PASSED, urls, outputs={"prs": [pr.model_dump() for pr in spec.prs]})
 
     @activity.defn(name=LABEL_CHANGE_SET)
     async def label_change_set(self, spec: LabelChangeSetInput) -> None:

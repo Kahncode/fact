@@ -26,6 +26,7 @@ with workflow.unsafe.imports_passed_through():
         OPEN_CHANGE_SET,
         PUSH_BRANCH,
         PUSH_SECRET_REFUSED,
+        UPDATE_CHANGE_SET,
         WAIT_FOR_CI,
     )
     from fact.core.change_set_inputs import (
@@ -33,6 +34,7 @@ with workflow.unsafe.imports_passed_through():
         MergeChangeSetInput,
         MergeResult,
         PRDescription,
+        UpdateChangeSetInput,
         WaitForCIInput,
     )
     from fact.core.enums import ChangeSetState, MergeReview, StepOutcome
@@ -145,6 +147,19 @@ class PullRequestSteps(Component):
         run.human.note_outcome(OPEN_PR_STAGE, run.change_set.attempt, StepOutcome.PASSED)
         await self.record_change_set(ChangeSetState.OPEN)
         return run.prs
+
+    async def update(self, description: PRDescription) -> None:
+        """Give the open PRs a new title and body with no push, as the next attempt of `open_pr`; their heads stay."""
+        run = self.run
+        if run.change_set is None:
+            msg = "no change set: call `push` first"
+            raise RuntimeError(msg)
+        attempt = run.next_attempt(OPEN_PR_STAGE)
+        text = {"title": description.title, "body": description.body, "attempt": attempt}
+        run.change_set = run.change_set.model_copy(update=text)
+        spec = UpdateChangeSetInput(run_id=run.input.run_id, change_set=run.change_set, prs=list(run.prs))
+        await run.activity(UPDATE_CHANGE_SET, spec, type(None))
+        run.human.note_outcome(OPEN_PR_STAGE, attempt, StepOutcome.PASSED)
 
     async def record_change_set(self, state: ChangeSetState) -> None:
         """

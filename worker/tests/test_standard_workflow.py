@@ -73,10 +73,11 @@ async def test_green_path() -> None:
         ("implement", 1, "implement"),
         ("review", 1, "review"),
         ("learn", 1, "learn"),
+        ("describe_change", 1, "describe_change"),
         ("classify", 1, "classify"),  # once CI is green
     ]
     agents = [i for i, n in enumerate(order) if n == AGENT_STEP]
-    assert agents[2] < order.index(PUSH_BRANCH) < order.index(WAIT_FOR_CI) < agents[3]  # learn, then classify
+    assert agents[2] < order.index(PUSH_BRANCH) < order.index(WAIT_FOR_CI) < agents[3]  # learn, then the description
     (labeled,) = fakes.of(LABEL_CHANGE_SET)
     assert (labeled.stage_id, labeled.prs) == ("label_prs", [PR])
     assert labeled.change_set.classification.route == "auto_merge"
@@ -85,7 +86,7 @@ async def test_green_path() -> None:
         ("lint", 1, "lint"),
         ("test", 1, "test"),
     ]
-    (described,) = fakes.of(DESCRIBE_CHANGE_SET)
+    described, _ = fakes.of(DESCRIBE_CHANGE_SET)  # the PR opens with it, then the final diff's
     assert (described.title, described.summary) == (IMPLEMENT_TITLE, "implement done")  # never learn's
     assert [c.model_dump() for c in described.criteria] == [MET]  # a low finding needs no address_review
     assert [(c.name, c.outcome) for c in described.check_results] == [("lint", "passed"), ("test", "passed")]
@@ -112,6 +113,7 @@ async def test_two_failures_then_green() -> None:
         ("implement", 3, "fix_checks"),
         ("review", 1, "review"),
         ("learn", 1, "learn"),
+        ("describe_change", 1, "describe_change"),
         ("classify", 1, "classify"),
     ]
     fix = fakes.of(AGENT_STEP)[1]
@@ -228,7 +230,7 @@ async def test_retryable_block_resumes_the_session_once() -> None:
     result, _ = await run_standard(fakes, "run-retryable")
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    first, second, _review, _learn, _classify = fakes.of(AGENT_STEP)
+    first, second, _review, _learn, _described, _classify = fakes.of(AGENT_STEP)
     assert (first.attempt, first.resume_session_id) == (1, None)
     assert (second.stage_id, second.attempt, second.prompt_name) == ("implement", 2, "implement")
     assert second.resume_session_id == "s-1"
@@ -256,7 +258,7 @@ async def test_failed_error_resumes_the_session_once() -> None:
     result, _ = await run_standard(fakes, "run-no-answer")
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    _, again, _review, _learn, _classify = fakes.of(AGENT_STEP)
+    _, again, _review, _learn, _described, _classify = fakes.of(AGENT_STEP)
     assert (again.attempt, again.resume_session_id) == (2, "s-1")
     assert "structured final answer" in again.context
 
@@ -266,7 +268,7 @@ async def test_interrupted_worker_resumes_the_session() -> None:
     result, _ = await run_standard(fakes, "run-interrupted")
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    _, resumed, _review, _learn, _classify = fakes.of(AGENT_STEP)
+    _, resumed, _review, _learn, _described, _classify = fakes.of(AGENT_STEP)
     assert (resumed.attempt, resumed.resume_session_id) == (2, "s-1")
     assert "worker" in resumed.context
 

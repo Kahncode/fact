@@ -77,6 +77,11 @@ async def open_or_update_pr(
     return PullRequest(number=pr["number"], url=pr["html_url"], created=True)
 
 
+async def update_pr_text(client: httpx.AsyncClient, full_name: str, number: int, title: str, body: str) -> None:
+    body = _checked(body)
+    await client.patch(f"/repos/{full_name}/pulls/{number}", json={"title": title, "body": body})
+
+
 async def update_pr_body(client: httpx.AsyncClient, full_name: str, number: int, body: str) -> None:
     body = _checked(body)
     await client.patch(f"/repos/{full_name}/pulls/{number}", json={"body": body})

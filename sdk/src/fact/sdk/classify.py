@@ -51,12 +51,14 @@ class ClassifySteps(Component):
         stage_id: str = CLASSIFY_STAGE,
         harness: Harness | HarnessChooser | None = None,
         classifier: Script[Any, Any] | None = None,
+        concerns: Sequence[str] = (),
     ) -> Classification:
         """
         Classify the open change set from the rules' signals and one read-only session, then label its PRs.
 
         `harness` is the session's (a `ChangeSet` call's); None, the workflow's. `classifier` is asked the same
-        questions, and its answer only kept beside the session's.
+        questions, and its answer only kept beside the session's. `concerns` are reasons for a person's review found
+        before (an unmet criterion): whatever the session answers, they are among the classification's.
         """
         rules = rules or ClassifyRules()
         signals, problems = await self._classify_signals(prs, rules)
@@ -72,7 +74,7 @@ class ClassifySteps(Component):
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             answer = f"the classify session failed: {exc.cause or exc}"
         forced = run.spec_ambiguous and rules.review_spec_ambiguous  # else only the session weighs it
-        classification = decide(signals, answer, spec_ambiguous=forced, problems=problems)
+        classification = decide(signals, answer, spec_ambiguous=forced, problems=[*concerns, *problems])
         classification = classification.model_copy(update={"classifier": compared})  # the route is decided without it
         workflow.logger.info("classified %s: %s", classification.route, "; ".join(classification.reasons))
         await self.label_change_set(prs, classification)

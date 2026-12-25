@@ -5,13 +5,13 @@ Implement (the workspace is prepared and set up for it); loop lint (which fixes 
 stage, with fix sessions; review against the acceptance criteria, `address` if it asks for changes; `learn`; then
 `ship`, the `ChangeSet` step (`fact.sdk.change_set_step`), which marks the task done, opens the PR (its description filled from
 `.fact/templates/pr_body.md`, else the default template), loops CI with `fix_ci` sessions, merging the base only when
-GitHub says the PR conflicts or is out of date, and once CI is green classifies the change set (by `ship`'s `classify`
-rules and the project's `classify:` paths): one routed `auto_merge` is merged by fact with `ship`'s `merge_method` while `ship`'s `auto_merge` is on, and
+GitHub says the PR conflicts or is out of date, and once CI is green describes the change again from its final diff
+(`redescribe`), updates the PR and classifies the change set (by `ship`'s `classify` rules and the project's `classify:` paths): one routed `auto_merge` is merged by fact with `ship`'s `merge_method` while `ship`'s `auto_merge` is on, and
 the run ends `succeeded`, its change set output `merged`, with no notification.
 Otherwise the PRs are labeled `fact:needs-review`, `prs_ready` is sent and each PR follows GitHub's review flow: an
 approval merges it once CI is green on its head, whatever `auto_merge` says (it holds through fact's own pushes, which
 fact notes on the merged PR); a review requesting changes gets a `review_reply` session whose replies fact posts, and whose `implement`
-runs `rework`, the chain again from implement on the same PR (never classified again), while `reply` changes nothing;
+runs `rework`, the chain again from implement on the same PR (described again once CI is green, never classified again), while `reply` changes nothing;
 then the reviewer is asked again. A Comment review gets the same session, whose only decision is `reply`: its replies
 are posted, nothing changes, no review is asked again and the PR waits again. The run ends once every PR is merged or closed: it ends `succeeded`, its change set
 output `merged` if all were merged, else `closed`. Checks out of fixes ask a person at the `needs_human` gate (approve
@@ -20,15 +20,15 @@ gate. An agent that is blocked with a `question` asks it on the task (`fact.sdk.
 it, and one who stops it ends the run `needs_human`, like an agent blocked without a question; one that errors ends it
 `failed`. Every agent step but `learn` is required: one that does not pass ends the run (`fact.sdk.steps`); a `learn`
 that does not pass leaves the docs as they were. The PR title and summary come from `implement`, then from an `address`
-whose change alters what the PR does (one that answers none keeps the earlier text); `learn` only updates the docs,
-limited to `docs/**` and `**/*.md` (`Agent(paths=...)`): one that changes any other path is restored, pushes nothing and
+whose change alters what the PR does (one that answers none keeps the earlier text), until
+`redescribe` replaces them; `learn` only updates the docs, limited to `docs/**` and `**/*.md` (`Agent(paths=...)`): one that changes any other path is restored, pushes nothing and
 fails. A run whose implement changed nothing (a design or an investigation, delivered as a follow-up) runs no check,
 `review`, `address`, `learn` or `ship` (`needs_change`, `fact.sdk.changes`): it pushes nothing, opens no PR and ends
 once its follow-ups are filed. The framework runs the lifecycle around `steps()`: the start and end,
 task reporting, stop, teardown, and the run-end notifications (`fact.sdk.lifecycle`).
 
 The `coder` experiment (`.fact/project.yaml`) writes the code on another harness: its variant's harness runs
-implement, the checks' fixes, address and every session of `ship` (its CI fixes among them), in `rework` too; review
+implement, the checks' fixes, address and every session of `ship` (its CI fixes and `redescribe` among them), in `rework` too; review
 and learn stay on the workflow's. The default, and every project that does not declare `coder` (one extending
 `stock`), runs every step on the workflow's harness, as without it.
 
@@ -45,6 +45,7 @@ import json
 
 from fact.sdk import (
     Agent,
+    ChangeDescription,
     ChangeSet,
     Checks,
     ClassifierAnswer,
@@ -225,6 +226,15 @@ class Standard(Workflow):
         # spec is weighed by the classify session alone
         classify=ClassifyRules(
             review_spec_ambiguous=False,
+        ),
+        # the PR's text and criteria again, from the final diff: reads only, asks no one
+        redescribe=Agent(
+            "Describe the change",
+            prompt="describe_change",
+            answer=ChangeDescription,
+            pr_text=False,
+            ask=False,
+            writes=False,
         ),
         classifier=Script(
             "Ask the classifier",

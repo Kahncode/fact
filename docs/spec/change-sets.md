@@ -20,6 +20,17 @@ fact builds the text from run data, and agents write only the words. `ChangeSet`
 - The framework adds the `## Review` section once the change is classified, and a footer with the issue and the run's link, whatever the body says.
 - A session that implements lists the assumptions it made and says whether it found the spec ambiguous. The assumptions are in the description, which becomes the squash commit's body, so they stay in git's history.
 
+### Described again from the final diff
+
+The PR opens with what the sessions wrote before it. Review and CI fixes then change the code, so a step of its own describes the change again: `ChangeSet`'s `redescribe`, a read-only session with the project's prompt.
+
+- From the final diff and the task it answers the title, the summary, the assumptions that still hold, and a verdict with evidence for each acceptance criterion. fact updates the open PR with them.
+- It runs once CI is green, before classify, and again once CI is green after a CI fix, a resolved conflict or a rework changed the code. A clean merge of the base changes nothing it describes.
+- **A criterion it finds unmet waits for a person**, with the criterion as the reason, whichever model classifies and even under `merge_all`. No automatic fix follows.
+- Without a usable answer the earlier text stays, and that is a reason for a review.
+
+Why: filled from earlier answers, a description said a criterion was unmet after a session had fixed it, and named an old version number. It is apart from classify, which may later run on a classifier model that cannot write prose.
+
 ## How a change set ships
 
 `ChangeSet` opens the PRs, loops CI until it is green, classifies, then merges or waits for a review. Its arguments are in the workflow's code, so two workflows of one project can ship differently. The project's settings page shows them.
@@ -30,10 +41,11 @@ fact builds the text from run data, and agents write only the words. `ChangeSet`
 | `auto_merge` | on | Off, even a change set routed `auto_merge` waits for a review |
 | `merge_method` | `squash` | `squash`, `merge` or `rebase` |
 | `classify` | no paths | The `ClassifyRules`: `schema_paths`, `api_paths`, `always_review_paths`, `review_before_merge_paths`, and `review_spec_ambiguous` (on) |
+| `redescribe` | none | The session that describes the change again once CI is green |
 | `max_ci_fixes` | 2 | Fix sessions for CI |
 | `max_approved_syncs` | 5 | Base merges after an approval |
 
-The project's own `classify:` paths in `project.yaml` are added to the step's: both apply. A path in `review_before_merge_paths` waits for a person even under `merge_all`.
+The project's own `classify:` paths in `project.yaml` are added to the step's: both apply. A path in `review_before_merge_paths` waits for a person even under `merge_all`, and so does an unmet acceptance criterion.
 
 ## CI
 
@@ -98,6 +110,7 @@ It is routed `human_review` when any of these holds, else `auto_merge`:
 - a path matches `schema_paths`, `api_paths`, `always_review_paths` or `review_before_merge_paths`;
 - a published API is broken: a file under `api_paths` lost or changed something;
 - the task was closed while the run went on;
+- the step that describes the final change found an acceptance criterion unmet, or gave no usable answer;
 - a session found a security problem, rates the risk high, or calls the change a one-way door, hard to undo;
 - the signals or the session gave no valid answer, so nothing unjudged merges.
 
@@ -106,7 +119,7 @@ Assumptions alone never force a review.
 ### How it decides
 
 - **Rules first, with no model.** The path globs match the files GitHub lists for each PR, never the workspace's git, which the agent controls. The globs come from the version the run runs, never from its branch: a run must not edit the rules it is judged by.
-- **Then one read-only session** with the project's prompt (`.fact/prompts/classify.md`), the diff, the task, its criteria and the review's result. It answers risk, door and security findings, each with a reason.
+- **Then one read-only session** with the project's prompt (`.fact/prompts/classify.md`), the diff, the task, its criteria as last judged and the review's result. It answers risk, door and security findings, each with a reason.
 - **A classifier model is tried beside it** on the same change sets, asked the same risk, door and security questions at the same moment. It decides nothing, and it never fails or holds a run: without its key, or when its call fails or the diff does not fit, the `## Review` section says it gave no answer and why. It runs as part of the project's workflow, on the project's own key. Why: a decision model costs far less than a session, but gives no reasons and can be steered by the text it judges, so it is compared before anything relies on it.
 - **The two are compared in the PR**: the `## Review` section shows the session's and the classifier's answers side by side, each with its confidence and whether it would ask for a review. The session states its confidence itself, so it is not a probability like the classifier's, and the section says so.
 - **What it writes**: the label `fact:auto-merge` or `fact:needs-review` on every PR, and the `## Review` section with the signals, the ratings and their reasons, the assumptions and the findings.

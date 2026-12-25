@@ -156,7 +156,7 @@ async def test_implement_runs_the_chain_again_on_the_same_pr_without_classifying
     assert after.index(OPEN_CHANGE_SET) < after.index(WAIT_FOR_CI) < after.index(REQUEST_REVIEW)
     reply_at = next(i for i, s in enumerate(fakes.of(AGENT_STEP)) if s.prompt_name == "review_reply")
     rework = [s.prompt_name for s in fakes.of(AGENT_STEP)[reply_at + 1 :]]
-    assert rework == ["implement", "review", "learn"]
+    assert rework == ["implement", "review", "learn", "describe_change"]
     implement = fakes.of(AGENT_STEP)[reply_at + 1]
     assert implement.context.startswith("## Review round")
     assert "Rename `widget` to `gadget`." in implement.context
@@ -182,7 +182,7 @@ async def test_a_blocked_review_reply_ends_the_run_needs_human_with_its_pr() -> 
 async def test_a_review_reply_that_changed_the_workspace_is_refused_posts_nothing_and_ends_the_run() -> None:
     outside = {REPO: ["src/widget.py"]}
     reply = _reply("implement", "Rename `widget` to `gadget`.")
-    fakes = FakeActivities(review_script=["changes_requested"], comments=[COMMENT], changed_read_only=[outside])
+    fakes = FakeActivities(review_script=["changes_requested"], comments=[COMMENT], changed_read_only=[{}, outside])
     fakes.review_reply = [reply.model_copy(update={"outputs": {**reply.outputs, "step_id": "step-reply"}})]
     result, _ = await run_standard(fakes, "run-reply-refused", workflow_cls=Reviewed)
 

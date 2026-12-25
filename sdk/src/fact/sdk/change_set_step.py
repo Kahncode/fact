@@ -28,6 +28,13 @@ a loop out of attempts ends the run `needs_human`. Its slots, each replaceable b
 - `merge` (`merge_directly`): merge the PRs with the step's `merge_method`, each only at the head CI passed on (the
   head-SHA guard).
 
+`redescribe` (none by default) is an `Agent` describing the change again once CI is green, before classify, and after a
+rework: `redescribe=Agent("Describe the change", prompt="describe_change", answer=ChangeDescription, pr_text=False,
+ask=False, writes=False)`, inline its stage is `describe_change`. From the final diff it answers the title, the summary,
+the assumptions that still hold and each criterion's verdict, which `describe` then fills the open PRs with. A
+criterion it finds unmet waits for a person under any `on_green` (`fact.sdk.redescribe`). It changes no file: a session
+that did is undone and its answer dropped.
+
 How it merges and classifies are the step's own arguments: `merge_method` (`squash`, `merge` or `rebase`, default
 `squash`), `auto_merge` (default on: fact merges a change set routed `auto_merge` itself) and `classify`
 (`ClassifyRules`: the path globs `classify_signals` matches, and whether an ambiguous spec forces a review). The
@@ -49,7 +56,7 @@ round (the same session, deciding only `reply`), and the PR waits again. An appr
 an approved PR is synced with its base (at most `max_approved_syncs` times) and fixed for CI without a new approval.
 
 A call's `harness` (`await self.ship(review=review, harness=codex())`) runs every agent session that call starts on
-it, over each agent's own: the `ci_fix`, classify, `review_reply` and conflict resolve sessions, and the fixes of the
+it, over each agent's own: the `ci_fix`, `redescribe`, classify, `review_reply` and conflict resolve sessions, and the fixes of the
 checks a base merge runs again. The `rework` it calls is workflow code and passes its own; a slot of your own is too.
 Nothing is kept on the declaration: the next call starts from the declared harnesses again.
 
@@ -80,6 +87,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.classifier import CLASSIFIER_STAGE, checked_classifier
     from fact.sdk.classify import CLASSIFY_STAGE, LABEL_STAGE
     from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, OPEN_PR_STAGE
+    from fact.sdk.redescribe import REDESCRIBE_STAGE, checked_redescribe
     from fact.sdk.review import Review
     from fact.sdk.review_wait import REVIEW_REPLY_STAGE, REVIEW_STAGE
     from fact.sdk.run_machine import HarnessChooser
@@ -171,6 +179,7 @@ class ChangeSet(Step):
         open: OpenSlot | None = None,  # noqa: A002 - the slot's name
         merge: MergeSlot | None = None,
         classifier: Script[Any, Any] | None = None,
+        redescribe: Agent[Any] | None = None,
     ) -> None:
         super().__init__(label, StepExecutor.GITHUB)
         self.ci_fix: Agent[Any] | CIFixSlot = ci_fix or Agent("Fix CI", prompt=FIX_CI_STAGE)
@@ -183,6 +192,7 @@ class ChangeSet(Step):
         self.auto_merge = auto_merge
         self.classify = classify or ClassifyRules()
         self.classifier = checked_classifier(classifier)
+        self.redescribe = checked_redescribe(redescribe)
         self.describe_script = describe if isinstance(describe, Script) else None
         if isinstance(describe, Script):
             self.describe_slot: DescribeFn = describe_with_script(describe)
@@ -216,6 +226,8 @@ class ChangeSet(Step):
         if own_fix and fix is not None:
             entries.append(ManifestStage(fix.id, fix.label, agent, OPEN_PR_STAGE))
         entries.append(ManifestStage(RERUN_STAGE, "Re-run CI", github))  # a fix's temporary cause re-runs the jobs
+        if self.redescribe is not None and self.redescribe.name_if_unnamed(REDESCRIBE_STAGE):
+            entries.append(ManifestStage(self.redescribe.id, self.redescribe.label, agent))
         if self.on_green != "wait":
             if self.classifier is not None and self.classifier.name_if_unnamed(CLASSIFIER_STAGE):
                 entries += self.classifier.entries()

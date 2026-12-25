@@ -153,7 +153,7 @@ Every base merge after the approval counts against `max_approved_syncs` (5), one
 
 A read-only `review_reply` session reads the review and every maintainer comment since fact last pushed or last replied, and decides.
 
-- `implement`: the workflow's `rework(context)` runs with the session's instructions, then the same PR is pushed and CI looped. It is not classified again.
+- `implement`: the workflow's `rework(context)` runs with the session's instructions, then the same PR is pushed and CI looped. It is described again once CI is green, never classified again.
 - `reply`: nothing changes.
 
 fact posts the session's replies, asks the reviewer for another review, and sends a new `prs_ready`. A session that does not pass ends the run.

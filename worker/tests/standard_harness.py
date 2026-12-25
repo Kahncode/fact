@@ -68,6 +68,7 @@ async def workers(  # noqa: PLR0913 - the workflow, its activities and how they 
         fakes.merge_change_set,
         fakes.classify_signals,
         fakes.label_change_set,
+        fakes.update_change_set,
         fakes.sync_base,
         fakes.record_gate_opened,
         fakes.record_gate_answered,

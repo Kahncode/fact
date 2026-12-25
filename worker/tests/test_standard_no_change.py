@@ -74,7 +74,13 @@ async def test_a_run_with_a_change_runs_every_step() -> None:
     result, _ = await run_standard(fakes, "run-with-change")
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    assert [stage for stage, _, _ in agent_sessions(fakes)] == ["implement", "review", "learn", "classify"]
+    assert [stage for stage, _, _ in agent_sessions(fakes)] == [
+        "implement",
+        "review",
+        "learn",
+        "describe_change",
+        "classify",
+    ]
     assert [s.check for s in checks(fakes)] == ["lint", "test"]
     assert len(fakes.of(PUSH_BRANCH)) == len(fakes.of(OPEN_CHANGE_SET)) == 1
     assert len(fakes.of(WORKSPACE_CHANGED)) == 1  # asked once: a run keeps its change
