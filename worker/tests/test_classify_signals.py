@@ -59,7 +59,7 @@ class FakeGitHub:
         if path.endswith("/access_tokens"):
             return httpx.Response(201, json={"token": TOKEN, "expires_at": "2099-01-01T00:00:00Z"})
         if path == f"/repos/{REPO}/pulls/3/files":
-            return httpx.Response(200, json=self.files if request.url.params.get("page") == "1" else [])
+            return httpx.Response(200, json=self.files if request.url.params.get("page", "1") == "1" else [])
         if path == f"/repos/{REPO}/pulls/3":
             return httpx.Response(200, json={"base": {"ref": "main"}, "head": {"sha": HEAD}})
         if path == f"/repos/{REPO}/compare/main...{HEAD}":

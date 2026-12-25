@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 import httpx
 from fact.core.github import GitHubNotFoundError
+from fact.core.github.pages import GitHubListTooLongError, pages
 from temporalio.exceptions import ApplicationError
 
 BODY_MAX_CHARS = 65_536  # GitHub rejects a longer PR body; fact fails the step rather than cut it
@@ -119,7 +120,6 @@ async def merge_state(  # noqa: PLR0913 - the PR, the commit it must be about, a
     return None
 
 
-FILES_PAGE_SIZE = 100
 FILES_MAX = 3000  # GitHub lists at most this many files of a PR
 
 
@@ -147,15 +147,13 @@ async def pr_files(client: httpx.AsyncClient, full_name: str, number: int) -> li
 
     A PR with more files than GitHub lists (`FILES_MAX`) raises `PRFilesError`: a check must never pass on part of it.
     """
-    files: list[PRFile] = []
-    for page in range(1, FILES_MAX // FILES_PAGE_SIZE + 1):
-        params = {"per_page": str(FILES_PAGE_SIZE), "page": str(page)}
-        batch = (await client.get(f"/repos/{full_name}/pulls/{number}/files", params=params)).json()
-        files += [
-            PRFile(path=f["filename"], status=str(f.get("status", "")), previous=f.get("previous_filename"))
-            for f in batch
-        ]
-        if len(batch) < FILES_PAGE_SIZE:
-            return files
-    msg = f"PR #{number} of {full_name} changes more than the {FILES_MAX} files GitHub lists"
-    raise PRFilesError(msg)
+    path = f"/repos/{full_name}/pulls/{number}/files"
+    try:
+        # one under: GitHub cuts its list at `FILES_MAX`, so a list that long may not be the whole change
+        files = await pages(client, path, most=FILES_MAX - 1)
+    except GitHubListTooLongError as exc:
+        msg = f"PR #{number} of {full_name} changes more than the {FILES_MAX} files GitHub lists"
+        raise PRFilesError(msg) from exc
+    return [
+        PRFile(path=f["filename"], status=str(f.get("status", "")), previous=f.get("previous_filename")) for f in files
+    ]

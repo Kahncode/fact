@@ -27,6 +27,7 @@ import httpx
 from fact.core.github.access import GitHubAccess
 from fact.core.github.app_models import split_full_name
 from fact.core.github.client import GitHubError, GitHubNotFoundError
+from fact.core.github.pages import pages
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.tasks.base import GITHUB_PREFIX, dependency_key, parse_key
@@ -53,7 +54,6 @@ log = get_logger(__name__)
 
 __all__ = ["READY_LABEL", "GitHubIssuesSource", "acceptance_criteria", "complexity", "depends_on_lines", "task_type"]
 
-PER_PAGE = 100
 HISTORY_QUERY = (
     "query($owner: String!, $name: String!, $number: Int!) {\n"
     "  repository(owner: $owner, name: $name) { issue(number: $number) {\n"
@@ -154,11 +154,11 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
         parsed = parse_key(key)
         assert parsed.repo is not None  # noqa: S101 - a gh key always has one
         owner, name = split_full_name(parsed.repo)
-        url = f"/repos/{owner}/{name}/issues/{parsed.id}/dependencies/blocked_by?per_page={PER_PAGE}"
+        url = f"/repos/{owner}/{name}/issues/{parsed.id}/dependencies/blocked_by"
         blockers: list[str] = []
         try:
             async with self._client(parsed.repo) as client:
-                blockers = [self._remember(issue, parsed.repo) for issue in await self._pages(client, url)]
+                blockers = [self._remember(issue, parsed.repo) for issue in await pages(client, url)]
         except GitHubNotFoundError:  # an ancestor on a repository the App cannot read
             log.warning("task_blockers_unreadable", task_key=key)
         self._blockers[key.lower()] = blockers
@@ -185,9 +185,9 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
             self._sub_issues[own.lower()] = []
             return []  # GitHub says it has none: skip the request
         owner, name = split_full_name(self.repo)
-        url = f"/repos/{owner}/{name}/issues/{issue['number']}/sub_issues?per_page={PER_PAGE}"
+        url = f"/repos/{owner}/{name}/issues/{issue['number']}/sub_issues"
         keys = []
-        for sub in await self._pages(client, url):
+        for sub in await pages(client, url):
             key = self._remember(sub, self.repo)
             self._parents[key.lower()] = own
             if sub.get("state") == "open":

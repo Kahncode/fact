@@ -51,7 +51,7 @@ class FakeGitHub:
         if (static := STATIC.get((method, path))) is not None:
             return httpx.Response(static[0], json=static[1])
         if path == f"{PULL}/files":
-            return httpx.Response(200, json=self.files if request.url.params.get("page") == "1" else [])
+            return httpx.Response(200, json=self.files if request.url.params.get("page", "1") == "1" else [])
         if path == f"{PULL}/merge":
             if self.merge_status != httpx.codes.OK:
                 return httpx.Response(self.merge_status, json={"message": "Repository rule violations found"})

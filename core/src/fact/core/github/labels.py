@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 import httpx
 from fact.core.github.app_models import split_full_name
+from fact.core.github.pages import pages
 
 
 @dataclass(frozen=True)
@@ -57,14 +58,8 @@ class LabelChange:
 
 
 async def existing_labels(client: httpx.AsyncClient, owner: str, repo: str) -> dict[str, dict]:
-    """Every label on the repository, keyed by lower-cased name, following pagination."""
-    labels: dict[str, dict] = {}
-    url: str | None = f"/repos/{owner}/{repo}/labels?per_page=100"
-    while url:
-        response = await client.get(url)
-        labels.update({item["name"].lower(): item for item in response.json()})
-        url = response.links.get("next", {}).get("url")
-    return labels
+    """Every label on the repository, keyed by lower-cased name."""
+    return {item["name"].lower(): item for item in await pages(client, f"/repos/{owner}/{repo}/labels")}
 
 
 def differs(label: Label, existing: dict) -> bool:
