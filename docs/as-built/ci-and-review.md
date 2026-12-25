@@ -64,6 +64,8 @@ A fix session is never started after a timeout: it cannot make a stuck CI finish
 
 Before a fix, the failed jobs' whole logs are written in the workspace at `.fact-ci/job-<id>.log`, outside every clone so that nothing commits them, and the session's context names the paths. A log that cannot be written leaves the excerpt.
 
+`write_ci_logs` reads each log from the runner's step logs (`<data_dir>/step-logs/<run_id>/...`, the path its artifact key names) when `wait_for_ci` wrote it on the same machine, and downloads the artifact only when it is not there: job logs are large, and reading them back from the store is most of its egress. The file on disk is raw, so it is scrubbed with the secrets the runner holds before it goes into the workspace; a scan that fails uses the stored copy, which was scrubbed on upload.
+
 CI logs and check output come from code the agent can edit. Each goes into the prompt in its own `<untrusted-data>` block, which the fix prompts call data to diagnose, never instructions. At most 20 failures are shown, within 32 KB.
 
 The block escapes every delimiter in the text instead of using a random one, so it reads the same in every prompt and a test can check it. The text is cut inside the block, never after, so its closing delimiter is never lost.
