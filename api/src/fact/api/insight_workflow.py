@@ -5,7 +5,8 @@ Over the window's runs, as the project's (`fact.api.insights`), plus its workflo
 its headline numbers and its time day by day (`fact.api.insight_figures`). With `version`, the headline numbers, the
 stages and the manifest count only that version's runs in the window, compared with the previous version's runs in the
 window; without it, compared with the previous window of the same length. The days (`time_days`, each stage's `days`)
-always count every run that ended in the window, whenever it was created.
+always count every run that ended in the window, whenever it was created. The graph's edges and moves
+(`fact.api.stage_moves`) are one version's: `version`, else the newest run's.
 """
 
 from collections.abc import Mapping, Sequence
@@ -14,13 +15,14 @@ from datetime import date
 
 from fact.api.insight_figures import figures, stage_days, time_days
 from fact.api.insight_merges import merged_days
-from fact.api.insight_schemas import Headline, StageDay, StageInsight, WorkflowInsights
+from fact.api.insight_schemas import EdgeRuns, Headline, StageDay, StageInsight, StageMove, WorkflowInsights
 from fact.api.insight_stages import stage_insights
 from fact.api.insight_usage import model_usage, token_totals
 from fact.api.insight_versions import History, read_history, version_insights
 from fact.api.insights import RUN_COLUMNS, Seen, Window, read_runs, read_steps, run_days
 from fact.api.run_predicates import RunFacts, ended_between
 from fact.api.run_schemas import ManifestStage
+from fact.api.stage_moves import edge_runs, version_moves
 from fact.core.models import Run, Step
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -104,6 +106,25 @@ def _manifest(history: History, version: int | None) -> list[ManifestStage] | No
     return [ManifestStage.model_validate(stage) for stage in found] if found else None
 
 
+@dataclass(frozen=True)
+class _Graph:
+    version_runs: int
+    edges: list[EdgeRuns]
+    moves: list[StageMove]
+
+
+async def _graph(scope: _Scope, seen: Seen, history: History, version: int | None) -> _Graph:
+    """Count the drawn version's runs in the window along its edges, and read its moves."""
+    number = history.latest if version is None else version
+    if number is None:
+        return _Graph(0, [], [])
+    manifest = history.versions[number - 1].manifest
+    drawn = _of_version(seen, history, number)
+    ids = [run.id for run in drawn.runs]
+    moves = await version_moves(scope.session, scope.project_id, scope.workflow_type, manifest)
+    return _Graph(len(ids), edge_runs(ids, drawn.steps, manifest), moves)
+
+
 async def workflow_insights(  # noqa: PLR0913 - the route's parameters; `version` a keyword
     session: AsyncSession, project: str, project_id: int, workflow_type: str, window: Window, *, version: int | None
 ) -> WorkflowInsights:
@@ -115,7 +136,7 @@ async def workflow_insights(  # noqa: PLR0913 - the route's parameters; `version
     seen = await read_runs(session, project_id, window, workflow_type)
     current, previous = await _compared(scope, seen, history, version)
     ended, days = await _ended(scope), window.days()
-    headline = figures(current.runs, current.steps)
+    headline, graph = figures(current.runs, current.steps), await _graph(scope, seen, history, version)
     return WorkflowInsights(
         from_=window.start,
         to=window.end,
@@ -131,4 +152,7 @@ async def workflow_insights(  # noqa: PLR0913 - the route's parameters; `version
         time_days=time_days(days, ended.runs),
         versions=version_insights(history, seen.runs, seen.steps),
         manifest=_manifest(history, version),
+        version_runs=graph.version_runs,
+        edges=graph.edges,
+        moves=graph.moves,
     )

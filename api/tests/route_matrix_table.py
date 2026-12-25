@@ -139,6 +139,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare"): Rule.WRITE,
     ("POST", "/api/v1/runs/{run_id}/instructions"): Rule.WRITE,
     ("PUT", "/api/v1/runs/{run_id}/messages/{key}"): Rule.POOL_RUNNER,
+    ("GET", "/api/v1/runs/{run_id}/moves"): Rule.ANON_READ,
     ("GET", "/api/v1/runs/{run_id}/outputs"): Rule.ANON_READ,
     ("PUT", "/api/v1/runs/{run_id}/outputs/{key}"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/runs/{run_id}/outputs/{key}"): Rule.ANON_READ,
