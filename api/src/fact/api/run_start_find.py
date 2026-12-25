@@ -6,6 +6,14 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from fact.api.projects import registered
+from fact.api.run_now_rule import (
+    closed_refusal,
+    gated_refusal,
+    never_run_refusal,
+    own_refusal,
+    untrusted_refusal,
+    waiting_refusal,
+)
 from fact.api.run_start import FoundTask, StartError, admitted_workspace
 from fact.api.run_start_checks import _planning
 from fact.api.run_start_internal import find_internal
@@ -15,9 +23,7 @@ from fact.core.config_files import ConfigError
 from fact.core.generations import refused_incompatible
 from fact.core.project_config import incompatible
 from fact.core.settings import Settings
-from fact.core.tasks import is_gate_chat_task, is_internal, is_session_task
-from fact.core.tasks.github_fields import is_human_task
-from fact.core.tasks.issue_trust import describe
+from fact.core.tasks import is_internal
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,8 +31,14 @@ if TYPE_CHECKING:
     from fact.api.routers.run_start import RunStart
 
 
-async def find_to_start(settings: Settings, session: AsyncSession, body: RunStart, *, plan: bool = False) -> FoundTask:
-    """Find the task to start; refuse (409) one no run of may start now, whoever starts it."""
+async def find_to_start(
+    settings: Settings, session: AsyncSession, body: RunStart, *, plan: bool = False, run_now: bool = False
+) -> FoundTask:
+    """
+    Find the task to start; refuse (409) one no run of may start now, whoever starts it.
+
+    `run_now`: a person's Run now, which the task itself may refuse too (`fact.api.run_now_rule.own_refusal`).
+    """
     try:
         if is_internal(body.task_key):  # the project an onboarding task sets up is onboarding
             projects = await registered(session, onboarding=True)
@@ -48,37 +60,43 @@ async def find_to_start(settings: Settings, session: AsyncSession, body: RunStar
     if reason := str(mismatch) if mismatch else refused:
         raise HTTPException(status.HTTP_409_CONFLICT, f"{reason}: no run of it starts")
     if found.check.closed:  # every start, scheduled or manual: the mirror may predate the close
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{body.task_key} is closed: reopen it to run it again")
+        raise HTTPException(status.HTTP_409_CONFLICT, closed_refusal(body.task_key))
+    task = found.check.task
+    if run_now and (reason := own_refusal(task.key, task.labels, closed=False)):
+        raise HTTPException(status.HTTP_409_CONFLICT, reason)
     if (untrusted := found.check.untrusted) is not None:  # every start but a planning session's
-        detail = {"message": f"fact will not run {body.task_key}: {describe(untrusted)}", "untrusted": untrusted.how}
+        detail = {"message": untrusted_refusal(body.task_key, untrusted), "untrusted": untrusted.how}
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    ancestor = found.check.gated_by
-    if ancestor and not body.override_deps:
-        message = f"{body.task_key} is under {ancestor}, which is not marked ready"
-        raise HTTPException(status.HTTP_409_CONFLICT, {"message": message, "not_ready_ancestor": ancestor})
-    missing = found.check.missing_deps
-    if missing and not body.override_deps:
-        detail = {"message": f"{body.task_key} has unfinished dependencies", "missing_deps": missing}
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    if not body.override_deps:
+        _refuse_blocked(body.task_key, found)
     return found
 
 
-async def task_to_start(
-    settings: Settings, session: AsyncSession, body: RunStart, *, plan: bool, workflow: str | None
+def _refuse_blocked(key: str, found: FoundTask) -> None:
+    """Refuse (409) a task under an ancestor not marked ready, or with a dependency not done."""
+    if ancestor := found.check.gated_by:
+        detail = {"message": gated_refusal(key, ancestor), "not_ready_ancestor": ancestor}
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    if missing := found.check.missing_deps:
+        detail = {"message": waiting_refusal(key, missing), "missing_deps": missing}
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+
+
+async def task_to_start(  # noqa: PLR0913 - the start's options, each a keyword
+    settings: Settings,
+    session: AsyncSession,
+    body: RunStart,
+    *,
+    plan: bool,
+    workflow: str | None,
+    run_now: bool = False,
 ) -> FoundTask:
     """Find the task, with the workflow it names (`workflow`, planning's); a session task runs only its planning."""
-    found = await find_to_start(settings, session, body, plan=plan)
+    found = await find_to_start(settings, session, body, plan=plan, run_now=run_now)
     if workflow is not None:
         found = replace(found, workflow=workflow)
-    if plan:
+    if plan:  # only Chat (`plan`) starts on a session task, a gate's chat or a human task
         return _planning(found)
-    if is_session_task(found.check.task.key):
-        detail = f"{found.check.task.key} is a planning session: it only runs its planning (Plan on its page)"
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    if is_gate_chat_task(found.check.task.key):
-        detail = f"{found.check.task.key} is a gate's chat: Chat on its gate's card opens it"
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    if is_human_task(found.check.task.labels):  # only Chat (`plan`) starts on it
-        detail = f"{found.check.task.key} is a task for a person (type:human): fact never runs it, Done closes it"
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    if reason := never_run_refusal(found.check.task.key, found.check.task.labels):
+        raise HTTPException(status.HTTP_409_CONFLICT, reason)
     return found

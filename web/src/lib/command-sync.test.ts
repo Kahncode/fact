@@ -4,7 +4,7 @@ import { keyToSync } from "@/lib/command-sync";
 import type { CommandContext } from "@/lib/commands";
 
 function task(key: string, project: string) {
-  return { key, project, title: key, state: "ready", can_start: false, updated_at: null } as const;
+  return { key, project, title: key, state: "ready", updated_at: null } as const;
 }
 
 const found = {

@@ -224,21 +224,8 @@ export function useDropTask(project: string) {
 const READY_LABEL = "fact:ready";
 const HUMAN_LABEL = "type:human";
 
-type RunNowFields = Pick<Task, "state" | "labels" | "blocked_by" | "schedule">;
-
 function marked(task: Pick<Task, "labels">): boolean {
   return task.labels.some((label) => label.toLowerCase() === READY_LABEL);
-}
-
-/**
- * Whether Run now may start the task: marked ready with nothing blocking it (no ancestor not ready, every
- * dependency done) and no run going. A task held for a person does not: its Needs you card releases it first.
- */
-export function canRunNow(task: RunNowFields): boolean {
-  if (task.blocked_by.length > 0 || isHuman(task)) return false;
-  // a scheduled task is due or not ("planned" until its next fire): Run now starts it either way
-  if (task.schedule) return task.state === "ready" || task.state === "planned";
-  return task.state === "ready" && marked(task);
 }
 
 /**
@@ -269,14 +256,4 @@ const DROPPABLE = new Set(["idea", "planned", "ready"]);
 export function canDrop(task: Task): boolean {
   if (task.schedule || isSessionTaskKey(task.key)) return false;
   return DROPPABLE.has(taskStatus(task).state);
-}
-
-/** Why Run now cannot start the task, in a few words; undefined when it can. */
-export function runNowBlocker(task: RunNowFields): string | undefined {
-  if (canRunNow(task)) return undefined;
-  if (task.state === "closed") return "The task is closed";
-  if (isHuman(task)) return "A task for a person: fact never runs it";
-  if (task.state === "needs_human") return "This task needs you before it can run";
-  if (task.blocked_by.length > 0) return `Waiting on ${task.blocked_by.join(", ")}`;
-  return "Mark the task ready first";
 }

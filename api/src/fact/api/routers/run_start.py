@@ -30,7 +30,7 @@ from fact.api.run_start import (
     run_number,
     workflow_type,
 )
-from fact.api.run_start_checks import _release, refuse_dry_restart
+from fact.api.run_start_checks import refuse_dry_restart
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.start_pools import Prepared, start_pools
@@ -110,6 +110,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     prepared: Prepared | None = None,
     forced: Forced | None = None,
     waiting: str | None = None,
+    run_now: bool = False,
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
@@ -120,11 +121,12 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     `opening_context` as `RunInput.opening_context` (AI edit's continuation of an open PR), and `message`, said by
     `author`, as `RunInput.resume_message` (a chat's message that resumes its draft: its first turn's prompt; `answers`, what it answers), and
     `choice`, the chat's pick among its step's choices (`fact.api.chat_choices.start_pick`, which refuses a bad one).
-    A planning start leaves a hold as it is: `fact:needs-human` stays, and so does its `task_held` (`run_created`).
+    No start removes a hold: `fact:needs-human` stays, and a planning start keeps its `task_held` too (`run_created`).
+    `run_now`: a person's Run now, refused on a task held, an idea or not marked ready (`fact.api.run_now_rule`).
 
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
     instead, an onboarding restart's), its trigger `restart` with `body.restart_of`, and its run started pinned to the version that routed it. `dry`: a dry run from its base SHAs (`fact.api.dry_start`), which
-    releases no hold, gets no handoff note and is never restarted (`restart_of` refuses it); `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
+    gets no handoff note and is never restarted (`restart_of` refuses it); `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
     `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
     (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
     gets the variant its point forces. `prepared`: the session prepared while its person typed, whose id and pool the
@@ -142,7 +144,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     by_hand = waiting is None and not body.scheduled and body.restart_of is None and dry is None
     if by_hand and body.project is not None:
         await before_start(state, session, body.project)
-    found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
+    found = await task_to_start(settings, session, body, plan=plan, workflow=workflow, run_now=run_now)
     found = await with_forced(session, found, forced=forced, benchmark=benchmark, restart_of=body.restart_of)
     start_pools(found)
     asked = WaitingStart(override_deps=body.override_deps, handoff=body.handoff)
@@ -169,9 +171,6 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     wf_type = workflow_type(found)
     picked = await start_pick(session, found.ref.name, wf_type, found.check.task.key, choice)
     bases = dry_bases(found, dry)
-    # a person's start (Run now) releases the hold; a chat never does (`docs/spec/planning-sessions.md`, Starting)
-    if not body.scheduled and not plan and found.check.task.needs_human and dry is None:
-        await _release(settings, session, found)
     # pending until a start takes them: this one, or the next if it fails
     await run_instructions.add(session, found.ref.name, found.check.task.key, author, body.instructions)
     await session.commit()

@@ -135,15 +135,13 @@ async def test_a_scheduled_task_not_due_starts_only_with_run_now(
 
 
 async def test_run_now_consumes_the_fire(app: FastAPI, client: AsyncClient, temporal: FakeTemporal) -> None:
-    await _set_due(app, labels=["fact:needs-human"])
+    await _set_due(app)
 
     response = await client.post("/api/v1/runs", json={"task_key": KEY, "project": PROJECT})
 
     assert response.status_code == HTTPStatus.CREATED, response.text
     assert temporal.started == [RUN]
     assert await _due_since(app) is None
-    async with app.state.sessions() as session:
-        assert (await store.find(session, KEY)).labels == []  # type: ignore[union-attr]  # Run now released it
 
 
 @pytest.mark.parametrize("why", ["held", "paused", "running"])

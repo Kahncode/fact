@@ -49,6 +49,7 @@ async def test_a_forced_run_keeps_its_variant_through_a_restart_and_the_next_sta
     assert variant_of(fake.inputs[-1].experiments, "rare") == "on"
     await finish(client, restarted.json()["run_id"], "failed")
 
+    acme_github.issues[10].labels = ["fact:ready"]  # Run now takes a ready task
     again = await start(client, task_key=NOT_READY)  # any other start: assigned by the probabilities
     assert again.status_code == HTTPStatus.CREATED, again.text
     assert variant_of(fake.inputs[-1].experiments, "rare") == "default"

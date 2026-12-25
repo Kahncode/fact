@@ -17,7 +17,6 @@ const KEY = "gh:example/demo#214";
 const found = (task: Pick<Schemas["SearchTask"], "key" | "title"> & { state?: "closed" }) => ({
   state: "ready" as const,
   project: PROJECT,
-  can_start: true,
   updated_at: null,
   ...task,
 });

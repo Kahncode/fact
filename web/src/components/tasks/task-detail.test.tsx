@@ -32,9 +32,15 @@ test("a task held for a human is Done from its Needs you card, not with Run now"
   renderWithRouter(<TaskDetail project="acme" task={HELD} />);
 
   const card = await screen.findByRole("region", { name: "Needs you" });
-  expect(screen.getByRole("button", { name: "Run now" })).toBeDisabled();
-  // the hint is Run now's tooltip only, never a line under it
-  expect(screen.queryByText(/requires your input/)).not.toBeInTheDocument();
+  const runNow = screen.getByRole("button", { name: "Run now" });
+  const wrapper = runNow.parentElement ?? runNow;
+  const why = String(HELD.run_now_refusal);
+  expect(runNow).toBeDisabled();
+  // why, in the API's words: Run now's tooltip only, never a line under it
+  expect(screen.queryByText(why)).not.toBeInTheDocument();
+  fireEvent.focus(wrapper);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(why);
+  fireEvent.blur(wrapper);
   const done = within(card).getByRole("button", { name: "Done" });
   // what the person did, for the task's next run: optional, sent with the release
   fireEvent.change(within(card).getByRole("textbox", { name: /^Instructions \(optional\)/ }), {

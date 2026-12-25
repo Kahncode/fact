@@ -7,11 +7,7 @@ from fact.api.open_chats import open_chat
 from fact.api.projects import is_paused
 from fact.api.run_counts import run_histories
 from fact.api.run_start import FoundTask, active_run_id
-from fact.api.task_ref import TaskReadError
-from fact.api.task_sources import key_source
-from fact.core.config_files import ConfigError
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
-from fact.core.logging import get_logger
 from fact.core.models import Run
 from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.settings import Settings
@@ -19,8 +15,6 @@ from fact.core.tasks import is_gate_chat_task, is_session_task
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-log = get_logger(__name__)
 
 
 async def refuse_start(
@@ -72,19 +66,6 @@ async def _history_refusal(session: AsyncSession, settings: Settings, key: str, 
     if hold and last and last.run_id not in await held_runs(session, [last.run_id]):
         return f"{key} failed {failed} runs in a row: start it with Run now on its Tasks page"  # unless a person removed its label
     return ""
-
-
-async def _release(settings: Settings, session: AsyncSession, found: FoundTask) -> None:
-    """Remove `fact:needs-human` from a task a person starts (Run now), so its hold is lifted first."""
-    key = found.check.task.key
-    try:
-        async with key_source(settings, session, found.ref, key) as source:
-            if source is not None:
-                await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
-        await session.commit()  # an internal task's label is on its row
-    except (ConfigError, TaskReadError) as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot remove {NEEDS_HUMAN} from {key}: {exc}") from exc
-    log.info("task_released", task_key=key)
 
 
 def _planning(found: FoundTask) -> FoundTask:

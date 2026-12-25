@@ -22,7 +22,17 @@ A hold is the reason a ready task waits. It is shown, never hidden: the preview,
 
 A project's hold is read before the task's own. The page shows both, so a paused project does not hide what its task waits for.
 
-Run now is refused for a parent not ready or a dependency not done, unless the person overrides it. Both say "not before the plan says so", which a person may knowingly bypass. An incompatible project and the halt refuse every start.
+An incompatible project and the halt refuse every start.
+
+## Run now
+
+`fact.api.run_now_rule` is the one rule saying why a person may not start a task by hand, and its words. `POST /runs` answers 409 with them, and every task's answer carries them as `run_now_refusal` (null: it may), so the web shows Run now from it and keeps no rule of its own. A list decides it from the rows it already read.
+
+It refuses a task that is closed, a planning session's, a gate's chat or a person's, held (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency, or with an active run. A task at the failure cap whose label a person removed, one with a chat open and one in a paused project are not refused.
+
+`override_deps` skips the ancestor and the dependencies. Plan and Chat are refused neither for a hold nor for an idea. The factory's own starts (the scheduler, restarts, dry, scoring and benchmark runs) and Run on a task have their own refusals: `start_task` applies this rule's hold, idea and ready checks only with `run_now`, which `POST /runs` sets unless the body is a scheduled start or a restart.
+
+Why the API's own trust check still runs: the answer reads the mirror's verdict, the start reads GitHub's history again.
 
 ## The label is the hold
 
@@ -58,7 +68,7 @@ A [human task](#human-tasks) gets its run-less `task_held` only once it is due, 
 
 A release settles the task's open chat first, from the card or from the chat, which can propose Done or Reschedule itself ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)). A plan committed in the chat can release the hold too, when its task goes on or waits for the tasks created ([what becomes of the session's task](planning.md#what-becomes-of-the-sessions-task)).
 
-In the UI Run now is off while a task is held. Run now through the API, when a person makes it, removes the label first. A planning run's start (Plan, Chat, a message that resumes a draft) never does, nor does it resolve the task's `task_held` or `run_failed` (`fact.api.notification_resolve.run_created`): the held card stays in the Inbox while the chat goes, its Chat reading Open chat, and a paused or discarded chat leaves the task held.
+No start removes the label: a hold is answered on its card. Run now is refused on a held task, in the UI and the API alike ([Run now](#run-now)). Run on a task of an experiment and fact's own restarts may still start one, and leave the label. A planning run's start (Plan, Chat, a message that resumes a draft) does not resolve the task's `task_held` or `run_failed` (`fact.api.notification_resolve.run_created`): the held card stays in the Inbox while the chat goes, its Chat reading Open chat, and a paused or discarded chat leaves the task held.
 
 Why: talking about a task does not do what it asks. A hold the chat released left nothing in the Inbox once the person walked away, and let the scheduler start a task nobody had answered ([planning sessions](../spec/planning-sessions.md#starting)).
 

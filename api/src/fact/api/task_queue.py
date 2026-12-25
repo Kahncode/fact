@@ -28,9 +28,11 @@ from enum import StrEnum
 
 from fact.api.candidates import held_tasks
 from fact.api.mirror.compute import Rows, has_label, is_human, is_marked_ready, is_ready, open_subs
+from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.reads import with_references
 from fact.api.mirror.trust import distrust_of
 from fact.api.optimistic_queue import Joined, optimistic_queue
+from fact.api.run_now_rule import run_now_refusal
 from fact.api.scheduler_preview import WAITING_TURN, preview
 from fact.api.task_facts import ProjectFacts
 from fact.api.tracker_links import task_url
@@ -113,6 +115,7 @@ class MirroredView(BaseModel):
     closed_at: datetime | None = None  # when its tracker closed it (None for an internal task)
     optimistic_position: int | None = None  # its place when it joins Next up, `after` the tasks it waits on
     after: list[str] = Field(default_factory=list)
+    run_now_refusal: str | None = None  # why a person may not start it now (`fact.api.run_now_rule`)
 
 
 def _place(row: MirroredTask, *, running: bool, planned: Planned) -> QueuePlace:
@@ -174,6 +177,15 @@ def view_of(row: MirroredTask, rows: Rows, *, running: bool, planned: Planned) -
         closed_at=row.closed_at if row.state == "closed" else None,
         optimistic_position=joined.position if joined else None,
         after=list(joined.after) if joined else [],
+        run_now_refusal=run_now_refusal(
+            row.key,
+            labels,
+            closed=row.state == "closed",
+            running=running,
+            gated_by=row.gated_by,
+            waiting_on=row.waiting_on or [],
+            distrust=distrust_of(row) if is_issue(row.key) and row.trust != TRUSTED else None,
+        ),
     )
 
 

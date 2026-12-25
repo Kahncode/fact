@@ -23,6 +23,8 @@ export const HELD: Schemas["TaskDetail"] = {
   failed_runs: 0,
   task_hold: "needs_human",
   task_hold_detail: "",
+  run_now_refusal:
+    "gh:acme/app#1 needs you: answer it on its Needs you card (your inbox, or the task's page)",
   body: "",
   acceptance_criteria: [],
   needs: null,
@@ -42,6 +44,7 @@ export const SCHEDULED: Schemas["TaskDetail"] = {
   queue: "not_ready",
   hold: null,
   task_hold: null,
+  run_now_refusal: null,
   schedule: {
     cron: "0 3 * * *",
     next_fire: new Date(Date.now() + 5 * 3_600_000).toISOString(), // in 5 hours, at load

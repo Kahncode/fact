@@ -10,7 +10,7 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   step's `details.review_event_types`). A Comment review's reply-only round leaves it open: the PRs still wait for a
   review. A round asking for review again sends its own (`fact.sdk.change_set_flow`, one ask per review round).
 - `run_failed`: its run ended `stopped`.
-- `run_failed` and `task_held`: a later run of the same task was created (Run now releases a hold), but for a
+- `run_failed` and `task_held`: a later run of the same task was created, but for a
   planning run: a chat never releases a hold (`docs/spec/planning-sessions.md`, Starting), so its start resolves
   neither, only its `task_filed` and `chat_open`.
 - `chat_open` (`fact.api.chat_open_notifications`): a message recorded in a run of the task (`message_recorded`), a
