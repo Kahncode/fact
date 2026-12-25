@@ -96,13 +96,13 @@ What a public project shows is in [Auth](auth.md#public-projects).
 
 ## Checks on GitHub
 
-`POST /api/v1/projects/{project}/github/check` mints a token for the home and each repository and returns what the App reached: installation, account and expiry, or the error, never the token. On a `github` pool it also says whether the App may dispatch the runner workflow and whether that file is on the default branch.
+`POST /api/v1/projects/{project}/github/check` mints a token for the home and each confirmed repository and returns what the App reached: installation, account and expiry, or the error, never the token. On a `github` pool it also says whether the App may dispatch the runner workflow and whether that file is on the default branch.
 
 `POST /api/v1/projects/{project}/labels/sync` creates fact's labels on the task repository and fixes the colour and description of those that exist. It never deletes a label. It is 409 when the project has no GitHub issues, and 502 when GitHub fails.
 
 ### Repository setup
 
-`GET /api/v1/projects/{project}/repository-setup` returns a checklist per repository: the home first, the task repository last when it is none of them. It is advice only: it blocks no run and changes nothing on GitHub.
+`GET /api/v1/projects/{project}/repository-setup` returns a checklist per confirmed repository: the home first, the task repository last when it is none of them. It is advice only: it blocks no run and changes nothing on GitHub.
 
 Each repository has the same checks: the App's permissions, the merge settings fact's workflows need, deleting merged branches, fact's labels, a CI job that checks `.fact/`, the default branch's rules, and secret scanning. A check that does not apply to a repository passes and says so.
 
