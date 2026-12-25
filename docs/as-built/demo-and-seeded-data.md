@@ -56,7 +56,7 @@ The seeded history ends before the last 7 days, and the Improve tab's runs are d
 
 ### Reset between scenarios
 
-The seeder writes a template once and serves a copy of it. `POST /seeded/reset` swaps in a fresh copy and starts the stand-ins again.
+The seeder writes a template once and serves a copy of it. `POST /seeded/reset` swaps in a fresh copy and starts the stand-ins again. Each reset makes a new app, whose routes are built before it serves: FastAPI would build them at the first request, holding up every scenario's first page.
 
 Each Playwright worker runs its own API from the same template, on a free port, and resets it before every scenario. A scenario then never sees what another wrote, whatever their order. The test setup is in [web app](web-app.md).
 

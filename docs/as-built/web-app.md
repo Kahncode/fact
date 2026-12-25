@@ -133,7 +133,7 @@ What the person does (a message, an answer, a reschedule) refetches at once: the
 
 A query invalidated during its first read is read once more when that read ends (`FreshQueryClient`, `web/src/lib/query-client.ts`), for hints and actions alike. TanStack Query starts any later read again, but lets a first one go on, and its answer clears the invalidation: a page still loading when a message was sent kept the state from before it until a reload. The first read is not cancelled, since a slow one under steady hints would never end.
 
-A message that starts a run (a new chat, a draft resumed) shows that run as soon as the start answers with its id, not once the task or the lists were read again (`onStarted` in `web/src/api/planning-queries.ts`). A person who left the page before the answer stays where they went (`useWhileMounted`).
+In a planning chat, a new chat's first message, one that resumes a draft and a follow-up to a committed plan open what they started as soon as the start answers, not once the task or the lists were read again (`onStarted` in `web/src/api/planning-queries.ts`). A person who left the page before the answer stays where they went (`useWhileMounted`). A task's first message (`TaskFirstMessage`) and AI edit show their run once the page's own read names it.
 
 ### Hidden tabs and lost streams
 
