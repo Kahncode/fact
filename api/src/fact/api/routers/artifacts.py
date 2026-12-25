@@ -13,7 +13,7 @@ hold what it scrubbed itself.
 import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
 
 from fact.api.auth import RUNNER, USER
@@ -29,6 +29,7 @@ from fact.core.artifacts import (
     LocalArtifactStore,
     validate_key,
 )
+from fact.core.text_artifacts import GZIP_MAGIC, decompressed, is_text, text_size
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
@@ -99,16 +100,21 @@ def download_headers(key: str) -> tuple[str, str, dict[str, str]]:
     return media, "inline" if text else "attachment", {"X-Content-Type-Options": "nosniff"}
 
 
-def file_response(store: ArtifactStore, key: str) -> Response:
-    """Return the artifact's content as a download; 404 when it does not exist."""
+def file_response(store: ArtifactStore, key: str, *, as_stored: bool = False) -> Response:
+    """
+    Return the artifact's content as a download; 404 when it does not exist.
+
+    A compressed text is decompressed as it is sent, unless `as_stored` asks for its stored bytes.
+    """
     media, disposition, headers = download_headers(key)
     if isinstance(store, LocalArtifactStore):
         path = store.path_for(key)
         if not path.is_file():
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found")
-        return FileResponse(
-            path, filename=path.name, media_type=media, headers=headers, content_disposition_type=disposition
-        )
+        if as_stored or not _compressed(path, key):
+            return FileResponse(
+                path, filename=path.name, media_type=media, headers=headers, content_disposition_type=disposition
+            )
     try:
         body = store.open(key)
     except FileNotFoundError:
@@ -116,7 +122,8 @@ def file_response(store: ArtifactStore, key: str) -> Response:
 
     async def chunks() -> AsyncIterator[bytes]:
         try:
-            while data := await asyncio.to_thread(body.read, READ_CHUNK):
+            content = body if as_stored else await asyncio.to_thread(decompressed, key, body)
+            while data := await asyncio.to_thread(content.read, READ_CHUNK):
                 yield data
         finally:
             body.close()
@@ -124,6 +131,13 @@ def file_response(store: ArtifactStore, key: str) -> Response:
     name = PurePosixPath(key).name
     headers = {**headers, "Content-Disposition": f'{disposition}; filename="{name}"'}
     return StreamingResponse(chunks(), media_type=media, headers=headers)
+
+
+def _compressed(path: Path, key: str) -> bool:
+    if not is_text(key):
+        return False
+    with path.open("rb") as f:
+        return f.read(len(GZIP_MAGIC)) == GZIP_MAGIC
 
 
 @router.post("/artifact-urls", dependencies=[RUNNER, runner(run=True)], response_model=ArtifactUrl)
@@ -213,6 +227,6 @@ async def artifact_size(key: str, request: Request, store: Store, session: Sessi
     """Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist."""
     _key(key)
     await require_artifact_pool(request, session, key)
-    if not await asyncio.to_thread(store.exists, key):
+    if (size := await asyncio.to_thread(text_size, store, key)) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found")
-    return Response(headers={"Content-Length": str(await asyncio.to_thread(store.size, key))})
+    return Response(headers={"Content-Length": str(size)})

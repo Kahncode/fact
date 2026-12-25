@@ -18,7 +18,16 @@ import boto3
 from botocore.client import BaseClient
 from botocore.config import Config
 from botocore.exceptions import ClientError
-from fact.core.artifacts import ArtifactStore, LocalArtifactStore, PresignMethod, scrubbed, validate_key
+from fact.core.artifacts import (
+    NO_PART,
+    ArtifactPart,
+    ArtifactStat,
+    ArtifactStore,
+    LocalArtifactStore,
+    PresignMethod,
+    scrubbed,
+    validate_key,
+)
 from fact.core.held_secrets import held_from_settings
 from fact.core.presign import URLSigner
 from fact.core.secrets import Held
@@ -95,22 +104,30 @@ class S3ArtifactStore:
         return cast("BinaryIO", body)
 
     def exists(self, key: str) -> bool:
-        return self._head(key) is not None
+        return self.stat(key) is not None
 
-    def size(self, key: str) -> int:
-        """Bytes the artifact holds now; 0 when it does not exist yet."""
-        return self._head(key) or 0
+    def stat(self, key: str) -> ArtifactStat | None:
+        """Size and version (its ETag) of the stored bytes; None when the artifact does not exist yet."""
+        try:
+            head = self.client.head_object(Bucket=self.bucket, Key=validate_key(key))
+        except ClientError as exc:
+            if _code(exc) in MISSING:
+                return None
+            raise
+        return ArtifactStat(int(head["ContentLength"]), str(head.get("ETag", "")))
 
-    def read(self, key: str, offset: int, length: int) -> bytes:
-        """Up to `length` bytes from `offset`; empty past the end or when the artifact does not exist."""
+    def read(self, key: str, offset: int, length: int) -> ArtifactPart:
+        """Up to `length` stored bytes from `offset`; empty past the end or when the artifact does not exist."""
         byte_range = f"bytes={offset}-{offset + length - 1}"
         try:
             response = self.client.get_object(Bucket=self.bucket, Key=validate_key(key), Range=byte_range)
         except ClientError as exc:
             if _code(exc) in MISSING or _code(exc) == PAST_THE_END:
-                return b""
+                return NO_PART
             raise
-        return response["Body"].read()
+        _, _, whole = str(response.get("ContentRange", "")).rpartition("/")  # `bytes 0-1/1234`
+        size = int(whole) if whole.isdigit() else int(response["ContentLength"])
+        return ArtifactPart(response["Body"].read(), str(response.get("ETag", "")), size)
 
     def presign(self, method: PresignMethod, key: str, expires_in: int) -> str:
         params = {"Bucket": self.bucket, "Key": validate_key(key)}
@@ -130,11 +147,3 @@ class S3ArtifactStore:
                 if errors := answer.get("Errors"):
                     msg = f"S3 did not delete {len(errors)} object(s) under {folder}, the first: {errors[0]}"
                     raise OSError(msg)
-
-    def _head(self, key: str) -> int | None:
-        try:
-            return int(self.client.head_object(Bucket=self.bucket, Key=validate_key(key))["ContentLength"])
-        except ClientError as exc:
-            if _code(exc) in MISSING:
-                return None
-            raise

@@ -17,7 +17,7 @@ import tempfile
 from collections.abc import AsyncIterable, Collection, Iterator
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import BinaryIO, Literal, Protocol, runtime_checkable
+from typing import BinaryIO, Literal, NamedTuple, Protocol, runtime_checkable
 
 from fact.core.presign import URLSigner
 from fact.core.secrets import Held, scrub
@@ -75,6 +75,24 @@ class AppendOffsetError(ValueError):
         self.size = size
 
 
+class ArtifactStat(NamedTuple):
+    """An artifact's stored bytes now: how many, and a version that differs once they were written again."""
+
+    size: int
+    version: str
+
+
+class ArtifactPart(NamedTuple):
+    """Stored bytes read from an artifact, and the version and whole size of what they were read from."""
+
+    data: bytes
+    version: str
+    size: int
+
+
+NO_PART = ArtifactPart(b"", "", 0)
+
+
 @runtime_checkable
 class ArtifactStore(Protocol):
     """
@@ -85,6 +103,9 @@ class ArtifactStore(Protocol):
     that allows one method on one key for `expires_in` seconds with no other credential: what a runner uploads and
     downloads through (`docs/spec/secrets.md`, Credentials stay where they belong). The local store's is a path on the
     API.
+
+    `open`, `stat` and `read` give the stored bytes: a text artifact may be compressed, so its text and the offsets in
+    it are read through `fact.core.text_artifacts`. Versions compare only with those of the same method.
     """
 
     def put_bytes(self, key: str, data: bytes) -> None: ...
@@ -97,9 +118,9 @@ class ArtifactStore(Protocol):
 
     def exists(self, key: str) -> bool: ...
 
-    def size(self, key: str) -> int: ...
+    def stat(self, key: str) -> ArtifactStat | None: ...
 
-    def read(self, key: str, offset: int, length: int) -> bytes: ...
+    def read(self, key: str, offset: int, length: int) -> ArtifactPart: ...
 
     def presign(self, method: PresignMethod, key: str, expires_in: int) -> str: ...
 
@@ -152,6 +173,10 @@ def validate_key(key: str) -> str:
         msg = f"Artifact key must not contain ':': {key!r}"
         raise InvalidArtifactKeyError(msg)
     return key
+
+
+def _version(found: os.stat_result) -> str:
+    return f"{found.st_ino}-{found.st_mtime_ns}-{found.st_size}"
 
 
 class LocalArtifactStore:
@@ -212,19 +237,23 @@ class LocalArtifactStore:
     def exists(self, key: str) -> bool:
         return self.path_for(key).is_file()
 
-    def size(self, key: str) -> int:
-        """Bytes the artifact holds now; 0 when it does not exist yet."""
-        path = self.path_for(key)
-        return path.stat().st_size if path.is_file() else 0
+    def stat(self, key: str) -> ArtifactStat | None:
+        """Size and version of the stored bytes; None when the artifact does not exist yet."""
+        try:
+            found = self.path_for(key).stat()
+        except FileNotFoundError:
+            return None
+        return ArtifactStat(found.st_size, _version(found))
 
-    def read(self, key: str, offset: int, length: int) -> bytes:
-        """Up to `length` bytes from `offset`; empty past the end or when the artifact does not exist."""
+    def read(self, key: str, offset: int, length: int) -> ArtifactPart:
+        """Up to `length` stored bytes from `offset`; empty past the end or when the artifact does not exist."""
         try:
             with self.path_for(key).open("rb") as f:
+                found = os.fstat(f.fileno())
                 f.seek(offset)
-                return f.read(length)
+                return ArtifactPart(f.read(length), _version(found), found.st_size)
         except FileNotFoundError:
-            return b""
+            return NO_PART
 
     def presign(self, method: PresignMethod, key: str, expires_in: int) -> str:
         """Return the API path (`/api/v1/presigned/<key>?...`) allowing `method` on `key`."""

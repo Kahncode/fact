@@ -7,6 +7,7 @@ S3 itself.
 Project `fact` runs on its pool `docker` (`fact/docker`), in its `.fact/project.yaml`.
 """
 
+import gzip
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -73,7 +74,7 @@ async def test_a_runner_uploads_its_transcript_to_s3_with_a_presigned_url_and_no
         aws_access_key_id=local_s3.access_key_id,
         aws_secret_access_key=local_s3.secret_access_key.get_secret_value(),
     )
-    assert s3.get_object(Bucket=local_s3.bucket, Key=ref)["Body"].read() == TRANSCRIPT
+    assert gzip.decompress(s3.get_object(Bucket=local_s3.bucket, Key=ref)["Body"].read()) == TRANSCRIPT
     to_storage = [r for r in sent if r.url.host != "test"]
     assert {r.method for r in to_storage} == {"PUT"}  # the live output's and the final uploads
     assert all("authorization" not in r.headers and "x-fact-machine-id" not in r.headers for r in to_storage)

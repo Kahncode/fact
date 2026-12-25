@@ -27,6 +27,7 @@ from fact.core.payload_text import cut_text
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
+from fact.core.text_artifacts import text_tail
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -198,14 +199,8 @@ async def sampled_transcripts(
 
 async def _tail(store: ArtifactStore, key: str) -> str | None:
     """Return the end of artifact `key`, cut to `TRANSCRIPT_MAX_BYTES` with a notice naming it; None when unreadable or gone."""
-
-    def read() -> tuple[bytes, int]:
-        size = store.size(key)
-        start = max(0, size - TRANSCRIPT_MAX_BYTES)
-        return store.read(key, start, size - start), size
-
     try:
-        data, size = await asyncio.to_thread(read)
+        data, size = await asyncio.to_thread(text_tail, store, key, TRANSCRIPT_MAX_BYTES)
     except (OSError, KeyError, ValueError) as exc:
         log.info("experiment_transcript_unread", key=key, error=str(exc))
         return None
