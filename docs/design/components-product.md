@@ -105,6 +105,7 @@ A row is the task's title linking to its page, its short key (mono, muted) and t
 - The main path is the rows. An alternative path hangs under the stage it leaves from, a second one under the first, with its edge back or a 12 px muted note ("↺ back to Implement"), beside it or under it when something stands there.
 - "From any agent step" is a box of 1 px dashed `graph-untaken` after the last stage. An edge runs into it only from a stage that asked.
 - An edge the run took is solid `graph-taken`; one it did not take is dashed `graph-untaken`.
+- On Insights an edge carries its share in 12 px semibold mono `ink` on `paper-raised`: above a horizontal stretch, right of a vertical one. The run page shows none.
 - A failure loop arcs above its row, and overlapping ones stack. An edge back to an earlier row runs up the left margin. No edge crosses a node.
 - Every graph canvas, the stage graph's included, uses the same dots.
 - The zoom and follow controls float over the canvas, so they take a border and a shadow.
