@@ -17,6 +17,7 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | A run ends: recorded finished, stopped by force, or found closed by the task sync | its project |
 | A run gives its slot back or asks for one | its project |
 | A hydrate changed what the scheduler reads of a task | its project |
+| A batch of the [to-read list](task-mirror.md#the-to-read-list) did (a webhook, or what the sync service found left) | each project whose tasks it changed |
 | A heartbeat brought a pool's capacity back from none | that pool's project |
 | The first heartbeat on a pool after its pause reached its end | that pool's project |
 | The first heartbeat on a project's pools after 00:00 UTC, which ends a [daily budget](runner-pools.md#daily-budget) hold | that project |

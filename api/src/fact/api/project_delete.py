@@ -36,7 +36,7 @@ from fact.core.runner_models import GitHubDispatch, RunToken
 from fact.core.score_models import RunScore, ScoringRunTarget
 from fact.core.scorers import ScorerRow
 from fact.core.settings import Settings
-from fact.core.task_mirror_models import MirroredTask, TaskCursor
+from fact.core.task_mirror_models import MirroredTask, TaskCursor, TaskToRead
 from fact.core.version_models import UpgradeRestart
 from sqlalchemy import Delete, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -127,6 +127,7 @@ async def _delete_mirror(session: AsyncSession, name: str, unused: set[str]) -> 
     others = await _repos_of(session, None, besides=name)
     if gone := mine - others:
         await _bulk(session, delete(TaskCursor).where(func.lower(TaskCursor.repo).in_(gone)))
+        await _bulk(session, delete(TaskToRead).where(TaskToRead.repo.in_(gone)))
 
 
 async def _repos_of(session: AsyncSession, name: str | None, besides: str | None = None) -> set[str]:

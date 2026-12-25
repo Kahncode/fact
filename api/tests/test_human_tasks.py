@@ -7,6 +7,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import MirrorGitHub
+from mirror_rows import changed_since
 from project_tasks_env import NEEDS_HUMAN, PLANNED, READY, TASKS, _mirror, settings  # noqa: F401 - fixtures
 
 HUMAN = "type:human"
@@ -50,6 +51,7 @@ async def test_a_human_task_waits_planned_then_is_held_once_due(
     assert "gh:acme/app#22" in held["gh:acme/app#23"]["body"]  # says its blocker closed without being done
 
     github.issues[20].state, github.issues[20].reason, github.issues[20].updated = "closed", "completed", 500
+    await changed_since(app)
     await _mirror(app, github)
     await _mirror(app, github)  # a second pass adds no second one
 

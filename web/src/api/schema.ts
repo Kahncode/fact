@@ -1570,7 +1570,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{project}/task-crawl": {
+    "/api/v1/projects/{project}/task-comparison": {
         parameters: {
             query?: never;
             header?: never;
@@ -1580,10 +1580,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start Task Crawl
-         * @description List the project's task repository whole at the next sync pass, reading every task the mirror lacks.
+         * Ask Task Comparison
+         * @description Compare the project's open tasks at GitHub with the mirror's at the next sync pass, correcting what differs.
          */
-        post: operations["start_task_crawl_api_v1_projects__project__task_crawl_post"];
+        post: operations["ask_task_comparison_api_v1_projects__project__task_comparison_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4165,6 +4165,11 @@ export interface components {
             /** Repository */
             repository: string;
         };
+        /** ComparisonAsked */
+        ComparisonAsked: {
+            /** Repo */
+            repo: string;
+        };
         /**
          * ConfigPushes
          * @description The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.
@@ -4194,11 +4199,6 @@ export interface components {
             confirmed_by?: string | null;
             /** Full Name */
             full_name: string;
-        };
-        /** CrawlStarted */
-        CrawlStarted: {
-            /** Repo */
-            repo: string;
         };
         /**
          * CurrentEdit
@@ -11794,7 +11794,7 @@ export interface operations {
             };
         };
     };
-    start_task_crawl_api_v1_projects__project__task_crawl_post: {
+    ask_task_comparison_api_v1_projects__project__task_comparison_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -11811,7 +11811,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CrawlStarted"];
+                    "application/json": components["schemas"]["ComparisonAsked"];
                 };
             };
             /** @description Validation Error */

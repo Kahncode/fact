@@ -10,7 +10,8 @@ checked in `error`; the service stays up, and the next pass is due on the interv
 
 While it reads, the pass names on its lease the task repository it reads, and skips the one a first sync reads
 (`claim`). First syncs (`fact.api.sync.first_sync_run`) are looked for every `task_sync.first_sync_poll_seconds`,
-beside the full pass, one at a time. Beside both, it checks in to the `temporal` monitor while Temporal answers
+beside the full pass, one at a time. As often, it reads what is left on the to-read list (`fact.api.sync.read_list`):
+what the API answered a webhook for and did not read before a restart, and failed reads due again. Beside them, it checks in to the `temporal` monitor while Temporal answers
 (`fact.api.sync.temporal_monitor`).
 
 The API has no timers, so what is due on people's devices (`fact.api.push`) is looked for here too, every `PUSH_POLL_S`
@@ -34,6 +35,8 @@ from fact.api.sync.budget import Claim, Deadline
 from fact.api.sync.first_sync_run import run_next
 from fact.api.sync.full_pass import sync_and_start
 from fact.api.sync.lease import FIRST_SYNC, FULL_PASS, Lease, LostLeaseError, holder_id, live_subject
+from fact.api.sync.read_and_start import read_left
+from fact.api.sync.read_list import ListReader
 from fact.api.sync.run import SyncReport
 from fact.api.sync.temporal_monitor import check_temporal
 from fact.core.error_monitors import TEMPORAL_CHECK_IN_SECONDS, pass_ended, pass_started
@@ -46,6 +49,7 @@ from starlette.datastructures import State
 log = get_logger(__name__)
 
 POLL_S = 30.0  # how soon a service whose full pass lease another holds looks again
+READ_POLL_S = 5.0  # how often the to-read list is looked at for what is left on it
 PUSH_POLL_S = 5.0  # how often what is due on people's devices is looked for
 PUSH_TIMEOUT_S = 60.0  # the API sends before it answers
 PUSH_PATH = "/api/v1/push/deliveries"
@@ -171,6 +175,20 @@ async def first_syncs(svc: Service) -> None:
             await _sleep(svc.stop, poll)
 
 
+async def left_reads(svc: Service) -> None:
+    """Read the issues left on the to-read list, until the service stops."""
+    if svc.app is None:  # no GitHub App: no issue can be read
+        return
+    settings = svc.state.settings
+    reader = ListReader(settings, svc.state.sessions, svc.app, settings.task_sync.rate_floor, svc.stop.is_set)
+    while not svc.stop.is_set():
+        try:
+            await read_left(svc.state, reader)
+        except Exception:  # the database cannot be reached, say: the service stays up
+            log.exception("tasks_to_read_look_failed")
+        await _sleep(svc.stop, READ_POLL_S)
+
+
 async def deliver_due(svc: Service) -> None:
     """Have the API do the checks due on people's devices, if any is (`fact.api.push.delivery`)."""
     if svc.api is None:
@@ -201,8 +219,10 @@ async def temporal_check_ins(svc: Service) -> None:
 
 
 async def serve(svc: Service, grace: float = GRACE_S) -> None:
-    """Run the full passes, the first syncs, the devices' checks and the check-ins until `svc.stop` is set, then let them end within `grace` seconds."""
-    work = asyncio.gather(full_passes(svc), first_syncs(svc), push_deliveries(svc), temporal_check_ins(svc))
+    """Do all the service's work until `svc.stop` is set, then let it end within `grace` seconds."""
+    work = asyncio.gather(
+        full_passes(svc), first_syncs(svc), left_reads(svc), push_deliveries(svc), temporal_check_ins(svc)
+    )
     stopping = asyncio.ensure_future(svc.stop.wait())
     try:
         await asyncio.wait({work, stopping}, return_when=asyncio.FIRST_COMPLETED)
@@ -222,9 +242,9 @@ def _log_report(report: SyncReport) -> None:
         "task_sync_done",
         finished=report.finished,
         repos=[(c.repo, c.issues, c.not_modified) for c in report.changes],
-        crawled=[(c.repo, c.pages, c.added) for c in report.crawled],
-        hydrated=report.hydrated.read if report.hydrated else 0,
-        gone=report.hydrated.gone if report.hydrated else [],
+        compared=[(c.repo, c.tasks, c.differed, c.unlisted) for c in report.compared if c.pages],
+        read=report.listed.read,
+        gone=report.listed.gone,
         closed_parents=report.closed_parents,
         held=report.held,
         resolved=report.resolved,
@@ -232,6 +252,5 @@ def _log_report(report: SyncReport) -> None:
         pruned_deliveries=report.pruned_deliveries,
         reconciled=report.reconciled,
         access=len(report.access.resolved) if report.access else 0,
-        first_synced=report.first_synced,
         started=report.started,
     )

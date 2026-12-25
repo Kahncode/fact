@@ -1,25 +1,23 @@
-"""The task sync job against a fake GitHub: the changes phase, the hydrate phase, the time box and the pass's actions."""
+"""The task sync job against a fake GitHub: the changes phase, the time box, the pass's actions, what it holds back."""
 
 from collections.abc import Callable, Iterator
 from datetime import timedelta
 from pathlib import Path
 
-import httpx
 import pytest
 from fact.api.candidates import ready_tasks
-from fact.api.sync import hydrate
+from fact.api.mirror.issue import TRUSTED
 from fact.api.sync.actions import PARENT_CLOSED
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import SyncReport, sync_pass
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
-from fact.core.settings_sections import TaskSyncSettings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI
 from issues_env import PROJECT, write_issues_config
-from mirror_github import FakeApp, MirrorGitHub
+from mirror_github import START, FakeApp, MirrorGitHub
 from mirror_github_home import HomeGitHub
-from mirror_rows import load
+from mirror_rows import ask_comparison, changed_since, load, to_read
 from sqlalchemy import update
 
 READY, PLANNED, NEEDS_HUMAN = "fact:ready", "fact:planned", "fact:needs-human"
@@ -44,19 +42,10 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
 
 
 async def _sync(
-    app: FastAPI,
-    github: MirrorGitHub,
-    *,
-    max_age: float = 600,
-    seconds: float = 60,
-    clock: Callable[[], float] | None = None,
+    app: FastAPI, github: MirrorGitHub, *, seconds: float = 60, clock: Callable[[], float] | None = None
 ) -> SyncReport:
-    """One pass; `max_age` 0 makes the hydrate phase re-read every row not closed."""
-    settings = app.state.settings.model_copy(
-        update={"task_sync": TaskSyncSettings(hydrate_max_age_seconds=max_age, crawl_pages_per_pass=0)}
-    )
     deadline = Deadline(seconds, clock) if clock else Deadline(seconds)
-    return await sync_pass(settings, app.state.sessions, FakeApp(github), deadline)  # type: ignore[arg-type]
+    return await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), deadline)  # type: ignore[arg-type]
 
 
 async def _rows(app: FastAPI) -> dict[str, MirroredTask]:
@@ -82,8 +71,8 @@ async def test_a_project_without_a_checkout_syncs_its_task_repository_from_its_h
 async def test_an_unchanged_repository_costs_one_304(app: FastAPI, github: MirrorGitHub) -> None:
     github.add(1, READY)
     github.add(2, "bug")  # no fact label: not mirrored
-    await _sync(app, github)  # reads it whole
-    await _sync(app, github)  # the boundary issue again, for the ETag of this `since`
+    await _sync(app, github)  # its first comparison
+    await _sync(app, github)  # the changes since, for the ETag of this `since`
     github.requests.clear()
 
     await _sync(app, github)
@@ -98,74 +87,34 @@ async def test_a_repository_under_the_rate_floor_is_left_until_its_reset(
 ) -> None:
     github.add(1, READY)
     github.remaining, github.reset = 10, reset  # under the default floor of 500
-    await _sync(app, github)  # reads it, and learns both budgets
+    await _sync(app, github)  # compares it, and learns its GraphQL budget
+    await _sync(app, github)  # lists its changes, and learns the other
     github.add(2, READY, updated=50)
+    await changed_since(app)
+    await ask_comparison(app)
     github.requests.clear()
 
-    report = await _sync(app, github, max_age=0)  # a new pass: the budgets come from the cursor
+    report = await _sync(app, github)  # a new pass: the budgets come from the cursor
 
     assert bool(github.requests) is read
     assert (key(2) in await _rows(app)) is read
     assert report.changes[0].skipped is not read
-    assert report.hydrated is not None
-    assert ("acme/app" in report.hydrated.skipped) is not read
+    assert report.compared[0].skipped is not read
 
 
-async def test_a_repository_failing_in_the_hydrate_phase_is_left_for_a_later_pass(
+async def test_a_removed_fact_label_removes_the_row_at_the_next_changes_phase(
     app: FastAPI, github: MirrorGitHub
 ) -> None:
-    github.add(1, READY)
-    await _sync(app, github)
-    real = github.handle
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/graphql":  # its token may not read it
-            return httpx.Response(403, json={"message": "Resource not accessible by integration"})
-        return real(request)
-
-    github.handle = handle  # type: ignore[method-assign]
-
-    report = await _sync(app, github, max_age=0)
-
-    assert report.hydrated is not None
-    assert report.hydrated.skipped == {"acme/app"}
-
-
-async def test_a_blocked_by_link_reaches_the_mirror_in_the_hydrate_phase(app: FastAPI, github: MirrorGitHub) -> None:
-    github.add(1, READY)
-    github.add(2, READY)
-    await _sync(app, github)
-    github.issues[1].blocked_by = [2]  # GitHub does not bump `updated_at` for it
-
-    await _sync(app, github, max_age=0)
-
-    row = (await _rows(app))[key(1)]
-    assert (row.blockers, row.waiting_on) == ([key(2)], [key(2)])
-
-
-async def test_a_deleted_issue_leaves_the_mirror_in_the_hydrate_phase(app: FastAPI, github: MirrorGitHub) -> None:
-    github.add(1, READY)
-    github.add(2, READY)
-    await _sync(app, github)
-    del github.issues[2]
-
-    await _sync(app, github, max_age=0)
-
-    assert set(await _rows(app)) == {key(1)}
-
-
-async def test_a_removed_fact_label_removes_the_row_in_the_changes_phase(app: FastAPI, github: MirrorGitHub) -> None:
     github.add(1, READY)
     github.add(2, READY)
     await _sync(app, github)
     github.issues[2].labels = ["bug"]
     github.issues[2].updated = 50
-    github.requests.clear()
+    await changed_since(app)
 
     await _sync(app, github)
 
     assert set(await _rows(app)) == {key(1)}
-    assert github.paths("POST", "/graphql") == []  # the changes phase alone
 
 
 async def test_an_idea_is_mirrored_and_never_a_scheduler_candidate(app: FastAPI, github: MirrorGitHub) -> None:
@@ -187,50 +136,60 @@ async def test_a_pass_stops_at_its_time_box_and_the_next_goes_on_from_its_cursor
     github.page_size = 2
     for n in range(1, 6):
         github.add(n, READY, updated=n)
+    await _sync(app, github)
+    for issue in github.issues.values():
+        issue.title = "Changed"
+    await changed_since(app)
 
     report = await _sync(app, github, seconds=2, clock=lambda: len(github.requests))  # two pages, then out of time
 
     assert not report.finished
-    assert set(await _rows(app)) == {key(n) for n in range(1, 5)}
+    assert await to_read(app) == {key(n) for n in range(1, 5)}
     async with app.state.sessions() as session:
         since = (await session.get(TaskCursor, "acme/app")).since
     assert since is not None
     assert since.minute == 4  # noqa: PLR2004 - issue 4's `updated_at`
-    github.requests.clear()
 
     assert (await _sync(app, github)).finished
-    first = github.requests[0]
-    assert first[:2] == ("GET", LISTING)
-    assert set(await _rows(app)) == {key(n) for n in range(1, 6)}
+    assert {row.title for row in (await _rows(app)).values()} == {"Changed"}
+    assert await to_read(app) == set()
 
 
-async def test_the_hydrate_phase_goes_on_from_the_oldest_rows(
-    app: FastAPI, github: MirrorGitHub, monkeypatch: pytest.MonkeyPatch
+async def test_a_closed_task_is_read_by_no_pass_until_it_changes_and_comes_back_once_reopened(
+    app: FastAPI, github: MirrorGitHub
 ) -> None:
-    monkeypatch.setattr(hydrate, "BATCH", 2)
-    for n in range(1, 6):
-        github.add(n, READY, updated=n)
-    asked: list[list[str]] = []
-    real = github.node
+    github.add(1, READY)
+    github.add(2, READY)
+    await _sync(app, github)
+    github.issues[2].state, github.issues[2].updated = "closed", 10
+    await changed_since(app)
+    await _sync(app, github)
+    assert (await _rows(app))[key(2)].state == "closed"
+    real, asked = github.node, []
+    github.node = lambda n: (asked.append(n), real(n))[1]  # type: ignore[method-assign]
 
-    def node(n: int) -> dict | None:
-        if not asked or len(asked[-1]) == 2:  # noqa: PLR2004 - the batch size above
-            asked.append([])
-        asked[-1].append(key(n))
-        return real(n)
-
-    github.node = node  # type: ignore[method-assign]
-
-    # the listing, then two batches of relations, then out of time (the permission lookups not counted)
-    reads = lambda: len([r for r in github.requests if "/collaborators/" not in r[1]])  # noqa: E731
-    report = await _sync(app, github, seconds=3, clock=reads)
-    assert not report.finished
-    assert [k for batch in asked for k in batch] == [key(n) for n in range(1, 5)]
-    asked.clear()
-
+    await changed_since(app, START + timedelta(minutes=11))
+    await ask_comparison(app)
     await _sync(app, github)
 
-    assert asked[0] == [key(5)]  # never read: first
+    assert asked == [1]
+    github.issues[2].state, github.issues[2].updated = "open", 20  # its webhook is lost
+    await _sync(app, github)
+    assert (await _rows(app))[key(2)].state == "open"
+
+
+async def test_an_undecided_trust_is_read_again_at_each_pass_until_it_is_decided(
+    app: FastAPI, github: MirrorGitHub
+) -> None:
+    github.permission_status = 503
+    github.add(1, READY)
+    await _sync(app, github)
+    assert (await _rows(app))[key(1)].trust is None
+
+    github.permission_status = 200
+    await _sync(app, github)
+
+    assert (await _rows(app))[key(1)].trust == TRUSTED
 
 
 async def test_a_finished_parent_without_a_work_type_is_closed(app: FastAPI, github: MirrorGitHub) -> None:
@@ -262,6 +221,7 @@ async def test_a_task_waiting_on_an_unsynced_repository_is_held_once(app: FastAP
 
     github.issues[1].labels.remove(NEEDS_HUMAN)  # a person released it
     github.issues[1].updated += 1
+    await changed_since(app)
     assert (await _sync(app, github)).held == []
     assert len(github.comments) == 1
 
@@ -275,6 +235,7 @@ async def test_a_task_row_keeps_its_issues_body_and_a_minimal_row_none(app: Fast
 
     github.issues[1].body = "Fix it better."
     github.issues[1].updated = 50
+    await changed_since(app)
 
     await _sync(app, github)
 
