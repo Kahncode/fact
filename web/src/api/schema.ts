@@ -1195,7 +1195,7 @@ export interface paths {
         put?: never;
         /**
          * Check Github Access
-         * @description Mint a token for the home and each repository of the project; say what the App reached (never the token).
+         * @description Mint a token for the home and each confirmed repository of the project; say what the App reached (never the token).
          *
          *     On a `github` pool, also whether the App can dispatch the runner workflow (`runner`).
          */
@@ -2810,7 +2810,8 @@ export interface paths {
          * Record Output
          * @description Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).
          *
-         *     A change set recorded `merged` or `closed` resolves the run's `prs_ready`.
+         *     A change set recorded `merged` or `closed` resolves the run's `prs_ready`. One naming a repository that is none of
+         *     the project's is refused (403): a run gets no token to open a PR there.
          */
         put: operations["record_output_api_v1_runs__run_id__outputs__key__put"];
         post?: never;
@@ -5706,11 +5707,13 @@ export interface components {
         };
         /**
          * PlanEnded
-         * @description What the route did: the runs it stopped at their gate, and the PRs it closed (`owner/repo#n`).
+         * @description What the route did: the runs it stopped at their gate, and the PRs it closed, or refused to (`owner/repo#n`).
          */
         PlanEnded: {
             /** Closed Prs */
             closed_prs?: string[];
+            /** Not Closed Prs */
+            not_closed_prs?: string[];
             /** Stopped */
             stopped?: string[];
         };

@@ -15,7 +15,8 @@ being committed) refuses the answer (409), before anything is written.
 """
 
 from fact.api.planning_sessions import proposal_settled
-from fact.api.routers.planning_drafts import end_draft, last_run, project_repos
+from fact.api.repository_confirmations import project_repositories
+from fact.api.routers.planning_drafts import end_draft, last_run
 from fact.core.enums import RunOutcome, RunTrigger
 from fact.core.models import Project
 from fact.core.run_output_keys import ANSWERED
@@ -37,5 +38,5 @@ async def settle_chat(request: Request, session: AsyncSession, project: str, key
         return None
     if await proposal_settled(session, run.id):
         return None
-    await end_draft(request, session, run, await project_repos(session, row), ANSWERED)
+    await end_draft(request, session, run, await project_repositories(session, row), ANSWERED)
     return run.id

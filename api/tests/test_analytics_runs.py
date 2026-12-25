@@ -17,7 +17,7 @@ from httpx import AsyncClient
 from sqlalchemy import update
 
 RUN = {"workflow_id": "wf-1", "project": "fact", "task_key": "M1-03", "workflow_type": "standard"}
-PRS = [{"repo": "o/r", "number": 3, "url": "https://github.com/o/r/pull/3", "head_sha": "abc"}]
+PRS = [{"repo": "Kahncode/fact", "number": 3, "url": "https://github.com/Kahncode/fact/pull/3", "head_sha": "abc"}]
 
 
 async def _run_by_a_person(app: FastAPI, client: AsyncClient) -> tuple[str, int, int]:

@@ -15,7 +15,8 @@ three subjects that ask for more:
   instructions stored for the run that starts once the new tasks are done. A human task keeps `fact:needs-human`: no
   run starts it, and the label is what brings it to the Inbox once the new tasks are done.
 - `replaced`: a run waiting at a gate is stopped (`REPLACED_STOP`) and the PRs its runs left open are closed unmerged;
-  its branch stays, so a new task can take code from it.
+  its branch stays, so a new task can take code from it. A PR its runs recorded in a repository that is none of the
+  project's is left open and named in `not_closed_prs`.
 
 A gate's chat's plan is about the gated run's task (`docs/spec/asking-a-person.md`, Talking it through): `waits` and
 `replaced` do the same to it, and `goes_on` answers the gate with the plan's `gate_answer` instead, on an internal task
@@ -41,6 +42,7 @@ from fact.api.routers.human import run_handle, send_answer, touch
 from fact.api.routers.project_task_drop import _refuse_unless_droppable, _working
 from fact.api.routers.project_task_ready import _write_through, human_refusal
 from fact.api.routers.project_tasks import _check_key, _read, _source
+from fact.api.routers.projects import find_project
 from fact.api.routers.tasks import RUN_WRITE
 from fact.api.temporal import run_client
 from fact.core.conversation import AuthorType
@@ -73,10 +75,11 @@ router = APIRouter(prefix="/api/v1", dependencies=[*RUN_WRITE, Depends(_task_of_
 
 
 class PlanEnded(BaseModel):
-    """What the route did: the runs it stopped at their gate, and the PRs it closed (`owner/repo#n`)."""
+    """What the route did: the runs it stopped at their gate, and the PRs it closed, or refused to (`owner/repo#n`)."""
 
     stopped: list[str] = Field(default_factory=list)
     closed_prs: list[str] = Field(default_factory=list)
+    not_closed_prs: list[str] = Field(default_factory=list)  # recorded in a repository that is none of the project's
 
 
 async def _planning_run(request: Request, session: AsyncSession, key: str, run_id: str) -> Run:
@@ -203,10 +206,12 @@ async def end_plan_subject(  # noqa: PLR0913 - the route's parameters
         reason = WAITS_STOP if body.subject == SubjectFate.WAITS else REPLACED_STOP
         ended.stopped = await _stop_gated(request, session, project, key, reason)
     if body.subject == SubjectFate.REPLACED:
-        closed, errors = await close_prs(request.app.state.settings, await open_prs(session, key))
+        prs, refused = await open_prs(session, await find_project(session, project), key)
+        closed, errors = await close_prs(request.app.state.settings, prs)
         if errors:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, "; ".join(errors))
         ended.closed_prs = [f"{pr.repo}#{pr.number}" for pr in closed]
+        ended.not_closed_prs = [f"{pr.repo}#{pr.number}" for pr in refused]
     if body.subject in {SubjectFate.GOES_ON, SubjectFate.WAITS}:
         async with _source(request.app.state.settings, session, project) as source:
             await _answer(source, session, project, key, body=body, author=author)

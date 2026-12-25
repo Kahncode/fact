@@ -36,7 +36,7 @@ from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 POOL = "acme/local"  # acme's own pool
 FIRST, NEXT = "run-gh-acme-app-4-1", "run-gh-acme-app-5-1"  # the first two in start order
 CLOSED_AT = datetime(2026, 11, 29, 3, 0, tzinfo=UTC)
-PR = PRRef(repo="acme/app", number=7, url="https://github.com/acme/app/pull/7", head_sha="abc")
+PR = PRRef(repo="acme/home", number=7, url="https://github.com/acme/home/pull/7", head_sha="abc")
 
 
 @pytest.fixture

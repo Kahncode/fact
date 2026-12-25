@@ -119,7 +119,7 @@ async def test_a_row_shows_its_task_title_current_stage_and_how_its_prs_merged(
     await client.patch(f"/api/v1/steps/{label['id']}", json=body)
     later = (T0 + timedelta(minutes=1)).isoformat()
     await client.post(steps, json={"stage_id": "implement", "executor": "agent", "attempt": 2, "started_at": later})
-    pr = {"repo": "o/r", "number": 7, "url": "https://github.com/o/r/pull/7", "head_sha": "abc"}
+    pr = {"repo": "Kahncode/fact", "number": 7, "url": "https://github.com/Kahncode/fact/pull/7", "head_sha": "abc"}
     output = {"output_type": "change_set", "state": "open", "url": pr["url"], "data": {"prs": [pr]}}
     await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)
     shown = {k: pr[k] for k in ("repo", "number", "url")}
@@ -145,7 +145,7 @@ async def test_a_malformed_change_set_or_classification_does_not_break_the_list(
     ).json()
     body = {"status": "finished", "outcome": "passed", "outputs": {"classification": None}}
     assert (await client.patch(f"/api/v1/steps/{label['id']}", json=body)).status_code == HTTPStatus.OK
-    output = {"output_type": "change_set", "state": "open", "data": {"prs": [{"repo": "o/r"}]}}
+    output = {"output_type": "change_set", "state": "open", "data": {"prs": [{"repo": "Kahncode/fact"}]}}
     assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)).status_code == HTTPStatus.OK
 
     response = await client.get("/api/v1/runs")

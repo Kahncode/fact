@@ -50,6 +50,8 @@ Activation and each new config version record every repository the config lists,
 
 An unconfirmed repository gets no run token and no workspace clone, and no GitHub runners job runs from it. The config version that names it is still served.
 
+What the API does itself with the App holds to the same list (`fact.api.repository_confirmations.project_repositories`): closing a replaced task's PRs, deleting a draft's branch, reading a change set's PRs, a default branch's checks, the setup checklist and the GitHub check. The App reaches every project's repositories, and a repository's name in a run's output or a config version is only what a runner said.
+
 `GET /api/v1/projects/{project}/repository-confirmations` lists the ones waiting, for the project's admins, each with whether the viewer may confirm it and why not.
 
 `POST /api/v1/projects/{project}/repositories/{owner}/{name}/confirm` records who confirmed it and when, once GitHub says they are `admin` on it now. Otherwise, or when GitHub does not answer, it is 403. A factory admin needs to be `admin` on it too.
