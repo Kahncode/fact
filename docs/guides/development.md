@@ -130,8 +130,17 @@ fact commits no skill of its own. Skills come from the `kahnclaude` plugin, enab
 | Web UI | Vite, React, TypeScript, TanStack Router and Query, Tailwind CSS, pnpm | A typed client generated from the API's OpenAPI snapshot |
 | Site | Astro (static), Tailwind CSS, pnpm | |
 | Lint and format | ruff check (`select = ALL`), ruff format (120 columns) | Enforced by pre-commit |
-| Types | ty, on each package's `src/` (`[tool.ty]`) | Checked by `scripts/check.py lint` and CI. A line it is wrong about takes `# ty: ignore[<rule>] - <reason>`; an ignore no longer needed fails the check |
+| Types | ty, on each package's `src/` (`[tool.ty]`) | Fast enough to run on the whole code at every check (about a third of pyright's time), and from the makers of uv and ruff. [Type checking](#type-checking) |
 | Package boundaries | import-linter | Checked by pre-commit and CI |
 | Tests | pytest with pytest-asyncio (auto mode), pytest-timeout (60 s), pytest-randomly and pytest-xdist | A deadlocked test fails with its stack; the order is shuffled on each run |
 
 The API started from [Kahncode/py-fastapi-template](https://github.com/Kahncode/py-fastapi-template).
+
+### Type checking
+
+`uv run ty check` runs in `scripts/check.py lint` and CI's `lint` job, not in pre-commit. Its settings are `[tool.ty]` in the root `pyproject.toml`:
+
+- It checks the `src/` of the six packages, not their tests nor `scripts/`. A warning fails it like an error.
+- Make a type precise before anything else: a narrower type, or a check for `None` that fails clearly, not a cast or a wrapper added only for ty when a better type would do.
+- A line ty is wrong about takes `# ty: ignore[<rule>] - <reason>`. An ignore without its rule, or no longer needed, fails the check; `# type: ignore` has no effect.
+- It checks as on Linux whatever the machine, so the answer is the same everywhere: a call only Windows has takes an ignore.
