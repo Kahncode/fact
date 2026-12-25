@@ -21,7 +21,7 @@ class Standard(Workflow):
 """
 
 from fact.core.change_set_inputs import ChangeSetFacts, PRDescription
-from fact.core.classification import ClassifyRules
+from fact.core.classification import ClassifierAnswer, ClassifierInput, ClassifyRules
 from fact.core.enums import RunOutcome, StepExecutor
 from fact.core.experiment_context import analysis_context
 from fact.core.experiment_stats import ExperimentData
@@ -55,6 +55,8 @@ __all__ = [
     "ChangeSet",
     "ChangeSetFacts",
     "Checks",
+    "ClassifierAnswer",
+    "ClassifierInput",
     "ClassifyRules",
     "ExperimentData",
     "ExperimentReport",

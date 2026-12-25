@@ -4,6 +4,7 @@ import pytest
 from fact.core.classification import ChangedPath, ClassifySignal, SecurityFinding
 from fact.core.enums import StepOutcome
 from fact.core.types import StepResult
+from fact.sdk import ChangeSet, ClassifierAnswer, Script
 from fact.sdk.classification import ClassifyAnswer, decide, parse_classify
 
 CLEAR = ClassifyAnswer(risk="low", risk_reason="small", door="two_way", door_reason="a revert undoes it")
@@ -66,3 +67,21 @@ def test_a_session_without_a_valid_answer_gives_no_judgment() -> None:
     assert isinstance(answer, str)
     result = decide([], answer, spec_ambiguous=False)
     assert (result.route, result.risk, result.door) == ("human_review", None, None)
+
+
+RATED = {"risk": "low", "risk_reason": "small", "door": "two_way", "door_reason": "a revert undoes it"}
+
+
+@pytest.mark.parametrize(
+    ("stated", "kept"),
+    [({}, None), ({"risk_confidence": 0.8}, 0.8), ({"risk_confidence": 80}, None), ({"risk_confidence": "high"}, None)],
+)
+def test_a_session_answer_classifies_whatever_its_confidence(stated: dict[str, object], kept: float | None) -> None:
+    answer = parse_classify(StepResult(outcome=StepOutcome.PASSED, outputs=RATED | stated))
+    result = decide([], answer, spec_ambiguous=False)
+    assert (result.route, result.risk_confidence) == ("auto_merge", kept)
+
+
+def test_a_classifier_that_could_change_what_ci_passed_on_is_refused() -> None:
+    with pytest.raises(TypeError, match="only reads the change"):
+        ChangeSet(classifier=Script("Rate", run=["rate"], output=ClassifierAnswer))

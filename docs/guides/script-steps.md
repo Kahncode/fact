@@ -69,6 +69,8 @@ Only that command gets the value. The workflow, the step's inputs and every othe
 
 When the machine lacks a secret, the command does not start. The run's pool is paused, naming the secret and the step, and the run waits: it goes on in another pool that can take it, or in this one once a person has set the secret and resumed the pool. `fact runner status` lists the secrets the project's scripts name and the machine lacks.
 
+A `ChangeSet`'s `classifier` is the exception: it is optional, so without its secret it is skipped, the pool is not paused, and the PR says why there is no answer ([change sets](../as-built/change-sets.md#the-classifier)).
+
 ## Step protocol
 
 Each attempt gets a folder of its own, `<workspace>/.fact-steps/<stage>-<attempt>/`. It is outside every clone, so nothing in it is ever committed.

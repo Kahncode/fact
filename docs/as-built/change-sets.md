@@ -29,6 +29,7 @@ A change set holds one repository: the PR activity refuses a workspace with seve
 | `auto_merge` | on | off: a change set classified `auto_merge` waits for review too |
 | `merge_method` | `squash` | `squash`, `merge` or `rebase` |
 | `classify` | no path | the `ClassifyRules` |
+| `classifier` | none | a `Script` asked what the classify session is asked, for comparison ([below](#the-classifier)) |
 | `max_ci_fixes` | 2 | fix sessions per CI loop; the workflow file's `max_fixes` for `wait_for_ci` wins |
 | `max_base_syncs` | 2 | base merges per loop |
 | `max_approved_syncs` | 5 | base merges after an approval |
@@ -96,6 +97,22 @@ Two sources feed it, and `fact.sdk.classification.decide` combines them with no 
 Assumptions alone never force a review.
 
 When a base merge, a conflict resolution or a CI fix moves the PR's head, classify runs again, so the label describes what merges. A review round's rework is never classified: the person decides.
+
+The session also states how sure it is of its risk, its door and whether there is a security problem, from 0 to 1. The fields are optional: a project whose prompt or schema lacks them classifies as before, and a value that is no number from 0 to 1 is dropped rather than costing the answer.
+
+### The classifier
+
+`ChangeSet(classifier=Script(..., input=ClassifierInput, output=ClassifierAnswer, workspace=False))` runs a script on each classification, again when a base sync classifies again. Inline, its stage is `classifier`. Its input names each PR's clone, base and head; the task is in its run context.
+
+It answers risk, door and security concern, each with its probability and the model's name, or `no_answer` with the reason. The answer is stored in the `Classification` once the route is decided, so it cannot change the route, and a relabel keeps it.
+
+It never fails or holds the run (`fact.sdk.classifier`). Without a secret its `env` names on the run's machine (`run.has_secret`), the script is not started. A script that fails, times out or gives an invalid answer leaves the reason instead. A classifier that `writes` is refused when the workflow is imported, since its checkpoint could move the head CI passed on.
+
+With a classifier, `## Review` gets a table of the session's and the classifier's answers, each with its confidence, and whether each would ask for a review by the same rule (`asks_for_review`), the signals aside.
+
+It runs just before the session, on the same heads, not at once with it: a session may leave its machine (a paused pool, a usage limit), which would take the workspace away from a script still running.
+
+fact's own is in [Standard](standard-workflow.md#the-classifier).
 
 ### Classify signals
 

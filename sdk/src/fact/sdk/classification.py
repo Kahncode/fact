@@ -8,14 +8,23 @@ no valid answer, so nothing unjudged is merged. Otherwise `auto_merge`. Assumpti
 """
 
 from collections.abc import Iterable, Mapping, Sequence
+from typing import Annotated
 
-from fact.core.classification import Classification, ClassifySignal, Door, Risk, SecurityFinding, SignalName
+from fact.core.classification import (
+    Classification,
+    ClassifySignal,
+    Confidence,
+    Door,
+    Risk,
+    SecurityFinding,
+    SignalName,
+)
 from fact.core.enums import StepOutcome
 from fact.core.payload_text import cut_text
 from fact.core.types import StepResult
 from fact.sdk.failures import CONTEXT_MAX_BYTES
 from fact.sdk.review import Review, review_context
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
 SIGNAL_REASONS: dict[SignalName, str] = {
     "schema_change": "changes the database schema",
@@ -45,25 +54,42 @@ def approval_reasons(waits: Iterable[Mapping[str, str]]) -> list[str]:
     return reasons
 
 
+def _stated(value: object) -> object:
+    """Drop a confidence that is no number from 0 to 1: it decides nothing, so it never costs the session's answer."""
+    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return value if is_number and 0 <= value <= 1 else None
+
+
+StatedConfidence = Annotated[Confidence | None, BeforeValidator(_stated)]
+
+
 class ClassifyAnswer(BaseModel):
-    """The classify session's structured answer (`.fact/prompts/classify.schema.json`)."""
+    """
+    The classify session's structured answer (`.fact/prompts/classify.schema.json`).
+
+    The confidences are optional: a project's own prompt and schema may ask for none.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     risk: Risk
     risk_reason: str
+    risk_confidence: StatedConfidence = None
     door: Door
     door_reason: str
+    door_confidence: StatedConfidence = None
     security_findings: list[SecurityFinding] = Field(default_factory=list)
+    security_confidence: StatedConfidence = None  # in there being a security problem, or none
 
 
 def parse_classify(result: StepResult) -> ClassifyAnswer | str:
     """Return the session's answer, or why there is none usable: it did not pass, or its answer does not parse."""
     if result.outcome != StepOutcome.PASSED:
         return f"the classify session ended {result.outcome}: {result.summary}".strip()
-    keys = ("risk", "risk_reason", "door", "door_reason", "security_findings")
     try:
-        return ClassifyAnswer.model_validate({k: result.outputs[k] for k in keys if k in result.outputs})
+        return ClassifyAnswer.model_validate(
+            {k: result.outputs[k] for k in ClassifyAnswer.model_fields if k in result.outputs}
+        )
     except ValidationError as exc:
         return f"the classify session gave no valid answer: {exc.error_count()} errors"
 

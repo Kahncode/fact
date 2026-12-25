@@ -76,16 +76,19 @@ class ChangeSetFlow(ChangeSetCI):
         await run.tasks.report("prs_opened", prs=prs)
         await self.ci_loop(prs)
         if self.step.on_green != "wait":
-            await self.merge_or_review(
-                await run.classifier.classify(
-                    run.prs, self.review, rules=self.step.classify_on(run), harness=self.harness
-                )
-            )
+            await self.merge_or_review(await self.classify())
         else:
             reasons = approval_reasons(run.pull_requests.approvals(run.prs))
             self.held = [*self.held, *reasons]  # told again only while a job still waits (`ask_review`)
             await self.until_closed(list(run.prs), reasons=reasons)
         return run.outputs[CHANGE_SET_KEY]
+
+    async def classify(self) -> Classification:
+        """Classify the PRs at their heads, by the step's rules and beside its classifier."""
+        step, run = self.step, self.run
+        return await run.classifier.classify(
+            run.prs, self.review, rules=step.classify_on(run), harness=self.harness, classifier=step.classifier
+        )
 
     async def merge_or_review(self, classification: Classification) -> None:
         """
@@ -114,9 +117,7 @@ class ChangeSetFlow(ChangeSetCI):
             await self.take_base()
             await self.ci_loop(list(run.prs))
             if heads(run.prs) != heads(prs):  # the merge, a resolution or a CI fix changed what would merge
-                classification = await run.classifier.classify(
-                    run.prs, self.review, rules=self.step.classify_on(run), harness=self.harness
-                )
+                classification = await self.classify()
             prs = list(run.prs)
             after, classification = await self.route_on_green(prs, classification, after)
         await self.until_closed(prs, reasons=classification.reasons)
