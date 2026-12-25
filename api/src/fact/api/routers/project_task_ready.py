@@ -209,9 +209,11 @@ async def _open_issue(source: TaskSource, project: str, key: str, running: set[s
     return view
 
 
-async def _write_through(request: Request, session: AsyncSession, background: BackgroundTasks, key: str) -> None:
-    """Hydrate the issue just written into the mirror (best effort: the next sync pass mirrors it)."""
+async def _write_through(request: Request, session: AsyncSession, background: BackgroundTasks, key: str) -> bool:
+    """Hydrate the issue just written into the mirror (best effort: the next sync pass mirrors it); say if it was."""
     try:
         await refresh_mirror(request, session, background, key)
     except (HTTPException, IntegrityError) as exc:
         log.warning("task_write_mirror_failed", task_key=key, error=str(exc))
+        return False
+    return True

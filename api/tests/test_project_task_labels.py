@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from fact.core.github import app as github_app
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -10,7 +11,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
-from mirror_rows import load
+from mirror_rows import load, to_read
 
 TASKS = f"/api/v1/projects/{PROJECT}/tasks"
 
@@ -56,3 +57,19 @@ async def test_each_field_given_replaces_its_labels_and_the_rest_stay(
         assert set(github.issues[3].labels) == {label, "area:ui"}
     closed = await client.patch(f"{TASKS}/gh:acme/app%232/labels", json={"priority": "low"})
     assert closed.status_code == 409  # noqa: PLR2004
+
+
+async def test_the_page_shows_what_was_saved_though_the_read_after_it_failed(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = f"{TASKS}/gh:acme/app%231"
+    assert (await client.get(page)).json()["priority"] == "low"  # mirrored
+    monkeypatch.setattr(github, "_graphql", lambda _request: httpx.Response(502, json={"message": "Bad Gateway"}))
+
+    saved = await client.patch(f"{page}/labels", json={"ready": False, "priority": "high"})
+
+    shown = (await client.get(page)).json()
+    assert (saved.json()["priority"], shown["priority"]) == ("high", "high")
+    assert set(shown["labels"]) == set(github.issues[1].labels)
+    assert shown["state"] == "planned"
+    assert await to_read(app) == {"gh:acme/app#1"}  # the rest is read again

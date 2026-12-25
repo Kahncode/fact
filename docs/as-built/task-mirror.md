@@ -65,6 +65,8 @@ Hydrating is also what the scheduler's re-read of a candidate and a person's act
 
 A hydrate that meets another writer of the same rows reads the issue again and writes it over theirs, at most 3 times in all, then fails. That writer is the sync inserting the same new row (an `IntegrityError`) or, on Postgres, writing the same rows in another order (a deadlock, SQLSTATE `40P01`, which Postgres ends one of the two transactions on). Both are *write conflicts* (`fact.api.mirror.conflicts`); any other database error, a lost connection included, is raised at once.
 
+**A label change whose hydrate fails.** A person's change of a task's labels on its page (`PATCH .../labels`) is on GitHub before the hydrate reads it back. If that read fails, `write_labels` (`api/src/fact/api/mirror/label_write.py`) writes the change to the row itself, and puts the issue on the to-read list for the rest. Why: the page reads the row, so it would show the old value again right after the API answered that it saved the new one.
+
 The worker never touches the database. It calls this route after its write-backs.
 
 ## The to-read list

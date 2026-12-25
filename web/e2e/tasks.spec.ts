@@ -131,7 +131,9 @@ test.describe("on a phone", () => {
     const stored = page.waitForResponse((response) => response.request().method() === "PATCH");
     await priority.selectOption("high");
     expect(await (await stored).json()).toMatchObject({ priority: "high" });
-    await page.reload(); // what the API stored, not the page's optimistic value
+    await expect(priority).toBeEnabled(); // off until the page read the task again: no longer its optimistic value
+    await expect(priority).toHaveValue("high");
+    await page.reload(); // and what the API stored
     await expect(priority).toHaveValue("high");
   });
 });
