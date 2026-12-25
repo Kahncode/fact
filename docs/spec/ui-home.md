@@ -20,9 +20,9 @@ Deleting the last project lands there too, with its notice.
 
 The user home (`/`) is the Overview of every project: what needs you, then your projects, and nothing else. It has no lists of running or finished work, no numbers or charts across projects, no banner for a paused pool.
 
-**Needs you** shows the first 5 of what waits on the person across projects, and how many more there are: the rows of the inbox by priority, and after them the chats whose turn it is, newest first. Rows carry no action buttons.
+**Needs you** shows the first 5 of what waits on the person across projects, and how many more there are: a row for each project with a [problem to fix](project-problems.md), then the rows of the inbox by priority, and after them the chats whose turn it is, newest first. Rows carry no action buttons.
 
-- Its heading, with its count, opens Home's [Inbox](ui-inbox.md) (`/inbox`), and a row opens its item there.
+- Its heading, with its count, opens Home's [Inbox](ui-inbox.md) (`/inbox`), and a row opens its item there; a project problem's row opens the project.
 - A chat's row opens the chat, and the line under the list that counts the chats opens Home's [Chats](ui-chats.md).
 
 Why chats here and not in the Inbox: it is the one place that holds everything a [device's notification](notifications.md#on-a-device) counted. The Inbox stays for what blocks runs.
@@ -42,9 +42,11 @@ The heading's **All projects** opens `/projects`.
 
 Home's Inbox (`/inbox`) is the inbox across projects: the same page as a project's [Inbox](ui-inbox.md), its controls in the left sidebar, with the project's name as a square chip on each row. With nothing open, no controls, list or pane show; the empty state's sketch fills the page.
 
+**A project with a problem to fix** has one row, above every item: the project's most severe problem, "Project problem", and "2 more in the project" when it has others. It opens the project, whose banner says all of it and holds the action. Which problems have a row is in [project-problems.md](project-problems.md#project-problems): never a pause, by a person, a usage reserve or the daily budget.
+
 **Nothing is running** is a row for a [starved](glossary.md#tasks) project: active, not paused, writable by you, no run going except those waiting on you, nothing in Next up, and no [project problem](project-problems.md) that holds its runs. The row's subtitle reads "The queue is empty." It opens the project's Queue, whose held groups show what could be released. It is read from state and never stored, so it goes as soon as a task is next up or a run starts.
 
-Why only starved: every other reason nothing runs is already in front of you. A problem that holds the project's runs has its banner and its own Inbox item, and a task next up starts as soon as the scheduler gets to it, since a pool serves one project and a slot taken means a run of this project is going. The row is only for the one cause nothing else shows: there is no work to start.
+Why only starved: every other reason nothing runs is already in front of you. A problem that holds the project's runs has its banner and, unless it is a pause, its own row here, and a task next up starts as soon as the scheduler gets to it, since a pool serves one project and a slot taken means a run of this project is going. The row is only for the one cause nothing else shows: there is no work to start.
 
 The API decides it (`starved` on each project, from indexed reads: an open run, the first ready task, the problems that hold runs); the UI only filters on it.
 
@@ -54,7 +56,7 @@ The API decides it (`starved` on each project, from indexed reads: an open run, 
 
 A project's home is about that project. From top to bottom:
 
-1. The project's most severe [problem](project-problems.md), as a banner, when it has one.
+1. The project's [problems](project-problems.md#the-banner), as a banner of one line, when it has any.
 2. Its **Inbox** beside its **Queue**. The Inbox shows what asks something of you.
 3. Its **last 7 days**, with cost and human actions per day as on its [Insights](ui-insights.md) overview.
 4. **Recently finished**.

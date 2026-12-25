@@ -40,8 +40,12 @@ test("signed out, a public project opens read only", async ({ page }) => {
   await expect(stops).toHaveCount(2);
   for (const stop of await stops.all()) await expect(stop).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add instruction" })).toBeDisabled();
-  await stops.first().locator("..").hover();
-  await expect(page.getByRole("tooltip").first()).toHaveText(READ_ONLY);
+  // a hover that lands while the page still lays out opens no tooltip: leave and hover again until it opens
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await stops.first().locator("..").hover();
+    await expect(page.getByRole("tooltip").first()).toHaveText(READ_ONLY, { timeout: 1000 });
+  }).toPass();
 
   await page.goto(`/projects/demo/tasks/${encodeURIComponent("gh:example/demo#1")}`);
   await expect(page.getByRole("button", { name: "Run now" })).toBeDisabled();

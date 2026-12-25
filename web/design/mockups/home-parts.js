@@ -10,20 +10,21 @@ const HOME_PARTS = (() => {
     { name: "widgets", repo: "acme/widgets", state: "Onboarding", needsYou: 0, running: 0, next: 0, merged: [0, 0, 0, 0, 0, 0, 0], failed: 0, cost: "$0.00" },
   ];
 
-  /** What waits on a person, by priority (`needs-you.tsx`); `chat` rows are the chats whose turn it is, after them. */
+  /** What waits on a person, by priority (`needs-you.tsx`): a project's problem first, one row per project; `chat` rows are the chats whose turn it is, after them. */
   const NEEDS = [
+    { tile: "failed", icon: "error", title: "Runner not set up for pool docker", need: "Project problem", ask: "2 more in the project", project: "atlas", age: "5 min ago", unread: true, problem: true },
     { tile: "waiting", icon: "needsHuman", title: "Add the deploy key to the repository's secrets", need: "Needs human action", ask: "Create the key, then add it as DEPLOY_KEY.", project: "atlas", key: "#240", priority: "high", age: "22 min ago", unread: true },
     { tile: "waiting", icon: "gate", title: "Retry failed webhook deliveries with backoff", need: "Gate", ask: "Review: the retry budget is per delivery, not per hook.", project: "atlas", key: "#228", priority: "high", age: "38 min ago", unread: true },
     { tile: "waiting", icon: "question", title: "Fix the flaky login test", need: "Needs instruction", ask: "Failed 3 times at Checks: retry, or say what to change.", project: "atlas", key: "#224", priority: "urgent", age: "2 h ago" },
     { tile: "pr", icon: "pr", title: "Export the ledger to CSV", need: "Review", ask: "PR #88 waits for your review", project: "ledger", key: "#57", priority: "medium", age: "3 h ago" },
     { tile: "sage", icon: "planned", title: "Cache the repository list so the picker opens at once", need: "Idea", ask: "a run filed it", project: "atlas", key: "#233", priority: "low", age: "5 h ago" },
-    { tile: "waiting", icon: "ai", title: "Rename the queue states", need: "Your turn", ask: "1.1 Should Blocked become Waiting? Recommended: yes.", project: "atlas", age: "2 h ago", chat: true, unread: true },
+    { tile: "waiting", icon: "ai", title: "Rename the queue states", need: "Your turn", ask: "Should Blocked become Waiting?", project: "atlas", age: "2 h ago", chat: true, unread: true },
   ];
 
   const HIGH = new Set(["urgent", "high"]);
-  /** One row of Needs you: a project's inbox item opens it in the inbox, a chat its chat. */
+  /** One row of Needs you: a project's inbox item opens it in the inbox, a chat its chat, a problem its project. */
   function needsRow(r, across) {
-    const to = r.chat ? go("chat") : go(across ? "home-inbox" : "inbox");
+    const to = r.chat ? go("chat") : r.problem ? go("project-home", "Several problems") : go(across ? "home-inbox" : "inbox");
     const chipLine = (across ? `<span class="fx-pchip">${r.project}</span>` : "") + (r.key ? `<span class="key">${r.key}</span>` : "");
     const pri = r.priority ? `<span class="p ${HIGH.has(r.priority) ? "hi" : ""}">${r.priority}</span>` : "";
     return `<div class="fx-nrow"${to}><span class="fx-ntile ${r.tile}">${icon(r.icon)}</span><span class="x"><span class="t ${r.unread ? "unread" : ""}">${r.title}</span><span class="l"><b>${r.need}</b> · ${r.ask}</span><span class="k">${chipLine}</span></span><span class="r">${pri}<span>${r.age}</span></span></div>`;
@@ -57,16 +58,10 @@ const HOME_PARTS = (() => {
     `<div class="fx-prow"${current ? ' aria-current="true"' : ""}${go("project-home")}><span class="name"><b>${p.name}</b>${paused(p)}</span>${load(p)}${merged(p)}</div>`;
 
   /** A project page's banner (`Callout banner`), its action at the right. */
-  const banner = (tone, name, html, action = "") => `<div class="fx-callout fx-banner ${tone === "neutral" ? "" : tone}" role="status">${icon(name)}<span>${html}</span>${action}</div>`;
+  const banner = (tone, name, html, action = "") => `<div class="fx-callout fx-banner ${tone === "neutral" ? "" : tone}" role="status"><span class="grow">${icon(name)}<span>${html}</span></span>${action}</div>`;
   const BANNERS = {
     public: banner("neutral", "makePublic", "<b>Public view, read only.</b> Sign in to interact.", `<a href="#"${go("login")}>Sign in</a>`),
     viewer: banner("neutral", "user", "<b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here."),
-    paused: banner("neutral", "held", `<b>${DATA.project} is paused</b>: fact starts nothing by itself. <a href="#"${go("runs")}>1 run</a> still open.`, btn("Resume", { size: "sm", icon: "start" })),
-    pausedQuiet: banner("neutral", "held", `<b>${DATA.project} is paused</b>: fact starts nothing by itself.`, btn("Resume", { size: "sm", icon: "start" })),
-    noRunner: banner("error", "error", "No runner connected: nothing in this project runs until a machine joins its pool.", btn("Connect a runner", { size: "sm", icon: "settings", to: ["settings"] })),
-    misconfigured: banner("error", "error", "Runner pool <code>docker</code> paused until its runner is set up: runner <code>studio-mac</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets", btn("Resume", { size: "sm", icon: "start" })),
-    codeError: banner("error", "error", "Runner pool <code>docker</code> paused by an error in a workflow's code: .fact/workflows/standard.py, line 41: TypeError: Workflow.gate() got an unexpected keyword argument 'level'", split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"] }) + btn("Resume", { size: "sm", icon: "start" })),
-    budget: banner("attention", "held", "Daily budget of $40.00 reached ($41.12 spent today): no new task starts and runs in progress hold at their next runner step until 00:00 UTC.", btn("Lift for today", { size: "sm", icon: "start" })),
   };
 
   /**

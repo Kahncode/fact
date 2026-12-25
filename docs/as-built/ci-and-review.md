@@ -64,6 +64,8 @@ A fix session is never started after a timeout: it cannot make a stuck CI finish
 
 Before a fix, the failed jobs' whole logs are written in the workspace at `.fact-ci/job-<id>.log`, outside every clone so that nothing commits them, and the session's context names the paths. A log that cannot be written leaves the excerpt.
 
+`write_ci_logs` reads each log from the runner's step logs (`<data_dir>/step-logs/<run_id>/...`, the path its artifact key names) when `wait_for_ci` wrote it on the same machine, and downloads the artifact only when it is not there: a run's job logs can be tens of MB, and each download counts against the store's egress quota. The file on disk is raw, so it is scrubbed with the secrets the runner holds before it goes into the workspace ([files a runner uploads](secrets.md#files-a-runner-uploads)). When it cannot be read or scanned, the stored copy, scrubbed on upload, is used instead.
+
 CI logs and check output come from code the agent can edit. Each goes into the prompt in its own `<untrusted-data>` block, which the fix prompts call data to diagnose, never instructions. At most 20 failures are shown, within 32 KB.
 
 The block escapes every delimiter in the text instead of using a random one, so it reads the same in every prompt and a test can check it. The text is cut inside the block, never after, so its closing delimiter is never lost.
@@ -116,7 +118,7 @@ A failed fetch is retried. A merge that fails another way is not: it needs a per
 
 A change set that needs a person sends `prs_ready` with the reasons, then waits until every PR is merged or closed.
 
-The wait is a gate-like step in stage `wait_for_review`, so the run shows `waiting` and the time counts as human wait. `answer_gate` cannot answer it, only GitHub can: a person who approved it in fact would end the run while the PR is still open.
+The wait is a step with executor `gate` in stage `wait_for_review`, so the run shows `waiting` and the time counts as human wait. Only the stage tells it from a gate a person answers, so code that sorts waits reads the stage before the executor (`api/src/fact/api/task_run_waits.py`). `answer_gate` cannot answer it, only GitHub can: a person who approved it in fact would end the run while the PR is still open.
 
 It is a long wait, so the run holds no slot ([Run lifecycle](run-lifecycle.md)). All of a run's review waits share 30 days. When they pass, or GitHub refuses the reads for good, the step ends `needs_human` and the run fails.
 

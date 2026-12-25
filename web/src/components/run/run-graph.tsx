@@ -19,6 +19,7 @@ import { Empty } from "@/components/states";
 import type { Size } from "@/lib/graph-grid";
 import { layoutGraph, type Placed } from "@/lib/graph-layout";
 import { ABOVE, canvasHeight, centerOn, MARGIN, viewCenter } from "@/lib/graph-view";
+import { edgeShares, type EdgeRuns } from "@/lib/edge-labels";
 import { useElementWidth } from "@/lib/use-element-width";
 import { ownerOf } from "@/lib/folded-steps";
 import { buildGraph, type Graph, type GraphEdge } from "@/lib/run-graph";
@@ -37,7 +38,8 @@ type Stage = Schemas["ManifestStage"];
 // workflow's shape's alone (`layoutGraph`), so it does not move while a run goes. Without a run
 // (Insights) the nodes carry no status; Insights gives each node lines of numbers instead (`annotations`) and links
 // them to its stage table: the stage it points at (`highlighted`) and the one it picked (`picked`) are marked in sage,
-// and a node reports the pointer or focus over it (`onHover`) and a click on it (`onPick`).
+// and a node reports the pointer or focus over it (`onHover`) and a click on it (`onPick`). Insights also labels its
+// edges with the share of runs that took them (`counts`). `moves` are those only runs know, drawn like the rest.
 
 const SIZE = { width: 176, height: 64 };
 const ANNOTATED_SIZE = { width: 216, height: 84 }; // room for a line such as "10 attempts · 100% failed"
@@ -64,11 +66,13 @@ function edgeLabel(edge: GraphEdge, label: (stage: string) => string): string {
     loop: "loops back to",
     ask: "asks:",
     answer: "to",
+    move: "to",
   } as const;
   return `${label(edge.source)} ${between[edge.route]} ${label(edge.target)}`;
 }
 
-function flowEdges(graph: Graph, placed: Placed): Edge[] {
+function flowEdges(graph: Graph, placed: Placed, counts: EdgeCounts | undefined): Edge[] {
+  const shares = counts && edgeShares(graph.edges, counts.edges, counts.runs);
   const label = (stage: string) => graph.nodes.find((node) => node.stage === stage)?.label ?? stage;
   // the edges taken last, over the others
   const edges = [...graph.edges].sort((a, b) => Number(a.taken) - Number(b.taken));
@@ -76,6 +80,7 @@ function flowEdges(graph: Graph, placed: Placed): Edge[] {
     const key = `${edge.source}->${edge.target}`;
     const style = edge.taken ? TAKEN : UNTAKEN;
     const loop = edge.route === "loop";
+    const share = shares?.get(key);
     return {
       id: key,
       source: edge.source,
@@ -83,17 +88,24 @@ function flowEdges(graph: Graph, placed: Placed): Edge[] {
       sourceHandle: loop ? "loop-out" : "out",
       targetHandle: loop ? "loop-in" : "in",
       type: loop ? "loop" : "routed",
-      data: { path: placed.paths.get(key) },
+      data: { path: placed.paths.get(key), share },
       ...(edge.taken && { className: "taken" }),
       style,
       markerEnd: { type: MarkerType.ArrowClosed, color: style.stroke, width: 16, height: 16 },
       focusable: false,
-      ariaLabel: edgeLabel(edge, label),
+      ariaLabel: [edgeLabel(edge, label), share].filter(Boolean).join(", "),
     };
   });
 }
 
+/** How many runs of the drawn version the window holds, and how many went along each edge. */
+export interface EdgeCounts {
+  runs: number;
+  edges: readonly EdgeRuns[];
+}
+
 interface Options {
+  counts: EdgeCounts | undefined;
   run: Pick<Run, "steps" | "status"> | undefined;
   /** The stage whose panel is open. */
   selected: string | undefined;
@@ -192,7 +204,7 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
     >
       <ReactFlow
         nodes={[...besides(placed), ...stageNodes(graph, placed, size, options)]}
-        edges={flowEdges(graph, placed)}
+        edges={flowEdges(graph, placed, options.counts)}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         defaultViewport={{ x: MARGIN, y: MARGIN + ABOVE, zoom: 1 }}
@@ -233,6 +245,8 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
 
 export function RunGraph({
   manifest,
+  moves,
+  counts,
   run,
   now,
   selected,
@@ -241,6 +255,10 @@ export function RunGraph({
   link,
 }: {
   manifest: readonly Stage[] | null | undefined;
+  /** The moves the version's runs made, drawn also where the declarations have none. */
+  moves?: readonly Schemas["StageMove"][] | undefined;
+  /** The counts each edge's share is from (Insights). */
+  counts?: EdgeCounts | undefined;
   /** The run whose steps give each node its status; leave it out to draw the workflow alone (Insights). */
   run?: Pick<Run, "steps" | "status"> | undefined;
   now: Date;
@@ -256,6 +274,7 @@ export function RunGraph({
     manifest,
     run && { steps: run.steps, finished: run.status === "finished" },
     now,
+    moves,
   );
   if (graph.nodes.length === 0) {
     return <Empty title="No stages recorded" sketch="boat" size="small" />;
@@ -266,7 +285,7 @@ export function RunGraph({
     <Canvas
       graph={graph}
       size={annotations ? ANNOTATED_SIZE : SIZE}
-      options={{ run, selected: owner?.stage_id, onSelect, annotations, link }}
+      options={{ run, selected: owner?.stage_id, onSelect, annotations, link, counts }}
     />
   );
 }

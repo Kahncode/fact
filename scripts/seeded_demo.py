@@ -60,7 +60,7 @@ LOOP_VERSIONS = {
 LOOP_MANIFEST = [
     {"id": "implement", "label": "Implement", "executor": "agent"},
     {"id": "checks", "label": "Checks", "executor": "shell", "loops_to": "implement"},
-    {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
+    {"id": "wait_for_review", "label": "Wait for review", "executor": "gate"},
 ]
 # (stage, executor, attempt, start minute, end minute, outcome)
 LOOP_STEPS = [
@@ -68,7 +68,7 @@ LOOP_STEPS = [
     ("checks", "shell", 1, 12, 15, "failed_checks"),
     ("implement", "agent", 2, 15, 24, "passed"),
     ("checks", "shell", 2, 24, 27, "passed"),
-    ("wait_for_review", "github", 1, 27, 27 + 2 * 24 * 60, "passed"),
+    ("wait_for_review", "gate", 1, 27, 27 + 2 * 24 * 60, "passed"),
 ]
 LOOP_START = datetime(2026, 11, 1, 10, tzinfo=UTC)
 

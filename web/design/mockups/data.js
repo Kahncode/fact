@@ -41,11 +41,11 @@ const DATA = {
   ],
   /** Chats of atlas (and one of ledger, on Home), newest message first. */
   chats: [
-    { key: "c-12", title: "Rename the queue states", type: "plan", state: "Your turn", status: "waiting", last: "1.1 Should Blocked become Waiting? Recommended: yes.", age: "2 h ago", unread: true },
+    { key: "c-12", title: "Rename the queue states", type: "plan", state: "Your turn", status: "waiting", last: "Should Blocked become Waiting?", age: "2 h ago", unread: true },
     { key: "c-11", title: "Group runs by workflow", type: "plan", state: "Draft", status: "queued", last: "Which view first?", age: "5 h ago" },
     { key: "c-10", title: "Retry flaky checks once", type: "plan", state: "Ready to commit", status: "passed", last: "The plan is complete: one task, ready to commit.", age: "1 d ago", unread: true },
     { key: "c-9", title: "Edit .fact/ of atlas", type: "AI edit", state: "Answering…", status: "running", last: "Add a deploy step after merge", age: "3 d ago" },
-    { key: "c-8", title: "Review of #228", type: "gate", state: "Your turn", status: "waiting", last: "The retry budget is per delivery, not per hook.", age: "38 min ago" },
+    { key: "c-8", title: "Retry failed webhook deliveries with backoff", type: "gate", state: "Your turn", status: "waiting", last: "The retry budget is per delivery, not per hook.", age: "38 min ago" },
     { key: "c-7", title: "Edit .fact/ of ledger", type: "AI edit", state: "In review", status: "waiting", last: "Opened the PR.", age: "4 d ago", project: "ledger" },
   ],
 };

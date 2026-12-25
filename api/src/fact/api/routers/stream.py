@@ -36,9 +36,10 @@ from fact.api.auth.policy import project, service, stream
 from fact.api.auth.resolvers import by_run, by_step
 from fact.api.events import Broker, ChangeEvent, Topic
 from fact.api.stream_access import AnonymousSlot, scope_of
-from fact.core.artifacts import ArtifactStore, LocalArtifactStore, step_key
+from fact.core.artifacts import ArtifactStat, ArtifactStore, LocalArtifactStore, step_key
 from fact.core.enums import StepStatus
 from fact.core.models import Project, Step
+from fact.core.text_artifacts import ArtifactReplacedError, text_from
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -49,7 +50,6 @@ from starlette.datastructures import State
 router = APIRouter(prefix="/api/v1")
 
 PING_SECONDS = 15  # a comment line, so proxies keep an idle stream open
-CHUNK = 64 * 1024
 STORAGE_POLL_SECONDS = 30.0  # how often a stream looks at S3 unwoken, for a write whose notice was lost
 
 
@@ -223,7 +223,8 @@ class _OutputReader:
         # the API sees every write to the local store; of S3 it knows what runners say, and a notice can be lost
         self.poll = None if isinstance(self.store, LocalArtifactStore) else STORAGE_POLL_SECONDS
         self.decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-        self.position = 0  # bytes read; the decoder may hold the start of a character back
+        self.position = 0  # bytes of the text read; the decoder may hold the start of a character back
+        self.sent: ArtifactStat | None = None  # the stored file whose whole text was sent
 
     async def events(self, start: int) -> AsyncIterator[ServerSentEvent]:
         self.position = start
@@ -242,19 +243,25 @@ class _OutputReader:
                     await asyncio.wait_for(woken.wait(), self.poll)
 
     async def _new_output(self) -> AsyncIterator[ServerSentEvent]:
-        size = await asyncio.to_thread(self.store.size, self.key)
-        if size < self.position:  # emptied for a retried attempt
-            self.position = 0
-            self.decoder.reset()
-            yield ServerSentEvent(data='{"offset": 0}', event="reset")
-        while self.position < size:  # never past the end: S3 answers that with an error, which its logs keep
-            length = min(CHUNK, size - self.position)
-            data = await asyncio.to_thread(self.store.read, self.key, self.position, length)
-            if not data:  # emptied since it was sized: that write wakes the next look
-                return
-            self.position += len(data)
-            if text := self.decoder.decode(data):
-                yield self._output(text)
+        """Send the text past `position`, whether the file is plain (live) or compressed (its final version)."""
+        stat = await asyncio.to_thread(self.store.stat, self.key)
+        if stat is not None and stat == self.sent:
+            return
+        try:
+            start, pieces = 0, iter(())  # an empty or missing file is not read
+            if stat is not None and stat.size:
+                start, pieces = await asyncio.to_thread(text_from, self.store, self.key, self.position)
+            if start < self.position:  # it holds less than was sent: emptied for a retried attempt
+                self.position = 0
+                self.decoder.reset()
+                yield ServerSentEvent(data='{"offset": 0}', event="reset")
+            while data := await asyncio.to_thread(next, pieces, b""):
+                self.position += len(data)
+                if text := self.decoder.decode(data):
+                    yield self._output(text)
+        except ArtifactReplacedError:  # written again since the look: that write wakes the next one
+            return
+        self.sent = stat
 
     def _output(self, text: str) -> ServerSentEvent:
         held, _ = self.decoder.getstate()

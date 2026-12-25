@@ -75,12 +75,13 @@
 
   /**
    * The narrow layout's open chat: Chat | Plan, then the conversation, where it is on its first line, with the composer,
-   * or the panel alone. Its title, state and cost are in the header (`narrow`).
+   * or the panel alone; `tabs: false`, no switch while there is no panel. Its title, state and cost are in the header (`narrow`).
    */
   function phoneChat({ crumbs, tabs, tab = "Chat", rows, plan = "", composer = "", overlay = "" }) {
     const where = `<li class="fx-crumbs">${crumbs}</li>`;
     const body = tab === "Chat" ? MK_CHATS.convo([where, ...rows]) + composer : plan;
-    return `<div class="mk-fill fx-pchat"><div class="top">${seg(tabs ?? [["Chat"], ["Plan", 0]], tab)}</div>${body}${overlay}</div>`;
+    const top = tabs === false ? "" : `<div class="top">${seg(tabs ?? [["Chat"], ["Plan", 0]], tab)}</div>`;
+    return `<div class="mk-fill fx-pchat">${top}${body}${overlay}</div>`;
   }
   /** The narrow header of an open chat: Back, its title over its project, state and cost, no bottom bar. */
   function narrow(head) {

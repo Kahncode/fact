@@ -24,12 +24,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 V1_MANIFEST = [
     {"id": "implement", "label": "Implement", "executor": "agent"},
     {"id": "review", "label": "Review", "executor": "agent"},
-    {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
+    {"id": "wait_for_review", "label": "Wait for review", "executor": "gate"},
 ]
 V2_MANIFEST = [
     {"id": "implement", "label": "Implement", "executor": "agent"},
     {"id": "checks", "label": "Checks", "executor": "shell", "loops_to": "implement"},
-    {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
+    {"id": "wait_for_review", "label": "Wait for review", "executor": "gate"},
 ]
 EXECUTORS = {stage["id"]: stage["executor"] for stage in V1_MANIFEST + V2_MANIFEST}
 
@@ -142,7 +142,7 @@ async def _steps(client: httpx.AsyncClient, run_id: str, start: datetime, run: H
         done = {"status": "finished", "outcome": outcome, "ended_at": at.isoformat(), **usage}
         await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", done)
     if run.wait_minutes:
-        body = {"stage_id": "wait_for_review", "executor": "github", "started_at": at.isoformat()}
+        body = {"stage_id": "wait_for_review", "executor": "gate", "started_at": at.isoformat()}
         step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", body)
         at += timedelta(minutes=run.wait_minutes)
         done = {

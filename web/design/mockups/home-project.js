@@ -3,7 +3,7 @@
 (() => {
   const H = HOME_PARTS;
   const byKey = (key) => DATA.tasks.find((t) => t.key === key);
-  const mine = H.NEEDS.filter((r) => r.project === DATA.project && !r.chat).slice(0, 4);
+  const mine = H.NEEDS.filter((r) => r.project === DATA.project && !r.chat && !r.problem).slice(0, 4);
 
   const inbox = (rows) =>
     H.hsec("Inbox", rows.length, ["inbox"], rows.length ? H.needsList(rows, false) : empty("coffee", "Nothing in your inbox", "", "small"));
@@ -65,15 +65,15 @@
   const sections = (inboxBody, queueBody, weekBody, doneBody) =>
     grid(H.hsec("Inbox", "–", ["inbox"], inboxBody) + H.hsec("Queue", "–", ["tasks"], queueBody) + `<div style="grid-column:span 2">${H.hsec("Last 7 days", null, ["insights"], weekBody)}</div>` + `<div style="grid-column:span 2">${H.hsec("Recently finished", null, ["tasks", "Finished"], doneBody)}</div>`);
 
+  /** What a project's Home holds under a problem's banner. */
+  H.problemHome = (p) => (p.quiet ? { rows: [], q: p.q, w: "quiet", done: FINISHED.slice(0, 1) } : { rows: mine.slice(0, 2), q: p.q });
+
   const DESKTOP = {
     Busy: () => home(),
     Quiet: () => home({ rows: [], q: "quiet", w: "quiet", done: FINISHED.slice(0, 1) }),
     Paused: () => H.BANNERS.paused + home({ rows: mine.slice(0, 2), q: "paused" }),
     "Paused, nothing open": () => H.BANNERS.pausedQuiet + home({ rows: [], q: "pausedQuiet", w: "quiet", done: FINISHED.slice(0, 1) }),
-    "No runner connected": () => H.BANNERS.noRunner + home({ rows: [], q: "noRunner", w: "quiet", done: FINISHED.slice(0, 1) }),
-    "Machine not set up": () => H.BANNERS.misconfigured + home({ rows: mine.slice(0, 2), q: "paused" }),
-    "Daily budget reached": () => H.BANNERS.budget + home(),
-    "Workflow code error": () => H.BANNERS.codeError + home({ rows: mine.slice(0, 2), q: "paused" }),
+    ...Object.fromEntries(Object.entries(H.PROBLEM_STATES).map(([state, p]) => [state, () => p.html + home(H.problemHome(p)) + (p.over ?? "")])),
     "Just set up": () => home({ rows: [], q: "empty", w: "empty", done: [] }),
     "Read viewer": () => H.BANNERS.viewer + home(),
     "Public visitor": () => H.BANNERS.public + home(),

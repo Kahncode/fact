@@ -17,7 +17,7 @@ A demo bundle is a data folder: `fact.db`, `artifacts/`, the project's `home/.fa
 
 Old task labels were never recorded, so the queue at that moment is rebuilt: a task whose first run started after it is ready. Each run's totals are summed again over the steps that are left.
 
-The scrub replaces the names of the machine, its user, its folders and every email address with neutral text, and secrets with `[scrubbed]`, by fact's own rules and the factory's `.env` values ([secrets](secrets.md)). A file that is not text, or in which betterleaks finds something, is left out whole.
+The scrub replaces the names of the machine, its user, its folders and every email address with neutral text, and secrets with `[scrubbed]`, by fact's own rules and the factory's `.env` values ([secrets](secrets.md)). A file that is not text, or in which betterleaks finds something, is left out whole. A text a runner stored [compressed](artifacts-and-streams.md#compression) is scrubbed decompressed and stored plain in the bundle.
 
 Agent sessions, handoff notes and dry-run bundles are never copied. The report counts findings per rule and place and never prints a value.
 

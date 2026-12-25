@@ -54,6 +54,8 @@ A copy on disk keeps the scan incremental: each byte is scanned once though the 
 
 Every other file a runner uploads, such as CI logs and saved sessions, is scrubbed whole. The store does not scan a runner's upload again: it would not know the run's secrets.
 
+The original on the runner's disk is raw, so a step that reuses one scrubs it the same way first: a CI fix's job logs go into the workspace scrubbed, never as they are on disk ([CI and review](ci-and-review.md)).
+
 ### Files the factory writes
 
 The store scrubs each text a factory process gives it, such as the handoff note, and leaves binary data alone.
