@@ -117,7 +117,7 @@ Below 1024 px a **Steps | Graph** switch shows the steps first (`run/steps-list.
 
 Under them the handoff note is an open card, and Usage, Scores, Previous runs and Details are folded cards, each with its one figure. Usage is an item per session (`run/usage-list.tsx`), which opens on its token counts.
 
-A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. Its state, time and cost open its details, and its attempt opens the others. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
+A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. Its state, time and cost open its details, and its attempt opens the others and their checkpoints. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
 
 The step's tabs are one button opening a sheet (`output/narrow-output.tsx`). The open tab puts its search and download beside that button through a context (`output/output-bar.ts`), since the tab owns them and the page has one row for both. The error stepper is docked at the bottom, and a subagent takes its parent's place. A log, a diff and a call's text scroll sideways in their own box, never the page.
 
@@ -133,7 +133,7 @@ A checkpoint is no node (`lib/folded-steps.ts`). It belongs to the last step beg
 
 A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. Its time adds up every attempt.
 
-A main-path stage that never ran is skipped once a later one ran or the run ended. An alternative path is not needed once the run ended, or once the stage it leaves from passed and the run went on along the main path. Until that next step begins, the alternative may still be what comes next.
+A main-path stage that never ran is skipped once a later one ran or the run ended. An alternative path is not needed once the run ended, once the stage it leaves from passed and the run went on along the main path, or once that stage was itself passed over. Until that next step begins, the alternative may still be what comes next. The box's stages are not needed only once the run ended, since any later agent step may still ask.
 
 A stage stopped at a limit shows the limit's note under its status (`outputs.limit`, [agent sessions](agent-sessions.md#a-limit-pauses-the-session)): the latest attempt's, or the previous one's while the latest runs.
 
@@ -143,7 +143,7 @@ In Insights the same graph carries numbers and no status.
 
 ### Step output
 
-A step's panel has a tab per attempt of its stage, and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. The prompt shows as plain text, since rendering it would hide the tags the agent read.
+A step's panel has a tab per attempt of its stage, one per checkpoint after it ([run graph](#run-graph)), and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. The prompt shows as plain text, since rendering it would hide the tags the agent read.
 
 The log and the transcript follow the step's output stream from the start, finished steps included. A dropped stream resumes where it was. Rows are rendered only while in view, so a large log stays smooth.
 
