@@ -184,7 +184,11 @@ class HumanSteps(SteeringSteps):
     async def notify_prs_ready(
         self, prs: Sequence[PRRef], body: str = "", reasons: Sequence[str] = (), key: str = ""
     ) -> None:
-        """Tell a person the PRs are ready for review (`prs_ready`), once per run and `key`, with why they need one."""
+        """
+        Tell a person the PRs are ready for review (`prs_ready`), once per run and `key`, with why they need one.
+
+        The first time for a PR, its review is requested on GitHub too (`fact.sdk.review_requests`).
+        """
         count = f"{len(prs)} PR{'' if len(prs) == 1 else 's'}" if prs else "no PRs"
         title = f"{self.run.input.task.key}: {count} ready for review"
         link = prs[0].url if prs else None
@@ -192,6 +196,7 @@ class HumanSteps(SteeringSteps):
         if reasons:
             body += "\n\nWhy a review:\n" + "\n".join(f"- {r}" for r in reasons)
         await self.notify(NotificationType.PRS_READY, title, body, link, key)
+        await self.run.reviews.request_first_reviews(prs)
 
     def _gate_need(self, gate: OpenGate) -> str:
         """Say what a gate no agent asked for needs, for the task's comment: its summary, and its Inbox buttons."""

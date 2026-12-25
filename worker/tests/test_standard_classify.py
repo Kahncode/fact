@@ -9,6 +9,7 @@ from fact.core.activity_contract import (
     NOTIFY,
     OPEN_CHANGE_SET,
     POST_COMMENT,
+    REQUEST_REVIEW,
     SCRIPT_STEP,
     WAIT_FOR_REVIEW,
 )
@@ -48,6 +49,7 @@ async def test_merge_all_merges_a_change_set_routed_to_review_and_mentions_the_o
     assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
     assert result.outputs[0].data["merge_review"] == "auto_merged"  # what happened: no one reviewed it first
     assert not fakes.of(WAIT_FOR_REVIEW)
+    assert not fakes.of(REQUEST_REVIEW)
     (comment,) = fakes.of(POST_COMMENT)
     assert comment.body.startswith(f"@{REPO.split('/')[0]} ")
     assert "`core/migrations/0009.py`" in comment.body  # the reason classify gave

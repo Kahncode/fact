@@ -3,7 +3,7 @@
 import copy
 from typing import Any
 
-from fact.sdk import Agent, ChangeSet, ClassifyRules, codex, workflow
+from fact.sdk import Agent, ChangeSet, ClassifyRules, PRDescription, codex, workflow
 from standard_env import load_standard
 
 Standard = load_standard().Standard
@@ -64,3 +64,14 @@ class CodexOnce(Standard):
     async def steps(self) -> None:
         await self.implement(harness=codex())
         await self.implement()
+
+
+@workflow("standard_left_open")
+class LeftOpen(Standard):
+    """Opens its PR and ends without waiting for it."""
+
+    ship = _ship()
+
+    async def steps(self) -> None:
+        await self.implement()
+        await self.fact_run.pull_requests.push(PRDescription(title="feat: widget", body="body"))

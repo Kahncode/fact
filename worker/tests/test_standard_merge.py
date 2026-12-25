@@ -9,6 +9,7 @@ from fact.core.activity_contract import (
     NOTIFY,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
+    REQUEST_REVIEW,
     TEARDOWN_WORKSPACE,
     WAIT_FOR_REVIEW,
 )
@@ -109,6 +110,7 @@ async def test_an_auto_merge_change_set_is_merged_with_the_steps_method_and_no_o
     assert (merged.prs, merged.method) == ([PR], "rebase")
     assert not fakes.of(WAIT_FOR_REVIEW)
     assert not fakes.of(NOTIFY)  # neither `prs_ready` nor `run_finished`
+    assert not fakes.of(REQUEST_REVIEW)
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1
 
 

@@ -198,6 +198,10 @@ class TaskSource(Protocol):
         """Return the task with this key, or None when the source has no such task."""
         ...
 
+    async def assignees(self, key: str) -> list[str]:
+        """Return the logins of the people task `key` is assigned to now; none for a source without assignees."""
+        ...
+
     async def deps_done(self, task: Task) -> bool:
         """Whether every task in `task.depends_on` is done."""
         ...

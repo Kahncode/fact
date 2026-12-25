@@ -19,7 +19,7 @@ waits between rounds (`POLL_RETRY`), so no activity is held for the wait. With w
 one of the PRs cancels that timer and polls at once (`fact.sdk.wakes`); the timer stays 60 s either way.
 `review_reply` runs one round's conversation (`converse` with the `review_reply` prompt) over the review and every
 comment since fact last pushed or last replied, deciding `implement` or `reply` for a review requesting changes and only
-`reply` for a Comment review; `request_review` asks the reviewer to look again;
+`reply` for a Comment review; `request_review` asks the reviewer to look again (`fact.sdk.review_requests`);
 `note_pushed_after_approval` says on a PR fact merged what it pushed after the approval; `ask_review_after_merge`
 mentions the repository owner on a PR `merge_all` merged although classify asked for a review;
 `note_approval_pending` says on an approved PR that it merges once its deployment approval has run green.
@@ -40,7 +40,6 @@ with workflow.unsafe.imports_passed_through():
         POST_COMMENT,
         RECORD_GATE_ANSWERED,
         RECORD_GATE_OPENED,
-        REQUEST_REVIEW,
         WAIT_FOR_REVIEW,
     )
     from fact.core.activity_specs import REVIEW_TIMEOUT
@@ -48,12 +47,12 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
     from fact.core.harness_spec import Harness
     from fact.core.payload_text import cut_text
-    from fact.core.review_inputs import PostCommentInput, RequestReviewInput, ReviewEvent, WaitForReviewInput
+    from fact.core.review_inputs import PostCommentInput, ReviewEvent, WaitForReviewInput
     from fact.core.types import PRRef, RunResult
-    from fact.sdk.component import Component
     from fact.sdk.converse import Conversation
     from fact.sdk.human import gate_id
     from fact.sdk.review_contexts import reply_context, reply_decisions
+    from fact.sdk.review_requests import ReviewRequests
     from fact.sdk.run_machine import HarnessChooser
 
 if TYPE_CHECKING:
@@ -65,7 +64,7 @@ MIN_WAIT = timedelta(minutes=1)  # once the 30 days are spent, the next wait tim
 PASSING_EVENTS = frozenset({"merged", "approved", "commented", "approval_settled"})
 
 
-class ReviewWaitSteps(Component):
+class ReviewWaitSteps(ReviewRequests):
     def __init__(self, run: Run) -> None:
         super().__init__(run)
         self.handled_reviews: list[int] = []  # review ids `wait_for_review` returned: never acted on twice
@@ -196,14 +195,6 @@ class ReviewWaitSteps(Component):
             context=reply_context(event),
             harness=harness,
         )
-
-    async def request_review(self, pr: PRRef, reviewers: Sequence[str]) -> None:
-        """Ask `reviewers` to review the PR again, best effort: a failure is logged and the run goes on."""
-        spec = RequestReviewInput(run_id=self.run.input.run_id, pr=pr, reviewers=[r for r in reviewers if r])
-        try:
-            await self.run.activity(REQUEST_REVIEW, spec, type(None))
-        except ActivityError as exc:
-            workflow.logger.warning("request_review failed for %s: %s", pr.url, exc.cause or exc)
 
     async def note_pushed_after_approval(self, event: ReviewEvent, merged: PRRef) -> None:
         """

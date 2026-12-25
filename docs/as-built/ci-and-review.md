@@ -135,6 +135,20 @@ Handled review ids live in workflow state, so a replay after a restart never act
 
 An approval marks the older approvals and Comment reviews before it as handled, so a refused merge is not tried once for each and no round starts after the merge.
 
+### Who is asked
+
+`prs_ready` also requests a review on GitHub, the first time it names a PR (`fact.sdk.review_requests`, called by `notify_prs_ready`, so both the wait and a run that ends `succeeded` with its change set open ask). The PRs asked are in workflow state: once per run and PR, and never for one fact merged.
+
+The `request_review` activity picks who, the first of these that names someone:
+
+1. the task's assignees, read from GitHub then, not from the task the run started with, so assigning it while the run goes counts. An internal task has none, and assignees that cannot be read count as none;
+2. `reviewers` of `project.yaml` (`RunInput.reviewers`);
+3. the repository's owner, when GitHub says it is a user account.
+
+It asks nobody on a PR already merged, which covers a change set fact merged partly before a refusal.
+
+Each login is requested on its own, since GitHub refuses a whole request over one login. A refusal is logged; any other failure is raised after every login was tried, so the activity is retried, and once its retries are spent the run logs it and goes on.
+
 ### Who counts
 
 Only maintainers' reviews and comments count: people with `admin` or `write` on the repository (GitHub reports `maintain` as `write`). Anyone else's is left out as if it were not there, so it hides no maintainer's change request.
@@ -171,7 +185,7 @@ All post as `fact[bot]`. Each post carries a hidden marker, looked for in the Ap
 - `collect_comments` reads maintainers' comments on a PR (review bodies, inline comments, conversation) or an issue (conversation only), oldest first, since a point in time, plus all of one review. Bots are left out.
 - `post_replies` answers an inline review comment in its thread, and any other with a comment that quotes it. A reply to a comment the session never read is dropped. Threads are never resolved: that is the reviewer's call.
 - `post_comment` posts one comment, such as what fact pushed after an approval.
-- `request_review` asks for a review again. A refusal by GitHub is logged.
+- `request_review` requests a review: the run's first on a PR ([Who is asked](#who-is-asked)), or again from the author of a review that requested changes.
 
 The session that writes replies holds no GitHub token, and it is read-only ([Pushes](pushes.md)). Its context holds each comment whole; only the context as a whole is cut, at 32 KiB, with `cut_text`'s notice, which the agent reads and its step records as a warning.
 
