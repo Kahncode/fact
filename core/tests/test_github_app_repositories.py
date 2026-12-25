@@ -2,14 +2,11 @@
 import json
 
 import pytest
-from fact.core.github import GitHubApp, GitHubError, app_repositories
+from fact.core.github import GitHubApp, GitHubError
 from fake_github_app import INSTALLATION_ID, FakeGitHub, clock, fake, gh, rsa_key  # noqa: F401 - fixtures
 
 
-async def test_reachable_repositories_lists_every_page(
-    gh: GitHubApp, fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(app_repositories, "PAGE_SIZE", 2)
+async def test_reachable_repositories_lists_every_page(gh: GitHubApp, fake: FakeGitHub) -> None:
     fake.page_size = 2
     fake.installed = {"kahncode/fact", "kahncode/web", "Kahncode/api", "kahncode/zed"}
 

@@ -28,6 +28,7 @@ from collections.abc import Awaitable, Callable
 import httpx
 from fact.core.activity_contract import APP_SLUG, COLLECT_COMMENTS, POST_COMMENT, POST_REPLIES, REQUEST_REVIEW
 from fact.core.github import GitHubAccess, GitHubError, ScrubbedField, app_bodies, scrubbed_posts
+from fact.core.github.pages import pages
 from fact.core.logging import bind_run, get_logger
 from fact.core.review_inputs import (
     AppSlugInput,
@@ -40,7 +41,7 @@ from fact.core.review_inputs import (
 )
 from fact.core.tasks import GitHubIssuesSource, is_issue, parse_key
 from fact.core.types import PRRef
-from fact.worker.reviews import collect, paged
+from fact.worker.reviews import collect
 from fact.worker.scrubbed_posts import notify_scrubbed, report_scrubbed
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -166,7 +167,7 @@ class ConversationActivities:
 
         async def work(client: httpx.AsyncClient) -> bool:
             slug = (await self._app().app_info()).slug
-            if marker in app_bodies(await paged(client, path), slug):
+            if marker in app_bodies(await pages(client, path), slug):
                 return False
             await client.post(path, json={"body": f"{spec.body}\n\n{marker}"})
             return True
@@ -236,9 +237,9 @@ async def _request_each(client: httpx.AsyncClient, pr: PRRef, logins: list[str])
 
 async def _posted_markers(client: httpx.AsyncClient, spec: PostRepliesInput, slug: str) -> str:
     """Every body the App's bot user posted already on the PR or issue, joined, to look for reply markers in."""
-    items = await paged(client, f"/repos/{spec.repo}/issues/{spec.number}/comments")
+    items = await pages(client, f"/repos/{spec.repo}/issues/{spec.number}/comments")
     if any(c.comment_type == "review_comment" for c in spec.comments):
-        items += await paged(client, f"/repos/{spec.repo}/pulls/{spec.number}/comments")
+        items += await pages(client, f"/repos/{spec.repo}/pulls/{spec.number}/comments")
     return app_bodies(items, slug)
 
 

@@ -1,19 +1,20 @@
 """
 The write-back half of the GitHub Issues task source: comments, labels, status, closing (done or dropped).
 
-`GitHubIssueWrites` is a mixin of `GitHubIssuesSource`, which provides `_client`; it also holds `_pages`, which both use. Each write goes to the repository
+`GitHubIssueWrites` is a mixin of `GitHubIssuesSource`, which provides `_client`. Each write goes to the repository
 the key names, with that repository's installation token; a key of another source is only logged.
 """
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 import httpx
 from fact.core.github.app_models import split_full_name
 from fact.core.github.authorship import app_bodies
 from fact.core.github.client import GitHubError, GitHubNotFoundError
+from fact.core.github.pages import pages
 from fact.core.logging import get_logger
 from fact.core.tasks.base import TaskStatus, parse_key
 from fact.core.types import PRRef
@@ -100,16 +101,6 @@ class GitHubIssueWrites:
         async with self._client(parsed.repo) as client:
             yield client, f"/repos/{owner}/{name}/issues/{parsed.id}"
 
-    @staticmethod
-    async def _pages(client: httpx.AsyncClient, url: str) -> list[dict[str, Any]]:
-        items: list[dict[str, Any]] = []
-        next_url: str | None = url
-        while next_url:
-            response = await client.get(next_url)
-            items.extend(response.json())
-            next_url = response.links.get("next", {}).get("url")
-        return items
-
     async def comment(self, key: str, text: str, marker: str | None = None) -> None:
         """
         Comment `text` on the issue; with `marker`, end it with the marker and post nothing when it is there already.
@@ -123,7 +114,7 @@ class GitHubIssueWrites:
             client, path = issue
             if marker:
                 slug = (await self.app.app_info()).slug
-                if marker in app_bodies(await self._pages(client, f"{path}/comments?per_page=100"), slug):
+                if marker in app_bodies(await pages(client, f"{path}/comments"), slug):
                     log.info("task_comment_already_posted", task_key=key, marker=marker)
                     return
                 text = f"{text}\n\n{marker}"

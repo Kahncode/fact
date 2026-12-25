@@ -14,11 +14,11 @@ from typing import Any
 
 import httpx
 from fact.core.github.app_models import split_full_name
+from fact.core.github.pages import pages
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, has_label, is_human_task, label_names
 from fact.core.tasks.views import TaskView, is_running, open_state
 from fact.core.types import Task
 
-PER_PAGE = 100
 FACT_PREFIX = "fact:"
 CONCURRENT_READS = 8  # issues whose relations list_open reads at a time
 
@@ -36,7 +36,6 @@ class GitHubIssueViews:
     repo: str
     _client: Callable[[str], AbstractAsyncContextManager[httpx.AsyncClient]]
     _sub_issues: dict[str, list[str]]
-    _pages: Callable[[httpx.AsyncClient, str], Coroutine[Any, Any, list[dict[str, Any]]]]
     _remember: Callable[[dict[str, Any], str], str]
     _issue: Callable[[str], Coroutine[Any, Any, dict[str, Any] | None]]
     _owns: Callable[[str], bool]
@@ -48,7 +47,7 @@ class GitHubIssueViews:
 
     async def _open_issues(self, client: httpx.AsyncClient) -> AsyncIterator[dict[str, Any]]:
         owner, name = split_full_name(self.repo)
-        for issue in await self._pages(client, f"/repos/{owner}/{name}/issues?state=open&per_page={PER_PAGE}"):
+        for issue in await pages(client, f"/repos/{owner}/{name}/issues?state=open"):
             if is_task_issue(issue):
                 self._remember(issue, self.repo)
                 yield issue

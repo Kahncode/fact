@@ -81,9 +81,13 @@ class FakeGitHub:
             listed = [INSTALLATION_ID, *self.more_installations]
             return httpx.Response(200, json=[{"id": i, "account": {"login": "Kahncode"}} for i in listed])
         if request.url.path == "/installation/repositories":
-            start = (int(request.url.params["page"]) - 1) * self.page_size
+            page = int(request.url.params.get("page", "1"))
+            start = (page - 1) * self.page_size
             names = sorted(self.installed)[start : start + self.page_size]
-            return httpx.Response(200, json={"repositories": [{"full_name": n} for n in names]})
+            next_url = request.url.copy_set_param("page", page + 1)
+            more = start + self.page_size < len(self.installed)
+            headers = {"Link": f'<{next_url}>; rel="next"'} if more else {}
+            return httpx.Response(200, json={"repositories": [{"full_name": n} for n in names]}, headers=headers)
         return httpx.Response(404, json={"message": "Not Found"})
 
     def paths(self) -> list[str]:
