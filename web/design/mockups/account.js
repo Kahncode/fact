@@ -38,7 +38,7 @@
     dialog(
       "Claude diagnosis",
       `<p style="font-size:14px">Copy the token now. It is shown only once.</p><div class="fx-tokenbox"><code aria-label="The token">${SECRET}</code>${btn("", { variant: "ghost", size: "icon-xs", icon: "copy", aria: "Copy the token" })}</div><p class="fx-help">Send it as ${mono("Authorization: Bearer &lt;token&gt;")}.</p>`,
-      btn("Done", { variant: "default" }),
+      btn("Done", { variant: "default", icon: "done" }),
     );
   const revoke = () =>
     dialog(

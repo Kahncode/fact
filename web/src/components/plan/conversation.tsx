@@ -146,6 +146,7 @@ function Choices({
   return (
     <li aria-label="Answer the questions" role="group" className="flex flex-wrap gap-2">
       <Button writes size="sm" variant="secondary" pending={sending} onClick={onTakeAll}>
+        <Icon name="approve" />
         Take every recommendation
       </Button>
       {ids.map((id) => (

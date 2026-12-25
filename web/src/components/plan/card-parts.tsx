@@ -175,6 +175,7 @@ export function CardEditForm({
       </Field>
       <div className="flex gap-2">
         <Button type="submit" size="sm" pending={pending}>
+          <Icon name="done" />
           Save
         </Button>
         <Button type="button" size="sm" variant="secondary" onClick={onCancel}>

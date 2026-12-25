@@ -92,7 +92,7 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
   const filtersSheet = (finished) => {
     const wide = (label, value) => labeled(label, select(value, { size: "", width: 334 }));
     const fields = [finished ? "" : wide("Status", "All"), wide("Label", "Any"), wide("Type", "Any"), wide("Complexity", "Any"), wide("Priority", "high"), finished ? "" : wide("Order", "Priority")];
-    const html = `<div class="stack" style="padding:8px 12px">${finished ? "" : showToggle(false)}${fields.join("")}<div class="row">${btn("Clear filters", { variant: "link", size: "sm" })}</div>${btn("Show results", { variant: "default" })}</div>`;
+    const html = `<div class="stack" style="padding:8px 12px">${finished ? "" : showToggle(false)}${fields.join("")}<div class="row">${btn("Clear filters", { variant: "link", size: "sm" })}</div>${btn("Show results", { variant: "default", icon: "filters" })}</div>`;
     return sheet([{ title: "Filters" }, { html }], "Filters");
   };
   const field = (text) => `<input class="fx-field" placeholder="Key or title"${text ? ` value="${text}"` : ""} style="width:100%">`;

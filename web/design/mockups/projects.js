@@ -21,7 +21,7 @@
   const count = (state) => ALL.filter((p) => p.state === state).length;
   const toolbar = (text = "", on = "All", c = [ALL.length, count("Active"), count("Onboarding"), count("Paused")]) =>
     `<div class="row" style="flex-wrap:wrap;gap:12px">${field("Search by name or repository", { size: "sm", width: 288, value: text || undefined })}${seg([["All", c[0]], ["Active", c[1]], ["Onboarding", c[2]], ["Paused", c[3]]], on)}</div>`;
-  const head = pageHead("Projects", btn("New project", { variant: "default", to: ["new-project"] }), `<p class="cap" style="font-size:14px">Every project the factory works on, with its last 7 days.</p>`);
+  const head = pageHead("Projects", btn("New project", { variant: "default", icon: "add", to: ["new-project"] }), `<p class="cap" style="font-size:14px">Every project the factory works on, with its last 7 days.</p>`);
 
   const BODY = {
     "Every project": () => toolbar() + table(COLUMNS, ALL.map(row)),
@@ -43,12 +43,12 @@
     to: p.state === "Onboarding" ? ["onboarding"] : ["project-home"],
   });
   function phone(state) {
-    const top = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Projects</h2>${!["No projects yet", "Loading", "Error"].includes(state) ? btn(`Filters${state === "Filtered: paused" ? ` ${mono("<b>1</b>")}` : ""}`, { icon: "filters", size: "lg" }) : ""}</div><div>${btn("New project", { variant: "default", to: ["new-project"] })}</div>`;
+    const top = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Projects</h2>${!["No projects yet", "Loading", "Error"].includes(state) ? btn(`Filters${state === "Filtered: paused" ? ` ${mono("<b>1</b>")}` : ""}`, { icon: "filters", size: "lg" }) : ""}</div><div>${btn("New project", { variant: "default", icon: "add", to: ["new-project"] })}</div>`;
     const chipOn = `<div class="row"><button class="fx-filter" aria-pressed="true" aria-label="Remove State: Paused">State: Paused${icon("close")}</button></div>`;
     const search = (text, on) => field("Search by name or repository", { value: text || undefined }) + (on === "All" ? "" : chipOn);
     const labeled = (label, value) => `<div class="stack" style="gap:4px"><span class="fx-label">${label}</span>${select(value, { width: 334 })}</div>`;
     const filtersSheet = () =>
-      sheet([{ title: "Filters" }, { html: `<div class="stack" style="padding:0 12px 8px">${labeled("State", `All (${ALL.length})`)}${labeled("Order", "Needs you first")}${btn("Show results", { variant: "default" })}</div>` }], "Filters");
+      sheet([{ title: "Filters" }, { html: `<div class="stack" style="padding:0 12px 8px">${labeled("State", `All (${ALL.length})`)}${labeled("Order", "Needs you first")}${btn("Show results", { variant: "default", icon: "filters" })}</div>` }], "Filters");
     const PHONE = {
       "Every project": () => search("", "All") + list(ALL.map(item)),
       "Filters sheet": () => search("", "All") + list(ALL.map(item)) + filtersSheet(),

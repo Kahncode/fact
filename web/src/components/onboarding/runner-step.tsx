@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { projectQuery } from "@/api/queries";
+import { Icon } from "@/components/icons";
 import { useRunnerConnected } from "@/components/onboarding/runner-connected";
 import { ConnectRunner } from "@/components/runners/connect-runner";
 import { ErrorState, Loading } from "@/components/states";
@@ -21,6 +22,7 @@ function ConnectIt({ project, pool }: { project: string; pool: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild variant={connected ? "default" : "secondary"}>
           <Link to="/projects/$project" params={{ project }}>
+            <Icon name={connected ? "enter" : "scheduled"} />
             {connected ? `Open ${project}` : "Connect later"}
           </Link>
         </Button>
@@ -49,6 +51,7 @@ export function RunnerStep({ project }: { project: string }) {
         </p>
         <Button asChild className="self-start">
           <Link to="/projects/$project" params={{ project }}>
+            <Icon name="enter" />
             Open {project}
           </Link>
         </Button>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { GitHubMark } from "@/components/icons";
+import { GitHubMark, Icon } from "@/components/icons";
 import { PencilImage } from "@/components/pencil-image";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -167,7 +167,10 @@ function NotInvited() {
       role="alert"
       actions={
         <Button variant="secondary" size="sm" asChild>
-          <a href={KEEP_ME_POSTED_URL}>Keep me posted</a>
+          <a href={KEEP_ME_POSTED_URL}>
+            <Icon name="mail" />
+            Keep me posted
+          </a>
         </Button>
       }
     >

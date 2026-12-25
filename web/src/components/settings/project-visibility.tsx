@@ -109,6 +109,7 @@ function MakePublicDialog({ project, onClose }: { project: string; onClose: () =
             disabled={typed !== project}
             pending={change.isPending}
           >
+            <Icon name="makePublic" />
             Make public
           </Button>
         </div>
