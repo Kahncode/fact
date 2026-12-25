@@ -1,8 +1,11 @@
+import gzip
 from collections.abc import AsyncIterator
 from http import HTTPStatus
 
 import pytest
 from fact.core.models import Project, Run
+from fact.core.s3_artifacts import S3ArtifactStore
+from fact.core.settings_sections import S3Settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -30,6 +33,23 @@ async def test_upload_download(client: AsyncClient) -> None:
     assert got.status_code == HTTPStatus.OK
     assert got.content == b"line1\nline2\n"
     assert got.headers["content-type"].startswith("text/plain")
+
+
+@pytest.mark.parametrize("store", ["local", "s3"])
+async def test_a_compressed_text_downloads_as_its_text_and_a_binary_gzip_file_as_it_is(
+    app: FastAPI, client: AsyncClient, local_s3: S3Settings, store: str
+) -> None:
+    if store == "s3":
+        app.state.artifacts = S3ArtifactStore.from_settings(local_s3)
+    text = b"line\n" * CHUNK_SIZE
+    packed, bundle = gzip.compress(text), "runs/r1/result/widget.bundle"
+    app.state.artifacts.put_bytes(KEY, packed)
+    app.state.artifacts.put_bytes(bundle, packed)
+
+    got = await client.get(f"/api/v1/artifacts/{KEY}")
+    assert got.content == text
+    assert got.headers["content-type"].startswith("text/plain")
+    assert (await client.get(f"/api/v1/artifacts/{bundle}")).content == packed
 
 
 async def test_html_is_download_not_rendered(client: AsyncClient) -> None:
