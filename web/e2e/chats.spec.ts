@@ -208,6 +208,15 @@ test.describe("on a phone", () => {
       Object.assign(visual, { scale: 1, offsetTop: 0, height: window.innerHeight });
       Object.defineProperty(window, "visualViewport", { value: visual });
     });
+    // the project's problem banner, held until the keyboard is open, then moves the chat down
+    let release: () => void = () => undefined;
+    const opened = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/projects\/demo\/problems$/, async (route) => {
+      await opened;
+      await route.continue();
+    });
     await page.goto("/projects/demo/chats/new");
     const send = page.getByRole("button", { name: "Send", exact: true });
     const bottom = async () => {
@@ -221,6 +230,12 @@ test.describe("on a phone", () => {
     });
     await expect.poll(bottom).toBeLessThanOrEqual(500);
     await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+
+    const problem = page.getByText("demo is paused");
+    await expect(problem).toHaveCount(0);
+    release();
+    await expect(problem).toBeVisible();
+    await expect.poll(bottom).toBeLessThanOrEqual(500);
   });
 
   test("the plan and back keeps the typed message and the conversation's place", async ({
