@@ -1,10 +1,10 @@
 # Inbox and the Needs you card
 
-The Inbox lists every unresolved notification, and the Needs you card is where a person acts on one. What sends a notification and what resolves it is in [notifications.md](notifications.md).
+The Inbox lists every unresolved notification but a [project problem](project-problems.md)'s, which the project's banner shows, and the Needs you card is where a person acts on one. What sends a notification and what resolves it is in [notifications.md](notifications.md).
 
 ## Inbox
 
-The Inbox is one view filtered by scope: a project's Inbox tab, and Home's Inbox across projects ([ui-home.md](ui-home.md#homes-inbox)), later an organization's. It keeps what blocks runs; drafts of chats wait in [Chats](ui-chats.md).
+The Inbox is one view filtered by scope: a project's Inbox tab, and Home's Inbox across projects ([ui-home.md](ui-home.md#homes-inbox)), later an organization's. It keeps what a task or a run asks or tells; a project's problems are in its banner, and those to fix are a row in Home's Inbox; drafts of chats wait in [Chats](ui-chats.md).
 
 It is a quiet list beside a framed pane, side by side from 1024 px.
 
@@ -35,7 +35,7 @@ Filters, each with its count:
 | Needs instruction | An agent's question, a hold after a run's end, checks out of fixes, and a gate that names no need |
 | Reviews | PRs to review |
 | Ideas | Tasks a run filed |
-| Failures | Failed runs and errors |
+| Failures | Failed runs, and in Home's Inbox the factory's problems |
 
 The list is sorted by priority or by newest. The **Resolved** switch adds the resolved items, dimmed, below the open ones.
 
@@ -98,8 +98,7 @@ Every button says what it does. The actions by situation:
 | A held task no run held | Needs human action | **Done**; **Chat** |
 | A task held by a run's end | Needs instruction | **Reschedule**; **Open the last run**; **Open the step**; **Chat** |
 | A forgotten chat keeps a ready task from starting | none | **Open chat**; **Discard chat**, which lets the task start |
-| A red default branch | none | **Plan** |
-| A project problem or a refusal | none | See [project-problems.md](project-problems.md) |
+| A factory problem | none | See [project-problems.md](project-problems.md#factory-problems) |
 
 - Done, Answer, Try again and Approve resume the run, their text reaching it as the gate's note.
 - Stop opens the run page's Stop form (a reason, or terminate at once). It shows only while a run is open, so never on a held card.

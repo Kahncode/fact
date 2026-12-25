@@ -1,5 +1,5 @@
 // Inbox: the Needs you cards that are not a gate's (web/src/components/needs-you/): a held task's, a human task's, a
-// review's, a forgotten chat's, a red branch's and a refused version's, and a filed idea's green card. Each takes the
+// review's and a forgotten chat's, and a filed idea's green card. A project's problems have none: project-problems.js. Each takes the
 // pane's options: { keys, phone, readOnly, dropping, admin }.
 (() => {
   const { needsCard, cardActions, noteField, tile } = INBOX;
@@ -50,42 +50,6 @@
         reason: "Nobody wrote in this chat for 24 hours, and the task does not start while it is open. Open the chat to go on, or discard it so the task can start.",
         actions: cardActions(btn("Open chat", { variant: "default", size: "sm", icon: "ai", to: ["chat"] }), btn("Discard chat", { size: "sm", icon: "delete", disabled: o.readOnly }), "", o),
       }),
-
-    /** `RedBranchCard`: the failed checks as sent, and Plan, which opens a new chat with them prefilled. */
-    redBranch: (o) =>
-      needsCard({
-        look: "default_branch_red",
-        reason: "The default branch is red.",
-        message: "Commit 85c997c on main of acme/atlas failed these checks (<a href=\"#\">https://github.com/acme/atlas/commit/85c997c</a>):\n\n- test (2/2): <a href=\"#\">https://github.com/acme/atlas/actions/runs/1290</a>\n- lint: <a href=\"#\">https://github.com/acme/atlas/actions/runs/1291</a>",
-        actions: split("Plan", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] }),
-      }),
-
-    /** `ProblemCard` of a pool fact paused for a machine not set up: what it lacks, and Resume (an admin's). */
-    misconfigured: (o) =>
-      needsCard({
-        look: "pool_paused",
-        reason: "Fix the machine as the error says, then resume the pool. Its runs wait and go on from there.",
-        message: "runner <code>studio-mac</code>: harness codex needs CODEX_API_KEY, which is not set there: run <code>fact runner configure</code> on the machine, or on GitHub runners, set it in the repository's Actions secrets",
-        actions: o.readOnly ? "" : btn("Resume", { size: "sm", icon: "start" }),
-      }),
-    /** `ProblemCard` of a pool fact paused for an error a workflow's code raised: Fix with AI and Resume (an admin's). */
-    codeError: (o) =>
-      needsCard({
-        look: "pool_paused",
-        reason: "Fix the workflow's code, then resume the pool. The task then starts again in a new run.",
-        message: ".fact/workflows/standard.py, line 41: TypeError: Workflow.gate() got an unexpected keyword argument 'level'",
-        actions: o.readOnly ? "" : split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"], ...o.start }) + btn("Resume", { size: "sm", icon: "start" }),
-      }),
-    /** `RefusalCard` of a project's problem: the error as sent, Fix with AI (an admin's) and the file at the refused SHA. */
-    refusal: (o) => {
-      const fix = split("Fix with AI", { variant: "destructive", size: "sm", disabled: o.readOnly || o.admin === false, to: o.readOnly ? undefined : ["chat"], ...o.start });
-      return needsCard({
-        look: "error",
-        reason: "Fix `.fact/` in acme/atlas. This ends once a fixed version loads.",
-        message: "`.fact/workflows/standard.py`, line 42: NameError: name 'review_gate' is not defined",
-        actions: cardActions(fix, btn("Open .fact/workflows/standard.py", { size: "sm", after: "external" }), "", o),
-      });
-    },
 
     /** `FiledCard`: a filed idea, in green: "Idea.", the task's first lines, Plan and Drop. */
     idea: (o) => {

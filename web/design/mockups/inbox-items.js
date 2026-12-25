@@ -85,26 +85,6 @@
       row: { key: "#231", look: "secret_scrubbed", ask: "A GitHub token in Implement's transcript", priority: "medium", age: "50 min", quiet: true },
       pane: { stage: "Implement", attempt: 1, title: "A secret was scrubbed from the transcript of Implement", run: run("running", "running at Implement", "run_01JF3Q8Z"), message: "fact found a GitHub token (`ghp_…`) in the transcript of Implement and stored it scrubbed: nobody can read it in fact. If it is a real token, rotate it on GitHub." },
     },
-    {
-      state: "Project problem",
-      row: { look: "default_branch_red", title: "acme/atlas: main is red", ask: "Commit 85c997c failed 2 checks", age: "20 min" },
-      pane: { title: "acme/atlas: main is red", card: INBOX.cards.redBranch },
-    },
-    {
-      state: "Machine not set up",
-      row: { look: "pool_paused", title: "Runner pool `docker` paused until its runner is set up", ask: "studio-mac needs CODEX_API_KEY", age: "5 min", unread: true },
-      pane: { title: "Runner pool `docker` paused until its runner is set up", card: INBOX.cards.misconfigured },
-    },
-    {
-      state: "Workflow code error",
-      row: { look: "pool_paused", title: "Runner pool `docker` paused by an error in a workflow's code", ask: ".fact/workflows/standard.py, line 41", age: "5 min", unread: true },
-      pane: { title: "Runner pool `docker` paused by an error in a workflow's code", card: INBOX.cards.codeError },
-    },
-    {
-      state: "Error",
-      row: { look: "error", title: "The worker refused the newest `.fact/` of atlas", ask: "runs use the previous version", age: "1 h", unread: true },
-      pane: { title: "The worker refused the newest `.fact/` of atlas: runs use the previous version.", card: INBOX.cards.refusal },
-    },
   ];
 
   /** An item's row as the list shows it: its task's title, else its own. */

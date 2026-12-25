@@ -8,7 +8,7 @@
 
   /** The line under Needs you: how many more, and the chats whose turn it is. */
   const moreLine = () =>
-    `<span class="row" style="gap:12px"><a class="fx-more" href="#"${go("home-inbox")}>1 more</a><a class="fx-more" href="#"${go("home-chats")}>2 chats are your turn →</a></span>`;
+    `<span class="row" style="gap:12px"><a class="fx-more" href="#"${go("home-inbox")}>2 more</a><a class="fx-more" href="#"${go("home-chats")}>2 chats are your turn →</a></span>`;
 
   const NEEDS = {
     full: () => H.hsec("Needs you", needsCount, ["home-inbox"], H.needsList(H.NEEDS.slice(0, SHOWN), true, moreLine())),
@@ -41,8 +41,8 @@
   const needsItem = (r) => ({
     lead: `<span class="fx-ntile ${r.tile}">${icon(r.icon)}</span>`,
     title: r.title,
-    facts: [`<span class="fx-pchip">${r.project}</span>`, r.need, r.priority ?? r.age, r.priority ? r.age : ""].filter(Boolean),
-    to: [r.chat ? "chat" : "home-inbox"],
+    facts: [`<span class="fx-pchip">${r.project}</span>`, r.need, r.problem ? r.ask : "", r.priority ?? r.age, r.priority ? r.age : ""].filter(Boolean),
+    to: r.chat ? ["chat"] : r.problem ? ["project-home", "Several problems"] : ["home-inbox"],
   });
   const projectItem = (p) => ({
     title: `${p.name} ${p.state === "Paused" ? '<span class="fx-paused">paused</span>' : ""}`,
@@ -57,7 +57,7 @@
       Loading: () => loading("Loading the inbox…"),
       Error: () => errorBox("Could not load the inbox."),
       "Nothing needs you": () => empty("coffee", "Nothing in your inbox", "", "small"),
-    }[state]?.() ?? list(H.NEEDS.slice(0, SHOWN).map(needsItem)) + `<a class="fx-more" href="#"${go("home-inbox")}>1 more in Inbox, 2 chats are your turn</a>`;
+    }[state]?.() ?? list(H.NEEDS.slice(0, SHOWN).map(needsItem)) + `<a class="fx-more" href="#"${go("home-inbox")}>2 more in Inbox, 2 chats are your turn</a>`;
     const projects = { Loading: () => loading("Loading the projects…"), Error: () => errorBox("Could not load the projects.") }[state]?.() ?? list(yours.map(projectItem));
     const top = state === "A project was deleted" ? deleted : "";
     const count = state === "Nothing needs you" ? 0 : ["Loading", "Error"].includes(state) ? "–" : needsCount;
