@@ -28,9 +28,9 @@ const IMPROVE = (() => {
     return text ? `<div class="mk-float" style="top:178px;right:20px"><span class="fx-tip">${text}</span></div>` : "";
   };
 
-  /** A page of the tab at desktop width: the sidebar, then the title, its actions and the body. */
+  /** A page of the tab at desktop width: the sidebar, then the title, its actions and the body (no title: the body's). */
   function desktop({ view, sub, subTo, title, subtitle, actions, body, who }) {
-    const head = pageHead(title, actions, subtitle ? `<p class="cap" style="font-size:14px;line-height:20px;max-width:72ch">${subtitle}</p>` : "");
+    const head = !title ? "" : pageHead(title, actions, subtitle ? `<p class="cap" style="font-size:14px;line-height:20px;max-width:72ch">${subtitle}</p>` : "");
     return banner(who) + `<div style="position:relative">${page(C.withSide(nav(view, sub, subTo), head + body))}</div>`;
   }
   /** A page in the narrow layout: the title, the view's button (its sheet), the actions under it, then the body. */
@@ -38,7 +38,7 @@ const IMPROVE = (() => {
     const current = VIEWS.find((v) => v[0] === view);
     const picker = detail ? "" : C.pickerBtn(view, current[1], current[2]);
     const rows = [{ title: "Improve" }, ...VIEWS.map(([label, name, count]) => ({ row: [name, label, count], current: label === view }))];
-    return `${banner(who)}${C.phoneTitle(title)}${picker}${actions ? `<div class="row" style="gap:8px">${actions}</div>` : ""}${body}${sheetOpen ? sheet(rows, "Improve") : ""}`;
+    return `${banner(who)}${title ? C.phoneTitle(title) : ""}${picker}${actions ? `<div class="row" style="gap:8px">${actions}</div>` : ""}${body}${sheetOpen ? sheet(rows, "Improve") : ""}`;
   }
   return { viewer, act, chatAct, why, desktop, phone };
 })();
