@@ -70,7 +70,7 @@ A project is `/projects/<project>`, whose default page is its Home. Under it:
 | `tasks`, `tasks/<key>` | Tasks, a task's page; `tasks/<key>/plan` redirects to the task's chat |
 | `runs`, `runs/<id>` | Runs, a run's page |
 | `insights` | Insights, per project and per workflow |
-| `improve` | Benchmarks, Experiments and Scorers |
+| `improve` | Benchmarks, Comparisons, Experiments and Scorers |
 | `settings` | Settings |
 | `onboarding` | The project's setup checklist, which every path of the project opens until it is live |
 

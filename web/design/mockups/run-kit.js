@@ -22,14 +22,14 @@ const RUNS_KIT = (() => {
     const how = run.merged ? `<li class="cap" style="font-size:14px" aria-label="How it merged">${run.merged}</li>` : "";
     return `<ul class="fx-prs" aria-label="Pull requests">${run.prs.map(item).join("")}${how}</ul>`;
   }
-  /** Add instruction and Stop while the run goes, Add to benchmarks also once it ended (a tracker's task, never fact's
-   * own); off, with why in their tooltip, for a viewer who may not act. */
+  /** Add instruction and Stop while the run goes, Add to benchmarks once it succeeded and its task is done (a
+   * tracker's task, never fact's own); off, with why in their tooltip, for a viewer who may not act. */
   function actions(run, off) {
     const why = off ? { disabled: true } : {};
     const wrap = (html) => (off ? `<span title="${off}">${html}</span>` : html);
-    const bench = run.key?.startsWith("#") ? wrap(btn("Add to benchmarks", { icon: "benchmark", to: ["improve-benchmark", "Never run"], ...why })) : "";
+    const bench = run.key?.startsWith("#") && run.ended && run.status === "passed" ? wrap(btn("Add to benchmarks", { icon: "benchmark", to: ["improve-benchmark", "Never run"], ...why })) : "";
     if (run.status === "passed" || run.status === "failed" || run.ended) return bench;
-    return wrap(btn("Add instruction", { icon: "instruct", ...why })) + bench + wrap(btn("Stop", { variant: "destructive", icon: "stop", ...why }));
+    return wrap(btn("Add instruction", { icon: "instruct", ...why })) + wrap(btn("Stop", { variant: "destructive", icon: "stop", ...why }));
   }
   function header(run, { off, below = "" } = {}) {
     const reason = run.reason ? callout("attention", "info", run.reason) : "";
