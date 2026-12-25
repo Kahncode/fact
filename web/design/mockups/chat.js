@@ -11,7 +11,7 @@
     "AI edit: Merged", "Gate's chat: starting", "Gate's chat: a message before its first turn", "Gate's chat: a question", "Gate's chat",
     "Gate's chat: editing the answer", "Gate's chat: a choice", "Gate's chat: stop", "Gate's chat: plan", "Gate's chat: answered", "Gate's chat: not started", "Plan on a task: starting",
     "Chat on a task: not started",
-    "Chat on a held task", "Chat on a held task: answer proposed", "Chat on a held task: answered", "Loading", "Error",
+    "Chat on a held task", "Chat on a held task: answer proposed", "Chat on a held task: Drop proposed", "Chat on a held task: answered", "Loading", "Error",
   ];
   const LOADING = "Loading the planning session…";
   const ERROR = "Could not load #245.";

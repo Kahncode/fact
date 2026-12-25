@@ -99,6 +99,14 @@
     panel: M.taskAnswer({}),
     phone: { tabs: ANSWER_TABS, composer: M.phoneComposer({ sendPrimary: false, commit: btn("Reschedule", { size: "sm", variant: "default", icon: "retry" }) }) },
   });
+  // the planner proposes Drop: destructive, where Reschedule is, as the answer proposed is always beside Send
+  const heldDrop = () => ({
+    head: heldHead(["waiting", "Waiting for you"]),
+    rows: [HELD, WHY, M.turn(["<code>test_login</code> covers the old login page, which is gone from <code>main</code>. There is nothing left to fix.", "I propose to drop the task."], { age: "just now", work: M.fold("Worked 28s · ran 2 commands · read 3 files") })],
+    composer: M.composer({ model: "closed", sendPrimary: false, after: btn("Drop", { variant: "destructive", icon: "drop" }) }),
+    panel: M.taskDrop(),
+    phone: { tabs: ANSWER_TABS, composer: M.phoneComposer({ sendPrimary: false, commit: btn("Drop", { size: "sm", variant: "destructive", icon: "drop" }) }) },
+  });
   const heldAnswered = () => ({
     head: heldHead(["passed", "Answered"]),
     rows: [HELD, ...HELD_ROWS, M.action("done", "Answered", [["ok", "Reschedule the task"]])],
@@ -118,6 +126,7 @@
     "Chat on a task: not started": taskNotStarted,
     "Chat on a held task": () => taskStarting("#224", [HELD, WHY]),
     "Chat on a held task: answer proposed": heldAnswer,
+    "Chat on a held task: Drop proposed": heldDrop,
     "Chat on a held task: answered": heldAnswered,
   });
 })();
