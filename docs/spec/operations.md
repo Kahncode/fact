@@ -41,9 +41,10 @@ A pass acts only on a run or workflow more than 5 minutes old, and only on Tempo
 
 **A run open in the database whose workflow Temporal does not have** is recorded `stopped` with reason `lost`, and its slot is freed. Its task starts again as an upgrade restarts one: a restart (the factory's start, held by a pause and the budget) with its dependencies overridden, no failure counted, and the new run told that its previous run was lost.
 
-Three runs are not restarted:
+Four runs are not restarted:
 
 - a planning run, whose draft is kept so the person can continue it
+- a dry run (a benchmark's, a scoring run): it is only recorded, and a benchmark's fill runs what its point still needs
 - a run whose task was closed or dropped meanwhile
 - a run that was itself the restart of a lost run, so nothing loops
 

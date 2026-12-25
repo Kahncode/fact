@@ -188,7 +188,7 @@ A copy starts where its task's first run did: a dry run's recorded base, or the 
 
 `benchmarks:` in `.fact/project.yaml` sets `repetitions` (3, at most 20), `scorers`, `on_change` (true) and `drift`, a UTC cron. fact's own sets only `scorers`, to `rework` and `code_quality`.
 
-A benchmark run is a dry run of a benchmark task (trigger `benchmark`), started as a background run after scoring runs, one per task at a time. It starts fresh: no handoff note, no instructions, no conversation.
+A benchmark run is a dry run of a benchmark task (trigger `benchmark`), started as a background run after scoring runs, one per task at a time. It starts fresh: no handoff note, no instructions, no conversation. It is never restarted: `RunStart.restart_of` refuses a dry run, and a [lost](task-mirror.md#lost-and-orphan-runs) one is only recorded `stopped`. A lost run is none of its point's repetitions, so the fill runs it afresh.
 
 It takes the default of every experiment, whatever the probabilities, but for the variant its point forces (`FoundTask.benchmark`, set by `fact.api.forced_starts`).
 

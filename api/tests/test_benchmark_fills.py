@@ -18,11 +18,13 @@ from fact.api import benchmark_triggers
 from fact.api.mirror import store
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
+from fact.api.sync.closed_runs import record_closed_runs
 from fact.api.sync.run import sync_pass
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun, BenchmarkState
-from fact.core.enums import RunTrigger
+from fact.core.enums import RunOutcome, RunTrigger
 from fact.core.experiments import dump
 from fact.core.models import Project, Run
+from fact.core.recovery_models import LostRun
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
@@ -32,6 +34,7 @@ from runner_github_env import runner_headers
 from scheduler_env import POOL, FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
 from task_repo import PROJECT
+from temporalio.service import RPCError, RPCStatusCode
 
 URL = f"/api/v1/projects/{PROJECT}/benchmarks"
 BASE = "b" * 40
@@ -100,9 +103,11 @@ async def _end(client: AsyncClient, run: RunInput, config: str) -> None:
     assert (await client.patch(f"/api/v1/runs/{run.run_id}", json=ended)).status_code == HTTPStatus.OK
 
 
-async def _fill_through(client: AsyncClient, temporal: FakeTemporal, config: str) -> list[RunInput]:
-    """End every benchmark run as it starts, until none starts; return those that started."""
-    done: list[RunInput] = []
+async def _fill_through(
+    client: AsyncClient, temporal: FakeTemporal, config: str, ended: tuple[RunInput, ...] = ()
+) -> list[RunInput]:
+    """End every benchmark run as it starts (but those `ended`), until none starts; return every one that started."""
+    done: list[RunInput] = list(ended)
     while pending := [run for run in _benchmark_runs(temporal) if run not in done]:
         for run in pending:
             await _end(client, run, config)
@@ -159,6 +164,56 @@ async def test_a_config_version_made_current_fills_its_point_to_repetitions_and_
         scored = list(await session.scalars(select(BenchmarkRun.scorers)))
     assert scored
     assert all(each == ["judge"] for each in scored)  # the listed scorers score every benchmark run
+
+
+async def test_a_lost_benchmark_run_starts_no_live_run_and_counts_as_no_repetition(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await _hold_issues(app)
+    keys = await _tasks(client, 1)
+    await _current(app, client, "cfg-1")
+    [lost] = _benchmark_runs(temporal)
+    async with app.state.sessions() as session:
+        run = await session.get(Run, lost.run_id)
+        assert run is not None
+        run.created_at = run.started_at = datetime.now(UTC) - timedelta(minutes=30)
+        workflow_id = run.workflow_id
+        await session.commit()
+    temporal.errors[workflow_id] = RPCError("workflow not found", RPCStatusCode.NOT_FOUND, b"")
+
+    assert await record_closed_runs(app.state) == [workflow_id]
+    await _fill_through(client, temporal, "cfg-1", ended=(lost,))
+
+    async with app.state.sessions() as session:
+        run = await session.get(Run, lost.run_id)
+        record = await session.get(LostRun, lost.run_id)
+        live = list(await session.scalars(select(Run).where(Run.task_key == keys[0], Run.dry.is_(False))))
+    assert run is not None
+    assert record is not None
+    assert (run.outcome, record.restart_run_id, live) == (RunOutcome.STOPPED, None, [])
+    assert record.note is not None
+    assert "dry run" in record.note
+    [point] = (await client.get(f"{URL}/tasks/{keys[0]}/points")).json()
+    assert (point["runs"], lost.run_id in point["run_ids"]) == (2, False)
+
+
+async def test_a_dry_run_is_never_started_again_as_a_live_one(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await _hold_issues(app)
+    await _tasks(client, 1)
+    await _current(app, client, "cfg-1")
+    [dry] = _benchmark_runs(temporal)
+    await _end(client, dry, "cfg-1")
+    started = list(temporal.started)
+
+    # as `fact dev` restarts the runs a breaking upgrade stopped (`fact.cli.restarts`)
+    body = {"task_key": dry.task.key, "project": PROJECT, "override_deps": True, "restart_of": dry.run_id}
+    refused = await client.post("/api/v1/runs", json=body)
+
+    assert refused.status_code == HTTPStatus.CONFLICT
+    assert "dry run" in refused.text
+    assert temporal.started == started
 
 
 async def _set_paused(app: FastAPI, *, paused: bool) -> None:
