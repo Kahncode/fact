@@ -35,15 +35,24 @@
 
   /**
    * What the agent asks, in every chat: one question at a time on top of the message field, its options numbered, the
-   * agent's pick marked. A click answers and shows the next one; the last sends them all as one message. Words of the
-   * person's own go in the field. o: { at, of, text, options: [label, why, recommended] }.
+   * agent's pick marked. A click answers and shows the next one; the last sends them all as one message. One that takes
+   * several options has checkboxes, and Next or Send; an open one has its text alone. Words of the person's own go in the
+   * field. o: { at, of, text, options: [label, why, recommended], several (the options checked, by index), all (every
+   * question has a recommendation) }.
    */
-  function ask({ at = 1, of = 1, text, options }, off = false) {
+  function ask({ at = 1, of = 1, text, options = [], several, all = true }, off = false) {
     const pager = of > 1 ? `<span class="n">${at} of ${of}</span>${btn("", { variant: "ghost", size: "icon-sm", icon: "back", aria: "Previous question", disabled: at === 1 })}` : "";
-    const row = ([label, why, pick], i) =>
-      `<button type="button" class="opt"${off ? " disabled" : ""}>${kbd(i + 1)}<span class="t"><b>${label}</b>${pick ? ` <span class="pick">recommended</span>` : ""}<small>${why}</small></span></button>`;
-    const all = of > 1 ? `<div class="row" style="justify-content:flex-end">${btn("Take every recommendation", { variant: "tertiary", size: "sm", disabled: off })}</div>` : "";
-    return `<div class="fx-ask" role="group" aria-label="The agent asks"><div class="h"><b>${text}</b>${pager}</div>${options.map(row).join("")}${all}</div>`;
+    const words = ([label, why, pick]) => `<span class="t"><b>${label}</b>${pick ? ` <span class="pick">recommended</span>` : ""}<small>${why}</small></span>`;
+    const row = (option, i) =>
+      several
+        ? `<label class="opt">${kbd(i + 1)}<input class="fx-check" type="checkbox"${several.includes(i) ? " checked" : ""}${off ? " disabled" : ""}>${words(option)}</label>`
+        : `<button type="button" class="opt"${off ? " disabled" : ""}>${kbd(i + 1)}${words(option)}</button>`;
+    const acts = [
+      of > 1 ? btn("Skip", { variant: "tertiary", size: "sm", disabled: off || several?.length > 0 }) : "",
+      of > 1 && all ? btn("Take every recommendation", { variant: "tertiary", icon: "approve", size: "sm", disabled: off }) : "",
+      several ? btn(at < of ? "Next" : "Send", { icon: at < of ? undefined : "send", size: "sm", disabled: off || !several.length }) : "",
+    ].join("");
+    return `<div class="fx-ask" role="group" aria-label="The agent asks"><div class="h"><b>${text}</b>${pager}</div>${options.map(row).join("")}${acts ? `<div class="row" style="justify-content:flex-end">${acts}</div>` : ""}</div>`;
   }
   const OWN_WORDS = "Or answer in your own words…";
 

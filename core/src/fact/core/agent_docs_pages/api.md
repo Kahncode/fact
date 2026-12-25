@@ -99,7 +99,7 @@ project.
 | `POST /api/v1/projects/{project}/experiments/{name}/runs` | write | Start a live run of the variant on the task; the start's refusals are `POST /runs`'s. |
 | `POST /api/v1/projects/{project}/experiments/{name}/ship` | admin | Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report. |
 | `POST /api/v1/projects/{project}/experiments/{name}/stop` | admin | Start AI edit to remove the experiment's branch and declaration, seeded with its latest report. |
-| `POST /api/v1/projects/{project}/github/check` | admin | Mint a token for the home and each repository of the project; say what the App reached (never the token). |
+| `POST /api/v1/projects/{project}/github/check` | admin | Mint a token for the home and each confirmed repository of the project; say what the App reached (never the token). |
 | `GET /api/v1/projects/{project}/improve-counts` | read | Count what each view of the project's Improve tab lists. |
 | `GET /api/v1/projects/{project}/insights` | read | Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage. |
 | `POST /api/v1/projects/{project}/labels/sync` | admin | Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues). |

@@ -69,7 +69,7 @@ async def test_ranks_number_and_key_first_then_title_prefix_then_open_before_clo
     found = (await _search(client, "box SEARCH"))["tasks"]
     assert [(t["key"], t["state"], t["can_start"]) for t in found] == [
         ("gh:acme/app#120", "running", False),
-        ("gh:acme/app#124", "idea", False),  # an idea never starts, whatever else it carries
+        ("gh:acme/app#124", "ready", True),  # labeled idea too: ready wins
         ("gh:acme/app#122", "planned", False),
         ("gh:acme/app#12", "ready", True),
         ("gh:acme/app#121", "closed", False),

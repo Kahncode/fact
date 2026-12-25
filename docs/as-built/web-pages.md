@@ -83,7 +83,7 @@ A task's page shows fact's copy first, then the tracker's live text, and says wh
 
 On a narrow window the sidebar's fields come last, in one Details card, editable as on a wide one.
 
-Run now is off with its reason while the task cannot start. It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead.
+Run now is off with its reason while the task cannot start. It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead, with Mark ready among its other actions.
 
 Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it holds a draft (`planLabel`, `lib/planning-draft.ts`). Each only opens the task's chat. Drop takes an optional note and asks no confirmation, because nothing is deleted.
 
@@ -145,7 +145,7 @@ In Insights the same graph carries numbers and no status.
 
 ### Step output
 
-A step's panel has a tab per attempt of its stage, one per checkpoint after it ([run graph](#run-graph)), and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. The prompt shows as plain text, since rendering it would hide the tags the agent read.
+A step's panel has a tab per attempt of its stage, one per checkpoint after it ([run graph](#run-graph)), and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. Once the run's files were deleted (`files_deleted_at`), the transcript or the log is an empty state saying so, the tabs the step's row fills stay, and no file is asked for (`DeletedOutput`). The prompt shows as plain text, since rendering it would hide the tags the agent read.
 
 The log and the transcript follow the step's output stream from the start, finished steps included. A dropped stream resumes where it was. Rows are rendered only while in view, so a large log stays smooth.
 
@@ -190,7 +190,7 @@ A task's chat with no planning run yet, or a tracker task's whose draft was disc
 
 A session's page is the conversation beside what the session changes, with every action next to Send and nothing between the conversation and the composer: an error that stopped a message shows under the composer's bar. Planning shows the commit's subject, the spec's changes and the proposed tasks; AI edit shows the `.fact/` diff. The server side is in [interactive sessions](interactive-sessions.md) and [planning](planning.md).
 
-A message sent shows at once, with the turn as "Thinking…" and its seconds, before the API answers. The turn names only a real wait (a runner slot, the workspace, the draft: `lib/session-phase.ts`) and streams live in the place its recorded reply then takes. The planner's numbered questions can be answered with one click.
+A message sent shows at once, with the turn as "Thinking…" and its seconds, before the API answers. The turn names only a real wait (a runner slot, the workspace, the draft: `lib/session-phase.ts`) and streams live in the place its recorded reply then takes. What the agent asks shows as a card in the composer every chat uses (`plan/question-card`, its state in `plan/use-questions`): the open questions come with the session, or with the conversation's last message when no run is open, and the answers picked so far live in the page until the last one sends them all. The conversation shows an answer message from its stored `answers`, each under its question.
 
 In a planning chat, a message starting with `/` opens the command menu above the field: the project's home repository's commands (`GET /projects/{project}/commands`), which a chat of that repository and harness last reported, so it shows before a new chat's first message too. AI edit and a gate's chat have none. A turn that ran a command (`/compact`, or one a chat does not offer) shows its text as a notice row, not a reply ([interactive sessions](interactive-sessions.md), Commands).
 
@@ -206,7 +206,7 @@ A task created by a plan links the session that planned it.
 
 An AI edit opens at `chats/edit`, which goes to the edit's own key once it has one: every link to it works before an edit exists. At its key the page reads that task's edit (`GET /projects/{project}/edit?key=`), so it still shows once its PR merged or closed. The hints of its run refresh the page ([live updates](web-app.md#live-updates)). Once its PR is open the conversation ends with the PR's card (`PrCard`), Review PR its main action, and the composer offers Send alone, which starts a new session on the PR's branch; once the PR merged or closed, New AI edit alone. Chats keeps it listed, In review, until then.
 
-A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit, until the agent drafts a plan. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat. The hints of its run refresh the page too. Once its session ended while the gate waits, its composer stays, and Send starts a new run with the message; Discard draft is beside it when the session left a plan.
+A gate's chat shows the gate's question and the agent's proposed answer beside the conversation, with no Discard and no commit, until the agent drafts a plan. The person edits the decision and the instructions, and Send answer posts them to the gate as their answer, which ends the chat; it is off while the agent's question is open. The hints of its run refresh the page too. Once its session ended while the gate waits, its composer stays, and Send starts a new run with the message; Discard draft is beside it when the session left a plan.
 
 Once its proposal has a task or its work branch a spec change, the page is planning's (`gate-plan.tsx`, the `gate_plan` variant): the Spec and Tasks panel, Discard, and Commit plan. What the commit does names the gated run's task. When the task goes on, the gate's answer is above the tabs; when it waits, its next run's instructions are. An edit of either is stored in the proposal, and Commit plan waits for it (`use-stored-answer.ts`, which planning's answer uses too).
 

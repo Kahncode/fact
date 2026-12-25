@@ -26,13 +26,14 @@ from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.activity_specs import NOTHING_YET
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.github.checks import list_checks
+from fact.core.github.pages import pages
 from fact.core.logging import bind_run, get_logger
 from fact.core.review_inputs import AwaitedApproval, ReviewEvent, WaitForReviewInput
 from fact.core.types import PRRef
 from fact.worker.outsiders import candidates, reply_once
 from fact.worker.poll_cache import PollCache
 from fact.worker.pr_heads import foreign, pr_head
-from fact.worker.reviews import Maintainers, paged, pr_reviews, review_event
+from fact.worker.reviews import Maintainers, pr_reviews, review_event
 from temporalio import activity
 from temporalio.exceptions import ApplicationError, ApplicationErrorCategory
 
@@ -113,8 +114,8 @@ class ReviewWaitActivities:
                     current = pr.model_copy(update={"head_sha": head.sha})
                     return ReviewEvent(pr=current, review_event_type="taken_over", head=head)
                 reviews = await pr_reviews(client, pr)
-                inline = await paged(client, f"/repos/{pr.repo}/pulls/{pr.number}/comments")
-                conversation = await paged(client, f"/repos/{pr.repo}/issues/{pr.number}/comments")
+                inline = await pages(client, f"/repos/{pr.repo}/pulls/{pr.number}/comments")
+                conversation = await pages(client, f"/repos/{pr.repo}/issues/{pr.number}/comments")
                 read = (reviews, inline, conversation)
                 slug = (await github.app_info()).slug
                 event = await _decide(client, pr, body, read, lookup, handled=handled, since=since, slug=slug)

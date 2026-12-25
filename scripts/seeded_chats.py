@@ -16,6 +16,7 @@ from typing import Any, Literal
 
 import httpx
 from fact.api.planning_sessions import create_session_task
+from fact.core.chat_questions import ChatQuestion
 from fact.core.gates import SessionState, SessionStatus
 from fact.core.models import Run
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -30,6 +31,30 @@ PROPOSAL: dict[str, Any] = {
     "edit": [],
 }
 
+ASKED = tuple(
+    ChatQuestion.model_validate(each)
+    for each in (
+        {
+            "text": "Should Blocked become Waiting?",
+            "options": [
+                {"label": "Yes, with what it waits for", "meaning": 'Such as "Waiting on #228".', "recommended": True},
+                {"label": "Yes, the word alone", "meaning": "Shorter, but the reason takes a click."},
+                {"label": "No, keep both", "meaning": "Blocked for tasks, Waiting for runs."},
+            ],
+        },
+        {
+            "text": "Which pages change with it?",
+            "several": True,
+            "options": [
+                {"label": "The queue", "meaning": "Where the two words meet.", "recommended": True},
+                {"label": "The task's page", "meaning": "Its state, at the top.", "recommended": True},
+                {"label": "The Inbox", "meaning": "Its cards name the state."},
+            ],
+        },
+        {"text": "What do you call it when you talk about it?"},
+    )
+)
+
 
 @dataclass(frozen=True)
 class _Chat:
@@ -37,6 +62,7 @@ class _Chat:
     title: str
     said: tuple[tuple[str, str], ...]  # (author type, body) in order
     day: int  # days after DAY of its last message
+    questions: tuple[ChatQuestion, ...] = ()  # what its last message asks
 
 
 CHATS = [
@@ -50,8 +76,9 @@ CHATS = [
     _Chat(
         "your_turn",
         "Rename the queue states",
-        (("person", "Rename the queue states"), ("agent", "1.1 Should Blocked become Waiting? Recommended: yes.")),
+        (("person", "Rename the queue states"), ("agent", "Blocked and Waiting read the same in the queue.")),
         2,
+        ASKED,
     ),
     _Chat(
         "answering",
@@ -81,6 +108,7 @@ def status(workflow: str) -> SessionStatus | None:
         session_id="seeded-session",
         plan_complete=ready,
         can_commit=ready,
+        questions=list(chat.questions),
     )
 
 
@@ -117,6 +145,7 @@ async def _seed(client: httpx.AsyncClient, project: str, key: str, chat: _Chat) 
             "source": "session",
             "body": text,
             "stage_id": STAGE,
+            "questions": [each.model_dump() for each in chat.questions] if n == len(chat.said) else [],
             "at": (first + timedelta(minutes=n)).isoformat(),
         }
         await _send(client, "PUT", f"/api/v1/runs/{run['id']}/messages/m{n}", message)

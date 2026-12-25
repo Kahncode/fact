@@ -7,7 +7,7 @@ export const SKETCH_NAMES = [
   "seedling", // no project yet: a seedling in its pot
   "ticked", // no open task: a list, every line ticked
   "clock", // no scheduled task: an alarm clock, asleep
-  "folder", // no file: an empty folder with a curl of dust
+  "folder", // no file, or files deleted: an empty folder with a curl of dust
   "signpost", // nothing here: a signpost pointing both ways, a question above it
   "boat", // no run yet: a paper boat on calm water, gulls overhead
   "factory", // no runner connected: a small factory, nothing running in it

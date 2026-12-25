@@ -32,7 +32,7 @@ def github() -> MirrorGitHub:
     github.add(7)  # no `fact:*` label: not a task
     github.add(10, PLANNED)  # a planned parent gates its sub-issue
     github.add(11, READY, parent=10)
-    github.add(12, "fact:idea", READY)  # an idea, whatever else it carries
+    github.add(12, "fact:idea")
     return github
 
 

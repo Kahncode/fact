@@ -80,16 +80,29 @@ export function timelineOf(points: readonly Point[], truncated: boolean): Histor
   });
 }
 
-/** A comparison's lines, oldest first: each variant's runs, against the default's of the same versions. */
+/** The versions some runs ran on, each once: a comparison goes on while they change. */
+function versionsOf(
+  ran: readonly { config_version?: string | null; fact_version?: string | null }[],
+): HistoryChange[] {
+  const each = (values: (string | null | undefined)[]) => [
+    ...new Set(values.flatMap((value) => value ?? [])),
+  ];
+  return [
+    ...each(ran.map((run) => run.config_version)).map((version) => ({
+      label: "Workflow",
+      version: shortVersion(version),
+    })),
+    ...each(ran.map((run) => run.fact_version)).map((version) => ({ label: `fact ${version}` })),
+  ];
+}
+
+/** A comparison's lines, oldest first: each variant's runs, against the default's of the same comparison. */
 export function comparisonOf(points: readonly Point[], experiment: string): HistoryEntry[] {
   const compared = points.filter((point) => point.experiment === experiment);
   return compared.map((point) => ({
     point,
     number: undefined,
-    changes: [
-      { label: "Workflow", version: shortVersion(point.config_version) },
-      { label: `fact ${point.fact_version}` },
-    ],
+    changes: versionsOf(point.run_list ?? []),
     before:
       point.variant === "default"
         ? undefined
@@ -118,9 +131,14 @@ export function runRows(points: readonly Point[]): BenchmarkRunRow[] {
   let before: Point | undefined;
   const rows = points.flatMap((point) => {
     const variant = point.experiment ? `${point.experiment}: ${point.variant ?? ""}` : undefined;
-    const what = variant ?? changesText(changesOf(before, point));
+    const changed = changesText(changesOf(before, point));
     if (!point.experiment) before = point;
-    return (point.run_list ?? []).map((run) => ({ run, what }));
+    return (point.run_list ?? []).map((run) => {
+      const ranOn = versionsOf([run]).map(({ label, version }) =>
+        version ? `${label} ${version}` : label,
+      );
+      return { run, what: variant ? [variant, ...ranOn].join(", ") : changed };
+    });
   });
   return rows.sort((a, b) => b.run.created_at.localeCompare(a.run.created_at));
 }

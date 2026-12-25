@@ -27,6 +27,7 @@ from fact.api.internal_tasks import InternalTaskExistsError, create_internal_tas
 from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import delete, find
 from fact.api.notification_resolve import task_released
+from fact.api.question_answers import said_in
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
@@ -253,5 +254,5 @@ async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
         f"**person**: {row.body or ''}",
     ]
     for message in messages:
-        lines += ["", f"**{message.author_type}** ({message.author}): {message.body}"]
+        lines += ["", f"**{message.author_type}** ({message.author}): {said_in(message)}"]
     return "\n".join(lines)

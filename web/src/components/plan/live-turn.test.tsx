@@ -21,6 +21,8 @@ const ASKED: Schemas["MessageOut"] = {
   author_type: "person",
   author: "Ada",
   source: "session",
+  questions: [],
+  answers: [],
   body: "Export items as CSV",
   at: "2026-11-29T08:00:00Z",
 };
@@ -78,15 +80,7 @@ test("a running turn shows its reply growing as it is written, then the recorded
         ],
       });
     };
-    return (
-      <Conversation
-        project="acme"
-        sending={false}
-        onPick={() => undefined}
-        onSend={() => undefined}
-        {...state}
-      />
-    );
+    return <Conversation project="acme" {...state} />;
   }
   renderWithRouter(<Page />);
   expect(await screen.findByText("Thinking…")).toBeInTheDocument();

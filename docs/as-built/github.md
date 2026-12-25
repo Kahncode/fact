@@ -52,6 +52,12 @@ A 403 or 429 is a rate limit when it has `Retry-After`, `X-RateLimit-Remaining: 
 
 A polling loop opens its clients with one `ETagCache`, which makes a repeated `GET` conditional. GitHub answers an unchanged resource with 304, which costs no rate limit, and the cache hands back the body it kept.
 
+A REST list that is judged as a whole (checks, rules, reviews, comments, labels, issues) is read with `pages` (`core/src/fact/core/github/pages.py`): every page, or `GitHubListTooLongError`, naming the list, past 10,000 items or the caller's `most`. Part of a list is never returned, since a failing check or a required one could be in the rest.
+
+It follows the `Link` header, and asks for the next page by number after a full page without one: a 304's headers come from the `ETagCache` and may be from before the list grew.
+
+The [task mirror](task-mirror.md)'s sync pages its own listing, because it saves its cursor after each page.
+
 ## Reading repositories
 
 `is_public` reads a repository's visibility from GitHub every time (not private, and `visibility` is `public`) and caches nothing, because making a project public depends on it.
@@ -86,7 +92,7 @@ Judging a pull request's checks is in [CI and review](ci-and-review.md).
 
 ### The default branch's checks
 
-The API records whether each registered repository's default branch is red, so showing it never calls GitHub. It feeds the `default_branch_red` project problem ([project problems](project-problems.md)).
+The API records whether the default branch of each repository an active project has [confirmed](projects.md#a-repository-is-confirmed-once) is red, so showing it never calls GitHub. It feeds the `default_branch_red` project problem ([project problems](project-problems.md)).
 
 A head whose checks still run changes nothing: red stays red and green stays green until they finish. A commit with no checks counts as green once it is 2 minutes old, since a fresh push may not list its checks yet.
 

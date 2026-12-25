@@ -108,7 +108,7 @@ It removes the versions nothing uses and what ended runs left: workspaces, their
 
 Add `--older-than 30d` to keep what more recent runs left: it only filters by time.
 
-Artifacts are kept forever on the hosted factory. On this machine they last until you run the cleanup.
+The hosted factory deletes a run's artifacts by itself, 30 days after the run ended. On this machine they last until you run the cleanup.
 
 A folder a file still holds on Windows stays as `.trash-…`, and the next cleanup removes it.
 

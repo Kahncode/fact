@@ -23,6 +23,7 @@ A new chat's run, and a draft's, takes the session prepared while the person typ
 (`fact.api.prepared_sessions`): its run id and pool.
 """
 
+from collections.abc import Sequence
 from typing import Annotated
 
 from fact.api import analytics_tasks, audit, prepared_sessions
@@ -41,8 +42,10 @@ from fact.api.planning_sessions import (
     session_not_started,
 )
 from fact.api.projects import registered_ref
+from fact.api.question_answers import Answers, message_text
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.start_pools import Prepared
+from fact.core.chat_questions import QuestionAnswer
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.logging import get_logger
 from fact.core.models import Run
@@ -65,6 +68,7 @@ class SessionIn(BaseModel):
 
 class PlanIn(BaseModel):
     message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a chat's message: the new run's first prompt
+    answers: Answers  # instead of a message, to what a draft's agent asked
     choice: str | None = Field(
         default=None, max_length=100
     )  # the pick of the composer's model picker; None: the draft's
@@ -87,6 +91,7 @@ async def _plan(  # noqa: PLR0913 - the chat's message, pick and prepared sessio
     key: str,
     message: str = "",
     *,
+    answers: Sequence[QuestionAnswer] = (),
     choice: str | None = None,
     prepared: Prepared | None = None,
 ) -> RunStarted:
@@ -102,6 +107,7 @@ async def _plan(  # noqa: PLR0913 - the chat's message, pick and prepared sessio
         user=viewer,
         author=author,
         message=message,
+        answers=answers,
         choice=choice,
         prepared=prepared,
     )
@@ -155,14 +161,21 @@ async def _closed_session(session: AsyncSession, project: str, key: str) -> Mirr
 
 
 async def _resume(  # noqa: PLR0913 - the chat's message and pick
-    request: Request, session: AsyncSession, project: str, row: MirroredTask, message: str, *, choice: str | None
+    request: Request,
+    session: AsyncSession,
+    project: str,
+    row: MirroredTask,
+    message: str,
+    *,
+    answers: Sequence[QuestionAnswer],
+    choice: str | None,
 ) -> PlanningStarted:
     """Open an uncommitted session's task again and start its new run; a failed start closes it again as it was."""
     key, closed = row.key, row.close_reason
     await reopen_session_task(session, row)
     await session.commit()
     try:
-        started = await _plan(request, session, project, key, message, choice=choice)
+        started = await _plan(request, session, project, key, message, answers=answers, choice=choice)
     except Exception:
         await session.rollback()
         await session_not_started(session, key, closed or DROPPED)
@@ -185,8 +198,8 @@ async def plan_task(
     Continue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old
     conversation and the keys it created as its first context.
     """
-    message = body.message.strip() if body is not None else ""
-    choice = body.choice if body is not None else None
+    body = body or PlanIn(answers=[])
+    message, answers, choice = message_text(body.message, body.answers).strip(), body.answers, body.choice
     try:
         parse_key(key)
     except ValueError as exc:
@@ -195,13 +208,13 @@ async def plan_task(
     row = await _closed_session(session, project, key)
     if row is None:
         prepared = await prepared_sessions.take(session, project, request.state.viewer.user_id, "plan", key)
-        run = await _plan(request, session, project, key, message, choice=choice, prepared=prepared)
+        run = await _plan(request, session, project, key, message, answers=answers, choice=choice, prepared=prepared)
         started = PlanningStarted(key=key, run=run)
     elif row.close_reason == COMPLETED:
         context = await continuation_body(session, row)
         started = await _start_new(request, session, project, context, title=row.title, said=message, choice=choice)
     else:
-        started = await _resume(request, session, project, row, message, choice=choice)
+        started = await _resume(request, session, project, row, message, answers=answers, choice=choice)
     await audit.record(session, request, "task.plan", started.key, detail={"run_id": started.run.run_id, "from": key})
     if message and (run := await session.get(Run, started.run.run_id)) is not None:  # a draft resumed by a message
         await analytics_tasks.chat_message_sent(session, run, request.state.viewer.user_id, first=True)

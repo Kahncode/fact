@@ -111,7 +111,8 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
     none when it is a planning run whose draft was discarded (Plan starts afresh), or when it left no note: written
     before every end wrote one, writing it failed, or no workflow code ran at its end (a forced stop, or a run recorded
     from Temporal, `fact.api.stopped_run` and `fact.api.sync.closed_runs`). An older run's note is never used: it
-    would describe an older state of the branch.
+    would describe an older state of the branch. `fact.api.sync.run_files` keeps that note past its run's other files:
+    change its rule with this one.
     """
     query = (
         select(Run.id)
@@ -238,6 +239,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         job_deadline_margin=pool.job_deadline_margin,
         planning_paths=found.config.planning.direct_paths,
         classify=found.config.classify,
+        reviewers=found.config.reviewers,
         proposal=proposal,
         resumed_session=resumed_session,
         **({} if idle_stop is None else {"idle_stop": idle_stop}),

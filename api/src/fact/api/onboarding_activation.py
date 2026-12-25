@@ -34,6 +34,7 @@ from fact.api.temporal_namespaces import ensure_namespace
 from fact.core.enums import ProjectStatus
 from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, sync_labels
 from fact.core.github import app as github_app
+from fact.core.github.pages import GitHubListTooLongError
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
 from fact.core.onboarding import OnboardingChoices
@@ -128,7 +129,7 @@ async def create_labels(settings: Settings, repo: str) -> None:
         token = await app.installation_token(repo)
         async with app.api_client(token.token) as client:
             changes = await sync_labels(client, repo)
-    except (GitHubAppConfigError, GitHubError, httpx.HTTPError) as exc:
+    except (GitHubAppConfigError, GitHubError, GitHubListTooLongError, httpx.HTTPError) as exc:
         log.warning("onboarding_labels_not_created", repo=repo, error=str(exc))
         return
     log.info("onboarding_labels_created", repo=repo, created=sum(c.action is LabelAction.CREATED for c in changes))

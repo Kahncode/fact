@@ -139,10 +139,11 @@ A GitHub failure, an error or the rate floor leaves the request and sets when it
 8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold, old webhook deliveries.
 9. **Runs**: the database and Temporal brought in step, both ways.
 10. **Starts**: due benchmark fills and experiment analyses of the projects not paused, the [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, then `start_next` for every project that is not quiet.
+11. **Old files**: on the hosted factory, the files of runs that ended over 30 days ago, every project's ([retention](artifacts-and-streams.md#retention)).
 
 ### Quiet projects
 
-The full pass skips each [quiet project](scheduler.md#a-quiet-project): its config, schedules, access rows, branch checks and problems are not read, no notification of its is added or resolved, and the steps after the pass (`fact.api.sync.full_pass`) leave it out too. First syncs do as well.
+The full pass skips each [quiet project](scheduler.md#a-quiet-project): its config, schedules, access rows, branch checks and problems are not read, no notification of its is added or resolved, and the steps after the pass (`fact.api.sync.full_pass`) leave it out too, except the deletion of old files, which covers every project. First syncs do as well.
 
 What another project needs is still read. A task repository both use is synced as before. An issue in a quiet project's repository is read again while an awake project's task names it as its parent, sub-issue or dependency, as that task waits on its state. A repository only quiet projects read is `SyncedRepos.asleep`: known, so nothing waiting on it is held as unreadable, but neither read nor acted on.
 
@@ -191,7 +192,7 @@ Each action reads its candidates alone, by a query on what their rows store, wit
 
 ### Pull requests
 
-Once a run's workflow has closed, nothing records its change set again. Each pass reads the PRs of every finished run whose change set is open, whatever the run's outcome, and records it `merged` or `closed` once none is open.
+Once a run's workflow has closed, nothing records its change set again. Each pass reads the PRs of every finished run whose change set is open, whatever the run's outcome, and records it `merged` or `closed` once none is open. One naming a repository that is none of the project's [confirmed](projects.md#a-repository-is-confirmed-once) ones is skipped.
 
 ### Runs that ended without saying so
 
@@ -201,7 +202,7 @@ Each run open in the database and created over 5 minutes ago is looked up in Tem
 
 | Temporal says | The run is recorded |
 | --- | --- |
-| completed | `finished`, with its result's outcome and outputs, at its close time |
+| completed | `finished`, with its result's outcome and outputs, at its close time. A change set the API would [refuse](api.md#outputs) is left out |
 | failed, terminated, timed out or canceled | `stopped`, its task held as after a forced stop |
 | not found | `stopped`, reason `lost` |
 | anything else | unchanged |

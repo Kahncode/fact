@@ -30,14 +30,14 @@ async def test_it_lists_the_open_ideas_planned_ready_and_human_tasks_newest_firs
     async with app.state.sessions() as session:
         session.add_all(
             [
-                _row(1, ["fact:idea"], body="x" * (BODY_START_CHARS + 5)),
+                _row(1, ["fact:planned", "fact:idea"], body="x" * (BODY_START_CHARS + 5)),
                 _row(2, ["fact:planned"]),
                 _row(3, ["fact:ready", "fact:needs-human"]),
                 _row(4, ["fact:idea"], state="closed"),  # closed
                 _row(5, ["type:bug"]),  # no state label
                 _row(6, ["fact:idea"], project="remote", repo="Kahncode/remote"),  # another project
                 _row(7, ["fact:ready"], key="fact:fact/nightly", repo=None),  # internal
-                _row(8, ["fact:ready", "fact:idea"]),  # the most binding label wins
+                _row(8, ["fact:ready", "fact:idea"]),  # ready wins, then idea
                 _row(9, ["type:human", "fact:needs-human"]),  # a human task
             ]
         )

@@ -63,12 +63,12 @@ test("a long list of dependencies in the sidebar opens in place", async () => {
 });
 
 test.each(["planned", "closed"] as const)(
-  "a %s human task's type is read-only, and its labels are not listed again",
+  "a %s human task's type is read-only, its labels are not listed again and it is never ready",
   async (state) => {
     const human: Schemas["TaskDetail"] = {
       ...HELD,
       state,
-      labels: ["type:human", "priority:low", "ui"],
+      labels: ["type:human", "fact:ready", "priority:low", "ui"],
       blocked_by: [],
     };
     server.use(
@@ -81,6 +81,11 @@ test.each(["planned", "closed"] as const)(
     expect(await screen.findByRole("list", { name: "Labels" })).toHaveTextContent(/^ui$/);
     expect(screen.getByText("human")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Type" })).toBeNull();
+    if (state === "closed") return; // a closed task has no switch
+    const ready = screen.getByRole("switch", { name: "Ready" });
+    expect(ready).toBeDisabled();
+    expect(ready).not.toBeChecked();
+    expect(screen.getByText(/only a person does it/)).toBeInTheDocument();
   },
 );
 

@@ -10,9 +10,11 @@ from fact.api.auth.resolvers import by_run
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
 from fact.api.notification_resolve import output_recorded
+from fact.api.repository_confirmations import outside_project
 from fact.api.run_schemas import OutputIn, OutputOut
+from fact.core.enums import OutputType
 from fact.core.model_columns import utcnow
-from fact.core.models import Run, RunOutputRow
+from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from sqlalchemy import select
@@ -41,12 +43,24 @@ async def record_output(run_id: str, key: Key, body: OutputIn, request: Request,
     """
     Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).
 
-    A change set recorded `merged` or `closed` resolves the run's `prs_ready`.
+    A change set recorded `merged` or `closed` resolves the run's `prs_ready`. One naming a repository that is none of
+    the project's is refused (403): a run gets no token to open a PR there.
     """
     if (run := await session.get(Run, run_id)) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
     await require_run_pool(request, session, run)
+    if outside := await outside_repositories(session, run, body):
+        detail = f"not a repository of the run's project: {', '.join(outside)}"
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail)
     return OutputOut.model_validate(await save_output(session, run_id, key, body))
+
+
+async def outside_repositories(session: AsyncSession, run: Run, body: OutputIn) -> list[str]:
+    """Return the repositories a change set's PRs name that are none of the run's project's; [] for another output."""
+    prs = body.data.get("prs") if body.output_type == OutputType.CHANGE_SET else None
+    repos = [str(pr["repo"]) for pr in prs if isinstance(pr, dict) and "repo" in pr] if isinstance(prs, list) else []
+    owner = await session.get(Project, run.project_id) if repos else None
+    return await outside_project(session, owner, repos) if owner is not None else []
 
 
 async def save_output(session: AsyncSession, run_id: str, key: str, body: OutputIn) -> RunOutputRow:

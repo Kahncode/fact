@@ -5,6 +5,7 @@ import { refusal } from "@/api/refusal";
 import { useRefetchTasks } from "@/api/task-queries";
 import type { Proposal } from "@/lib/proposal";
 import { SESSION_POLL_MS } from "@/lib/refresh-times";
+import type { QuestionAnswer } from "@/lib/chat-questions";
 import { useWhileMounted } from "@/lib/while-mounted";
 
 // The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state and
@@ -96,16 +97,22 @@ export function usePlanTask(
     mutationFn: async ({
       key,
       message = "",
+      answers,
       choice,
     }: {
       key: string;
       message?: string;
+      /** Instead of a message, the answers to what the draft's agent asked. */
+      answers?: QuestionAnswer[];
       /** The model picker's pick, else the draft's own. */
       choice?: string | undefined;
     }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/projects/{project}/tasks/{key}/plan",
-        { params: { path: { project, key } }, body: { message, choice: choice ?? null } },
+        {
+          params: { path: { project, key } },
+          body: { message, answers: answers ?? [], choice: choice ?? null },
+        },
       );
       if (!response.ok || !data) throw refusal(error, response);
       return data;
@@ -125,10 +132,19 @@ export function useSendMessage(runId: string) {
   const refetch = useRefetchRuns();
   return useMutation({
     /** `choice`: the model picker's pick, from this message's turn on; undefined: the chat's own. */
-    mutationFn: async ({ text, choice }: { text: string; choice?: string | undefined }) => {
+    mutationFn: async ({
+      text,
+      answers = [],
+      choice,
+    }: {
+      text: string;
+      /** Instead of a text, the answers to what the agent asked. */
+      answers?: QuestionAnswer[];
+      choice?: string | undefined;
+    }) => {
       const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/messages", {
         params: { path: { run_id: runId } },
-        body: { text, choice: choice ?? null },
+        body: { text, answers, choice: choice ?? null },
       });
       if (!response.ok || !data) throw refusal(error, response);
       return data;

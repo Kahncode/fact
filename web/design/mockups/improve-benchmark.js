@@ -48,10 +48,10 @@
     if (phone) return list(rows.map(([h, i]) => ({ title: `${i ? `${i}. ` : ""}${h[1]}`, facts: [I.dots(h[3]), cell(C.usd(h[4][1]), h[5] ? C.change(h[5]) : ""), cell(`${h[6][1]}m 00s`, h[7] ? C.change(h[7]) : ""), h[0]] })));
     return table([["#", "num"], "What changed", "Runs", ...NUM], rows.map(([h, i]) => [muted(mono(i || "–")), `${h[1]} ${h[2] ? `<span class="cap" style="font-family:var(--font-mono)">${h[2]}</span>` : ""}`, I.dots(h[3]), cell(C.usd(h[4][1]), h[5] ? C.change(h[5]) : ""), cell(`${h[6][1]}m 00s`, h[7] ? C.change(h[7]) : ""), cell(h[8], h[9] ? I.plain(h[9]) : ""), muted(h[0])]));
   }
-  /** A comparison's lines: each variant's runs, against the default's of the same versions. */
+  /** A comparison's lines: each variant's runs, against the default's, with every version they ran on. */
   function comparison(phone) {
     if (phone) return list(COMPARED.map((c) => ({ title: mono(c[1]), facts: [I.dots(c[2]), cell(c[3], c[4] ? C.change(c[4]) : ""), cell(c[5], c[6] ? C.change(c[6]) : ""), c[0]] })));
-    return table(["Variant", "Ran on", "Runs", ...NUM], COMPARED.map((c) => [mono(c[1]), muted(`Workflow ${mono("4f2a9c1")}, fact 0.28.0`), I.dots(c[2]), cell(c[3], c[4] ? C.change(c[4]) : ""), cell(c[5], c[6] ? C.change(c[6]) : ""), cell(c[7], c[8] ? I.plain(c[8]) : ""), muted(c[0])]));
+    return table(["Variant", "Ran on", "Runs", ...NUM], COMPARED.map((c) => [mono(c[1]), muted(`Workflow ${mono("4f2a9c1")}, fact 0.28.0, fact 0.28.1`), I.dots(c[2]), cell(c[3], c[4] ? C.change(c[4]) : ""), cell(c[5], c[6] ? C.change(c[6]) : ""), cell(c[7], c[8] ? I.plain(c[8]) : ""), muted(c[0])]));
   }
   function results(state, phone) {
     const compared = state === "A comparison";

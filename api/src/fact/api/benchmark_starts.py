@@ -9,13 +9,16 @@ It is a *background run*: `start_next` starts one (`start_benchmark`) only when 
 its slot back waits in its pool, one per call, after scoring runs. A benchmark task keeps one run at a time, as every
 task: a fill runs its tasks side by side and each task's repetitions in turn (`run_ended` fills the pool again). A
 fill whose points are all full ends; a point no longer of the current key (a version made current since) is left as
-it is, never filled.
+it is, never filled, but a comparison's, which goes on (`still_fills`).
+
+A comparison goes before the other points, its variants in turn (the one with the fewest runs next): a new version's
+own points never hold it back, and a version that changes meanwhile falls on every variant alike.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from fact.api.benchmark_fills import current_key, open_fill
+from fact.api.benchmark_fills import current_key, open_fill, still_fills
 from fact.api.benchmark_points import is_full, point_runs
 from fact.api.dry_start import BenchmarkStart, DryStart
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
@@ -60,20 +63,17 @@ async def start_benchmark(state: State, projects: Sequence[str]) -> RunStarted |
 
 
 async def _next_run(session: AsyncSession, project: Project) -> _Next | None:
-    """Return the fill's next run: a point not full of the current key whose task has no run going; ends a fill done."""
+    """Return the fill's next run: a point still to fill whose task has no run going; ends a fill done."""
     filling = await open_fill(session, project.id)
     key = await current_key(session, project.id)
     if filling is None or key is None:
         return None
     points = list(await session.scalars(select(BenchmarkPoint).where(BenchmarkPoint.id.in_(filling.points))))
     tasks = await _live_tasks(session, project.id)
-    points = [
-        p
-        for p in points
-        if (p.config_version, p.fact_version) == (key.config_version, key.fact_version) and p.task_key in tasks
-    ]
+    points = [p for p in points if still_fills(p, key) and p.task_key in tasks]
     runs = await point_runs(session, points)
-    missing = sorted((p for p in points if not is_full(p, runs[p.id])), key=lambda p: p.id)
+    missing = [p for p in points if not is_full(p, runs[p.id])]
+    missing.sort(key=lambda p: (p.forced is None, len(runs[p.id]) if p.forced else 0, p.id))
     if not missing:
         await _end(session, filling, project.name)
         return None

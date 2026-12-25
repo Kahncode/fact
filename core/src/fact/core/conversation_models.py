@@ -1,9 +1,10 @@
 """ORM model of the task's conversation (`fact.core.conversation`), apart for its size."""
 
 from datetime import datetime
+from typing import Any
 
 from fact.core.db import Base
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -27,6 +28,10 @@ class TaskMessage(Base):
     author: Mapped[str] = mapped_column(String(200))
     source: Mapped[str] = mapped_column(String(20))  # `MessageSource`
     body: Mapped[str] = mapped_column(Text)
+    # what the agent asks with its reply (`fact.core.chat_questions.ChatQuestion`), and a person's answers to it
+    # (`QuestionAnswer`), which `body` says too
+    questions: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
+    answers: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when it was said
 
 

@@ -104,6 +104,7 @@ class SyncReport:
     access: Refreshed | None = None  # the access rows past their ttl read again; None: not reached
     activated: list[str] = field(default_factory=list)  # onboarding projects whose `.fact/` is now valid
     analyses: list[str] = field(default_factory=list)  # run ids of the experiments' analyses started
+    files_deleted: list[str] = field(default_factory=list)  # ended runs whose old files the pass deleted
     branches: list[str] = field(default_factory=list)  # repositories whose default branch checks were read again
 
 

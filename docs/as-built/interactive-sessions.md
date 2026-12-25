@@ -33,9 +33,9 @@ The person's message is the resumed session's prompt, as is. Notes fact has for 
 
 On a harness declaring `instructions` (Claude Code, Pi), the step's context, rendered into its prompt as a new session's (the task block, a continued session's proposal, the run's instructions), is the session's instructions on every turn, in the agent's system prompt (`AgentStepInput.instructions_context`, `fact.sdk.interactive_prompts`). Every prompt is then the person's message as written, the opening turn's too: the message that resumed a draft, else a new session task's first message (its body), else a short fixed prompt. A message starting with `/<name>` goes alone: that turn's notes go into its instructions, under `## Since your last turn`. The step's `prompt.md` holds the instructions, then the prompt. On any other harness the opening prompt is the context, then the message (a draft's, or a gate's chat's first), as before.
 
-A turn that ended `command` (the agent ran `/compact`, or the harness refused a command a chat does not offer) is no failure: its text joins the conversation as a `fact` message of source `command`, which the page shows as a notice row, and the output and whether the plan is complete stay as they were.
+A turn that ended `command` (the agent ran `/compact`, or the harness refused a command a chat does not offer) is no failure: its text joins the conversation as a `fact` message of source `command`, which the page shows as a notice row, and the output, whether the plan is complete and the open questions stay as they were.
 
-The turn's answer is structured: a required `reply`, first, then an optional `output` of the step's model. An `output` that does not validate leaves the previous one standing, and both sides are told.
+The turn's answer is structured: a required `reply`, first, then the `questions` it asks (below), then an optional `output` of the step's model. An `output` that does not validate leaves the previous one standing, and both sides are told.
 
 The reply is a field of the answer, and not the text the agent writes before it, because a model may return that text as a short progress summary in a thinking block. A tool's input is never summarised. It comes first so that it is written, and streamed to the person, before the output.
 
@@ -46,6 +46,16 @@ The reply ends the turn: the state is `waiting` as soon as it is recorded, and t
 A turn that fails is said in the conversation and the step waits again. A `writes=False` step checkpoints nothing.
 
 An edit lives in workflow state as the current output, so what a person edited is what an apply or a commit writes. The agent hears of it with the next message. It is not a message of the conversation.
+
+### Questions
+
+What the agent asks the person is data: `questions` in the turn's answer (`fact.core.chat_questions.ChatQuestion`), each with its text, 2 to 4 options (a label and what it means) or none for an open question, `recommended` on the option the agent would take, and `several` when more than one can be chosen. It is not the answer's `question`, which is what a blocked step asks. A turn asks 20 questions at most (`QUESTIONS_MAX`), what one message may answer. A list that does not validate is refused as an `output` is: no question shows, and both sides are told.
+
+The open questions are kept twice: in the session's state, which its status serves (`SessionStatus.questions`), so a reload and a worker restart still have them; and on the agent's message (`task_messages.questions`), where a draft's page reads them once the run ended (its Send waits while that conversation is being read, so no message leaves them behind). They are open until the person's next message starts its turn. Two turns leave them open: one that ran a command such as `/compact`, and the agent's own fix of a failed check when it asks nothing new. While one is open, a commit is refused.
+
+The answers go back as one message: a send carries `answers` (`QuestionAnswer`: the question, the options chosen, the person's words) in place of its text, never both (422). The API writes the message's text from them (`fact.api.question_answers`, `answers_text`), each question with its answer under it and `(not answered)` for one skipped, which is what the agent reads. The answers are also stored on the message (`task_messages.answers`), so the page shows each under its question without parsing the text. Every route that takes a chat's message takes them: a session's, and the start of a draft's, a gate's chat's and an AI edit's run.
+
+An agent's message holds its reply without what it asked. A new session whose first context is an old conversation (a committed plan's follow-up, an AI edit's open PR, a gate's chat) reads each reply followed by its questions and their options (`said_in`, `asked_text`).
 
 ### Limits and checks
 
@@ -117,9 +127,9 @@ A stored proposal that no longer matches the model is left out, and the agent is
 
 `POST /projects/{project}/tasks/{key}/draft/discard` deletes the draft:
 
-1. It refuses with a 409 when the task has no draft, or while the work branch has an open PR in one of the project's repositories.
+1. It refuses with a 409 when the task has no draft, or while the work branch has an open PR in one of the project's [confirmed](projects.md#a-repository-is-confirmed-once) repositories.
 2. It cancels an open run with the reason `discarded`, whose checkpoints then push nothing, and waits up to 2 minutes for it to end. A push already under way completes, and would recreate a branch deleted before it. A run still stopping is a 503, with nothing deleted.
-3. It deletes the work branch in each repository, through the App: a planning draft's own `fact/plan/<...>`, an AI edit's its session task's branch (`fact.core.tasks.draft_branch`). The task's branch is never touched.
+3. It deletes the work branch in each of those repositories, through the App: a planning draft's own `fact/plan/<...>`, an AI edit's its session task's branch (`fact.core.tasks.draft_branch`). The task's branch is never touched.
 4. It marks the proposal `discarded` and closes a session task `dropped`.
 
 The runs and the conversation stay. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
@@ -138,9 +148,9 @@ The harness reports the commands a message can start with (`commands` event). Th
 
 ## Routes
 
-Under `/api/v1/runs/{id}`: `POST session/messages` (with the pick, `choice`), `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
+Under `/api/v1/runs/{id}`: `POST session/messages` (a `text` or `answers`, with the pick, `choice`), `session/cancel`, `session/commit`, `session/pause`, `session/apply` and `session/finish`, and `PUT session/output` for an edit. Each returns once the workflow took the action; the turn or the commit runs after. A refusal is a 409 with the workflow's reason. Errors and human touches work as for [gates](gates-and-notifications.md).
 
-`GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, whether the last turn's save still runs (`saving`), queued message, last reply and output, whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
+`GET session` reads the session: its state (`thinking`, `applying`, `committing`, `waiting`, `stopping`), phase, whether the last turn's save still runs (`saving`), queued message, last reply and output, the open questions (`questions`), whether it can apply or commit, the last apply's result, the last commit's error, the last check, and a merge conflict found by the last checkpoint. It answers 409 when the run is in no interactive step.
 
 ## Turn timings
 

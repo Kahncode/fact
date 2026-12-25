@@ -3,7 +3,9 @@ import { useState, type ReactNode, type RefObject } from "react";
 import { useChatCommands } from "@/api/command-queries";
 import { CommandMenu } from "@/components/plan/command-menu";
 import { ComposerBar, type ComposerActions } from "@/components/plan/composer-bar";
+import { QuestionCard } from "@/components/plan/question-card";
 import { useCommandMenu } from "@/components/plan/use-command-menu";
+import { useQuestions, type Asking } from "@/components/plan/use-questions";
 import { Writes } from "@/components/read-only";
 import { HeightHandle } from "@/components/ui/height-handle";
 import { Field } from "@/components/ui/input";
@@ -15,7 +17,8 @@ import { cn } from "@/lib/utils";
 import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's docked composer (docs/spec/ui-chats.md, The composer; DESIGN.md, Components: `Composer`): what
-// the person can do now, the message field, then every action on one bar (`ComposerBar`). Nothing sits above it; an error that stops a
+// the person can do now: what the agent asks (`QuestionCard`), the message field, then every action on one bar
+// (`ComposerBar`). While a question shows, Send answers it. An error that stops a
 // message shows under the bar. While an action runs, the field and Send are off (`disabled`). Enter sends,
 // Shift+Enter starts a new line, which no hint says. The field grows with its text up to 40% of the window, then scrolls. Docked at
 // the bottom, it is resized from its top edge and top right corner (`HeightHandle`), up to 45% of the window, so the bar under it stays in view.
@@ -25,6 +28,8 @@ import { useSessionCopy } from "@/lib/session-variant";
 
 const MIN_PX = 60; // two rows
 const MAX_SHARE = 0.45;
+const NO_COMMANDS: ReturnType<typeof useChatCommands> = []; // an answer is no command
+const OWN_WORDS = "Or answer in your own words…";
 
 export function Composer({
   value,
@@ -38,6 +43,7 @@ export function Composer({
   error,
   fieldRef,
   project,
+  asking,
   disabled = false,
   ...actions
 }: ComposerActions & {
@@ -57,6 +63,8 @@ export function Composer({
   fieldRef?: RefObject<HTMLTextAreaElement | null>;
   /** The chat's project: its home repository's commands make the menu (a planning chat's alone). */
   project?: string;
+  /** What the agent asks, until it is answered. */
+  asking?: Asking | undefined;
   /** An action runs: the field and Send are off until it ends. */
   disabled?: boolean;
 }) {
@@ -65,10 +73,16 @@ export function Composer({
   const narrow = useNarrow();
   const [dragged, setHeight] = useState<number>(); // its text's own until it is dragged
   const height = narrow ? undefined : dragged;
-  const menu = useCommandMenu(useChatCommands(project), value, onChange);
-  const sendable = canSend && !disabled && Boolean(value.trim()) && !overLimit(value, max);
+  const questions = useQuestions(asking, value, onChange);
+  const commands = useChatCommands(project);
+  const menu = useCommandMenu(questions ? NO_COMMANDS : commands, value, onChange);
+  const unread = asking?.reading === true && asking.questions.length === 0;
+  const sendable =
+    canSend && !unread && !disabled && Boolean(value.trim()) && !overLimit(value, max);
   const send = () => {
-    if (sendable) onSend(value);
+    if (!sendable) return;
+    if (questions) questions.next();
+    else onSend(value);
   };
   return (
     <form
@@ -79,6 +93,7 @@ export function Composer({
         send();
       }}
     >
+      {questions && <QuestionCard questions={questions} disabled={disabled || !canSend} />}
       <div className="relative">
         <Field label="Message" hideLabel limit={{ value, max }}>
           <Writes className="flex w-full flex-col">
@@ -92,7 +107,7 @@ export function Composer({
                 aria-activedescendant={menu.open ? `${menu.id}-${String(menu.active)}` : undefined}
                 value={value}
                 disabled={readOnly || disabled}
-                placeholder={placeholder}
+                placeholder={questions ? OWN_WORDS : placeholder}
                 style={height === undefined ? undefined : { height }}
                 className={cn(
                   "min-h-[3.75rem] resize-none max-lg:min-h-11 max-lg:py-2.5 max-lg:text-base",

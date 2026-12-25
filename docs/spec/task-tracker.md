@@ -33,7 +33,8 @@ fact reads from an issue:
 - its work type, from the `type:*` label other than `type:epic` and `type:human`, whatever the label order;
 - its complexity, from `complexity:*`;
 - its priority, from `priority:*`, the highest when there are several;
-- its acceptance criteria, from the checklist under an "Acceptance criteria" heading.
+- its acceptance criteria, from the checklist under an "Acceptance criteria" heading;
+- its assignees, who are [asked to review](reviews.md#who-is-asked-for-a-review) its PRs. Assigning an issue never starts or holds it.
 
 `type:incident` runs as a bug until incidents have a design of their own.
 

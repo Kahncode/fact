@@ -170,7 +170,10 @@ export function ProjectsPage({
       title="Projects"
       actions={
         <Button asChild>
-          <Link to="/new/project">New project</Link>
+          <Link to="/new/project">
+            <Icon name="add" />
+            New project
+          </Link>
         </Button>
       }
     >

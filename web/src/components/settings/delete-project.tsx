@@ -133,6 +133,7 @@ function DeleteDialog({
             disabled={typed !== project}
             pending={remove.isPending}
           >
+            <Icon name="delete" />
             Delete project
           </Button>
         </div>

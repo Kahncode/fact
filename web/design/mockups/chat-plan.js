@@ -79,14 +79,14 @@
 
   /**
    * The answer the agent proposes, as the run gets it: its text, with Edit, which turns it into a field; the button that
-   * sends it is the composer's. o: { text (paragraphs), label (the field's, when its heading does not name it), editing, sent }.
+   * sends it is the composer's. o: { text (paragraphs), label (the field's, when its heading does not name it), editing, sent, fixed (nothing to edit) }.
    */
-  function answerText({ text, label = "", editing = false, sent = false }) {
+  function answerText({ text, label = "", editing = false, sent = false, fixed = false }) {
     if (editing) {
       const field = `<div class="stack" style="gap:4px">${label ? `<label class="fx-label">${label}</label>` : ""}${textarea("", { rows: 9, value: text.join("\n\n").replace(/<[^>]+>/g, "`") })}</div>`;
       return `${field}<div class="row">${btn("Use the agent's version", { size: "sm", icon: "ai" })}</div>`;
     }
-    const edit = sent ? "" : `<div class="row">${btn("Edit", { size: "sm", icon: "edit" })}</div>`;
+    const edit = sent || fixed ? "" : `<div class="row">${btn("Edit", { size: "sm", icon: "edit" })}</div>`;
     return `<div class="fx-prose">${text.map((t) => `<p>${t}</p>`).join("")}</div>${edit}`;
   }
   /** The panel of a chat that ends with an answer, a gate's or a held task's: there only once the agent proposes one. */
@@ -110,6 +110,9 @@
   /** A chat on a held task's panel: Reschedule, with the instructions the planner proposes. */
   const taskAnswer = ({ answered = false } = {}) => answer({ head: "Answer: Reschedule", text: INSTRUCTIONS, label: "Instructions for the next run", sent: answered });
 
+  /** The same proposing Drop, which takes no instructions: what it does, nothing to edit. */
+  const taskDrop = () => answer({ head: "Answer: Drop", text: ["fact closes the task as not planned."], fixed: true });
+
   /** The narrow layout's Plan: the tasks' cards, then the spec files, each folded to its path and stat. */
   function phonePlan() {
     const tasks = tasksBody({ editable: true });
@@ -117,5 +120,5 @@
     return `<div class="panel"><h3>Tasks ${mono("3")}</h3>${tasks}<h3>Spec ${mono("2")}</h3>${spec}</div>`;
   }
 
-  Object.assign(MK_CHATS, { plan, updatePlan, edit, answer, phoneAnswer, gatePlan, taskAnswer, phonePlan });
+  Object.assign(MK_CHATS, { plan, updatePlan, edit, answer, phoneAnswer, gatePlan, taskAnswer, taskDrop, phonePlan });
 })();

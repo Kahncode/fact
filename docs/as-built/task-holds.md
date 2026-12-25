@@ -78,7 +78,7 @@ No run end removes a hold but `merged`, `completed` and `nothing_to_do`, which c
 
 A human task is an issue labeled `type:human`, with `fact:needs-human`: a step only a person can take ([planning](../spec/planning.md#human-tasks)). `HUMAN_TYPE` is in `fact.core.types`, `HUMAN_LABEL` and `is_human_task` in `fact.core.tasks.github_fields`, and Sync labels creates the label.
 
-It is never ready, whatever else it carries, `fact:ready` included: `fact.api.mirror.compute.is_marked_ready` says no, so the scheduler never offers it. Mark ready and the sidebar's Ready field refuse it (409), and so does every start but Chat's (`fact.api.run_start_find.task_to_start`, 409). The Type field leaves `type:human` alone, as it does `type:epic`.
+It is never ready, whatever else it carries, `fact:ready` included: `fact.api.mirror.compute.is_marked_ready` says no, so the scheduler never offers it. Mark ready and the sidebar's Ready field refuse it (409), and so does every start but Chat's (`fact.api.run_start_find.task_to_start`, 409). The sidebar shows its Ready switch off and disabled, with the reason. The Type field leaves `type:human` alone, as it does `type:epic`.
 
 It is due once everything it depends on is closed and every ancestor is ready (`compute.human_waits_on`). A dependency closed without completing counts too, so the person decides whether the task still makes sense. Until then its state is `planned`, with what it waits on in `blocked_by` (`fact.core.tasks.views.open_state`'s `human_waits`), and it has no `task_held`.
 

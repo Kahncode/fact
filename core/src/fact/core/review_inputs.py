@@ -128,3 +128,6 @@ class RequestReviewInput(_Input):
     run_id: str
     pr: PRRef
     reviewers: list[str]  # logins
+    # the run's first request on this PR: the assignees this task has now are asked, else `reviewers`, else the
+    # repository's owner when that is a user account. None: `reviewers` alone
+    task_key: str | None = None

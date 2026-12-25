@@ -33,6 +33,7 @@ from fact.api.deps import get_session
 from fact.api.github_runner_check import GitHubRunnerCheck, runner_check
 from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import ref_of
+from fact.api.repository_confirmations import project_repositories
 from fact.api.routers.projects import project_out
 from fact.api.schemas import LineRange, ProjectOut
 from fact.api.workflow_files import WorkflowBase, WorkflowFiles, parse_workflows, workflow_files
@@ -40,6 +41,7 @@ from fact.api.workflow_steps import SOURCE_SUFFIX, ChangeSetSettings, workflow_c
 from fact.core.enums import ProjectVisibility
 from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, sync_labels
 from fact.core.github import app as github_app
+from fact.core.github.pages import GitHubListTooLongError
 from fact.core.models import Project, Repository
 from fact.core.settings import Settings, project_path
 from fact.core.workflow_config import WORKFLOW_SUFFIX, WorkflowConfig
@@ -110,7 +112,7 @@ class VisibilityChange(BaseModel):
 
 
 async def _repositories(session: AsyncSession, project: Project) -> list[str]:
-    """Return the project's home and each of its repositories, the home first, each once."""
+    """Return the project's home and each repository it names, confirmed or not: a private one keeps it from public."""
     repos = await session.scalars(select(Repository.full_name).where(Repository.project_id == project.id))
     return list(dict.fromkeys([project.home_repo, *repos]))
 
@@ -227,12 +229,12 @@ async def _repository_access(app: github_app.GitHubApp, full_name: str) -> Repos
 @router.post("/projects/{project}/github/check", dependencies=[project("admin", by_project())])
 async def check_github_access(project: str, request: Request, session: Session) -> GitHubAccess:
     """
-    Mint a token for the home and each repository of the project; say what the App reached (never the token).
+    Mint a token for the home and each confirmed repository of the project; say what the App reached (never the token).
 
     On a `github` pool, also whether the App can dispatch the runner workflow (`runner`).
     """
     row = await _project(session, project)
-    names = await _repositories(session, row)
+    names = await project_repositories(session, row)
     app = github_app.shared_app(request.app.state.settings)
     try:
         info = await app.app_info()
@@ -265,7 +267,7 @@ async def sync_project_labels(project: str, request: Request, session: Session) 
         token = await app.installation_token(repo)
         async with app.api_client(token.token) as client:
             changes = await sync_labels(client, repo)
-    except (GitHubError, httpx.HTTPError) as exc:
+    except (GitHubError, GitHubListTooLongError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot sync the labels of {repo}: {exc}") from exc
     labels = [LabelOut(name=c.name, action=c.action) for c in changes]
     await audit.record(session, request, "project.labels_sync", repo, project=row)

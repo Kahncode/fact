@@ -48,7 +48,7 @@ The project's Settings creates these labels on its repository (**Sync labels**).
 | --- | --- |
 | `fact:ready` | fact may start the task, at any moment. A sub-issue also needs every parent above it ready |
 | `fact:planned` | Planned, not approved yet |
-| `fact:idea` | Still needs planning. fact never runs it |
+| `fact:idea` | Not planned yet. fact never runs it until it is planned or marked ready |
 | `fact:needs-human` | Waits for a person. Set it only on a human task |
 | `type:feature`, `type:bug`, `type:chore`, `type:incident` | The work, exactly one on a task that runs |
 | `type:epic` | A parent that holds a plan, for people |

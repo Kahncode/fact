@@ -6,6 +6,7 @@ import {
   COMPLETE,
   KEY,
   PROPOSAL,
+  QUESTIONS,
   RUN,
   SESSION,
   STARTED,
@@ -175,7 +176,7 @@ test("a committed session links the tasks it created, and a follow-up opens the 
 });
 
 test("a public view shows the planning's actions, each off with why", async () => {
-  serve(COMPLETE);
+  serve({ ...COMPLETE, questions: QUESTIONS.slice(0, 2) });
   renderWithRouter(asReader(<PlanningChat project="acme" taskKey={KEY} />));
 
   await screen.findByText(/Archived items too/);

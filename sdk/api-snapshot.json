@@ -1311,6 +1311,13 @@
         "minItems": 1,
         "type": "array"
       },
+      "reviewers": {
+        "default": [],
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "step_defaults": {
         "$ref": "#/$defs/StepDefaultsConfig",
         "default": {
@@ -2570,5 +2577,5 @@
       "passed": 0
     }
   },
-  "version": "0.31.5"
+  "version": "0.31.7"
 }

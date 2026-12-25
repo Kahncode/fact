@@ -71,7 +71,7 @@ test("the picker groups the choices by harness, says why one is off, and its pic
 
   expect(screen.getByRole("button", { name: "Sonnet" })).toHaveAttribute("aria-haspopup", "menu");
   await waitFor(() => {
-    expect(sent).toEqual([{ text: "Go on", choice: "Sonnet" }]);
+    expect(sent).toEqual([{ text: "Go on", answers: [], choice: "Sonnet" }]);
   });
 });
 
@@ -113,6 +113,6 @@ test("on a narrow window the model is named in the bar and changed from the `⋯
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Go" } });
   fireEvent.click(within(composer).getByRole("button", { name: "Send" }));
   await waitFor(() => {
-    expect(sent).toEqual([{ text: "Go", choice: "Sonnet" }]);
+    expect(sent).toEqual([{ text: "Go", answers: [], choice: "Sonnet" }]);
   });
 });

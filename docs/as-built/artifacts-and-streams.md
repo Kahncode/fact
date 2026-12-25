@@ -46,9 +46,17 @@ Every reader takes both, through `core/src/fact/core/text_artifacts.py`:
 
 ### Retention
 
-The hosted factory keeps artifacts forever.
+The hosted factory deletes a run's files 30 days after the run ended (`fact.api.sync.run_files`). The task sync's full pass does it last, so a slow store never delays a start.
 
-On a machine running `fact dev` they are not kept: `fact cleanup` deletes the artifacts and step logs of every ended run, or only of those ended before `--older-than`. The rows stay, so cost history survives and a deleted file reads 404.
+Each pass takes the runs that ended before the limit and are not marked, the oldest first and at most 200, deletes `runs/<run>/` of each, then sets `runs.files_deleted_at`. The files go before the mark, so a pass cut in between deletes again. A run whose delete failed is logged and stays unmarked for the next pass. S3 answers the objects it could not delete beside a 200, so `delete_prefix` raises on them. A run that has not ended is never due.
+
+`handoff.md` stays while the task's next run would read it: the task is open, and the run is its latest that ended, or its latest that ended and was no planning run. The run is then marked `runs.handoff_kept`. Each pass asks the database which of those runs alone no longer need their note, because the task closed, a later run ended or the draft was settled, and deletes it.
+
+What reads the files goes on without them. The run says `files_deleted_at`, and its steps show "Files deleted" in place of the transcript or the log, beside the tabs their row still fills. An output stream sends `end` at once. An experiment's analysis leaves the transcript out, and a planning session whose saved session is gone opens a new one.
+
+The gate is the store, not a setting: a factory on the local store deletes nothing by itself.
+
+On a machine running `fact dev`, `fact cleanup` deletes the artifacts and step logs of every ended run, or only of those ended before `--older-than`. The rows stay, so cost history survives and a deleted file reads 404.
 
 ## Presigned URLs
 

@@ -11,7 +11,8 @@ import { NewChatButton } from "@/components/chats/new-chat";
 import { TaskLink } from "@/components/links";
 import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
-import { hasDraft } from "@/lib/planning-draft";
+import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
+import { holdsDraft, lastRun } from "@/lib/planning-draft";
 import type { Applied, Proposal } from "@/lib/proposal";
 
 // The planning variant of the session page (docs/spec/ui-chats.md, Planning view): the tasks Commit plan created, under
@@ -67,14 +68,20 @@ function EndedComposer({
   project,
   task,
   run,
+  asked,
+  reading,
   onStarted,
 }: {
   project: string;
   task: Task;
   run: Run;
+  asked: readonly ChatQuestion[];
+  reading: boolean;
   onStarted: (runId: string) => void;
 }) {
-  const draft = hasDraft(task);
+  const last = lastRun(task.runs);
+  // the run read by itself says it ended before the task's copy does: its questions are asked at once
+  const draft = holdsDraft(last?.id === run.id ? run : last);
   const navigate = useNavigate();
   const [composing, setComposing] = useState("");
   const plan = usePlanTask(project, (started) => {
@@ -98,15 +105,29 @@ function EndedComposer({
     { chat: "plan", taskKey: committed ? undefined : task.key },
     setComposing,
   );
+  const send = (text: string, answers: QuestionAnswer[] = []) => {
+    plan.mutate({ key: task.key, message: text, answers, choice: picked });
+  };
   return (
     <Composer
       project={project}
       value={composing}
       max={LIMITS.PlanIn.message}
       onChange={type}
-      onSend={(text) => {
-        plan.mutate({ key: task.key, message: text, choice: picked });
-      }}
+      onSend={send}
+      asking={
+        draft
+          ? {
+              questions: asked,
+              reading,
+              sent: plan.isPending || plan.isSuccess,
+              refused: plan.isError,
+              onAnswer: (answers) => {
+                send("", answers);
+              },
+            }
+          : undefined
+      }
       canSend
       sending={plan.isPending}
       sendPrimary
@@ -126,15 +147,28 @@ export function PlanEnded({
   project,
   task,
   run,
+  asked,
+  reading,
   onStarted,
 }: {
   project: string;
   task: Task;
   run: Run | undefined;
+  /** What a draft's agent asked and nobody answered. */
+  asked: readonly ChatQuestion[];
+  /** The conversation, which holds what was asked, is being read. */
+  reading: boolean;
   /** A message resumed the session in this run, on the same task. */
   onStarted: (runId: string) => void;
 }) {
   return run === undefined ? null : (
-    <EndedComposer project={project} task={task} run={run} onStarted={onStarted} />
+    <EndedComposer
+      project={project}
+      task={task}
+      run={run}
+      asked={asked}
+      reading={reading}
+      onStarted={onStarted}
+    />
   );
 }

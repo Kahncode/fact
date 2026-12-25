@@ -13,11 +13,11 @@ Both run the workflow the project names in `workflows.plan` (422 when it names n
 
 They are a person's start: they ignore the pool's cap, the task's dependencies and its ancestors. A task with a run going is refused with a 409.
 
-Plan and Chat in the UI call neither: they open the task's chat, and the person's first message there calls Plan with it ([web pages](web-pages.md#chats)). The planner's prompt (`.fact/prompts/plan.md`) answers that message first, and runs its planning routine (refresh, numbered rounds, proposal) only once the person asks for a plan.
+Plan and Chat in the UI call neither: they open the task's chat, and the person's first message there calls Plan with it ([web pages](web-pages.md#chats)). The planner's prompt (`.fact/prompts/plan.md`) answers that message first, and runs its planning routine (refresh, rounds of questions, proposal) only once the person asks for a plan.
 
 A planning run on a task with a draft gets the draft's proposal and saved session. After a discard, Plan starts afresh. A planning run's handoff note is never given to the next one: its memory is the saved session, the conversation and the proposal.
 
-An issue labelled `fact:idea` is never ready, so the scheduler never starts it. Planning is how it becomes a task.
+An issue labelled `fact:idea` alone is not ready, so the scheduler does not start it. It becomes a task by being planned, or by [Mark ready](task-sources.md#labels) when its text already says enough.
 
 ## Session tasks
 
@@ -59,7 +59,7 @@ The current proposal is the run's `proposal` output, stored after every turn and
 
 ## Commit plan
 
-The person may commit once the planner's last answer said `plan_complete`, which any new message clears, and once the proposal says what becomes of the session's own task. A proposal whose session changed the spec also needs its `commit_title`: there is no default subject. Each planning checkpoint counts the files the work branch changes (`CheckpointResult.work_files`); a turn that called the plan complete with some and no subject is followed at once by a turn that asks the planner for it, with no message of the person's (`fact.sdk.interactive_turns.missing_commit_title`), and Commit plan stays off until a proposal has one. The commit is one operation, in this order. fact never pushes a default branch: the spec lands through a PR like any change, so the branch can carry a ruleset that no installation token bypasses.
+The person may commit once the planner's last answer said `plan_complete`, which any new message clears, once no [question](interactive-sessions.md#questions) of the planner's is open, and once the proposal says what becomes of the session's own task. A proposal whose session changed the spec also needs its `commit_title`: there is no default subject. Each planning checkpoint counts the files the work branch changes (`CheckpointResult.work_files`); a turn that called the plan complete with some and no subject is followed at once by a turn that asks the planner for it, with no message of the person's (`fact.sdk.interactive_turns.missing_commit_title`), and Commit plan stays off until a proposal has one. The commit is one operation, in this order. fact never pushes a default branch: the spec lands through a PR like any change, so the branch can carry a ruleset that no installation token bypasses.
 
 1. **`read_started_tasks`**, a control activity: reads which tasks the proposal edits, replaces or makes wait a run has started (below). A refusal lands nothing.
 2. **`land_plan`**, in the workspace: each clone commits what it holds, fetches the default branch and merges it into the work branch. Then each work branch that adds something is pushed.
@@ -127,7 +127,7 @@ A `Proposal` holds the tasks to create, the edits to existing ones, `subject`: w
 - only `updated` edits it, and its edit marks it planned or ready;
 - `waits` and `replaced` need a task created;
 - `goes_on` needs the `answer`; an `answer` goes with `goes_on`, or as a Reschedule's instructions with `waits`;
-- an idea (`fact:idea` in the run's input) is `updated` or `replaced`, never left one;
+- an idea (`fact:idea` without `fact:ready` in the run's input) is `updated` or `replaced`, never left one;
 - a human task (`type:human`) has no next run: with `goes_on` its answer is Done or Drop, and it takes no instructions.
 
 A gate's chat's plan is about the task of the run at its gate (`ApplyProposalInput.gate`), and:
@@ -164,7 +164,7 @@ What a `subject` asks beyond the tracker writes is the API's: once the tasks are
 | `goes_on` | nothing | gives the `answer` as the card does: Reschedule and Done release the hold with the instructions for its next run (a human task's Done closes it), Drop closes it as not planned. What the card's routes refuse is refused (409). A gate's chat's answers the gate with the `gate_answer` instead; a gate already closed is left as it is |
 | `waits` | a blocked-by link to each task created | stops a run waiting at a gate, releases the hold, stores the `answer`'s instructions for its next run. A human task keeps `fact:needs-human`, which brings it to the Inbox once the new tasks are done |
 | `updated` | the edit of its key | not called |
-| `replaced` | its close as not planned, with the comment | stops a run waiting at a gate and closes the PRs its runs left open unmerged; its branch stays |
+| `replaced` | its close as not planned, with the comment | stops a run waiting at a gate and closes the PRs its runs left open unmerged; its branch stays. Only the project's own runs count, and a PR recorded in a repository that is none of the project's stays open, logged and named in the answer's `not_closed_prs` |
 
 A run stopped so is cancelled with one of `PLAN_STOPS` (`REPLACED_STOP`, `WAITS_STOP`), and its end reports nothing to its task and notifies no one (`fact.sdk.lifecycle`): the task is closed already, or must stay released so it starts once the new tasks are done. The instructions' author is the person who last wrote in the session. Each part is idempotent, since the activity retries. The committing run's own chat is settled by its success, not by the route.
 

@@ -29,12 +29,14 @@ KEPT: dict[str, frozenset[str]] = {
         "prompt", "complexity", "cron", "workflow", "source_path", "due_since", "onboarding_choices",
     }),
     "task_links": frozenset({"task_id", "link_type", "named_key", "position"}),
+    # `files_deleted_at` is blanked: a local factory never deletes files; `handoff_kept`, not nullable, is kept
     "runs": frozenset({
         "id", "workflow_id", "project_id", "task_key", "workflow_type", "status", "outcome",
         "complexity", "trigger", "started_by", "worker_version", "home_sha", "fact_version", "config_version",
         "created_at", "started_at", "ended_at", "machine_seconds", "human_wait_seconds", "tokens_in", "tokens_out",
         "cache_read_tokens", "cache_write_tokens", "cost_usd", "cost_unknown_steps", "human_touches", "experiments",
         "manifest", "manifest_shape", "end", "task_id", "holds_slot", "wants_slot_at", "dry", "scores_runs", "built_in",
+        "handoff_kept",
     }),
     "steps": frozenset({
         "id", "run_id", "stage_id", "name", "executor", "attempt", "status", "outcome", "harness", "model",
@@ -50,7 +52,8 @@ KEPT: dict[str, frozenset[str]] = {
         "created_at", "read_at", "resolved_at", "dedupe_key", "refusal",
     }),
     "task_messages": frozenset({
-        "id", "project_id", "task_key", "run_id", "key", "stage_id", "author_type", "author", "source", "body", "at",
+        "id", "project_id", "task_key", "run_id", "key", "stage_id", "author_type", "author", "source", "body",
+        "questions", "answers", "at",
     }),
     "pending_instructions": frozenset({"id", "project_id", "task_key", "author", "body", "at", "run_id"}),
     # what the Improve tab reads (`docs/spec/experiments.md`, The Improve tab)

@@ -65,15 +65,7 @@ test("the live turn names only a real wait, and never how the agent is started",
   ];
   for (const [phase, words] of phases) {
     const { unmount } = renderWithRouter(
-      <Conversation
-        project="acme"
-        run={run}
-        session={{ ...THINKING, phase }}
-        messages={[]}
-        sending={false}
-        onPick={() => undefined}
-        onSend={() => undefined}
-      />,
+      <Conversation project="acme" run={run} session={{ ...THINKING, phase }} messages={[]} />,
     );
     expect(await screen.findByText(words)).toBeInTheDocument();
     unmount();

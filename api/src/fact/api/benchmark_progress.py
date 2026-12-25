@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from enum import StrEnum
 
-from fact.api.benchmark_fills import Key, current_key, open_fill
+from fact.api.benchmark_fills import Key, current_key, open_fill, still_fills
 from fact.api.benchmark_points import PointOut, is_full, point_runs
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkTask
 from fact.core.enums import RunStatus
@@ -105,18 +105,16 @@ async def tasks_progress(
 
 
 async def _filled(session: AsyncSession, filling: BenchmarkFill, key: Key) -> list[BenchmarkPoint]:
-    """Return the fill's points it runs: those of the current key, of tasks not deleted."""
+    """Return the fill's points it runs: those it still fills, of tasks not deleted."""
     query = (
         select(BenchmarkPoint)
         .join(BenchmarkTask, BenchmarkTask.task_key == BenchmarkPoint.task_key)
         .where(
             BenchmarkPoint.id.in_(filling.points),
-            BenchmarkPoint.config_version == key.config_version,
-            BenchmarkPoint.fact_version == key.fact_version,
             BenchmarkTask.deleted_at.is_(None),
         )
     )
-    return list(await session.scalars(query))
+    return [point for point in await session.scalars(query) if still_fills(point, key)]
 
 
 async def fill_progress(session: AsyncSession, project_id: int) -> FillProgress | None:

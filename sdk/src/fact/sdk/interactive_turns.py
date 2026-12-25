@@ -2,38 +2,55 @@
 
 import json
 from datetime import timedelta
-from typing import Any
+from typing import Annotated, Any
 
+from fact.core.chat_questions import QUESTIONS_MAX, ChatQuestion
 from fact.core.enums import OutputType
 from fact.core.proposal import ApplyResult, Proposal
 from fact.core.run_output_keys import PROPOSAL_KEY
 from fact.core.subject_refusal import subject_refusal
 from fact.core.types import RunOutput
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 OUTPUT_DESCRIPTION = "The current structured output, whole, when you have one; leave it out to keep the last one."
 REPLY_DESCRIPTION = (
-    "Your whole reply to the person this turn, in markdown: everything they must read, questions included. "
+    "Your whole reply to the person this turn, in markdown: everything they must read but your questions. "
     "Nothing written outside this field reaches them."
 )
+QUESTIONS_DESCRIPTION = (
+    "What you ask the person this turn, in order: the page shows each with its options to click. Never write a "
+    "question in the reply. Leave it out when you ask nothing."
+)
+# at most what one message answers: the person could send no answer to a longer list
+_QUESTIONS = TypeAdapter(Annotated[list[ChatQuestion], Field(max_length=QUESTIONS_MAX)])
 
 
 def turn_schema(output: type[BaseModel] | None) -> dict[str, Any]:
     """
-    Return what a turn's answer adds to the prompt's schema: the required `reply`, then `output` as the step's model.
+    Return what a turn's answer adds to the prompt's schema: the required `reply`, its `questions`, then `output` (the step's model).
 
     The reply is a field of the answer, not the agent's text before it: a model may return that text as a summarized
     progress update (a `thinking` block), and a tool's input is never summarized. It comes first, so it is written, and
     streamed (`fact.harness.claude_code.reply_stream`), before the output.
     """
     properties: dict[str, Any] = {"reply": {"type": "string", "description": REPLY_DESCRIPTION}}
-    extra: dict[str, Any] = {"properties": properties, "required": ["reply"]}
+    asked = _QUESTIONS.json_schema()
+    defs = asked.pop("$defs")
+    properties["questions"] = {**asked, "description": QUESTIONS_DESCRIPTION}
+    extra: dict[str, Any] = {"properties": properties, "required": ["reply"], "$defs": defs}
     if output is not None:
         schema = output.model_json_schema()
-        if defs := schema.pop("$defs", None):
-            extra["$defs"] = defs
+        defs.update(schema.pop("$defs", {}))
         properties["output"] = {**schema, "description": OUTPUT_DESCRIPTION}
     return extra
+
+
+def turn_questions(outputs: dict[str, Any]) -> tuple[list[ChatQuestion], str | None]:
+    """Return what a turn's answer asks, and why its `questions` are refused (none is then asked); None when not."""
+    try:
+        return _QUESTIONS.validate_python(outputs.get("questions") or []), None
+    except ValidationError as exc:
+        return [], f"Your last questions are not valid, so the person was not shown them. Ask them again: {exc}"
 
 
 NO_REPLY = "(No reply this turn: the agent gave only its structured answer.)"

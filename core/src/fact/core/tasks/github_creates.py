@@ -1,7 +1,7 @@
 """
 The planning half of the GitHub Issues task source: creating issues, finding them again, parent and blocked-by links.
 
-`GitHubIssueCreates` is a mixin of `GitHubIssuesSource`, which provides `_client`, `_pages` and `_issue`; it implements
+`GitHubIssueCreates` is a mixin of `GitHubIssuesSource`, which provides `_client` and `_issue`; it implements
 `fact.core.tasks.proposals.TaskWriter`, through which `apply_proposal` writes a planning run's proposal. Each link is
 read before it is written, so writing one again changes nothing. A marker (`fact:proposed`, `fact:superseded`) counts
 only in an issue or a comment the App's bot user wrote: anyone can type one into their own.
@@ -17,13 +17,13 @@ from fact.core.github.access import GitHubAccess
 from fact.core.github.app_models import split_full_name
 from fact.core.github.authorship import app_bodies, by_app
 from fact.core.github.client import GitHubNotFoundError
+from fact.core.github.pages import pages
 from fact.core.logging import get_logger
 from fact.core.tasks.base import parse_key
 from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, PLANNED_LABEL, READY_LABEL, issue_key
 
 log = get_logger(__name__)
 
-PER_PAGE = 100
 FINDABLE_LABELS = (
     PLANNED_LABEL,
     READY_LABEL,
@@ -46,7 +46,6 @@ class GitHubIssueCreates:
     repo: str
     app: GitHubAccess
     _client: Callable[[str], AbstractAsyncContextManager[httpx.AsyncClient]]
-    _pages: Callable[[httpx.AsyncClient, str], Coroutine[Any, Any, list[dict[str, Any]]]]
     _issue: Callable[[str], Coroutine[Any, Any, dict[str, Any] | None]]
 
     async def find_marked(self, markers: list[str]) -> dict[str, str]:
@@ -61,8 +60,8 @@ class GitHubIssueCreates:
         found: dict[str, str] = {}
         async with self._client(self.repo) as client:
             for label in FINDABLE_LABELS:
-                url = f"/repos/{owner}/{name}/issues?state=all&labels={quote(label, safe='')}&per_page={PER_PAGE}"
-                for issue in await self._pages(client, url):
+                url = f"/repos/{owner}/{name}/issues?state=all&labels={quote(label, safe='')}"
+                for issue in await pages(client, url):
                     if "pull_request" in issue or not by_app(issue, slug):
                         continue
                     body = str(issue.get("body") or "")
@@ -128,9 +127,7 @@ class GitHubIssueCreates:
         repo, path = _path(key)
         url = f"{path}/dependencies/blocked_by"
         async with self._client(repo) as client:
-            current = [
-                issue_key(issue, repo).lower() for issue in await self._pages(client, f"{url}?per_page={PER_PAGE}")
-            ]
+            current = [issue_key(issue, repo).lower() for issue in await pages(client, url)]
             if blocker.lower() in current:
                 return
             await client.post(url, json={"issue_id": await self._database_id(blocker)})
@@ -150,7 +147,7 @@ class GitHubIssueCreates:
             if issue.get("state") == "closed":
                 log.info("task_already_closed", task_key=key)
                 return
-            comments = await self._pages(client, f"{path}/comments?per_page={PER_PAGE}")
+            comments = await pages(client, f"{path}/comments")
             if marker not in app_bodies(comments, slug):
                 await client.post(f"{path}/comments", json={"body": comment})
             await client.patch(path, json={"state": "closed", "state_reason": "not_planned"})
