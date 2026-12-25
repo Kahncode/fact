@@ -36,11 +36,11 @@ from fact.core.enums import (
     StepStatus,
 )
 from fact.core.exposures import RunExposure  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.mixin_columns import DeletedFiles, QuietTimes, WaitingStart
 from fact.core.model_columns import USD, _ts, new_id
 from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.push_models import OpenView, PushCheck, PushDevice  # noqa: F401 (registers their tables on Base.metadata)
-from fact.core.quiet_models import QuietTimes, WaitingStart
 from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
     GitHubDispatch,
@@ -148,7 +148,7 @@ class Repository(Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class Run(WaitingStart, Base):
+class Run(WaitingStart, DeletedFiles, Base):
     __tablename__ = "runs"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)

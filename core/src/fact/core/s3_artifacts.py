@@ -10,7 +10,7 @@ dashboard, and a private bucket. Like the local store it scrubs each text artifa
 
 import asyncio
 import tempfile
-from collections.abc import AsyncIterable
+from collections.abc import AsyncIterable, Collection
 from pathlib import Path
 from typing import BinaryIO, cast
 
@@ -116,13 +116,20 @@ class S3ArtifactStore:
         params = {"Bucket": self.bucket, "Key": validate_key(key)}
         return self.client.generate_presigned_url(OPERATIONS[method], Params=params, ExpiresIn=expires_in)
 
-    def delete_prefix(self, prefix: str) -> None:
-        """Delete every object under `prefix/` (a folder such as `run_prefix(run_id)`); nothing there is no error."""
+    def delete_prefix(self, prefix: str, keep: Collection[str] = ()) -> None:
+        """
+        Delete every object under `prefix/` (a folder such as `run_prefix(run_id)`) but the keys in `keep`.
+
+        Nothing there is no error; an object S3 could not delete, which it answers beside a 200, is an `OSError`.
+        """
         folder = validate_key(prefix).rstrip("/") + "/"
         pages = self.client.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=folder)
         for page in pages:  # at most 1000 keys a page, as many as one `delete_objects` takes
-            if objects := [{"Key": o["Key"]} for o in page.get("Contents", [])]:
-                self.client.delete_objects(Bucket=self.bucket, Delete={"Objects": objects, "Quiet": True})
+            if objects := [{"Key": o["Key"]} for o in page.get("Contents", []) if o["Key"] not in keep]:
+                answer = self.client.delete_objects(Bucket=self.bucket, Delete={"Objects": objects, "Quiet": True})
+                if errors := answer.get("Errors"):
+                    msg = f"S3 did not delete {len(errors)} object(s) under {folder}, the first: {errors[0]}"
+                    raise OSError(msg)
 
     def _head(self, key: str) -> int | None:
         try:

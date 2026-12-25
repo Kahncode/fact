@@ -253,4 +253,5 @@ def _log_report(report: SyncReport) -> None:
         reconciled=report.reconciled,
         access=len(report.access.resolved) if report.access else 0,
         started=report.started,
+        files_deleted=len(report.files_deleted),
     )

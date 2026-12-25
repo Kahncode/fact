@@ -6617,6 +6617,8 @@ export interface components {
             ended_at: string | null;
             /** Fact Version */
             fact_version: string | null;
+            /** Files Deleted At */
+            files_deleted_at?: string | null;
             /** Handoff Ref */
             handoff_ref?: string | null;
             /** Home Sha */
@@ -6735,6 +6737,8 @@ export interface components {
             ended_at: string | null;
             /** Fact Version */
             fact_version: string | null;
+            /** Files Deleted At */
+            files_deleted_at?: string | null;
             /** Home Sha */
             home_sha: string | null;
             /** Human Touches */
@@ -6820,6 +6824,8 @@ export interface components {
             ended_at: string | null;
             /** Fact Version */
             fact_version: string | null;
+            /** Files Deleted At */
+            files_deleted_at?: string | null;
             /** Home Sha */
             home_sha: string | null;
             /** Human Touches */

@@ -216,6 +216,8 @@ class RunOut(BaseModel):
     cost_usd: Decimal
     cost_unknown_steps: int
     human_touches: int
+    # when fact deleted its files (logs, transcripts, diffs), 30 days after it ended; None: they are still there
+    files_deleted_at: datetime | None = None
     outputs: list[OutputOut] = Field(default_factory=list)  # what the run produced, as its steps recorded it
 
 

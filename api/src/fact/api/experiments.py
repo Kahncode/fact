@@ -197,7 +197,7 @@ async def sampled_transcripts(
 
 
 async def _tail(store: ArtifactStore, key: str) -> str | None:
-    """Return the end of artifact `key`, cut to `TRANSCRIPT_MAX_BYTES` with a notice naming it; None when unreadable."""
+    """Return the end of artifact `key`, cut to `TRANSCRIPT_MAX_BYTES` with a notice naming it; None when unreadable or gone."""
 
     def read() -> tuple[bytes, int]:
         size = store.size(key)
@@ -208,5 +208,7 @@ async def _tail(store: ArtifactStore, key: str) -> str | None:
         data, size = await asyncio.to_thread(read)
     except (OSError, KeyError, ValueError) as exc:
         log.info("experiment_transcript_unread", key=key, error=str(exc))
+        return None
+    if size == 0:  # deleted with its run's files (`fact.api.sync.run_files`): a missing file has no bytes
         return None
     return cut_text(data.decode("utf-8", errors="replace"), TRANSCRIPT_MAX_BYTES, tail=True, whole=key, total=size)

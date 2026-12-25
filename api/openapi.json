@@ -7559,6 +7559,18 @@
             ],
             "title": "Fact Version"
           },
+          "files_deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files Deleted At"
+          },
           "handoff_ref": {
             "anyOf": [
               {
@@ -7943,6 +7955,18 @@
             ],
             "title": "Fact Version"
           },
+          "files_deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files Deleted At"
+          },
           "home_sha": {
             "anyOf": [
               {
@@ -8216,6 +8240,18 @@
               }
             ],
             "title": "Fact Version"
+          },
+          "files_deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files Deleted At"
           },
           "home_sha": {
             "anyOf": [

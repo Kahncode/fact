@@ -13,13 +13,15 @@ from pathlib import Path
 
 import pytest
 from experiments_env import BASE, experiment_settings, exposed_runs, project_id
+from fact.api import experiments
 from fact.api.analyses import analysis_key, experiment_of, reports
 from fact.api.analysis_requests import start_due_analyses
 from fact.api.scorer_tasks import keep_scorers
+from fact.core.artifacts import step_key
 from fact.core.enums import OutputType, RunOutcome, RunStatus
 from fact.core.experiments import REPORT_KEY
 from fact.core.exposures import RunExposure
-from fact.core.models import Project, Run, RunOutputRow
+from fact.core.models import Project, Run, RunOutputRow, Step
 from fact.core.scorers import ScorerSpec
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
@@ -226,3 +228,19 @@ async def test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_
     assert (judge["name"], judge["version"], judge["scores"]) == ("judge", "cfg-2", ["quality", "scope"])
     assert (judge["runs_scored"], judge["used_by"], judge["runs_as"]) == (2, ["always"], [])
     assert (lines["name"], lines["sample"], lines["runs_scored"], lines["used_by"]) == ("lines", 1.0, 0, [])
+
+
+async def test_an_analysis_leaves_out_a_sampled_transcript_that_was_deleted(app: FastAPI) -> None:
+    await exposed_runs(app)
+    async with app.state.sessions() as session:
+        for run_id in ("r-on-1", "r-on-2"):
+            key = step_key(run_id, "implement", 1, "transcript.jsonl")
+            session.add(Step(run_id=run_id, stage_id="implement", executor="agent", transcript_ref=key))
+        await session.commit()
+        app.state.artifacts.put_bytes(step_key("r-on-2", "implement", 1, "transcript.jsonl"), b"Good morning.")
+        project = await session.get(Project, await project_id(app))
+        runs = await experiments.exposed_runs(session, project, "always")
+
+        samples = await experiments.sampled_transcripts(session, app.state.artifacts, runs)
+
+    assert [(sample.run_id, sample.text) for sample in samples] == [("r-on-2", "Good morning.")]

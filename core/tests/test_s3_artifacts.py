@@ -49,3 +49,23 @@ def test_deleting_a_runs_prefix_deletes_its_objects_only(store: S3ArtifactStore)
     store.delete_prefix("runs/r2")  # nothing there
 
     assert (store.exists(KEY), store.exists("runs/r10/implement/1/output.log")) == (False, True)
+
+
+def test_deleting_a_prefix_leaves_the_keys_to_keep(store: S3ArtifactStore) -> None:
+    store.put_bytes(KEY, b"x")
+    store.put_bytes("runs/r1/handoff.md", b"note")
+
+    store.delete_prefix("runs/r1", keep=["runs/r1/handoff.md"])
+
+    assert (store.exists(KEY), store.exists("runs/r1/handoff.md")) == (False, True)
+
+
+def test_an_object_s3_answers_it_could_not_delete_fails_the_delete(
+    store: S3ArtifactStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store.put_bytes(KEY, b"x")
+    refused = {"Errors": [{"Key": KEY, "Code": "InternalError"}]}  # beside a 200, so boto raises nothing
+    monkeypatch.setattr(store.client, "delete_objects", lambda **_: refused)
+
+    with pytest.raises(OSError, match="InternalError"):
+        store.delete_prefix("runs/r1")

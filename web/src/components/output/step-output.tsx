@@ -1,23 +1,23 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
+import { DeletedOutput } from "@/components/output/deleted-output";
 import { FilesEditedView } from "@/components/output/files-edited-view";
 import { LogView } from "@/components/output/log-view";
 import { JsonBlock } from "@/components/output/fields-view";
+import { OutputTabs } from "@/components/output/output-tabs";
 import { InputsView, PromptView } from "@/components/output/step-inputs";
 import { InstructionsView } from "@/components/output/step-instructions";
 import { AnswerCard } from "@/components/output/transcript-items";
 import { TranscriptView } from "@/components/output/transcript-view";
-import { NarrowOutput } from "@/components/output/narrow-output";
 import { StepTasks } from "@/components/run/step-tasks";
-import { ContentTabs } from "@/components/ui/content-tabs";
 import { filesEdited, findCall, useStepChanges, type CallPlace } from "@/lib/files-edited";
-import type { IconName } from "@/lib/icons";
-import { useNarrow } from "@/lib/narrow";
 import { useOutputStream } from "@/lib/output-stream";
+import { shownTabs, type OutputTab } from "@/lib/output-tab";
 import { artifactKey, hasInputs, useStepInputs, type StepInputs } from "@/lib/step-input";
 import { stepAnswer } from "@/lib/step-answer";
 import { stepInstructions } from "@/lib/step-instructions";
+import { isAgentStep } from "@/lib/step-executor";
 import { stepTaskCount } from "@/lib/step-tasks";
 import { buildTranscript, parseEvent } from "@/lib/transcript";
 
@@ -29,70 +29,10 @@ import { buildTranscript, parseEvent } from "@/lib/transcript";
 // itself. On a narrow window the tabs are one button (`NarrowOutput`). The transcript's Download is a menu that also offers the raw transcript (the harness's own output).
 
 type Step = Schemas["StepOut"];
-type Tab =
-  "prompt" | "inputs" | "instructions" | "transcript" | "log" | "files" | "tasks" | "answer";
 type Steering = readonly Schemas["SteeringStatus"][];
-
-const TABS: Record<Tab, { label: string; icon: IconName }> = {
-  prompt: { label: "Prompt", icon: "instruct" },
-  inputs: { label: "Inputs", icon: "queue" },
-  instructions: { label: "Instructions", icon: "user" },
-  transcript: { label: "Transcript", icon: "agent" },
-  log: { label: "Log", icon: "script" },
-  files: { label: "Files edited", icon: "edit" },
-  tasks: { label: "Tasks", icon: "tasks" },
-  answer: { label: "Output", icon: "done" },
-};
 
 function downloadUrl(key: string): string {
   return `/api/v1/artifacts/${key.split("/").map(encodeURIComponent).join("/")}`;
-}
-
-function Tabs({
-  tabs,
-  shown,
-  counts = {},
-  above,
-  onSelect,
-  children,
-}: {
-  tabs: Tab[];
-  shown: Tab;
-  /** How many things a tab holds, in a narrow window's sheet. */
-  counts?: Partial<Record<Tab, number>>;
-  above: ReactNode;
-  onSelect: (tab: Tab) => void;
-  children: ReactNode;
-}) {
-  const id = useId();
-  if (useNarrow()) {
-    const options = tabs.map((name) => ({ id: name, ...TABS[name], count: counts[name] }));
-    return (
-      <NarrowOutput tabs={options} shown={shown} above={above} onSelect={onSelect}>
-        {children}
-      </NarrowOutput>
-    );
-  }
-  return (
-    <section aria-label="Output" className="flex min-h-0 flex-1 flex-col gap-2">
-      <ContentTabs
-        label="Output"
-        tabs={tabs.map((name) => ({ id: name, label: TABS[name].label }))}
-        value={shown}
-        onChange={onSelect}
-        tabId={(name) => `${id}-tab-${name}`}
-        panelId={(name) => `${id}-panel-${name}`}
-      />
-      <div
-        role="tabpanel"
-        id={`${id}-panel-${shown}`}
-        aria-labelledby={`${id}-tab-${shown}`}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        {children}
-      </div>
-    </section>
-  );
 }
 
 function Log({ step }: { step: Step }) {
@@ -104,11 +44,6 @@ function Log({ step }: { step: Step }) {
       download={downloadUrl(step.log_ref ?? artifactKey(step, "output.log"))}
     />
   );
-}
-
-/** The tabs whose flag is on, in order. */
-function shownTabs(flags: [Tab, unknown][]): Tab[] {
-  return flags.filter(([, on]) => Boolean(on)).map(([tab]) => tab);
 }
 
 function AgentOutput({
@@ -134,7 +69,7 @@ function AgentOutput({
   const answer = useMemo(() => stepAnswer(step, root), [step, root]);
   const tasks = stepTaskCount(step);
   const instructions = useMemo(() => stepInstructions(step, steering), [step, steering]);
-  const [tab, setTab] = useState<Tab>("transcript");
+  const [tab, setTab] = useState<OutputTab>("transcript");
   // a file opened from Files edited: the transcript mounts afresh at its first call
   const [focus, setFocus] = useState<{ place: CallPlace; n: number }>();
   const tabs = shownTabs([
@@ -148,13 +83,13 @@ function AgentOutput({
     ["answer", answer],
   ]);
   const shown = tabs.includes(tab) ? tab : "transcript";
-  const select = (next: Tab) => {
+  const select = (next: OutputTab) => {
     setFocus(undefined);
     setTab(next);
   };
   const live = step.status !== "finished";
   return (
-    <Tabs
+    <OutputTabs
       tabs={tabs}
       shown={shown}
       counts={{ instructions: instructions.length, files: files.length, tasks }}
@@ -194,7 +129,7 @@ function AgentOutput({
           <AnswerCard answer={answer} />
         </div>
       )}
-    </Tabs>
+    </OutputTabs>
   );
 }
 
@@ -210,7 +145,7 @@ function PlainOutput({
   inputs: StepInputs;
   above: ReactNode;
 }) {
-  const [tab, setTab] = useState<Tab>("log");
+  const [tab, setTab] = useState<OutputTab>("log");
   const changes = useStepChanges(step);
   const files = useMemo(
     () => changes.map((change) => ({ ...change, callId: undefined })),
@@ -227,7 +162,7 @@ function PlainOutput({
   ]);
   const shown = tabs.includes(tab) ? tab : "log";
   return (
-    <Tabs
+    <OutputTabs
       tabs={tabs}
       shown={shown}
       counts={{ files: files.length, tasks }}
@@ -243,32 +178,40 @@ function PlainOutput({
           <JsonBlock value={outputs} label="Copy outputs" />
         </div>
       )}
-    </Tabs>
+    </OutputTabs>
+  );
+}
+
+interface StepOutputProps {
+  step: Step;
+  /** The run's project, whose tasks the Tasks tab links to. */
+  project?: string | undefined;
+  steering?: Steering | undefined;
+  above?: ReactNode;
+}
+
+function StoredOutput({ step, project, steering, above }: StepOutputProps) {
+  const inputs = useStepInputs(step);
+  return isAgentStep(step) ? (
+    <AgentOutput step={step} project={project} inputs={inputs} steering={steering} above={above} />
+  ) : (
+    <PlainOutput step={step} project={project} inputs={inputs} above={above} />
   );
 }
 
 /**
  * Fills its parent's height (a flex column): the shown tab takes whatever the tab bar leaves. `steering` is the run's
  * live list of Add instruction's instructions (the status query's), for those a running step took so far. `above` is
- * what a narrow window's page shows between the tabs' button and the tab (`StepPage`).
+ * what a narrow window's page shows between the tabs' button and the tab (`StepPage`). `filesDeleted`: fact deleted the
+ * run's files, so what the step's row holds is all there is to show, and no file is asked for (`DeletedOutput`).
  */
 export function StepOutput({
-  step,
-  project,
-  steering,
-  above,
-}: {
-  step: Step;
-  /** The run's project, whose tasks the Tasks tab links to. */
-  project?: string | undefined;
-  steering?: Steering | undefined;
-  above?: ReactNode;
-}) {
-  const inputs = useStepInputs(step);
-  const agent = step.executor === "agent" || step.transcript_ref !== null;
-  return agent ? (
-    <AgentOutput step={step} project={project} inputs={inputs} steering={steering} above={above} />
+  filesDeleted = false,
+  ...props
+}: StepOutputProps & { filesDeleted?: boolean }) {
+  return filesDeleted ? (
+    <DeletedOutput step={props.step} project={props.project} above={props.above} />
   ) : (
-    <PlainOutput step={step} project={project} inputs={inputs} above={above} />
+    <StoredOutput {...props} />
   );
 }

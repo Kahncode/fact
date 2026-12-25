@@ -143,7 +143,7 @@ In Insights the same graph carries numbers and no status.
 
 ### Step output
 
-A step's panel has a tab per attempt of its stage, one per checkpoint after it ([run graph](#run-graph)), and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. The prompt shows as plain text, since rendering it would hide the tags the agent read.
+A step's panel has a tab per attempt of its stage, one per checkpoint after it ([run graph](#run-graph)), and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. Once the run's files were deleted (`files_deleted_at`), the transcript or the log is an empty state saying so, the tabs the step's row fills stay, and no file is asked for (`DeletedOutput`). The prompt shows as plain text, since rendering it would hide the tags the agent read.
 
 The log and the transcript follow the step's output stream from the start, finished steps included. A dropped stream resumes where it was. Rows are rendered only while in view, so a large log stays smooth.
 

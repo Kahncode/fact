@@ -7,7 +7,8 @@ is gone (`fact.api.sync.closed_runs`, a lost run's restart in `fact.api.sync.los
 open workflow no run row holds (`fact.api.sync.orphans`), then the analyses of the experiments whose `analyze` cron
 fired, and those whose runs are all scored (`fact.api.analysis_requests`), then `start_next` for every pool (`start_all`), so a slot that frees is
 used in the same pass: the safety net for anything time-based (a usage window's reset) and for whatever the pass found
-ready.
+ready. Last, as nothing waits on it, the hosted factory deletes the files of the runs that ended long ago
+(`fact.api.sync.run_files`), whatever their project.
 
 No drift fill nor analysis is for a paused project. Each of the others skips the quiet projects (`fact.api.quiet`), read once the pass is done: nothing is open in them, so
 nothing of theirs can have closed, and nothing starts by itself. It is a module apart from the pass, which a start by
@@ -25,6 +26,7 @@ from fact.api.sync.budget import Claim, Deadline
 from fact.api.sync.closed_runs import record_closed_runs
 from fact.api.sync.orphans import terminate_orphans
 from fact.api.sync.run import SyncReport, sync_pass
+from fact.api.sync.run_files import delete_old_files
 from fact.core.github.app import GitHubApp
 from starlette.datastructures import State
 
@@ -33,7 +35,7 @@ async def sync_and_start(
     state: State, app: GitHubApp | None, deadline: Deadline, claim: Claim | None = None
 ) -> SyncReport:
     """
-    Run one pass, reconcile the runs with Temporal both ways, then `start_next` for every pool.
+    Run one pass, reconcile the runs with Temporal both ways, then `start_next` for every pool, then delete the old files.
 
     Before the starts, a project whose benchmark `drift` cron fired gets its drift fill (`benchmark_triggers`).
     `state` carries what a start needs (as `app.state` does).
@@ -48,4 +50,5 @@ async def sync_and_start(
     report.drifted = await drift_due(state, datetime.now(UTC))
     report.analyses = [*await start_due_analyses(state), *await start_scored(state)]
     report.started = [run.workflow_id for result in await start_all(state, quiet) for run in result.started]
+    report.files_deleted = await delete_old_files(state, deadline, datetime.now(UTC))
     return report

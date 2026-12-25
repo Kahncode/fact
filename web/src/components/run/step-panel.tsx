@@ -62,7 +62,15 @@ function Attempt({
       <Warnings step={step} />
       <CheckpointWarnings run={run} step={step} />
       <Details step={step} now={now} open={!output} />
-      {output && <StepOutput key={step.id} step={step} project={project} steering={steering} />}
+      {output && (
+        <StepOutput
+          key={step.id}
+          step={step}
+          project={project}
+          steering={steering}
+          filesDeleted={Boolean(run.files_deleted_at)}
+        />
+      )}
     </div>
   );
 }
