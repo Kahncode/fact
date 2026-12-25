@@ -3,10 +3,10 @@
 // panel beside it; and the narrow layout's open chat, filling the phone.
 (() => {
   // each chat's row opens its state of the `chat` screen
-  const OPENS = { "c-12": "Your turn with a question", "c-11": "Draft", "c-10": "Ready to commit", "c-9": "AI edit: Answering", "c-8": "Gate's chat", "c-7": "AI edit: In review" };
-  const ORDER = ["c-8", "c-12", "c-11", "c-10", "c-9", "c-7"]; // latest message first
+  const OPENS = { "c-12": "Your turn with a question", "c-11": "Draft", "c-10": "Ready to commit", "c-9": "AI edit: Answering", "c-8": "Gate's chat", "c-7": "AI edit: In review", "c-13": "Comparison's chat: changing .fact/" };
+  const ORDER = ["c-13", "c-8", "c-12", "c-11", "c-10", "c-9", "c-7"]; // latest message first
   const STATE_COLOR = { Draft: "var(--ink-muted)", "Ready to commit": "var(--status-passed)", "Ready for PR": "var(--status-passed)", "Answering…": "var(--status-running)" };
-  const TAG = { plan: "plan", "AI edit": "AI edit", gate: "gate" };
+  const TAG = { plan: "plan", "AI edit": "AI edit", gate: "gate", results: "improve" };
 
   const chatsOf = (home) => ORDER.map((key) => DATA.chats.find((c) => c.key === key)).filter((c) => home || !c.project);
   const projectOf = (c) => c.project ?? DATA.project;

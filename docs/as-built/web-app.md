@@ -132,6 +132,10 @@ The list of projects also refetches on a run's or a notification's hint, since e
 
 What the person does (a message, an answer, a reschedule) refetches at once: the mutation invalidates the queries itself, outside the windows. So does opening a page or changing a filter.
 
+A query invalidated during its first read is read once more when that read ends (`FreshQueryClient`, `web/src/lib/query-client.ts`), for hints and actions alike. TanStack Query starts any later read again, but lets a first one go on, and its answer clears the invalidation: a page still loading when a message was sent kept the state from before it until a reload. The first read is not cancelled, since a slow one under steady hints would never end.
+
+In a planning chat, a new chat's first message, one that resumes a draft and a follow-up to a committed plan open what they started as soon as the start answers, not once the task or the lists were read again (`onStarted` in `web/src/api/planning-queries.ts`). A person who left the page before the answer stays where they went (`useWhileMounted`). A task's first message (`TaskFirstMessage`) and AI edit show their run once the page's own read names it.
+
 ### Hidden tabs and lost streams
 
 While `document.visibilityState` is `hidden`, no hint refetches and nothing polls (`web/src/lib/stale-queries.ts`). The stream stays open and what its hints make stale is remembered. When the tab shows again, each query whose window ended meanwhile refetches once, and a window still running ends by itself. No hint, no read: the default refetch on focus and on reconnect is off (`web/src/lib/query-client.ts`). Only the repositories the GitHub App reaches keep a refetch on focus, since the person comes back from GitHub having changed them.

@@ -70,10 +70,10 @@
   }
 
   const EDIT_FILE = ["@@ -18,3 +18,6 @@ def standard(task):", "     yield implement(task)", "     yield review(task)", "     yield merge(task)", "+    yield deploy(task, environment=\"staging\")", "+", "+# a merge to main deploys to staging"];
-  /** An AI edit's panel: what its work branch changes in `.fact/`. */
-  function edit({ live } = {}) {
+  /** An AI edit's panel: what its work branch changes in `.fact/`: one file, its stat and its diff. */
+  function edit({ live, path = ".fact/workflows/standard.py", stat = "+3 −0", lines = EDIT_FILE } = {}) {
     const head = `<span class="row" style="gap:8px"><h2>.fact/ changes</h2>${tag(1, true)}</span>`;
-    const body = diffCard(".fact/workflows/standard.py", "+3 −0", EDIT_FILE);
+    const body = diffCard(path, stat, lines);
     return panel("Changes", head, live, body);
   }
 

@@ -13,8 +13,7 @@
     ["Dec 17", "Workflow changed", "4f2a9c1", "ppp", [2.4, 2.62, 2.8], "+1%", [18, 20, 21], "0%", 0.78, "+3%"],
     ["Dec 21", "Model: sonnet", "", "ppf", [2.1, 2.31, 2.6], "−12%", [16, 19, 20], "−5%", 0.79, "+1%"],
   ];
-  const COMPARED = [["Dec 22", "tool", "ppp", "$1.90", "−18%", "17m 30s", "−8%", "0.80", "+1%"], ["Dec 22", "default", "ppf", "$2.31", "", "19m 00s", "", "0.79", ""]];
-  const STATES = ["Results", "A version hovered", "All scores", "A comparison", "Long history", "Runs", "Task", "Written by hand", "First runs", "Never run", "Delete asks first", "Loading", "Error", "Public visitor"];
+  const STATES = ["Results", "A version hovered", "All scores", "In a comparison", "Long history", "Runs", "Task", "Written by hand", "First runs", "Never run", "Delete asks first", "Loading", "Error", "Public visitor"];
   const MARKS = HISTORY.slice(1).map((_, i) => ({ index: i + 1, label: String(i + 1) }));
   const flat = (v) => ({ low: v, median: v, high: v });
   const spreadOf = ([low, median, high]) => ({ low, median, high });
@@ -48,16 +47,9 @@
     if (phone) return list(rows.map(([h, i]) => ({ title: `${i ? `${i}. ` : ""}${h[1]}`, facts: [I.dots(h[3]), cell(C.usd(h[4][1]), h[5] ? C.change(h[5]) : ""), cell(`${h[6][1]}m 00s`, h[7] ? C.change(h[7]) : ""), h[0]] })));
     return table([["#", "num"], "What changed", "Runs", ...NUM], rows.map(([h, i]) => [muted(mono(i || "–")), `${h[1]} ${h[2] ? `<span class="cap" style="font-family:var(--font-mono)">${h[2]}</span>` : ""}`, I.dots(h[3]), cell(C.usd(h[4][1]), h[5] ? C.change(h[5]) : ""), cell(`${h[6][1]}m 00s`, h[7] ? C.change(h[7]) : ""), cell(h[8], h[9] ? I.plain(h[9]) : ""), muted(h[0])]));
   }
-  /** A comparison's lines: each variant's runs, against the default's, with every version they ran on. */
-  function comparison(phone) {
-    if (phone) return list(COMPARED.map((c) => ({ title: mono(c[1]), facts: [I.dots(c[2]), cell(c[3], c[4] ? C.change(c[4]) : ""), cell(c[5], c[6] ? C.change(c[6]) : ""), c[0]] })));
-    return table(["Variant", "Ran on", "Runs", ...NUM], COMPARED.map((c) => [mono(c[1]), muted(`Workflow ${mono("4f2a9c1")}, fact 0.28.0, fact 0.28.1`), I.dots(c[2]), cell(c[3], c[4] ? C.change(c[4]) : ""), cell(c[5], c[6] ? C.change(c[6]) : ""), cell(c[7], c[8] ? I.plain(c[8]) : ""), muted(c[0])]));
-  }
   function results(state, phone) {
-    const compared = state === "A comparison";
-    const title = `<div class="fx-section-h" style="align-items:center;flex-wrap:wrap"><h4>History</h4>${seg(["Timeline", "verify_tool"], compared ? "verify_tool" : "Timeline")}</div>`;
     const earlier = state === "Long history" ? `<div>${btn("Show earlier", { size: "sm" })}</div>` : "";
-    return `${charts(state, phone)}<section class="stack">${title}${compared ? comparison(phone) : history(phone)}</section>${earlier}`;
+    return `${charts(state, phone)}<section class="stack">${sectionHead("History")}${history(phone)}</section>${earlier}`;
   }
 
   /** The runs (`BenchmarkRuns`), newest first: [status, state, what changed, time, cost, queued]. */
@@ -78,22 +70,27 @@
     return phone ? box + card(side) : `<div style="display:grid;grid-template-columns:minmax(0,1fr) 232px;gap:32px;align-items:start">${box}${side}</div>`;
   }
 
+  /** The comparison that goes on the task: apart from the timeline, which has no run yet. */
+  const IN_USE = callout("neutral", "compare", `<b>In a comparison</b>: ${mono("deploy_preview")} waits for a turn, 0 of 6 runs done.`, btn("Open the comparison", { size: "sm", icon: "compare", to: ["improve-comparison", "Waiting"] }));
+  const titleOf = (state) => (state === "In a comparison" ? "Add a health check endpoint" : TITLE);
   const who = (state) => (state === "Public visitor" ? "public" : "admin");
   function body(state, phone) {
     if (state === "Loading") return loading("Loading the benchmark task…");
     if (state === "Error") return errorBox("Could not load the benchmark task.");
-    const never = state === "Never run", first = state === "First runs", written = state === "Written by hand";
+    const compared = state === "In a comparison";
+    const never = state === "Never run" || compared, first = state === "First runs", written = state === "Written by hand" || compared;
     const status = never ? ["queued", "Never run"] : first ? ["running", "Running, 1 of 3"] : ["passed", "Up to date"];
     const latest = never ? "" : `<span class="row" style="gap:8px">${I.dots(first ? "prq" : "ppf")}<span class="cap" style="font-size:14px">${first ? "1 of 1 succeeded, 32 minutes ago" : "2 of 3 succeeded, 4 days ago"}</span></span>`;
     const top = I.head({
       above: written ? "Benchmark, written by hand" : `Benchmark of ${taskRef("#214")}`,
-      title: TITLE,
+      title: titleOf(state),
       facts: chip(...status, { sm: false }) + latest,
       main: I.act("Run", who(state), { icon: "start", variant: "default", disabled: !never }),
-      more: I.act("Delete", who(state), { icon: "delete", variant: "destructive" }),
+      more: I.chatAct("Chat", who(state), { to: ["chat", "Benchmark task's chat: Compare proposed"] }) + I.act("Delete", who(state), { icon: "delete", variant: "destructive" }),
+      below: compared ? IN_USE : "",
       phone,
     });
-    const tab = state === "Runs" ? 1 : state === "Task" || written ? 2 : 0;
+    const tab = state === "Runs" ? 1 : state === "Task" || (written && !compared) ? 2 : 0;
     const names = ["Results", state === "Long history" ? "Runs" : `Runs ${never ? 0 : first ? 3 : 24}`, "Task"];
     const shown = tab === 2 ? text(phone, written)
       : tab === 1 ? runs(RUNS, phone)
@@ -111,7 +108,7 @@
     tab: "Improve",
     note: "One benchmark task: every measure in the same chart, and the history of what changed with the runs that followed. Run is off while nothing changed since its last runs.",
     states: STATES,
-    desktop: (state) => I.desktop({ view: "Benchmarks", sub: TITLE, subTo: ["improve-benchmark"], body: body(state, false), who: who(state) }) + confirm(state),
+    desktop: (state) => I.desktop({ view: "Benchmarks", sub: titleOf(state), subTo: ["improve-benchmark"], body: body(state, false), who: who(state) }) + confirm(state),
     phone: (state) => I.phone({ view: "Benchmarks", body: body(state, true), who: who(state), detail: true }) + confirm(state),
     narrow: () => ({ back: true, title: "Benchmarks", line: "atlas" }),
   });

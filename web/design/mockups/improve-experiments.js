@@ -9,7 +9,7 @@
     ["verify_tool", "Give implement a verify tool with trimmed output instead of running checks by hand. Expect fewer turns and checks fixes at the same outcome; watch that review rounds do not rise.", ["default 50%", "tool 50%"], "24 · 22", "−14%", UNSURE, ["running", "Continue"], "2 days ago", true],
     ["sonnet_review", "Review with Sonnet instead of Opus. Expect a lower cost per review at the same number of review rounds.", ["default 60%", "sonnet 20%", "haiku 20%"], "31 · 12 · 9", [["sonnet", "−35%"], ["haiku", "−61%"]], [["sonnet", UNSURE], ["haiku", "+29%"]], null, "—", true],
     ["deploy_preview", "Open a preview deploy after Implement, so review reads the running page. Tried on chosen tasks first.", ["default 100%", "preview 0%"], "18 · 0", FEW, FEW, null, "—", true],
-    ["short_plan", "Plan in one paragraph instead of a list. Expect a shorter plan step at the same outcome.", ["default 50%", "short 50%"], "40 · 38", UNSURE, UNSURE, ["failed", "Stop"], "3 weeks ago", false],
+    ["short_plan", "Plan in one paragraph instead of a list. Expect a shorter plan step at the same outcome.", ["default 50%", "short 50%"], "40 · 38", UNSURE, UNSURE, ["failed", "Drop"], "3 weeks ago", false],
   ];
   const STATES = ["Experiments", "Empty", "Loading", "Error", "Member", "Read viewer"];
   const SUB = "Changes tried on a share of live runs, beside the runs that kept the default.";
