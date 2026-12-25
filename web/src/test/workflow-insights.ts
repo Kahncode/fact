@@ -86,6 +86,9 @@ export const WORKFLOW: Schemas["WorkflowInsights"] = {
   project: "acme",
   workflow_type: "standard",
   runs: 5,
+  version_runs: 0,
+  edges: [],
+  moves: [],
   days: DAYS.map((day) => ({
     day,
     auto_merged: 1,

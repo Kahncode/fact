@@ -209,6 +209,19 @@ class TimeDay(BaseModel):
     cost_runs: int  # the finished runs of known cost `cost_usd` spreads (not `runs - cost_unknown_runs`)
 
 
+class StageMove(BaseModel):
+    """A move a run made from one stage to another."""
+
+    source: str
+    target: str
+
+
+class EdgeRuns(StageMove):
+    """How many runs went this way when they first moved on from `source`."""
+
+    runs: int
+
+
 class WorkflowInsights(InsightsWindow):
     """One workflow's numbers; with `version`, `headline`, `stages` and `manifest` count only that version's runs."""
 
@@ -225,3 +238,8 @@ class WorkflowInsights(InsightsWindow):
     versions: list[VersionInsight]  # the versions with a run in the window, newest first
     # of the newest run of the workflow that recorded one, in or out of the window (of `version`'s newest run)
     manifest: list[ManifestStage] | None
+    # the graph's version: `version`, else the newest run's. Its runs in the window, which `edges` count, and every move
+    # any run of it ever made
+    version_runs: int
+    edges: list[EdgeRuns]
+    moves: list[StageMove]

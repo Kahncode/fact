@@ -7,6 +7,7 @@ import {
   type Cell,
   type Grid,
 } from "@/lib/graph-grid";
+import { movePath } from "@/lib/graph-move-route";
 import { arcPath, roundedPath, smoothPath, type Point } from "@/lib/graph-paths";
 import type { Graph, GraphEdge } from "@/lib/run-graph";
 
@@ -17,7 +18,7 @@ import type { Graph, GraphEdge } from "@/lib/run-graph";
 const ARC_LIFT = 44; // how high a loop within a row pulls
 const SIDE = 14; // how far from a node an edge turns up or down its column's gap
 
-interface Router {
+export interface Router {
   grid: Grid;
   at: (stage: string) => Point;
   cell: (stage: string) => Cell;
@@ -286,6 +287,8 @@ export function edgePaths(
       }
       case "answer":
         return answerPath(edge, router);
+      case "move":
+        return movePath(edge, graph.shape.anyAgentStep, router);
     }
   };
   return new Map(graph.edges.map((edge) => [`${edge.source}->${edge.target}`, pathOf(edge)]));
