@@ -82,6 +82,7 @@ for (const theme of THEMES) {
       .click();
     await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();
     const panel = page.getByRole("complementary", { name: "Step follow_ups" });
+    await panel.getByRole("tab", { name: "Tasks" }).click();
     const created = panel.getByRole("group", { name: "Created" });
     await expect(created.getByRole("link", { name: "Pick a form library" })).toBeVisible();
     await expect(
