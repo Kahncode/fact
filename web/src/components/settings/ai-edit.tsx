@@ -25,7 +25,7 @@ export function AiEdit({ project }: { project: string }) {
     inFact: () => {
       if (current?.state === "running") open();
       else
-        start.mutateAsync("").then(
+        start.mutateAsync({ message: "" }).then(
           () => {
             open();
           },

@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
+import type { QuestionAnswer } from "@/lib/chat-questions";
 
 // A project's AI edit (docs/spec/ui-chats.md, AI edit; `fact.api.routers.ai_edit`): its current edit
 // (none, a draft, an open PR, running) or a chat's own (ended too: its PR merged or closed), start or continue it, and discard its draft. The key starts with `runs`, so
@@ -33,10 +34,17 @@ function useRefetchEdit() {
 export function useStartEdit(project: string) {
   const refetch = useRefetchEdit();
   return useMutation({
-    mutationFn: async (message: string) => {
+    mutationFn: async ({
+      message,
+      answers = [],
+    }: {
+      message: string;
+      /** Instead of a message, the answers to what a draft's agent asked. */
+      answers?: QuestionAnswer[];
+    }) => {
       const { data, error, response } = await api.POST("/api/v1/projects/{project}/edit", {
         params: { path: { project } },
-        body: { message },
+        body: { message, answers },
       });
       if (!response.ok || !data) throw refusal(error, response);
       return data;

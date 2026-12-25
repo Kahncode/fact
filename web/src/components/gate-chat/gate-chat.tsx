@@ -11,6 +11,7 @@ import { ActionRow } from "@/components/plan/action-row";
 import { SessionView } from "@/components/plan/session-view";
 import { useSession } from "@/components/plan/use-session";
 import { ErrorState, Loading } from "@/components/states";
+import { ANSWER_FIRST } from "@/lib/chat-questions";
 import { gateOfChatKey } from "@/lib/chats";
 import type { ActionStep } from "@/lib/session-action";
 import { PAGE_CLASSES } from "@/lib/page";
@@ -124,7 +125,7 @@ function Session({
       discard={false}
       commit={null}
       tail={<AnswerRow answer={answer} />}
-      ended={<GateEnded chat={chat} />}
+      ended={<GateEnded chat={chat} asked={model.asked} />}
       panel={
         <AnswerPanel
           answer={answer}
@@ -133,6 +134,7 @@ function Session({
           open={chat.gate_open}
           proposal={proposal?.gate_answer ?? undefined}
           live={model.going ? live?.state === "thinking" : undefined}
+          why={model.asked.length > 0 ? ANSWER_FIRST : undefined}
         />
       }
     />

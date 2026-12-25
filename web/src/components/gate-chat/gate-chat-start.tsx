@@ -8,6 +8,7 @@ import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { FirstMessage } from "@/components/plan/session-view";
 import { Empty } from "@/components/states";
+import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
 import { useReadOnly } from "@/lib/access";
 
 // A gate's chat before its first message, and after its run ended while the gate still waits (docs/spec/ui-chats.md,
@@ -28,9 +29,9 @@ function useStart(chat: GateChatOut) {
     { chat: "gate", runId: chat.gate_run_id, gateId: chat.gate_id },
     chat.gate_open && !readOnly,
   );
-  const send = (text: string) => {
+  const send = (text: string, answers: QuestionAnswer[] = []) => {
     setComposing(text);
-    start.mutate({ runId: chat.gate_run_id, gateId: chat.gate_id, message: text });
+    start.mutate({ runId: chat.gate_run_id, gateId: chat.gate_id, message: text, answers });
   };
   return { start, composing, setComposing, send };
 }
@@ -86,7 +87,14 @@ export function GateFirstMessage({
  * Once the chat's run ended while its gate waits: a composer whose Send starts a new run, which takes over the plan it
  * left (Discard draft beside it); nothing once it closed.
  */
-export function GateEnded({ chat }: { chat: GateChatOut }) {
+export function GateEnded({
+  chat,
+  asked,
+}: {
+  chat: GateChatOut;
+  /** What the agent asked and nobody answered. */
+  asked: readonly ChatQuestion[];
+}) {
   const { start, composing, setComposing, send } = useStart(chat);
   if (!chat.gate_open) return null;
   return (
@@ -96,6 +104,13 @@ export function GateEnded({ chat }: { chat: GateChatOut }) {
       max={LIMITS.GateChatIn.message}
       onChange={setComposing}
       onSend={send}
+      asking={{
+        questions: asked,
+        sent: start.isPending || start.isSuccess,
+        onAnswer: (answers) => {
+          send("", answers);
+        },
+      }}
       canSend
       sending={start.isPending}
       sendPrimary

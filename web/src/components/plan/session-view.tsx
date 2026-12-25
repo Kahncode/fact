@@ -101,9 +101,6 @@ export function SessionView({
           session={live}
           messages={messages}
           opening={opening}
-          sending={model.send.isPending}
-          onPick={model.append}
-          onSend={model.onSend}
           pending={model.pending}
           cancelling={model.cancel.isPending}
           onCancel={model.onCancel}
@@ -125,6 +122,11 @@ export function SessionView({
             max={LIMITS.MessageIn.text}
             onChange={model.setComposing}
             onSend={model.onSend}
+            asking={{
+              questions: model.asked,
+              sent: model.stale || live?.queued != null,
+              onAnswer: model.onAnswer,
+            }}
             canSend={model.canSend}
             disabled={acting}
             sending={model.send.isPending}
@@ -239,10 +241,7 @@ export function FirstMessage({
           run={undefined}
           session={undefined}
           messages={[]}
-          sending={pending}
-          onPick={onChange}
-          onSend={onChange}
-          pending={pending ? value : undefined}
+          pending={pending ? { text: value, answers: [] } : undefined}
           empty={<li>{empty}</li>}
         />
       }

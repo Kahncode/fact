@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { lineDiff, questionIds, removeTask, type Proposal } from "@/lib/proposal";
+import { lineDiff, removeTask, type Proposal } from "@/lib/proposal";
 
 const PROPOSAL: Proposal = {
   create: [
@@ -27,13 +27,5 @@ test("a body diff keeps the lines both share", () => {
     { change: "removed", text: "old" },
     { change: "added", text: "new" },
     { change: "same", text: "end" },
-  ]);
-});
-
-test("a reply's numbered questions are found once each, bold or not", () => {
-  expect(questionIds("Round 2\n\n**2.1** Which?\n2.2 Why? See 2.1.\n- 2.3 How?")).toEqual([
-    "2.1",
-    "2.2",
-    "2.3",
   ]);
 });

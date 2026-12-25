@@ -120,7 +120,7 @@ export function Planned({
           }}
         />
       }
-      ended={<GateEnded chat={chat} />}
+      ended={<GateEnded chat={chat} asked={model.asked} />}
       panelCount={changes.length + taskCount}
       panel={
         <Plan

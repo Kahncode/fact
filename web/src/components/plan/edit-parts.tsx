@@ -13,6 +13,7 @@ import { DiscardButton } from "@/components/plan/session-actions";
 import { SpecChanges } from "@/components/plan/spec-changes";
 import { Tag } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
+import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
 import type { FileChange } from "@/lib/plan-changes";
 import { outputData } from "@/lib/session-outputs";
 
@@ -79,11 +80,14 @@ export function EditEnded({
   project,
   edit,
   message,
+  asked,
   onStarted,
 }: {
   project: string;
   edit: Edit;
   message: string | undefined;
+  /** What a draft's agent asked and nobody answered. */
+  asked: readonly ChatQuestion[];
   onStarted: (key: string) => void;
 }) {
   const start = useStartEdit(project);
@@ -92,9 +96,9 @@ export function EditEnded({
   const type = usePrepareOnType(project, { chat: "edit" }, setComposing);
   // a message continuing an open PR is its run's instructions, whose limit is lower; a draft's is its first prompt
   const onPr = edit.state === "open_pr";
-  const go = (text: string) => {
+  const go = (text: string, answers: QuestionAnswer[] = []) => {
     // its page shows the new run at once, so this part is gone when the start answers: the promise still settles
-    start.mutateAsync(text).then(
+    start.mutateAsync({ message: text, answers }).then(
       (started) => {
         onStarted(started.key);
       },
@@ -122,6 +126,17 @@ export function EditEnded({
         max={onPr ? LIMITS.RunStart.instructions : LIMITS.EditIn.message}
         onChange={type}
         onSend={go}
+        asking={
+          draft
+            ? {
+                questions: asked,
+                sent: start.isPending || start.isSuccess,
+                onAnswer: (answers) => {
+                  go("", answers);
+                },
+              }
+            : undefined
+        }
         canSend
         sending={start.isPending}
         sendPrimary={!onPr}
