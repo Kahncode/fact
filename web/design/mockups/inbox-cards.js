@@ -55,7 +55,7 @@
     idea: (o) => {
       const line = `<p class="fx-nline">${tile("task_filed", true)}<span><b>Idea.</b> A run left this for later.</span></p>`;
       const text = `<p class="fx-reading">Scrubbing a long transcript blocks the API's event loop for up to a second. Move it to a thread.</p>`;
-      const actions = `<div class="row" style="gap:8px">${split("Plan", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] })}${btn("Drop", { variant: "destructive", size: "sm", icon: "drop", disabled: o.readOnly })}</div>`;
+      const actions = `<div class="row" style="gap:8px">${split("Plan", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat", "Plan on a task: starting"] })}${btn("Drop", { variant: "destructive", size: "sm", icon: "drop", disabled: o.readOnly })}</div>`;
       return `<section aria-label="Idea" class="fx-callout success fx-ncard">${line}${text}${actions}</section>`;
     },
   };

@@ -18,7 +18,7 @@ const HOME_PARTS = (() => {
     { tile: "waiting", icon: "question", title: "Fix the flaky login test", need: "Needs instruction", ask: "Failed 3 times at Checks: retry, or say what to change.", project: "atlas", key: "#224", priority: "urgent", age: "2 h ago" },
     { tile: "pr", icon: "pr", title: "Export the ledger to CSV", need: "Review", ask: "PR #88 waits for your review", project: "ledger", key: "#57", priority: "medium", age: "3 h ago" },
     { tile: "sage", icon: "planned", title: "Cache the repository list so the picker opens at once", need: "Idea", ask: "a run filed it", project: "atlas", key: "#233", priority: "low", age: "5 h ago" },
-    { tile: "waiting", icon: "ai", title: "Rename the queue states", need: "Your turn", ask: "1.1 Should Blocked become Waiting? Recommended: yes.", project: "atlas", age: "2 h ago", chat: true, unread: true },
+    { tile: "waiting", icon: "ai", title: "Rename the queue states", need: "Your turn", ask: "Should Blocked become Waiting?", project: "atlas", age: "2 h ago", chat: true, unread: true },
   ];
 
   const HIGH = new Set(["urgent", "high"]);

@@ -1,9 +1,8 @@
 # A report of what should be factored or made more expressive (repeated patterns, code that hides its intent, helpers or
 # a small library agents would not think to ask for), run by `report` like `security_report`: unattended, it files
-# the findings as `planned` issues and ends. Changes no code. The cron fires once, 2026-12-24 at 20:00 UTC, for a first look at its findings; set
-# the real one after the first run.
+# the findings as `planned` issues and ends. Changes no code.
 title: Architecture report, abstractions
-cron: "0 20 24 12 *"
+cron: "0 20 1,15 * *" # twice a month, at 20:00 UTC
 workflow: report
 prompt: architecture_abstractions_report
 type: chore

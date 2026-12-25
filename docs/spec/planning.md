@@ -120,11 +120,14 @@ A task is not complete while its body asks a person to do something: the planner
 
 ## Ideas
 
-An *idea* is an issue labeled `fact:idea` that still needs a planning session. The [task mirror](task-mirror.md) keeps it and the Tasks tab lists it in the state `idea`.
+An *idea* is an issue labeled `fact:idea` that nobody has planned yet. The [task mirror](task-mirror.md) keeps it and the Tasks tab lists it in the state `idea`.
 
-fact never runs an idea, and an idea can never be marked ready.
+fact never runs an idea. It stops being one in two ways:
 
-**Plan** opens its session. Only that session's commit makes it a planned task, or replaces it. A person may also label a plan written by hand `fact:planned` in the tracker.
+- **Plan** opens its session, whose commit makes it a planned task or replaces it.
+- A person marks it ready, or labels it `fact:planned` in the tracker, when its text already says enough. Mark ready replaces `fact:idea` with `fact:ready`, and the task may start like any other.
+
+Why a person may skip planning: they read the idea and decided it is good to go, and a switch that says ready while nothing starts would lie to them.
 
 The project's backlog page stays the planner's context and is edited like the spec.
 

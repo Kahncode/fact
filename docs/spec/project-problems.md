@@ -78,7 +78,7 @@ It starts nothing and files nothing. Why: an issue filed per failed job would st
 
 fact keeps a record of each repository's default branch, updated on GitHub's webhooks for checks, statuses and pushes. Each task sync also reads the branches whose record is out of date, so a lost webhook, or a factory without webhooks, settles within minutes. Showing the problem never calls GitHub.
 
-**Plan**, for whoever may write, opens a new chat with the failed checks as its first message, prefilled and editable. Nothing starts before Send.
+**Plan**, for whoever may write, opens a new chat with the failed checks as its first message, [sent with the click](planning-sessions.md#starting).
 
 ## Workflow code errors
 
@@ -121,7 +121,7 @@ A range refusal says what to change: "`<project>` declares fact `~0.2`; this fac
 The banner's line says that the newest `.fact/` is refused, the file and line, and the error. It goes once a newer version of the project becomes current, so merging a fix resolves it; a newer refusal replaces it.
 
 - The file and line are a link: to the file at its line, at the refused commit on GitHub, or the `.fact/` folder when no file is known.
-- **Fix with AI** opens [AI edit](ui-chats.md) with its first message prefilled and editable: the whole error, the file and line, the refused commit with its link, the factory's fact version, and what fixed means.
+- **Fix with AI** opens [AI edit](ui-chats.md) with its first message [sent with the click](planning-sessions.md#starting): the whole error, the file and line, the refused commit with its link, the factory's fact version, and what fixed means.
 - Fix with AI runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent): the same text becomes the prompt for the person's own agent, with the link to fact's [docs for agents](site.md#docs). While AI edit cannot run, only With your agent is offered.
 
 Fixed means that `fact-check` passes, the sandbox builds, and the range includes the factory's version with the workflows passing the check at it.

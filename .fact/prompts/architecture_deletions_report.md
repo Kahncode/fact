@@ -16,6 +16,8 @@ What counts as used: a public name the project's workflows import (`sdk/api-snap
 ## Before you report
 
 - Read what is already known: `docs/adr/`, and the reasons in the `docs/spec/` and `docs/as-built/` pages of the area. You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop what a decision keeps on purpose, and say so in one line.
+- Before you say that the spec and the code disagree or that a decision is open, search every page of `docs/spec/` for the rule: another page may settle it.
+- These were reviewed and stay: `POST /projects/{project}/github/check` (the only check of a project's GitHub runner workflow file), and the `projects` list of `fact.yaml` (it registers the fact project after a local database is reset).
 - Verify each candidate you keep yourself, with your own search. A claim from a subagent you have not confirmed is dropped. Say how sure you are.
 
 ## The report (your `summary`)
@@ -24,4 +26,11 @@ A short summary, then the candidates grouped by axis and ordered by how much the
 
 ## Then file the findings (`create`)
 
-Put each group of candidates worth removing in `create` as one task that deletes them, with the evidence in its body and acceptance criteria that show them gone and everything else passing. Keep a task small enough for one PR; split by area. Every task is filed `planned`; when removing something needs a decision (a schema contract, a spec that may be the thing that is wrong), begin its body with `Needs a decision:` and say what.
+Put each group of candidates worth removing in `create` as one task that deletes them, with the evidence in its body and acceptance criteria that show them gone and everything else passing. Keep a task to one PR. Every task is filed `planned`; when removing something needs a decision (a schema contract, a spec that may be the thing that is wrong), begin its body with `Needs a decision:` and say what.
+
+File few tasks, at most eight, the ones worth a run each:
+
+- Group findings that touch the same area or the same files into one task, and those that change fact's version into one, so it changes once.
+- Set the `priority` by what a person would notice: `high` only for something wrong they meet today, `medium` for a real bug that is rare or a wrong message, `low` for everything else. A cleanup is `low`.
+- Say in plain words, first in the body, what changes for a person once it is done, or that nothing does.
+- Say in the summary what you dropped and why, one line each.
