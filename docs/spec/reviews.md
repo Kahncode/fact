@@ -8,13 +8,17 @@ Reviews are read every 60 s, and sooner when a webhook wakes the wait. A wait fo
 
 ## Who is asked for a review
 
-When a run first says its PRs are ready for a person (`prs_ready`), fact also requests a review on GitHub, on each of those PRs, from the project's reviewers:
+When a run first says its PRs are ready for a person (`prs_ready`), fact also requests a review on GitHub, on each of those PRs, from the first of these that names someone:
 
-- the logins in `reviewers` of its [`project.yaml`](project-config.md#what-projectyaml-sets), when it names some;
-- else the repository's owner, when that is a person's account;
-- else nobody: an organization cannot review.
+- the people the task is assigned to in its tracker, all of them;
+- the logins in `reviewers` of the project's [`project.yaml`](project-config.md#what-projectyaml-sets);
+- the repository's owner, when that is a person's account;
 
-Why: on a phone, GitHub's app lets a person submit a review only when it was requested from them. Without the request they have to ask themselves first.
+With none of them nobody is asked: an organization cannot review.
+
+The task's assignees are read when the review is requested, so assigning it while its run goes still counts. Why they come first: whoever took the task is closer to it than the project's default.
+
+Why a request at all: on a phone, GitHub's app lets a person submit a review only when it was requested from them. Without the request they have to ask themselves first.
 
 It is asked once per run and PR. A PR fact merges itself asks nobody, and neither does a push fact makes later. After changes were requested, only that review's author is [asked again](#changes-requested).
 
