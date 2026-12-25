@@ -57,7 +57,7 @@ function WaitedOnKeys({
       ))}
       <MoreKeys
         keys={rest}
-        item={(key) => {
+        renderKey={(key) => {
           const state = relatedState(key, own);
           return (
             <span className="inline-flex items-center gap-1">

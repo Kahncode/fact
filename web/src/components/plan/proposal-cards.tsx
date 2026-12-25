@@ -235,7 +235,7 @@ export function Chips({
       {shown.map((dep) => (
         <Chip key={dep}>after {dep}</Chip>
       ))}
-      <MoreKeys keys={rest} item={(dep) => dep}>
+      <MoreKeys keys={rest} renderKey={(dep) => dep}>
         {(words) => <Chip>{words}</Chip>}
       </MoreKeys>
     </div>

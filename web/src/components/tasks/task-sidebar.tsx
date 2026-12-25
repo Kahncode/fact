@@ -83,7 +83,7 @@ function Joins({
       {shown.map((key) => (
         <TaskLink key={key} project={project} taskKey={key} short />
       ))}
-      <MoreKeys keys={rest} item={shortKey} />
+      <MoreKeys keys={rest} renderKey={shortKey} />
     </span>
   );
 }
