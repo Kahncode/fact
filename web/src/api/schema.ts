@@ -715,7 +715,7 @@ export interface paths {
         };
         /**
          * List Benchmark Tasks
-         * @description Return the project's benchmark tasks, oldest first, each with its latest point with no variant forced.
+         * @description Return the project's benchmark tasks, oldest first, each with where it stands and its newest points.
          */
         get: operations["list_benchmark_tasks_api_v1_projects__project__benchmarks_get"];
         put?: never;
@@ -744,6 +744,26 @@ export interface paths {
          * @description Fill one point per variant of the experiment, its default included, each with its variant forced.
          */
         post: operations["compare_benchmarks_api_v1_projects__project__benchmarks_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/benchmarks/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Benchmark Fill
+         * @description Return how far the project's fill still going is; null without one.
+         */
+        get: operations["read_benchmark_fill_api_v1_projects__project__benchmarks_fill_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -799,7 +819,7 @@ export interface paths {
         };
         /**
          * Read Benchmark Task
-         * @description Return the benchmark task with its latest point with no variant forced; 404 for none or a deleted one.
+         * @description Return the benchmark task with where it stands; 404 for none or a deleted one.
          */
         get: operations["read_benchmark_task_api_v1_projects__project__benchmarks_tasks__key__get"];
         put?: never;
@@ -823,7 +843,7 @@ export interface paths {
         };
         /**
          * Benchmark Task Points
-         * @description Return the benchmark task's points, oldest first: its timeline, comparisons included.
+         * @description Return the benchmark task's `limit` newest points, oldest first: its timeline, comparisons included.
          */
         get: operations["benchmark_task_points_api_v1_projects__project__benchmarks_tasks__key__points_get"];
         put?: never;
@@ -3966,7 +3986,7 @@ export interface components {
         };
         /**
          * BenchmarkTaskOut
-         * @description A benchmark task: its copied text and routing fields, where each repository starts, and its latest point.
+         * @description A benchmark task: its copied text and routing fields, where each repository starts, and where it stands.
          */
         BenchmarkTaskOut: {
             /** Base Sha */
@@ -3988,12 +4008,41 @@ export interface components {
             key: string;
             /** Labels */
             labels?: string[];
-            latest?: components["schemas"]["PointOut"] | null;
+            progress?: components["schemas"]["TaskProgress"];
             /** Title */
             title: string;
             /** Work Type */
             work_type?: string | null;
         };
+        /**
+         * BenchmarkTaskRow
+         * @description A benchmark task in the list: what it is, where it stands and its newest points.
+         */
+        BenchmarkTaskRow: {
+            /** Complexity */
+            complexity?: string | null;
+            /** Copied From */
+            copied_from?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Key */
+            key: string;
+            progress?: components["schemas"]["TaskProgress"];
+            /** Recent */
+            recent?: components["schemas"]["PointOut"][];
+            /** Title */
+            title: string;
+            /** Work Type */
+            work_type?: string | null;
+        };
+        /**
+         * BenchmarkTaskState
+         * @enum {string}
+         */
+        BenchmarkTaskState: "never_run" | "waiting" | "running" | "up_to_date" | "outdated";
         /**
          * Bucket
          * @description How a run ended, as Insights' runs per day stacks it.
@@ -4672,6 +4721,27 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+            /** Triggers */
+            triggers: string[];
+        };
+        /**
+         * FillProgress
+         * @description The project's fill still going: what asked for it and how far it is, comparisons included.
+         */
+        FillProgress: {
+            /** Id */
+            id: number;
+            /** Runs */
+            runs: number;
+            /** Runs Ended */
+            runs_ended: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Tasks */
+            tasks: number;
             /** Triggers */
             triggers: string[];
         };
@@ -5699,14 +5769,16 @@ export interface components {
             machine_seconds?: components["schemas"]["PointSpread"] | null;
             /** Repetitions */
             repetitions: number;
-            /** Run Ids */
-            run_ids?: string[];
+            /** Run List */
+            run_list?: components["schemas"]["PointRun"][];
             /** Running */
             running: number;
             /** Runs */
             runs: number;
             /** Runtime Versions */
             runtime_versions?: components["schemas"]["PointRuntime"][];
+            /** Score Names */
+            score_names?: string[];
             /** Scores */
             scores?: {
                 [key: string]: components["schemas"]["PointSpread"];
@@ -5718,6 +5790,25 @@ export interface components {
             /** Variant */
             variant?: string | null;
             wall_seconds?: components["schemas"]["PointSpread"] | null;
+        };
+        /**
+         * PointRun
+         * @description One run of a point, going or ended.
+         */
+        PointRun: {
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Machine Seconds */
+            machine_seconds: number;
+            outcome?: components["schemas"]["RunOutcome"] | null;
+            status: components["schemas"]["RunStatus"];
         };
         /**
          * PointRuntime
@@ -8343,6 +8434,21 @@ export interface components {
             total: number;
         };
         /**
+         * TaskProgress
+         * @description A benchmark task's state, and how far its point of the current key is.
+         */
+        TaskProgress: {
+            /** Repetitions */
+            repetitions?: number | null;
+            /**
+             * Runs Ended
+             * @default 0
+             */
+            runs_ended: number;
+            /** @default never_run */
+            state: components["schemas"]["BenchmarkTaskState"];
+        };
+        /**
          * TaskQueue
          * @enum {string}
          */
@@ -10348,7 +10454,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BenchmarkTaskOut"][];
+                    "application/json": components["schemas"]["BenchmarkTaskRow"][];
                 };
             };
             /** @description Validation Error */
@@ -10419,6 +10525,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_benchmark_fill_api_v1_projects__project__benchmarks_fill_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillProgress"] | null;
                 };
             };
             /** @description Validation Error */
@@ -10564,7 +10701,9 @@ export interface operations {
     };
     benchmark_task_points_api_v1_projects__project__benchmarks_tasks__key__points_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+            };
             header?: never;
             path: {
                 project: string;

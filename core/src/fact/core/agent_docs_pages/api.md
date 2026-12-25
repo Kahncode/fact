@@ -76,9 +76,10 @@ project.
 | `GET /api/v1/projects` | read | List Projects |
 | `DELETE /api/v1/projects/{project}` | admin | Delete the project and everything fact holds of it at once; its files and namespace go after, best effort. |
 | `GET /api/v1/projects/{project}` | read | Get Project |
-| `GET /api/v1/projects/{project}/benchmarks` | read | Return the project's benchmark tasks, oldest first, each with its latest point with no variant forced. |
+| `GET /api/v1/projects/{project}/benchmarks` | read | Return the project's benchmark tasks, oldest first, each with where it stands and its newest points. |
 | `POST /api/v1/projects/{project}/benchmarks` | write | Add a benchmark task: a copy of a task of the project, or written by hand. |
 | `POST /api/v1/projects/{project}/benchmarks/compare` | write | Fill one point per variant of the experiment, its default included, each with its variant forced. |
+| `GET /api/v1/projects/{project}/benchmarks/fill` | read | Return how far the project's fill still going is; null without one. |
 | `GET /api/v1/projects/{project}/benchmarks/points` | read | Return each benchmark task's latest point with no variant forced, in task order; a task with none is left out. |
 | `POST /api/v1/projects/{project}/benchmarks/run` | write | Fill the current key's point of one benchmark task, or of every one; a full point is never run again. |
 | `POST /api/v1/projects/{project}/budget/lift` | admin | Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response. |

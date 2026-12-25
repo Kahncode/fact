@@ -161,6 +161,40 @@ async def test_a_config_version_made_current_fills_its_point_to_repetitions_and_
     assert all(each == ["judge"] for each in scored)  # the listed scorers score every benchmark run
 
 
+async def test_a_benchmark_task_says_where_it_stands_against_the_current_key_and_the_fill_how_far_it_is(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await _hold_issues(app)
+    [key] = await _tasks(client, 1)
+
+    async def standing() -> tuple[str, int, int | None]:
+        progress = (await client.get(f"{URL}/tasks/{key}")).json()["progress"]
+        assert (await client.get(URL)).json()[0]["progress"] == progress  # the list says the same
+        return progress["state"], progress["runs_ended"], progress["repetitions"]
+
+    async def filled() -> tuple[int, int, int, list[str]] | None:
+        fill = (await client.get(f"{URL}/fill")).json()
+        return fill and (fill["tasks"], fill["runs_ended"], fill["runs"], fill["triggers"])
+
+    assert (await standing(), await filled()) == (("never_run", 0, None), None)
+
+    await _current(app, client, "cfg-1")
+    assert (await standing(), await filled()) == (("running", 0, 2), (1, 0, 2, ["config"]))
+    await _end(client, _benchmark_runs(temporal)[0], "cfg-1")
+    assert (await standing(), await filled()) == (("running", 1, 2), (1, 1, 2, ["config"]))
+    await _end(client, _benchmark_runs(temporal)[1], "cfg-1")
+    assert (await standing(), await filled()) == (("up_to_date", 2, 2), None)
+
+    await _set_paused(app, paused=True)  # the new version's fill opens, and starts nothing
+    await _current(app, client, "cfg-2")
+    assert (await standing(), await filled()) == (("waiting", 0, 2), (1, 0, 2, ["config"]))
+
+    async with app.state.sessions() as session:  # a version made current with no fill for it (`on_change` off)
+        await session.execute(update(BenchmarkState).values(config_version="cfg-3"))
+        await session.commit()
+    assert (await standing(), await filled()) == (("outdated", 0, None), None)
+
+
 async def _set_paused(app: FastAPI, *, paused: bool) -> None:
     async with app.state.sessions() as session:
         await session.execute(update(Project).where(Project.name == PROJECT).values(paused=paused))

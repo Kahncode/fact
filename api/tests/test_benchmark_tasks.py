@@ -147,7 +147,8 @@ async def _point_with_runs(app: FastAPI, key: str) -> None:
             session.add(run)
             await session.flush()
             session.add(BenchmarkRun(run_id=run.id, point_id=point.id, scorers=["judge"]))
-            session.add(RunScore(run_id=run.id, name="quality", value=score, scorer="judge", scorer_version="c1"))
+            session.add(RunScore(run_id=run.id, name="flaws", value=n, scorer="judge", scorer_version="c1"))
+            session.add(RunScore(run_id=run.id, name="judge", value=score, scorer="judge", scorer_version="c1"))
             session.add(
                 Step(
                     run_id=run.id,
@@ -177,9 +178,38 @@ async def test_points_report_medians_of_cost_machine_time_and_each_score_and_the
     assert (point["runs"], point["succeeded"], point["full"]) == (3, 2, True)
     assert (point["cost_usd"]["median"], point["cost_usd"]["low"], point["cost_usd"]["high"]) == (2, 1, 6)
     assert point["machine_seconds"]["median"] == 60  # noqa: PLR2004 - of 30, 60 and 90
-    assert point["scores"]["quality"]["median"] == 0.7  # noqa: PLR2004 - of 0.5, 0.7 and 0.9
+    assert point["scores"]["judge"]["median"] == 0.7  # noqa: PLR2004 - of 0.5, 0.7 and 0.9
     assert [(v["harness_version"], v["served_model"]) for v in point["runtime_versions"]] == [
         ("2.1.0", "opus"),
         ("2.2.0", "opus"),
     ]
+    assert point["score_names"] == ["judge", "flaws"]  # the score named as its scorer is, then the others
+    assert [(run["id"], run["outcome"]) for run in point["run_list"]] == [
+        ("b0", "failed"),
+        ("b1", "succeeded"),
+        ("b2", "succeeded"),
+    ]
     assert latest == points
+
+
+async def test_the_list_and_a_timeline_read_a_tasks_newest_points_only(app: FastAPI, client: AsyncClient) -> None:
+    keys = [
+        (await client.post(URL, json={"title": f"T{n}", "base_sha": {"acme/home": MAIN}})).json()["key"]
+        for n in range(2)
+    ]
+    project_id = await _project_id(app)
+    async with app.state.sessions() as session:
+        for n in range(15):
+            at = START + timedelta(days=n)
+            point = {"project_id": project_id, "fact_version": "1", "created_at": at}
+            session.add(BenchmarkPoint(task_key=keys[0], config_version=f"c{n}", **point))
+            forced = {"experiment": "always", "variant": "on"}
+            session.add(BenchmarkPoint(task_key=keys[1], config_version=f"c{n}", **point, **(forced if n else {})))
+        await session.commit()
+
+    listed = {task["key"]: task["recent"] for task in (await client.get(URL)).json()}
+    newest = (await client.get(f"{URL}/tasks/{keys[0]}/points", params={"limit": 2})).json()
+
+    assert [p["config_version"] for p in listed[keys[0]]] == [f"c{n}" for n in range(3, 15)]  # each task's own 12
+    assert [p["config_version"] for p in listed[keys[1]]] == ["c0"]  # never one of a comparison
+    assert [p["config_version"] for p in newest] == ["c13", "c14"]
