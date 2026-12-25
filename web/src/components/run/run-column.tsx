@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
+import { runMovesQuery } from "@/api/run-queries";
 import { AssumptionsSection } from "@/components/run/assumptions";
 import { RunGraph } from "@/components/run/run-graph";
 import { HandoffNote, PreviousRuns } from "@/components/run/run-history";
@@ -13,6 +15,7 @@ import { FoldedCard } from "@/components/ui/folded-card";
 import { Section } from "@/components/ui/heading";
 import { Segmented } from "@/components/ui/segmented";
 import { useNarrow } from "@/lib/narrow";
+import { useFirst } from "@/lib/use-first";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
@@ -35,8 +38,20 @@ const VIEWS = [
   { id: "graph", label: "Graph" },
 ] as const;
 
+/** What the graph draws beside the declarations, as first read for this run (none before it recorded its stages). */
+function useRunMoves(run: Run) {
+  const { data } = useQuery(runMovesQuery(run.id, Boolean(run.manifest)));
+  return useFirst(run.id, data);
+}
+
 /** Steps | Graph: the steps first, since a graph on a phone is panned to be read. */
-function StepsOrGraph({ run, now, selected, onSelect }: Omit<ColumnProps, "project">) {
+function StepsOrGraph({
+  run,
+  moves,
+  now,
+  selected,
+  onSelect,
+}: Omit<ColumnProps, "project"> & { moves: Schemas["StageMove"][] | undefined }) {
   const [view, setView] = useState<"steps" | "graph">("steps");
   return (
     <section aria-label="Run steps" className="flex min-w-0 flex-col gap-3">
@@ -52,6 +67,7 @@ function StepsOrGraph({ run, now, selected, onSelect }: Omit<ColumnProps, "proje
       ) : (
         <RunGraph
           manifest={run.manifest}
+          moves={moves}
           run={run}
           now={now}
           selected={selected}
@@ -76,10 +92,11 @@ function Outcome({ run, project, onSelect }: Pick<ColumnProps, "run" | "project"
 
 export function RunColumn(props: ColumnProps) {
   const { run, project, now, selected, onSelect } = props;
+  const moves = useRunMoves(run);
   if (useNarrow())
     return (
       <div className="flex min-w-0 flex-col gap-3">
-        <StepsOrGraph run={run} now={now} selected={selected} onSelect={onSelect} />
+        <StepsOrGraph run={run} moves={moves} now={now} selected={selected} onSelect={onSelect} />
         <Outcome run={run} project={project} onSelect={onSelect} />
         <PreviousRuns run={run} project={project} now={now} />
         <FoldedCard title="Details" value={run.workflow_type}>
@@ -91,6 +108,7 @@ export function RunColumn(props: ColumnProps) {
     <div className="relative flex min-w-0 flex-1 flex-col gap-6">
       <RunGraph
         manifest={run.manifest}
+        moves={moves}
         run={run}
         now={now}
         selected={selected}

@@ -8,11 +8,13 @@ import { inOrder } from "@/lib/step-order";
 // The run graph's model (docs/spec/ui-runs.md, Run graph): the workflow's shape (`@/lib/graph-shape`) with one node per
 // stage, an edge for each move the shape declares, and the edge into the "From any agent step" box from each stage that
 // asked. A run's steps give each node its status, total duration and attempt count, and mark the edges it took; without
-// them (Insights) nodes carry no status. A move the run made that the shape does not declare draws no edge. `cursor` is
+// them (Insights) nodes carry no status. A move the version's runs made that the shape does not declare (`moves`) draws
+// an edge too; the one the run shown made itself draws none until the page reads the moves again. `cursor` is
 // where the run is: the stage running or waiting, else the one that ran last.
 
 type Step = Schemas["StepOut"];
 type Stage = Schemas["ManifestStage"];
+type Move = Schemas["StageMove"];
 
 /** `skipped`: a main-path stage the run passed over. `not_needed`: a path off it that nothing called for. */
 export type NodeStatus =
@@ -66,9 +68,10 @@ export interface GraphNode {
 
 /**
  * How an edge is routed: `next` along the main path, `leave` and `return` between a stage and an alternative path under
- * it, `loop` a failure's way back, `ask` into the box any agent step can lead to, `answer` between its stages.
+ * it, `loop` a failure's way back, `ask` into the box any agent step can lead to, `answer` between its stages, `move`
+ * one that only runs know.
  */
-export type EdgeRoute = "next" | "leave" | "return" | "loop" | "ask" | "answer";
+export type EdgeRoute = "next" | "leave" | "return" | "loop" | "ask" | "answer" | "move";
 
 export interface GraphEdge {
   source: string;
@@ -123,7 +126,11 @@ function movesOf(ran: readonly string[]): Set<string> {
   );
 }
 
-function edgesOf(shape: GraphShape, ran: readonly string[]): GraphEdge[] {
+function edgesOf(
+  shape: GraphShape,
+  ran: readonly string[],
+  versionMoves: readonly Move[],
+): GraphEdge[] {
   // a run that asked goes on from the stage that asked: the box draws no edge out of it
   const outsideBox = ran.filter((stage) => !shape.anyAgentStep.includes(stage));
   const moves = new Set([...movesOf(ran), ...movesOf(outsideBox)]);
@@ -148,6 +155,12 @@ function edgesOf(shape: GraphShape, ran: readonly string[]): GraphEdge[] {
   const askers = [...shape.main, ...shape.alternatives.map((path) => path.stage)];
   for (const target of shape.anyAgentStep)
     for (const source of askers) if (moves.has(`${source}->${target}`)) add(source, target, "ask");
+  const boxed = new Set(shape.anyAgentStep);
+  const noted = new Map(shape.alternatives.map((path) => [path.stage, path.notedStage]));
+  for (const { source, target } of versionMoves) {
+    if ((boxed.has(source) && !boxed.has(target)) || noted.get(source) === target) continue;
+    add(source, target, boxed.has(target) && !boxed.has(source) ? "ask" : "move");
+  }
   return [...edges.values()];
 }
 
@@ -186,13 +199,15 @@ export function buildGraph(
   manifest: readonly Stage[] | null | undefined,
   run: { steps: Step[]; finished: boolean } | undefined,
   now: Date,
+  moves: readonly Move[] = [],
 ): Graph {
   const recorded = { steps: run?.steps ?? [], manifest: manifest ? [...manifest] : null };
   const folded = foldedStages(recorded.manifest);
   const owners = foldedInto(recorded);
   const steps = inOrder(recorded.steps).filter((step) => !folded.has(step.stage_id));
   const ran = steps.map((step) => step.stage_id);
-  const shape = shapeOf(manifest, ran);
+  // a stage only a move names (a project's own code ran it) has its node from the start
+  const shape = shapeOf(manifest, [...ran, ...moves.flatMap((move) => [move.source, move.target])]);
   const attemptsOf = (stage: string) =>
     steps.filter((step) => step.stage_id === stage).sort((a, b) => a.attempt - b.attempt);
   const passed = (stage: string) => attemptsOf(stage).at(-1)?.outcome === "passed";
@@ -220,5 +235,5 @@ export function buildGraph(
     if (note !== undefined) node.limitNote = note;
     return node;
   });
-  return { shape, nodes, edges: edgesOf(shape, ran), cursor: cursorOf(nodes, ran) };
+  return { shape, nodes, edges: edgesOf(shape, ran, moves), cursor: cursorOf(nodes, ran) };
 }

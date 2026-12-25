@@ -20,6 +20,7 @@ import { DEFAULT_RANGE, RANGE_LABELS, stageLines, type Range } from "@/lib/insig
 import { useNarrow, useNarrowFrame } from "@/lib/narrow";
 import { PAGE_CLASSES } from "@/lib/page";
 import { stageFrame, useStageLink } from "@/lib/stage-link";
+import { useFirst } from "@/lib/use-first";
 import type { PanelType } from "@/lib/use-panel-width";
 import { newIn, versionCovers, versionLines } from "@/lib/workflow-versions";
 import { cn } from "@/lib/utils";
@@ -113,6 +114,9 @@ export function WorkflowInsightsView({
     pick.onVersion(number, true);
   };
   const manifest = manifestOf(insights);
+  // the moves as the page first read them for this graph, so a refresh never changes its layout
+  const drawn = `${insights.workflow_type}:${String(version)}:${manifest.map((s) => s.id).join()}`;
+  const moves = useFirst(drawn, insights.moves);
   const inManifest = new Set(manifest.map((stage) => stage.id));
   // with every version, the graph and the table are the current version's; the others' stages are listed apart
   const current = insights.stages.filter((stage) => inManifest.has(stage.stage_id));
@@ -180,7 +184,14 @@ export function WorkflowInsightsView({
         highlight={highlight}
         scope={scope}
       />
-      <RunGraph manifest={manifest} now={now} annotations={annotations} link={link} />
+      <RunGraph
+        manifest={manifest}
+        moves={moves}
+        counts={{ runs: insights.version_runs, edges: insights.edges }}
+        now={now}
+        annotations={annotations}
+        link={link}
+      />
       <section ref={table} aria-labelledby="workflow-stages" className="flex flex-col gap-2">
         <Heading id="workflow-stages" level="section">
           Stages
