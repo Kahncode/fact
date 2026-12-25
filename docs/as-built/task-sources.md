@@ -49,6 +49,8 @@ Issues, parents and blocked-by links are cached per instance, so each is asked f
 
 `type:incident` is read as `bug`. An incident's work is a bug fix, and a work type of its own would need every project's `route` hook to handle it.
 
+An issue's assignees are not a field of the task. `assignees` reads them when a run [requests a review](ci-and-review.md#who-is-asked) of its PRs; an internal task has none.
+
 ### Dependencies
 
 An issue depends on its blocked-by links, the issues its `Depends on #3, owner/other#4` lines name, its own open sub-issues, and what every ancestor depends on. Duplicates are dropped.

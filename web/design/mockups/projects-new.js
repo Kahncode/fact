@@ -41,7 +41,7 @@
 
   /** The first steps, while the App reaches no repository the person is an admin of (`first-steps.tsx`). */
   const steps = () =>
-    `<ol class="fx-steps" aria-label="Steps to your first project"><li><span class="n">1</span><div class="b"><h3>Give fact access to a repository</h3><p class="sm">Install the GitHub App on one you are an admin of. You come back here after.</p>${btn("Install the GitHub App", { variant: "default" })}</div></li><li><span class="n">2</span><div class="b"><p>Pick it and name the project</p></div></li><li><span class="n">3</span><div class="b"><p>Connect a runner for its tasks: your computer or a cloud server</p></div></li><li><span class="n">4</span><div class="b"><p>Merge the setup PR</p></div></li></ol>`;
+    `<ol class="fx-steps" aria-label="Steps to your first project"><li><span class="n">1</span><div class="b"><h3>Give fact access to a repository</h3><p class="sm">Install the GitHub App on one you are an admin of. You come back here after.</p>${btn("Install the GitHub App", { variant: "default", after: "external" })}</div></li><li><span class="n">2</span><div class="b"><p>Pick it and name the project</p></div></li><li><span class="n">3</span><div class="b"><p>Connect a runner for its tasks: your computer or a cloud server</p></div></li><li><span class="n">4</span><div class="b"><p>Merge the setup PR</p></div></li></ol>`;
   const lead = `<p class="lead">A project is a GitHub repository fact works on: it reads its issues as tasks and opens pull requests for them.</p>`;
   const body = (html) => `<div class="fx-hp">${html}</div>`;
 

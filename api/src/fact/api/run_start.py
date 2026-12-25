@@ -239,6 +239,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         job_deadline_margin=pool.job_deadline_margin,
         planning_paths=found.config.planning.direct_paths,
         classify=found.config.classify,
+        reviewers=found.config.reviewers,
         proposal=proposal,
         resumed_session=resumed_session,
         **({} if idle_stop is None else {"idle_stop": idle_stop}),

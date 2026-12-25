@@ -42,7 +42,7 @@ async def test_score_targets_say_where_each_runs_result_is_and_scores_name_the_s
     dry, live = await _run(client, "wf-dry"), await _run(client, "wf-live")
     bundle = f"runs/{dry}/result/acme.app.bundle"
     await _output(client, dry, "result", "result", {"bundles": {"acme/app": bundle}, "bases": {"acme/app": BASE}})
-    await _output(client, live, "change_set", "change_set", {"prs": [{"repo": "acme/app", "head_sha": HEAD}]})
+    await _output(client, live, "change_set", "change_set", {"prs": [{"repo": "Kahncode/fact", "head_sha": HEAD}]})
     scoring = await _run(client, "wf-s", task_key="fact:fact/scorer-judge", workflow_type="scorer-judge")
     async with app.state.sessions() as session:
         row = await session.get(Run, scoring)
@@ -56,7 +56,7 @@ async def test_score_targets_say_where_each_runs_result_is_and_scores_name_the_s
     assert read.status_code == HTTPStatus.OK, read.text
     targets = read.json()
     assert [t["run_id"] for t in targets] == [live, dry]
-    assert targets[0]["results"] == [{"full_name": "acme/app", "head": HEAD, "base": None, "bundle": None}]
+    assert targets[0]["results"] == [{"full_name": "Kahncode/fact", "head": HEAD, "base": None, "bundle": None}]
     assert targets[1]["results"] == [{"full_name": "acme/app", "head": None, "base": BASE, "bundle": bundle}]
 
     score = [{"name": "quality", "value": 0.5, "scorer": "judge", "scorer_version": "cfg-1", "note": "fine"}]

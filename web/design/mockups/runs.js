@@ -63,7 +63,7 @@
   const chipOn = (label, value) => `<button class="fx-filter" aria-pressed="true" aria-label="Remove ${label}: ${value}">${label}: ${value}${icon("close")}</button>`;
   const listRow = (r) => ({ title: title(r.task), facts: [dot(r.status), stage(r), taskRef(r.task), ...(r.time === "—" ? [] : [r.time]), mono(r.cost + (r.unknown ? "+?" : ""))], end: "", to: ["run", stateOf(r)] });
   const filterSheet = () =>
-    sheet([{ title: "Filters" }, { html: `<div class="stack" style="padding:0 12px 8px">${choice("Status")}${choice("Outcome")}${choice("Started by")}<span class="fx-label">Workflow</span>${["plan", "report", "standard"].map((w) => checkbox(w, w !== "report")).join("")}${labeled("From", field("dd/mm/yyyy", { size: "sm" }))}${labeled("To", field("dd/mm/yyyy", { size: "sm" }))}${choice("Order", "In progress first")}${btn("Clear filters", { variant: "link", size: "sm" })}${btn("Show results", { variant: "default" })}</div>` }], "Filters");
+    sheet([{ title: "Filters" }, { html: `<div class="stack" style="padding:0 12px 8px">${choice("Status")}${choice("Outcome")}${choice("Started by")}<span class="fx-label">Workflow</span>${["plan", "report", "standard"].map((w) => checkbox(w, w !== "report")).join("")}${labeled("From", field("dd/mm/yyyy", { size: "sm" }))}${labeled("To", field("dd/mm/yyyy", { size: "sm" }))}${choice("Order", "In progress first")}${btn("Clear filters", { variant: "link", size: "sm" })}${btn("Show results", { variant: "default", icon: "filters" })}</div>` }], "Filters");
   const PHONE = {
     Runs: () => list(RUNS.map(listRow)),
     Filtered: () => `<span class="row">${chipOn("Status", "finished")}${chipOn("Outcome", "failed")}</span>` + list(failed.map(listRow)),

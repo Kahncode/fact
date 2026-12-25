@@ -1,4 +1,4 @@
-"""collect_comments, post_replies, post_comment and request_review against a mocked GitHub API."""
+"""collect_comments, post_replies and post_comment against a mocked GitHub API."""
 
 import json
 from dataclasses import dataclass, field
@@ -16,9 +16,7 @@ from fact.core.review_inputs import (
     PostCommentInput,
     PostRepliesInput,
     Reply,
-    RequestReviewInput,
 )
-from fact.core.types import PRRef
 from fact.worker.activities.conversation import ConversationActivities, comment_marker, reply_marker
 from temporalio.testing import ActivityEnvironment
 
@@ -206,14 +204,6 @@ async def test_a_secret_scrubbed_from_a_reply_warns_on_the_session_step_and_noti
     assert (notify[2]["dedupe_key"], notify[2]["severity"]) == ("r:secret_scrubbed:s1", "error")  # a secret fact holds
     assert "GitHub token" in notify[2]["body"]
     assert held not in json.dumps(api)
-
-
-async def test_a_refused_review_request_is_not_an_error(private_key: str) -> None:
-    fake = FakeGitHub(refuse_writes=422)
-    pr = PRRef(repo=REPO, number=7, url=f"https://github.com/{REPO}/pull/7", head_sha="abc")
-    spec = RequestReviewInput(run_id="r", pr=pr, reviewers=["octo"])
-    await ActivityEnvironment().run(_activities(fake, private_key).request_review, spec)
-    assert fake.writes == []
 
 
 async def test_a_comment_is_posted_once_per_key(private_key: str) -> None:

@@ -12,7 +12,9 @@ from http import HTTPStatus
 
 import httpx
 import pytest
+from fact.api.branch_checks import registering
 from fact.api.onboarding_activation import activate_waiting
+from fact.api.repository_confirmations import project_repositories
 from fact.api.run_start import FoundTask, admitted_workspace
 from fact.core.audit_models import AuditEntry
 from fact.core.enums import ProjectStatus
@@ -107,6 +109,14 @@ async def _confirmed(app: FastAPI) -> dict[str, bool]:
         return {r.full_name: r.confirmed_at is not None for r in rows}
 
 
+async def _app_may_act_on(app: FastAPI) -> tuple[list[str], list[str]]:
+    """Return the repositories the API acts on for acme, and the projects a check on `LIB` is read for."""
+    async with app.state.sessions() as session:
+        project = await session.scalar(select(Project).where(Project.name == NAME))
+        assert project is not None
+        return await project_repositories(session, project), await registering(session, LIB)
+
+
 async def _active(app: FastAPI, github: FakeGitHub, project_yaml: str) -> None:
     """Register acme as its admin ada would, then activate it with `project_yaml` on its home."""
     github.permissions[HOME] = {"ada": "admin", "bob": "admin", "cy": "admin"}  # the project's admins, by its home
@@ -130,6 +140,7 @@ async def test_activation_confirms_the_home_and_leaves_another_repository_waitin
     await _active(app, github, PROJECT_YAML)
 
     assert await _confirmed(app) == {HOME: True, LIB: False}
+    assert await _app_may_act_on(app) == ([HOME], [])
     assert f"{LIB}:ada" not in github.asked  # nothing checks it on its own: an admin of it confirms it
 
 
@@ -153,6 +164,7 @@ async def test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_add
 
     assert again.status_code == HTTPStatus.OK, again.text
     assert await _confirmed(app) == {HOME: True, LIB: True}
+    assert await _app_may_act_on(app) == ([HOME, LIB], [NAME])
     assert github.asked == [f"{LIB}:ada"]  # the confirmation alone read GitHub: no version did
 
 

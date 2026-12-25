@@ -49,8 +49,8 @@
         : `<button type="button" class="opt"${off ? " disabled" : ""}>${kbd(i + 1)}${words(option)}</button>`;
     const acts = [
       of > 1 ? btn("Skip", { variant: "tertiary", size: "sm", disabled: off || several?.length > 0 }) : "",
-      of > 1 && all ? btn("Take every recommendation", { variant: "tertiary", size: "sm", disabled: off }) : "",
-      several ? btn(at < of ? "Next" : "Send", { size: "sm", disabled: off || !several.length }) : "",
+      of > 1 && all ? btn("Take every recommendation", { variant: "tertiary", icon: "approve", size: "sm", disabled: off }) : "",
+      several ? btn(at < of ? "Next" : "Send", { icon: at < of ? undefined : "send", size: "sm", disabled: off || !several.length }) : "",
     ].join("");
     return `<div class="fx-ask" role="group" aria-label="The agent asks"><div class="h"><b>${text}</b>${pager}</div>${options.map(row).join("")}${acts ? `<div class="row" style="justify-content:flex-end">${acts}</div>` : ""}</div>`;
   }

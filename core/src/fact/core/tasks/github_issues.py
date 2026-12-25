@@ -263,6 +263,11 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
         issue = await self._issue(key)
         return issue is None or issue.get("state") == "closed"
 
+    async def assignees(self, key: str) -> list[str]:
+        """Return the logins issue `key` is assigned to, as GitHub shows it to this instance's first read."""
+        issue = await self._issue(key)
+        return [str(a["login"]) for a in (issue or {}).get("assignees") or []]
+
     async def deps_done(self, task: Task) -> bool:
         return not await self._waiting_on(task)
 

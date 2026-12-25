@@ -58,7 +58,7 @@ fact's own `review_before_merge_paths` are the CI, deploy and Docker files, whic
 
 An ambiguous spec does not ask for a review by itself (`review_spec_ambiguous=False`): the classify session weighs it. A classify session without a valid answer does.
 
-A change set that waits, or whose merge GitHub refused, is labelled `fact:needs-review`. `prs_ready` goes out with the reasons, and each PR follows GitHub's review flow:
+A change set that waits, or whose merge GitHub refused, is labelled `fact:needs-review`. `prs_ready` goes out with the reasons, a review of each PR is [requested on GitHub](ci-and-review.md#who-is-asked), and each PR follows GitHub's review flow:
 
 - an approval merges that PR once CI is green on its head. It holds through fact's own pushes, so a CI fix or a base merge needs no second approval, up to 5 base merges;
 - a review requesting changes gets a `review_reply` session whose replies fact posts. When that session decides to implement, the run goes through implement, checks, review and learn again on the same PR, then CI, and the change is described again, never classified again. The reviewer is asked again either way;

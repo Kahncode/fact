@@ -113,6 +113,7 @@ Commands are argument lists, never shell strings.
 | `step_defaults` | Overrides of the step limits, per executor. |
 | `classify` | `always_review_paths` and `review_before_merge_paths`, globs added to every change set's own rules, each once ([change sets](change-sets.md)). |
 | `planning.direct_paths` | The globs of the paths a planning run may land ([planning](planning.md)). |
+| `reviewers` | GitHub logins asked for a review of the PRs of a task assigned to nobody, instead of the repository's owner ([CI and review](ci-and-review.md#who-is-asked)). Empty by default. |
 | `experiments`, `benchmarks` | [Experiments and benchmarks](experiments-and-benchmarks.md). |
 | `extends` | The base the `.fact/` is laid over, below. |
 | `budget_usd_per_day` | The project's daily budget, below. |

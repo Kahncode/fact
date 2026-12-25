@@ -53,7 +53,10 @@ function Created({ name, token, onClose }: { name: string; token: string; onClos
         Send it as <span className="font-mono">Authorization: Bearer &lt;token&gt;</span>.
       </p>
       <div className="flex justify-end">
-        <Button onClick={onClose}>Done</Button>
+        <Button onClick={onClose}>
+          <Icon name="done" />
+          Done
+        </Button>
       </div>
     </Dialog>
   );

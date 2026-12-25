@@ -13,6 +13,7 @@ from task_repo import LATER, PROJECT, TASK_REPO
 HELD = f"gh:{TASK_REPO}#{LATER}"
 TASK_PATH = f"/api/v1/projects/{PROJECT}/tasks/gh:{TASK_REPO}%23{LATER}"
 NEEDS_HUMAN = "fact:needs-human"
+HOME = "acme/home"  # the project's repository, where its runs open their PRs
 PR = 9
 
 
@@ -21,9 +22,11 @@ def hold(github: MirrorGitHub) -> None:
     github.issues[LATER].labels.append(NEEDS_HUMAN)
 
 
-async def add_run(client: AsyncClient, workflow_id: str, trigger: str, status: str, task_key: str = HELD) -> dict:
-    """Record a run of the held task (or of `task_key`), `status` (`running`, `waiting`), and return it."""
-    body = {"workflow_id": workflow_id, "project": PROJECT, "task_key": task_key, "workflow_type": "standard"}
+async def add_run(  # noqa: PLR0913 - the run's facts
+    client: AsyncClient, workflow_id: str, trigger: str, status: str, task_key: str = HELD, *, project: str = PROJECT
+) -> dict:
+    """Record a run of the held task (or of `task_key`, of `project`), `status` (`running`, `waiting`), and return it."""
+    body = {"workflow_id": workflow_id, "project": project, "task_key": task_key, "workflow_type": "standard"}
     run = (await client.post("/api/v1/run-records", json={**body, "trigger": trigger})).json()
     await client.patch(f"/api/v1/runs/{run['id']}", json={"status": status, "started_at": "2026-11-01T00:00:00Z"})
     return run
@@ -45,13 +48,16 @@ async def chat(app: FastAPI, client: AsyncClient, proposal: dict) -> dict:
 async def gated(app: FastAPI, client: AsyncClient) -> dict:
     """Record a run of the task waiting at a gate, its change set open with PR #9, and return it."""
     run = await add_run(client, "impl-1", "manual", "waiting")
-    pr = {"repo": TASK_REPO, "number": PR, "url": f"https://github.com/{TASK_REPO}/pull/{PR}"}
-    async with app.state.sessions() as session:
-        row = RunOutputRow(run_id=run["id"], key="change_set", output_type="change_set", state="open")
-        row.data = {"prs": [pr]}
-        session.add(row)
-        await session.commit()
+    await open_change_set(app, run["id"], (HOME, PR))
     return run
+
+
+async def open_change_set(app: FastAPI, run_id: str, *prs: tuple[str, int]) -> None:
+    """Store the run's open change set, holding the PRs `(repository, number)`, whatever repository they name."""
+    data = {"prs": [{"repo": r, "number": n, "url": f"https://github.com/{r}/pull/{n}"} for r, n in prs]}
+    async with app.state.sessions() as session:
+        session.add(RunOutputRow(run_id=run_id, key="change_set", output_type="change_set", state="open", data=data))
+        await session.commit()
 
 
 GATE = "needs_human-1"

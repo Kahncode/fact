@@ -174,6 +174,7 @@ export function QuestionCard({
               disabled={off}
               onClick={takeAll}
             >
+              <Icon name="approve" />
               Take every recommendation
             </Button>
           )}
@@ -186,6 +187,7 @@ export function QuestionCard({
               disabled={off || !answered}
               onClick={next}
             >
+              {last && <Icon name="send" />}
               {last ? "Send" : "Next"}
             </Button>
           )}

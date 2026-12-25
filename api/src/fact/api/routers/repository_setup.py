@@ -1,7 +1,7 @@
 """
 `GET /projects/{project}/repository-setup`: the repository setup checklist (`docs/spec/task-tracker.md`).
 
-For the home and each repository of the project (the home first, then the task repository when it is none of them),
+For the home and each confirmed repository of the project (the home first, then the task repository when it is none of them),
 every check of `fact.core.repository_setup`, read with the App's existing permissions. It writes nothing: no setting,
 no label (Sync labels is `POST /projects/{project}/labels/sync`). What the App cannot read, the App itself included
 when it is not configured, is `unknown`, and the answer is still 200. What the checks expect of GitHub comes from the
@@ -17,12 +17,13 @@ from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import ref_of
+from fact.api.repository_confirmations import project_repositories
 from fact.api.workflow_files import workflow_files
 from fact.api.workflow_steps import ChangeSetSettings, workflow_change_sets
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.github.setup_reads import repository_setup
-from fact.core.models import Project, Repository
+from fact.core.models import Project
 from fact.core.repository_setup_models import MergePolicy, RepositorySetup
 from fact.core.settings import Settings
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -69,14 +70,13 @@ async def get_repository_setup(project: str, request: Request, session: Session)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
     settings = request.app.state.settings
-    repos = await session.scalars(select(Repository.full_name).where(Repository.project_id == row.id))
     try:
         app: github_app.GitHubApp | str = github_app.shared_app(settings)
     except GitHubAppConfigError as exc:
         app = f"the GitHub App is not configured: {exc}"
     setups = await repository_setup(
         app,
-        list(dict.fromkeys([row.home_repo, *repos])),
+        await project_repositories(session, row),
         home=row.home_repo,
         task_repository=await _task_repository(settings, row),
         policy=await _policy(settings, row),
