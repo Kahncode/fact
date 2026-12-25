@@ -112,7 +112,7 @@ class StepOut(BaseModel):
     run_id: str
     stage_id: str
     name: str | None
-    executor: str
+    executor: StepExecutor
     attempt: int
     status: str
     outcome: str | None

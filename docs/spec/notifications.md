@@ -72,7 +72,7 @@ A notification belongs to a project and everyone on it sees it, or to the factor
 
 ### Channels
 
-- The Inbox holds every notification, read and unread.
+- The Inbox holds every notification, read and unread, but a project problem's: the project's banner shows it, and Home has a row for one to fix ([project-problems.md](project-problems.md#project-problems)).
 - **The device** shows a system notification, on a computer and on a phone alike, whether fact is open or not. What it says and when is [below](#on-a-device).
 - Slack and Discord come later.
 - Rules on what is sent, reminders and quiet hours are in the [backlog](backlog.md).
@@ -81,8 +81,8 @@ A notification belongs to a project and everyone on it sees it, or to the factor
 
 One rule holds on every device, computer or phone: a device is notified only of what waits on the person.
 
-- **In**: a gate, PRs to review, a held task or a due human task, a problem that stops a project, an `error` a person must fix, and a chat whose turn it is for the person who wrote in it.
-- **Out**: an idea, a finished run, a failed run the scheduler retries, and whatever else only informs. They wait in the Inbox.
+- **In**: a gate, PRs to review, a held task or a due human task, a project's problem that has a row on Home, a factory problem for the factory's admins, and a chat whose turn it is for the person who wrote in it.
+- **Out**: a pause, whoever or whatever set it, an idea, a finished run, a failed run the scheduler retries, and whatever else only informs. They wait in the Inbox.
 
 Why one rule: a setting per device or per notification type is a thing to keep in mind, and what differs between devices is never understood when it surprises.
 

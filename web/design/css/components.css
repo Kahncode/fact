@@ -249,6 +249,11 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 /* ---- Shared by several screens of the master mockup (mockups.html); the app's own components ---- */
 /* a page's banner (paused project, public view, read only): a callout across the page, under the header */
 .fx-callout.fx-banner { border-width: 0 0 1px; border-radius: 0; padding: 8px 24px; }
+/* every banner is one line at every width: its text is cut to what fits, and pressing it shows it whole in place */
+.fx-callout.fx-banner, .fx-callout.banner { flex-wrap: nowrap; flex-shrink: 0; }
+.fx-callout.fx-banner > .grow { flex: 1 1 0; min-width: 0; }
+.fx-banner > .grow > span, .fx-callout.banner > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-callout.banner > span { flex: 1 1 0; } .fx-banner > .fx-btn, .fx-banner > a, .fx-callout.banner > a, .fx-banner .grow > .fx-icon, .fx-callout.banner > .fx-icon { flex-shrink: 0; }
 .fx-banner a { color: var(--sage-ink); text-decoration: none; } .fx-banner a:hover { text-decoration: underline; }
 .fx-banner code { font: 12px var(--font-mono); padding: 0 4px; border-radius: 4px; background: var(--paper-sunken); }
 .fx-banner-form { padding: 12px 24px; border-bottom: 1px solid var(--border); }

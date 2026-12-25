@@ -28,6 +28,7 @@ from fact.core.models import Notification, Project, Run, RunOutputRow, Step
 from fact.core.runner_models import RunnerHeartbeat
 from fact.core.score_models import RunScore
 from fact.core.scorers import ScorerRow
+from fact.core.stage_manifest_models import shape_hash
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.webhook_models import WebhookDelivery
 from sqlalchemy import URL, create_engine, text
@@ -42,6 +43,7 @@ EMAIL = "ada.lovelace@example.org"
 TOKEN = "ghp" + "_" + "Zq8Lr2Vx6Nc4Tb1Wm9Ky3Hd7Gf5Js0Pa2Ue8"
 ENV_SECRET = "s3cr3t-" + "value-of-the-factory-0042"
 UNLISTED = "custom_notes"
+OLD_MANIFEST = [{"id": "implement", "executor": "agent"}, {"id": "checks", "executor": "shell"}]
 OUT_OF_FIXES = "checks still failing after 1 fix session: test. Approve to try again, reject to end the run."
 
 
@@ -70,7 +72,7 @@ def _rows(project_id: int, other_id: int, home: Path) -> list[object]:
     runs = [
         Run(id="old", workflow_id="wf-old", task_key="gh:example/fact#1", status=RunStatus.FINISHED,
             outcome="succeeded", created_at=_at(days=-5), started_at=_at(days=-5), ended_at=_at(days=-5, hours=1),
-            manifest=[{"id": "implement", "executor": "agent"}, {"id": "checks", "executor": "shell"}],
+            manifest=OLD_MANIFEST, manifest_shape=shape_hash(OLD_MANIFEST),
             **common),
         Run(id="reviewed", workflow_id="wf-reviewed", task_key="gh:example/fact#1", status=RunStatus.FINISHED,
             outcome="succeeded", created_at=_at(days=-5), started_at=_at(days=-5), ended_at=_at(days=-5, hours=1),

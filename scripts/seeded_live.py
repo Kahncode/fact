@@ -18,7 +18,7 @@ LIVE_RUN = {"workflow_id": "seed-live", "task_key": "task:seed-live"}
 LIVE_MANIFEST = [
     {"id": "implement", "label": "Implement", "executor": "agent"},
     {"id": "checks", "label": "Checks", "executor": "shell", "loops_to": "implement"},
-    {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
+    {"id": "wait_for_review", "label": "Wait for review", "executor": "gate"},
 ]
 SESSION = "seed-live-session"
 # fact's transcript events (`fact.core.harness_protocol`), what the step's transcript shows: its notices too, a row of

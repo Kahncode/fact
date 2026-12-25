@@ -124,14 +124,13 @@ test("a step that changed nothing has no Files edited tab", async () => {
 });
 
 test("a writing Script step shows the files it changed too", async () => {
-  const script = {
+  show({
     ...STEP,
-    executor: "script",
+    executor: "shell",
     harness: null,
     transcript_ref: null,
     changes_ref: CHANGES,
-  };
-  show(script);
+  });
 
   expect(await rows()).toEqual(["src/widget.py+2−1", "README.mdnew+3−0"]);
 });

@@ -4,6 +4,20 @@
 /* a project page's banner (`Callout banner`): full width, square, a bottom border only */
 .fx-hp code { font: 12px var(--font-mono); padding: 0 4px; border-radius: 4px; background: var(--paper-sunken); }
 
+/* a project's problems (`ProblemBanner`): one line each, cut to what fits, its action at the right; `whole`: pressed,
+   the line shows all of it. On a phone a line's second action shows once it is whole */
+.fx-callout.fx-problems { flex-direction: column; align-items: stretch; gap: 0; padding-top: 0; padding-bottom: 0; }
+.fx-pline { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 0; }
+.fx-pline + .fx-pline { border-top: 1px solid var(--border); }
+.fx-pline > .fx-icon { flex-shrink: 0; }
+.fx-pline > .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-pline > .acts { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-left: auto; }
+.fx-pline.whole { align-items: flex-start; } .fx-pline.whole > .t { padding: 6px 0; white-space: normal; overflow-wrap: anywhere; } .fx-pline.whole > .fx-icon { margin-top: 8px; }
+.fx-pline [aria-expanded="true"] > .fx-icon { transform: rotate(180deg); }
+.mk-phone .fx-callout.fx-problems { padding: 0 16px; }
+.mk-phone .fx-pline .w, .mk-phone .fx-pline:not(.whole) .fx-agentsplit ~ .fx-btn:not([aria-expanded]) { display: none; }
+.mk-phone .fx-pline.whole { flex-wrap: wrap; } .mk-phone .fx-pline.whole > .t { flex: 1; } .mk-phone .fx-pline.whole > .acts { flex-basis: 100%; }
+
 /* a Home section's heading that links to its page, with its count and an arrow (`HomeSection`) */
 .fx-hsec { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .fx-hsec > h2 { display: inline-flex; align-items: baseline; gap: 4px; margin: 0; font: 600 18px/28px var(--font-heading); }

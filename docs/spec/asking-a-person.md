@@ -53,19 +53,19 @@ The session is read only, enforced and not only asked. If it leaves a commit or 
 
 ## Question formats
 
-A question is open text, a yes or no, or a call to action such as "merge the base by hand, then continue". It may come with 2 to 4 choices when the task leaves something open.
+A question is open text, a yes or no, or a call to action such as "merge the base by hand, then continue". It may come with 2 to 4 options when the task leaves something open, in the shape every [chat's questions](planning-sessions.md#what-the-agent-asks) have.
 
-The card shows choices as buttons, and one click answers. The issue's comment numbers them, so a mention that says "2" answers too. Free text always works.
+The card lists the options as a chat does, the recommended one marked, and one click answers. The issue's comment numbers them, so a mention that says "2" answers too. Free text always works.
 
 ## Talking it through
 
 Every gate has **Chat**: an interactive session about its task and run, with an agent that has the task, the run's state (its steps, outputs and PRs) and the task's whole conversation.
 
-It is the [built-in](project-config.md#built-in-workflows) `chat` workflow, run on the project's runner at its cost, as an internal task of the project. It works like a [planning session](planning-sessions.md): the person speaks first, and leaving it and coming back continues it. The gate stays open and can still be answered without it.
+It is the [built-in](project-config.md#built-in-workflows) `chat` workflow, run on the project's runner at its cost, as an internal task of the project. It works like a [planning session](planning-sessions.md): Chat [starts it](planning-sessions.md#starting) with the click, and the agent says what it would answer and why, and leaving it and coming back continues it. The gate stays open and can still be answered without it.
 
 The agent reads the code on the run's branch and changes nothing on it. A change made there would have to pass the checks and the review again; what should change goes to the run as instructions instead.
 
-Its usual outcome is the gate's answer: the instructions the person and the agent agreed on, which resume the run as an approval with a note does. When the talk shows that the task itself is wrong, it can [end in a plan](planning-sessions.md#a-plan) instead.
+Its usual outcome is the gate's answer: the instructions the person and the agent agreed on, which resume the run as an approval with a note does. The person sends it with the [chat's main button](ui-chats.md#an-answer). When the talk shows that the task itself is wrong, it can [end in a plan](planning-sessions.md#a-plan) instead.
 
 A yes or no is often too thin to unblock a run.
 

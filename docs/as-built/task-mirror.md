@@ -215,7 +215,7 @@ The database is the record and Temporal is derived from it. The two disagree aft
 
 A lost run's task is not held. It is started again once, as a [restart](scheduler.md#slots) with dependencies overridden, which a pool's pause and the project's budget hold, and the new run gets a handoff note naming the lost one and saying its pushed work is on the branch.
 
-Three are not started again: a planning run, whose draft is kept in Chats; a task that was closed or dropped; and a run that was itself a lost run's restart, whose task is held so that nothing loops.
+Four are not started again: a planning run, whose draft is kept in Chats; a dry run (a benchmark's or a scoring run), as a restart is a live run that may push and open a PR; a task that was closed or dropped; and a run that was itself a lost run's restart, whose task is held so that nothing loops.
 
 The reverse is an open workflow over 5 minutes old that no run row holds. It is terminated with the reason `orphan: no run in the factory database`. The `fire_schedule` workflows have no run row and are never terminated.
 

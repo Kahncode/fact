@@ -12,9 +12,6 @@ const INBOX = (() => {
     chat_open: { icon: "ai", tone: "waiting", label: "Chat open" },
     task_filed: { icon: "planned", tone: "sage", label: "Idea" },
     secret_scrubbed: { icon: "secret", tone: "waiting", label: "Secret scrubbed" },
-    default_branch_red: { icon: "failed", tone: "waiting", label: "Default branch red" },
-    runner_problem: { icon: "error", tone: "waiting", label: "Runner problem" },
-    pool_paused: { icon: "held", tone: "muted", label: "Pool paused" },
   };
 
   /** `NotificationTypeIcon`: 24 px in a row, 20 px (`sm`) in the pane and on the card. */
@@ -39,6 +36,10 @@ const INBOX = (() => {
   /** `StarvedProjectRows`: a project with nothing to start, which opens its Queue. */
   const starvedRow = (project) =>
     `<li><div class="fx-irow"${go("tasks")}>${icon("queue", "idle")}<span class="x"><span class="t unread">Nothing is running</span><span class="a" style="color:var(--ink-muted)">The queue is empty.</span>${project ? tag(project, true) : ""}</span></div></li>`;
+
+  /** A project's problem in Home's Inbox: its most severe one, how many more, and it opens the project, whose banner acts. */
+  const problemRow = (project, title, more) =>
+    `<li><div class="fx-irow"${go("project-home", "Several problems")}>${tile("error")}<span class="x"><span class="t unread">${code(title)}</span><span class="a"><b>Project problem</b> · ${more}</span>${tag(project, true)}</span><span class="end"><span>5 min</span></span></div></li>`;
 
   /** `NeedsYouCard`: its need's line, the message as sent, the body, the actions on a line of their own, the error. */
   function needsCard({ look, lead, reason, message = "", body = "", actions = "", error = "" }) {
@@ -90,7 +91,7 @@ const INBOX = (() => {
     const body = `<p class="fx-reading">${code(question)}</p>${choices}${noteField(f.label, f.placeholder, { ...note, disabled: o.readOnly })}${o.stopping ? stopForm() : ""}`;
     const primary = btn(`${f.submit}${o.keys ? ` ${kbd("a")}` : ""}`, { variant: "default", size: "sm", icon: f.icon, disabled: off });
     const stop = btn(`Stop${o.keys ? ` ${kbd("x")}` : ""}`, { variant: "destructive", size: "sm", icon: "stop", disabled: o.readOnly || o.stopping });
-    const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
+    const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat", "Gate's chat: starting"] });
     const actions = cardActions(primary, stop, chat, o);
     const hint = o.readOnly && !o.phone ? `<span class="fx-tip" role="tooltip">${VIEWER_HINT}</span>` : "";
     return needsCard({ look: f.look, reason: f.reason, body, actions }).replace("</section>", `${hint}</section>`);
@@ -103,9 +104,9 @@ const INBOX = (() => {
     const off = o.readOnly || note.over;
     const approve = btn(`${o.approve ?? "Approve"}${o.keys ? ` ${kbd("a")}` : ""}`, { variant: "default", size: "sm", icon: "approve", disabled: off });
     const decline = btn(`${o.decline ?? "Decline"}${o.keys ? ` ${kbd("x")}` : ""}`, { size: "sm", icon: "decline", disabled: off });
-    const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
+    const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat", "Gate's chat: starting"] });
     return needsCard({ look: "instruction", reason: "Choose how the run goes on.", body, actions: approve + decline + chat });
   }
 
-  return { LOOKS, tile, code, row, rows, starvedRow, needsCard, cardActions, noteField, gateCard, choiceCard, VIEWER_HINT };
+  return { LOOKS, tile, code, row, rows, starvedRow, problemRow, needsCard, cardActions, noteField, gateCard, choiceCard, VIEWER_HINT };
 })();

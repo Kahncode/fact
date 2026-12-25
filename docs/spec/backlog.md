@@ -21,7 +21,7 @@ What 1.0 is, and what it leaves out, is in the [overview](overview.md). The big 
 | --- | --- |
 | Three environments: development, staging with a canary project, and production on a release a person cuts by tag ([hosting](hosting.md)) | no issue |
 | Backup and recovery: one recovery drill with a person, another on staging once it exists ([operations](operations.md)) | #838, needs you |
-| Alerting: accounts and variables for the error tracker, then the error report and the sanity reports ([telemetry](telemetry.md)) | #1049 (needs you), #1050 |
+| Alerting: accounts and variables for the error tracker, then the error report and the sanity reports ([telemetry](telemetry.md)) | #1049 and #1431 (need you), #1050, #1429, #1430 |
 | Migrations expand, then contract, so a release can be rolled back and nothing stops every run; revisit the cap on draining generations ([upgrades](upgrades.md)) | no issue |
 
 ### fact builds itself on production
@@ -84,7 +84,6 @@ The goal is a public project that takes issues and PRs from strangers, and a pub
 
 ### Reliability
 
-- On Windows, a test killed by pytest-timeout may leave its child processes running. A job object or a conftest guard would end them. `unverified`
 - No check enforces "no function over 50 lines". Decide how to measure it, then check it in CI; never one task per function. `no issue`
 - `type:incident` is read as `bug`. Give it a work type of its own only if incidents need their own workflow. `needs you`
 
@@ -195,6 +194,7 @@ What fact-paid compute on a repository nobody vouched for needs comes with it:
 | Skills from plugins in a run | The plugins a repository enables in `.claude/settings.json` work in fact's sandboxes. To settle: who installs them, since fact installs no tool at runtime. Until then a repository commits the skills it needs |
 | Several accounts of one harness provider | Fallback from one account to another on a runner, possibly through a proxy such as dario |
 | Billing | For other people's use of fact and for projects run for clients |
+| People's avatars | Each person's GitHub avatar beside their login, in chats, instructions and gate answers. After 1.0 at the earliest; #652, closed, holds a plan |
 | Mentions | Mentioning the App on an issue or a PR, outside a review, starts a session |
 | Change sets over several repositories | The open questions are in [reviews](reviews.md) |
 | Self-improvement | Runs that open PRs on fact's own workflows and prompts |

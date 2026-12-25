@@ -87,7 +87,7 @@ Why: an idea, a draft and a planned task are one flow to the person who follows 
 
 | State | Means |
 | --- | --- |
-| `Idea` | Needs a planning session before it can be ready |
+| `Idea` | Not planned yet; may be planned, or marked ready as it is |
 | `Planning` | A planning run is open on it, and it is not held |
 | `Planned` | Planned and agreed; may be planned again or marked ready |
 | `Ready` | The scheduler may start it |
@@ -123,14 +123,14 @@ The Tasks tab has one Status filter, on these states.
 
 | State | Actions |
 | --- | --- |
-| `Idea` | Plan, Drop |
+| `Idea` | Plan, Mark ready, Drop |
 | `Planning` | **Open chat**, with **Open the run** beside it |
 | `Planned` | Plan, Mark ready, Drop |
 | `Ready` | Run now, Chat, Drop |
 | `Running` | Open the run |
 | `Needs you` | Those of its [Needs you card](ui-inbox.md) |
 
-An idea is never marked ready, nor is a human task, which has no Run now either.
+Mark ready on an idea makes it a ready task: it is an idea no more. A human task is never marked ready, and has no Run now either.
 
 The button that opens a session with the agent has one name per situation, on every page and card: **Plan** up to `Planned`, when there is work to plan; **Chat** once the task is past it, gates and held tasks included; **Open chat** once its chat has started, whether its run is open or it holds a draft.
 
@@ -159,7 +159,7 @@ Opening a task shows the mirror's copy at once, body included, and reads it agai
 
 ### Run now
 
-Run now is on for a ready task with no open dependency, no run going and no hold.
+Run now is on for a ready task with no open dependency, no run going and no hold. Otherwise it is off and says why. The API decides, refuses the same starts with the same words, and the UI shows its answer.
 
 It opens a small form under the header, wherever it shows: an optional **Instructions for the next run** field and **Start**. Enter starts. The instructions reach every agent session of the run that starts, and no later run.
 

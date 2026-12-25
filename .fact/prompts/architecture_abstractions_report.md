@@ -11,11 +11,14 @@ Run one subagent per axis below, all in parallel, each told to read the code acr
 3. **Library candidates.** For the strongest repeated patterns and the weakest expressiveness: what small module, helper or step type would replace them, what its interface would look like at a call site (write two or three lines of the code as it would read), how many sites it replaces, and what it would make impossible to get wrong. Judge it as AGENTS.md does: plain code over clever abstraction, no framework; a candidate that needs a framework, or replaces fewer than three sites, is dropped.
 4. **Boundaries and ownership.** Logic in the wrong layer (business rules in a route or in the UI, SQL logic hidden from Python), the same rule decided in two places, a concept with two names or a name with two meanings (`docs/spec/glossary.md` is the glossary), and package boundaries that import-linter allows but the design does not.
 
+Report what someone would gain from: a bug it fixes or prevents, a wrong or missing message a person sees, a rule that two places already decide differently. Repetition alone is not a finding: when every place agrees and works, drop it. Drop too what only tidies test helpers, scripts or the layout of files.
+
 Do not report file or function length, formatting or lint: scripts check those. Do not report dead code: another report does.
 
 ## Before you report
 
 - Read what is already known: `docs/adr/`, and the reasons in the `docs/spec/` and `docs/as-built/` pages of the area (a decision may keep a repetition on purpose). You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop what a decision keeps, and say so in one line.
+- Before you say that two places disagree or that a decision is open, search every page of `docs/spec/` for the rule: another page may settle it.
 - Verify each finding you keep yourself, by reading every place it names. A claim from a subagent you have not confirmed is dropped. Say how sure you are.
 
 ## The report (your `summary`)
@@ -25,3 +28,10 @@ A short summary, then the findings from the most sites replaced to the fewest, e
 ## Then file the findings (`create`)
 
 Put each proposal worth doing in `create` as one task: a title, the places and the evidence in its body, the interface at a call site, and acceptance criteria that show it done (the sites converted, the behavior unchanged, the tests passing). Keep a task to one PR; a library candidate that needs a design decision begins its body with `Needs a decision:` and says what. Every task is filed `planned`; a person decides what runs.
+
+File few tasks, at most eight, the ones worth a run each:
+
+- Group findings that touch the same area or the same files into one task, and those that change fact's version into one, so it changes once.
+- Set the `priority` by what a person would notice: `high` only for something wrong they meet today, `medium` for a real bug that is rare or a wrong message, `low` for everything else. A cleanup is `low`.
+- Say in plain words, first in the body, what changes for a person once it is done, or that nothing does.
+- Say in the summary what you dropped and why, one line each.

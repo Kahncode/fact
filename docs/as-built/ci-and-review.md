@@ -118,7 +118,7 @@ A failed fetch is retried. A merge that fails another way is not: it needs a per
 
 A change set that needs a person sends `prs_ready` with the reasons, then waits until every PR is merged or closed.
 
-The wait is a gate-like step in stage `wait_for_review`, so the run shows `waiting` and the time counts as human wait. `answer_gate` cannot answer it, only GitHub can: a person who approved it in fact would end the run while the PR is still open.
+The wait is a step with executor `gate` in stage `wait_for_review`, so the run shows `waiting` and the time counts as human wait. Only the stage tells it from a gate a person answers, so code that sorts waits reads the stage before the executor (`api/src/fact/api/task_run_waits.py`). `answer_gate` cannot answer it, only GitHub can: a person who approved it in fact would end the run while the PR is still open.
 
 It is a long wait, so the run holds no slot ([Run lifecycle](run-lifecycle.md)). All of a run's review waits share 30 days. When they pass, or GitHub refuses the reads for good, the step ends `needs_human` and the run fails.
 

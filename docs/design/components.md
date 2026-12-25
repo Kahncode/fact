@@ -169,7 +169,7 @@ A table whose columns say nothing stays a table there, scrolling sideways in its
 | `error` | `status-failed` at 10% | at 40% | `failed` |
 | `success` | `status-passed` at 10% | at 40% | `done` |
 
-With `banner` it is page-level: full width, no radius, only a bottom border ([Page banners](components-product.md#page-banners)).
+With `banner` it is page-level: one line, full width, no radius, only a bottom border ([Page banners](components-product.md#page-banners)).
 
 ### FoldedCard
 

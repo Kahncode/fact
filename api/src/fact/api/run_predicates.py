@@ -36,6 +36,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
+from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import (
     ChangeSetState,
     MergeReview,
@@ -53,7 +54,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 FAILED = (RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN)
-REVIEW_STAGE = "wait_for_review"  # `ChangeSet`'s stage waiting for a person's review (`fact.sdk.review_wait`)
 
 
 class Bucket(StrEnum):
@@ -124,7 +124,7 @@ def _touched_by_person() -> ColumnElement[bool]:
     answered = exists().where(
         Step.run_id == Run.id, Step.executor == StepExecutor.GATE, Step.status == StepStatus.FINISHED
     )
-    waited = exists().where(Step.run_id == Run.id, Step.stage_id == REVIEW_STAGE)
+    waited = exists().where(Step.run_id == Run.id, Step.stage_id == WAIT_FOR_REVIEW)
     reviewed = func.coalesce(merge_review() == MergeReview.HUMAN_REVIEW.value, False)
     return or_(answered, Run.human_touches > 0, Run.outcome == RunOutcome.STOPPED, waited, reviewed)
 
@@ -173,7 +173,7 @@ def cost_between(start: datetime | None = None, end: datetime | None = None) -> 
 def acted_before_merge() -> ColumnElement[bool]:
     """Match a run a person acted on before its change set merged: touched, a gate answered or a wait for review."""
     gated = or_(
-        Step.stage_id == REVIEW_STAGE, and_(Step.executor == StepExecutor.GATE, Step.status == StepStatus.FINISHED)
+        Step.stage_id == WAIT_FOR_REVIEW, and_(Step.executor == StepExecutor.GATE, Step.status == StepStatus.FINISHED)
     )
     return or_(Run.human_touches > 0, exists().where(Step.run_id == Run.id, gated))
 

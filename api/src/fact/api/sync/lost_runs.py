@@ -14,6 +14,9 @@ in their task block (`latest_handoff`).
 Not started again:
 
 - a planning run: it ends as an idle stop does, its draft kept (`latest_draft`) in Chats, where a message resumes it;
+- a dry run (a benchmark's, a scoring run): a restart is a live run, which may push and open a PR. A benchmark's fill
+  runs what its point still misses (a lost run is none of its repetitions, `fact.api.benchmark_points`), and the runs
+  a scoring run was given keep waiting;
 - a task the start refuses: closed or dropped meanwhile (the refusal is the row's `note`);
 - a run that was itself a lost run's restart (`LostRun.restart_run_id`): its task is held as a stopped run's is
   (`hold_stopped`), so nothing loops.
@@ -43,6 +46,7 @@ log = get_logger(__name__)
 LOST = "lost"
 LOST_HEADING = "## Handoff from a lost run"
 PLANNING = "a planning run: its draft is kept, and a message resumes it"
+DRY = "a dry run: never started again, as a restart is a live run"
 
 
 async def record_lost(state: State, session: AsyncSession, run: Run, now: datetime) -> bool:
@@ -62,12 +66,13 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
         await session.commit()
         return False
     planning = run.trigger == RunTrigger.PLAN
-    restarts = not planning and restart_of is None
+    kept = PLANNING if planning else DRY if run.dry else None  # why this run is never restarted
+    restarts = kept is None and restart_of is None
     store: ArtifactStore = state.artifacts
     # before the stop: the lost run is still open, so this is the note of a stopped run before it
     older = await latest_handoff(session, store, run.project_id, run.task_key) if restarts else None
     await record_stopped(session, run, now)
-    lost = LostRun(run_id=run.id, lost_at=now, note=PLANNING if planning else None)
+    lost = LostRun(run_id=run.id, lost_at=now, note=kept)
     session.add(lost)
     await session.commit()  # recorded before the start, which may roll its own writes back
     if restart_of is not None:

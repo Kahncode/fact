@@ -1,8 +1,8 @@
 // Inbox: Home's Inbox (`/inbox`, spec ui-home.md, Home's Inbox): every project's inbox in one, each row tagged with its
-// project, a project running nothing as its own row, and the factory's problems grouped first under Factory.
+// project, a project with a problem or running nothing as its own row, and the factory's problems grouped first under Factory.
 (() => {
   const { ITEMS, row, rows, needsCard, gateCard } = INBOX;
-  const COUNTS = { All: 17, "Needs human action": 3, "Needs instruction": 5, Reviews: 2, Ideas: 1, Failures: 3 };
+  const COUNTS = { All: 17, "Needs human action": 3, "Needs instruction": 5, Reviews: 2, Ideas: 1, Failures: 2 };
 
   Object.assign(INBOX.TASKS, {
     "#87": { title: "Reconcile the March statements", state: ["waiting", "Needs you"], priority: "high", labels: ["type:feature", "complexity:standard"], text: ["Match each bank line of March to a ledger entry and list what is left over."], runs: [["waiting", "run_01JF3T6L", "Implement", "15 min ago"]] },
@@ -33,12 +33,12 @@
   const REVIEW = { row: { key: "#85", look: "prs_ready", ask: "PR #96 waits for your review", priority: "medium", age: "2 h", project: "ledger" } };
   const ROW_TITLE = (each) => ({ ...each.row, title: each.row.title ?? INBOX.TASKS[each.row.key].title, project: each.row.project ?? "atlas" });
 
+  const PROBLEM = "Runner not set up for pool `docker`";
   /** The rows below Factory: atlas's and ledger's, by priority then newest. */
   const PROJECT_ROWS = (() => {
-    const all = [QUESTION, ...ITEMS.filter((each) => each.row.key), REVIEW];
+    const all = [QUESTION, ...ITEMS, REVIEW];
     const rank = { urgent: 0, high: 1, medium: 2, low: 3 };
-    const sorted = all.sort((a, b) => rank[a.row.priority] - rank[b.row.priority]);
-    return [...sorted, ...ITEMS.filter((each) => !each.row.key)];
+    return all.sort((a, b) => rank[a.row.priority] - rank[b.row.priority]);
   })();
   /** Where a row leads: a Home item of its own, else the same item in its project's Inbox. */
   const target = (each) => (each === QUESTION ? ["home-inbox", QUESTION.state] : each.state ? ["inbox", each.state] : undefined);
@@ -46,7 +46,7 @@
   function list(opened) {
     const factory = `<p class="fx-igroup">Factory</p>${rows(row(FACTORY.row, { opened: opened === FACTORY, to: ["home-inbox", FACTORY.state] }))}`;
     const others = PROJECT_ROWS.map((each) => row(ROW_TITLE(each), { opened: opened === each, to: target(each) })).join("");
-    return `${rows(INBOX.starvedRow("ledger"))}<div class="stack" style="gap:4px">${factory}</div>${rows(others)}`;
+    return `${rows(INBOX.problemRow("atlas", PROBLEM, "2 more in the project") + INBOX.starvedRow("ledger"))}<div class="stack" style="gap:4px">${factory}</div>${rows(others)}`;
   }
 
   const OPENS = { "Every project": [FACTORY, {}], "Factory problem": [FACTORY, {}], "A project's item": [QUESTION, {}], "Read-only project": [QUESTION, { readOnly: true }], "Views sheet": [FACTORY, {}] };
@@ -69,7 +69,8 @@
     if (state === "Empty") return head + empty("coffee", "Nothing in your inbox", "You're free!", "section");
     if (state === "Loading") return head + loading("Loading the inbox…");
     if (state === "Error") return head + errorBox("Could not load the inbox.");
-    const starved = `<div class="fx-list"><div class="it"${go("tasks")}><span style="color:var(--status-waiting)">${icon("queue", "lg")}</span><span class="x"><b>Nothing is running</b><span class="cap" style="font-size:13px">The queue is empty.</span><span class="sub">${tag("ledger", true)}</span></span></div></div>`;
+    const problem = `<div class="it"${go("project-home", "Several problems")}>${INBOX.tile("error")}<span class="x"><b>${INBOX.code(PROBLEM)}</b><span class="cap" style="font-size:13px">2 more in the project</span><span class="sub">${tag("atlas", true)}<span>Project problem</span><span>5 min</span></span></span></div>`;
+    const starved = `<div class="fx-list">${problem}<div class="it"${go("tasks")}><span style="color:var(--status-waiting)">${icon("queue", "lg")}</span><span class="x"><b>Nothing is running</b><span class="cap" style="font-size:13px">The queue is empty.</span><span class="sub">${tag("ledger", true)}</span></span></div></div>`;
     const factory = `<p class="fx-igroup" style="padding:0">Factory</p>${INBOX.phoneRows([{ r: FACTORY.row, to: ["home-inbox", FACTORY.state] }])}`;
     const entries = PROJECT_ROWS.map((each) => ({ r: ROW_TITLE(each), to: target(each) }));
     const sheetOpen = state === "Views sheet" ? INBOX.viewSheet(COUNTS) : "";
@@ -89,7 +90,7 @@
     name: "Home: Inbox",
     frame: "home",
     tab: "Inbox",
-    note: "Every project's inbox in one place, each item tagged with its project. A project with nothing running is a row of its own, and the factory's problems come first.",
+    note: "Every project's inbox in one place, each item tagged with its project. A project with a problem and one with nothing running are a row each, which opens the project; then the factory's problems.",
     states: ["Every project", "Factory problem", "A project's item", "Read-only project", "Views sheet", "Empty", "Loading", "Error"],
     desktop,
     phone,
