@@ -68,7 +68,7 @@ async def test_the_codex_variant_writes_the_code_on_codex_and_review_and_learn_s
 
     assert result.outcome == RunOutcome.SUCCEEDED
     ran = _harnesses(fakes)
-    code = ("implement", "fix_checks", "address_review", "fix_ci", "classify", "review_reply")
+    code = ("implement", "fix_checks", "address_review", "fix_ci", "describe_change", "classify", "review_reply")
     assert {prompt: ran[prompt] for prompt in code} == {prompt: {_on(CODEX)} for prompt in code}
     assert {prompt: ran[prompt] for prompt in ("review", "learn")} == {p: {_on(OPUS)} for p in ("review", "learn")}
     implement = [s for s in fakes.of(AGENT_STEP) if s.prompt_name == "implement"]
@@ -92,7 +92,7 @@ async def test_sonnet_writes_the_code_and_every_other_session_stays_on_opus() ->
 
     assert result.outcome == RunOutcome.SUCCEEDED
     code = ("implement", "fix_checks", "address_review")
-    kept = ("review", "learn", "fix_ci", "classify", "review_reply")
+    kept = ("review", "learn", "fix_ci", "describe_change", "classify", "review_reply")
     expected = {prompt: {_on(SONNET)} for prompt in code} | {prompt: {_on(OPUS)} for prompt in kept}
     ran = _harnesses(fakes)
     assert {prompt: ran[prompt] for prompt in expected} == expected

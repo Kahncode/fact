@@ -36,7 +36,7 @@
    */
   function chatList(o = {}) {
     const { all, turn, shown } = counted(o);
-    const newChat = split("New chat", { size: "sm", disabled: o.readOnly, to: o.home ? undefined : ["chat", "New chat"], ...o.start });
+    const newChat = split("New chat", { size: "sm", variant: "default", disabled: o.readOnly, to: o.home ? undefined : ["chat", "New chat"], ...o.start });
     const head = `<div class="row"><${o.opened ? "h2" : "h1"} style="font-size:18px;line-height:28px">Chats</${o.opened ? "h2" : "h1"}><span style="margin-left:auto">${newChat}</span></div>`;
     const filters = `<div style="align-self:flex-start">${seg([["All", all.length], ["Your turn", turn.length]], o.filter ?? "All")}</div>`;
     let rows = `<ul class="fx-chats" aria-label="Chats">${shown.map((c) => row(c, o)).join("")}</ul>`;
@@ -50,7 +50,7 @@
   /** The list's phone layout: it takes the whole page; New chat under the title. */
   function phoneList(o = {}) {
     const { all, turn, shown } = counted(o);
-    const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Chats</h2>${split("New chat", { to: o.home ? undefined : ["chat", "New chat"], ...o.start })}</div>`;
+    const head = `<div class="row" style="justify-content:space-between"><h2 style="font-size:24px;line-height:32px">Chats</h2>${split("New chat", { variant: "default", to: o.home ? undefined : ["chat", "New chat"], ...o.start })}</div>`;
     const filters = seg([["All", all.length], ["Your turn", turn.length]], o.filter ?? "All");
     const rows = list(shown.map((c) => ({ lead: MK_CHATS.small(c.status, c.status === "running"), title: c.unread ? c.title : `<span style="font-weight:400">${c.title}</span>`, facts: [`<span style="color:${STATE_COLOR[c.state] ?? "var(--ink)"}">${c.state}</span>`, ...(o.home ? [tag(projectOf(c), true)] : []), tag(TAG[c.type], true), c.age], to: ["chat", OPENS[c.key]] })));
     if (o.none) return head + empty("cups", "Sit down for a chat", "The coffee is ready.", "page");

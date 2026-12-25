@@ -149,7 +149,7 @@ Rare, critical settings, pausing the project among them, sit in a red Danger zon
 
 ## Actions
 
-Every call to action has a fill or a border, and its icon. A page has one primary button in view: its main action.
+Every call to action has a fill or a border, and its icon. A page has one primary button in view: its main action. The Chats page has two, as its list and its open chat each have their own: New chat, and the chat's Send or what takes its place.
 
 Starting work, stopping a run and answering a gate are buttons only. The command box never offers them.
 

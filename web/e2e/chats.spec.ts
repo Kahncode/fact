@@ -248,6 +248,8 @@ test.describe("on a phone", () => {
     await field.fill("One more thing");
     const pane = page.locator("[data-scroll=conversation]");
     const place = () => pane.evaluate((element) => element.scrollTop);
+    // the messages load after the composer shows, and the pane scrolls no further than what it holds
+    await expect(pane.getByText("The plan is complete: one task, ready to commit.")).toBeVisible();
     await pane.evaluate((element) => {
       element.scrollTop = 40;
     });

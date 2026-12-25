@@ -15,15 +15,17 @@ import { useShortcuts } from "@/lib/shortcuts";
 // creates the session (nothing exists before it, as New task); with the person's agent, its planning prompt. On Home it
 // first asks which project, among the active ones the person may write. `c` does what the button does.
 
-/** A project's New chat. `shortcut`: the Chats tab's own, which `c` presses. */
+/** A project's New chat, secondary beside a composer's Send. `shortcut`: the Chats tab's own, which `c` presses. */
 export function NewChatButton({
   project,
   shortcut = false,
   size = "sm",
+  variant = "default",
 }: {
   project: string;
   shortcut?: boolean;
   size?: "default" | "sm";
+  variant?: "default" | "secondary";
 }) {
   const chat = useNewChat(project);
   const readOnly = useReadOnly();
@@ -40,7 +42,7 @@ export function NewChatButton({
     ],
     shortcut && !readOnly,
   );
-  return <AgentSplitButton label={LABEL} start={chat} size={size} variant="secondary" />;
+  return <AgentSplitButton label={LABEL} start={chat} size={size} variant={variant} />;
 }
 
 /** Home's New chat: which project first, then its chat. */
@@ -91,12 +93,7 @@ export function NewChatPicker() {
         empty="No project you may write."
         onPick={(project) => void pick(project)}
       >
-        <AgentSplitButton
-          label={LABEL}
-          start={{ place, off: undefined, start }}
-          size="sm"
-          variant="secondary"
-        />
+        <AgentSplitButton label={LABEL} start={{ place, off: undefined, start }} size="sm" />
       </PickFirst>
       {prompt && (
         <AgentPromptDialog

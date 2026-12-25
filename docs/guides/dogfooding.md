@@ -51,7 +51,7 @@ fact labels each change set's PR once CI is green. What merges by itself and wha
 
 - A `fact:auto-merge` PR is merged by fact, with no notification.
 - A `fact:needs-review` PR is merged too, until 1.0, with a comment mentioning you and saying why: review it after the merge.
-- A `fact:needs-review` PR that touches a deploy path (`review_before_merge_paths` in `.fact/project.yaml`) waits for your review.
+- A `fact:needs-review` PR that touches a deploy path (`review_before_merge_paths` in `.fact/project.yaml`), or whose final change does not meet an acceptance criterion, waits for your review.
 - When GitHub refuses the merge (branch protection requiring an approval, say), the PR becomes `fact:needs-review`, you are notified, and the run waits for your review.
 
 When the run waits for your review, choose one on GitHub:

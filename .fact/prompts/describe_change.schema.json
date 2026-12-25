@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "description": "The PR's title for the final change: a conventional commit subject."
+    },
+    "assumptions": {
+      "type": "array",
+      "description": "The assumptions that still hold in the final change, one sentence each; empty when none does.",
+      "items": { "type": "string" }
+    },
+    "criteria": {
+      "type": "array",
+      "description": "Every acceptance criterion of the task, in order, judged on the final diff; empty when it lists none.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "description": "The criterion, as written in the task." },
+          "met": { "type": "boolean", "description": "true only if the final change meets it, with evidence." },
+          "evidence": {
+            "type": "string",
+            "description": "One or two lines: the test, file:line, command output or reason behind the verdict."
+          }
+        },
+        "required": ["text", "met", "evidence"]
+      }
+    }
+  },
+  "required": ["title", "assumptions", "criteria"]
+}

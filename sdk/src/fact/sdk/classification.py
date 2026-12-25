@@ -3,7 +3,7 @@ Classify's pure half: brief the read-only classify session, parse its answer and
 
 Safe in workflow code. A change set goes to `human_review` when any signal holds (`docs/spec/change-sets.md`,
 Classify): the spec was ambiguous, a security finding, a schema change, an API change or break, an always-review or
-review-before-merge path, the task closed during the run, high risk, a one-way door; and when the classify session gave
+review-before-merge path, the task closed during the run, an acceptance criterion the `redescribe` step found unmet, high risk, a one-way door; and when the classify session gave
 no valid answer, so nothing unjudged is merged. Otherwise `auto_merge`. Assumptions alone never force a review.
 """
 
@@ -116,8 +116,9 @@ def decide(
     """
     Combine the deterministic signals and the session's answer into the change set's route.
 
-    `answer` is the session's answer, or why it gave none; `problems` are other reasons the classification is
-    incomplete (such as signals that could not be read). Either forces `human_review`.
+    `answer` is the session's answer, or why it gave none; `problems` are other reasons for a review: the
+    classification is incomplete (signals that could not be read), or a criterion is not met. Either forces
+    `human_review`.
     """
     reasons = list(problems)
     if spec_ambiguous:
@@ -146,7 +147,7 @@ def classify_context(
     reviewed = review_context(review) if review is not None else ""
     if review is not None and review.criteria:
         met = "\n".join(f"- {'met' if c.met else 'NOT met'}: {c.text}" for c in review.criteria)
-        reviewed = f"### Acceptance criteria as reviewed\n\n{met}" + (f"\n\n{reviewed}" if reviewed else "")
+        reviewed = f"### Acceptance criteria as last judged\n\n{met}" + (f"\n\n{reviewed}" if reviewed else "")
     parts.append(f"## Review result\n\n{reviewed or 'The review found nothing to change.'}")
     lines = ["The implementation found the spec ambiguous."] if spec_ambiguous else []
     lines += [f"- {a}" for a in assumptions]

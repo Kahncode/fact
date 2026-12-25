@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetItem } from "@/components/ui/sheet";
 import type { IconName } from "@/lib/icons";
 
-// A step's output on a narrow window (docs/spec/ui-runs.md, On a narrow window): seven tabs do not fit a row, so they
+// A step's output on a narrow window (docs/spec/ui-runs.md, On a narrow window): its tabs do not fit a row, so they
 // are one button with the current one, opening a sheet with every tab that has something. Beside it, the shown tab's
 // own actions (`OutputToolbar` puts its Search and Download there, through `OutputBarContext`). Under them the tab
 // takes the height left and scrolls inside itself; what is `above` it scrolls with it when both do not fit.

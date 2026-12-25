@@ -99,7 +99,7 @@ In the UI they are on Admin's **Danger zone** page.
 
 ## What is kept and what is cleaned up
 
-The hosted factory keeps everything forever: rows, logs, transcripts and artifacts ([observability](observability.md)).
+The hosted factory keeps rows forever, and deletes a run's logs, transcripts and other artifacts 30 days after it ended ([observability](observability.md#retention)).
 
 Runners remove by themselves what drained versions and ended runs leave on their machine: [upgrades](upgrades.md#what-a-drained-version-leaves).
 

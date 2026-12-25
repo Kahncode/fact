@@ -112,6 +112,7 @@ def _control_activities(c: _Control) -> list[Activity]:
     return [
         change_set.open_change_set,
         change_set.label_change_set,
+        change_set.update_change_set,
         CIActivities(github, reporter).wait_for_ci,
         CIRerunActivities(github, reporter).rerun_ci,
         ReviewWaitActivities(github).wait_for_review,

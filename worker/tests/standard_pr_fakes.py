@@ -17,6 +17,7 @@ from fact.core.activity_contract import (
     PUSH_SECRET_REFUSED,
     REQUEST_REVIEW,
     SYNC_BASE,
+    UPDATE_CHANGE_SET,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
     WORKTREE_STATES,
@@ -33,6 +34,7 @@ from fact.core.change_set_inputs import (
     MergeResult,
     OpenChangeSetInput,
     PRDescription,
+    UpdateChangeSetInput,
     WaitForCIInput,
 )
 from fact.core.classification import ChangedPath, ClassifySignal
@@ -93,7 +95,7 @@ class FakePRSteps:
     changed_paths: list[str] = field(default_factory=list)
     checkpoints: list[CheckpointResult] = field(default_factory=list)  # first `checkpoint` results, then nothing pushed
     push_refused: str | None = None  # `push_branch` refuses its commits for a secret the runner holds, saying this
-    # what the first read-only checkpoints (`converse` sessions') find changed, refusing it; then nothing changed
+    # what the first read-only checkpoints (`converse` and `redescribe` sessions', {}: nothing) find changed, refusing it; then nothing changed
     changed_read_only: list[dict[str, list[str]]] = field(default_factory=list)
     calls: list[tuple[str, object]] = field(default_factory=list)
     merge_results: list[tuple[str, MergeResult]] = field(default_factory=list)
@@ -247,8 +249,7 @@ class FakePRSteps:
     @activity.defn(name=CHECKPOINT)
     async def checkpoint(self, spec: CheckpointInput) -> CheckpointResult:
         self._call(CHECKPOINT, spec)
-        if spec.read_only and self.changed_read_only:
-            outside = self.changed_read_only.pop(0)
+        if spec.read_only and self.changed_read_only and (outside := self.changed_read_only.pop(0)):
             return CheckpointResult(recorded=True, refused="nothing was pushed", outside=outside)
         return self.checkpoints.pop(0) if self.checkpoints else CheckpointResult()
 
@@ -272,6 +273,10 @@ class FakePRSteps:
             flagged = [ChangedPath(repo=REPO, path=p) for p in self.changed_paths if matches(p, getattr(spec, globs))]
             found += [ClassifySignal(name=name, paths=flagged)] if flagged else []
         return [*self.signals, *found]
+
+    @activity.defn(name=UPDATE_CHANGE_SET)
+    async def update_change_set(self, spec: UpdateChangeSetInput) -> None:
+        self._call(UPDATE_CHANGE_SET, spec)
 
     @activity.defn(name=LABEL_CHANGE_SET)
     async def label_change_set(self, spec: LabelChangeSetInput) -> None:

@@ -86,6 +86,9 @@ class ChangeSetCI:
         self.held: Sequence[str] = ()  # the reasons `hold_for_approval` added: replaced by the current ones on an ask
         # approvals of PRs whose CI still waits for a deployment approval: they merge once it settles green
         self.approved: dict[tuple[str, int], ReviewEvent] = {}
+        self.undescribed = True  # the change moved since the `redescribe` step last ran; a clean base merge moves none
+        self.concerns: list[str] = []  # why a person reviews, from that step: an unmet criterion, or no usable answer
+        self.unmet = False  # it found a criterion unmet: the change waits for a person, even under `merge_all`
 
     async def push(self) -> list[PRRef]:
         """Describe the change set and push it: the `describe` slot, then the `open` slot."""
@@ -160,6 +163,7 @@ class ChangeSetCI:
                 continue  # not a fix: CI is read again on the same head
             if pushed is None:
                 return "not_passed"
+            self.undescribed = self.undescribed or heads(pushed) != heads(current)
             if self.run.base_sync.base_merges > merges:
                 workflow.logger.info("the branch took the base during the CI fix; reading CI on the new head")
             else:
@@ -199,6 +203,7 @@ class ChangeSetCI:
         if synced == "needs_human":
             raise unresolved(self.run, "conflicts with the base branch still unresolved after the resolve sessions")
         if synced == "resolved":  # an agent changed code: the workflow's checks again
+            self.undescribed = True
             for checks in [d for d in declarations(type(self.run.workflow)) if isinstance(d, Checks)]:
                 await checks.run_on(self.run, harness=self.harness)
         await self.push()

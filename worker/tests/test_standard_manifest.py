@@ -23,6 +23,7 @@ WRITTEN_OUT = [
     ("wait_for_ci", "Wait for CI", GITHUB, "fix_ci"),
     ("fix_ci", "Fix CI", AGENT, "open_pr"),
     ("rerun_ci", "Re-run CI", GITHUB, None),
+    ("describe_change", "Describe the change", AGENT, None),
     ("classifier", "Ask the classifier", SHELL, None),
     ("classify", "Classify", AGENT, None),
     ("label_prs", "Label PRs", GITHUB, None),

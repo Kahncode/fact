@@ -174,7 +174,7 @@ A session that answers `blocked` says what it needs, and fact asks for it (`sdk/
 
 A block without either asks its `blocker` as it stands, so a blocked session is never a dead end. A block with no text at all ends the step `needs_human` with no gate.
 
-Asking happens inside the session call, so every session gets it, fixes included. `classify`, `converse` and `dedupe` sessions never ask (`ask=False`).
+Asking happens inside the session call, so every session gets it, fixes included. `redescribe`, `classify`, `converse` and `dedupe` sessions never ask (`ask=False`).
 
 1. A `needs_human` gate opens, with the need in its details. On an issue, fact also comments what it asks and how to answer: mention the App.
 2. The run enters a long wait ([run-lifecycle.md](run-lifecycle.md)).
@@ -210,6 +210,6 @@ Each delivered instruction is recorded once in the task's conversation, and the 
 
 ## Path limits
 
-`Agent(paths=[...])` names the only paths a step's sessions may change, and a `converse` session may change none. The step's checkpoints enforce it before any push: a step that touched another path is undone and ends `failed_error`.
+`Agent(paths=[...])` names the only paths a step's sessions may change, and a `converse` or `redescribe` session may change none. The step's checkpoints enforce it before any push: a step that touched another path is undone and ends `failed_error`.
 
 How the limit is checked, what is reset, and why read-only sessions compare with the files at their start is in [pushes.md](pushes.md).
