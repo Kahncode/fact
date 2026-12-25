@@ -70,19 +70,32 @@ function EndedComposer({
   run,
   asked,
   reading,
+  onStarted,
 }: {
   project: string;
   task: Task;
   run: Run;
   asked: readonly ChatQuestion[];
   reading: boolean;
+  onStarted: (runId: string) => void;
 }) {
   const last = lastRun(task.runs);
   // the run read by itself says it ended before the task's copy does: its questions are asked at once
   const draft = holdsDraft(last?.id === run.id ? run : last);
-  const plan = usePlanTask(project);
   const navigate = useNavigate();
   const [composing, setComposing] = useState("");
+  const plan = usePlanTask(project, (started) => {
+    setComposing("");
+    if (started.key === task.key) {
+      onStarted(started.run.run_id);
+      return;
+    }
+    // after a commit, a new session task holds the new session
+    void navigate({
+      to: "/projects/$project/chats/$key",
+      params: { project, key: started.key },
+    });
+  });
   const choices = useQuery(runChoicesQuery(run.id)); // the session's pick: the next one starts on it
   const [picked, setPicked] = useState<string>();
   const committed = run.outcome === "succeeded";
@@ -93,21 +106,7 @@ function EndedComposer({
     setComposing,
   );
   const send = (text: string, answers: QuestionAnswer[] = []) => {
-    plan.mutate(
-      { key: task.key, message: text, answers, choice: picked },
-      {
-        onSuccess: (started) => {
-          setComposing("");
-          // after a commit, a new session task holds the new session
-          if (started.key !== task.key) {
-            void navigate({
-              to: "/projects/$project/chats/$key",
-              params: { project, key: started.key },
-            });
-          }
-        },
-      },
-    );
+    plan.mutate({ key: task.key, message: text, answers, choice: picked });
   };
   return (
     <Composer
@@ -150,6 +149,7 @@ export function PlanEnded({
   run,
   asked,
   reading,
+  onStarted,
 }: {
   project: string;
   task: Task;
@@ -158,8 +158,17 @@ export function PlanEnded({
   asked: readonly ChatQuestion[];
   /** The conversation, which holds what was asked, is being read. */
   reading: boolean;
+  /** A message resumed the session in this run, on the same task. */
+  onStarted: (runId: string) => void;
 }) {
   return run === undefined ? null : (
-    <EndedComposer project={project} task={task} run={run} asked={asked} reading={reading} />
+    <EndedComposer
+      project={project}
+      task={task}
+      run={run}
+      asked={asked}
+      reading={reading}
+      onStarted={onStarted}
+    />
   );
 }
