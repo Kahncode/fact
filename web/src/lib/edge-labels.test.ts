@@ -29,6 +29,15 @@ test("too few runs say nothing about an edge", () => {
   expect(edgeShares(DRAWN, counts, 10).size).toBe(2);
 });
 
+test("an edge never reads 100% while another way out was taken", () => {
+  const counts = [counted("a", "b", 299), counted("a", "c", 1)];
+
+  expect([...edgeShares(DRAWN, counts, 300)]).toEqual([
+    ["a->b", ">99%"],
+    ["a->c", "<1%"],
+  ]);
+});
+
 test("a label stands by the longest stretch of its edge: near its start, at the top of an arc", () => {
   expect(labelPoint("M 0 100 L 10 100 Q 20 100, 20 110 L 20 400")).toEqual({ x: 38, y: 150 });
   expect(labelPoint("M 0 100 C 0 20, 200 20, 200 100")).toEqual({ x: 100, y: 33 });

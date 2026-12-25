@@ -206,8 +206,9 @@ export function buildGraph(
   const owners = foldedInto(recorded);
   const steps = inOrder(recorded.steps).filter((step) => !folded.has(step.stage_id));
   const ran = steps.map((step) => step.stage_id);
-  // a stage only a move names (a project's own code ran it) has its node from the start
-  const shape = shapeOf(manifest, [...ran, ...moves.flatMap((move) => [move.source, move.target])]);
+  // a stage only a move names (a project's own code ran it) has its node from the start, ahead of the run's own, so the
+  // run going on moves no node
+  const shape = shapeOf(manifest, [...moves.flatMap((move) => [move.source, move.target]), ...ran]);
   const attemptsOf = (stage: string) =>
     steps.filter((step) => step.stage_id === stage).sort((a, b) => a.attempt - b.attempt);
   const passed = (stage: string) => attemptsOf(stage).at(-1)?.outcome === "passed";

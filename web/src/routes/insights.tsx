@@ -150,6 +150,7 @@ function WorkflowBody({
   return (
     <WorkflowInsightsView
       insights={insights.data}
+      stale={insights.isPlaceholderData}
       now={now}
       range={range}
       sidebar={sidebar}

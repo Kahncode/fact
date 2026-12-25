@@ -10,6 +10,7 @@ import { RunSummary } from "@/components/run/run-summary";
 import { ScoresSection } from "@/components/run/scores";
 import { StepsList } from "@/components/run/steps-list";
 import { StepsTable } from "@/components/run/steps-table";
+import { Loading } from "@/components/states";
 import { UsageSection } from "@/components/run/usage-tables";
 import { FoldedCard } from "@/components/ui/folded-card";
 import { Section } from "@/components/ui/heading";
@@ -38,10 +39,36 @@ const VIEWS = [
   { id: "graph", label: "Graph" },
 ] as const;
 
-/** What the graph draws beside the declarations, as first read for this run (none before it recorded its stages). */
-function useRunMoves(run: Run) {
-  const { data } = useQuery(runMovesQuery(run.id, Boolean(run.manifest)));
-  return useFirst(run.id, data);
+type Moves = Schemas["StageMove"][] | undefined;
+
+/**
+ * What the graph draws beside the declarations, as first read for this run: none where the read failed, undefined while
+ * it is pending and before the run recorded its stages.
+ */
+function useRunMoves(run: Run): Moves {
+  const { data, isPending } = useQuery(runMovesQuery(run.id, Boolean(run.manifest)));
+  return useFirst(run.id, isPending ? undefined : (data ?? []));
+}
+
+/** The run's graph, once its moves are read, so they never redraw it under the reader. */
+function SettledGraph({
+  run,
+  moves,
+  now,
+  selected,
+  onSelect,
+}: Omit<ColumnProps, "project"> & { moves: Moves }) {
+  if (run.manifest && !moves) return <Loading label="Loading the graph…" />;
+  return (
+    <RunGraph
+      manifest={run.manifest}
+      moves={moves}
+      run={run}
+      now={now}
+      selected={selected}
+      onSelect={onSelect}
+    />
+  );
 }
 
 /** Steps | Graph: the steps first, since a graph on a phone is panned to be read. */
@@ -51,7 +78,7 @@ function StepsOrGraph({
   now,
   selected,
   onSelect,
-}: Omit<ColumnProps, "project"> & { moves: Schemas["StageMove"][] | undefined }) {
+}: Omit<ColumnProps, "project"> & { moves: Moves }) {
   const [view, setView] = useState<"steps" | "graph">("steps");
   return (
     <section aria-label="Run steps" className="flex min-w-0 flex-col gap-3">
@@ -65,14 +92,7 @@ function StepsOrGraph({
       {view === "steps" ? (
         <StepsList run={run} now={now} onSelect={onSelect} />
       ) : (
-        <RunGraph
-          manifest={run.manifest}
-          moves={moves}
-          run={run}
-          now={now}
-          selected={selected}
-          onSelect={onSelect}
-        />
+        <SettledGraph moves={moves} run={run} now={now} selected={selected} onSelect={onSelect} />
       )}
     </section>
   );
@@ -106,14 +126,7 @@ export function RunColumn(props: ColumnProps) {
     );
   return (
     <div className="relative flex min-w-0 flex-1 flex-col gap-6">
-      <RunGraph
-        manifest={run.manifest}
-        moves={moves}
-        run={run}
-        now={now}
-        selected={selected}
-        onSelect={onSelect}
-      />
+      <SettledGraph moves={moves} run={run} now={now} selected={selected} onSelect={onSelect} />
       <Section id="run-steps" title="Steps">
         <StepsTable run={run} now={now} selected={selected?.id} onSelect={onSelect} />
       </Section>

@@ -59,6 +59,19 @@ test("a move only the version's runs know is drawn too, unless the declarations 
   expect(graph.nodes.map((node) => node.stage)).toContain("publish");
 });
 
+test("stages the manifest does not list keep their places as the run reaches them", () => {
+  const moves = [
+    { source: "lint", target: "zeta" },
+    { source: "implement", target: "alpha" },
+  ];
+  const stagesOf = (ran: string[]) =>
+    buildGraph(STANDARD, { steps: stepsOf(...ran), finished: false }, NOW, moves).nodes.map(
+      (node) => node.stage,
+    );
+
+  expect(stagesOf(["implement", "alpha"])).toEqual(stagesOf(["implement"]));
+});
+
 test("a run that asked draws the edge from the stage that asked, and goes on from there", () => {
   const graph = graphOf(["review", "checkpoint", "needs_human", "answer", "learn"]);
 

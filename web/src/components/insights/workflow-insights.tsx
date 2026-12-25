@@ -73,6 +73,7 @@ export interface VersionPick {
 
 export function WorkflowInsightsView({
   insights,
+  stale,
   now,
   range,
   header,
@@ -83,6 +84,8 @@ export function WorkflowInsightsView({
   onStage,
 }: {
   insights: WorkflowInsights;
+  /** `insights` is the last pick's answer, shown while this pick's loads. */
+  stale: boolean;
   now: Date;
   range: Range;
   /** The page's title, above the version bar. */
@@ -115,8 +118,13 @@ export function WorkflowInsightsView({
   };
   const manifest = manifestOf(insights);
   // the moves as the page first read them for this graph, so a refresh never changes its layout
-  const drawn = `${insights.workflow_type}:${String(version)}:${manifest.map((s) => s.id).join()}`;
-  const moves = useFirst(drawn, insights.moves);
+  const drawn = [
+    insights.project,
+    insights.workflow_type,
+    version ?? insights.versions[0]?.number,
+    ...manifest.map((s) => s.id),
+  ].join();
+  const moves = useFirst(drawn, insights.moves, stale);
   const inManifest = new Set(manifest.map((stage) => stage.id));
   // with every version, the graph and the table are the current version's; the others' stages are listed apart
   const current = insights.stages.filter((stage) => inManifest.has(stage.stage_id));

@@ -46,7 +46,9 @@ export function edgeShares(
   for (const group of out.values()) {
     if (group.length < 2) continue; // every run that moved on took it
     percents(group.map((edge) => edge.runs)).forEach((percent, at) => {
-      shares.set(group[at]?.key ?? "", percent === 0 ? "<1%" : `${String(percent)}%`);
+      // another way out was taken too, however rarely: none reads 100%
+      const label = percent === 0 ? "<1%" : percent === 100 ? ">99%" : `${String(percent)}%`;
+      shares.set(group[at]?.key ?? "", label);
     });
   }
   return shares;
