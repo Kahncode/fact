@@ -38,7 +38,7 @@ A stage is declared once, as a class attribute, and its id is the attribute's na
 
 A declaration is a plain `Stage(label, executor)`, a step type, or a `StageGroup` of library stages with ids of their own. A subclass's declaration replaces its base's.
 
-The stage manifest is derived when the class is created (`sdk/src/fact/sdk/stages.py`). It is the graph a run expects to follow: each stage's id, label, executor, and the stage a failure loops back to. Duplicate ids and unknown loop targets are refused.
+The stage manifest is derived when the class is created (`sdk/src/fact/sdk/stages.py`). It is the graph a run expects to follow: each stage's id, label, executor, the stage a failure loops back to, and its place. Duplicate ids and unknown loop targets are refused.
 
 The framework adds its own stages:
 
@@ -56,11 +56,11 @@ Each stage also has a place in the graph (`place`, `StagePlace`):
 | `main_path` | every stage not below, in the manifest's order |
 | `alternative_path` | an `Agent` with `then`, and the change set's `fix_ci`, `rerun_ci`, `resolve_conflicts` and `review_reply` |
 | `any_agent_step` | `needs_human` and `answer` |
-| `folded` | `checkpoint`, drawn inside the step it follows |
+| `folded` | `checkpoint`, which belongs to the step it follows |
 
 An alternative path names the main-path stage it leaves from (`leaves_from`) and the one it returns to (`returns_to`). An `Agent` with `then` leaves from the last main-path stage declared before it and returns to its `then`; with none declared before it, it is where the workflow starts, so it is on the main path. `review_reply` has no `returns_to`: it goes back past the change set, to its `loops_to`. On the main path, `loops_to` is a failure loop. An agent the workflow declares itself and gives to a `fix` or `ci_fix` slot stays on the main path, since it may be a stage of its own there, as `implement` is.
 
-A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places never make a new one.
+A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places never make a new one. The run page does not read the places: its graph joins the stages in the manifest's order ([web-pages.md](web-pages.md#run-graph)).
 
 Each run stores its manifest at its start. The UI draws a run's graph from it, so an old run keeps the graph of the version that ran it.
 
