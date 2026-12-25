@@ -2,7 +2,7 @@ import { useTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { TaskLink } from "@/components/links";
 import { LiveQuery, Loading } from "@/components/states";
-import { Description } from "@/components/tasks/task-detail";
+import { Description } from "@/components/tasks/description";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
 import { Heading } from "@/components/ui/heading";
@@ -34,7 +34,7 @@ export function TaskContext({ project, taskKey }: { project: string; taskKey: st
             </div>
             <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_14rem]">
               <div className="flex min-w-0 flex-col gap-4">
-                <Description task={detail} placeholder={placeholder} />
+                <Description body={detail.body} placeholder={placeholder} />
                 <div className="flex flex-col gap-2">
                   <Heading level="label" as="h4" className="flex items-center gap-2">
                     <Icon name="runs" />

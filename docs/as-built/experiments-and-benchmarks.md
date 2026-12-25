@@ -198,7 +198,11 @@ A point is a task's runs at one config version, one fact version and one forced 
 
 A run counts for a point only when the versions it recorded match the point's, or are not recorded yet. A run whose version moved while it waited belongs to no point, and the fill starts another.
 
-A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key.
+A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key, and lists its runs, the ones still going included.
+
+A scorer's main score, the one named as the scorer is, comes before its others (`score_names`).
+
+The list reads each task's newest points in one query, and a task's page its 200 newest at most (`fact.api.benchmark_points`).
 
 ### Fills
 
@@ -207,6 +211,8 @@ A fill runs the missing repetitions of the points it names. A project has at mos
 The current key is the config and fact version a runner last made current. The API learns it from `POST .../route-holds/release`, the one call that already says "this version is now current" for a config change and a fact upgrade alike.
 
 A changed key asks for a fill while `on_change` is on. The `drift` cron, read at each task sync pass, makes a new point beside a full one, to measure what changed outside the code. A paused project gets no drift fill.
+
+Each task says where it stands against the current key, no variant forced (`fact.api.benchmark_progress`): `never_run`, `waiting`, `running`, `up_to_date` or `outdated`. `GET .../benchmarks/fill` says how far the open fill is and what asked for it, and answers null once its runs ended.
 
 **Run** fills one task or all of them. **Compare** fills one point per variant of an experiment, its default included. Both answer 409 when no version was made current yet.
 

@@ -44,8 +44,8 @@ test("a run with scores lists each: name, value, scorer and version, and a link 
   const table = await screen.findByRole("table", { name: "Scores" });
   const rows = within(table).getAllByRole("row").slice(1);
   expect(rows.map((row) => row.textContent)).toEqual([
-    "quality0.813code_quality @ 3f9a1c2r-score",
-    "lines42——",
+    "Quality0.813code_quality @ 3f9a1c2r-score",
+    "Lines42——",
   ]);
   expect(within(table).getByRole("link", { name: "r-score" })).toHaveAttribute(
     "href",

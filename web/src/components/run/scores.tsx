@@ -7,6 +7,7 @@ import { DataTable } from "@/components/data-table";
 import { FoldedCard } from "@/components/ui/folded-card";
 import { Section } from "@/components/ui/heading";
 import { Tooltip } from "@/components/ui/tooltip";
+import { scoreLabel } from "@/lib/improve";
 import { useNarrow } from "@/lib/narrow";
 import type { Column } from "@/lib/table";
 
@@ -49,11 +50,11 @@ function columns(project: string | undefined): Column<Score>[] {
       cell: (score) => (
         <Tooltip content={score.note ?? undefined}>
           <span tabIndex={score.note ? 0 : undefined} className="font-medium">
-            {score.name}
+            {scoreLabel(score.name)}
           </span>
         </Tooltip>
       ),
-      sort: (score) => score.name,
+      sort: (score) => scoreLabel(score.name),
     },
     {
       id: "value",
@@ -83,7 +84,8 @@ function columns(project: string | undefined): Column<Score>[] {
   ];
 }
 
-const keyOf = (score: Score) => `${score.name}:${score.scorer ?? ""}:${score.scorer_version ?? ""}`;
+const keyOf = (score: Score) =>
+  `${scoreLabel(score.name)}:${score.scorer ?? ""}:${score.scorer_version ?? ""}`;
 
 /** The scores as a list, on a narrow window: each with its value, its scorer, the judge's note and the scoring run. */
 function ScoreRows({ scores, project }: { scores: readonly Score[]; project: string | undefined }) {
@@ -92,7 +94,7 @@ function ScoreRows({ scores, project }: { scores: readonly Score[]; project: str
       {scores.map((score) => (
         <li key={keyOf(score)} className="flex items-start gap-3 px-4 py-2 text-sm">
           <span className="min-w-0 flex-1 wrap-anywhere">
-            <span className="block font-medium">{score.name}</span>
+            <span className="block font-medium">{scoreLabel(score.name)}</span>
             {score.note && <span className="block">{score.note}</span>}
             <span className="block text-xs text-muted-foreground">{scorer(score)}</span>
             {score.scoring_run_id && (

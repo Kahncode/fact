@@ -79,16 +79,17 @@
   };
 
   // ---- what only some runs have: scores (scores.tsx) and the task's earlier runs (run-history.tsx) ----
-  const SCORES = { "Succeeded with a merged PR": [["code_quality", "0.86", "Small, well tested; one name repeats its module's."], ["diff_size", "30", ""]] };
+  const SCORES = { "Succeeded with a merged PR": [["Code quality", "0.86", "Small, well tested; one name repeats its module's."], ["Diff size", "30", ""]] };
+  const scorer = (name) => name.toLowerCase().replace(" ", "_"); // the scorer keeps its name in .fact/scorers/
   const PREVIOUS = { Failed: [["failed", "Failed", "yesterday", "44m 02s", "$1.72"]], "Succeeded with a merged PR": [["failed", "Failed", "2 days ago", "31m 40s", "$1.12"], ["queued", "Stopped", "3 days ago", "6m 05s", "$0.18"]] };
   const scores = (state) => {
     const rows = SCORES[state];
     if (!rows) return "";
-    return `<div class="stack">${sectionHead("Scores")}${table(["Name", ["Value", "num"], "Scorer", "Scoring run"], rows.map(([name, value]) => [name, mono(value), `${name} @ 4c1d9e2`, mono("run_01JF3S7C")]))}</div>`;
+    return `<div class="stack">${sectionHead("Scores")}${table(["Name", ["Value", "num"], "Scorer", "Scoring run"], rows.map(([name, value]) => [name, mono(value), `${scorer(name)} @ 4c1d9e2`, mono("run_01JF3S7C")]))}</div>`;
   };
   const scoresCard = (state) => {
     const rows = SCORES[state];
-    const row = ([name, value, note]) => `<li><span class="x"><b>${name}</b>${note ? `<br>${note}` : ""}<br><span class="cap">${name} @ 4c1d9e2</span></span>${mono(value)}</li>`;
+    const row = ([name, value, note]) => `<li><span class="x"><b>${name}</b>${note ? `<br>${note}` : ""}<br><span class="cap">${scorer(name)} @ 4c1d9e2</span></span>${mono(value)}</li>`;
     return rows ? fold("Scores", rows.length, `<ul class="fx-foldrows">${rows.map(row).join("")}</ul>`) : "";
   };
   const previous = (state) => {
@@ -148,7 +149,8 @@
   function phoneHead(run, state) {
     const off = offFor(state);
     const active = !run.ended && run.status !== "passed" && run.status !== "failed";
-    const acts = active ? `<div class="row" style="gap:8px">${btn("Add instruction", { icon: "instruct", disabled: Boolean(off) })}${btn("", { size: "icon", icon: "actions", aria: "More actions" })}</div>` : "";
+    const others = active || run.key?.startsWith("#") ? btn("", { size: "icon", icon: "actions", aria: "More actions" }) : ""; // Add to benchmarks, Stop
+    const acts = others ? `<div class="row" style="gap:8px">${active ? btn("Add instruction", { icon: "instruct", disabled: Boolean(off) }) : ""}${others}</div>` : "";
     const facts = `<div class="row" style="gap:6px 16px">${chip(run.status, run.state)}${K.fig("time", "Duration", run.time)}${K.fig("cost", "Total cost", run.cost)}</div>`;
     return `${run.above ?? `<span>${taskRef(run.key)}</span>`}<h2 style="font-size:24px;line-height:32px">${run.title}</h2>${acts}${facts}${run.reason ? callout("attention", "info", run.reason) : ""}${K.prList(run)}${below(state)}`;
   }

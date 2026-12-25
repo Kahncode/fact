@@ -10,150 +10,178 @@ import {
   useRunBenchmarks,
 } from "@/api/improve-queries";
 import { DataTable } from "@/components/data-table";
+import { OutsideSheet } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
 import { AddBenchmarkForm } from "@/components/improve/add-benchmark";
-import { CostLine, LatestCost, LatestTime, PointCount } from "@/components/improve/benchmark-cells";
+import { LatestMeasure, ProgressChip, RunDots } from "@/components/improve/benchmark-cells";
+import { BenchmarkFill } from "@/components/improve/benchmark-fill";
 import { ActionError, ChoiceButton } from "@/components/improve/improve-actions";
 import { ImproveNav } from "@/components/improve/improve-nav";
+import { COST, scoreMeasures, TIME, type Measure } from "@/components/improve/measures";
+import { TaskLink } from "@/components/links";
 import { Page } from "@/components/page";
+import { WhyOff } from "@/components/plan/session-actions";
 import { Empty, LiveQuery } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { Callout } from "@/components/ui/callout";
-import { Tag } from "@/components/ui/chip";
+import { whyNoRun } from "@/lib/benchmark-history";
 import type { Column } from "@/lib/table";
 
-// Improve's Benchmarks view (docs/spec/benchmarks.md, Benchmarks), the tab's default: the project's
-// benchmark tasks, each with what it was copied from, its points, its latest cost and machine time with the change
-// since the point before, how its latest point went and a line of its cost; Add task, Compare (an experiment's
-// variants, one point each) and Run (every task's current point). A row opens the task's timeline.
+// Improve's Benchmarks view (docs/spec/benchmarks.md, The Benchmarks view), the tab's default: the project's benchmark
+// tasks, each with where it stands, its latest runs, and its cost, machine time and first score with their change and
+// their line; what still runs over them; Run all, Compare (an experiment's variants) and Add task. A row opens the
+// task's page. It reads the list alone, never a task's whole history.
 
-type Task = Schemas["BenchmarkTaskOut"];
+type Task = Schemas["BenchmarkTaskRow"];
 
-function columns(project: string): Column<Task>[] {
+function measureColumn(measure: Measure, item?: number): Column<Task> {
+  const cell = (line: boolean) => (task: Task) => (
+    <LatestMeasure points={task.recent ?? []} measure={measure} title={task.title} line={line} />
+  );
+  return {
+    id: measure.id,
+    header: measure.label,
+    align: "right",
+    className: "font-mono whitespace-nowrap",
+    cell: cell(true),
+    ...(item !== undefined && { item, itemCell: cell(false) }),
+  };
+}
+
+function columns(project: string, score: Measure | undefined): Column<Task>[] {
   return [
     {
       id: "task",
       header: "Benchmark task",
       cell: (task) => (
-        <div className="flex flex-col gap-0.5">
-          <Link
-            data-row-link
-            to="/projects/$project/improve/benchmarks/$key"
-            params={{ project, key: task.key }}
-            className="font-medium hover:underline"
-          >
-            {task.title}
-          </Link>
-          <span className="flex flex-wrap gap-1">
-            {task.work_type && <Tag muted>type:{task.work_type}</Tag>}
-            {task.complexity && <Tag muted>complexity:{task.complexity}</Tag>}
-            {!task.copied_from && <Tag muted>written by hand</Tag>}
-          </span>
+        <div className="flex flex-col items-start gap-0.5">
+          <TitleLink project={project} task={task} />
+          <Origin project={project} task={task} />
         </div>
       ),
       sort: (task) => task.title,
+      item: "title",
+      itemCell: (task) => <TitleLink project={project} task={task} />,
     },
     {
-      id: "copied",
+      id: "state",
+      header: "State",
+      hint: "Up to date: every run it needs on today's workflow, fact version and harness has ended.",
+      cell: (task) => <ProgressChip progress={task.progress} size="sm" />,
+      item: 0,
+    },
+    {
+      id: "runs",
+      header: "Latest runs",
+      cell: (task) => <RunDots project={project} runs={task.recent?.at(-1)?.run_list ?? []} />,
+      item: 1,
+      itemCell: (task) => {
+        const runs = task.recent?.at(-1)?.run_list ?? [];
+        return runs.length > 0 ? <RunDots project={project} runs={runs} /> : null;
+      },
+    },
+    measureColumn(COST, 2),
+    measureColumn(TIME, 3),
+    ...(score ? [measureColumn(score)] : []),
+    {
+      id: "origin",
       header: "Copied from",
-      cell: (task) =>
-        task.copied_from ? (
-          <span className="font-mono text-xs">{task.copied_from}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
-    },
-    {
-      id: "points",
-      header: "Points",
-      align: "right",
-      className: "font-mono",
-      cell: (task) => <PointCount project={project} taskKey={task.key} />,
-    },
-    {
-      id: "cost",
-      header: "Cost (latest)",
-      hint: "The median cost of a run in the latest point, and its change since the point before.",
-      align: "right",
-      className: "font-mono whitespace-nowrap",
-      cell: (task) => <LatestCost project={project} taskKey={task.key} />,
-    },
-    {
-      id: "time",
-      header: "Machine time (latest)",
-      align: "right",
-      className: "font-mono whitespace-nowrap",
-      cell: (task) => <LatestTime project={project} taskKey={task.key} />,
-    },
-    {
-      id: "succeeded",
-      header: "Succeeded",
-      hint: "How many runs of the latest point succeeded, of those that ended.",
-      align: "right",
-      className: "font-mono",
-      cell: (task) =>
-        task.latest ? `${String(task.latest.succeeded)}/${String(task.latest.runs)}` : "—",
-    },
-    {
-      id: "line",
-      header: "Cost over time",
-      cell: (task) => <CostLine project={project} taskKey={task.key} title={task.title} />,
+      cell: (task) => <Origin project={project} task={task} />,
+      item: 4,
+      itemOnly: true,
     },
   ];
 }
 
-function Actions({ project, onAdd }: { project: string; onAdd: () => void }) {
-  const run = useRunBenchmarks(project);
+function TitleLink({ project, task }: { project: string; task: Task }) {
+  return (
+    <Link
+      data-row-link
+      to="/projects/$project/improve/benchmarks/$key"
+      params={{ project, key: task.key }}
+      className="font-medium hover:underline focus-visible:outline-none"
+    >
+      {task.title}
+    </Link>
+  );
+}
+
+function Origin({ project, task }: { project: string; task: Task }) {
+  if (!task.copied_from)
+    return <span className="text-xs text-muted-foreground">Written by hand</span>;
+  return <TaskLink project={project} taskKey={task.copied_from} short />;
+}
+
+/** The score the list shows: the first one of the tasks' newest runs. */
+function firstScore(tasks: readonly Task[]): Measure | undefined {
+  return scoreMeasures(tasks.flatMap((task) => task.recent?.at(-1) ?? [])).at(0);
+}
+
+/** Compare, whose menu reads the experiments once it opens. */
+function Compare({ project }: { project: string }) {
   const compare = useCompareBenchmarks(project);
-  const [asked, setAsked] = useState(false); // Compare's menu lists the experiments: read once it opens
+  const [asked, setAsked] = useState(false);
   const experiments = useQuery({ ...experimentsQuery(project), enabled: asked });
   const declared = (experiments.data ?? []).filter((experiment) => experiment.declared);
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex flex-wrap gap-2">
-        <Button writes variant="secondary" onClick={onAdd}>
-          <Icon name="add" />
-          Add task
-        </Button>
-        <ChoiceButton
-          label="Compare"
-          icon="compare"
-          menu="Compare the variants of"
-          empty={
-            experiments.data
-              ? "No experiment declared."
-              : experiments.isError
-                ? "Could not load the experiments."
-                : "Loading the experiments…"
-          }
-          onOpen={() => {
-            setAsked(true);
-          }}
-          choices={declared.map((experiment) => ({ id: experiment.name, label: experiment.name }))}
-          pending={compare.isPending}
-          onPick={(name) => {
-            compare.mutate(name);
-          }}
-        />
+    <>
+      <ChoiceButton
+        label="Compare"
+        icon="compare"
+        menu="Compare the variants of"
+        empty={
+          experiments.data
+            ? "No experiment declared."
+            : experiments.isError
+              ? "Could not load the experiments."
+              : "Loading the experiments…"
+        }
+        onOpen={() => {
+          setAsked(true);
+        }}
+        choices={declared.map((experiment) => ({ id: experiment.name, label: experiment.name }))}
+        pending={compare.isPending}
+        onPick={(name) => {
+          compare.mutate(name);
+        }}
+      />
+      <OutsideSheet>
+        <ActionError error={compare.error} what="compare" />
+      </OutsideSheet>
+    </>
+  );
+}
+
+function RunAll({ project, tasks }: { project: string; tasks: readonly Task[] }) {
+  const run = useRunBenchmarks(project);
+  const reasons = tasks.map((task) => whyNoRun(task.progress));
+  const idle = reasons.every(Boolean);
+  const why = !idle
+    ? undefined
+    : tasks.length === 0
+      ? "Add a task first."
+      : new Set(reasons).size === 1
+        ? reasons[0]
+        : "Every benchmark is up to date or going already.";
+  return (
+    <>
+      <WhyOff why={why}>
         <Button
           writes
+          variant="secondary"
+          disabled={idle}
           pending={run.isPending}
           onClick={() => {
             run.mutate(undefined);
           }}
         >
           <Icon name="start" />
-          Run
+          Run all
         </Button>
-      </div>
-      <ActionError error={run.error} what="run the benchmarks" />
-      <ActionError error={compare.error} what="compare" />
-      {(run.data ?? compare.data) && (
-        <Callout tone="neutral" role="status" icon="time">
-          Filling {(run.data ?? compare.data)?.points.length ?? 0} points, behind the ready tasks.
-        </Callout>
-      )}
-    </div>
+      </WhyOff>
+      <OutsideSheet>
+        <ActionError error={run.error} what="run the benchmarks" />
+      </OutsideSheet>
+    </>
   );
 }
 
@@ -167,12 +195,21 @@ export function BenchmarksView({ project }: { project: string }) {
       subtitle="Copies of past tasks, run dry again whenever the workflow, fact or the harness changes."
       sidebar={<ImproveNav project={project} view="benchmarks" />}
       actions={
-        <Actions
-          project={project}
-          onAdd={() => {
+        <Button
+          writes
+          onClick={() => {
             setAdding(true);
           }}
-        />
+        >
+          <Icon name="add" />
+          Add task
+        </Button>
+      }
+      more={
+        <>
+          <RunAll project={project} tasks={tasks.data ?? []} />
+          <Compare project={project} />
+        </>
       }
     >
       {adding && (
@@ -189,6 +226,7 @@ export function BenchmarksView({ project }: { project: string }) {
           }
         />
       )}
+      <BenchmarkFill project={project} />
       <LiveQuery
         query={tasks}
         source="the benchmarks"
@@ -204,12 +242,12 @@ export function BenchmarksView({ project }: { project: string }) {
           ) : (
             <DataTable
               label="Benchmark tasks"
-              columns={columns(project)}
+              columns={columns(project, firstScore(data))}
               rows={data}
               rowKey={(task) => task.key}
               linked
               rowKeys="Benchmarks"
-              minWidth="min-w-[56rem]"
+              minWidth="min-w-[48rem]"
             />
           )
         }

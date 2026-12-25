@@ -62,7 +62,7 @@ async def test_a_lost_benchmark_run_starts_no_live_run_and_counts_as_no_repetiti
     assert record.note is not None
     assert "dry run" in record.note
     [point] = (await client.get(f"{URL}/tasks/{keys[0]}/points")).json()
-    assert (point["runs"], lost.run_id in point["run_ids"]) == (2, False)
+    assert (point["runs"], lost.run_id in [each["id"] for each in point["run_list"]]) == (2, False)
 
 
 async def test_a_dry_run_is_never_started_again_as_a_live_one(

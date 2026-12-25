@@ -4,7 +4,9 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
+import { Sheet, SheetTitle } from "@/components/ui/sheet";
 import type { IconName } from "@/lib/icons";
+import { useNarrow } from "@/lib/narrow";
 
 // The Improve tab's calls to action (docs/spec/experiments.md, The Improve tab): each a `Button`
 // with `writes`, so a `read` viewer sees it disabled with its tooltip. What opens AI edit (New experiment, New scorer,
@@ -15,7 +17,10 @@ export interface MenuChoice {
   label: string;
 }
 
-/** A button that opens a menu of choices, the action taken with the one picked (Compare's experiment, a range). */
+/**
+ * A button that opens a menu of choices, the action taken with the one picked (Compare's experiment, a range); on a
+ * narrow window the menu is a sheet, which opens from the `⋯` sheet too.
+ */
 export function ChoiceButton({
   label,
   icon,
@@ -43,48 +48,58 @@ export function ChoiceButton({
   size?: "default" | "sm";
 }) {
   const [open, setOpen] = useState(false);
-  return (
-    <Popover
-      open={open}
-      onClose={() => {
-        setOpen(false);
+  const narrow = useNarrow();
+  const close = () => {
+    setOpen(false);
+  };
+  const trigger = (
+    <Button
+      writes
+      variant="secondary"
+      size={size}
+      pending={pending}
+      disabled={disabled}
+      aria-expanded={open}
+      aria-haspopup="menu"
+      onClick={() => {
+        if (!open) onOpen?.();
+        setOpen(!open);
       }}
-      align="end"
-      className="w-64 p-1"
-      trigger={
-        <Button
-          writes
-          variant="secondary"
-          size={size}
-          pending={pending}
-          disabled={disabled}
-          aria-expanded={open}
-          aria-haspopup="menu"
+    >
+      <Icon name={icon} />
+      {label}
+    </Button>
+  );
+  const list = (
+    <Menu label={menu}>
+      {choices.length === 0 && <p className="px-2 py-1.5 text-sm text-ink-muted">{empty}</p>}
+      {choices.map((choice) => (
+        <MenuItem
+          key={choice.id}
           onClick={() => {
-            if (!open) onOpen?.();
-            setOpen(!open);
+            close();
+            onPick(choice.id);
           }}
         >
-          <Icon name={icon} />
-          {label}
-        </Button>
-      }
-    >
+          {choice.label}
+        </MenuItem>
+      ))}
+    </Menu>
+  );
+  if (narrow)
+    return (
+      <>
+        {trigger}
+        <Sheet open={open} onClose={close} label={menu}>
+          <SheetTitle>{menu}</SheetTitle>
+          {list}
+        </Sheet>
+      </>
+    );
+  return (
+    <Popover open={open} onClose={close} align="end" className="w-64 p-1" trigger={trigger}>
       <p className="px-2 pt-1 pb-1.5 text-xs text-ink-muted">{menu}</p>
-      <Menu label={menu}>
-        {choices.length === 0 && <p className="px-2 py-1.5 text-sm text-ink-muted">{empty}</p>}
-        {choices.map((choice) => (
-          <MenuItem
-            key={choice.id}
-            onClick={() => {
-              setOpen(false);
-              onPick(choice.id);
-            }}
-          >
-            {choice.label}
-          </MenuItem>
-        ))}
-      </Menu>
+      {list}
     </Popover>
   );
 }

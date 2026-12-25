@@ -2,17 +2,22 @@ import { useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
+import { AddToBenchmarks } from "@/components/improve/add-to-benchmarks";
 import { InstructionForm, StopForm } from "@/components/run/run-actions";
 import { Button } from "@/components/ui/button";
 import { usePageActions } from "@/lib/page-actions";
+import { isInternalKey } from "@/lib/task-key";
 
 type Run = Schemas["RunDetail"];
 
 /**
- * The run's actions, split for its header: the main one (Add instruction), the others (Stop, `DetailHeader`'s `more`)
- * and what they open (the form, then the notice it leaves), under the header.
+ * The run's actions, split for its header: the main one (Add instruction), the others (Add to benchmarks, also once
+ * the run ended, then Stop: `DetailHeader`'s `more`) and what they open (the form, then the notice it leaves), under the header.
  */
-export function useRunActions(run: Run): { actions: ReactNode; more: ReactNode; panel: ReactNode } {
+export function useRunActions(
+  run: Run,
+  project: string | undefined,
+): { actions: ReactNode; more: ReactNode; panel: ReactNode } {
   const [open, setOpen] = useState<"stop" | "instruction" | null>(null);
   const [notice, setNotice] = useState<string>();
   const active = run.status !== "finished";
@@ -45,11 +50,18 @@ export function useRunActions(run: Run): { actions: ReactNode; more: ReactNode; 
       Add instruction
     </Button>
   );
-  const more = active && (
-    <Button writes variant="destructive" onClick={stop}>
-      <Icon name="stop" />
-      Stop
-    </Button>
+  // an internal task's run (a scheduled task's, a chat's, a benchmark's own) is no task to copy from here
+  const benchmarks = project !== undefined && !isInternalKey(run.task_key);
+  const more = (active || benchmarks) && (
+    <>
+      {benchmarks && <AddToBenchmarks project={project} taskKey={run.task_key} />}
+      {active && (
+        <Button writes variant="destructive" onClick={stop}>
+          <Icon name="stop" />
+          Stop
+        </Button>
+      )}
+    </>
   );
   const panel = (open !== null || notice) && (
     <div className="flex flex-col gap-3">

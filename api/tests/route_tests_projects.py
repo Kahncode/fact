@@ -81,6 +81,9 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/benchmarks/points", "GET"): [
         "test_benchmark_tasks.test_points_report_medians_of_cost_machine_time_and_each_score_and_the_runtime_versions_seen",
     ],
+    ("/api/v1/projects/{project}/benchmarks/fill", "GET"): [
+        "test_benchmark_fills.test_a_benchmark_task_says_where_it_stands_against_the_current_key_and_the_fill_how_far_it_is",
+    ],
     ("/api/v1/projects/{project}/benchmarks/run", "POST"): [
         "test_benchmark_fills.test_a_config_version_made_current_fills_its_point_to_repetitions_and_never_runs_a_full_one_again",
     ],
