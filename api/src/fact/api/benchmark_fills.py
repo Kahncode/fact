@@ -4,25 +4,22 @@ Benchmark fills (`docs/spec/benchmarks.md`, Benchmarks): what runs a project's m
 A fill names points (`BenchmarkFill.points`) and runs their missing repetitions as background runs
 (`fact.api.benchmark_starts`), one at a time per task, until every one is full. A project has at most one open: a
 trigger during it adds its points to it. `fill` takes, for each benchmark task asked (every one not deleted, or one),
-and each forced variant asked (none, or a Compare's one per variant), the latest point of the *current key*: the config
-version and fact version its runner last made current (`BenchmarkState`, `record_current`); none yet makes one, with
-the project's `repetitions`. A full point is never run again: the same key gives the same setup. A `drift` fill makes a
-new point beside a full one of the current key, to measure what changed outside the code.
+the latest point of the *current key*: the config version and fact version its runner last made current
+(`BenchmarkState`, `record_current`); none yet makes one, with the project's `repetitions`. A full point is never run
+again: the same key gives the same setup. A `drift` fill makes a new point beside a full one of the current key, to
+measure what changed outside the code. A point of another key is never filled (`still_fills`).
 
-A *comparison*'s points (a variant forced, Compare) outlive the key they were made at: they fill to the end whatever
-version is made current meanwhile (`still_fills`), each run on the version current when it starts, and Compare asked
-again while one goes joins it. Its runs take hours, versions change several times a day, and one that started again at
-each would never end. Only a variant the project no longer declares ends it (`drop_undeclared`).
+A fill keeps the timeline alone: a comparison's runs are its own (`fact.api.comparison_steps`), though its default's
+are the current key's ordinary runs, on the point a fill would fill (`point_at`).
 
 The triggers: a version made current that changed the key (`config`, `fact`), with `on_change`; the `drift` cron,
-read at each task sync pass (`drift_due`); Run and Compare on the Benchmarks view (`run`, `compare`).
+read at each task sync pass (`drift_due`); Run on the Benchmarks view (`run`).
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from fact.api.benchmark_points import is_full, point_runs
-from fact.api.forced_starts import declares
 from fact.core.benchmarks import (
     BenchmarkFill,
     BenchmarkPoint,
@@ -34,14 +31,13 @@ from fact.core.benchmarks import (
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
-from fact.core.project_config import ProjectConfig
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
 log = get_logger(__name__)
 
-CONFIG, FACT, DRIFT, RUN, COMPARE = "config", "fact", "drift", "run", "compare"  # what asked for a fill
+CONFIG, FACT, DRIFT, RUN = "config", "fact", "drift", "run"  # what asked for a fill
 
 
 class NoKeyError(Exception):
@@ -94,42 +90,17 @@ async def open_fill(session: AsyncSession, project_id: int) -> BenchmarkFill | N
 
 
 def still_fills(point: BenchmarkPoint, key: Key) -> bool:
-    """Whether a fill still runs the point at `key`: one of that key, or a comparison's, whatever its key."""
-    current = (point.config_version, point.fact_version) == (key.config_version, key.fact_version)
-    return current or point.forced is not None
+    """Whether a fill still runs the point at `key`: one of that key."""
+    return (point.config_version, point.fact_version) == (key.config_version, key.fact_version)
 
 
-async def drop_undeclared(session: AsyncSession, project_id: int, config: ProjectConfig) -> None:
-    """Take out of the open fill the points forcing a variant `config` no longer declares: every start is refused."""
-    filling = await open_fill(session, project_id)
-    if filling is None:
-        return
-    points = await session.scalars(select(BenchmarkPoint).where(BenchmarkPoint.id.in_(filling.points)))
-    gone = {point.id for point in points if point.forced is not None and not declares(config, point.forced)}
-    if gone:
-        filling.points = [point_id for point_id in filling.points if point_id not in gone]
-        await session.commit()
-        log.info("benchmark_comparison_dropped", project_id=project_id, fill=filling.id, points=sorted(gone))
-
-
-async def _going(session: AsyncSession, filling: BenchmarkFill | None, forced: Sequence[Forced | None]) -> set[str]:
-    """Return the tasks whose comparison of the variants `forced` the open fill has not run whole yet."""
-    if filling is None or None in forced:
-        return set()
-    query = select(BenchmarkPoint).where(BenchmarkPoint.id.in_(filling.points))
-    points = [point for point in await session.scalars(query) if point.forced in forced]
-    runs = await point_runs(session, points)
-    return {point.task_key for point in points if not is_full(point, runs[point.id])}
-
-
-async def fill(  # noqa: PLR0913 - what the trigger asks, each a keyword
+async def fill(
     session: AsyncSession,
     project: Project,
     config: BenchmarksConfig,
     trigger: str,
     *,
     tasks: Sequence[str] | None = None,
-    forced: Sequence[Forced | None] = (None,),
 ) -> BenchmarkFill | None:
     """
     Add the current key's points of `tasks` (None: every benchmark task) to the project's open fill, else a new one.
@@ -147,14 +118,9 @@ async def fill(  # noqa: PLR0913 - what the trigger asks, each a keyword
     if not keys:
         return None
     joined = await open_fill(session, project.id)
-    going = await _going(session, joined, forced)
     points = [
-        await _point(
-            session, project.id, task_key, key, forced=each, repetitions=config.repetitions, drift=trigger == DRIFT
-        )
+        await point_at(session, project.id, task_key, key, repetitions=config.repetitions, drift=trigger == DRIFT)
         for task_key in keys
-        if task_key not in going
-        for each in forced
     ]
     if joined is None:
         joined = BenchmarkFill(project_id=project.id, points=[], triggers=[], scorers=[])
@@ -167,17 +133,17 @@ async def fill(  # noqa: PLR0913 - what the trigger asks, each a keyword
     return joined
 
 
-async def _point(  # noqa: PLR0913 - the point's key
+async def point_at(  # noqa: PLR0913 - the point's key
     session: AsyncSession,
     project_id: int,
     task_key: str,
     key: Key,
     *,
-    forced: Forced | None,
     repetitions: int,
-    drift: bool,
+    forced: Forced | None = None,
+    drift: bool = False,
 ) -> BenchmarkPoint:
-    """Return the task's latest point of the key and variant, a new one when it has none (or, on drift, a full one)."""
+    """Return the task's latest point of the key (and the variant a comparison forces), a new one if none (on drift, if full)."""
     query = select(BenchmarkPoint).where(
         BenchmarkPoint.project_id == project_id,
         BenchmarkPoint.task_key == task_key,

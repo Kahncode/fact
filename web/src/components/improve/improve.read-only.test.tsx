@@ -17,7 +17,7 @@ import { renderWithRouter } from "@/test/render";
 // (an admin's, as AI edit is) disabled with AI edit's.
 
 const VIEWS: [string, ReactElement, string[]][] = [
-  ["Benchmarks", <BenchmarksView project={PROJECT} />, ["Add task", "Compare", "Run all"]],
+  ["Benchmarks", <BenchmarksView project={PROJECT} />, ["Add task", "Run all"]],
   ["a benchmark task", <BenchmarkTaskView project={PROJECT} taskKey={BENCH} />, ["Run", "Delete"]],
   ["Experiments", <ExperimentsView project={PROJECT} />, ["New experiment"]],
   [

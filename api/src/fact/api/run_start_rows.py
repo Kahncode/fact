@@ -73,7 +73,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
 
     `scores`: a scoring run's scored runs, its trigger `score` (`fact.core.scorers`), started by the scheduler.
     `waiting_start`: the start waits for a runner to serve its project (`fact.api.waiting_starts`), holding no slot.
-    `benchmark`: a benchmark run's point, recorded beside it (`BenchmarkRun`), its trigger `benchmark`.
+    `benchmark`: a benchmark run's point and comparison, recorded beside it (`BenchmarkRun`), its trigger `benchmark`.
     """
     project = await session.scalar(select(Project).where(Project.name == found.ref.name))
     if project is None:
@@ -117,7 +117,14 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             if pool is not None:
                 await record_grant(session, pool, utcnow())
             if benchmark is not None:
-                session.add(BenchmarkRun(run_id=run_id, point_id=benchmark.point_id, scorers=list(benchmark.scorers)))
+                session.add(
+                    BenchmarkRun(
+                        run_id=run_id,
+                        point_id=benchmark.point_id,
+                        scorers=list(benchmark.scorers),
+                        comparison_id=benchmark.comparison_id,
+                    )
+                )
             session.add_all([ScoringRunTarget(scoring_run_id=run_id, run_id=scored) for scored in scores or []])
             await session.commit()
         except IntegrityError:

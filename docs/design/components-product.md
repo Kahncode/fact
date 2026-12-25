@@ -406,7 +406,7 @@ The chart is a `sage-ink` median line with dots over a `sage/40` band from the l
 
 ### ChoiceButton
 
-A secondary `Button` opening a `Menu` of choices: Compare's experiments, Score past runs' ranges. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
+A secondary `Button` opening a `Menu` of choices: Score past runs' ranges. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
 
 ### Recommendation
 

@@ -20,6 +20,7 @@ from fact.api.auth.resolvers import by_project
 from fact.api.events import ChangeEvent, ChangeType
 from fact.core.artifacts import step_key
 from fact.core.benchmarks import BenchmarkTask
+from fact.core.comparisons import Comparison
 from fact.core.enums import ProjectVisibility, StepStatus
 from fact.core.exposures import RunExposure
 from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
@@ -34,6 +35,7 @@ LOG = "cloning\nexport GITHUB_TOKEN=[scrubbed]\ndone, no newline at the end é" 
 NOT_PUBLIC = ["priv", "inner", "nope"]  # private, internal (public on paper: internal wins), unknown
 PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks"}
 NOTIFICATION_IDS = {"pub": 1, "priv": 2, "inner": 3}  # each project's one Inbox item, a gate its run waits at
+COMPARISON_IDS = {"pub": 1, "priv": 2, "inner": 3}
 
 
 class _Handle:
@@ -100,6 +102,9 @@ async def seeded(app: FastAPI) -> FastAPI:
             session.add(RunOutputRow(run_id=run_id, key="k", output_type="proposal"))  # `_url` names an output `k`
             session.add(MirroredTask(key=_task(name), project=name, title="t", state="open", body="b"))
             session.add(BenchmarkTask(project_id=row.id, task_key=_task(name)))  # the task is a benchmark task too
+            compared = {"experiment": "log", "variants": ["on"], "runs_each": 1, "config_version": "c"}
+            compared |= {"id": COMPARISON_IDS[name], "project_id": row.id, "fact_version": "f"}
+            session.add(Comparison(**compared))
             await session.flush()  # the run, before the notification and the exposure about it
             session.add(RunExposure(run_id=run_id, experiment="log", variant="default"))  # `_url` names it
             session.add(
@@ -152,6 +157,7 @@ def _url(path: str, name: str) -> str:
         "gate_id": "needs_human-1",
         "name": "log",
         "notification_id": str(NOTIFICATION_IDS.get(name, 0)),
+        "comparison_id": str(COMPARISON_IDS.get(name, 0)),
     }
     return re.sub(r"{([^}]+)}", lambda m: values.get(m.group(1), "x"), path)
 

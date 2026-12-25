@@ -228,7 +228,7 @@ On a narrow window the views are behind one button, and a stage opens full scree
 
 Improve holds Benchmarks, Experiments and Scorers ([experiments and benchmarks](experiments-and-benchmarks.md)). Every reader sees it, with the actions off.
 
-A benchmark's history (`lib/benchmark-history.ts`) names everything that changed before each version: the config, fact, the harness's version and the served model. A comparison's points are shown apart, since a forced variant is not on the timeline.
+A benchmark's history (`lib/benchmark-history.ts`) names everything that changed before each version: the config, fact, the harness's version and the served model.
 
 An experiment compares every variant with its default arm (`lib/arm-change.ts`). It shows "too few runs" while either arm has fewer than 5 exposed runs, and "no clear change" while their 90% intervals overlap, because the difference may be chance. The share of runs that succeeded has a Wilson interval, worked out in the browser.
 

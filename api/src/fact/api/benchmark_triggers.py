@@ -3,8 +3,7 @@ What starts a benchmark fill on its own (`fact.api.benchmark_fills`): a version 
 
 - `version_current`: a project's runner made a version current (`POST .../route-holds/release`, its build id and fact
   version). The key it records (`record_current`) changed: a comparison of a variant the project no longer declares
-  ends (`drop_undeclared`), and with `benchmarks.on_change` (default true), every
-  benchmark task's new point is filled.
+  ends (`end_undeclared`), and with `benchmarks.on_change` (default true), every benchmark task's new point is filled.
 - `drift_due`: at each task sync pass, a project with benchmark tasks whose `drift` cron fired since its last drift
   fill (or since its key was made current, the first time) gets a drift fill: every full point of the current key gets
   a new one. Read from state each pass, as nothing in the API ticks. A paused project gets none: one whose cron fired
@@ -15,46 +14,29 @@ Each fills the project's pool after, so a benchmark run starts once nothing else
 
 from datetime import datetime
 
+from fact.api.benchmark_config import config_now
 from fact.api.benchmark_fills import (
     CONFIG,
     DRIFT,
     FACT,
     NoKeyError,
     config_of,
-    drop_undeclared,
     fill,
     record_current,
     state_of,
 )
-from fact.api.projects import registered
+from fact.api.comparison_steps import end_undeclared
 from fact.api.scheduler import start_ready
-from fact.api.task_ref import TaskReadError, project_files
 from fact.core.benchmarks import BenchmarkState, BenchmarkTask
-from fact.core.config_files import ConfigError
 from fact.core.cron import last_fire
 from fact.core.logging import get_logger
 from fact.core.models import Project
-from fact.core.project_config import ProjectConfig
-from fact.core.settings import Settings
 from fact.core.version import VERSION
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 
 log = get_logger(__name__)
-
-
-async def config_now(settings: Settings, session: AsyncSession, name: str) -> ProjectConfig | None:
-    """Return the project's config; None when it cannot be read (logged)."""
-    ref = next((r for r in await registered(session) if r.name == name), None)
-    if ref is None:
-        return None
-    try:
-        config, _ = await project_files(settings, ref)
-    except (ConfigError, TaskReadError) as exc:
-        log.warning("benchmark_config_unread", project=name, error=str(exc))
-        return None
-    return config
 
 
 async def _has_tasks(session: AsyncSession, project_id: int) -> bool:
@@ -78,7 +60,7 @@ async def version_current(state: State, project: str, build_id: str, fact_versio
             config = await config_now(state.settings, session, project)
             if config is None:
                 return
-            await drop_undeclared(session, row.id, config)
+            await end_undeclared(session, row.id, config)
             if not config.benchmarks.on_change:
                 return
             await fill(session, row, config.benchmarks, CONFIG if CONFIG in changed else FACT)

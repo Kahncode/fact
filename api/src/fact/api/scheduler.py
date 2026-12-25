@@ -20,7 +20,7 @@ has one, counts the runs holding one of its slots, on every machine of the pool.
    their last heartbeat). The reason says which, pool by pool, before any candidate is read;
 5. starts nothing when no candidate is ready (`fact.api.candidates`, in start order); with no candidate and no run
    asking for a slot, it starts a background run instead: a scoring run (`fact.api.scoring_starts`), else a
-   benchmark run of an open fill (`fact.api.benchmark_starts`);
+   benchmark run of a comparison or an open fill (`fact.api.benchmark_starts`);
 6. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; an internal task
    is read again by the start itself) and starts the first still valid through `start_task` (`POST /runs` with
    `scheduled: true`), which picks its pool and refuses (409) one closed, held or taken since: it goes on with the
@@ -44,6 +44,7 @@ from fact.api import upgrade_hold
 from fact.api.analysis_requests import start_scored
 from fact.api.benchmark_starts import start_background
 from fact.api.candidates import candidates, still_ready
+from fact.api.comparison_steps import settle_project
 from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
@@ -56,6 +57,7 @@ from fact.api.run_counts import slot_requests
 from fact.api.scheduler_switch import is_on
 from fact.api.slots import grant
 from fact.api.start_waiting import start_waiting
+from fact.core.benchmarks import is_benchmark_task
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -277,13 +279,19 @@ async def run_ended(state: State, project: str, task_key: str) -> None:
     """
     Handle a run's end, then fill the slot it freed.
 
-    It holds the run's issue if it reached the failure cap, and starts the analyses that waited for its scores.
+    It holds the run's issue if it reached the failure cap, moves on the comparisons a benchmark run counts for, and
+    starts the analyses that waited for its scores.
     """
     try:
         async with state.sessions() as session:
             await hold_failure_capped(state.settings, session, project, task_key)
     except Exception:
         log.exception("task_hold_failed", task_key=task_key)
+    if is_benchmark_task(task_key):
+        try:
+            await settle_project(state, project)
+        except Exception:
+            log.exception("comparisons_settle_failed", project=project)
     try:
         await start_scored(state, project)
     except Exception:
