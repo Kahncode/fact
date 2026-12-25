@@ -141,23 +141,28 @@ It covers every Supabase service fact uses: the database, Storage (the runs' log
 
 | Source | What the script reads |
 | --- | --- |
-| Usage meters, per day over 60 days | Egress, database size, storage size, monthly active users, logs ingested |
+| Usage meters, per day over the last 31 days | Egress, in all and per service (the database's pooler, Storage, Auth and the others), database size, storage size, monthly active users, logs ingested |
+| The subscription | The billing cycle's start and end, and what the plan includes of each meter |
 | Request counts | Auth, REST, Realtime and Storage requests over time |
 | Performance advisors | The lints: a missing index, an unused index, a health or security warning |
 | `pg_stat_statements` | Each query's shape, how many times it ran, the rows it returned and its time, since the statistics were last reset |
 
 A finding is any of:
 
-- a meter whose last day is more than 50% above its 7-day average;
-- egress on course to pass 80% of the month's quota;
+- a meter whose last day is more than 50% above its 7-day average, egress judged in all and for each service, above a minimum amount;
+- egress on course to pass 80% of what the plan includes, by the end of the billing cycle, cached and uncached each against its own quota;
 - a new advisor lint;
 - a statement over a share of all calls or all rows (20%), or over a rate of calls per hour.
+
+Why egress per service: the total does not say where to look. The database's egress comes from queries, Storage's from files read back, and each is a different design to fix.
+
+Why the billing cycle and not the month: the quota resets at the cycle's end, which falls on any day. Reading the quota from the subscription keeps it right when the plan changes.
 
 Rows returned stand in for bytes sent, since Postgres counts no bytes per query. Rates are counted from the statistics' last reset, so no snapshot is kept between runs.
 
 The agent judges whether a statement's count is excessive for the work behind it: a statement that runs once per open page every few seconds, or once per task on each event, is a design to fix even when the database keeps up. Each excessive one is an idea.
 
-The usage meters, request counts and advisors are read with a Supabase access token that holds only `analytics_usage_read` and `advisors_read`. The statements are read through a Postgres role of its own, granted `pg_read_all_stats` and no table. Values in a query are replaced by placeholders, so the statistics hold no data.
+The usage meters, request counts and advisors are read with a Supabase access token that holds only `billing_read`, `analytics_usage_read` and `advisors_read`. The usage meters and the subscription need `billing_read`. The statements are read through a Postgres role of its own, granted `pg_read_all_stats` and no table. Values in a query are replaced by placeholders, so the statistics hold no data.
 
 ### The Railway sanity report
 
