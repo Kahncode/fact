@@ -55,6 +55,11 @@ function shownFields(step: Step): Record<string, unknown> | undefined {
   return fields.length > 0 ? Object.fromEntries(fields) : undefined;
 }
 
+/** The inputs the step's row holds, without its files: all there is once its run's files were deleted. */
+export function rowInputs(step: Step): StepInputs {
+  return { fields: shownFields(step), file: undefined, prompt: undefined };
+}
+
 /** The step's inputs: the row's fields at once, its files once read; all undefined when it has none. */
 export function useStepInputs(step: Step): StepInputs {
   const file = useArtifact(step, artifactOf(step, "input_artifact"));

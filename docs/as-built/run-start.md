@@ -160,6 +160,6 @@ A run gets the note its task's last run left, whatever that run's outcome: what 
 
 Only the latest finished run counts, skipping starts that never reached Temporal. An older note is never used, because it describes an older state of the branch.
 
-There is none when that run left none: writing it failed, or no workflow code ran at its end (a forced stop, or an end recorded from Temporal). There is none either after a planning run whose draft was discarded or settled by an answer on its task, since Plan then starts afresh.
+There is none when that run left none: writing it failed, or no workflow code ran at its end (a forced stop, or an end recorded from Temporal). A task reopened after its last run's files were deleted has none ([retention](artifacts-and-streams.md#retention)). There is none either after a planning run whose draft was discarded or settled by an answer on its task, since Plan then starts afresh.
 
 A scheduled task's run never gets one: each is new work on a fresh branch.

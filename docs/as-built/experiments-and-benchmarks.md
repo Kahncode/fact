@@ -146,7 +146,7 @@ fact's built-in `analyze` workflow analyses an experiment ([built-in workflows](
 
 Arms compare by medians, each with a 90% bootstrap interval, whole and split by work type and by complexity. Volumes are small, so a mean would follow one outlier, and a variant may help one sort of task and hurt another. The bootstrap is seeded: the same runs give the same intervals.
 
-The agent also gets the last 12,000 bytes of a transcript from up to three runs per arm, marked as cut. They come as untrusted data in its context, not as files in its workspace.
+The agent also gets the last 12,000 bytes of a transcript from up to three runs per arm, marked as cut; one deleted since is left out. They come as untrusted data in its context, not as files in its workspace.
 
 Its answer is the run's `report` output: `continue`, `ship` or `stop`, a confidence of `directional`, `moderate` or `strong`, a summary and the report.
 

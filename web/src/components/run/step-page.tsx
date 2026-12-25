@@ -184,7 +184,14 @@ export function StepPage({
         </section>
       )}
       {output ? (
-        <StepOutput key={step.id} step={step} project={project} steering={steering} above={above} />
+        <StepOutput
+          key={step.id}
+          step={step}
+          project={project}
+          steering={steering}
+          above={above}
+          filesDeleted={Boolean(run.files_deleted_at)}
+        />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
           {above}

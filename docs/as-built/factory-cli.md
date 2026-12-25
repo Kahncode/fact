@@ -260,7 +260,7 @@ The worker logs of generations that are gone go too, with each `<name>.log.1` an
 
 It deletes the artifacts and the step logs of every ended run, and keeps every row of the database. A reference to a deleted artifact answers 404. It reads the database directly, so it works without the API, and never touches an open run.
 
-This is a factory on your own machine only. A hosted factory keeps its artifacts forever ([artifacts and streams](artifacts-and-streams.md)).
+This is a factory on your own machine only. A hosted factory deletes a run's files by itself, 30 days after the run ended ([artifacts and streams](artifacts-and-streams.md#retention)).
 
 It then removes what is left of those runs' workspaces and sandboxes: their folders in `workspaces/`, their containers and volumes, and each stopped shared light container whose session folders all belong to ended runs. A running one is left to its runner, which stops it once idle.
 

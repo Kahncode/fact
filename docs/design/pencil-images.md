@@ -69,7 +69,7 @@ An empty state's sketch is a `Sketch` (`web/src/components/sketches.tsx`): a `Pe
 | `seedling` | A seedling in its pot | No project yet; no experiment; no proposal yet; no finished task yet. |
 | `ticked` | A list, every line ticked | No open task; no task ready. |
 | `clock` | An alarm clock, asleep | No scheduled task; a benchmark task that never ran; no usage yet. |
-| `folder` | An empty folder | No file; no scorer; no change yet in a session's panel. |
+| `folder` | An empty folder | No file, or a run's files deleted; no scorer; no change yet in a session's panel. |
 | `boat` | A paper boat on calm water | No run yet; no benchmark; no stage, step or version ran. |
 | `signpost` | A signpost pointing both ways | A page or project that is not there. |
 | `factory` | A small factory, nothing running | No runner connected. |
