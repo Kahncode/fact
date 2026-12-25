@@ -21,16 +21,15 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.follow_ups import FOLLOW_UPS_STAGE
     from fact.sdk.plan_land import LAND_STAGE, MERGE_PLAN_STAGE, PLAN_PR_STAGE
     from fact.sdk.run_workspace import SETUP_STAGE
-    from fact.sdk.stages import Stage
+    from fact.sdk.stages import AnyAgentStepStage, FoldedStage, Stage
 
 PREPARE_STAGE = "prepare"  # recorded by the `prepare_workspace` activity itself
 
 RUNNER_STAGES = (Stage("Prepare workspace", StepExecutor.SHELL, id=PREPARE_STAGE),)
 WORKSPACE_STAGES = (
     Stage("Set up workspace", StepExecutor.SHELL, id=SETUP_STAGE),
-    Stage(
-        "Checkpoint", StepExecutor.SHELL, id=CHECKPOINT_STAGE
-    ),  # recorded by the `checkpoint` activity, when it pushes
+    # recorded by the `checkpoint` activity, when it pushes
+    FoldedStage("Checkpoint", StepExecutor.SHELL, id=CHECKPOINT_STAGE),
 )
 PLANNING_STAGES = (  # a planning commit: its work branches pushed, their PRs opened, checked and merged
     Stage("Push the plan", StepExecutor.SHELL, id=LAND_STAGE),  # recorded by `land_plan`
@@ -39,7 +38,7 @@ PLANNING_STAGES = (  # a planning commit: its work branches pushed, their PRs op
     Stage("Merge the plan", StepExecutor.GITHUB, id=MERGE_PLAN_STAGE),
 )
 ASKING_STAGES = (
-    Stage("Ask Human", StepExecutor.GATE, id=QUESTION_STAGE),
-    Stage("Read the answer", StepExecutor.AGENT, id=ANSWER_STAGE),
+    AnyAgentStepStage("Ask Human", StepExecutor.GATE, id=QUESTION_STAGE),
+    AnyAgentStepStage("Read the answer", StepExecutor.AGENT, id=ANSWER_STAGE),
     Stage("File follow-ups", StepExecutor.GITHUB, id=FOLLOW_UPS_STAGE),  # recorded by `file_follow_ups`
 )

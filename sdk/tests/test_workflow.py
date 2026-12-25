@@ -35,6 +35,27 @@ def test_the_manifest_is_derived_from_the_stage_attributes() -> None:
     assert FactWorkflow.manifest() == []  # the base class keeps its own empty manifest
 
 
+def test_an_agent_with_then_is_an_alternative_path_off_the_stage_declared_before_it() -> None:
+    class Paths(FactWorkflow):
+        build = Agent("Build")
+        check = Checks(["test"], fix=build)
+        tidy = Agent("Tidy", then=check)
+        polish = Agent("Polish", then=build)  # leaves from the main path, not from the alternative before it
+        ship = Stage("Ship", StepExecutor.GITHUB)
+
+    class StartsWithThen(Paths):
+        build = Agent("Build", then=Paths.ship)  # keeps its first place: nothing declared to leave from
+
+    def graph(workflow_class: type[FactWorkflow]) -> dict[str, tuple[str, str | None, str | None]]:
+        return {s["id"]: (s["place"], s["leaves_from"], s["returns_to"]) for s in workflow_class.manifest()}
+
+    paths = graph(Paths)
+    assert paths["tidy"] == ("alternative_path", "fact_check", "test")
+    assert paths["polish"] == ("alternative_path", "fact_check", "build")
+    assert paths["ship"] == ("main_path", None, None)
+    assert graph(StartsWithThen)["build"] == ("main_path", None, None)
+
+
 def test_a_subclass_inherits_its_bases_stages() -> None:
     class More(Declared):
         extra = Stage("Extra", StepExecutor.GATE)

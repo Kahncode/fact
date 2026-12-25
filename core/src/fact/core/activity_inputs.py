@@ -13,6 +13,7 @@ from fact.core.enums import (
     NotificationSeverity,
     NotificationType,
     RunOutcome,
+    StagePlace,
     StepExecutor,
     StepOutcome,
 )
@@ -68,6 +69,9 @@ class ManifestEntry(_Input):
     label: str
     executor: StepExecutor
     loops_to: str | None = None  # the stage a failure here loops back to
+    place: StagePlace = StagePlace.MAIN_PATH
+    leaves_from: str | None = None  # an alternative path's: the stage of the main path it leaves from
+    returns_to: str | None = None  # and the stage it returns to; None: further back (`loops_to`), or nowhere
 
 
 class RunStartedInput(_Input):

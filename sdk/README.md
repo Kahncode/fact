@@ -46,6 +46,7 @@ These hold for fact's own workflows and for every project's.
 - Write only `async def steps(self)`, never `@workflow.run`.
 - Import only `fact.sdk`, and the project's own `.fact` modules relatively (`from ..workflows.standard import Standard`).
 - Declare each stage once, as a class attribute. Its id is the attribute's name; never write it a second time.
+- Declare the stages in the order a run goes through them: that order is the run graph's main path. An `Agent` with `then=` is an alternative path off the stage declared before it, and a library step declares its own inner shape (`entries()`). A project writes no graph.
 - Never catch `FailureError` or `ActivityError`, never pass a workspace, never call `limit_text`: the framework does all three. Stop needs no handling either.
 - Set a harness or a model in code only (`claude_code(model=...)`), never in a workflow file or `project.yaml`.
 - A session stopped at its step's time or turn limit is committed and resumed by the framework, at most `max_continuations` times (`step_defaults.agent`, 3) and only while it changes the workspace. It ends `stopped_by_monitor` past that, as a shell step does at its limit. Never write a loop for it.

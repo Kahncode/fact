@@ -11,26 +11,39 @@ class Standard(Workflow):
 
 The manifest is derived from them (`derive_manifest`) plus the framework's lifecycle stages, so a stage id is never
 written twice. A `StageGroup` declares a library's stages, whose ids are the library's.
+
+Each stage has a place in the graph (`StagePlace`). The order of the declarations is the main path; a library step
+declares which of its own stages are alternative paths, and an `Agent` with `then=` is one off the stage declared
+before it. A project writes no graph.
 """
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.enums import StepExecutor
+    from fact.core.enums import StagePlace, StepExecutor
 
 
 @dataclass(frozen=True)
 class ManifestStage:
-    """One node of a workflow's expected graph; `loops_to` is the stage a failure here loops back to."""
+    """
+    One node of a workflow's expected graph; `loops_to` is the stage a failure here loops back to.
+
+    A stage on an alternative path leaves from a stage of the main path (`leaves_from`) and returns to one
+    (`returns_to`); without `returns_to` it goes further back, to its `loops_to`, or returns nowhere. A workflow's version
+    is its stages' ids, executors and `loops_to` alone (`fact.api.insight_versions`): the rest makes no new one.
+    """
 
     id: str
     label: str
     executor: StepExecutor
     loops_to: str | None = None
+    place: StagePlace = StagePlace.MAIN_PATH
+    leaves_from: str | None = None
+    returns_to: str | None = None
 
 
 class Stage:
@@ -46,6 +59,7 @@ class Stage:
     needs_runner = False
     asks = False  # its sessions may ask a person: the asking stages join the manifest
     shares_stages = False  # its stages may be another such declaration's too (two `Checks` running `test`): listed once
+    place = StagePlace.MAIN_PATH
 
     def __init__(
         self,
@@ -89,11 +103,23 @@ class Stage:
     def entries(self) -> list[ManifestStage]:
         """Return the manifest entries this declaration adds."""
         target = self.loops_to.entry_id if isinstance(self.loops_to, Stage) else self.loops_to
-        return [ManifestStage(self.id, self.label, self.executor, target)]
+        return [ManifestStage(self.id, self.label, self.executor, target, self.place)]
 
     def __repr__(self) -> str:
         """Show the stage's id, or its label before it has one."""
         return f"{type(self).__name__}({self._id or self.label!r})"
+
+
+class FoldedStage(Stage):
+    """A stage drawn inside the step it follows, never as a node of its own."""
+
+    place = StagePlace.FOLDED
+
+
+class AnyAgentStepStage(Stage):
+    """A stage any agent step may lead to."""
+
+    place = StagePlace.ANY_AGENT_STEP
 
 
 class StageGroup:
@@ -134,6 +160,7 @@ def derive_manifest(
     entries: list[ManifestStage] = []
     shared: set[str] = set()
     in_runner = prepared = asks = False
+    main: str | None = None  # the last declared stage of the main path
     for declaration in declared:
         if (declaration.needs_runner or declaration.needs_workspace) and not in_runner:
             entries += [e for s in runner for e in s.entries()]
@@ -142,7 +169,7 @@ def derive_manifest(
             entries += [e for s in workspace for e in s.entries()]
             prepared = True
         asks = asks or declaration.asks
-        added = declaration.entries()
+        added, main = _leaving(declaration.entries(), main)
         if declaration.shares_stages:
             added = [e for e in added if e.id not in shared]
             shared.update(e.id for e in added)
@@ -151,6 +178,27 @@ def derive_manifest(
         entries += [e for s in asking for e in s.entries()]
     _check(entries)
     return tuple(entries)
+
+
+def _leaving(entries: Iterable[ManifestStage], main: str | None) -> tuple[list[ManifestStage], str | None]:
+    """
+    Give each alternative path that names no stage to leave from the main path's last one before it.
+
+    `main` is that stage before `entries`; the one after them is returned with them. With none before it, the stage is
+    where the workflow starts, so it is on the main path.
+    """
+    placed: list[ManifestStage] = []
+    for entry in entries:
+        stage = entry
+        if stage.place == StagePlace.ALTERNATIVE_PATH and stage.leaves_from is None:
+            if main is None:
+                stage = replace(stage, place=StagePlace.MAIN_PATH, returns_to=None)
+            else:
+                stage = replace(stage, leaves_from=main)
+        if stage.place == StagePlace.MAIN_PATH:
+            main = stage.id
+        placed.append(stage)
+    return placed, main
 
 
 def _check(entries: Sequence[ManifestStage]) -> None:
@@ -166,4 +214,4 @@ def _check(entries: Sequence[ManifestStage]) -> None:
 
 def as_data(manifest: Sequence[ManifestStage]) -> list[dict[str, Any]]:
     """Return the manifest as plain data."""
-    return [{"id": s.id, "label": s.label, "executor": s.executor, "loops_to": s.loops_to} for s in manifest]
+    return [asdict(stage) for stage in manifest]

@@ -17,7 +17,8 @@ HOUR = 3600.0
 
 
 def _stage(stage_id: str, label: str, executor: str, loops_to: str | None = None) -> dict[str, Any]:
-    return {"id": stage_id, "label": label, "executor": executor, "loops_to": loops_to}
+    graph = {"place": "main_path", "leaves_from": None, "returns_to": None}
+    return {"id": stage_id, "label": label, "executor": executor, "loops_to": loops_to} | graph
 
 
 V1 = [_stage("implement", "Implement", "agent"), _stage("checks", "Checks", "shell", "implement")]
