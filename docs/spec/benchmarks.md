@@ -65,6 +65,8 @@ A point is filled to the project's `repetitions` runs and aggregates their measu
 
 A full point is never run again: the same key gives the same setup.
 
+A comparison's point alone may hold runs of several versions ([Triggers](#triggers)).
+
 The [runtime versions](experiments.md#runtime-versions) are recorded and not keyed. A point that saw several shows them.
 
 ### Triggers
@@ -78,6 +80,10 @@ Triggers fill the missing points of every benchmark task of the project, and nev
 - **Compare**, which runs the tasks with one experiment's variants forced, one point per variant. It forces variants dry; [Run on a task](experiments.md#run-on-a-task) forces one live.
 
 At most one fill per project runs at a time. A trigger during one joins it.
+
+A comparison runs to its end whatever version is made current meanwhile. Each of its runs takes the version current when it starts, and the page says which. Its variants run in turn, so a new version falls on all of them alike, and it goes before the other missing points. Compare asked again while it goes joins it. It ends early only when the project no longer declares its experiment or one of its variants.
+
+Its runs take hours, one at a time, and versions change several times a day: starting again at each new version, for runs all on one, would never end.
 
 The settings are in `.fact/project.yaml`:
 
@@ -97,7 +103,7 @@ A task *stands* in one of five states: never run, waiting, running, up to date o
 
 A task's page has three tabs:
 
-- **Results**: a chart per measure, the same for the runs that succeeded, cost, time and each score, then the history: what changed (the workflow, fact, the harness version, the served model), the runs that followed and what they measured. A comparison is shown in the history's place, picked by its experiment, each variant against the default.
+- **Results**: a chart per measure, the same for the runs that succeeded, cost, time and each score, then the history: what changed (the workflow, fact, the harness version, the served model), the runs that followed and what they measured. A comparison is shown in the history's place, picked by its experiment, each variant against the default, with the versions its runs ran on.
 - **Runs**: every run of the task.
 - **Task**: the copied text and where it starts from.
 

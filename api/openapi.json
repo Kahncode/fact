@@ -5504,6 +5504,17 @@
       "PointRun": {
         "description": "One run of a point, going or ended.",
         "properties": {
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
           "cost_usd": {
             "title": "Cost Usd",
             "type": "number"
@@ -5512,6 +5523,17 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "fact_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Version"
           },
           "id": {
             "title": "Id",

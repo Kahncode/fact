@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import { POINTS, point } from "@/components/improve/improve.fixtures";
-import { changesText, comparisonOf, timelineOf } from "@/lib/benchmark-history";
+import { benchRun, POINTS, point } from "@/components/improve/improve.fixtures";
+import { changesText, comparisonOf, runRows, timelineOf } from "@/lib/benchmark-history";
 
 const runtime = (harness_version: string, served_model = "opus") => [
   { harness: "claude-code", harness_version, served_model },
@@ -35,9 +35,30 @@ test("a history says everything that changed before each version's runs, numbere
   expect(read(true)).toEqual(all.slice(1));
 });
 
-test("a comparison sets each variant beside the default's runs of the same versions", () => {
+test("a comparison sets each variant beside the default's runs", () => {
   const [tool, base] = comparisonOf(POINTS, "verify_tool");
 
   expect(tool?.before).toBe(base?.point);
   expect(base?.before).toBeUndefined();
+});
+
+test("a comparison that went on through a new version says every version its runs ran on, and each run its own", () => {
+  const compared = point(1, {
+    ...OLD,
+    experiment: "verify_tool",
+    variant: "tool",
+    run_list: [benchRun("a", 1, OLD), benchRun("b", 2, NEW), benchRun("c", 3, NEW)],
+  });
+
+  expect(comparisonOf([compared], "verify_tool")[0]?.changes).toEqual([
+    { label: "Workflow", version: "aaaaaaa" },
+    { label: "Workflow", version: "bbbbbbb" },
+    { label: "fact 0.5.1" },
+    { label: "fact 0.5.2" },
+  ]);
+  expect(runRows([compared]).map(({ what }) => what)).toEqual([
+    "verify_tool: tool, Workflow bbbbbbb, fact 0.5.2",
+    "verify_tool: tool, Workflow bbbbbbb, fact 0.5.2",
+    "verify_tool: tool, Workflow aaaaaaa, fact 0.5.1",
+  ]);
 });

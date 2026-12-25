@@ -96,8 +96,11 @@ class WorkspaceActivities:
         Name the repositories whose branch lacks `origin/<default_branch>`, for the run to merge it once set up.
 
         Only a resumed branch can be: a new one starts at the default branch. A failed check counts as behind, so the
-        merge step runs and reports what is wrong.
+        merge step runs and reports what is wrong. A dry run's never is: it works from the commit it names and has no
+        remote to merge from, though a scoring run's clone holds the default branch's newer head.
         """
+        if spec.dry:
+            return handle
         behind: list[str] = []
         for repo in spec.repos:
             git = WorkspaceGit(self._runner, handle, handle.repos[repo.full_name])
