@@ -159,7 +159,7 @@ Opening a task shows the mirror's copy at once, body included, and reads it agai
 
 ### Run now
 
-Run now is on for a ready task with no open dependency, no run going and no hold.
+Run now is on for a ready task with no open dependency, no run going and no hold. Otherwise it is off and says why. The API decides, refuses the same starts with the same words, and the UI shows its answer.
 
 It opens a small form under the header, wherever it shows: an optional **Instructions for the next run** field and **Start**. Enter starts. The instructions reach every agent session of the run that starts, and no later run.
 

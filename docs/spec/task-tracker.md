@@ -125,7 +125,7 @@ The names are the same in every task source: label groups in Linear, plain label
 | `fact:ready` | You, or the planner | The factory may pick this issue up. A sub-issue also needs every ancestor ready, and waits on every ancestor's dependencies |
 | `fact:planned` | The planner | Planned, not approved. A parent stays so until you approve its plan by setting it `fact:ready` |
 | `fact:idea` | You, the planner, or a run's follow-ups | Still needs a [planning session](planning.md#ideas). fact never runs it nor lets it be marked ready, whatever else it carries |
-| `fact:needs-human` | The factory, or the planner on a human task; removed by you or Run now | Waiting on a person. The factory does not touch the issue until a person answers |
+| `fact:needs-human` | The factory, or the planner on a human task; removed by your answer on its card, or by hand | Waiting on a person. The factory does not touch the issue until a person answers |
 | `fact:factory-<name>` | A maintainer | Routes the issue to the factory of that name instead of production |
 | `fact:auto-merge`, `fact:needs-review` | The factory, on PRs | How [classify](change-sets.md) routed the change set. A PR carries exactly one |
 | `type:incident`, `type:bug`, `type:feature`, `type:chore` | You or the planner | The work type, one per issue |
