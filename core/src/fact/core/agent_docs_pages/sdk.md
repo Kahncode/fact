@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.31.3: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.31.4: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -18,7 +18,7 @@ Members:
 
 - `asks`: `attribute: bool`
 - `call`: `async def (self, run: Run, *args: Any, **kwargs: Any) -> Any`. Run the step; a runner configuration error a slot of it raises waits for a person's fix, then it runs again.
-- `entries`: `def (self) -> list[ManifestStage]`. Return the manifest entries this declaration adds.
+- `entries`: `def (self) -> list[ManifestStage]`. Return its stage: with `then`, an alternative path returning there.
 - `entry_id`: `property -> str`
 - `id`: `property -> str`
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
@@ -26,6 +26,7 @@ Members:
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
 - `parse`: `def (self, step: StepResult) -> AgentResult[A]`. Parse a passed step's answer; one that does not parse makes the step `failed_error`. A superseded one has none.
+- `place`: `attribute: StagePlace`
 - `prompt`: `property -> str`
 - `run_on`: `async def (self, run: Run, context: str = '', *, required: bool | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]`. Run the step: one session, then `then` if it passed. `required` overrides the declaration's.
 - `session`: `async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False, hand_back: HandBack | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]`. Run one session at this stage (with `prompt` instead of the step's, for a fix) and parse its answer.
@@ -99,6 +100,7 @@ Members:
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
+- `place`: `attribute: StagePlace`
 - `run_on`: `async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None, harness: Harness | HarnessChooser | None = None) -> RunOutput | None`. Open the change set and take it to its end; return its output.
 - `shares_stages`: `attribute: bool`
 
@@ -131,6 +133,7 @@ Members:
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
+- `place`: `attribute: StagePlace`
 - `run_on`: `async def (self, run: Run, *, harness: Harness | HarnessChooser | None = None) -> list[CheckResult]`. Loop until every check passes, and return their results; a person who ends the loop ends the run.
 - `shares_stages`: `attribute: bool`
 
@@ -247,6 +250,7 @@ Members:
 - `needs_resume`: `attribute: bool`
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
+- `place`: `attribute: StagePlace`
 - `prompt`: `property -> str`
 - `run_on`: `async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None`. Converse until Finish (or `commit`, a planning session's); return the last output. Apply runs `apply`.
 - `shares_stages`: `attribute: bool`
@@ -479,6 +483,7 @@ Members:
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
 - `parse`: `def (self, step: StepResult) -> tuple[O | None, StepResult]`. Validate a passed step's result against `output`; one that does not match makes the step `failed_error`.
+- `place`: `attribute: StagePlace`
 - `run_on`: `async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None`. Run the script on `value` (the `input` model) and return its result as the `output` model.
 - `shares_stages`: `attribute: bool`
 - `step`: `async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]`. Run one attempt on `data` (the input as JSON data) and return its result, validated, with the step.
@@ -512,6 +517,7 @@ Members:
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
+- `place`: `attribute: StagePlace`
 - `shares_stages`: `attribute: bool`
 
 ## `StageGroup`
@@ -686,6 +692,18 @@ def secret(name: str) -> Secret
 ```
 
 Return a reference to the secret `name` of the runner pool's environment, for a harness's or a `Script`'s `env`.
+
+## `untrusted_block`
+
+```python
+def untrusted_block(source: str, text: str, max_bytes: int | None = None, *, tail: bool = False) -> str
+```
+
+Wrap untrusted `text` in the untrusted-data block, after a line saying where it came from (`source`).
+
+The text cannot end the block early: every delimiter in it, and in `source` (which may carry a CI job's name), is
+escaped. With `max_bytes`, the text is cut (`cut_text`, `tail`: keep its end) so the whole block fits; never cut
+the block itself afterwards, which would drop its closing delimiter.
 
 ## `workflow`
 

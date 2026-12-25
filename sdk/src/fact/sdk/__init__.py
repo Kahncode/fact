@@ -29,6 +29,7 @@ from fact.core.experiments import Assignment, ExperimentReport
 from fact.core.gates import GateDecision, ProposedAnswer
 from fact.core.harness_spec import Harness, Secret
 from fact.core.hooks import TaskInfo
+from fact.core.payload_text import untrusted_block
 from fact.core.proposal import ApplyResult, Proposal
 from fact.core.types import RunResult
 from fact.sdk.base import FactWorkflow as Workflow
@@ -96,5 +97,6 @@ __all__ = [
     "route",
     "scorer",
     "secret",
+    "untrusted_block",
     "workflow",
 ]

@@ -58,7 +58,13 @@ const HELD_NEED = {
   human_need: "instruction" as const,
 };
 const MANIFEST = [
-  { id: "wait_for_ci", label: "Wait for CI", executor: "github" as const, loops_to: null },
+  {
+    id: "wait_for_ci",
+    label: "Wait for CI",
+    executor: "github" as const,
+    loops_to: null,
+    place: "main_path" as const,
+  },
 ];
 const CI_STEPS = [1, 2, 3].map((attempt) =>
   step({

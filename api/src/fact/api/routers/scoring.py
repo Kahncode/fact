@@ -9,7 +9,8 @@ Scorers' routes (`docs/spec/experiments.md`, Scorers; `fact.core.scorers`).
   its scores, what it runs as, what asks for it, the runs it scored and its cost (`fact.api.scorer_list`), for Improve's
   Scorers view.
 - `GET /api/v1/runner/runs/{run_id}/score-targets` (`runner(run=True)`): what a scoring run scores, each of its scored
-  runs' facts (`fact.api.score_targets`), for its `read_score_targets` activity, with its own run token.
+  runs' facts (`fact.api.score_targets`), or those of `scored` alone, for its `read_score_targets` activity, with its
+  own run token.
 """
 
 from datetime import UTC, datetime
@@ -99,10 +100,17 @@ async def score_past_runs(  # noqa: PLR0913, PLR0917 - the route's parameters
 
 
 @router.get("/runner/runs/{run_id}/score-targets", dependencies=[RUNNER, runner(run=True)])
-async def read_score_targets(run_id: str, request: Request, session: Session) -> list[ScoreTarget]:
-    """Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run."""
+async def read_score_targets(
+    run_id: str, request: Request, session: Session, scored: str | None = None
+) -> list[ScoreTarget]:
+    """
+    Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run.
+
+    With `scored`, of that one alone; [] when the scoring run does not score it.
+    """
     run = await session.get(Run, run_id)
     if run is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
     await require_run_pool(request, session, run)
-    return await score_targets(session, run.scores_runs or [])
+    runs = [each for each in run.scores_runs or [] if scored is None or each == scored]
+    return await score_targets(request.app.state.settings, session, runs)

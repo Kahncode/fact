@@ -14,6 +14,35 @@ function visibleBottom(): number {
 }
 
 /**
+ * Calls `moved` when what stands above `element` appears, goes or changes size, up to the page itself. The page's own
+ * size does not tell: it stays the window's while its content is shorter, as under a phone's open keyboard.
+ */
+function watchAbove(element: Element, moved: () => void): () => void {
+  const sizes = new ResizeObserver(moved);
+  const siblings = new MutationObserver(() => {
+    sizes.disconnect();
+    observeSizes();
+    moved();
+  });
+  const observeSizes = () => {
+    sizes.observe(document.body);
+    for (let at: Element | null = element; at && at !== document.body; at = at.parentElement) {
+      let above = at.previousElementSibling;
+      for (; above; above = above.previousElementSibling) sizes.observe(above);
+    }
+  };
+  observeSizes();
+  for (let at = element.parentElement; at; at = at.parentElement) {
+    siblings.observe(at, { childList: true });
+    if (at === document.body) break;
+  }
+  return () => {
+    sizes.disconnect();
+    siblings.disconnect();
+  };
+}
+
+/**
  * The height that takes an element from where it stands down to the window's bottom (less `margin`), kept current as
  * the window resizes, a phone's keyboard opens, the page scrolls or what is above it changes: a pane that fills the height and scrolls inside itself, never cropped.
  */
@@ -27,15 +56,14 @@ export function useFillHeight<T extends HTMLElement>(margin = MARGIN_PX) {
       setHeight(Math.max(visibleBottom() - Math.max(top, margin) - margin, MIN_PX));
     };
     fit();
-    // what loads above it (a banner, the list) moves it down without a resize or a scroll: watch the page's size too
-    const page = new ResizeObserver(fit);
-    page.observe(document.body);
+    // what loads above it (a banner, the list) moves it down without a resize or a scroll
+    const unwatch = ref.current ? watchAbove(ref.current, fit) : undefined;
     window.addEventListener("resize", fit);
     window.addEventListener("scroll", fit, { passive: true });
     window.visualViewport?.addEventListener("resize", fit);
     window.visualViewport?.addEventListener("scroll", fit);
     return () => {
-      page.disconnect();
+      unwatch?.();
       window.removeEventListener("resize", fit);
       window.removeEventListener("scroll", fit);
       window.visualViewport?.removeEventListener("resize", fit);

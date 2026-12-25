@@ -7,8 +7,8 @@ repositories) and runs its *scoring runs*: dry runs (trigger `score`) of its wor
 ended runs, named in `RunInput.scores_runs`. Never ready for the scheduler, never closed while the scorer exists, not
 in the Tasks list.
 
-A scoring run reads each scored run's facts (`ScoreTarget`: its task, workflow, outcome, outputs, steps with their
-measures and artifact keys, and where its result is, `TargetResult`), puts its one workspace at each result in turn
+A scoring run reads each scored run's facts (`ScoreTarget`: its task with its text, workflow, outcome, outputs, steps
+with their measures, structured answers and artifact keys, and where its result is, `TargetResult`), puts its one workspace at each result in turn
 (`CheckoutResultInput`) and writes the scores it found (`RecordScoresInput`), each named with its scorer and version.
 
 Which runs a scorer scores: its *waiting runs*, the ended runs something asks it for (its `sample`, by a hash of
@@ -102,7 +102,7 @@ class ScorerRow(Base):
 
 
 class TargetStep(BaseModel):
-    """One step of a scored run, with its measures and the artifact keys of its log, transcript and diff."""
+    """One step of a scored run: its measures, its answer, and the artifact keys of its log, transcript and diff."""
 
     stage_id: str
     name: str | None = None
@@ -111,11 +111,13 @@ class TargetStep(BaseModel):
     outcome: str | None = None
     harness: str | None = None
     model: str | None = None
-    seconds: float | None = None  # wall time, from its start to its end
+    seconds: float | None = None  # wall time, from its start to its end, or to its stage's next attempt if sooner
     tokens_in: int = 0
     tokens_out: int = 0
     cost_usd: Decimal | None = None
     turns: int | None = None
+    # an agent step's structured answer, whole, as the step recorded it (`steps.outputs`); None when it recorded none
+    answer: dict[str, Any] | None = None
     log: str | None = None  # artifact keys
     transcript: str | None = None
     diff: str | None = None  # the step's changes (`steps.changes_ref`)
@@ -141,6 +143,8 @@ class ScoreTarget(BaseModel):
     run_id: str
     task_key: str
     task_title: str = ""
+    task_body: str = ""  # whole, as the task's text is when the scoring run reads it; "" when fact does not hold it
+    acceptance_criteria: list[str] = Field(default_factory=list)  # the checklist of the body, as a run's task has it
     workflow: str
     outcome: str | None = None
     trigger: str
@@ -164,11 +168,17 @@ class ScoreTarget(BaseModel):
 
 
 class ReadTargetsInput(BaseModel):
-    """`read_score_targets`: the facts of the runs the scoring run `run_id` scores (`GET /runs/{id}/score-targets`)."""
+    """
+    `read_score_targets`: the facts of `scored`, one of the runs the scoring run `run_id` scores.
+
+    One run at a time (`GET /runner/runs/{id}/score-targets?scored=`): a task's text and its steps' answers are whole,
+    and a batch of them together could pass what one Temporal payload holds.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     run_id: str
+    scored: str
 
 
 class CheckoutResultInput(BaseModel):

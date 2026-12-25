@@ -2376,6 +2376,8 @@ export interface paths {
         /**
          * Read Score Targets
          * @description Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run.
+         *
+         *     With `scored`, of that one alone; [] when the scoring run does not score it.
          */
         get: operations["read_score_targets_api_v1_runner_runs__run_id__score_targets_get"];
         put?: never;
@@ -5144,6 +5146,9 @@ export interface components {
         /**
          * ManifestStage
          * @description One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.
+         *
+         *     `place` says where it stands in the graph. A stage on an alternative path `leaves_from` a stage of the main path and
+         *     `returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere.
          */
         ManifestStage: {
             executor: components["schemas"]["StepExecutor"];
@@ -5151,8 +5156,14 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+            /** Leaves From */
+            leaves_from?: string | null;
             /** Loops To */
             loops_to?: string | null;
+            /** @default main_path */
+            place: components["schemas"]["StagePlace"];
+            /** Returns To */
+            returns_to?: string | null;
         };
         /**
          * Merge
@@ -7253,6 +7264,8 @@ export interface components {
          * @description A run a scoring run scores, as `self.targets` lists it (`fact.sdk.Scorer`).
          */
         ScoreTarget: {
+            /** Acceptance Criteria */
+            acceptance_criteria?: string[];
             /**
              * Cost Usd
              * @default 0
@@ -7286,6 +7299,11 @@ export interface components {
             started_at?: string | null;
             /** Steps */
             steps?: components["schemas"]["TargetStep"][];
+            /**
+             * Task Body
+             * @default
+             */
+            task_body: string;
             /** Task Key */
             task_key: string;
             /**
@@ -7702,6 +7720,12 @@ export interface components {
             stage_id: string;
         };
         /**
+         * StagePlace
+         * @description Where a stage stands in its workflow's graph (the spec's `ui-runs.md`, Run graph).
+         * @enum {string}
+         */
+        StagePlace: "main_path" | "alternative_path" | "any_agent_step" | "folded";
+        /**
          * StartedBy
          * @description Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`).
          * @enum {string}
@@ -8036,9 +8060,13 @@ export interface components {
         };
         /**
          * TargetStep
-         * @description One step of a scored run, with its measures and the artifact keys of its log, transcript and diff.
+         * @description One step of a scored run: its measures, its answer, and the artifact keys of its log, transcript and diff.
          */
         TargetStep: {
+            /** Answer */
+            answer?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Attempt
              * @default 1
@@ -13057,7 +13085,9 @@ export interface operations {
     };
     read_score_targets_api_v1_runner_runs__run_id__score_targets_get: {
         parameters: {
-            query?: never;
+            query?: {
+                scored?: string | null;
+            };
             header?: never;
             path: {
                 run_id: string;
