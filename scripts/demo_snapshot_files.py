@@ -8,6 +8,7 @@ The demo snapshot's text, scrubbed where it is: the database's kept columns, the
 - `scan_bundle`: the finished bundle read again from disk, from scratch, with the same search, changing nothing.
 """
 
+import io
 import json
 import shutil
 import sqlite3
@@ -18,6 +19,7 @@ from typing import Any
 
 from demo_snapshot_scrub import Report, Scrubber
 from demo_snapshot_tables import KEPT, tables
+from fact.core.text_artifacts import stored_text
 
 LEFT_OUT_PARTS = frozenset({"sessions", "result"})  # agent session files, a dry run's git bundles
 LEFT_OUT_NAMES = frozenset({"handoff.md"})
@@ -107,12 +109,18 @@ def run_files(artifacts: Path, run_ids: list[str]) -> list[tuple[Path, Path]]:
     return found
 
 
+def _text(source: Path) -> str:
+    """Return a file's text; a compressed text artifact's decompressed, and copied plain (the store reads both)."""
+    content = stored_text(source.name, source.read_bytes()).decode("utf-8")
+    return io.StringIO(content, newline=None).read()  # line endings as `read_text` gives them
+
+
 def copy_files(files: list[tuple[Path, Path]], target: Path, scrubber: Scrubber, report: Report) -> None:
     """Copy each (source, relative path) under `target`, scrubbed; left out whole when not text or holding a secret."""
     texts: list[tuple[Path, str]] = []
     for source, relative in files:
         try:
-            texts.append((relative, source.read_text(encoding="utf-8")))
+            texts.append((relative, _text(source)))
         except UnicodeDecodeError:
             report.left_out.append(f"{relative.as_posix()} (not UTF-8 text)")
     for (relative, _), clean in zip(texts, scrubber.scrub([t for _, t in texts]), strict=True):

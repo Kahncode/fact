@@ -12,6 +12,7 @@ first, exposures and scores of `old`, `going` and `left`, and scorers (`_improve
 """
 
 import asyncio
+import gzip
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -183,7 +184,9 @@ def make_factory(root: Path) -> Factory:
     data_dir.mkdir(parents=True)
     _database(data_dir / "fact.db", home, checkout)
     runs = data_dir / "artifacts" / "runs"
-    _write(runs / "going" / "implement" / "1" / "output.log", f"cd {home}\nhello from {USER} {EMAIL}\n")
+    going = runs / "going" / "implement" / "1" / "output.log"
+    going.parent.mkdir(parents=True)
+    going.write_bytes(gzip.compress(f"cd {home}\nhello from {USER} {EMAIL}\n".encode()))  # as a runner stores it
     _write(runs / "going" / "sessions" / "s.jsonl", "a session file\n")
     _write(runs / "going" / "handoff.md", "the note\n")
     _write(runs / "old" / "implement" / "1" / "output.log", f"export GITHUB_TOKEN={TOKEN}\n")

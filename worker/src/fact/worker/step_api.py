@@ -4,7 +4,8 @@ The step reporter's calls to the factory API and the artifact store (`StepReport
 Every call is best effort: it never raises, and a failure is logged. The worker's client retries while the API
 restarts (`fact.core.http_retry`, `api_http`); on top of that each call is retried once, and a streamed upload the
 transport cannot send again is retried here on 502/503/504 for as long. Artifacts go straight to the store through
-presigned URLs the API issues (`fact.worker.presigned`), every file scrubbed whole unless it already is.
+presigned URLs the API issues (`fact.worker.presigned`), every file scrubbed whole unless it already is, then a text
+compressed (`fact.core.text_artifacts`); a download gives it back decompressed.
 """
 
 import asyncio
@@ -16,11 +17,12 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from fact.core.artifacts import scrubbed
+from fact.core.artifacts import scrubbed as scrub_whole
 from fact.core.enums import StepExecutor, StepStatus
 from fact.core.http_retry import RETRY_STATUSES
 from fact.core.logging import get_logger
 from fact.core.secrets import SecretsError
+from fact.core.text_artifacts import compress_file, is_text, stored_text
 from fact.core.types import StepResult, Usage
 from fact.worker import presigned
 
@@ -141,28 +143,32 @@ class StepApi:
         if (url := await self._presign("download artifact", key, "GET")) is None:
             return None
         response = await self._send("download artifact", "GET", url, storage=lambda: ())
-        return response.content if response is not None else None
+        return await asyncio.to_thread(stored_text, key, response.content) if response is not None else None
 
     async def upload(self, key: str, path: Path, *, scrubbed: bool = False) -> bool:
         """
-        Upload a file through a presigned URL, scrubbed whole unless it already is; False when it was not.
+        Upload a file through a presigned URL, scrubbed whole unless it already is, a text compressed; False if it was not.
 
-        Not uploaded: the scan failed, or the store refused or was out of reach (after one retry). It stays on disk.
+        This is a file's final upload (the live ones are `LiveOutput`'s). Not uploaded: the scan failed, or the store refused or was out of reach (after one retry). It stays on disk.
         """
-        if scrubbed:
-            return await self._upload_file(key, path)
-        try:
-            data = await asyncio.to_thread(self._scrubbed, path)
-        except (OSError, SecretsError) as exc:
-            log.warning("report_failed", what="scrub artifact", error=str(exc) or type(exc).__name__)
-            return False
-        with tempfile.TemporaryDirectory(prefix="fact-upload-") as folder:
-            clean = Path(folder) / path.name
-            await asyncio.to_thread(clean.write_bytes, data)
-            return await self._upload_file(key, clean)
+        with tempfile.TemporaryDirectory(prefix="fact-upload-", ignore_cleanup_errors=True) as folder:
+            try:
+                ready = await asyncio.to_thread(self._ready, key, path, Path(folder), scrubbed=scrubbed)
+            except (OSError, SecretsError) as exc:
+                log.warning("report_failed", what="prepare artifact", error=str(exc) or type(exc).__name__)
+                return False
+            return await self._upload_file(key, ready)
 
-    def _scrubbed(self, path: Path) -> bytes:
-        return scrubbed(path.read_bytes(), self.held())
+    def _ready(self, key: str, path: Path, folder: Path, *, scrubbed: bool) -> Path:
+        """Return the file to store for `path`: scrubbed unless it already is, then compressed when it is a text."""
+        if not scrubbed:
+            clean = folder / "scrubbed"
+            clean.write_bytes(scrub_whole(path.read_bytes(), self.held()))
+            path = clean
+        if not is_text(key):
+            return path
+        compress_file(path, folder / "compressed")
+        return folder / "compressed"
 
     async def _upload_file(self, key: str, path: Path) -> bool:
         if (url := await self._presign("upload artifact", key, "PUT")) is None:

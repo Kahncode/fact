@@ -7,7 +7,8 @@ S3 has no append, and a whole file replaces what an earlier try of a retried act
 another try's bytes as a prefix of this one's. Its first upload goes at once, even of an empty file, which empties
 the artifact. A larger file is sent less often (at most `LIVE_RATE` bytes a second on average), so a long transcript
 costs no more bandwidth than a short one. It is best effort: a failed scan or send is tried again on the next tick,
-and the upload at step end stays the final reconcile (`flush(final=True)`, the job log's).
+and the upload at step end stays the final reconcile (`flush(final=True)`, the job log's). Live uploads are plain; that
+final one is compressed, as every final upload of a text is (`fact.core.text_artifacts`).
 
 After each upload it tells the API (`POST /artifact-writes`), which wakes the output streams reading the file at once
 (on S3 the API never sees the upload itself) and answers whether anyone follows the step. While nobody does, each file
@@ -19,6 +20,7 @@ outputs go at every tick too, whoever follows.
 """
 
 import asyncio
+import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -26,6 +28,7 @@ from pathlib import Path
 import httpx
 from fact.core.logging import get_logger
 from fact.core.secrets import SecretsError
+from fact.core.text_artifacts import compress_file
 from fact.worker import presigned
 from fact.worker.scrubbed_output import ScrubbedCopy
 
@@ -79,7 +82,7 @@ class LiveOutput:
             await asyncio.sleep(self._interval)
 
     async def flush(self, *, final: bool = False) -> None:
-        """Upload each file that grew since its last upload, once its turn has come; `final` sends every line now."""
+        """Upload each file that grew since its last upload, once its turn has come; `final` sends all of each now."""
         for key in self._files:
             await self._send(key, final=final)
 
@@ -121,9 +124,9 @@ class LiveOutput:
             log.warning("live_output_unscanned", key=key, error=str(exc))
         async with self._sending:  # sized under the lock: a push and a tick never send a shorter file last
             path, size = copy.path, _size(copy.path)
-            if size == self._sent[key] or not (final or self._is_due(key)) or key in self._retired:
+            if key in self._retired or not (final or (size != self._sent[key] and self._is_due(key))):
                 return False
-            if not await self._put(key, path, size):
+            if not await (self._put_compressed(key, path) if final else self._put(key, path, size)):
                 return False
             self._sent[key] = size
             now = self._clock()
@@ -138,6 +141,16 @@ class LiveOutput:
         """
         async with self._sending:
             self._retired.add(key)
+
+    async def _put_compressed(self, key: str, path: Path) -> bool:
+        with tempfile.TemporaryDirectory(prefix="fact-upload-", ignore_cleanup_errors=True) as folder:
+            packed = Path(folder) / "compressed"
+            try:
+                await asyncio.to_thread(compress_file, path, packed)
+            except OSError as exc:
+                log.warning("live_output_failed", key=key, error=str(exc) or type(exc).__name__)
+                return False
+            return await self._put(key, packed, _size(packed))
 
     async def _put(self, key: str, path: Path, size: int) -> bool:
         try:

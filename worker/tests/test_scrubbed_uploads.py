@@ -6,12 +6,14 @@ line is scanned whole; every other artifact is scrubbed whole; the secrets the r
 tokens, the harness credential) are scrubbed as betterleaks' findings are.
 """
 
+import gzip
 from pathlib import Path
 
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.worker.live_output import LiveOutput
 from fact.worker.reporting import TRANSCRIPT_NAME, StepReporter
 from fact.worker.scrubbed_output import ScrubbedCopy
+from fastapi import FastAPI
 from httpx import AsyncClient
 
 BASE = "http://test"
@@ -42,7 +44,7 @@ async def test_a_token_written_over_two_writes_of_one_line_is_stored_scrubbed(
 
 
 async def test_the_run_s_tokens_and_the_harness_credential_are_scrubbed_from_every_upload(
-    client: AsyncClient, run_id: str, tmp_path: Path
+    app: FastAPI, client: AsyncClient, run_id: str, tmp_path: Path
 ) -> None:
     reporter = StepReporter(BASE, client, log_dir=tmp_path / "logs", held=lambda: HELD)
     diff = tmp_path / "d.patch"
@@ -60,4 +62,7 @@ async def test_the_run_s_tokens_and_the_harness_credential_are_scrubbed_from_eve
     assert log == "git clone https://x-access-token:[scrubbed]@github.com/acme/widget\n"
     assert await _stored(client, s.transcript_ref) == '{"text": "CLAUDE_CODE_OAUTH_TOKEN=[scrubbed]"}\n'
     assert await _stored(client, diff_key) == "+token = [scrubbed]\n"
+    for key in (s.result.log_ref, s.transcript_ref, diff_key):
+        with app.state.artifacts.open(key) as stored:  # compressed, and scrubbed before it was
+            assert "[scrubbed]" in gzip.decompress(stored.read()).decode()
     assert RUN_TOKEN in s.log_path.read_text(encoding="utf-8")  # the raw file stays on the runner's disk only

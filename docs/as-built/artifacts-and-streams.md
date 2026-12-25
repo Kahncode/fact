@@ -27,6 +27,23 @@ Keys are relative paths. An empty segment, one starting with a dot, an absolute 
 
 Steps attach other files beside these, such as CI logs.
 
+### Compression
+
+A runner compresses the final upload of each text file with gzip, after scrubbing it: logs, transcripts, prompts, inputs, changes, saved sessions and CI job logs. The key stays the same. Compression runs in a thread, off the event loop.
+
+Why: these files are most of what the store holds, and they shrink 3 to 27 times, so the store grows more slowly and reading them back costs less egress.
+
+What stays plain: live uploads, which replace the file each time, and what goes through the API's `PUT`, such as the handoff note, which is small and which a run of an older version may read. Files stored before compression stay as they are.
+
+Every reader takes both, through `core/src/fact/core/text_artifacts.py`:
+
+- A text artifact is known by its name's suffix (`.log`, `.jsonl`, `.json`, `.md`, `.txt`, `.patch`). It is compressed when its first two bytes are gzip's, which no UTF-8 text starts with. No storage header says it.
+- Any other artifact is never compressed nor decompressed, even one that is a gzip file.
+- Offsets and sizes count the text's bytes, never the stored ones.
+- A reader that takes a compressed file in pieces fetches it once, keeps it compressed in memory while it reads, and decompresses each piece when it is sent.
+
+`ArtifactStore.open`, `stat` and `read` give the stored bytes, and so does a presigned `GET`, on both stores: the runner's `download` decompresses. `GET /api/v1/artifacts/{key}` answers with the text.
+
 ### Retention
 
 The hosted factory keeps artifacts forever.
@@ -70,9 +87,9 @@ Why the open streams themselves are the signal: nothing is stored or has to expi
 
 A live upload uses the same presigned URL for a minute before it asks for another.
 
-Live uploads are best effort: one that failed is tried again at the next tick. The upload at the step's end is the final one, and no live upload can land after it. It is told to the API too, since a transcript's goes before the step has ended.
+Live uploads are best effort: one that failed is tried again at the next tick. The upload at the step's end is the final one, compressed, and no live upload can land after it. It is told to the API too, since a transcript's goes before the step has ended.
 
-A GitHub job's own log goes through the same uploads every 5 s and is told to nobody: no stream follows it.
+A GitHub job's own log goes through the same uploads every 5 s and is told to nobody: no stream follows it. Its last upload, at the job's end, is compressed.
 
 An interactive turn is faster, because a person is reading it. Its runner reads the agent's events every 100 ms instead of every 2 s and uploads them after each read that added lines.
 
@@ -98,7 +115,9 @@ It reads the attempt's own key, never the reference stored on the row, and keeps
 
 On the local store every write goes through the API and wakes the stream, so it does not poll.
 
-On S3 a stream reads the store only when woken, by a runner's notice of an upload or a commit of the step. It also looks every 30 s, for an upload whose notice was lost. A look asks the file's size, then reads only the bytes it does not have yet, so a file that did not change costs one request and never a range past its end, which S3 answers with an error.
+On S3 a stream reads the store only when woken, by a runner's notice of an upload or a commit of the step. It also looks every 30 s, for an upload whose notice was lost. A look asks the file's size and version (its ETag), so a file that did not change costs one request. One that did is read only from the bytes the stream does not have yet, never past its end, which S3 answers with an error.
+
+A stream already past the start first reads the file's first two bytes, which say whether the compressed final version replaced the live file. If so it fetches that version whole, once, and goes on from its offset in the text, with no `reset`. Each read checks the version it came from: when the file was replaced between two reads, the stream stops there and the next look goes on from the same offset.
 
 Why so slow: every look is a storage request and a log line of the hosted store, for as long as a tab stays open.
 
