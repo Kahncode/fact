@@ -72,9 +72,13 @@ A scorer is project code in `.fact/scorers/<name>.py` that scores ended runs a b
 
 Scorers are loaded and checked beside the workflows, may import only `fact.sdk`, and are served as the workflow `scorer-<name>`. A base gives its scorers to the projects extending it.
 
-`steps()` reads the runs it scores in `self.targets` (task, workflow, outcome, outputs, steps with their measures, artifact keys). It puts its one workspace at each run's result with `self.checkout(target)`, and returns scores by run id: names to floats, or to a `Score` with a note.
+`steps()` reads the runs it scores in `self.targets` (task with its body and acceptance criteria, workflow, outcome, outputs, steps with their measures and an agent step's structured answer, artifact keys). It puts its one workspace at each run's result with `self.checkout(target)`, and returns scores by run id: names to floats, or to a `Score` with a note.
 
-fact ships two stock scorers, both with `sample` 0: `diff_shape`, a script measuring a change's size and the lint errors it added, and `code_quality`, an agent judging it from 0 to 1.
+A target is read one run at a time (`GET /api/v1/runner/runs/{id}/score-targets?scored=`), because its texts are whole and a batch's together could pass what one Temporal payload holds. The task's text is the one its mirror row holds when the scoring run reads it, not the one the scored run started with, which no run keeps. A step whose worker died is closed with its run, so its time stops at the start of its stage's next attempt.
+
+fact ships three stock scorers, all with `sample` 0: `diff_shape`, a script measuring a change's size and the lint errors it added, `code_quality`, an agent judging it from 0 to 1 against the whole task, and `rework`, which reads a `standard` run's steps alone: its first review's findings and unmet criteria, its fix sessions and its coding time (`.fact/scorers/README.md` names each score).
+
+`code_quality`'s judge is never told which model wrote the code or which experiment the run was in, so that its scores can compare the models.
 
 The runner reports a version's scorers and config version when it reports the version's repositories. The API keeps each scorer in table `scorers` with an internal scorer task, `fact:<project>/scorer-<name>` ([internal tasks](internal-tasks.md)): never ready, never in the Tasks list, closed `deleted` when the scorer leaves `.fact/` and reopened when it comes back.
 
@@ -103,7 +107,7 @@ It is a background run: the scheduler starts one only when a pool can take it an
 
 A scorer task is held as any task is, by the failure cap over its failed scoring runs and by `fact:needs-human` ([task holds](task-holds.md)).
 
-The workspace is cut at the first scored run's result, and its clone holds every scored run's commits. Each checkout cleans what the scorer left, but for the ignored files setup made, then puts the clone at the next result. It is detached, so the scoring run's own result stays empty.
+The workspace is prepared at the scorer's first `checkout`, so a scorer that calls none, such as `rework`, has none. It is cut at the first scored run's result, and its clone holds every scored run's commits. Each checkout cleans what the scorer left, but for the ignored files setup made, then puts the clone at the next result. It is detached, so the scoring run's own result stays empty.
 
 A live run's result is the head its PRs were last pushed at, compared with its fork point from the default branch. A dry run's result is its bundles on their bases. A result that cannot be reached is named `missing`, and the clone goes back to its branch.
 
@@ -122,6 +126,13 @@ Workflow code reads an experiment only with `await self.experiment(name)`, where
 No activity, harness or helper reads a run's experiments; the workflow passes a step what it needs, such as a harness for its call (`await self.implement(harness=codex())`).
 
 A base's files may read an experiment. In a project that does not declare it, `self.experiment` returns None and records no exposure, so it never shows in that project's Experiments view; one declared and then deleted still shows as ended from its earlier exposures. fact's own `standard` reads `coder` (`.fact/project.yaml`): its `codex` and `pi` variants, at probability 0, run implement, the checks' fixes, address and every session of `ship` on Codex or on Pi with GLM, and review and learn stay on the workflow's harness ([standard workflow](standard-workflow.md)).
+
+A run without a `coder` variant then reads one experiment on Sonnet writing the code, chosen by its complexity, so each counts only its own runs:
+
+| Experiment | Read by | `sonnet` | Scorers |
+| --- | --- | --- | --- |
+| `sonnet_coder` | Trivial and standard runs | 0.5 | `rework`, `code_quality` |
+| `sonnet_coder_complex` | Complex runs | 0, for Compare | None: its live runs all ran on Opus, so an analysis would pay to judge one arm |
 
 ### Exposure
 
@@ -175,7 +186,7 @@ It is an internal task, `fact:<project>/bench-<n>`: never ready, never in the Ta
 
 A copy starts where its task's first run did: a dry run's recorded base, or the merge base of a live run's PR head with the default branch. Otherwise it starts at the default branch's head. A commit given with the copy replaces it, repository by repository.
 
-`benchmarks:` in `.fact/project.yaml` sets `repetitions` (3, at most 20), `scorers`, `on_change` (true) and `drift`, a UTC cron.
+`benchmarks:` in `.fact/project.yaml` sets `repetitions` (3, at most 20), `scorers`, `on_change` (true) and `drift`, a UTC cron. fact's own sets only `scorers`, to `rework` and `code_quality`.
 
 A benchmark run is a dry run of a benchmark task (trigger `benchmark`), started as a background run after scoring runs, one per task at a time. It starts fresh: no handoff note, no instructions, no conversation.
 

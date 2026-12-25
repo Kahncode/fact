@@ -14,8 +14,9 @@ A call runs the framework's path to its end and returns the change set output, `
 
 1. Describe the change, push it and open the PR; report `prs_opened` to the task.
 2. Loop CI until it is green.
-3. Classify, unless `on_green` is `wait`.
-4. Merge, or ask for a review and follow it until every PR is merged or closed.
+3. Describe the change again from its final diff, when the step has a `redescribe`.
+4. Classify, unless `on_green` is `wait`.
+5. Merge, or ask for a review and follow it until every PR is merged or closed.
 
 A loop out of attempts ends the run `needs_human` with the PRs open and no gate. The run's end names the stage and the cause.
 
@@ -29,6 +30,8 @@ A change set holds one repository: the PR activity refuses a workspace with seve
 | `auto_merge` | on | off: a change set classified `auto_merge` waits for review too |
 | `merge_method` | `squash` | `squash`, `merge` or `rebase` |
 | `classify` | no path | the `ClassifyRules` |
+| `classifier` | none | a `Script` asked what the classify session is asked, for comparison ([below](#the-classifier)) |
+| `redescribe` | none | an `Agent` that describes the change again once CI is green ([below](#described-again-once-ci-is-green)) |
 | `max_ci_fixes` | 2 | fix sessions per CI loop; the workflow file's `max_fixes` for `wait_for_ci` wins |
 | `max_base_syncs` | 2 | base merges per loop |
 | `max_approved_syncs` | 5 | base merges after an approval |
@@ -54,7 +57,7 @@ A dry run stops after `describe`, with the described change as its `result` outp
 
 The default `describe` slot fills the home repository's `.fact/templates/pr_body.md`, read from the run's branch, else fact's default template. The placeholders are `$summary`, `$title`, `$assumptions`, `$task`, `$task_id`, `$task_title`, `$acceptance_criteria` and `$checks`. `$$` is a literal `$`, and an unknown placeholder fails the step without a retry.
 
-`$acceptance_criteria` is the review's table (criterion, met or not, evidence), else the task's checklist.
+`$acceptance_criteria` is a table of the last verdicts (criterion, met or not, evidence), the review's until `redescribe` gives its own, else the task's checklist.
 
 Agent sessions report `assumptions` and `spec_ambiguous`, and the `## Assumptions` section lists them. Fix sessions may add some, since they too make choices the task did not settle. The PR's description becomes the squash commit's body, so assumptions stay in git history with no other storage.
 
@@ -64,6 +67,20 @@ They come from a passed session allowed to write the PR text, the default for an
 
 With no title from a session, it is `<type>: <task title>`, without a scope: workflow code cannot know which area of the code a change touches.
 
+### Described again once CI is green
+
+`ChangeSet(redescribe=Agent(..., answer=ChangeDescription, writes=False, ask=False))` runs a session on the final diff (`fact.sdk.redescribe`). Inline, its stage is `describe_change`. An agent that may write or ask a person is refused when the workflow is imported.
+
+Its context is what the PR says so far. Its answer replaces the run's title, summary, assumptions and criteria, and the review's verdicts classify reads. The `describe` slot then fills the description again, and `update_change_set` gives the open PRs that title and body by their numbers, with no push. It is another attempt of the stage `open_pr`. A PR merged or closed meanwhile is never opened again, as reusing the branch's open PR could.
+
+It runs when CI is green and the code changed since it last ran: the first time, then after a CI fix that moved the head, conflicts a session resolved, or a rework. A clean base merge does not count, since the change is the same.
+
+- An unmet criterion is a reason for `human_review` naming it, and holds the change set under `merge_all` too. After an approval it holds nothing: a person decided.
+- A session that failed, or whose answer does not parse, leaves the text as it was. That is a reason for `human_review`, which `merge_all` still merges with a comment, like a classify session without an answer.
+- After a rework, which is never classified again, its new reasons replace its earlier ones in `## Review` and in the next `prs_ready`.
+
+It is read-only as a review reply is (`fact.sdk.read_only`): a session that changed a file or committed is undone, and its answer dropped.
+
 ### The framework's part
 
 Whatever the slot wrote, fact adds `## Review` once the change set is classified, then the footer: the `<!-- fact:footer -->` marker, the issue's line and the run's link.
@@ -72,13 +89,13 @@ The issue's line is `Closes owner/repo#n` when the PR is the whole change set. A
 
 A body over GitHub's 65,536 characters fails the step; fact never cuts it.
 
-Every push is described again, so the text follows the latest checks, criteria and assumptions.
+Every push fills the description again, so it follows the latest checks and answers.
 
 ## Opening the PR
 
 `open_change_set` reads the branch's head from GitHub, and that commit is the one CI and merges are checked against. It refuses the default branch.
 
-It reuses the branch's open PR into the default branch and replaces its body, but not its title; else it creates one. A 401, 404 or 422 is not retried.
+It reuses the branch's open PR into the default branch and replaces its body, but not its title, which only `update_change_set` changes; else it creates one. A 401, 404 or 422 is not retried.
 
 Each push records the change set output `open` at its new heads.
 
@@ -86,9 +103,10 @@ Each push records the change set output `open` at its new heads.
 
 Once CI is green, classify routes the change set to `auto_merge` or `human_review`. It labels the PR `fact:auto-merge` or `fact:needs-review`, exactly one of the two, and writes the `## Review` section. The classification is in the outputs of the `label_prs` step.
 
-Two sources feed it, and `fact.sdk.classification.decide` combines them with no LLM. Any reason at all means `human_review`:
+Three sources feed it, and `fact.sdk.classification.decide` combines them with no LLM. Any reason at all means `human_review`:
 
 - a signal from the rules;
+- an acceptance criterion `redescribe` found unmet, or no usable answer from it;
 - the read-only `classify` session: high risk, a one-way door, or a security finding;
 - an ambiguous spec, while the rules' `review_spec_ambiguous` is on (the default);
 - signals that could not be read, or a session that failed or gave no valid answer, so nothing unjudged merges.
@@ -96,6 +114,22 @@ Two sources feed it, and `fact.sdk.classification.decide` combines them with no 
 Assumptions alone never force a review.
 
 When a base merge, a conflict resolution or a CI fix moves the PR's head, classify runs again, so the label describes what merges. A review round's rework is never classified: the person decides.
+
+The session also states how sure it is of its risk, its door and whether there is a security problem, from 0 to 1. The fields are optional: a project whose prompt or schema lacks them classifies as before, and a value that is no number from 0 to 1 is dropped rather than costing the answer.
+
+### The classifier
+
+`ChangeSet(classifier=Script(..., input=ClassifierInput, output=ClassifierAnswer, workspace=False))` runs a script on each classification, again when a base sync classifies again. Inline, its stage is `classifier`. Its input names each PR's clone, base and head; the task is in its run context.
+
+It answers risk, door and security concern, each with its probability and the model's name, or `no_answer` with the reason. The answer is stored in the `Classification` once the route is decided, so it cannot change the route, and a relabel keeps it.
+
+It never fails or holds the run (`fact.sdk.classifier`). Without a secret its `env` names on the run's machine (`run.has_secret`), the script is not started. A script that fails, times out or gives an invalid answer leaves the reason instead. A classifier that `writes` is refused when the workflow is imported, since its checkpoint could move the head CI passed on.
+
+With a classifier, `## Review` gets a table of the session's and the classifier's answers, each with its confidence, and whether each would ask for a review by the same rule (`asks_for_review`), the signals aside.
+
+It runs just before the session, on the same heads, not at once with it: a session may leave its machine (a paused pool, a usage limit), which would take the workspace away from a script still running.
+
+fact's own is in [Standard](standard-workflow.md#the-classifier).
 
 ### Classify signals
 
@@ -134,7 +168,7 @@ A run whose change set fact merged notifies no one. fact never queues merges of 
 
 - `merge`: merges a change set classified `auto_merge`; any other waits for review.
 - `wait`: never classifies; every change set waits for review.
-- `merge_all`: merges a `human_review` change set too, then comments on the PR, mentioning the repository owner with classify's reasons, for a review after the merge. One touching `review_before_merge_paths`, or waiting for a deployment approval, still waits for a person. fact's own `Standard` uses it.
+- `merge_all`: merges a `human_review` change set too, then comments on the PR, mentioning the repository owner with classify's reasons, for a review after the merge. One touching `review_before_merge_paths`, with a criterion `redescribe` found unmet, or waiting for a deployment approval, still waits for a person. fact's own `Standard` uses it.
 
 ### How it merged
 

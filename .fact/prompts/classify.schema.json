@@ -6,12 +6,24 @@
       "description": "high: a mistake would be costly or hard to notice; low: contained, tested, easy to verify."
     },
     "risk_reason": { "type": "string", "description": "Why, in one or two sentences, naming files or behavior." },
+    "risk_confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "How sure you are of `risk`, from 0 to 1."
+    },
     "door": {
       "type": "string",
       "enum": ["one_way", "two_way"],
       "description": "one_way: hard to undo once merged and released; two_way: reverting the commit undoes it."
     },
     "door_reason": { "type": "string", "description": "Why, in one or two sentences, naming files or behavior." },
+    "door_confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "How sure you are of `door`, from 0 to 1."
+    },
     "security_findings": {
       "type": "array",
       "description": "Security problems the change introduces or exposes; empty when there are none.",
@@ -24,7 +36,22 @@
         },
         "required": ["file", "line", "message"]
       }
+    },
+    "security_confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "How sure you are that there is a security problem, or that there is none, from 0 to 1."
     }
   },
-  "required": ["risk", "risk_reason", "door", "door_reason", "security_findings"]
+  "required": [
+    "risk",
+    "risk_reason",
+    "risk_confidence",
+    "door",
+    "door_reason",
+    "door_confidence",
+    "security_findings",
+    "security_confidence"
+  ]
 }

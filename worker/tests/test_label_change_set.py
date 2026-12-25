@@ -1,4 +1,4 @@
-"""`label_change_set`: a classified PR carries exactly one of the two labels and a `## Review` section."""
+"""`update_change_set` gives an open PR its new text; `label_change_set`: a classified PR carries exactly one of the two labels and a `## Review` section."""
 
 import json
 
@@ -6,7 +6,7 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fact.core.change_set_inputs import LabelChangeSetInput, OpenChangeSetInput
+from fact.core.change_set_inputs import LabelChangeSetInput, OpenChangeSetInput, UpdateChangeSetInput
 from fact.core.classification import Classification
 from fact.core.github import GitHubApp
 from fact.core.types import PRRef, Task, WorkspaceHandle
@@ -31,6 +31,7 @@ class FakeGitHub:
     """Keeps the PR's body and labels; removing a label the PR does not have is a 404, as on GitHub."""
 
     def __init__(self, labels: set[str]) -> None:
+        self.title = "feat: old"
         self.body = ""
         self.labels = labels
 
@@ -44,7 +45,8 @@ class FakeGitHub:
         if path == f"/repos/{REPO}":
             return httpx.Response(200, json={"default_branch": "main", "html_url": f"https://github.com/{REPO}"})
         if path == f"/repos/{REPO}/pulls/12" and method == "PATCH":
-            self.body = json.loads(request.content)["body"]
+            sent = json.loads(request.content)
+            self.title, self.body = sent.get("title", self.title), sent["body"]
             return httpx.Response(200, json={})
         if path == issue and method == "POST":
             self.labels |= set(json.loads(request.content)["labels"])
@@ -93,3 +95,18 @@ async def test_pr_gets_one_label_and_a_review_section(
     assert fake.labels == {label}
     assert fake.body.startswith("Adds the widget.\n\n## Review\n\n")
     assert f"(`{label}`)" in fake.body
+
+
+async def test_an_open_pr_gets_the_new_title_and_body_and_keeps_its_labels(
+    private_key: str, client: httpx.AsyncClient
+) -> None:
+    fake = FakeGitHub({"fact:needs-review"})  # any request but the PR's PATCH is a 404: no PR is looked up or opened
+    github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(fake.handle))
+    spec = UpdateChangeSetInput(run_id="r1", change_set=_spec("human_review").change_set, prs=[PR])
+
+    await ActivityEnvironment().run(
+        ChangeSetActivities(github, StepReporter("http://test", client)).update_change_set, spec
+    )
+
+    assert (fake.title, fake.labels) == ("feat: widget", {"fact:needs-review"})
+    assert fake.body.startswith("Adds the widget.\n\n## Review\n\n")

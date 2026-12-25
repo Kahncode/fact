@@ -1,5 +1,5 @@
 """
-One sync pass: the schedules, the changes, crawl and hydrate phases, the actions, the pull requests.
+One sync pass: the schedules, the changes, the comparison, the to-read list, the actions, the pull requests.
 
 Each active project's `.fact/schedules/` is read whole (`fact.api.sync.schedules`), and Temporal's
 Schedules are brought in step with the rows it leaves (`fact.api.schedule_firing`), given a Temporal connection.
@@ -23,14 +23,16 @@ Inbox items stay as they are. A task repository it shares with another project i
 that another project's task waits on. With `only`, the pass is about that one project, quiet or not: its catch-up
 (`fact.api.sync.catch_up`). The full pass of the sync service is `fact.api.sync.full_pass.sync_and_start`.
 
-Before each task repository it reads, the pass asks `claim` (the service's: not the repository a project's first sync
-reads, `fact.api.sync.first_sync_run`), and once the GitHub phases are done it clears the first sync request of each
-project it read whole (`fact.api.sync.first_sync.clear_read`).
+The changes phase (`fact.api.sync.changes`) and what no event tells (`fact.api.sync.unannounced`) only add to the
+to-read list; the comparison, once a day per repository (`fact.api.sync.compare`), saves the open tasks that differ and
+adds those GitHub did not list. The pass then reads what is due on the list (`fact.api.sync.read_list`), so the actions see the
+mirror current. No closed task is read on a schedule. Before each task repository whose changes or open tasks it lists,
+the pass asks `claim` (the service's: not the repository a project's first sync reads, `fact.api.sync.first_sync_run`).
 
-Each phase saves what differs with what it moves on other tasks, in one transaction (`fact.api.mirror.save`): the pass
+Each save writes what differs with what it moves on other tasks, in one transaction (`fact.api.mirror.save`): the pass
 reads what is due and what changed, never the whole mirror. The time box is checked between pages and batches, so
-a pass may overrun it by one request; what it did not reach, the next pass reads first (the saved cursor, the oldest
-rows). Each step's failure is logged and the pass goes on with the next one.
+a pass may overrun it by one request; what it did not reach, the next pass goes on with (the saved cursors, the list; the
+repository compared the longest ago first). Each step's failure is logged and the pass goes on with the next one.
 
 A write conflict with another writer of the mirror (the webhook, a hydrate: the same new row, or a Postgres deadlock,
 `fact.api.mirror.conflicts`) never ends the pass: a phase or an action that meets one is rolled back and left for the
@@ -39,7 +41,7 @@ next pass. Any other database error is raised.
 
 from collections.abc import Collection
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import httpx
 from fact.api.branch_checks import read_stale
@@ -48,6 +50,8 @@ from fact.api.held_notifications import notify_held_tasks
 from fact.api.human_tasks import notify_due
 from fact.api.mirror.conflicts import committed, is_conflict
 from fact.api.mirror.repos import synced_repos
+from fact.api.mirror.store import aware
+from fact.api.mirror.to_read import due_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.project_access import Limits, Refreshed, refresh_pairs, stale_pairs
 from fact.api.project_problem_inbox import keep_all
@@ -58,11 +62,11 @@ from fact.api.slots import free_ended
 from fact.api.sync.actions import close_finished_parents, hold_unreadable, hold_untrusted
 from fact.api.sync.budget import Budgets, Claim, Deadline, SyncContext
 from fact.api.sync.changes import Changes, read_changes
-from fact.api.sync.crawl import Crawled, crawl_repo
-from fact.api.sync.first_sync import clear_read
-from fact.api.sync.hydrate import Hydrated, hydrate_due
+from fact.api.sync.compare import Compared, compare_repo
 from fact.api.sync.pull_requests import PullRequests, read_pull_requests
+from fact.api.sync.read_list import ListRead, ListReader, read_repo
 from fact.api.sync.schedules import read_schedules_into_mirror
+from fact.api.sync.unannounced import list_unannounced
 from fact.api.temporal import TemporalConnection
 from fact.api.webhooks.deliveries import prune_deliveries
 from fact.core.github import GitHubError
@@ -70,6 +74,8 @@ from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
+from fact.core.task_mirror_models import TaskCursor
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -79,8 +85,8 @@ log = get_logger(__name__)
 @dataclass
 class SyncReport:
     changes: list[Changes] = field(default_factory=list)
-    crawled: list[Crawled] = field(default_factory=list)
-    hydrated: Hydrated | None = None
+    compared: list[Compared] = field(default_factory=list)
+    listed: ListRead = field(default_factory=ListRead)  # what it read of the to-read list
     closed_parents: list[str] = field(default_factory=list)
     held: list[str] = field(default_factory=list)
     pull_requests: PullRequests | None = None
@@ -99,7 +105,6 @@ class SyncReport:
     activated: list[str] = field(default_factory=list)  # onboarding projects whose `.fact/` is now valid
     analyses: list[str] = field(default_factory=list)  # run ids of the experiments' analyses started
     branches: list[str] = field(default_factory=list)  # repositories whose default branch checks were read again
-    first_synced: list[str] = field(default_factory=list)  # projects whose first sync request it cleared, read whole
 
 
 async def _given_up(session: AsyncSession, exc: Exception) -> None:
@@ -136,37 +141,52 @@ async def _changes(ctx: SyncContext, report: SyncReport) -> None:
         report.finished &= found.finished
 
 
-async def _crawl(ctx: SyncContext, report: SyncReport, settings: Settings) -> None:
-    interval = timedelta(seconds=settings.task_sync.crawl_interval_seconds)
-    for repo, _ in ctx.synced.github.values():
-        if repo.lower() in ctx.synced.asleep or not await ctx.claim(repo):
+async def _by_last_comparison(ctx: SyncContext) -> list[str]:
+    """Return the task repositories the pass reads, the one compared the longest ago first."""
+    compared = dict((await ctx.session.execute(select(TaskCursor.repo, TaskCursor.compared_at))).all())
+    await ctx.session.commit()  # no transaction is open while GitHub answers
+    repos = [repo for repo, _ in ctx.synced.github.values() if repo.lower() not in ctx.synced.asleep]
+    never = datetime.min.replace(tzinfo=UTC)
+    return sorted(repos, key=lambda repo: aware(compared.get(repo)) or never)
+
+
+async def _compare(ctx: SyncContext, report: SyncReport) -> None:
+    for repo in await _by_last_comparison(ctx):
+        if ctx.deadline.passed():
+            report.finished = False
+            return
+        if not await ctx.claim(repo):  # its first sync reads it
             continue
         try:
-            report.crawled.append(await crawl_repo(ctx, repo, interval, settings.task_sync.crawl_pages_per_pass))
+            found = await compare_repo(ctx, repo)
         except (GitHubError, httpx.HTTPError, DBAPIError) as exc:  # the next pass goes on from its page
             await _given_up(ctx.session, exc)
-            log.warning("task_sync_crawl_failed", repo=repo, error=str(exc))
+            log.warning("task_sync_compare_failed", repo=repo, error=str(exc))
+            continue
+        report.compared.append(found)
+        report.finished &= found.finished
 
 
-async def _github(ctx: SyncContext, report: SyncReport, settings: Settings, skip: Collection[str]) -> None:
-    max_age = timedelta(seconds=settings.task_sync.hydrate_max_age_seconds)
-    closed_max_age = timedelta(seconds=settings.task_sync.hydrate_closed_max_age_seconds)
+async def _read_list(ctx: SyncContext, report: SyncReport, reader: ListReader, *, all_due: bool) -> None:
+    """Read what is due on the to-read list; without `all_due`, only of the repositories this pass reads or added to."""
+    mine = await list_unannounced(ctx.session, ctx.synced) | (ctx.synced.github.keys() - ctx.synced.asleep)
+    repos = await due_repos(ctx.session, datetime.now(UTC))
+    await ctx.session.commit()
+    for repo in repos:
+        if all_due or repo in mine:
+            report.listed.add(await read_repo(reader, repo))
+
+
+async def _github(
+    ctx: SyncContext, report: SyncReport, reader: ListReader, skip: Collection[str], only: str | None
+) -> None:
     await _changes(ctx, report)
-    await _crawl(ctx, report, settings)
-    try:
-        report.hydrated = await hydrate_due(ctx, max_age, closed_max_age)
-        report.finished &= report.hydrated.finished
-    except (GitHubError, httpx.HTTPError) as exc:
-        await ctx.session.rollback()
-        log.warning("task_sync_hydrate_failed", error=str(exc))
+    await _compare(ctx, report)
+    await ctx.claim("")  # no repository is listed past here
+    await _read_list(ctx, report, reader, all_due=only is None)
     report.closed_parents = await close_finished_parents(ctx.session, ctx.app, ctx.synced)
     report.held = await hold_unreadable(ctx.session, ctx.app, ctx.synced)
     report.held += await hold_untrusted(ctx.session, ctx.app, ctx.synced)
-    await ctx.claim("")  # no repository is read past here
-    crawl_on = settings.task_sync.crawl_pages_per_pass > 0
-    report.first_synced = await clear_read(
-        ctx.session, ctx.synced, report.changes, report.crawled, report.hydrated, crawl_on=crawl_on
-    )
     report.pull_requests = await read_pull_requests(ctx, skip)
     report.finished &= report.pull_requests.finished
 
@@ -203,7 +223,8 @@ async def sync_pass(  # noqa: PLR0913 - the pass and what it may reach
         if app is not None:  # None: the GitHub App is not configured, issues are not read
             budgets = Budgets(settings.task_sync.rate_floor)
             ctx = SyncContext(session, app, synced, budgets, deadline, **({"claim": claim} if claim else {}))
-            await _github(ctx, report, settings, skip)
+            reader = ListReader(settings, sessions, app, settings.task_sync.rate_floor, deadline.passed)
+            await _github(ctx, report, reader, skip, only)
             report.access = await _access(session, app, settings, ctx, skip)
             report.finished &= report.access.finished
         await _sweep(session, report, skip)

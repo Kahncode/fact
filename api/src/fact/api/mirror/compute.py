@@ -29,6 +29,14 @@ from sqlalchemy import ColumnElement, String, cast, func, or_
 Rows = dict[str, MirroredTask]  # by lower-cased key
 
 
+def seen(row: MirroredTask | None) -> tuple[object, ...] | None:
+    """Return what `start_next` reads of a row, its project first: a change to it may start work."""
+    if row is None:
+        return None
+    labels = sorted(row.labels or [])
+    return row.project, row.state, labels, list(row.waiting_on or []), row.gated_by, row.priority, row.trust
+
+
 def has_label(row: MirroredTask, name: str) -> bool:
     return name.lower() in (n.lower() for n in row.labels or [])
 

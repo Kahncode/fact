@@ -14,7 +14,7 @@ A call runs one session (`AgentSteps.session`: resumes, questions to a person) a
 run with the matching outcome (`needs_human` if the agent needs a person, else `failed`), unless the step is
 `required=False`: then it is logged and the run goes on, even past an activity that failed (timed out, interrupted
 twice). With `then`, a passed step runs that step next (`address = Agent(..., then=checks)`), which is also where its
-stage loops back to in the manifest.
+stage loops back to in the manifest: an alternative path off the stage declared before it (`fact.sdk.stages`).
 
 An agent step runs its sessions with its `harness` (`fact.sdk.harness`: the command, its model, tools, arguments and
 environment), else its workflow's (`Workflow.harness`), else the SDK's default (`fact.sdk.step_defaults.HARNESS`):
@@ -44,7 +44,7 @@ with no answer. Its sessions called directly (`session`, as a fix does) are neve
 
 import functools
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ValidationError
@@ -52,7 +52,7 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.enums import RunOutcome, StepExecutor, StepOutcome
+    from fact.core.enums import RunOutcome, StagePlace, StepExecutor, StepOutcome
     from fact.core.git_inputs import StepChangesInput
     from fact.core.harness_spec import Harness
     from fact.core.payload_text import limit_text
@@ -64,7 +64,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.runner_configuration import RunnerConfigurationError
     from fact.sdk.sessions import HandBack
-    from fact.sdk.stages import Stage
+    from fact.sdk.stages import ManifestStage, Stage
     from fact.sdk.step_harnesses import call_harness, takes_harness
 
 if TYPE_CHECKING:
@@ -163,6 +163,13 @@ class Agent[A: BaseModel](Step):
         self.harness = harness  # its sessions' harness (`fact.sdk.harness`) or its chooser; None: the workflow's
         self.paths = tuple(paths or ())  # the only paths its sessions may change; empty: any
         self.needs_change = needs_change  # it reads the run's change: skipped in a run without one
+
+    def entries(self) -> list[ManifestStage]:
+        """Return its stage: with `then`, an alternative path returning there."""
+        (own,) = super().entries()
+        if self.then is None:
+            return [own]
+        return [replace(own, place=StagePlace.ALTERNATIVE_PATH, returns_to=own.loops_to)]
 
     @property
     def prompt(self) -> str:

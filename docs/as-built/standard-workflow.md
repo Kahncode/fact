@@ -6,7 +6,9 @@ The class declares the steps and their order, and the framework runs the rest of
 
 There is no plan gate: the `fact:ready` label is the approval.
 
-fact's route hook sends every task to it. Every session, the framework's own included, runs Claude Code on opus when the machine that runs it can use it, else Codex (`claude_or_codex`, [a chooser](agent-sessions.md#chosen-from-what-the-machine-has)); `standard.yaml` sets only prompts and fix limits. A run forced onto a variant of the `coder` experiment (`.fact/project.yaml`, both at probability 0) runs implement, the checks' fixes, address and `ship`'s sessions on that variant's harness, in `rework` too, and review and learn on the workflow's ([experiments and benchmarks](experiments-and-benchmarks.md)).
+fact's route hook sends every task to it. Every session, the framework's own included, but those an experiment moves, runs Claude Code on opus when the machine that runs it can use it, else Codex (`claude_or_codex`, [a chooser](agent-sessions.md#chosen-from-what-the-machine-has)); `standard.yaml` sets only prompts and fix limits. A run forced onto a variant of the `coder` experiment (`.fact/project.yaml`, both at probability 0) runs implement, the checks' fixes, address and `ship`'s sessions on that variant's harness, in `rework` too, and review and learn on the workflow's ([experiments and benchmarks](experiments-and-benchmarks.md)).
+
+Half of the trivial and standard runs have their code written by Sonnet: the `sonnet_coder` experiment's `sonnet` runs implement, the checks' fixes and address on Claude Code with `sonnet`, in `rework` too. Review, learn and every session of `ship` stay on the workflow's harness, since a harness given to `ship`'s call would move classify as well. A complex run reads `sonnet_coder_complex` instead, at probability 0, so it codes on Sonnet only when a person forces it. A run with a `coder` variant reads neither.
 
 ## The path of a run
 
@@ -16,7 +18,7 @@ fact's route hook sends every task to it. Every session, the framework's own inc
 4. `review` reads the change against the acceptance criteria and the repository's rules. It writes nothing.
 5. `address` runs when a criterion is unmet or a finding is medium or high. It fixes them, then the checks loop again. There is one review round.
 6. `learn` updates the docs on the branch. It may change only `docs/**` and `**/*.md`.
-7. `ship` opens the PR, gets CI green, then merges it or waits for a person.
+7. `ship` opens the PR, gets CI green, describes the change again from its final diff, then merges it or waits for a person.
 
 A writing session ends with a checkpoint that pushes its commits to the task branch ([pushes](pushes.md)).
 
@@ -36,7 +38,9 @@ A session blocked on a question, or on something only a person can do, asks on t
 
 The title and summary are the `implement` session's. An `address` session replaces them only when it answers a `title`, which it does when its change alters what the PR does. Fix and `learn` sessions never write them.
 
-The body fills `.fact/templates/pr_body.md`, else the default template: the summary, the assumptions, the task with the review's criteria, the checks. The framework adds the run link and the issue it closes.
+Once CI is green, `ship`'s `redescribe` session (`describe_change.md`) reads the final diff and replaces the title, the summary, the assumptions and the criteria's verdicts, and fact updates the PR. It runs again after a rework ([change sets](change-sets.md#described-again-once-ci-is-green)).
+
+The body fills `.fact/templates/pr_body.md`, else the default template: the summary, the assumptions, the task with its criteria as last judged, the checks. The framework adds the run link and the issue it closes.
 
 ## A run without a change
 
@@ -48,7 +52,7 @@ It files its follow-ups and ends `succeeded` with its `tasks` output, or `nothin
 
 Once CI is green a classify session rates the change, and `ship` merges it, squashed, whatever the rating (`on_green="merge_all"`). When the rating asked for a review, the merged PR gets a comment mentioning the repository owner with the reasons, to review after the fact.
 
-Two things still wait for a person before the merge: a change touching one of the project's `review_before_merge_paths`, and a CI job waiting for someone to approve its deployment.
+Three things still wait for a person before the merge: a change touching one of the project's `review_before_merge_paths`, an acceptance criterion `redescribe` found unmet, and a CI job waiting for someone to approve its deployment.
 
 fact's own `review_before_merge_paths` are the CI, deploy and Docker files, which run with production secrets. Its `always_review_paths` (the workflows, `worker/`, `sdk/`, `core/`) do merge, and are among the reasons of the comment. Both lists are `classify:` in `.fact/project.yaml`.
 
@@ -57,7 +61,7 @@ An ambiguous spec does not ask for a review by itself (`review_spec_ambiguous=Fa
 A change set that waits, or whose merge GitHub refused, is labelled `fact:needs-review`. `prs_ready` goes out with the reasons, and each PR follows GitHub's review flow:
 
 - an approval merges that PR once CI is green on its head. It holds through fact's own pushes, so a CI fix or a base merge needs no second approval, up to 5 base merges;
-- a review requesting changes gets a `review_reply` session whose replies fact posts. When that session decides to implement, the run goes through implement, checks, review and learn again on the same PR, never classified again, then CI. The reviewer is asked again either way;
+- a review requesting changes gets a `review_reply` session whose replies fact posts. When that session decides to implement, the run goes through implement, checks, review and learn again on the same PR, then CI, and the change is described again, never classified again. The reviewer is asked again either way;
 - a Comment review gets replies only, and the PR waits again.
 
 All of a run's waits for review share 30 days. After that the run fails.
@@ -67,6 +71,16 @@ The base is merged into the run's branch only when GitHub says the PR conflicts 
 A CI fix that commits nothing still reads CI again, since a person may have re-run it, and counts as a fix. A fix during which the branch took the base is not counted: CI is read on the new head, and a fresh fix follows if it is red.
 
 A PR whose head is a commit the run did not push ends the run `needs_human`: someone else took the branch over.
+
+## The classifier
+
+`ship`'s classifier asks a decision model on OpenRouter (`CLASSIFIER_MODEL` in `standard.py`) the classify session's three questions, each a probability of yes, about the task, its criteria and the whole diff. The PR's `## Review` compares the two; the model [decides nothing](change-sets.md#the-classifier).
+
+It needs `OPENROUTER_API_KEY` on the runner. Without it, or when the call fails, the answer is invalid or the change is over the model's context, the section says so. The diff is never cut: one surely over the context (a token per 4 characters) is not sent, and a nearer miss is OpenRouter's refusal.
+
+The script holds a key and reads a clone the run's agents wrote. So it is inline in the workflow's code, never a file of the clone, runs as `python3 -I` outside the clones, and takes the key out of its environment before it starts git, with external diff, textconv and fsmonitor off.
+
+A project extending `stock` gets it too, on its own key.
 
 ## How it ends
 

@@ -29,6 +29,7 @@
     "A running agent step": { run: RUNNING, node: 0, row: 0, title: "Implement", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "running", state: "Running", time: "6m 02s", cost: "$0.42", ended: "—" }, tabs: ["Prompt", "Inputs", "Transcript", "Log"], tab: "Transcript" },
     "Log following live": { run: RUNNING, node: 0, row: 0, title: "Implement", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "running", state: "Running", time: "6m 02s", cost: "$0.42", ended: "—" }, tabs: ["Prompt", "Inputs", "Transcript", "Log"], tab: "Log" },
     "A failed step": { run: FAILED, node: 2, row: 2, title: "Review", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "failed", state: "Failed", time: "20m 20s", cost: "$0.77" }, tabs: ["Prompt", "Inputs", "Transcript", "Log", "Answer"], tab: "Transcript" },
+    "Its checkpoint": { ...IMPLEMENT, attempts: ["Attempt 1", "Checkpoint 1", "Attempt 2", "Checkpoint 2"], attempt: "Checkpoint 1", details: { status: "failed", state: "Failed", time: "4s", executor: "shell", harness: false }, tabs: ["Log"], tab: "Log" },
     "A gate waiting": { run: GATE, node: 2, row: 2, title: "Review", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "waiting", state: "Waiting", time: "12m 40s", executor: "gate", harness: false, wait: "12m 40s", ended: "—", open: true } },
   };
 
@@ -109,15 +110,19 @@
     "A running agent step": running,
     "Log following live": () => K.logView({ live: true, label: "6 new", lines: K.LOG.slice(0, 7), first: 1 }),
     "A failed step": failedStep,
+    "Its checkpoint": () => K.logView({ label: "Latest", lines: K.LOG.slice(0, 3) }),
     "A gate waiting": () => "",
   };
   const GATE_CARD = { lead: "Needs you.", icon: "gate", reason: "Review asks for a decision.", asked: "The retry budget: 5 attempts over 24 hours, then the delivery is dropped and logged. Approve to open the PR.", label: "Note (optional)", placeholder: "Why, or what the run should know", buttons: [["Approve", "approve", "default"], ["Decline", "decline", "secondary"]] };
+
+  // what stands above the output: the gate's card, or what the checkpoint warned of (step-details.tsx)
+  const above = (state) => ({ "A gate waiting": () => K.needsCard(GATE_CARD), "Its checkpoint": () => callout("attention", "error", "<b>Its checkpoint warned</b><br>warning: the checkpoint of acme/atlas failed, the run goes on: the remote closed the connection") })[state]?.() ?? "";
 
   function desktop(state) {
     const s = STEPS[state];
     const run = { title: title(s.run.key), ...s.run };
     const left = page(K.header(run) + K.graph({ ...run, loops: run.key === "#214" ? [[1, 0, true]] : [] }, { cols: 2, selected: s.node, to: ["run-step"] }) + `<div class="stack">${sectionHead("Steps")}${K.stepsTable(run.nodes, { selected: s.row, ago: run.ago })}</div>`);
-    const before = state === "A gate waiting" ? K.needsCard(GATE_CARD) : "";
+    const before = above(state);
     const panel = K.stepPanel({ ...s, back: run.back, before, body: BODY[state]() });
     return `<div class="fx-rsplit"><div class="left">${left}</div>${panel}</div>`;
   }
@@ -132,12 +137,13 @@
   function phone(state) {
     const s = STEPS[state];
     const d = s.details;
-    const attempt = `Attempt ${s.attempt.split(" ")[1]} of ${s.attempts.length}`;
+    const own = s.attempts.filter((name) => name.startsWith("Attempt")).length;
+    const attempt = s.attempt.startsWith("Attempt") ? `${s.attempt} of ${own}` : s.attempt;
     const status = `<div class="row" style="gap:6px 14px;min-height:44px"><span class="row" style="gap:8px"${s.tabs ? ' role="button" aria-expanded="false"' : ""}>${dot(d.status)}${d.state}<span class="fx-mono-muted">${d.time}${d.cost ? ` · ${d.cost}` : ""}</span>${s.tabs ? icon("more") : ""}</span><span class="cap row" style="gap:4px;margin-left:auto">${attempt}${s.attempts.length > 1 ? icon("picker") : ""}</span></div>`;
     const tabs = s.tabs ? `<div class="row" style="gap:8px">${btn(s.tab, { icon: TAB_ICON[s.tab], after: "picker", size: "lg" })}<span style="flex:1"></span>${btn("", { size: "icon", icon: "search", aria: "Search" })}${btn("", { size: "icon", icon: "actions", aria: "More" })}</div>` : "";
     const errors = (BODY[state]().match(/(\d+) errors?</) ?? [])[1];
     const dock = errors ? `<div class="dock"><span class="bad">${errors} ${errors === "1" ? "error" : "errors"}</span><span class="sp"></span>${btn("", { size: "icon", icon: "chevronUp", aria: "Previous error" })}${btn("", { size: "icon", icon: "navGroup", aria: "Next error" })}</div>` : "";
-    const before = state === "A gate waiting" ? K.needsCard(GATE_CARD) : "";
+    const before = above(state);
     // the bar's errors are docked and its search and download are beside the tabs: only an open search keeps a row
     const body = BODY[state]().replace(/<span class="fx-errors"[\s\S]*?<\/span><\/span>/, "").replace(/<div class="fx-otbar">[\s\S]*?<\/div>(?=<div class="fx-(trans|ofill))/, (bar) => (bar.includes("fx-tpos") ? bar.replace(/<button[\s\S]*?<\/button>/, "") : ""));
     const open = SHEETS[state] ? sheet(SHEETS[state].rows(s), SHEETS[state].label) : "";

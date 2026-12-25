@@ -2,8 +2,9 @@
 // page and Insights through one name, RUN_GRAPH. The main path is the rows, wrapped like text; each alternative path
 // hangs under the stage it leaves from, with its edge back where it returns (or a note where it goes far); failure
 // loops arc above the row; asking a person sits in its own box, "From any agent step", with no edge into it until a
-// run asks. A node is [label, executor, status, seconds, attempts, cost, limit], status one of the graph's, `limit` what
-// a step's limit did to the stage ("reached its 60 min limit, resumed (2 of 4)"): one such node makes them all bigger.
+// run asks. A node is [label, executor, status, seconds, attempts, cost, limit, warning], status one of the graph's,
+// `limit` what a step's limit did to the stage ("reached its 60 min limit, resumed (2 of 4)"), which makes that node
+// taller and moves no other, `warning` what the checkpoint after it warned of, a mark with the text in its title.
 const RUN_GRAPH = (() => {
   /** formatDuration (lib/format.ts): 45s, 6m 02s, 1h 10m. */
   const dur = (s) => {
@@ -18,7 +19,7 @@ const RUN_GRAPH = (() => {
   const ran = (status) => status !== "not_started" && status !== "skipped" && status !== "not_needed";
   const passedBy = (status) => status === "skipped" || status === "not_needed";
 
-  let W = 176, H = 64; // set by `graph`: run-graph.tsx's SIZE, or its LIMITED_SIZE
+  const W = 176, H = 64, LIMIT = 20; // run-graph.tsx's SIZE and LIMIT_LINES
   const GX = 40, GY = 56, PAD = 44, TOP = 48, DROP = 36; // DROP: a stage to its alternative under it
   const arrow = {
     right: (x, y) => `M${x} ${y} l-8 -4.5 v9 z`,
@@ -45,14 +46,16 @@ const RUN_GRAPH = (() => {
 
   const limitLine = (limit) => (limit ? `<span class="lim" title="${limit}">${limit}</span>` : "");
 
-  function nodeHtml([label, executor, status, seconds, attempts = 1, , limit], at, { selected, to, lines } = {}) {
+  const warnMark = (warning) => (warning ? `<span title="${warning}" style="display:inline-flex;margin-left:auto;color:var(--status-waiting)"><svg class="fx-icon" style="color:inherit" aria-hidden="true"><use href="#i-error"/></svg></span>` : "");
+
+  function nodeHtml([label, executor, status, seconds, attempts = 1, , limit, warning], at, { selected, to, lines } = {}) {
     const cls = { not_started: "todo", skipped: "skipped", not_needed: "skipped" }[status] ?? status;
     const badge = attempts > 1 ? `<span class="x" aria-hidden="true">×${attempts}</span>` : "";
     const word = (s) => `<span class="m"><span>${WORD[s]}</span><span>${ran(s) && seconds !== null ? dur(seconds) : ""}</span></span>`;
     const meta = lines ? lines.map((l) => `<span class="m"><span>${l}</span></span>`).join("") : ran(status) || passedBy(status) ? word(status) + limitLine(limit) : "";
     const link = to && ran(status) ? go(...to) : "";
     const lead = ran(status) || passedBy(status) ? dot(DOT[status]) : "";
-    return `<button class="fx-node ${lines ? "stat" : cls} ${selected ? "selected" : ""}" style="left:${at.x}px;top:${at.y}px;width:${W}px;height:${H}px"${link} aria-pressed="${Boolean(selected)}"><span class="n">${lines ? "" : lead}${icon(EXEC[executor])}<span class="l">${label}</span>${badge}</span>${meta}</button>`;
+    return `<button class="fx-node ${lines ? "stat" : cls} ${selected ? "selected" : ""}" style="left:${at.x}px;top:${at.y}px;width:${W}px;height:${H + (limit ? LIMIT : 0)}px"${link} aria-pressed="${Boolean(selected)}"><span class="n">${lines ? "" : lead}${icon(EXEC[executor])}<span class="l">${label}</span>${warnMark(warning)}${badge}</span>${meta}</button>`;
   }
 
   /**
@@ -61,7 +64,6 @@ const RUN_GRAPH = (() => {
    * (Insights); `shares`: the main path's edge labels by the index of the stage they leave.
    */
   function graph(nodes, { cols = 4, loops = [], alts = [], aside, selected, to, lines, shares = {} } = {}) {
-    [W, H] = nodes.some((n) => n[6]) ? [216, 84] : [176, 64];
     const lane = alts.length > 0 ? DROP + H : 0;
     const pitch = H + lane + GY;
     const place = (i) => ({ x: PAD + (i % cols) * (W + GX), y: TOP + Math.floor(i / cols) * pitch });
@@ -113,5 +115,5 @@ const RUN_GRAPH = (() => {
     const body = nodes.map((n, i) => nodeHtml(n, at[i], { selected: i === selected, to, lines: lines?.(i) })).join("");
     return `<div class="fx-rgraph" style="--h:${height}px" role="group" aria-label="${lines ? "Workflow graph" : "Run graph"}"><svg class="edges" aria-hidden="true">${svg.join("")}</svg>${body}${altHtml.join("")}${asideHtml}${ctl}</div>`;
   }
-  return { dur, DOT, WORD, EXEC, ran, graph, limitLine };
+  return { dur, DOT, WORD, EXEC, ran, graph, limitLine, warnMark };
 })();

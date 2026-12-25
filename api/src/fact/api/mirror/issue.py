@@ -1,18 +1,18 @@
 """
-An issue as the task mirror stores it, parsed from GitHub's REST issue JSON or a GraphQL `Issue`/`PullRequest` node.
+An issue as the task mirror stores it, parsed from a GraphQL `Issue`/`PullRequest` node, its relations with it.
 
-`Issue.parent`, `sub_issues` and `blockers` are None when the read did not carry relations (a REST listing): the
-row keeps those it had, and the hydrate phase reads them. A GraphQL read also carries the issue's history (author,
-label events, edits), from which `fact.api.mirror.trust.judge` decides its `trust`. A PR (a `Depends on` may name one) is only ever a minimal
-row: closed as completed once merged, closed as not planned when closed without merging.
+The read also carries the issue's history (author, label events, edits), from which `fact.api.mirror.trust.judge` decides
+its `trust`. A PR (a `Depends on` may name one) is only ever a minimal row: closed as completed once merged, closed as
+not planned when closed without merging.
 """
 
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from fact.core.tasks.base import GITHUB_PREFIX
-from fact.core.tasks.github_fields import depends_on_lines, label_names
+from fact.core.tasks.github_fields import depends_on_lines
 from fact.core.tasks.issue_trust import Distrust, IssueHistory
 
 FACT_LABEL_PREFIX = "fact:"
@@ -55,13 +55,12 @@ class Issue:
     is_pr: bool = False
     closed_at: datetime | None = None  # when it was closed; None while open
     parent: Ref | None = None
-    sub_issues: list[Ref] | None = None
-    blockers: list[Ref] | None = None
-    relations: bool = False  # whether `parent`, `sub_issues` and `blockers` were read
+    sub_issues: list[Ref] = field(default_factory=list)
+    blockers: list[Ref] = field(default_factory=list)
     body: str = ""  # its body, with `\n` line endings; a PR's is not read
     history: IssueHistory | None = None  # read by GraphQL, for its trust
     created_at: datetime | None = None  # when it was opened in the tracker
-    trust: Trust | None = None  # None: not judged (a REST read, or not `fact:ready`): the row's is not decided
+    trust: Trust | None = None  # None: not judged (not `fact:ready`): the row's is not decided
 
     @property
     def ref(self) -> Ref:
@@ -69,7 +68,12 @@ class Issue:
 
     @property
     def fact_labelled(self) -> bool:
-        return not self.is_pr and any(n.lower().startswith(FACT_LABEL_PREFIX) for n in self.labels)
+        return not self.is_pr and names_task(self.labels)
+
+
+def names_task(labels: Iterable[str]) -> bool:
+    """Whether one of an issue's `labels` makes it a task: a `fact:*` one."""
+    return any(name.lower().startswith(FACT_LABEL_PREFIX) for name in labels)
 
 
 def _time(value: object) -> datetime | None:
@@ -78,30 +82,6 @@ def _time(value: object) -> datetime | None:
 
 def _key(repo: str, number: object) -> str:
     return f"{GITHUB_PREFIX}{repo}#{number}"
-
-
-def from_rest(issue: dict[str, Any], repo: str) -> Issue:
-    """Parse one item of `GET /repos/{repo}/issues` (relations not read)."""
-    body = str(issue.get("body") or "").replace("\r\n", "\n")
-    pr = issue.get("pull_request")
-    state, reason = str(issue.get("state") or "open"), issue.get("state_reason")
-    if pr is not None:
-        reason = "completed" if pr.get("merged_at") else ("not_planned" if state == "closed" else None)
-    return Issue(
-        key=_key(repo, issue["number"]),
-        repo=repo,
-        node_id=issue.get("node_id"),
-        title=str(issue.get("title") or ""),
-        state=state,
-        close_reason=reason if state == "closed" else None,
-        labels=label_names(issue),
-        updated_at=_time(issue.get("updated_at")),
-        depends_on=depends_on_lines(body, repo),
-        is_pr=pr is not None,
-        closed_at=_time(issue.get("closed_at")) if state == "closed" else None,
-        body=body,
-        created_at=_time(issue.get("created_at")),
-    )
 
 
 def _state(node: dict[str, Any]) -> tuple[str, str | None]:
@@ -153,7 +133,6 @@ def from_graphql(node: dict[str, Any]) -> Issue:
         parent=ref_from_graphql(parent) if parent else None,
         sub_issues=[] if is_pr else _refs(node.get("subIssues")),
         blockers=[] if is_pr else _refs(node.get("blockedBy")),
-        relations=True,
         body=body,
         history=IssueHistory.parse(node) if not is_pr and "author" in node else None,
         created_at=_time(node.get("createdAt")),

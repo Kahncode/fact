@@ -1,5 +1,5 @@
 """
-The task sync service's leases in the database (`sync_leases`): one full pass at a time, one first sync at a time.
+The task sync service's leases in the database (`sync_leases`): one full pass, one first sync, one reader of a repository at a time.
 
 Two instances of the service share the database while a deploy replaces one, so an `asyncio.Lock` would not do. A
 holder takes the lease's row in one `UPDATE ... WHERE` it is free or its `expires_at` passed: Postgres re-checks the

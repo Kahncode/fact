@@ -148,9 +148,6 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         # Anonymous `/stream` connections open now: a plain count, as each request runs on this one event loop; a
         # restart loses it along with the connections it counted, so it changes nothing but the cap.
         app.state.anonymous_streams = 0
-        # Issue deliveries refresh the mirror one at a time (`fact.api.webhooks.issues`); a restart loses the queue, and
-        # the task sync reads those issues.
-        app.state.issue_deliveries = asyncio.Lock()
         app.state.temporal_jwt = jwt_signer(settings)  # runners' Temporal JWTs (`fact.api.temporal_jwt`)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
         app.state.factory_version = (sha := await asyncio.to_thread(factory_sha), VERSION)  # `GET /version`

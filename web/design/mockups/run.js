@@ -21,6 +21,7 @@
     Running: RUNNING,
     "Resumed past its limit": { ...RUNNING, time: "1h 22m", cost: "$3.10", ago: "1 h ago", nodes: K.nodesOf([["Implement", "agent", "running", 4920, 2, "$3.10", "reached its 60 min limit, resumed (2 of 4)"]]) },
     "Stopped at its limit": { ...RUNNING, status: "failed", state: "Failed", time: "2h 00m", cost: "$4.02", ago: "2 h ago", ended: true, nodes: K.nodesOf([["Implement", "agent", "failed", 7200, 2, "$4.02", "the last 60 min changed nothing"]]) },
+    "A checkpoint that warned": { ...RUNNING, time: "24m 10s", cost: "$0.81", ago: "24 min ago", nodes: K.nodesOf([["Implement", "agent", "passed", 1260, 1, "$0.81", undefined, "warning: the checkpoint of acme/atlas failed, the run goes on"], P("running", 190)(1)]) },
     "Waiting at a gate: a choice": { ...GATE, reason: "Waiting for you: Review the retry budget", nodes: gateNodes("Review") },
     "Waiting at a gate: an action": { ...GATE, reason: "Waiting for you: Add the signing key", nodes: gateNodes("Add the signing key") },
     "Waiting at a gate: a question": { ...GATE, reason: "Waiting for you: Implement asks a question", asked: [0, "waiting", "not_started", 760], nodes: K.nodesOf([["Implement", "agent", "waiting", 940, 1, "$0.88"]]) },
@@ -157,7 +158,7 @@
     if (state === "Not found") return empty("signpost", "There is no page here", "Wrong turn?", "section");
     const run = runOf(state);
     const needs = GATES[state] ? K.needsCard(GATES[state], offFor(state)) : "";
-    const graph = ["Several PRs", "Resumed past its limit", "Stopped at its limit"].includes(state);
+    const graph = ["Several PRs", "Resumed past its limit", "Stopped at its limit", "A checkpoint that warned"].includes(state);
     const body = graph ? K.vgraph(run.nodes, ["run-step"]) : K.stepsList(run.nodes);
     const tail = handoff(state, true) + usageCard(run) + scoresCard(state) + previousCard(state) + fold("Details", "standard", details(run, state));
     return banner(state) + phoneHead(run, state) + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.switcher(graph ? "Graph" : "Steps") + body + tail;

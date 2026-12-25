@@ -2,6 +2,7 @@
 
 import ast
 
+from fact.api.insight_versions import shape
 from fact.core.enums import StepExecutor
 from standard_env import WORKFLOWS_DIR, load_standard
 
@@ -22,6 +23,8 @@ WRITTEN_OUT = [
     ("wait_for_ci", "Wait for CI", GITHUB, "fix_ci"),
     ("fix_ci", "Fix CI", AGENT, "open_pr"),
     ("rerun_ci", "Re-run CI", GITHUB, None),
+    ("describe_change", "Describe the change", AGENT, None),
+    ("classifier", "Ask the classifier", SHELL, None),
     ("classify", "Classify", AGENT, None),
     ("label_prs", "Label PRs", GITHUB, None),
     ("sync_base", "Merge base branch", SHELL, None),
@@ -37,6 +40,23 @@ WRITTEN_OUT = [
 def test_standards_manifest_is_derived_from_its_stage_attributes() -> None:
     manifest = load_standard().Standard.manifest()
     assert [(s["id"], s["label"], s["executor"], s["loops_to"]) for s in manifest] == WRITTEN_OUT
+    # the workflow version's shape: a stage's place in the graph is no part of it
+    assert shape(manifest) == tuple((stage_id, executor, loops_to) for stage_id, _, executor, loops_to in WRITTEN_OUT)
+
+
+def test_standards_manifest_says_how_its_stages_connect() -> None:
+    manifest = load_standard().Standard.manifest()
+    assert {s["id"]: (s["leaves_from"], s["returns_to"]) for s in manifest if s["place"] == "alternative_path"} == {
+        "address": ("review", "lint"),
+        "fix_ci": ("wait_for_ci", "open_pr"),
+        "rerun_ci": ("wait_for_ci", "wait_for_ci"),
+        "resolve_conflicts": ("sync_base", "sync_base"),
+        "review_reply": ("wait_for_review", None),  # further back, to its `loops_to`
+    }
+    assert [s["id"] for s in manifest if s["place"] == "any_agent_step"] == ["needs_human", "answer"]
+    assert [s["id"] for s in manifest if s["place"] == "folded"] == ["checkpoint"]
+    # every other stage is on the main path, and only an alternative path leaves or returns
+    assert not any(s["leaves_from"] or s["returns_to"] for s in manifest if s["place"] != "alternative_path")
 
 
 def test_no_stage_id_is_written_twice_in_standard() -> None:

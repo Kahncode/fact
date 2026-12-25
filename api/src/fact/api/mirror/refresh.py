@@ -1,14 +1,15 @@
 """
 Refresh one issue in the mirror and say whether `start_next` should look again.
 
-Shared by `POST /tasks/{key}/hydrate` (the worker's write-through) and the GitHub webhook (`fact.api.webhooks`): each
-hydrates the issue, commits, and fills the issue's project's pool when what the scheduler reads of it changed (its
-state, labels, what it waits on, its priority, its trust).
+`rehydrate` is `POST /tasks/{key}/hydrate`'s (the worker's write-through) and a person's: it hydrates the issue and
+commits, and the caller fills its project's pool when what the scheduler reads of it changed (its state, labels, what
+it waits on, its priority, its trust). `forget` is the GitHub webhook's, for an issue transferred away.
 """
 
 from dataclasses import dataclass
 
 from fact.api.mirror import store
+from fact.api.mirror.compute import seen
 from fact.api.mirror.conflicts import committed
 from fact.api.mirror.derived import refresh
 from fact.api.mirror.hydrate import hydrate
@@ -23,14 +24,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 class Refreshed:
     row: MirroredTask | None  # None: GitHub has no such task (it left the mirror), or no task needs it
     changed: str | None  # the project whose pool to fill: what `start_next` reads of the task changed; else None
-
-
-def seen(row: MirroredTask | None) -> tuple[object, ...] | None:
-    """Return what `start_next` reads of a row: a change to it may start work."""
-    if row is None:
-        return None
-    labels = sorted(row.labels or [])
-    return row.project, row.state, labels, list(row.waiting_on or []), row.gated_by, row.priority, row.trust
 
 
 async def rehydrate(session: AsyncSession, app: GitHubApp, synced: SyncedRepos, key: str) -> Refreshed:
@@ -49,7 +42,7 @@ async def rehydrate(session: AsyncSession, app: GitHubApp, synced: SyncedRepos, 
 
 
 async def forget(session: AsyncSession, key: str) -> str | None:
-    """Take issue `key` out of the mirror (transferred away: kept, closed, with runs) and commit; return its project, None if not mirrored."""
+    """Take issue `key` out of the mirror (transferred away: kept, closed, with runs); return its project, None if not mirrored. The caller commits."""
     row = await store.find_bare(session, key)
     if row is None:
         return None
@@ -57,5 +50,4 @@ async def forget(session: AsyncSession, key: str) -> str | None:
     project, before = row.project, references(row)
     await store.remove(session, row, "transferred")
     await refresh(session, [key], before)
-    await session.commit()
     return project

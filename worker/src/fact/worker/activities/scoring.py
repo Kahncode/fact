@@ -1,7 +1,7 @@
 """
 A scoring run's activities (`fact.core.scorers`, `fact.sdk.scorers`).
 
-- `read_score_targets` (control): the facts of each run the scoring run scores, `GET /runner/runs/{id}/score-targets`
+- `read_score_targets` (control): the facts of one run the scoring run scores, `GET /runner/runs/{id}/score-targets`
   with its run token.
 - `record_scores` (control): each scored run's scores, `PUT /runs/{scored}/scores` with the scoring run's token (the
   API records it as the scoring run), named with the scorer and its version. Replaces what an earlier attempt wrote.
@@ -52,7 +52,8 @@ class ScoringActivities:
 
     @activity.defn(name=READ_SCORE_TARGETS)
     async def read_score_targets(self, spec: ReadTargetsInput) -> list[ScoreTarget]:
-        response = await self._send(spec.run_id, "get", f"{self._base}/runner/runs/{spec.run_id}/score-targets", None)
+        url = httpx.URL(f"{self._base}/runner/runs/{spec.run_id}/score-targets", params={"scored": spec.scored})
+        response = await self._send(spec.run_id, "get", str(url), None)
         return _TARGETS.validate_python(response.json())
 
     @activity.defn(name=RECORD_SCORES)

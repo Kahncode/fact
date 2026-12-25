@@ -58,8 +58,9 @@ from fact.core.step_inputs import (
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.review_wait import REVIEW_STAGE
 from gate_harness import answer
+from standard_classifier_fakes import FakeClassifierSteps
 from standard_env import RUNNER_QUEUE
-from standard_inputs import BRANCH, CLEAN_REVIEW, LEARNED, LOW_RISK, REPLY
+from standard_inputs import BRANCH, CLEAN_REVIEW, DESCRIBED, LEARNED, LOW_RISK, REPLY
 from standard_pr_fakes import FakePRSteps
 from standard_question_fakes import FakeQuestionSteps
 from standard_rerun_fakes import FakeRerunSteps
@@ -69,7 +70,7 @@ from temporalio.exceptions import ApplicationError
 
 
 @dataclass
-class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
+class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps, FakeClassifierSteps):
     """Scripted step results. `test_failures` is how many `test` checks fail before one passes."""
 
     test_failures: int = 0
@@ -87,6 +88,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
         default_factory=lambda: StepResult(outcome=StepOutcome.PASSED, outputs=LEARNED)
     )
     classify: StepResult = field(default_factory=lambda: StepResult(outcome=StepOutcome.PASSED, outputs=LOW_RISK))
+    redescribe_script: list[StepResult | Exception] = field(default_factory=list)  # first `describe_change` sessions
     review_reply: list[StepResult] = field(default_factory=list)  # each `review_reply` session, in order
     test_failures_after_address: int = 0  # `test` failures once `address_review` has run
     checked_out: str = BRANCH  # the branch `prepare_workspace` reports, as when another workspace holds `BRANCH`
@@ -228,13 +230,14 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
             "implement": self.implement_script,
             "fix_checks": self.fix_checks_script,
             "fix_ci": self.fix_ci_script,
+            "describe_change": self.redescribe_script,
         }.get(spec.prompt_name)
         if script:
             scripted = script.pop(0)
             if isinstance(scripted, Exception):
                 raise scripted
             return scripted
-        if spec.prompt_name in {"review", "classify", "review_reply", "answer"}:
+        if spec.prompt_name in {"review", "describe_change", "classify", "review_reply", "answer"}:
             return self._judge(spec.prompt_name)
         scripted_one = {"learn": self.learn, "dedupe_follow_ups": self.dedupe}.get(spec.prompt_name)
         if scripted_one is not None:
@@ -255,7 +258,9 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps, FakeRerunSteps):
         return StepResult(outcome=outcome, summary=f"{spec.prompt_name} done", outputs=outputs)
 
     def _judge(self, prompt: str) -> StepResult:
-        """Answer the sessions that judge rather than change: the review, classify, review replies and answers."""
+        """Answer the sessions that read rather than change: the review, classify, the description, replies, answers."""
+        if prompt == "describe_change":
+            return StepResult(outcome=StepOutcome.PASSED, outputs=DESCRIBED)
         if prompt == "answer":
             return self.next_answer()
         if prompt == "review_reply":

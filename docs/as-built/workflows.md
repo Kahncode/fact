@@ -38,7 +38,7 @@ A stage is declared once, as a class attribute, and its id is the attribute's na
 
 A declaration is a plain `Stage(label, executor)`, a step type, or a `StageGroup` of library stages with ids of their own. A subclass's declaration replaces its base's.
 
-The stage manifest is derived when the class is created (`sdk/src/fact/sdk/stages.py`). It is the graph a run expects to follow: each stage's id, label, executor, and the stage a failure loops back to. Duplicate ids and unknown loop targets are refused.
+The stage manifest is derived when the class is created (`sdk/src/fact/sdk/stages.py`). It is the graph a run expects to follow: each stage's id, label, executor, the stage a failure loops back to, and its place. Duplicate ids and unknown loop targets are refused.
 
 The framework adds its own stages:
 
@@ -48,6 +48,19 @@ The framework adds its own stages:
 - `needs_human`, `answer` and `follow_ups` last, when a step may ask a person.
 
 Loops come from the declarations: an `Agent` loops to its `then`, a check to its `fix`, a change set's `review_reply` to its `rework`. A loop to a `Checks` step goes to its first check.
+
+Each stage also has a place in the graph (`place`, `StagePlace`):
+
+| Place | Which stages |
+| --- | --- |
+| `main_path` | every stage not below, in the manifest's order |
+| `alternative_path` | an `Agent` with `then`, and the change set's `fix_ci`, `rerun_ci`, `resolve_conflicts` and `review_reply` |
+| `any_agent_step` | `needs_human` and `answer` |
+| `folded` | `checkpoint`, which belongs to the step it follows |
+
+An alternative path names the main-path stage it leaves from (`leaves_from`) and the one it returns to (`returns_to`). An `Agent` with `then` leaves from the last main-path stage declared before it and returns to its `then`; with none declared before it, it is where the workflow starts, so it is on the main path. `review_reply` has no `returns_to`: it goes back past the change set, to its `loops_to`. On the main path, `loops_to` is a failure loop. An agent the workflow declares itself and gives to a `fix` or `ci_fix` slot stays on the main path, since it may be a stage of its own there, as `implement` is.
+
+A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places never make a new one. The run page and Insights draw the graph from the places ([web-pages.md](web-pages.md#run-graph)).
 
 Each run stores its manifest at its start. The UI draws a run's graph from it, so an old run keeps the graph of the version that ran it.
 
@@ -84,7 +97,7 @@ A required step that does not pass ends the run: `needs_human` when it needs a p
 | `needs_change` | off | skipped in a run without a change |
 | `harness` | the workflow's | its sessions' harness |
 
-A call may name another harness, keyword only: `await self.implement(harness=codex())`. It holds for every session that call starts (its resumes after a question, and the step it runs as `then`), and the next call starts from the declared one again. `Checks` and `ChangeSet` take it too: a `Checks` call's fix sessions, and a `ChangeSet` call's CI fix, classify, review reply and conflict resolve sessions with the checks a base merge runs again, run on it. The `rework` a `ChangeSet` calls is workflow code and passes its own, as a slot of the project's own does; only the default slots get the call's harness. A chooser passed there is called before each of those sessions ([agent-sessions.md](agent-sessions.md#chosen-from-what-the-machine-has)). Any other value is a `TypeError` naming the step.
+A call may name another harness, keyword only: `await self.implement(harness=codex())`. It holds for every session that call starts (its resumes after a question, and the step it runs as `then`), and the next call starts from the declared one again. `Checks` and `ChangeSet` take it too: a `Checks` call's fix sessions, and a `ChangeSet` call's CI fix, `redescribe`, classify, review reply and conflict resolve sessions with the checks a base merge runs again, run on it. The `rework` a `ChangeSet` calls is workflow code and passes its own, as a slot of the project's own does; only the default slots get the call's harness. A chooser passed there is called before each of those sessions ([agent-sessions.md](agent-sessions.md#chosen-from-what-the-machine-has)). Any other value is a `TypeError` naming the step.
 
 Nothing of it is kept on the declaration, which every run of the workflow shares: the harness travels with the call (`ChangeSetFlow` holds a `ChangeSet` call's).
 
@@ -140,7 +153,7 @@ The script's output and notify events are read after it exits, and are recorded 
 
 A script writes by default, so it checkpoints like an agent step. One with an effect outside its sandbox declares `external=True` and how it runs in a dry run: `dry="self"` runs it with `dry: true` in its context, `dry=<output>` skips it and returns that value. `fact.sdk.check` requires the choice.
 
-`env` holds strings and `secret(name)` references. The activity's input and the step's recorded inputs carry the names; `script_step` fills the values from what the pool supplies (`fact.worker.secrets.fill_script`), for that command alone, before it starts it. A missing one ends the activity with its names in `outputs.missing_secrets`, and the step raises `MissingSecretError` in the workflow ([runner configuration errors](runner-pools.md#runner-configuration-errors)). When the script is an interactive step's `check`, the person is told and the check counts as not run, since the agent cannot fix the machine.
+`env` holds strings and `secret(name)` references. The activity's input and the step's recorded inputs carry the names; `script_step` fills the values from what the pool supplies (`fact.worker.secrets.fill_script`), for that command alone, before it starts it. A missing one ends the activity with its names in `outputs.missing_secrets`, and the step raises `MissingSecretError` in the workflow ([runner configuration errors](runner-pools.md#runner-configuration-errors)). When the script is an interactive step's `check`, the person is told and the check counts as not run, since the agent cannot fix the machine. A `ChangeSet`'s [classifier](change-sets.md#the-classifier) catches it too: the run goes on without its answer.
 
 ## A run without a change
 

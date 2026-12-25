@@ -1,7 +1,7 @@
 """
 `fact.sdk.check` on `.fact/scorers/`: scorers are checked as workflows are, from the project and from its base.
 
-The stock base gives `diff_shape` and `code_quality`, which pass; a project's own file replaces the base's at its path.
+The stock base gives `diff_shape`, `code_quality` and `rework`, which pass; a project's own file replaces the base's at its path.
 """
 
 import uuid
@@ -90,11 +90,11 @@ def test_the_stock_base_gives_its_scorers_and_a_projects_file_replaces_one(tmp_p
     )
     with checked_tree(fact_dir) as checked:
         assert check(checked) == []
-        assert _found(checked) == {"diff_shape": 0.0, "code_quality": 0.0}
+        assert _found(checked) == {"diff_shape": 0.0, "code_quality": 0.0, "rework": 0.0}
 
     own = SCORER.format(name="code_quality", sample=1.0)
     _scorer(fact_dir, "code_quality.py", own)
     with checked_tree(fact_dir) as checked:
         assert (checked / "scorers" / "code_quality.py").read_text(encoding="utf-8") == own
-        assert _found(checked) == {"diff_shape": 0.0, "code_quality": 1.0}
+        assert _found(checked) == {"diff_shape": 0.0, "code_quality": 1.0, "rework": 0.0}
     assert main([str(fact_dir)]) == 0

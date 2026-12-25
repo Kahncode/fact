@@ -6,9 +6,9 @@ Syncing one task from its tracker now, rather than at the task sync's next pass.
 -through does), which fills the project's pool when what the scheduler reads changed. It only reads the tracker, so it
 is safe for the box. An internal task's row is its own truth, so there is nothing to sync (422).
 
-`POST /projects/{project}/task-crawl` (an admin's) starts the crawl's lap over the project's task repository at once
-(`fact.api.sync.crawl`): it marks the lap going on, and the next task sync pass reads it, finding every task the
-mirror lacks. It reads the project's config to name the repository, and nothing else, and deletes nothing.
+`POST /projects/{project}/task-comparison` (an admin's) asks for the comparison of the project's task repository at the
+next task sync pass, whenever the last one was (`fact.api.sync.compare`): its open tasks at GitHub against the mirror's.
+It reads the project's config to name the repository, and nothing else.
 """
 
 from fact.api import audit
@@ -20,7 +20,9 @@ from fact.api.projects import ref_of, registered_ref
 from fact.api.routers.project_tasks import Session, _check_key
 from fact.api.routers.tasks import refresh_mirror
 from fact.api.sync.changes import cursor_of
+from fact.api.sync.compare import ask
 from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fact.core.tasks import is_issue
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
@@ -53,13 +55,13 @@ async def sync_task(
     return TaskSynced(key=task.key if task else key, mirrored=task is not None)
 
 
-class CrawlStarted(BaseModel):
-    repo: str  # the task repository whose lap the next sync pass runs
+class ComparisonAsked(BaseModel):
+    repo: str  # the task repository the next sync pass compares
 
 
-@router.post("/projects/{project}/task-crawl", dependencies=[project("admin", by_project())])
-async def start_task_crawl(project: str, request: Request, session: Session) -> CrawlStarted:
-    """List the project's task repository whole at the next sync pass, reading every task the mirror lacks."""
+@router.post("/projects/{project}/task-comparison", dependencies=[project("admin", by_project())])
+async def ask_task_comparison(project: str, request: Request, session: Session) -> ComparisonAsked:
+    """Compare the project's open tasks at GitHub with the mirror's at the next sync pass, correcting what differs."""
     row = await session.scalar(select(Project).where(Project.name == project))
     if row is None or await registered_ref(session, project, onboarding=False) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
@@ -68,9 +70,9 @@ async def start_task_crawl(project: str, request: Request, session: Session) -> 
     except HomeError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     if source is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{project} has no task repository to crawl")
-    (await cursor_of(session, source.repo)).crawl_page = 1
-    await audit.record(session, request, "project.task_crawl", project, project=row, detail={"repo": source.repo})
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{project} has no task repository to compare")
+    ask(await cursor_of(session, source.repo), utcnow())
+    await audit.record(session, request, "project.task_comparison", project, project=row, detail={"repo": source.repo})
     await session.commit()
-    log.info("task_crawl_started", project=project, repo=source.repo)
-    return CrawlStarted(repo=source.repo)
+    log.info("task_comparison_asked", project=project, repo=source.repo)
+    return ComparisonAsked(repo=source.repo)

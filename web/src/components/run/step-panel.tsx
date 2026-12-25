@@ -1,13 +1,14 @@
 import type { Schemas } from "@/api/client";
 import { StepOutput } from "@/components/output/step-output";
 import { GateStep } from "@/components/run/gate-answer";
-import { StepDetails, Warnings } from "@/components/run/step-details";
+import { CheckpointWarnings, StepDetails, Warnings } from "@/components/run/step-details";
 import { hasOutput, stepCost, stepDuration } from "@/components/run/step-facts";
 import { CloseButton } from "@/components/ui/close-button";
 import { ContentTabs } from "@/components/ui/content-tabs";
 import { Heading } from "@/components/ui/heading";
 import { stepState, stepStatus } from "@/lib/run-status";
-import { attemptsOf, stageLabels, stepLabel } from "@/lib/step-order";
+import { ownerOf, panelStepLabel, panelSteps } from "@/lib/folded-steps";
+import { stageLabels, stepLabel } from "@/lib/step-order";
 import { cn } from "@/lib/utils";
 import { StatusDot } from "@/components/ui/status-dot";
 import { CARD } from "@/components/ui/surface";
@@ -16,8 +17,8 @@ type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
 // The panel of a step attempt, opened from its node in the graph or its row in the steps table
-// (docs/spec/ui-runs.md, Run graph): one tab per attempt of its stage, each with its log and
-// transcript filling the panel's height like a file in an editor, and its details (`StepDetails`) folded above them
+// (docs/spec/ui-runs.md, Run graph): one tab per attempt of its stage, and one per checkpoint after it, each with its log
+// and transcript filling the panel's height like a file in an editor, and its details (`StepDetails`) folded above them
 // under a one-line summary; a gate also asks its question. A narrow window
 // shows the step on a page of its own instead (`StepPage`).
 
@@ -59,6 +60,7 @@ function Attempt({
     <div className={cn("flex min-h-0 flex-1 flex-col gap-3", !output && "overflow-y-auto")}>
       {step.executor === "gate" && <GateStep run={run} step={step} project={project} />}
       <Warnings step={step} />
+      <CheckpointWarnings run={run} step={step} />
       <Details step={step} now={now} open={!output} />
       {output && <StepOutput key={step.id} step={step} project={project} steering={steering} />}
     </div>
@@ -84,8 +86,8 @@ export function StepPanel({
   onSelect: (step: Step) => void;
   onClose: () => void;
 }) {
-  const attempts = attemptsOf(run, step);
-  const label = stepLabel(step, stageLabels(run));
+  const attempts = panelSteps(run, step);
+  const label = stepLabel(ownerOf(run, step), stageLabels(run));
   return (
     // as tall as its frame (the split view's right side, or the sheet), its output scrolling inside it
     <aside aria-label={`Step ${label}`} className="flex h-full min-w-0 flex-col gap-3 p-4">
@@ -97,7 +99,7 @@ export function StepPanel({
         label="Attempts"
         tabs={attempts.map((attempt) => ({
           id: attempt.id,
-          label: `Attempt ${String(attempt.attempt)}`,
+          label: panelStepLabel(run, attempt),
         }))}
         value={step.id}
         onChange={(id) => {

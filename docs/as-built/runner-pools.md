@@ -63,7 +63,7 @@ The pause holds every run in its pool but two:
 
 A restart is held whenever it started: the run an upgrade, or the recovery of a lost run, starts in place of one it stopped is the factory's start (`started_by` `scheduler`, trigger `restart`), as no person chose to spend. Its start only [asks for its slot](scheduler.md#slots), so it prepares nothing until a pool takes it, and then goes on from its branch with its PR and handoff note. Whoever restarts it looks up no pool: it sends `restart_of`, and the hold is read from the run's own project.
 
-A step that is running is never interrupted. Waiting for CI or a review and merging need no runner, so a held run still sees CI's result and merges an approved change set. The classify session before an auto-merge is an agent session, so it waits for the pause to end.
+A step that is running is never interrupted. Waiting for CI or a review and merging need no runner, so a held run still sees CI's result and merges an approved change set. The `redescribe` and classify sessions before an auto-merge are agent sessions, so they wait for the pause to end.
 
 The hold check, the request and the grant are in Temporal's history and the run row, so a worker or API restart during the pause loses nothing.
 

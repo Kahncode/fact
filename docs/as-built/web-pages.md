@@ -117,15 +117,23 @@ Below 1024 px a **Steps | Graph** switch shows the steps first (`run/steps-list.
 
 Under them the handoff note is an open card, and Usage, Scores, Previous runs and Details are folded cards, each with its one figure. Usage is an item per session (`run/usage-list.tsx`), which opens on its token counts.
 
-A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. Its state, time and cost open its details, and its attempt opens the others. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
+A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. Its state, time and cost open its details, and its attempt opens the others and their checkpoints. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
 
 The step's tabs are one button opening a sheet (`output/narrow-output.tsx`). The open tab puts its search and download beside that button through a context (`output/output-bar.ts`), since the tab owns them and the page has one row for both. The error stepper is docked at the bottom, and a subagent takes its parent's place. A log, a diff and a call's text scroll sideways in their own box, never the page.
 
 ### Run graph
 
-The graph draws the stages of the version that ran, from the run's own manifest, plus any stage a step ran that the manifest does not list. An old run therefore keeps its shape.
+The graph draws the stages of the version that ran, from the run's own manifest, plus any stage a step ran that the manifest does not list, on rows of their own under the rest, with no edge. An old run therefore keeps its shape.
 
-A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. A stage that never ran is skipped once a later one ran or the run ended. Its time adds up every attempt.
+Its shape is what the manifest declares (`lib/graph-shape.ts`, from each stage's [place](workflows.md#stages-and-the-manifest)): the main path, the alternative paths, the failure loops, the "From any agent step" box. Two stages next to each other in the list get no edge for it, and a move the run made that nothing declares draws none. The one edge a run adds is from a stage that asked a person into the box.
+
+Where the nodes go comes from that shape and the canvas's width alone (`lib/graph-grid.ts`), so a run never moves them. Edges run where no node stands: the gutters between rows, the gaps between columns, the left margin (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
+
+A checkpoint is no node (`lib/folded-steps.ts`). It belongs to the last step begun before it: it is a tab of that step's panel, after the attempt it follows, and its warning (`outputs.warning`) shows on that step's node and panel. Its row in the steps table opens that same panel.
+
+A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. Its time adds up every attempt.
+
+A main-path stage that never ran is skipped once a later one ran or the run ended. An alternative path is not needed once the run ended, once the stage it leaves from passed and the run went on along the main path, or once that stage was itself passed over. Until that next step begins, the alternative may still be what comes next. The box's stages are not needed only once the run ended, since any later agent step may still ask.
 
 A stage stopped at a limit shows the limit's note under its status (`outputs.limit`, [agent sessions](agent-sessions.md#a-limit-pauses-the-session)): the latest attempt's, or the previous one's while the latest runs.
 
@@ -135,7 +143,7 @@ In Insights the same graph carries numbers and no status.
 
 ### Step output
 
-A step's panel has a tab per attempt of its stage, and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. The prompt shows as plain text, since rendering it would hide the tags the agent read.
+A step's panel has a tab per attempt of its stage, one per checkpoint after it ([run graph](#run-graph)), and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. The prompt shows as plain text, since rendering it would hide the tags the agent read.
 
 The log and the transcript follow the step's output stream from the start, finished steps included. A dropped stream resumes where it was. Rows are rendered only while in view, so a large log stays smooth.
 
@@ -159,7 +167,7 @@ New chat and New task open an empty chat, or give its prompt. Nothing exists bef
 
 Below 1024 px `ChatsView` renders the list or the open chat, never both, and opens none by itself. The list scrolls with the page. An open chat takes the window's height (`FillMain`'s `fillsNarrow`), so the page does not scroll.
 
-- **The height** (`lib/use-fill-height.ts`) ends where the visual viewport does, above an open keyboard. Why not CSS alone: iOS opens its keyboard over the page and resizes no viewport unit.
+- **The height** (`lib/use-fill-height.ts`) ends where the visual viewport does, above an open keyboard. Why not CSS alone: iOS opens its keyboard over the page and resizes no viewport unit. It follows what stands above the pane (a banner that loads late), which the page's own size does not show while the keyboard is open.
 - **The header** is the shell's. `PlanHeader` gives it the title, state and cost through `useChatHead` (`lib/chat-head.ts`), and `ChatsView` declares the frame, with no bottom bar. Where the chat is, its turns and its run's link are the conversation's first line.
 - **Chat | Plan** (`plan/narrow-session.tsx`) keeps both panes mounted and laid out, the other one `invisible`, so the conversation's place and the typed message stay. The switch names the panel by the variant (Plan, Changes, Answer) with its count, none for Answer. Ask the planner about this, on a task's card, goes back to Chat with the field focused.
 - **The plan** has no tabs there: the tasks, then the spec files, each folded to its path and count of lines.
