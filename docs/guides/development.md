@@ -143,4 +143,4 @@ The API started from [Kahncode/py-fastapi-template](https://github.com/Kahncode/
 - It checks the `src/` of the six packages, not their tests nor `scripts/`. A warning fails it like an error.
 - Make a type precise before anything else: a narrower type, or a check for `None` that fails clearly, not a cast or a wrapper added only for ty when a better type would do.
 - A line ty is wrong about takes `# ty: ignore[<rule>] - <reason>`. An ignore without its rule, or no longer needed, fails the check; `# type: ignore` has no effect.
-- It checks as on Linux whatever the machine, so the answer is the same everywhere: a call only Windows has takes an ignore.
+- It checks as on Linux whatever the machine, so the answer is the same everywhere: a call only Windows has takes an ignore where ty reports it (it skips code behind a `sys.platform` check).
