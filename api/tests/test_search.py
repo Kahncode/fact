@@ -61,6 +61,10 @@ async def test_ranks_number_and_key_first_then_title_prefix_then_open_before_clo
     assert by_number[:2] == [("gh:acme/app#12", "ready"), ("gh:other/lib#12", "closed")]
     assert [t["key"] for t in (await _search(client, "12"))["tasks"]][:2] == ["gh:acme/app#12", "gh:other/lib#12"]
 
+    # `project` keeps one project's alone
+    ours = await client.get("/api/v1/search", params={"q": "12", "project": "fact"})
+    assert {t["project"] for t in ours.json()["tasks"]} == {"fact"}
+
     # title words in any order: title prefix first, then the others open before closed, newest update first
     found = (await _search(client, "box SEARCH"))["tasks"]
     assert [(t["key"], t["state"], t["can_start"]) for t in found] == [

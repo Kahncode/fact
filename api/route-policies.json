@@ -313,6 +313,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/projects/{project}/benchmarks/fill",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/projects/{project}/benchmarks/points",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"

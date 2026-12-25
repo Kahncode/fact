@@ -15,9 +15,9 @@
   function rows(who) {
     const cols = ["Scorer", "Scores", "Runs as", hint("Used by"), [hint("Sample"), "num"], ["Runs scored", "num"], ["Cost (30 d)", "num"], ""];
     const row = (s) => [`<div class="stack" style="gap:2px"><b style="font:500 14px var(--font-mono)">${s[0]}</b><span class="cap">version ${mono(s[1])} · ${s[2]} runs a batch</span></div>`, s[3].map((n) => tag(n)).join(" "), s[4], s[5].map((n) => tag(n, true)).join(" "), mono(s[6]), mono(s[7]), mono(s[8]), `<div style="text-align:right">${score(who)}</div>`];
-    return table(cols, SCORERS.map(row));
+    return table(cols, SCORERS.map((s) => ({ cells: row(s), to: ["improve-scorer"] })));
   }
-  const listRows = () => list(SCORERS.map((s) => ({ title: mono(s[0]), facts: [s[4], `scores ${s[3].join(", ")}`, `sample ${s[6]}`, `${s[7]} runs scored`, mono(s[8])] })));
+  const listRows = () => list(SCORERS.map((s) => ({ title: mono(s[0]), facts: [s[4], `scores ${s[3].join(", ")}`, `sample ${s[6]}`, `${s[7]} runs scored`, mono(s[8])], to: ["improve-scorer"] })));
 
   function body(state, phone) {
     const who = I.viewer(state);

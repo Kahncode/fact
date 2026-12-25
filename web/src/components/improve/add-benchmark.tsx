@@ -5,12 +5,14 @@ import { useAddBenchmark } from "@/api/improve-queries";
 import { LIMITS } from "@/api/limits";
 import { projectQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
+import { TaskPicker } from "@/components/tasks/task-picker";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { CARD } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { overLimit } from "@/lib/limits";
+import { isTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
 // Add task on the Benchmarks view (docs/spec/benchmarks.md, Benchmarks): a form under the header, as
@@ -20,26 +22,6 @@ import { cn } from "@/lib/utils";
 type Mode = "copy" | "write";
 
 const SHA = /^[0-9a-f]{40}$/i;
-
-function CopyFields({ taskKey, onChange }: { taskKey: string; onChange: (key: string) => void }) {
-  return (
-    <Field
-      label="Task to copy"
-      help="The task's key, as shown on the task's page. Only the text, labels and base commits are copied."
-      limit={{ value: taskKey, max: LIMITS.BenchmarkAdd.task_key }}
-    >
-      <Input
-        mono
-        autoFocus
-        value={taskKey}
-        placeholder="gh:owner/repo#12"
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-    </Field>
-  );
-}
 
 interface Written {
   title: string;
@@ -109,7 +91,7 @@ export function AddBenchmarkForm({
   const [written, setWritten] = useState<Written>({ title: "", body: "", bases: {} });
   const ready =
     mode === "copy"
-      ? taskKey.trim() !== "" && !overLimit(taskKey, LIMITS.BenchmarkAdd.task_key)
+      ? isTaskKey(taskKey.trim()) && !overLimit(taskKey, LIMITS.BenchmarkAdd.task_key)
       : written.title.trim() !== "" &&
         !overLimit(written.title, LIMITS.BenchmarkAdd.title) &&
         !overLimit(written.body, LIMITS.BenchmarkAdd.body) &&
@@ -140,7 +122,14 @@ export function AddBenchmarkForm({
         className="self-start"
       />
       {mode === "copy" ? (
-        <CopyFields taskKey={taskKey} onChange={setTaskKey} />
+        <TaskPicker
+          project={project}
+          label="Task to copy"
+          help="Only the text, labels and base commits are copied."
+          value={taskKey}
+          max={LIMITS.BenchmarkAdd.task_key}
+          onChange={setTaskKey}
+        />
       ) : (
         <WriteFields repositories={repositories} written={written} onChange={setWritten} />
       )}

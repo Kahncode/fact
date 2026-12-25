@@ -376,23 +376,33 @@ Each button gives way to its reason form, under its row, as Stop run's: a requir
 
 The tab's `SideNav`: Benchmarks, Experiments and Scorers with their counts. On a task's or an experiment's page, its view's item holds it as the current sub-item.
 
-Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `seedling` for experiments, `folder` for scorers, and `clock` for a task with no points.
+Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `seedling` for experiments, `folder` for scorers, and `clock` for a benchmark task that never ran.
 
 An experiment not analysed yet is `coffee` at the `section` size, as its page shows its numbers and arms too.
 
 ### Change
 
-A change since the point before, or of a variant against the default: mono, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For a score, higher is better, so the colours swap. Under five runs an arm it reads `too few`, muted.
+A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%.
+
+A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted.
+
+### RunDots
+
+A version's runs, one status dot each, linking to its run and named in its `aria-label`.
 
 ### Sparkline
 
-A row's cost line: 96 × 24 px, one `sage-ink` 1.5 px stroke, no axis, its values in its `aria-label`.
+A row's line for one measure, under its latest value: 96 × 24 px, one `sage-ink` 1.5 px stroke, no axis, its values in its `aria-label`.
 
-### PointsChart
+### MeasureChart
 
-A benchmark task's cost and machine time over its points: a `sage-ink` median line with dots, and the spread from the lowest to the highest run as a `sage/40` band, as Insights' spread charts draw theirs.
+One measure of a benchmark task over its history, on a `Surface`: its name, its newest value with its `Change`, then the chart. The runs that succeeded, cost, machine time and each score get the same card, in a grid of two, so none reads as the main one.
 
-A dashed `muted-foreground` mark, its label above, shows where the config, fact, harness version or served model changed. Each point has the `ChartTooltip`.
+The chart is a `sage-ink` median line with dots over a `sage/40` band from the lowest to the highest run, as Insights' spread charts draw theirs. A dashed `line` mark with a number above shows where something changed, and the History table under the charts has the same numbers. Each version has the `ChartTooltip`. A narrow window has no marks and no tooltip.
+
+### TaskPicker
+
+`tasks/task-picker`. The one field that takes a task: Add task, Run on a task. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is.
 
 ### ChoiceButton
 

@@ -227,7 +227,7 @@ A project's **Improve** tab, at `/projects/<project>/improve` after Insights, ho
 
 | View | Path | Shows |
 | --- | --- | --- |
-| **Benchmarks**, the default | `improve/benchmarks`, `improve/benchmarks/<key>` | The [benchmark tasks](benchmarks.md#the-benchmarks-view) and each one's timeline |
+| **Benchmarks**, the default | `improve/benchmarks`, `improve/benchmarks/<key>` | The [benchmark tasks](benchmarks.md#the-benchmarks-view) and each one's results |
 | **Experiments** | `improve/experiments`, `improve/experiments/<name>` | Active and ended experiments, each with its arms, the exposed runs, built-in measures and scores per arm, and the latest report |
 | **Scorers** | `improve/scorers`, `improve/scorers/<name>` | The project's scorers, with Score past runs |
 

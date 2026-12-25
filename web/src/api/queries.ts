@@ -230,21 +230,6 @@ export function runQuery(runId: string) {
   });
 }
 
-/** The header's search box: projects, open tasks and runs matching the text (none for no text). */
-export function searchQuery(text: string) {
-  return queryOptions({
-    queryKey: ["search", text],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/search", { params: { query: { q: text } } });
-      if (error) {
-        throw new Error("could not search", { cause: error });
-      }
-      return data;
-    },
-    enabled: text.trim() !== "",
-  });
-}
-
 /** Who is signed in (the header's user menu): the provider's name, email and avatar; all null for a local session. */
 export const sessionQuery = queryOptions({
   queryKey: ["session"],
