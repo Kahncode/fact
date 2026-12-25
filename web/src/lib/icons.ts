@@ -139,7 +139,7 @@ export const Icons = {
   notify: Bell, // the user menu's Notify this device
   admin: ShieldUser, // the factory's admin pages (`/admin`), the user menu's Admin
   dangerZone: OctagonAlert, // the factory's halt and Stop all: Admin's Danger zone
-  // actions: a button that does something gets its verb's icon before its label (navigation and Cancel get none)
+  // actions: a button that does something gets its verb's icon before its label (Cancel gets none)
   start: Play, // starts work now: Run now, Resume project
   ready: ListPlus, // Mark ready: the task joins the scheduler's queue
   stop: CircleStop,

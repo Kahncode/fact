@@ -145,11 +145,11 @@ Control heights are 32 px (`h-8`: filters, toolbars, dense forms), 36 px (`h-9`:
 
 Icons are Lucide, one per concept, named in `web/src/lib/icons.ts` and drawn with `Icon`. Brand marks Lucide does not draw are components of `web/src/components/icons.tsx`: `GitHubMark`, and the harnesses' (`ClaudeMark`, `OpenAIMark`, from T3 Code, MIT) through `HarnessMark`, with the `agent` icon for a harness without one. They sit next to labels across the UI. An icon is 16 px (`size-4`) beside a label, 20 px (`size-5`) as a row's notification type icon.
 
-Every call to action has its icon, one per meaning, before its label; Cancel has none.
+Every call to action has its icon, one per meaning, before its label; `external` comes after it, on a link that leaves fact. Cancel has none, nor do a planning chat's quick answers ("Q1 yes"), several short buttons in a row.
 
 | Name | Lucide icon | Meaning |
 | --- | --- | --- |
-| `done` | CircleCheck | Every action that finishes something (Done on a held task, Commit plan), and a finished run's status. |
+| `done` | CircleCheck | Every action that finishes something (Done on a held task, Commit plan, Save on a proposed task), and a finished run's status. |
 | `held` | Pause | Every pause, and Halt. |
 | `start` | Play | Starts work now: Run, a pool's Resume, the kill switch's Release. |
 | `stop` | CircleStop | Stop: on the run page, on a gate's card. |
@@ -159,9 +159,9 @@ Every call to action has its icon, one per meaning, before its label; Cancel has
 | `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Fix with AI, AI edit, Analyze, Ship and Stop on an experiment, New experiment, New scorer, New task; and Chats (its tabs, New chat). |
 | `yourAgent` | ClipboardCopy | With your agent: a chat's prompt, to copy into the person's own coding agent. |
 | `send` | SendHorizontal | Sends a message, and Answer on a question gate. |
-| `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice. |
+| `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice; `approve` is also a planning chat's Take every recommendation. |
 | `confirm` | UserCheck | Confirms a repository a project names. |
-| `add` | Plus | Creates something: Add task, Connect a runner. |
+| `add` | Plus | Creates something: New project, Add task, Connect a runner. |
 | `compare` | GitCompareArrows | Compares an experiment's variants. |
 | `needsHuman` | Hand | **Needs human action**: a person does what is asked, then chooses Done. |
 | `question` | MessageCircleQuestionMark | **Needs instruction**: a person answers or says how to go on. |
