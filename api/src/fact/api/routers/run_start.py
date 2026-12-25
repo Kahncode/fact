@@ -30,7 +30,7 @@ from fact.api.run_start import (
     run_number,
     workflow_type,
 )
-from fact.api.run_start_checks import refuse_dry_restart
+from fact.api.run_start_checks import refuse_dry_restart, release_for_restart
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.start_pools import Prepared, start_pools
@@ -121,7 +121,8 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     `opening_context` as `RunInput.opening_context` (AI edit's continuation of an open PR), and `message`, said by
     `author`, as `RunInput.resume_message` (a chat's message that resumes its draft: its first turn's prompt; `answers`, what it answers), and
     `choice`, the chat's pick among its step's choices (`fact.api.chat_choices.start_pick`, which refuses a bad one).
-    No start removes a hold: `fact:needs-human` stays, and a planning start keeps its `task_held` too (`run_created`).
+    Only a restart (`body.restart_of`) removes `fact:needs-human`, the hold its run's stop added; a planning start keeps
+    the task's `task_held` too (`run_created`).
     `run_now`: a person's Run now, refused on a task held, an idea or not marked ready (`fact.api.run_now_rule`).
 
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
@@ -171,6 +172,8 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     wf_type = workflow_type(found)
     picked = await start_pick(session, found.ref.name, wf_type, found.check.task.key, choice)
     bases = dry_bases(found, dry)
+    if restart and found.check.task.needs_human:  # the hold the stop added (`docs/spec/upgrades.md`)
+        await release_for_restart(settings, session, found)
     # pending until a start takes them: this one, or the next if it fails
     await run_instructions.add(session, found.ref.name, found.check.task.key, author, body.instructions)
     await session.commit()

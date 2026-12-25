@@ -63,7 +63,7 @@ The scheduler's start is refused (409) for more reasons, so a stale mirror never
 
 Otherwise the start picks [its pool](scheduler.md#choosing-the-pool), and the run's row and input name it.
 
-A person's start and a restart ignore these, but for what [Run now](task-holds.md#run-now) refuses. No start removes `fact:needs-human`, and a planning run's start leaves the task's `task_held` alone too: a chat never releases a hold.
+A person's start and a restart ignore these, but for what [Run now](task-holds.md#run-now) refuses. A restart removes `fact:needs-human` from a held task before it starts, the hold its run's stop added ([upgrades](../spec/upgrades.md)); failing to is 502. No other start removes it, and a planning run's start leaves the task's `task_held` alone too: a chat never releases a hold.
 
 ## Choosing the workflow
 
