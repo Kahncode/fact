@@ -15,7 +15,8 @@ loop next looks (`_settle`).
 A check that failed is the agent's to fix, never the person's (`docs/spec/ui-chats.md`, AI edit): its output goes into
 the agent's notes, marked as data, and no message of fact's says it; the session starts the agent's own turn on it
 (`fix_due`), twice at most per message of the person (`FIXES`). A message of the person's sent before that turn
-started goes first, the failure with it.
+started goes first, the failure with it. A check whose secret the machine lacks is no such failure: the pool is paused,
+the person is told, and the check counts as not run, so the next turn runs it (`fact.sdk.runner_configuration`).
 
 The check runs after a turn unless the turn changed nothing: a step limited to paths whose planning checkpoint left
 every clone at its head of the turn's start (`CheckpointResult.heads`), nothing uncommitted, keeps the last check's
@@ -35,6 +36,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
     from fact.sdk.interactive_records import InteractiveRecords
     from fact.sdk.interactive_session import Session
+    from fact.sdk.runner_configuration import RunnerConfigurationError
     from fact.sdk.turn_clock import TurnClock
 
 FIXES = 2  # the agent's own turns on a failed check, per message of the person
@@ -161,6 +163,12 @@ class InteractiveSaveSteps(InteractiveRecords):
         except ActivityError as exc:
             run.raise_if_stopped()
             result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"{check.label} failed: {exc.cause or exc}")
+        except RunnerConfigurationError as exc:  # the person's to fix, never the agent's
+            session.check_passed, session.check_summary, session.fix_due = None, str(exc), False
+            await self._message(session, AuthorType.FACT, "fact", str(exc))
+            if await run.pool_holds.wait_until_configured(exc, session.step.id, session.session_id):
+                await self._check(session)  # no chat: it waited for a machine
+            return
         session.check_passed = result.outcome == StepOutcome.PASSED
         session.check_summary = result.summary
         session.fix_due = not session.check_passed and session.fixes < FIXES

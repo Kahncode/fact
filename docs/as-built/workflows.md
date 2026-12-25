@@ -140,6 +140,8 @@ The script's output and notify events are read after it exits, and are recorded 
 
 A script writes by default, so it checkpoints like an agent step. One with an effect outside its sandbox declares `external=True` and how it runs in a dry run: `dry="self"` runs it with `dry: true` in its context, `dry=<output>` skips it and returns that value. `fact.sdk.check` requires the choice.
 
+`env` holds strings and `secret(name)` references. The activity's input and the step's recorded inputs carry the names; `script_step` fills the values from what the pool supplies (`fact.worker.secrets.fill_script`), for that command alone, before it starts it. A missing one ends the activity with its names in `outputs.missing_secrets`, and the step raises `MissingSecretError` in the workflow ([runner configuration errors](runner-pools.md#runner-configuration-errors)). When the script is an interactive step's `check`, the person is told and the check counts as not run, since the agent cannot fix the machine.
+
 ## A run without a change
 
 A run has no change when no repository has a commit ahead of its base, nor an uncommitted or untracked file. The answer is asked of the workspace, and kept once true.

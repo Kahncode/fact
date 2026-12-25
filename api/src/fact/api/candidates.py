@@ -12,7 +12,7 @@ with a run in progress and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`), and holds one a chat is open on
 (CHAT_OPEN, `fact.api.open_chats`) when nothing else holds the task itself.
 
-`candidates` is a project's first `CANDIDATES` tasks nothing holds, in start order (`fact.core.start_queue.start_order`: effective priority, then id). It reads them a page
+`candidates` is a project's first `CANDIDATES` tasks nothing holds, in start order (`fact.core.start_queue.start_order`: priority, then id). It reads them a page
 at a time (`fact.api.mirror.reads.candidate_rows`, which leaves out in SQL what holds a task by itself), a few pages at
 most, so a pass costs the same however many tasks are ready. The preview (`ready_tasks`) reads its first `PREVIEWED`
 ready tasks the same way, held ones included, and counts the others. The mirror may be stale: `start_next` re-reads each
@@ -23,6 +23,7 @@ from collections import Counter
 
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, not_ready_ancestor
+from fact.api.mirror.links import load_links
 from fact.api.mirror.reads import candidate_rows, offered_counts, previewed_rows, with_ancestors
 from fact.api.mirror.store import find
 from fact.api.open_chats import chat_runs, may_hold_chat
@@ -81,7 +82,6 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
         task_key=row.key,
         task_id=parse_key(row.key).id,
         priority=row.priority,  # type: ignore[arg-type]
-        effective_priority=row.effective_priority,  # type: ignore[arg-type]
         waiting_on=list(row.waiting_on or []),
         gated_by=gated_by,
         hold=project_hold(member) or own,
@@ -111,6 +111,7 @@ async def _with_holds(
 ) -> list[ReadyTask]:
     """Return the rows the scheduler offers, each with its hold; their ancestors and runs are read for them alone."""
     rows = await with_ancestors(session, ready)
+    await load_links(session, ready)
     tasks = [_task(r, rows, by_project[r.project]) for r in ready if _offered(r, by_project[r.project])]
     histories = await run_histories(session, keys={t.task_key for t in tasks})
     max_failed = settings.concurrency.max_failed_runs

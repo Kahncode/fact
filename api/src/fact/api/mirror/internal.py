@@ -6,7 +6,7 @@ An internal task's row is its truth, so its source reads and writes the database
 `MirrorInternalTasks` is the `InternalTasks` of the API: a row's task and labels, its label writes and its closing (a
 created task's; a scheduled task's row, with a cron, stays open); `read_internal`
 and `release_internal` are the Tasks page's read and Release of one. A write that
-releases the hold (`fact:needs-human` removed) resolves the task's `task_held`, as an issue's upsert does; one that adds
+releases the hold (`fact:needs-human` removed) resolves the task's `task_held`, as saving an issue does; one that adds
 it sends nothing here, as the run end or the failure cap that holds it records its own `task_held`.
 """
 
@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 
 from fact.api.held_notifications import is_held
 from fact.api.mirror.compute import is_ready
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import find
 from fact.api.notification_resolve import task_released
 from fact.core.holds import NEEDS_HUMAN
@@ -94,7 +95,7 @@ class MirrorInternalTasks:
             log.info("internal_task_close_skipped", task_key=key, reason="no row" if row is None else "scheduled")
             return
         row.state, row.close_reason, row.closed_at = "closed", reason, datetime.now(UTC)
-        await self._session.flush()
+        await refresh(self._session, [row.key])
 
 
 def internal_source(session: AsyncSession) -> InternalTaskSource:

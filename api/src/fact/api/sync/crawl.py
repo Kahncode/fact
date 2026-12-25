@@ -18,7 +18,8 @@ from datetime import UTC, datetime, timedelta
 
 from fact.api.mirror.graphql import Wanted, read_batch
 from fact.api.mirror.issue import Issue, from_rest
-from fact.api.mirror.store import aware, find, upsert
+from fact.api.mirror.save import save_issues
+from fact.api.mirror.store import aware, mirrored
 from fact.api.mirror.trust import judge
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.changes import PER_PAGE, cursor_of
@@ -54,18 +55,13 @@ def due(cursor: TaskCursor, interval: timedelta, now: datetime) -> bool:
 
 async def _lacking(session: AsyncSession, items: list[dict], repo: str) -> list[Issue]:
     """Return the page's issues carrying a `fact:*` label that have no full row."""
-    lacking = []
-    for item in items:
-        issue = from_rest(item, repo)
-        if issue.is_pr or not issue.fact_labelled:
-            continue
-        row = await find(session, issue.key)
-        if row is None or row.minimal:
-            lacking.append(issue)
-    return lacking
+    read = [from_rest(item, repo) for item in items]
+    labelled = [issue for issue in read if not issue.is_pr and issue.fact_labelled]
+    known = await mirrored(session, [issue.key for issue in labelled])
+    return [issue for issue in labelled if known.get(issue.key.lower(), True)]
 
 
-async def crawl_repo(ctx: SyncContext, repo: str, project: str, interval: timedelta, pages: int) -> Crawled:
+async def crawl_repo(ctx: SyncContext, repo: str, interval: timedelta, pages: int) -> Crawled:
     """Read up to `pages` pages of `repo`'s lap, starting one when due; commit after each page."""
     session, found = ctx.session, Crawled(repo)
     if pages == 0:  # the crawl is off
@@ -83,16 +79,16 @@ async def crawl_repo(ctx: SyncContext, repo: str, project: str, interval: timede
         cursor.crawl_page, found.started = 1, True
     async with repo_client(ctx.app, repo, ctx.budgets) as client:
         while found.pages < pages and not ctx.deadline.passed():
+            now = datetime.now(UTC)
             response = await client.get(_url(repo, cursor.crawl_page))
             items = response.json()
             found.pages += 1
             lacking = await _lacking(session, items, repo)
             read = await read_batch(client, [Wanted(i.key, i.node_id) for i in lacking]) if lacking else {}
             judged = [await judge(client, ctx.app, issue) for issue in filter(None, read.values())]
-            now = datetime.now(UTC)  # every GitHub read of the page is done: no lock is held while one waits
-            for issue in judged:
-                await upsert(session, issue, project, now)
-                found.added += 1
+            if judged:  # every GitHub read of the page is done: no lock is held while one waits
+                await save_issues(session, judged, ctx.synced, now)
+                found.added += len(judged)
             if len(items) < PER_PAGE or "next" not in response.links:
                 cursor.crawl_page, cursor.crawl_done_at, found.finished = None, now, True
             else:

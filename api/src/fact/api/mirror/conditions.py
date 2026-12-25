@@ -5,16 +5,17 @@ Each condition is the SQL of a rule in Python, which decides the same of a row a
 `human_waits` are `fact.api.mirror.compute`'s `is_marked_ready`, `is_human` and `human_waits`;
 `task_state` is `fact.core.tasks.views.open_state`. A list filters and counts by these, so it reads only the rows it
 shows; `api/tests/test_task_states.py` checks that both agree over the same rows. What blocks a task is stored on its row
-(`gated_by`, `waiting_on`, `waits_on_open`: `compute.set_blocking`), so no condition walks other tasks.
+(`gated_by`, `waiting_on`, `waits_on_open`: `compute.set_blocking`), so no condition walks other tasks; whether it has sub-issues is a lookup in its links.
 """
 
 from fact.api.mirror.compute import labels_name
 from fact.api.mirror.issue import TRUSTED
+from fact.api.mirror.links import has_link
 from fact.api.run_counts import ACTIVE
 from fact.core import benchmarks, scorers
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Run
-from fact.core.task_mirror_models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask, TaskLinkType
 from fact.core.tasks import TaskState
 from fact.core.tasks.base import (
     ANALYZE_TASK_KEY,
@@ -106,7 +107,7 @@ def offered() -> Condition:
     Marked ready, an issue's text trusted, and not a parent without a work type, which the task sync closes.
     """
     trusted = or_(is_internal(), func.coalesce(MirroredTask.trust, "") == TRUSTED)
-    works = or_(is_internal(), empty(MirroredTask.sub_issues), MirroredTask.work_type.is_not(None))
+    works = or_(is_internal(), not_(has_link(TaskLinkType.SUB_ISSUE)), MirroredTask.work_type.is_not(None))
     return and_(marked_ready(), trusted, works)
 
 
@@ -125,11 +126,11 @@ def task_state() -> ColumnElement[str]:
 
 def start_order_sql() -> list[ColumnElement[object]]:
     """
-    `fact.core.start_queue.start_order` in SQL: effective priority, an internal task after every issue, then the key.
+    `fact.core.start_queue.start_order` in SQL: priority, an internal task after every issue, then the key.
 
     Within a repository a key's length then its text is the issue number's order; across repositories it is close
     enough, as the candidates are put in `start_order` again once read.
     """
-    rank = case({p: i for i, p in enumerate(PRIORITIES)}, value=MirroredTask.effective_priority, else_=len(PRIORITIES))
+    rank = case({p: i for i, p in enumerate(PRIORITIES)}, value=MirroredTask.priority, else_=len(PRIORITIES))
     internal = case((is_internal(), 1), else_=0)
     return [rank, internal, func.length(MirroredTask.key), MirroredTask.key]

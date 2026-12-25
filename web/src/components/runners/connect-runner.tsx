@@ -56,7 +56,15 @@ interface SetupStep {
 }
 
 /** What to do right before the command: whose shell it runs in. */
-function BeforeCommand({ where, account }: { where: Where; account: string }) {
+function BeforeCommand({
+  where,
+  account,
+  runType,
+}: {
+  where: Where;
+  account: string;
+  runType: RunType;
+}) {
   if (where === "computer") return null;
   if (where === "existing") {
     return (
@@ -69,7 +77,10 @@ function BeforeCommand({ where, account }: { where: Where; account: string }) {
         Switch to the runner&apos;s account. If sudo asks for a password, it is yours:
       </p>
       <Code text={switchAccount(account)} label="The account switch" />
-      <p className="text-sm">Then, in that shell, install the runner and join this pool:</p>
+      <p className="text-sm">
+        Then, in that shell, {runType === "docker" && "start its Docker, "}install the runner and
+        join this pool:
+      </p>
     </>
   );
 }
@@ -118,7 +129,9 @@ export function ConnectRunner({
     if (where === "existing") return join;
     if (!version.data) return undefined;
     const install = installCommand(version.data.factory_sha);
-    return where === "server" ? serverInstall(install, join) : `${install}\n${join}`;
+    return where === "server"
+      ? serverInstall(account, runType, install, join)
+      : `${install}\n${join}`;
   };
 
   const steps: SetupStep[] = [
@@ -147,7 +160,7 @@ export function ConnectRunner({
     title: where === "existing" ? "Join this pool" : "Install the runner",
     content: (
       <>
-        <BeforeCommand where={where} account={account} />
+        <BeforeCommand where={where} account={account} runType={runType} />
         {replaces && token.created && (
           <p className="text-sm">
             This command has a new token. The one made before no longer works.

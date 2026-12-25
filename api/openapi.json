@@ -232,6 +232,31 @@
         "title": "AgentsOut",
         "type": "object"
       },
+      "AnalysisAsked": {
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "runs_left_to_score": {
+            "default": 0,
+            "title": "Runs Left To Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "AnalysisAsked",
+        "type": "object"
+      },
       "AnswerAction": {
         "description": "An answer to a held task, as its card gives it: Reschedule, Done or Drop.",
         "enum": [
@@ -2012,6 +2037,13 @@
             "title": "Transcripts",
             "type": "array"
           },
+          "unscored": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Unscored",
+            "type": "object"
+          },
           "variants": {
             "additionalProperties": {
               "type": "number"
@@ -2094,6 +2126,17 @@
             },
             "title": "Runs",
             "type": "array"
+          },
+          "runs_left_to_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs Left To Score"
           },
           "scorers": {
             "default": [],
@@ -3771,10 +3814,6 @@
             "title": "Depends On",
             "type": "array"
           },
-          "effective_priority": {
-            "title": "Effective Priority",
-            "type": "string"
-          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -3907,7 +3946,6 @@
           "sub_issues",
           "blockers",
           "depends_on",
-          "effective_priority",
           "waiting_on",
           "updated_at",
           "synced_at",
@@ -6731,17 +6769,6 @@
       "ReadyTask": {
         "description": "A ready task of the task mirror with no run in progress and none that ended otherwise.",
         "properties": {
-          "effective_priority": {
-            "default": "medium",
-            "enum": [
-              "urgent",
-              "high",
-              "medium",
-              "low"
-            ],
-            "title": "Effective Priority",
-            "type": "string"
-          },
           "failed_runs": {
             "default": 0,
             "title": "Failed Runs",
@@ -11919,17 +11946,6 @@
             "title": "Depends On",
             "type": "array"
           },
-          "effective_priority": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Effective Priority"
-          },
           "failed_runs": {
             "default": 0,
             "title": "Failed Runs",
@@ -12356,7 +12372,7 @@
         "type": "object"
       },
       "TaskOut": {
-        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are\nthe structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`\nstay for API readers.",
+        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). Its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) comes from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are\nthe structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`\nstay for API readers.",
         "properties": {
           "after": {
             "items": {
@@ -12412,17 +12428,6 @@
             },
             "title": "Depends On",
             "type": "array"
-          },
-          "effective_priority": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Effective Priority"
           },
           "failed_runs": {
             "default": 0,
@@ -17108,7 +17113,7 @@
     },
     "/api/v1/projects/{project}/experiments/{name}/analyze": {
       "post": {
-        "description": "Start the experiment's analysis: a run of fact's built-in `analyze`; 409 while one runs.",
+        "description": "Have the experiment's scorers score the ended runs they never did, then analyse it; 409 while one is going.",
         "operationId": "analyze_experiment_api_v1_projects__project__experiments__name__analyze_post",
         "parameters": [
           {
@@ -17136,7 +17141,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunStarted"
+                  "$ref": "#/components/schemas/AnalysisAsked"
                 }
               }
             },
@@ -20216,7 +20221,7 @@
         "summary": "Runner Stopped"
       },
       "put": {
-        "description": "Record the runner's free slots on each pool it serves; fill each project a pool's capacity came back for.",
+        "description": "Record the runner's free slots on each pool it serves; fill each project whose capacity came back or hold ended.",
         "operationId": "runner_heartbeat_api_v1_runner_heartbeat_put",
         "requestBody": {
           "content": {

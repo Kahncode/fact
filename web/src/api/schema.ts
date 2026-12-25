@@ -1095,7 +1095,7 @@ export interface paths {
         put?: never;
         /**
          * Analyze Experiment
-         * @description Start the experiment's analysis: a run of fact's built-in `analyze`; 409 while one runs.
+         * @description Have the experiment's scorers score the ended runs they never did, then analyse it; 409 while one is going.
          */
         post: operations["analyze_experiment_api_v1_projects__project__experiments__name__analyze_post"];
         delete?: never;
@@ -2082,7 +2082,7 @@ export interface paths {
         get?: never;
         /**
          * Runner Heartbeat
-         * @description Record the runner's free slots on each pool it serves; fill each project a pool's capacity came back for.
+         * @description Record the runner's free slots on each pool it serves; fill each project whose capacity came back or hold ended.
          */
         put: operations["runner_heartbeat_api_v1_runner_heartbeat_put"];
         post?: never;
@@ -3659,6 +3659,16 @@ export interface components {
             /** Docs Url */
             docs_url: string;
         };
+        /** AnalysisAsked */
+        AnalysisAsked: {
+            /** Run Id */
+            run_id: string | null;
+            /**
+             * Runs Left To Score
+             * @default 0
+             */
+            runs_left_to_score: number;
+        };
         /**
          * AnswerAction
          * @description An answer to a held task, as its card gives it: Reschedule, Done or Drop.
@@ -4511,6 +4521,10 @@ export interface components {
             scorers?: string[];
             /** Transcripts */
             transcripts?: components["schemas"]["TranscriptSample"][];
+            /** Unscored */
+            unscored?: {
+                [key: string]: number;
+            };
             /** Variants */
             variants?: {
                 [key: string]: number;
@@ -4550,6 +4564,8 @@ export interface components {
              * @default []
              */
             runs: components["schemas"]["ArmRun"][];
+            /** Runs Left To Score */
+            runs_left_to_score?: number | null;
             /**
              * Scorers
              * @default []
@@ -5196,8 +5212,6 @@ export interface components {
             close_reason: string | null;
             /** Depends On */
             depends_on: string[];
-            /** Effective Priority */
-            effective_priority: string;
             /** Key */
             key: string;
             /** Labels */
@@ -6318,12 +6332,6 @@ export interface components {
          * @description A ready task of the task mirror with no run in progress and none that ended otherwise.
          */
         ReadyTask: {
-            /**
-             * Effective Priority
-             * @default medium
-             * @enum {string}
-             */
-            effective_priority: "urgent" | "high" | "medium" | "low";
             /**
              * Failed Runs
              * @default 0
@@ -8121,8 +8129,6 @@ export interface components {
             complexity: string;
             /** Depends On */
             depends_on: string[];
-            /** Effective Priority */
-            effective_priority?: string | null;
             /**
              * Failed Runs
              * @default 0
@@ -8231,8 +8237,8 @@ export interface components {
          *
          *     `blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;
          *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its
-         *     newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
-         *     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
+         *     newest run (None for a task fact never ran, and in Mark ready's answer). Its place in the
+         *     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) comes from the mirror and the scheduler's
          *     preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
          *     None in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are
          *     the structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`
@@ -8253,8 +8259,6 @@ export interface components {
             complexity: string;
             /** Depends On */
             depends_on: string[];
-            /** Effective Priority */
-            effective_priority?: string | null;
             /**
              * Failed Runs
              * @default 0
@@ -11009,7 +11013,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunStarted"];
+                    "application/json": components["schemas"]["AnalysisAsked"];
                 };
             };
             /** @description Validation Error */

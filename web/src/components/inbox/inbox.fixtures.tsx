@@ -16,7 +16,6 @@ const TASK = task({
   id: "30",
   title: "Plan the login",
   priority: "high",
-  effective_priority: "high",
 });
 
 /** The Inbox of `demo`, or with `home` of every project, open on `item`. */

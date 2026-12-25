@@ -7,7 +7,6 @@ from typing import Any
 
 import httpx
 import pytest
-from fact.api.mirror.compute import load
 from fact.api.sync import first_sync_run
 from fact.api.sync.budget import Deadline
 from fact.api.sync.first_sync_run import run_next
@@ -20,6 +19,7 @@ from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from mirror_rows import load
 from sqlalchemy import select, update
 
 READY = "fact:ready"

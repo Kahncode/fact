@@ -26,6 +26,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import REPO, FakeApp, MirrorGitHub
+from mirror_rows import load
 from scheduler_env import FakeTemporal, connect_runner
 from sqlalchemy import select
 
@@ -157,9 +158,8 @@ async def test_a_sub_issues_delivery_updates_both_issues_relations(
     await _deliver(github_client, "sub_issues", "d-2", payload)
 
     async with app.state.sessions() as session:
-        parent, child = await store.find(session, "gh:acme/app#5"), await store.find(session, "gh:acme/app#6")
-    assert parent is not None
-    assert child is not None
+        rows = await load(session)
+    parent, child = rows["gh:acme/app#5"], rows["gh:acme/app#6"]
     assert (parent.sub_issues, child.parent) == (["gh:acme/app#6"], "gh:acme/app#5")
     assert temporal.started == []  # its parent is not ready
 

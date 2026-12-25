@@ -33,7 +33,7 @@ function remember(id: number | undefined) {
 }
 
 /** An iPhone, or an iPad, which says it is a Mac but has a touch screen. */
-function onIos(): boolean {
+export function onIos(): boolean {
   return (
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1)

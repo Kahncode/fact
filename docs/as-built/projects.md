@@ -60,7 +60,7 @@ Recording a config version's repositories is `PUT /api/v1/runner/projects/{proje
 
 ## Pausing a project
 
-While a project is paused, fact starts nothing in it by itself. The scheduler starts none of its tasks, scoring or benchmark runs, the sync pass writes no benchmark drift fill and tries no due analysis, and its Temporal Schedules are paused ([internal tasks](internal-tasks.md#a-paused-project)). Runs already going continue, and Run now still starts one.
+While a project is paused, fact starts nothing in it by itself. The scheduler starts none of its tasks, scoring or benchmark runs, the sync pass writes no benchmark drift fill and tries no due analysis, and its Temporal Schedules are paused ([internal tasks](internal-tasks.md#a-paused-project)). Runs already going continue, and Run now still starts one. An [analysis](experiments-and-benchmarks.md#analysis) a person asked for still starts too, once no run is left to score before it.
 
 Resuming makes the scheduled tasks that missed a fire due, in the same commit, then fills the free slots of its pools right after the response. A drift fill or an analysis whose cron fired meanwhile starts at the next sync pass. The project's `held` list says it is paused, for the banner.
 
@@ -118,7 +118,7 @@ The merge check asks only that the workflows' merge methods are allowed: fact me
 
 It refuses an open run instead of stopping it, so the deletion stays one transaction. The project's row is locked first, so no run can start between the check and the delete.
 
-The transaction removes its notifications, runs with all their records, instructions, scores, benchmarks, task mirror rows, roles, audit rows, repositories and the project. It also removes the sync cursors of repositories no other project syncs.
+The transaction removes its notifications, runs with all their records, instructions, scores, benchmarks, task mirror rows, roles, audit rows, repositories and the project. It also removes the sync cursors of repositories no other project syncs, and the minimal task rows that only its tasks or runs needed. What blocks the other projects' tasks is [recomputed](task-mirror.md#what-is-computed) in the same transaction.
 
 Only this explicit deletion, which onboarding's Abandon is too, removes history. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
 

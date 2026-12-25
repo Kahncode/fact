@@ -7,7 +7,6 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.api.candidates import ready_tasks
-from fact.api.mirror.compute import load
 from fact.api.sync import hydrate
 from fact.api.sync.actions import PARENT_CLOSED
 from fact.api.sync.budget import Deadline
@@ -20,6 +19,7 @@ from fastapi import FastAPI
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
 from mirror_github_home import HomeGitHub
+from mirror_rows import load
 from sqlalchemy import update
 
 READY, PLANNED, NEEDS_HUMAN = "fact:ready", "fact:planned", "fact:needs-human"
@@ -179,22 +179,6 @@ async def test_an_idea_is_mirrored_and_never_a_scheduler_candidate(app: FastAPI,
     async with app.state.sessions() as session:
         candidates = await ready_tasks(app.state.settings, session)
     assert [task.task_key for task in candidates.tasks] == [key(1)]
-
-
-async def test_a_blocker_takes_the_priority_of_the_ready_task_it_blocks(app: FastAPI, github: MirrorGitHub) -> None:
-    github.add(1, READY)
-    github.add(2, READY, "priority:urgent", blocked_by=[1])
-    github.add(3, READY, "priority:low")
-
-    await _sync(app, github)
-
-    rows = await _rows(app)
-    assert [(rows[key(n)].priority, rows[key(n)].effective_priority) for n in (1, 2, 3)] == [
-        ("medium", "urgent"),
-        ("urgent", "urgent"),
-        ("low", "low"),
-    ]
-    assert rows[key(2)].waiting_on == [key(1)]
 
 
 async def test_a_pass_stops_at_its_time_box_and_the_next_goes_on_from_its_cursor(

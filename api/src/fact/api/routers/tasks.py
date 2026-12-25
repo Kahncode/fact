@@ -27,6 +27,7 @@ from fact.api.auth.scope import caller_pools, refuse_pool_token, require_run_tas
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import internal_source
+from fact.api.mirror.links import load_links
 from fact.api.mirror.refresh import rehydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.projects import registered
@@ -67,7 +68,6 @@ class MirroredTaskOut(BaseModel):
     sub_issues: list[str]
     blockers: list[str]
     depends_on: list[str]
-    effective_priority: str
     waiting_on: list[str]
     updated_at: datetime | None
     synced_at: datetime | None
@@ -79,8 +79,9 @@ class Hydrated(BaseModel):
     task: MirroredTaskOut | None  # None: the tracker has no such task (it left the mirror), or no task needs it
 
 
-def _out(row: MirroredTask | None) -> MirroredTaskOut | None:
-    return MirroredTaskOut.model_validate(row) if row is not None else None
+async def _out(session: AsyncSession, row: MirroredTask) -> MirroredTaskOut:
+    await load_links(session, [row])
+    return MirroredTaskOut.model_validate(row)
 
 
 @router.post("/tasks/{key:path}/hydrate", dependencies=RUN_WRITE)
@@ -114,7 +115,7 @@ async def refresh_mirror(
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read {key} from GitHub: {exc}") from exc
     if refreshed.changed is not None:
         background.add_task(start_ready, request.app.state, refreshed.changed)
-    return _out(refreshed.row)
+    return await _out(session, refreshed.row) if refreshed.row is not None else None
 
 
 class LabelsChange(BaseModel):
@@ -129,7 +130,7 @@ async def set_internal_labels(key: str, body: LabelsChange, request: Request, se
     row = await _internal_row(session, key)
     await internal_source(session).set_labels(row.key, body.add, body.remove)
     await session.commit()
-    return MirroredTaskOut.model_validate(row)
+    return await _out(session, row)
 
 
 class Closing(BaseModel):
@@ -157,7 +158,7 @@ async def close_internal_task(key: str, body: Closing, request: Request, session
     row = await _internal_row(session, key)
     await internal_source(session).close(row.key, body.reason)
     await session.commit()
-    return MirroredTaskOut.model_validate(row)
+    return await _out(session, row)
 
 
 class Fired(BaseModel):

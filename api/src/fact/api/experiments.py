@@ -131,6 +131,17 @@ async def latest_scores(session: AsyncSession, run_ids: Sequence[str]) -> dict[s
     return found
 
 
+async def unscored_runs(session: AsyncSession, scorers: Sequence[str], run_ids: Sequence[str]) -> dict[str, int]:
+    """How many of the runs each scorer never scored."""
+    query = (
+        select(RunScore.scorer, func.count(RunScore.run_id.distinct()))
+        .where(RunScore.run_id.in_(run_ids), RunScore.scorer.in_(scorers))
+        .group_by(RunScore.scorer)
+    )
+    scored = dict((await session.execute(query)).all())
+    return {name: len(run_ids) - scored.get(name, 0) for name in scorers}
+
+
 async def experiment_data(  # noqa: PLR0913 - the experiment and where to read it
     session: AsyncSession,
     project: Project,
@@ -140,17 +151,20 @@ async def experiment_data(  # noqa: PLR0913 - the experiment and where to read i
     store: ArtifactStore | None = None,
     declared_now: bool = True,
 ) -> ExperimentData:
-    """Return what the experiment's analysis reads; with `store`, the sampled transcripts too."""
+    """Return what the experiment's analysis reads; with `store`, the sampled transcripts and the runs without a score too."""
     runs = await exposed_runs(session, project, name)
     variants = {variant: each.probability for variant, each in (config.variants.items() if config else ())}
     transcripts = await sampled_transcripts(session, store, runs) if store is not None else []
+    scorers = list(config.scorers) if config else []
+    unscored = await unscored_runs(session, scorers, [run.run_id for run in runs]) if store is not None else {}
     return ExperimentData(
         project=project.name,
         experiment=name,
         description=config.description if config else "",
         declared=config is not None and declared_now,
         variants=variants,
-        scorers=list(config.scorers) if config else [],
+        scorers=scorers,
+        unscored=unscored,
         arms=arms(variants, runs),
         runs=runs,
         transcripts=transcripts,

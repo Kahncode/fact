@@ -212,6 +212,15 @@ At zero it shows the notification once more, silently, before it closes it. Why:
 
 `web/public/manifest.webmanifest` and the worker make fact installable. Browsers offer push and installing only over HTTPS or on localhost.
 
+## Install fact
+
+The user menu's row (`components/shell/install-app.tsx`, over `lib/install-app.ts`) opens the browser's install prompt.
+
+- **The offer** is the browser's `beforeinstallprompt` event. `main.tsx` listens from the app's start (`followInstallOffer`), as the event can fire before the menu exists, and never calls its `preventDefault()`, so the browser's own offer stays.
+- **Pressing the row** closes the menu, calls the event's `prompt()` and drops the event, which prompts only once. `appinstalled` drops it too. The row comes back with the next event.
+- **An iPhone or iPad** fires no such event: outside the installed app the row is `aria-disabled`, with how to add fact to the Home Screen under it.
+- **No row** in the installed app (`display-mode: standalone`, or Safari's `navigator.standalone`), in the demo, or in a browser that offers nothing. A signed-out visitor of a public project does get it: installing needs no session.
+
 ## Tests
 
 Component tests run in jsdom with the API mocked by handlers typed from the same OpenAPI snapshot, so a mocked path, parameter or answer the API does not have fails the type check. A request no handler answers fails the test.

@@ -7,10 +7,9 @@ import { TaskLink } from "@/components/links";
 import { StatusBadge } from "@/components/runs/run-bits";
 import { taskStatus } from "@/lib/task-status";
 import { Tag } from "@/components/ui/chip";
-import { Tooltip } from "@/components/ui/tooltip";
 import { StatusDot } from "@/components/ui/status-dot";
 
-// Pieces the Tasks page and a task's page share: the state badge, a run of the task, the priority.
+// Pieces the Tasks page and a task's page share: the state badge, a run of the task.
 
 /** The task's one state (`@/lib/task-status`), as its dot and word. */
 export function TaskStateBadge({ task }: { task: Task }) {
@@ -42,24 +41,6 @@ export function TaskRunLink({
         <RelativeTime value={run.created_at} />
       </span>
     </Link>
-  );
-}
-
-/** Its priority, and its effective priority beside it when a task waiting on it makes it higher. */
-export function Priority({ task }: { task: Pick<Task, "priority" | "effective_priority"> }) {
-  const effective = task.effective_priority;
-  const higher = effective && effective !== task.priority;
-  return (
-    <span className="whitespace-nowrap">
-      {task.priority}
-      {higher && (
-        <Tooltip content="A task waiting on this one has a higher priority">
-          <span tabIndex={0} className="ml-1 text-xs text-muted-foreground">
-            → {effective}
-          </span>
-        </Tooltip>
-      )}
-    </span>
   );
 }
 

@@ -6,7 +6,9 @@ and, for each pool it serves, its machine's slots and how many are free, the ids
 and how each harness the machine runs signs in (`subscription`, `api key` or `missing`, never a value): no usage, as usage pauses
 a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses`). The API keeps it
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
-some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass; for each pool that had
+some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass. It does the
+same for a hold that ended by itself since the last heartbeat (`_holds_ended`): a pool's pause at its time, a project's
+daily budget at 00:00 UTC. For each pool that had
 no connected runner before, it keeps its project's Inbox items of its problems (`no_runner` resolved,
 `fact.api.project_problem_inbox.keep_soon`). A pool
 token reaches only its own pool (a runner sending several, theirs) and names its machine in `X-Fact-Machine-Id`,
@@ -22,10 +24,11 @@ after `GONE_AFTER`; its next heartbeat connects it again.
 and `uninstall`), so the runner is listed no more.
 """
 
+from datetime import datetime
 from http import HTTPStatus
 from typing import Annotated
 
-from fact.api import audit, capacity
+from fact.api import audit, capacity, pool_pauses
 from fact.api.auth import RUNNER, pool_tokens
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import runner
@@ -34,6 +37,8 @@ from fact.api.event_topics import ChangeEvent, ChangeType
 from fact.api.project_problem_inbox import keep_soon
 from fact.api.scheduler import start_ready
 from fact.core.auth_models import PoolToken
+from fact.core.budget import day_start
+from fact.core.capacity import RunnerSeen
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fact.core.pools import pool_owner
@@ -84,18 +89,35 @@ async def _check_caller(request: Request, session: AsyncSession, body: RunnerHea
         raise HTTPException(HTTPStatus.FORBIDDEN, str(pool_tokens.OtherMachineError(token.name, token.pool)))
 
 
+async def _holds_ended(
+    session: AsyncSession, pools: list[str], before: dict[str, list[RunnerSeen]], now: datetime
+) -> set[str]:
+    """
+    Return the projects of `pools` a hold stopped holding by itself since the last heartbeat, of any connected runner.
+
+    `before` is each pool's connected runners before this heartbeat, so the first one after the end finds it and no
+    later one does. A pool or project with none is left out: its capacity comes back with this heartbeat.
+    """
+    pool_seen = {pool: max(r.last_seen for r in before[pool]) for pool in pools if before.get(pool)}
+    ended = {pool_owner(pool) for pool in await pool_pauses.ended_since(session, pool_seen, now)}
+    owners = {pool_owner(pool) for pool in pools}
+    seen_today = {pool_owner(p) for p, runners in before.items() if any(r.last_seen >= day_start(now) for r in runners)}
+    return ended | ({pool_owner(pool) for pool in before} & owners) - seen_today
+
+
 @router.put("/runner/heartbeat", dependencies=[RUNNER, runner(pool=True)])
 async def runner_heartbeat(
     body: RunnerHeartbeatIn, request: Request, session: Session, background: BackgroundTasks
 ) -> RunnerHeartbeatOut:
-    """Record the runner's free slots on each pool it serves; fill each project a pool's capacity came back for."""
+    """Record the runner's free slots on each pool it serves; fill each project whose capacity came back or hold ended."""
     await _check_caller(request, session, body)
     now = utcnow()
     before = await capacity.connected(session, now)
     woke = await capacity.record(session, body.machine_id, body.pools, now)
     arrived = [p.pool for p in body.pools if body.machine_id not in {r.machine_id for r in before.get(p.pool, [])}]
     await _hint_changed(request, session, arrived)
-    for owner in sorted({pool_owner(p) for p in woke}):
+    ended = await _holds_ended(session, [p.pool for p in body.pools], before, now)
+    for owner in sorted({pool_owner(p) for p in woke} | ended):
         background.add_task(start_ready, request.app.state, owner)
     if joined := [p.pool for p in body.pools if not before.get(p.pool)]:
         state = request.app.state

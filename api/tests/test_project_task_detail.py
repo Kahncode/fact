@@ -64,6 +64,7 @@ async def test_a_mirrored_tasks_page_shows_its_body_from_the_mirror_then_hydrate
 ) -> None:
     await _mirror(app, github)
     github.issues[1].body = "Edited on GitHub."
+    github.issues[1].updated += 1
     github.requests.clear()
 
     detail = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
@@ -115,6 +116,7 @@ async def test_a_reader_without_a_member_s_role_reads_the_mirror_only(
     await _stale(app, "gh:acme/app#1")
     github.add(20, READY)  # on GitHub, not mirrored yet
     github.issues[1].body = "Edited on GitHub."
+    github.issues[1].updated += 1
     github.requests.clear()
 
     async with _reader(app, role) as reader:
@@ -132,6 +134,7 @@ async def test_a_member_s_read_of_a_stale_task_page_hydrates_it(app: FastAPI, gi
     await _mirror(app, github)
     await _stale(app, "gh:acme/app#1")
     github.issues[1].body = "Edited on GitHub."
+    github.issues[1].updated += 1
 
     async with _reader(app, "member") as reader:
         detail = (await reader.get(f"{TASKS}/gh:acme/app%231")).json()

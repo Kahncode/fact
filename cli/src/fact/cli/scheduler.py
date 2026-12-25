@@ -87,13 +87,7 @@ def _show_ready(tasks: list[dict[str, Any]]) -> None:
         why = f"waits ({hold}): {planned['detail']}" if hold else f"starts next, on {planned['pool']}"
         if not hold and planned.get("detail"):  # it keeps its turn: its route answer has not come yet
             why = planned["detail"]
-        typer.echo(f"  {task['task_key']:<28} {task['project']:<12} {_priority(task):<16} {why}")
-
-
-def _priority(task: dict[str, Any]) -> str:
-    """Show the task's priority, and its effective priority beside it when a task waiting on it raised it."""
-    own, effective = task.get("priority", "medium"), task.get("effective_priority", "medium")
-    return own if effective == own else f"{own} (eff. {effective})"
+        typer.echo(f"  {task['task_key']:<28} {task['project']:<12} {task.get('priority', 'medium'):<8} {why}")
 
 
 @app.command("on")

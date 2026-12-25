@@ -5,9 +5,10 @@ import { BenchmarkTaskView } from "@/components/improve/benchmark-task";
 import { BenchmarksView } from "@/components/improve/benchmarks-view";
 import { ExperimentView } from "@/components/improve/experiment-page";
 import { ExperimentsView } from "@/components/improve/experiments-view";
-import { BENCH, PROJECT, serveImprove } from "@/components/improve/improve.fixtures";
+import { BENCH, EXPERIMENT, PROJECT, serveImprove } from "@/components/improve/improve.fixtures";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { renderWithRouter } from "@/test/render";
+import { http, server } from "@/test/server";
 
 // Improve's views render what the API gives (docs/spec/experiments.md, The Improve tab): the
 // fixtures' benchmark tasks, a task's timeline, the experiments and one, and the scorers.
@@ -99,6 +100,19 @@ test("an experiment's page shows its tiles, its latest report and its arms split
 
   const headings = screen.getAllByRole("columnheader").map((cell) => cell.textContent);
   expect(headings).toContain("feature · 1");
+});
+
+test("an experiment whose runs are being scored says how many are left, with Analyze off", async () => {
+  serveImprove();
+  server.use(
+    http.get("/api/v1/projects/{project}/experiments/{name}", ({ response }) =>
+      response(200).json({ ...EXPERIMENT, runs_left_to_score: 12 }),
+    ),
+  );
+  renderWithRouter(<ExperimentView project={PROJECT} name="verify_tool" />);
+
+  expect(await screen.findByText(/^12 runs left to score/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Analyze" })).toBeDisabled();
 });
 
 test("Scorers lists each scorer, what it scores, runs as and is used by", async () => {

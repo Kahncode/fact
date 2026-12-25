@@ -20,7 +20,7 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   same task was created (a message resumed the draft), or its draft was discarded (`draft_resolved`).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
-  wrote it (`fact.api.mirror.store.upsert`); a run-less one also once one of the task's runs sends its own.
+  wrote it (`fact.api.mirror.save`); a run-less one also once one of the task's runs sends its own.
 - `task_filed` (a task a run nobody watches filed, `notifications.task_key` the new task's; `fact.api.filed_notifications`):
   the task was triaged: its mirror row turned `fact:ready`, or closed, or a run of it was created.
 - `run_finished`, `step_notice`, `run_failed`, `secret_scrubbed`, `task_filed` and `budget_warning`

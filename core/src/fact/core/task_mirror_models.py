@@ -4,13 +4,43 @@ ORM models of the task mirror (`fact.api.mirror`): its tasks, and the sync's pla
 Only Postgres-compatible column types, like `fact.core.models`.
 """
 
+from collections.abc import Iterable
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 from fact.core.db import Base
 from fact.core.model_columns import _ts
-from sqlalchemy import JSON, Boolean, Index, Integer, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
+
+
+class TaskLinkType(StrEnum):
+    """What a task's link says of the task it names: its parent, its sub-issue, its blocker, or a `Depends on`."""
+
+    PARENT = "parent"
+    SUB_ISSUE = "sub_issue"
+    BLOCKER = "blocker"
+    DEPENDS_ON = "depends_on"
+
+
+class TaskLink(Base):
+    """
+    One link of a mirrored task to a task it names, by key: the named task may not be mirrored.
+
+    "What a task names" reads the primary key, "who names this task" the index on `lower(named_key)`. A link is part of
+    its task's row and goes with it (`ON DELETE CASCADE`: a factory of an earlier version deletes tasks without knowing
+    of their links).
+    """
+
+    __tablename__ = "task_links"
+
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True)
+    link_type: Mapped[str] = mapped_column(String(20), primary_key=True)  # a `TaskLinkType`
+    named_key: Mapped[str] = mapped_column(String(300), primary_key=True)  # as the tracker spells it
+    position: Mapped[int] = mapped_column(Integer, default=0)  # its place among the task's links of its type
+
+    __table_args__ = (Index("ix_task_links_named_key_lower", func.lower(named_key)),)
 
 
 class MirroredTask(Base):
@@ -23,8 +53,11 @@ class MirroredTask(Base):
 
     A full row is an issue carrying a `fact:*` label in a project's task repository (or an internal task); a
     `minimal` row is an issue a full row references (parent, sub-issue, blocker, `Depends on`), kept for its state.
-    Keys are compared case-insensitively. `effective_priority`, `waiting_on`, `gated_by` and the `waits_on_*` are stored,
-    recomputed whenever a task or one it depends on changes (`fact.api.mirror.compute`).
+    Keys are compared case-insensitively. `waiting_on`, `gated_by` and the `waits_on_*` are stored, recomputed
+    whenever a task or one it depends on changes (`fact.api.mirror.compute`).
+
+    What a task names is in `links`: `sub_issues`, `blockers` and `depends_on` read and write it, and setting `parent`
+    keeps its link. The links are read only when asked for (`fact.api.mirror.links.load_links`); using them unread raises.
     """
 
     __tablename__ = "tasks"
@@ -48,10 +81,19 @@ class MirroredTask(Base):
     labels: Mapped[list[str]] = mapped_column(JSON, default=list)
     priority: Mapped[str] = mapped_column(String(10), default="medium")
     work_type: Mapped[str | None] = mapped_column(String(20))  # its `type:*` label other than `type:epic`
-    parent: Mapped[str | None] = mapped_column(String(300))  # the parent's key
-    sub_issues: Mapped[list[str]] = mapped_column(JSON, default=list)  # every sub-issue's key, closed ones too
-    blockers: Mapped[list[str]] = mapped_column(JSON, default=list)  # blocked-by links
-    depends_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # parsed `Depends on` lines
+    parent: Mapped[str | None] = mapped_column(String(300))  # the parent's key, also a link
+    links: Mapped[list[TaskLink]] = relationship(cascade="all, delete-orphan", passive_deletes=True, lazy="raise")
+    # unused, never read or written beyond their default: `links` replaced them; dropping them would break
+    unused_sub_issues: Mapped[list[str]] = mapped_column(
+        "sub_issues", JSON, default=list, deferred=True, deferred_raiseload=True
+    )
+    unused_blockers: Mapped[list[str]] = mapped_column(
+        "blockers", JSON, default=list, deferred=True, deferred_raiseload=True
+    )
+    unused_depends_on: Mapped[list[str]] = mapped_column(
+        "depends_on", JSON, default=list, deferred=True, deferred_raiseload=True
+    )
+    # unused, never read or written beyond its default: a task is ordered by its own `priority`; dropping it would break
     effective_priority: Mapped[str] = mapped_column(String(10), default="medium")
     depth: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # unused, kept: dropping it would break
     waiting_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # dependencies not done, in order
@@ -95,6 +137,68 @@ class MirroredTask(Base):
 
     # keys are compared case-insensitively (`lower(key) = ...`): without it each lookup reads every row
     __table_args__ = (Index("ix_tasks_key_lower", func.lower(key)),)
+
+    def named(self, link_type: TaskLinkType) -> list[str]:
+        """Return the keys the task names with its links of `link_type`, in their order."""
+        links = [link for link in self.links if link.link_type == link_type]
+        return [link.named_key for link in sorted(links, key=lambda link: link.position)]
+
+    def name(self, link_type: TaskLinkType, keys: Iterable[str]) -> None:
+        """Make the task's links of `link_type` name `keys`, in order, touching only the links that differ."""
+        have = {link.named_key: link for link in self.links if link.link_type == link_type}
+        for position, key in enumerate(distinct_keys(keys)):
+            link = have.pop(key, None)
+            if link is None:
+                self.links.append(TaskLink(link_type=link_type, named_key=key, position=position))
+            elif link.position != position:
+                link.position = position
+        for gone in have.values():
+            self.links.remove(gone)
+
+    @validates("parent")
+    def _link_parent(self, _attribute: str, key: str | None) -> str | None:
+        self.name(TaskLinkType.PARENT, [key] if key else [])
+        return key
+
+    @property
+    def linked_parent(self) -> str | None:
+        """The parent as its link names it: None while a parent set before the links were stored has none."""
+        return next(iter(self.named(TaskLinkType.PARENT)), None)
+
+    @property
+    def sub_issues(self) -> list[str]:
+        """Every sub-issue's key, closed ones too."""
+        return self.named(TaskLinkType.SUB_ISSUE)
+
+    @sub_issues.setter
+    def sub_issues(self, keys: Iterable[str]) -> None:
+        self.name(TaskLinkType.SUB_ISSUE, keys)
+
+    @property
+    def blockers(self) -> list[str]:
+        """The keys of its blocked-by links."""
+        return self.named(TaskLinkType.BLOCKER)
+
+    @blockers.setter
+    def blockers(self, keys: Iterable[str]) -> None:
+        self.name(TaskLinkType.BLOCKER, keys)
+
+    @property
+    def depends_on(self) -> list[str]:
+        """The keys its body's `Depends on` lines name."""
+        return self.named(TaskLinkType.DEPENDS_ON)
+
+    @depends_on.setter
+    def depends_on(self, keys: Iterable[str]) -> None:
+        self.name(TaskLinkType.DEPENDS_ON, keys)
+
+
+def distinct_keys(keys: Iterable[str]) -> list[str]:
+    """`keys` without repeats, compared case-insensitively: the first spelling, in order."""
+    first: dict[str, str] = {}
+    for key in keys:
+        first.setdefault(key.lower(), key)
+    return list(first.values())
 
 
 class TaskCursor(Base):

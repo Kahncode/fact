@@ -75,6 +75,7 @@ class FoundTask:
     forced: Forced | None = (
         None  # the variant its start forces: Compare, Run on a task, a restart (`fact.api.forced_starts`)
     )
+    benchmark: bool = False  # a benchmark run's start: the default of every experiment but the one `forced` names
     gated: GatedRun | None = (
         None  # a gate's chat: the run at the gate, which its plan is about and whose branch it reads
     )
@@ -168,13 +169,13 @@ def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
     Assign the run a variant or the default of each experiment its project declares; keep only the variants.
 
     A forced variant (`FoundTask.forced`) overrides its experiment's hash; one the config no longer declares is 409. A
-    built-in run is in no experiment: `{}`.
+    benchmark run gets the default of every other experiment. A built-in run is in no experiment: `{}`.
     """
     if found.built_in:
         return {}
     forced = (found.forced.experiment, found.forced.variant) if found.forced else None
     try:
-        return assign(found.config.experiments, run_id, forced)
+        return assign(found.config.experiments, run_id, forced, by_probability=not found.benchmark)
     except ValueError as exc:
         raise StartError(409, str(exc)) from exc
 

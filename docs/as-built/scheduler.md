@@ -18,7 +18,10 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | A run gives its slot back or asks for one | its project |
 | A hydrate changed what the scheduler reads of a task | its project |
 | A heartbeat brought a pool's capacity back from none | that pool's project |
+| The first heartbeat on a pool after its pause reached its end | that pool's project |
+| The first heartbeat on a project's pools after 00:00 UTC, which ends a [daily budget](runner-pools.md#daily-budget) hold | that project |
 | A scheduled task fires | its project |
+| Score past runs, a benchmark's Run or Compare, or an Analyze whose runs are scored first | its project |
 | A runner makes a version of a project current, and that released routing holds, a [start waits for a runner](run-start.md#a-start-in-a-quiet-project), or its runners had left the project out while it was [quiet](#a-quiet-project) | its project |
 | A person's start waits for a runner | its project |
 | A project is resumed | that project |
@@ -29,9 +32,13 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | `fact scheduler on` (dev) | every project |
 | `fact scheduler run-next` | one call for each project |
 
-In the API the call runs after the response, so a worker's activity never waits on GitHub reads. The sync pass is the safety net for anything an event missed, and for anything time-based.
+In the API the call runs after the response, so a worker's activity never waits on GitHub reads. The sync pass is the safety net for anything an event missed.
 
-A run's end first holds the task if it reached the [failure cap](task-holds.md#failure-cap).
+A hold that ends by itself has no event, so a heartbeat finds it (`api/src/fact/api/routers/runner_heartbeat.py`): the end falls between the pool's last heartbeat, from any of its connected runners, and this one. For a budget that is a comparison of times, whether or not the budget held the project; for the pauses it is one read of the pools the heartbeat names.
+
+Why the last heartbeat of any runner and not of this one: with several machines on a pool, each would call `start_next` for the same end.
+
+A run's end first holds the task if it reached the [failure cap](task-holds.md#failure-cap), then starts the project's [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, before its slot is filled.
 
 ## One call
 
@@ -97,7 +104,7 @@ A ready parent without a work type is not offered; the task sync closes it.
 
 ### Order
 
-Tasks are ordered by effective priority, then by issue number, then by id. Internal tasks come after every issue of the same priority.
+Tasks are ordered by priority, then by issue number, then by id. Internal tasks come after every issue of the same priority. The priority is the task's own: one an urgent task waits on starts in its own turn ([why](../spec/scheduling.md#order)).
 
 In SQL the issue number is the key's length, then its text (`start_order_sql`): the same order within a repository. Across a project's repositories the pages are close to start order, and the candidates read are put in start order again.
 

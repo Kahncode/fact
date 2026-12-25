@@ -55,6 +55,8 @@ A *benchmark run* is a dry run of a benchmark task, routed like any task, with t
 
 It is a [background run](experiments.md#background-runs-and-slots), behind every ready task of the project's pool.
 
+It takes the default of every experiment, whatever its variants' probabilities, but for the one variant [Compare](#triggers) forces. Drawn at random as a live run's are, variants would move a timeline with the draw and not with a change of the project.
+
 ### Points
 
 A benchmark task's results are *points*. Each is keyed by the task, the config version and the fact version its runs ran, plus the variant when one was forced.

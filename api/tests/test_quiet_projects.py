@@ -13,7 +13,6 @@ from pathlib import Path
 import pytest
 from fact.api.auth import pool_tokens
 from fact.api.auth.webhook import signature
-from fact.api.mirror.compute import load
 from fact.api.quiet import LEAVE_OUT_AFTER, READ_AGAIN, QuietRepositories
 from fact.api.sync.budget import Deadline
 from fact.api.sync.full_pass import sync_and_start
@@ -27,6 +26,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from issues_env import PROJECT, write_issues_config
 from mirror_github import REPO, FakeApp, MirrorGitHub
+from mirror_rows import load
 from scheduler_env import FakeTemporal, add_run
 from sqlalchemy import event, func, select, update
 

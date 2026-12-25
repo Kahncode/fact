@@ -5,7 +5,7 @@ A run files a task on its own (a `report`, a follow-up) and tells a person (`tas
 It only informs (`INFORMATIONAL_NOTIFICATION_TYPES`): reading it resolves it, and so does the task's triage, whoever
 did it, should nobody read it:
 
-- the task's mirror row turns `fact:ready`, or closed (`task_triaged`, from `fact.api.mirror.store`);
+- the task's mirror row turns `fact:ready`, or closed (`task_triaged`, from `fact.api.mirror.save`);
 - a run of the task is created, Plan's included (`fact.api.notification_resolve.run_created`);
 - the task sync's sweep finds either from state alone (`resolve_triaged`, `fact.api.notification_sweep`).
 """

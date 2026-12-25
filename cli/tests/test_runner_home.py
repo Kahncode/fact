@@ -157,7 +157,15 @@ def test_status_shows_each_pool_connected_or_not_its_runs_and_how_its_harnesses_
         "sent_at": datetime.now(UTC).isoformat(),
         "ok": True,
         "machine_id": "pc",
-        "pools": [{"pool": "acme/docker", "slots": 2, "runs": ["r-1"], "harness_sign_ins": sign_ins}],
+        "pools": [
+            {
+                "script_secrets_missing": ["USAGE_TOKEN"],
+                "pool": "acme/docker",
+                "slots": 2,
+                "runs": ["r-1"],
+                "harness_sign_ins": sign_ins,
+            }
+        ],
     }
     (home / HEARTBEATS_SUBDIR).mkdir(parents=True)
     (home / HEARTBEATS_SUBDIR / "source.json").write_text(json.dumps(beat), encoding="utf-8")
@@ -176,6 +184,7 @@ def test_status_shows_each_pool_connected_or_not_its_runs_and_how_its_harnesses_
     assert "  Claude Code: subscription" in lines
     missing = next(line for line in lines if line.startswith("  Codex: missing"))
     assert "fact runner configure" in missing
+    assert any("missing: USAGE_TOKEN" in line and str(home / ".env") in line for line in lines)
     assert "Slots: 2, shared by its pools" in lines
     assert any(line.startswith("Error reports: on") for line in lines)
 

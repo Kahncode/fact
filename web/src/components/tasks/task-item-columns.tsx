@@ -1,5 +1,4 @@
 import type { Task } from "@/api/task-queries";
-import { Priority } from "@/components/tasks/task-bits";
 import { formatDuration, formatUsd } from "@/lib/format";
 import type { Column } from "@/lib/table";
 import { shortKey } from "@/lib/task-key";
@@ -33,7 +32,7 @@ export function fieldItems<T>(taskOf: (row: T) => Task): Column<T>[] {
     {
       id: "priority",
       header: "Priority",
-      cell: (row) => <Priority task={taskOf(row)} />,
+      cell: (row) => taskOf(row).priority,
       item: 3,
       itemOnly: true,
     },

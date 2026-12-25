@@ -28,7 +28,7 @@ function seedNeeds(count: number, chats: Schemas["ChatOut"][]) {
               key,
               id: String(at + 1),
               title: `Task ${String(at + 1)}`,
-              effective_priority: at === count - 1 ? "urgent" : "low",
+              priority: at === count - 1 ? "urgent" : "low",
             }),
           ),
         ),

@@ -5,7 +5,9 @@ The script runs in the clone of `spec.repo`, or with `repo` None in the attempt'
 process: through `Runner.exec`, so on `docker` in the run's container. Its input is in `FACT_INPUT`, the run context
 (`fact.core.step_protocol.RunContext`: the run, stage, attempt, project and task) in `FACT_CONTEXT`, its result goes
 to `FACT_RESULT` and its events to `FACT_EVENTS` (`fact.worker.step_protocol`); stdout and stderr are the step's
-log. The exit code is the outcome: `0` passed, `2` `needs_human`, anything else (or a timeout) `failed_error`.
+log. The secrets its `env` names are filled from the pool's environment for that command alone and scrubbed from what
+the step stores (`fact.worker.secrets`); one the machine lacks ends the step before the command starts, its names in
+`outputs["missing_secrets"]`, a runner configuration error in the workflow. The exit code is the outcome: `0` passed, `2` `needs_human`, anything else (or a timeout) `failed_error`.
 A command naming one of fact's SDK commands alone (`fact-check`) runs the copy the runner installed ahead for the
 worker's fact version (`fact.worker.fact_tools`); without one the step fails `failed_error`, saying how to install it.
 
@@ -18,16 +20,20 @@ they are read.
 
 import json
 from collections import deque
+from collections.abc import Callable, Mapping
 
 from fact.core.activity_contract import SCRIPT_STEP
 from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.harness_protocol import MISSING_SECRETS_OUTPUT
 from fact.core.payload_text import limit_text
 from fact.core.step_inputs import ScriptStepInput
 from fact.core.step_protocol import NEEDS_HUMAN_EXIT, RESULT_ENV, run_context
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult
+from fact.sdk.runner_configuration import MissingSecretError
 from fact.worker.fact_tools import FactToolMissingError, resolve
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
+from fact.worker.secrets import fill_script, runner_secrets
 from fact.worker.step_inputs import record_script
 from fact.worker.step_protocol import (
     CONTEXT_FILE,
@@ -51,9 +57,14 @@ NL = "\n"
 
 
 class ScriptActivities:
-    def __init__(self, runner: Runner, reporter: StepReporter) -> None:
+    """`secrets` reads what the runner's pool supplies, from which the secrets a script names are filled."""
+
+    def __init__(
+        self, runner: Runner, reporter: StepReporter, secrets: Callable[[], Mapping[str, str]] = runner_secrets
+    ) -> None:
         self._runner = runner
         self._reporter = reporter
+        self._secrets = secrets
 
     @activity.defn(name=SCRIPT_STEP)
     async def script_step(self, spec: ScriptStepInput) -> StepResult:
@@ -82,6 +93,12 @@ class ScriptActivities:
             raise ApplicationError(str(exc)) from exc  # the runner's trouble: retried
         await record_script(step, spec)  # the step's Inputs
         try:
+            own, step.held = fill_script(spec.env, self._secrets(), spec.stage_id)
+        except MissingSecretError as exc:  # a runner configuration error: the workflow pauses the pool and waits
+            step.log(str(exc))
+            step.finish(StepOutcome.FAILED_ERROR, str(exc), {MISSING_SECRETS_OUTPUT: exc.names})
+            return
+        try:
             argv = await resolve(self._runner, spec.handle, spec.argv)
         except FactToolMissingError as exc:
             step.log(str(exc))
@@ -89,7 +106,7 @@ class ScriptActivities:
             return
         step.log(f"$ {' '.join(argv)}")
         tail: deque[str] = deque(maxlen=TAIL_LINES)
-        env = protocol_env(self._runner, folder)
+        env = own | protocol_env(self._runner, folder)
         code, timed_out = await self._exec(spec, argv, cwd or folder, env, step=step, tail=tail)
         events = await self._events(spec, folder, step)
         outputs = {
@@ -104,7 +121,7 @@ class ScriptActivities:
         elif code != 0:
             step.finish(StepOutcome.FAILED_ERROR, _summary(f"exited with {code}", tail), outputs)
         elif events.errors:
-            step.finish(StepOutcome.FAILED_ERROR, limit_text(NL.join(events.errors), SUMMARY_MAX_BYTES), outputs)
+            step.finish(StepOutcome.FAILED_ERROR, NL.join(events.errors), outputs)
         else:
             await self._passed(spec, folder, step, events, outputs)
 
@@ -122,7 +139,7 @@ class ScriptActivities:
         if result is None and spec.wants_result:
             step.finish(StepOutcome.FAILED_ERROR, f"exited 0 without writing its result to {RESULT_ENV}", outputs)
             return
-        summary = limit_text(events.progress[-1], SUMMARY_MAX_BYTES) if events.progress else ""
+        summary = events.progress[-1] if events.progress else ""  # `finish` cuts it, once scrubbed
         step.finish(StepOutcome.PASSED, summary, {**outputs, "result": result})
 
     def _cwd(self, spec: ScriptStepInput) -> str | None:
@@ -151,12 +168,12 @@ class ScriptActivities:
             async for item in stream:
                 if isinstance(item, ExecLine):
                     step.log(item.text)
-                    tail.append(item.text)
+                    tail.append(step.scrub(item.text))  # before the summary cuts it: part of a secret matches none
                 elif isinstance(item, ExecExit):
                     code, timed_out = item.exit_code, item.timed_out
         except OSError as exc:  # the program does not exist or cannot start: the step failed
             step.log(str(exc))
-            tail.append(str(exc))
+            tail.append(step.scrub(str(exc)))
             return NOT_STARTED, False
         return code, timed_out
 
@@ -166,7 +183,7 @@ class ScriptActivities:
         except (RunnerError, UnicodeDecodeError) as exc:
             events = Events(errors=[f"cannot read the events: {exc}"])
         else:
-            events = parse_events(text or "")
+            events = parse_events(step.scrub(text or ""))  # before an error quotes part of a value
         for line in events.progress:
             step.log(f"progress: {line}")
         for error in events.errors:
@@ -175,7 +192,7 @@ class ScriptActivities:
 
 
 def _summary(reason: str, tail: deque[str]) -> str:
-    """Say why the script did not pass, with the end of its output."""
+    """Say why the script did not pass, with the end of its output, already scrubbed: a cut one matches no secret."""
     header = limit_text(f"{reason}{NL}", SUMMARY_MAX_BYTES // 4)
     room = SUMMARY_MAX_BYTES - len(header.encode("utf-8"))
     text = NL.join(tail).encode("utf-8")[-room:].decode("utf-8", errors="ignore")

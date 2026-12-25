@@ -7,7 +7,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from fact.api.mirror.compute import load
 from fact.api.project_home import HomeError
 from fact.api.sync import crawl
 from fact.api.sync.budget import Deadline
@@ -20,6 +19,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from mirror_rows import load
 from sqlalchemy import delete, select, update
 
 READY = "fact:ready"

@@ -7,30 +7,24 @@ fact's built-in `analyze`. Its runs are the project's own, as AI edit's are (`ru
 light workspace of its home; never ready for the scheduler, never in the Tasks list. A run of it reads the experiment (`GET /runner/runs/{id}/experiment`) and records its report as its `report`
 output (`fact.core.experiments.ExperimentReport`); an experiment's reports are those outputs, newest first.
 
-**Analyze** (`POST /projects/{project}/experiments/{name}/analyze`) starts one (`start_analysis`), and so does the
-experiment's `analyze` cron (UTC): each task sync pass starts the analyses whose cron fired since the experiment's last
-analysis, or since its first exposure when it has none (`start_due_analyses`). The cron's is the scheduler's start, never tried while the project is paused. A task keeps one run at a time: an
-analysis going makes another start 409, which the pass skips.
+**Analyze** (`POST /projects/{project}/experiments/{name}/analyze`) and the experiment's `analyze` cron ask for one,
+which starts (`start_analysis`) once the experiment's scorers are done (`fact.api.analysis_requests`). A task keeps one
+run at a time: an analysis going makes another start 409.
 """
 
 import re
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 
-from croniter import croniter
-from fact.api.experiments import declared
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
-from fact.api.projects import ref_of
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.core.builtin_workflows import ANALYZE_WORKFLOW
 from fact.core.experiments import NAME_PATTERN, REPORT_KEY, ExperimentReport
-from fact.core.exposures import RunExposure
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import analyze_task_name, internal_key
-from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -97,13 +91,12 @@ async def start_analysis(  # noqa: PLR0913 - the start and who asked for it
     experiment: str,
     *,
     user: int | None = None,
-    author: str = "",
     by_cron: bool = False,
 ) -> RunStarted:
     """Start a run of the experiment's analysis task, a person's start unless `by_cron`; refusals raise `HTTPException`."""
     task = await analysis_task(session, project, experiment)
     body = RunStart(task_key=task.key, project=project, override_deps=True, scheduled=by_cron)
-    started = await start_task(state, body, session, user=user, author=author)
+    started = await start_task(state, body, session, user=user)
     log.info("experiment_analysis_started", project=project, experiment=experiment, run_id=started.run_id)
     return started
 
@@ -128,52 +121,3 @@ async def reports(session: AsyncSession, project: str, experiment: str) -> list[
         except ValueError:
             log.warning("experiment_report_unread", run_id=row.run_id)
     return found
-
-
-async def _anchor(session: AsyncSession, project: Project, experiment: str) -> datetime | None:
-    """When the experiment was last analysed, else first exposed; None when no run of it was ever exposed."""
-    last = await session.scalar(
-        select(func.max(Run.created_at)).where(
-            func.lower(Run.task_key) == analysis_key(project.name, experiment).lower(),
-            Run.project_id == project.id,
-        )
-    )
-    if last is not None:
-        return last
-    first = select(func.min(RunExposure.recorded_at)).join(Run, Run.id == RunExposure.run_id)
-    return await session.scalar(first.where(Run.project_id == project.id, RunExposure.experiment == experiment))
-
-
-def _utc(when: datetime) -> datetime:
-    return when if when.tzinfo else when.replace(tzinfo=UTC)
-
-
-async def start_due_analyses(state: State, now: datetime | None = None) -> list[str]:
-    """
-    Start the analyses whose `analyze` cron fired since their anchor (`_anchor`); return the run ids started.
-
-    None for a paused project.
-    """
-    now = now or datetime.now(UTC)
-    started: list[str] = []
-    async with state.sessions() as session:
-        projects = list(await session.scalars(select(Project).where(Project.paused.is_(False))))
-    for project in projects:
-        experiments = await declared(state.settings, ref_of(project)) or {}
-        for name, config in experiments.items():
-            if config.analyze is None:
-                continue
-            async with state.sessions() as session:
-                anchor = await _anchor(session, project, name)
-                fired = croniter(config.analyze, now).get_prev(datetime)
-                if anchor is None or _utc(fired) <= _utc(anchor):
-                    continue
-                try:
-                    run = await start_analysis(state, session, project.name, name, by_cron=True)
-                except (
-                    HTTPException
-                ) as exc:  # one going, its project refused or its pool full: the next pass tries again
-                    log.info("experiment_analysis_skipped", project=project.name, experiment=name, detail=exc.detail)
-                    continue
-                started.append(run.run_id)
-    return started

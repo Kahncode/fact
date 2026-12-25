@@ -37,13 +37,13 @@ def _waits(number: int, *on: int, **fields: Any) -> PlannedTask:  # noqa: ANN401
         pytest.param(
             [
                 _task(1),
-                _waits(2, 1, effective_priority="low"),
-                _waits(3, 1, effective_priority="high"),
+                _waits(2, 1, priority="low"),
+                _waits(3, 1, priority="high"),
                 _waits(4, 2, 3),
             ],
             [],
             [(3, 2, [1]), (2, 3, [1]), (4, 4, [2, 3])],
-            id="a diamond waits for both sides, which go by effective priority",
+            id="a diamond waits for both sides, which go by priority",
         ),
         pytest.param([_waits(2, 1)], [1], [(2, 1, [1])], id="a task waiting on a running one joins"),
         pytest.param([_task(1), _waits(2, 1, 99)], [], [], id="one waiting on a task outside the queue does not"),

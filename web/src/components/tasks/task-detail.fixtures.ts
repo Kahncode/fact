@@ -11,7 +11,6 @@ export const HELD: Schemas["TaskDetail"] = {
   type: "feature",
   complexity: "standard",
   priority: "medium",
-  effective_priority: "medium",
   depends_on: ["gh:acme/app#2"],
   parent: null,
   sub_issues: [],

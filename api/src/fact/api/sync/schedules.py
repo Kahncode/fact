@@ -16,6 +16,7 @@ is under `task_sync.rate_floor`.
 
 from datetime import UTC, datetime
 
+from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import link_runs, remove
 from fact.api.notification_resolve import task_released
 from fact.api.project_home import HomeError
@@ -45,9 +46,7 @@ def _fill(row: MirroredTask, file: ScheduleFile, config: ScheduleConfig, project
 
 
 def _new(key: str) -> MirroredTask:
-    return MirroredTask(
-        key=key, labels=[], sub_issues=[], blockers=[], depends_on=[], waiting_on=[], effective_priority="low"
-    )
+    return MirroredTask(key=key, labels=[], links=[], waiting_on=[])
 
 
 async def _scheduled_rows(session: AsyncSession, project: str) -> dict[str, MirroredTask]:
@@ -92,7 +91,7 @@ async def _remote_skipped(session: AsyncSession, settings: Settings, ref: Projec
 async def read_schedules_into_mirror(
     session: AsyncSession, settings: Settings, ref: ProjectRef, app: GitHubApp | None = None
 ) -> set[str]:
-    """Mirror the project's enabled scheduled tasks; return the keys of the rows it wrote or removed."""
+    """Mirror the project's enabled scheduled tasks and settle them; return the keys of the rows written or removed."""
     if await _remote_skipped(session, settings, ref, app):
         return set()
     try:
@@ -102,7 +101,7 @@ async def read_schedules_into_mirror(
         return set()
     existing = await _scheduled_rows(session, ref.name)
     created = await _created_keys(session, ref.name)
-    now, changed = datetime.now(UTC), set[str]()
+    now, changed, written = datetime.now(UTC), set[str](), list[MirroredTask]()
     for file in files:
         key = internal_key(ref.name, file.name)
         if not _valid_key(key):
@@ -122,10 +121,12 @@ async def read_schedules_into_mirror(
             row = _new(key)
             session.add(row)
         _fill(row, file, file.config, ref.name, now)
-        await link_runs(session, row)
+        written.append(row)
         changed.add(key)
     for gone in existing.values():  # deleted, renamed or disabled: its hold goes with it
         changed.add(gone.key)
         await task_released(session, gone.key)
         await remove(session, gone)
+    await link_runs(session, written)
+    await refresh(session, changed)
     return changed

@@ -28,9 +28,7 @@ export function TaskFolds({ project, taskKey }: { project: string; taskKey: stri
             </FoldedCard>
             <FoldedCard
               title="Details"
-              value={[detail.effective_priority ?? detail.priority, detail.type]
-                .filter(Boolean)
-                .join(", ")}
+              value={[detail.priority, detail.type].filter(Boolean).join(", ")}
             >
               <TaskSidebar project={project} task={detail} />
             </FoldedCard>

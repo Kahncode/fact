@@ -195,7 +195,7 @@ function newest(row: InboxRow): number {
 }
 
 /**
- * The rows in the sort's order: by their task's priority (effective, as the scheduler ranks it), then newest first;
+ * The rows in the sort's order: by their task's priority, then newest first;
  * or newest first. A row whose task the mirror does not hold (a factory item) ranks after every priority.
  */
 export function sortRows(
@@ -205,7 +205,7 @@ export function sortRows(
 ): InboxRow[] {
   const rank = (row: InboxRow) => {
     const task = taskOf(row);
-    return task ? priorityRank(task.effective_priority ?? task.priority) : Infinity;
+    return task ? priorityRank(task.priority) : Infinity;
   };
   // two rows without a priority give NaN, which falls through to their age as 0 does
   return [...rows].sort(
