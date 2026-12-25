@@ -88,7 +88,7 @@ Stop all changes nothing else, so a person usually halts first.
 
 ### Terminate at once
 
-A forced stop ends one run at once, without its stop handling: the workflow is terminated in Temporal, and the API records the run `stopped` and holds its task, which the terminated workflow cannot do. A planning run's task is not held, as after its graceful stop.
+A forced stop ends one run at once, without its stop handling: the workflow is terminated in Temporal, and the API records the run `stopped` and holds its task, which the terminated workflow cannot do. A planning run's task and a dry run's are not held, as after their graceful stop.
 
 It writes no handoff note and keeps the workspace. The task's next run gets no note either, since an older one would describe an older branch.
 

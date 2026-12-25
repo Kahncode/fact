@@ -146,7 +146,7 @@ A stop that arrives as `steps()` returns still ends the run `stopped`, unless th
 
 The remote branch and the PRs stay. The task's next run starts from the branch, reuses the open PRs and gets the note.
 
-Stop with `force` ("Terminate at once") terminates the workflow instead. No workflow code runs, so the API holds the task and records the end itself (a planning run's task is not held), and the run leaves no note.
+Stop with `force` ("Terminate at once") terminates the workflow instead. No workflow code runs, so the API holds the task and records the end itself (a planning run's and a dry run's task is not held), and the run leaves no note.
 
 The cancellation is handled by the worker version the run is pinned to. A run whose version no worker serves never ends by a plain stop: it needs a forced one.
 
