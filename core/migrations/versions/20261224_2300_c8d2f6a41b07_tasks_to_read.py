@@ -5,8 +5,8 @@ tasks_to_read: the issues to read again, one row each; and each task repository'
 comparison replaces the crawl, whose columns of `task_cursors` are left in place, unused.
 
 Revision ID: c8d2f6a41b07
-Revises: 5a1c8e3b7d94
-Create Date: 2026-12-24 22:00:00.000000
+Revises: 6f2a8c4e0b79
+Create Date: 2026-12-24 23:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c8d2f6a41b07"
-down_revision: str | None = "5a1c8e3b7d94"
+down_revision: str | None = "6f2a8c4e0b79"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
