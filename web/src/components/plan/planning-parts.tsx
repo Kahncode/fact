@@ -63,11 +63,32 @@ function Refused({ error }: { error: Error | null }) {
  * A message to the ended session: a draft's resumes it (Discard draft beside Send), a committed plan's starts a new
  * session from this one (New chat beside Send), which the page then opens.
  */
-function EndedComposer({ project, task, run }: { project: string; task: Task; run: Run }) {
+function EndedComposer({
+  project,
+  task,
+  run,
+  onStarted,
+}: {
+  project: string;
+  task: Task;
+  run: Run;
+  onStarted: (runId: string) => void;
+}) {
   const draft = hasDraft(task);
-  const plan = usePlanTask(project);
   const navigate = useNavigate();
   const [composing, setComposing] = useState("");
+  const plan = usePlanTask(project, (started) => {
+    setComposing("");
+    if (started.key === task.key) {
+      onStarted(started.run.run_id);
+      return;
+    }
+    // after a commit, a new session task holds the new session
+    void navigate({
+      to: "/projects/$project/chats/$key",
+      params: { project, key: started.key },
+    });
+  });
   const choices = useQuery(runChoicesQuery(run.id)); // the session's pick: the next one starts on it
   const [picked, setPicked] = useState<string>();
   const committed = run.outcome === "succeeded";
@@ -84,21 +105,7 @@ function EndedComposer({ project, task, run }: { project: string; task: Task; ru
       max={LIMITS.PlanIn.message}
       onChange={type}
       onSend={(text) => {
-        plan.mutate(
-          { key: task.key, message: text, choice: picked },
-          {
-            onSuccess: (started) => {
-              setComposing("");
-              // after a commit, a new session task holds the new session
-              if (started.key !== task.key) {
-                void navigate({
-                  to: "/projects/$project/chats/$key",
-                  params: { project, key: started.key },
-                });
-              }
-            },
-          },
-        );
+        plan.mutate({ key: task.key, message: text, choice: picked });
       }}
       canSend
       sending={plan.isPending}
@@ -119,10 +126,15 @@ export function PlanEnded({
   project,
   task,
   run,
+  onStarted,
 }: {
   project: string;
   task: Task;
   run: Run | undefined;
+  /** A message resumed the session in this run, on the same task. */
+  onStarted: (runId: string) => void;
 }) {
-  return run === undefined ? null : <EndedComposer project={project} task={task} run={run} />;
+  return run === undefined ? null : (
+    <EndedComposer project={project} task={task} run={run} onStarted={onStarted} />
+  );
 }

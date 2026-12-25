@@ -59,7 +59,10 @@ function opensEmpty(task: Task): boolean {
 
 function Planning({ project, task }: { project: string; task: Task }) {
   const latest = planningRun(task);
-  const model = useSession(latest?.id, latest?.status, true);
+  // the run a message to the draft started, shown at once: the task, which names its runs, is slower to read again
+  const [started, setStarted] = useState<string>();
+  const ahead = started !== undefined && !task.runs.some((run) => run.id === started);
+  const model = useSession(ahead ? started : latest?.id, ahead ? "queued" : latest?.status, true);
   const { run, live, waiting, stale } = model;
   const commit = useCommitPlan(model.runId);
   const [tab, setTab] = useState<PlanTab>("tasks");
@@ -119,7 +122,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
           />
         )
       }
-      ended={<PlanEnded project={project} task={task} run={run} />}
+      ended={<PlanEnded project={project} task={task} run={run} onStarted={setStarted} />}
       panelName={answer.alone && "Answer"}
       panelCount={answer.alone ? undefined : changes.length + taskCount}
       panel={
@@ -182,8 +185,13 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
 
 /** A new chat before its first message (New chat, New task): Send creates the session task and opens its chat. */
 export function NewPlanningChat({ project }: { project: string }) {
-  const create = useNewTask(project);
   const navigate = useNavigate();
+  const create = useNewTask(project, (started) => {
+    void navigate({
+      to: "/projects/$project/chats/$key",
+      params: { project, key: started.key },
+    });
+  });
   const prefill = useLocation({ select: ({ state }) => state.message });
   const readOnly = useReadOnly();
   const [composing, setComposing] = useState(prefill ?? "");
@@ -204,17 +212,7 @@ export function NewPlanningChat({ project }: { project: string }) {
         max={LIMITS.SessionIn.message}
         onChange={type}
         onSend={(text) => {
-          create.mutate(
-            { message: text, choice: picked },
-            {
-              onSuccess: (started) => {
-                void navigate({
-                  to: "/projects/$project/chats/$key",
-                  params: { project, key: started.key },
-                });
-              },
-            },
-          );
+          create.mutate({ message: text, choice: picked });
         }}
         pending={create.isPending}
         error={create.error}

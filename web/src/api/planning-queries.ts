@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/api/client";
+import { api, type Schemas } from "@/api/client";
 import { refusal } from "@/api/refusal";
 import { useRefetchTasks } from "@/api/task-queries";
 import type { Proposal } from "@/lib/proposal";
@@ -49,8 +49,14 @@ function useRefetchRuns() {
   return () => client.invalidateQueries({ queryKey: ["runs"] });
 }
 
-/** New task: start a planning session, its session task's body the first message, and its run. */
-export function useNewTask(project: string) {
+/**
+ * New task: start a planning session, its session task's body the first message, and its run. `onStarted` hears of it at
+ * once, before what the page shows is read again.
+ */
+export function useNewTask(
+  project: string,
+  onStarted: (started: Schemas["PlanningStarted"]) => void,
+) {
   const refetch = useRefetchTasks();
   return useMutation({
     /** `choice`: the model picker's pick, else the step's default. */
@@ -65,16 +71,23 @@ export function useNewTask(project: string) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    onSuccess: refetch,
+    onSuccess: (started) => {
+      onStarted(started);
+      return refetch();
+    },
   });
 }
 
 /**
  * Plan: start the project's planning workflow on the task. A draft resumes, `message` (a message sent to it) its first
  * turn's prompt. On a closed session task it is Continue: an uncommitted session resumes on the same task, a committed
- * one starts a new session task; the answer's `key` names it.
+ * one starts a new session task; the answer's `key` names it. `onStarted` hears of the run at once, before the task is read
+ * again.
  */
-export function usePlanTask(project: string) {
+export function usePlanTask(
+  project: string,
+  onStarted?: (started: Schemas["PlanningStarted"]) => void,
+) {
   const refetch = useRefetchTasks();
   return useMutation({
     mutationFn: async ({
@@ -94,7 +107,10 @@ export function usePlanTask(project: string) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    onSuccess: refetch,
+    onSuccess: (started) => {
+      onStarted?.(started);
+      return refetch();
+    },
   });
 }
 

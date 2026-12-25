@@ -9,6 +9,7 @@ import {
   RUN,
   SESSION,
   STARTED,
+  TASK,
   card,
   output,
   serve,
@@ -80,6 +81,34 @@ test("a stopped session's draft keeps its composer: Send resumes it with the mes
   await vi.waitFor(() => {
     expect(plans).toEqual([{ key: KEY, message: "Leave archived items out" }]);
   });
+});
+
+test("a message to a draft shows the run it started before the task is read again", async () => {
+  const stopped = { ...RUN, status: "finished", outcome: "stopped" };
+  serve(SESSION, stopped);
+  let taskReads = 0;
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks/{key}", async ({ response }) => {
+      taskReads += 1;
+      if (taskReads > 1) await new Promise(() => undefined); // the read after Send never answers
+      return response(200).json({ ...TASK, runs: [stopped] });
+    }),
+    http.get("/api/v1/runs/{run_id}", ({ params, response }) =>
+      response(200).json(params.run_id === STARTED.run_id ? { ...RUN, id: "r2" } : stopped),
+    ),
+    http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ response }) =>
+      response(201).json({ key: KEY, run: STARTED }),
+    ),
+  );
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  expect(await screen.findByText("Draft saved", { selector: "span" })).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
+    target: { value: "Skip empty rows" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText("Waiting for you", { selector: "span" })).toBeInTheDocument();
 });
 
 test("a discarded session task keeps its composer, where a message continues it, with no Discard draft", async () => {
