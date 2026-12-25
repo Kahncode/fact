@@ -858,6 +858,143 @@
           "reworked": 2
         }
       }
+    },
+    "30": {
+      "end": "066d705abe6e68aea074c6e88009d59cfeb4afa3",
+      "added": 863,
+      "survived": 624,
+      "moved": 2,
+      "reworked": 237,
+      "modules": {
+        ".": {
+          "added": 775,
+          "survived": 556,
+          "moved": 0,
+          "reworked": 219
+        },
+        "api": {
+          "added": 18,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 4
+        },
+        "cli": {
+          "added": 18,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 4
+        },
+        "core": {
+          "added": 15,
+          "survived": 11,
+          "moved": 0,
+          "reworked": 4
+        },
+        "sdk": {
+          "added": 18,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 4
+        },
+        "worker": {
+          "added": 19,
+          "survived": 15,
+          "moved": 2,
+          "reworked": 2
+        }
+      },
+      "files": {
+        ".claude/skills/do-task/next_task.py": {
+          "added": 50,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 50
+        },
+        ".claude/skills/next-task/next_task.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        ".gitignore": {
+          "added": 236,
+          "survived": 231,
+          "moved": 0,
+          "reworked": 5
+        },
+        ".pre-commit-config.yaml": {
+          "added": 38,
+          "survived": 23,
+          "moved": 0,
+          "reworked": 15
+        },
+        ".secrets.baseline": {
+          "added": 127,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 127
+        },
+        "api/pyproject.toml": {
+          "added": 16,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 2
+        },
+        "api/tests/test_import.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "cli/pyproject.toml": {
+          "added": 16,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 2
+        },
+        "cli/tests/test_import.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "core/pyproject.toml": {
+          "added": 13,
+          "survived": 11,
+          "moved": 0,
+          "reworked": 2
+        },
+        "core/tests/test_import.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "pyproject.toml": {
+          "added": 65,
+          "survived": 45,
+          "moved": 0,
+          "reworked": 20
+        },
+        "sdk/pyproject.toml": {
+          "added": 16,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 2
+        },
+        "sdk/tests/test_import.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/tests/test_import.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        }
+      }
     }
   }
 }
