@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { canDrop, canMarkReady, isHuman } from "@/api/task-queries";
+import { AddToBenchmarks } from "@/components/improve/add-to-benchmarks";
 import { DropButton } from "@/components/tasks/drop-task";
 import {
   ActionError,
@@ -11,6 +12,7 @@ import {
   RunNowButton,
 } from "@/components/tasks/task-actions";
 import type { useRunNow } from "@/components/tasks/use-run-now";
+import { isSessionTaskKey } from "@/lib/task-key";
 
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
@@ -18,7 +20,7 @@ type RunNow = ReturnType<typeof useRunNow>;
 /**
  * A task page's actions, for its header (`DetailHeader`): `actions` the main one, Run now (or where its run going is
  * followed), else Plan; `more` the others, Plan, Mark ready (a scheduled task switched off too; Mark planned is the
- * sidebar's Ready switch, as an issue's is) and Drop last (on an idea, a planned or a ready task, `canDrop`), or
+ * sidebar's Ready switch, as an issue's is), Add to benchmarks and Drop last (on an idea, a planned or a ready task, `canDrop`), or
  * `null` when there is none. The key above its title opens it in its tracker. `runNow` is the page's (`useRunNow`):
  * the header shows the form its button opens under itself (`RunNowForm`), as it does Drop's (`onDrop` opens it,
  * `DropForm`). None (nor Plan, nor Drop) is in the header's command box: it offers nothing that starts work
@@ -53,11 +55,13 @@ export function useTaskPageActions({
       <ActionError error={runNow.start.error} />
     </>
   );
-  const others = [plans && !planFirst, canMarkReady(task), canDrop(task)];
+  const benchmarks = !isHuman(task) && !isSessionTaskKey(task.key); // a person's work or a chat is nothing to run again
+  const others = [plans && !planFirst, canMarkReady(task), benchmarks, canDrop(task)];
   const more = others.some(Boolean) ? (
     <>
       {plans && !planFirst && plan}
       {canMarkReady(task) && <MarkReadyButton project={project} taskKey={task.key} />}
+      {benchmarks && <AddToBenchmarks project={project} taskKey={task.key} />}
       {canDrop(task) && <DropButton onClick={onDrop} />}
     </>
   ) : null;

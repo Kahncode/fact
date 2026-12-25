@@ -122,26 +122,44 @@ export function WithSidebar({
   );
 }
 
-/** A page's body: its title (with its actions at the right, if any), then its content; a left sidebar beside both. */
-export function Page({
-  title,
-  subtitle,
-  actions,
-  more,
-  sidebar,
-  width = "wide",
-  children,
-}: {
+interface TitleProps {
   title: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
   /** The page's other actions, after the main one (`HeaderActions`). */
   more?: ReactNode;
+  header?: undefined;
+}
+
+/** A detail page's own header (`DetailHeader`), which holds its title and its actions. */
+interface HeaderProps {
+  header: ReactNode;
+  title?: undefined;
+  subtitle?: undefined;
+  actions?: undefined;
+  more?: undefined;
+}
+
+/**
+ * A page's body: its title (with its actions at the right, if any), then its content; a left sidebar beside both. A
+ * detail page brings its own `header`, and in the narrow layout leaves out the sidebar: Back is its way to the list.
+ */
+export function Page({
+  title,
+  subtitle,
+  actions,
+  more,
+  header,
+  sidebar: listed,
+  width = "wide",
+  children,
+}: (TitleProps | HeaderProps) & {
   sidebar?: ReactNode;
   width?: PageWidth;
   children?: ReactNode;
 }) {
   const narrow = useNarrow();
+  const sidebar = narrow && title === undefined ? undefined : listed;
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const toolbar = narrow ? <div ref={setSlot} className="shrink-0 empty:hidden" /> : undefined;
   return (
@@ -151,13 +169,17 @@ export function Page({
           sidebar={sidebar}
           toolbar={toolbar}
           title={
-            <PageTitle
-              title={title}
-              subtitle={subtitle}
-              actions={actions}
-              more={more}
-              toolbar={sidebar === undefined ? toolbar : undefined}
-            />
+            title === undefined ? (
+              header
+            ) : (
+              <PageTitle
+                title={title}
+                subtitle={subtitle}
+                actions={actions}
+                more={more}
+                toolbar={sidebar === undefined ? toolbar : undefined}
+              />
+            )
           }
         >
           {children}

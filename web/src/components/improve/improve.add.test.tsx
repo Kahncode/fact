@@ -1,0 +1,87 @@
+import { fireEvent, screen } from "@testing-library/react";
+import { expect, test } from "vitest";
+
+import type { Schemas } from "@/api/client";
+import { BenchmarksView } from "@/components/improve/benchmarks-view";
+import { PROJECT, serveImprove, TASK } from "@/components/improve/improve.fixtures";
+import { useRunActions } from "@/components/run/use-run-actions";
+import { runDetail } from "@/test/fixtures";
+import { renderWithRouter } from "@/test/render";
+import { http, server } from "@/test/server";
+
+// The two ways to add a benchmark task (docs/spec/benchmarks.md, The Benchmarks view): Add task on the list, its task
+// found by its number, and Add to benchmarks on a task's run.
+
+const KEY = "gh:example/demo#214";
+
+const found = (task: Pick<Schemas["SearchTask"], "key" | "title"> & { state?: "closed" }) => ({
+  state: "ready" as const,
+  project: PROJECT,
+  can_start: true,
+  updated_at: null,
+  ...task,
+});
+
+/** Serves the addition, and gives what was asked to be copied. */
+function serveAdd(): { asked: string[] } {
+  const seen = { asked: [] as string[] };
+  serveImprove();
+  server.use(
+    http.get("/api/v1/search", ({ response }) =>
+      response(200).json({
+        projects: [],
+        runs: [],
+        tasks: [
+          found({ key: KEY, title: "Retry flaky checks once", state: "closed" }),
+          found({ key: "fact:demo/nightly", title: "Nightly" }),
+        ],
+      }),
+    ),
+    http.post("/api/v1/projects/{project}/benchmarks", async ({ request, response }) => {
+      seen.asked.push((await request.json()).task_key ?? "");
+      return response(201).json(TASK);
+    }),
+  );
+  return seen;
+}
+
+const OPENED = "/projects/demo/improve/benchmarks/fact%3Ademo%2Fbench-1";
+
+test("Add task finds the task to copy by its number and opens its benchmark", async () => {
+  const seen = serveAdd();
+  const { router } = renderWithRouter(<BenchmarksView project={PROJECT} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Add task" }));
+  const field = screen.getByRole("combobox", { name: "Task to copy" });
+  fireEvent.change(field, { target: { value: "214" } });
+  expect(await screen.findByRole("option", { name: /#214\s*Retry flaky/ })).toBeInTheDocument();
+  expect(screen.getAllByRole("option")).toHaveLength(1); // no internal task
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(field).toHaveValue(KEY);
+  fireEvent.submit(screen.getByRole("form", { name: "Add task" }));
+
+  await expect.poll(() => router.state.location.pathname).toBe(OPENED);
+  expect(seen.asked).toEqual([KEY]);
+});
+
+function RunActions({ run }: { run: Schemas["RunDetail"] }) {
+  return useRunActions(run, PROJECT).more;
+}
+
+test("a run that ended adds its task to the benchmarks; an internal task's run has nothing to add", async () => {
+  const seen = serveAdd();
+  const { router, unmount } = renderWithRouter(
+    <RunActions run={runDetail({ id: "r1", status: "finished", task_key: KEY })} />,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Add to benchmarks" }));
+  await expect.poll(() => router.state.location.pathname).toBe(OPENED);
+  expect(seen.asked).toEqual([KEY]);
+
+  unmount();
+  renderWithRouter(
+    <RunActions run={runDetail({ id: "r2", status: "running", task_key: "fact:demo/bench-1" })} />,
+  );
+  expect(await screen.findByRole("button", { name: "Stop" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Add to benchmarks" })).toBeNull();
+});

@@ -2,9 +2,11 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
+import { TaskLink } from "@/components/links";
 import { StatusBadge } from "@/components/runs/run-bits";
 import { Section } from "@/components/ui/heading";
 import { formatUsd } from "@/lib/format";
+import { formatScore, scoreLabel } from "@/lib/improve";
 import type { Column } from "@/lib/table";
 
 // An experiment's forced runs (docs/spec/experiments.md, Run on a task): the live runs Run on a task
@@ -35,24 +37,34 @@ function columns(project: string): Column<ForcedRun>[] {
           )}
         </span>
       ),
+      item: "title",
     },
     {
       id: "task",
       header: "Task",
       cell: (run) => (
-        <span className="flex min-w-0 flex-col">
-          <span className="font-mono text-xs">{run.task_key}</span>
-          {run.task_title && <span className="truncate">{run.task_title}</span>}
+        <span className="flex min-w-0 flex-col items-start">
+          {run.task_title && <span>{run.task_title}</span>}
+          <TaskLink project={project} taskKey={run.task_key} short />
         </span>
       ),
+      item: 1,
+      itemCell: (run) => run.task_title ?? run.task_key,
     },
-    { id: "variant", header: "Variant", cell: (run) => run.variant, className: "font-mono" },
+    {
+      id: "variant",
+      header: "Variant",
+      cell: (run) => run.variant,
+      className: "font-mono",
+      item: 0,
+    },
     {
       id: "cost",
       header: "Cost",
       cell: (run) => formatUsd(run.cost_usd),
       align: "right",
       className: "font-mono whitespace-nowrap",
+      item: 2,
     },
     {
       id: "scores",
@@ -60,9 +72,11 @@ function columns(project: string): Column<ForcedRun>[] {
       cell: (run) => {
         const names = Object.keys(run.scores).sort();
         if (names.length === 0) return "—";
-        return names.map((name) => `${name} ${(run.scores[name] ?? 0).toFixed(2)}`).join(", ");
+        return names
+          .map((name) => `${scoreLabel(name)} ${formatScore(run.scores[name] ?? 0)}`)
+          .join(", ");
       },
-      className: "font-mono text-xs",
+      className: "text-xs",
     },
   ];
 }
@@ -76,6 +90,7 @@ export function ForcedRuns({ project, runs }: { project: string; runs: readonly 
         columns={columns(project)}
         rows={runs}
         rowKey={(run) => run.run_id}
+        linked
         minWidth="min-w-[36rem]"
       />
       <p className="mt-2 text-xs text-muted-foreground">

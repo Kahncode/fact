@@ -106,7 +106,7 @@ test("the forced runs are listed apart, each with its outcome, cost and scores, 
   expect(going?.queryByText("Never reached the experiment's code")).toBeNull(); // still running
   expect(docs?.getByText("Never reached the experiment's code")).toBeInTheDocument();
   expect(docs?.getByText("$1.25")).toBeInTheDocument();
-  expect(docs?.getByText("code_quality 0.80")).toBeInTheDocument();
+  expect(docs?.getByText("Code quality 0.8")).toBeInTheDocument();
 });
 
 test("with no forced run, the section is absent", async () => {
