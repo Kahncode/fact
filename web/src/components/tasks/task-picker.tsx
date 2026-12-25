@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type KeyboardEvent } from "react";
 
 import type { Schemas } from "@/api/client";
-import { taskSearchQuery } from "@/api/queries";
+import { taskSearchQuery } from "@/api/search-queries";
 import { Field, FieldHelp, Input } from "@/components/ui/input";
 import { MENU_ROW } from "@/components/ui/menu";
 import { StatusDot } from "@/components/ui/status-dot";

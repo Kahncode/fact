@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { Schemas } from "@/api/client";
-import { projectsQuery, searchQuery } from "@/api/queries";
+import { projectsQuery } from "@/api/queries";
+import { searchQuery } from "@/api/search-queries";
 import { useSyncTask } from "@/api/task-label-queries";
 import { CommandList } from "@/components/shell/command-list";
 import { Kbd } from "@/components/ui/chip";
