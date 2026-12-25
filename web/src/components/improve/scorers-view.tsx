@@ -146,7 +146,14 @@ export function ScorersView({ project }: { project: string }) {
       title="Scorers"
       subtitle="Project code in .fact/scorers/ that scores finished runs. Built-in measures need none."
       sidebar={<ImproveNav project={project} view="scorers" />}
-      actions={<EditButton project={project} label="New scorer" message={NEW_SCORER_PROMPT} />}
+      actions={
+        <EditButton
+          project={project}
+          label="New scorer"
+          message={NEW_SCORER_PROMPT}
+          variant="default"
+        />
+      }
     >
       <LiveQuery
         query={scorers}
