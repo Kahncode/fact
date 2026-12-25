@@ -22,8 +22,10 @@ from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
 from fact.api.notification_resolve import message_recorded
 from fact.api.push.delivery import deliver_soon
+from fact.api.question_answers import Answers, message_text
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
 from fact.api.session_phase import with_agent_phase
+from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
 from fact.core.conversation_models import TaskMessage
 from fact.core.gates import (
@@ -54,7 +56,8 @@ Key = Annotated[str, Path(max_length=100)]
 
 
 class MessageIn(BaseModel):
-    text: str = Field(min_length=1, max_length=MESSAGE_MAX_CHARS)
+    text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # blank only with `answers`
+    answers: Answers
     # the composer's pick among the step's choices, from this message's turn on; None: the chat's current one
     choice: str | None = Field(default=None, max_length=100)
 
@@ -69,6 +72,8 @@ class RecordedMessageIn(BaseModel):
     source: MessageSource
     body: str
     stage_id: str | None = Field(default=None, max_length=100)
+    questions: list[ChatQuestion] = Field(default_factory=list)
+    answers: list[QuestionAnswer] = Field(default_factory=list)
     at: datetime
 
 
@@ -84,6 +89,8 @@ class MessageOut(BaseModel):
     author: str
     source: MessageSource
     body: str
+    questions: list[ChatQuestion]  # what the agent asks with this reply
+    answers: list[QuestionAnswer]  # a person's, each to its question; `body` says them too
     at: datetime
 
 
@@ -119,14 +126,18 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).
 
     409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs), or its pick (`choice`)
-    is refused: unknown, on another harness than the chat's, or missing a secret on the runner.
+    is refused: unknown, on another harness than the chat's, or missing a secret on the runner. `answers` instead of a
+    text answers what the agent asked (`fact.api.question_answers`).
     """
-    if not body.text.strip():
+    text = message_text(body.text, body.answers)
+    if not text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     author = await author_of(request, session)
-    action = SessionAction(action=SessionActionType.SEND, text=body.text, author=author, choice=body.choice)
+    action = SessionAction(
+        action=SessionActionType.SEND, text=text, author=author, choice=body.choice, answers=body.answers
+    )
     run, ack = await _act(request, session, run_id, action)
-    await audit.record(session, request, "session.message", run.id, detail={"text": body.text, "queued": ack.queued})
+    await audit.record(session, request, "session.message", run.id, detail={"text": text, "queued": ack.queued})
     await analytics_tasks.chat_message_sent(session, run, request.state.viewer.user_id)
     touched = await touch(session, run)
     return Sent(**touched.model_dump(), queued=ack.queued, replaced=ack.replaced)

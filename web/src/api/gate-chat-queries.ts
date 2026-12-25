@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 
 import { api } from "@/api/client";
 import { refusal } from "@/api/refusal";
+import type { QuestionAnswer } from "@/lib/chat-questions";
 
 // A gate's chat (docs/spec/asking-a-person.md, Talking it through; `fact.api.routers.gate_chats`): read it, start it.
 // One per gate: Chat on its card opens its page, which reads it before it has a run, and the person's first message
@@ -32,16 +33,19 @@ export function useStartGateChat() {
       runId,
       gateId,
       message,
+      answers = [],
     }: {
       runId: string;
       gateId: string;
       message: string;
+      /** Instead of a message, the answers to what the agent asked. */
+      answers?: QuestionAnswer[];
     }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
         {
           params: { path: { run_id: runId, gate_id: gateId } },
-          body: { message, choice: null },
+          body: { message, answers, choice: null },
         },
       );
       if (!response.ok || !data) throw refusal(error, response);

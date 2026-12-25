@@ -49,7 +49,8 @@ test("a chat opens beside the list, its conversation and composer there", async 
   await expect(page).toHaveURL(/\/projects\/demo\/chats\/fact%3Ademo%2Fplan-\d+$/);
   const chat = page.getByRole("region", { name: "Chat" });
   const conversation = chat.getByRole("region", { name: "Conversation" });
-  await expect(conversation.getByText("Should Blocked become Waiting?")).toBeVisible();
+  await expect(conversation.getByText(/read the same in the queue/)).toBeVisible();
+  await expect(chat.getByText("Should Blocked become Waiting?")).toBeVisible();
   await expect(chat.getByRole("textbox", { name: "Message" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Chats" })).toBeVisible();
 });

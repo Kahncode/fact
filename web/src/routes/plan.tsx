@@ -20,6 +20,7 @@ import { TaskFirstMessage } from "@/components/plan/task-first-message";
 import { useSession } from "@/components/plan/use-session";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { useReadOnly } from "@/lib/access";
+import { ANSWER_FIRST } from "@/lib/chat-questions";
 import { commitWhy, notComplete } from "@/lib/commit-why";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges } from "@/lib/plan-changes";
@@ -72,7 +73,12 @@ function Planning({ project, task }: { project: string; task: Task }) {
   const taskCount = proposal ? proposal.create.length + proposal.edit.length : 0;
   const written = asApplied(live?.applied) ?? asApplied(outputData(run, "tasks"));
   const answer = useAnswer(project, task.key, model.runId, proposal, changes.length);
-  const answerWhy = waiting && !stale ? undefined : "The planner is working: wait for its answer";
+  const answerWhy =
+    !waiting || stale
+      ? "The planner is working: wait for its answer"
+      : model.asked.length > 0
+        ? ANSWER_FIRST
+        : undefined;
   return (
     <SessionView
       project={project}
@@ -119,7 +125,15 @@ function Planning({ project, task }: { project: string; task: Task }) {
           />
         )
       }
-      ended={<PlanEnded project={project} task={task} run={run} />}
+      ended={
+        <PlanEnded
+          project={project}
+          task={task}
+          run={run}
+          asked={model.asked}
+          reading={model.reading}
+        />
+      }
       panelName={answer.alone && "Answer"}
       panelCount={answer.alone ? undefined : changes.length + taskCount}
       panel={

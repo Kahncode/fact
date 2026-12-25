@@ -45,32 +45,18 @@ test("the page shows the conversation, the proposal's cards and the spec's diff,
   expect(screen.getByRole("heading", { name: PROPOSAL.commit_title })).toBeInTheDocument();
 });
 
-test("Send posts the composer's message on Enter, and a question's recommendation is one click", async () => {
+test("Send posts the composer's message on Enter", async () => {
   const { sent } = serve();
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "1.2 yes" }));
+  await screen.findByText("Waiting for you");
   const composer = screen.getByRole("textbox", { name: "Message" });
-  expect(composer).toHaveValue("1.2 yes");
-  fireEvent.change(composer, { target: { value: "1.1 no, include them\n1.2 yes" } });
+  fireEvent.change(composer, { target: { value: "Leave them out" } });
   fireEvent.keyDown(composer, { key: "Enter" });
   await waitFor(() => {
-    expect(sent).toEqual(["1.1 no, include them\n1.2 yes"]);
+    expect(sent).toEqual(["Leave them out"]);
   });
-  await waitFor(() => {
-    expect(composer).toHaveValue("");
-  });
-
-  // the composer empties at once, but the button stays pending until the first message's POST answers
-  const takeAll = screen.getByRole("button", { name: "Take every recommendation" });
-  await waitFor(() => {
-    expect(takeAll).toBeEnabled();
-  });
-  fireEvent.click(takeAll);
-  await waitFor(() => {
-    expect(sent).toHaveLength(2);
-  });
-  expect(sent[1]).toBe("Yes to every recommendation (1.1, 1.2).");
+  expect(composer).toHaveValue("");
 });
 
 test("the planned/ready toggle stores the whole proposal, what becomes of the session's task included", async () => {

@@ -122,6 +122,19 @@ test("Open PR stays off, saying why, until .fact/ passes its checks; the panel s
   expect(screen.queryByRole("button", { name: /Commit plan/ })).not.toBeInTheDocument();
 });
 
+test("what the agent asks shows on the composer, and Open PR waits for the answer", async () => {
+  const questions = [{ text: "Which merges deploy?", several: false, options: [] }];
+  serve(
+    { state: "running", key: KEY, run_id: "r1" },
+    { ...WAITING, check_passed: true, questions },
+  );
+  openChat();
+
+  const card = await screen.findByRole("group", { name: "The agent asks" });
+  expect(card).toHaveTextContent("Which merges deploy?");
+  expect(await tooltipOf(screen.getByRole("button", { name: "Open PR" }))).toMatch(/answer it/);
+});
+
 test("once .fact/ passes its checks, Open PR opens the PR", async () => {
   const calls = serve(
     { state: "running", key: KEY, run_id: "r1" },

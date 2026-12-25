@@ -39,7 +39,7 @@ def _assert_replies_are_the_answers(planner: Planner, turns: list[dict]) -> None
 
 async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_lands_then_writes_the_tasks() -> None:
     turns = [
-        {"reply": "Round 1: 1.1 Which storage? Recommended: Postgres.", "plan_complete": False},
+        {"reply": "Which storage?", "plan_complete": False},
         {"reply": "Proposed.", "output": PROPOSAL, "plan_complete": True},
         {"reply": "Still complete?", "plan_complete": False},
         {"reply": "Complete.", "plan_complete": True},
@@ -61,7 +61,7 @@ async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_
             await _waiting(handle, 1)
             with pytest.raises(WorkflowUpdateFailedError):  # no proposal, no plan complete
                 await _act(handle, SessionActionType.COMMIT)
-            await _act(handle, SessionActionType.SEND, "1.1 yes")
+            await _act(handle, SessionActionType.SEND, "Postgres")
             complete = await _waiting(handle, 2)
             assert (complete.plan_complete, complete.can_commit, complete.can_apply) == (True, True, False)
             for refused in (SessionActionType.APPLY, SessionActionType.FINISH):  # a planning session only commits

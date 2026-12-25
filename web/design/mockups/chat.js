@@ -5,7 +5,7 @@
 (() => {
   const M = MK_CHATS;
   const ORDER = [
-    "New chat", "New chat: model picker open", "First message sent", "Answering", "Background work", "Your turn with a question",
+    "New chat", "New chat: model picker open", "First message sent", "Answering", "Background work", "Your turn with a question", "Your turn: several options", "Your turn: an open question",
     "Command menu", "Ready to commit", "Ready to update its task", "Plan: a task opened", "Committing", "Commit failed", "Plan committed", "Draft", "Turn failed",
     "Discard confirm", "Viewer", "AI edit: Answering", "AI edit: a question", "AI edit: Ready for PR", "AI edit: Opening the PR", "AI edit: In review",
     "AI edit: Merged", "Gate's chat: starting", "Gate's chat: a message before its first turn", "Gate's chat: a question", "Gate's chat",

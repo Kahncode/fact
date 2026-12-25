@@ -88,7 +88,7 @@ A viewer who may only read gets no action, and Settings is listed only to those 
 
 Every shortcut is declared in one registry by the component that owns it, while that component is mounted. One listener dispatches the keys, and the `?` sheet lists what is registered, so the sheet always shows exactly the keys that work on the page.
 
-A page's shortcuts come before the global ones. No plain key acts while typing in a field or while a dialog is open; a Ctrl or ⌘ combination still works in a field. There is no remapping, and the only sequences start with `g`, whose second key counts for 1.5 seconds.
+A page's shortcuts come before the global ones. No plain key acts while typing in a field (a focused checkbox is not one) or while a dialog is open; a Ctrl or ⌘ combination still works in a field. There is no remapping, and the only sequences start with `g`, whose second key counts for 1.5 seconds.
 
 | Keys | Where | What |
 | --- | --- | --- |
@@ -100,6 +100,7 @@ A page's shortcuts come before the global ones. No plain key acts while typing i
 | `j`, `k`, Enter | Lists | Move between rows, open one |
 | `c` | Tasks, Chats | New task, New chat |
 | `a`, `x` | Inbox | The open card's main action, its Stop (or a choice's second button) |
+| `1` to `4` | A chat whose agent asks | Pick that option of the question shown |
 
 A shortcut that did not act lets the key keep its default, so Enter on a focused button in the Inbox is the button's.
 

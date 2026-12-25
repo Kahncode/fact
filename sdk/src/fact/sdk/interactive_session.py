@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.chat_questions import ChatQuestion
     from fact.core.enums import StepExecutor
     from fact.core.gates import (
         QueuedMessage,
@@ -110,6 +111,8 @@ class Session:
     notes: list[str] = field(default_factory=list)  # for the agent, with the next message: Applies, bad outputs
     plan_complete: bool = False  # the agent's last answer said its plan is complete; a person's message clears it
     complete_before: bool = False  # `plan_complete` before the last message cleared it: a command turn puts it back
+    questions: list[ChatQuestion] = field(default_factory=list)  # asked and open: a person's message closes them
+    questions_before: list[ChatQuestion] = field(default_factory=list)  # as `complete_before`, the open questions
     # the step's context, given as the session's instructions on every turn (a harness declaring `instructions`,
     # `fact.sdk.interactive_prompts`); None: each turn's prompt holds what the agent needs
     instructions: str | None = None
@@ -131,7 +134,7 @@ class Session:
     def title_due(self) -> bool:
         """Whether the planner is asked for its commit subject next, without the person (once per message)."""
         missing = missing_commit_title(self.output, spec_changed=self.spec_changed)
-        return self.plan_complete and not self.title_asked and missing
+        return self.plan_complete and not self.questions and not self.title_asked and missing
 
     @property
     def harness(self) -> Harness | None:
@@ -140,6 +143,8 @@ class Session:
 
     def refusal(self, run: RunInput) -> str | None:
         """Say why the commit cannot run now; None when it can. `run`: the run's input, whose task the plan is about."""
+        if self.questions:
+            return "the agent asked a question: answer it first"
         check = self.step.check
         return commit_refusal(
             self.output,
@@ -169,6 +174,7 @@ class Session:
             queued=self.queued,
             choice=self.choice,
             saving=self.saving,
+            questions=self.questions,
         )
 
 

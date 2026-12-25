@@ -26,6 +26,8 @@ SCRUBBED = frozenset({
     "steps.instructions",  # a person's instructions an agent step received
     "steps.outputs",  # summaries, answers, a gate's note
     "task_messages.body",  # the conversation
+    "task_messages.questions",  # what the agent asks in it
+    "task_messages.answers",  # a person's, in their own words too
     "tasks.title",  # the tracker's text, a person's
     "tasks.body",
     "tasks.route_held_for",  # a routing error, from the project's code

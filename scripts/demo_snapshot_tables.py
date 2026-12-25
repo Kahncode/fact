@@ -52,7 +52,8 @@ KEPT: dict[str, frozenset[str]] = {
         "created_at", "read_at", "resolved_at", "dedupe_key", "refusal",
     }),
     "task_messages": frozenset({
-        "id", "project_id", "task_key", "run_id", "key", "stage_id", "author_type", "author", "source", "body", "at",
+        "id", "project_id", "task_key", "run_id", "key", "stage_id", "author_type", "author", "source", "body",
+        "questions", "answers", "at",
     }),
     "pending_instructions": frozenset({"id", "project_id", "task_key", "author", "body", "at", "run_id"}),
     # what the Improve tab reads (`docs/spec/experiments.md`, The Improve tab)

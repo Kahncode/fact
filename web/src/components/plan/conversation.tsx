@@ -7,8 +7,7 @@ import { endedTurn } from "@/lib/ended-turn";
 import { LiveTurn } from "@/components/plan/live-turn";
 import { NoticeRow } from "@/components/output/notice-row";
 import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/tooltip";
-import { useReadOnly } from "@/lib/access";
+import { answerText, type QuestionAnswer } from "@/lib/chat-questions";
 import {
   changedSince,
   checkpointChanges,
@@ -16,15 +15,14 @@ import {
   statLabel,
   type FileChange,
 } from "@/lib/plan-changes";
-import { questionIds } from "@/lib/proposal";
 import type { Notice } from "@/lib/transcript-notices";
 import { cn } from "@/lib/utils";
 
 // The planning view's conversation (docs/spec/ui-chats.md, Planning view): the task's messages as the
 // runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
 // live (what it does folded into one line above its reply, which grows as it is written, in the place its recorded
-// message then takes), and the planner's
-// numbered questions as one-click answers. A command the agent ran by itself (`/compact`) is a notice row. It scrolls (on a narrow window with
+// message then takes). What the agent
+// asks is on the composer; the person's answers show here, each under its question. A command the agent ran by itself (`/compact`) is a notice row. It scrolls (on a narrow window with
 // the pane it is in); the composer is docked under it.
 
 type Message = Schemas["MessageOut"];
@@ -46,6 +44,25 @@ export interface TimedRow {
   node: ReactNode;
 }
 
+function Answers({ answers }: { answers: readonly Schemas["QuestionAnswer"][] }) {
+  return (
+    <dl className="flex flex-col gap-1 text-sm whitespace-pre-wrap">
+      {answers.map((each, index) => (
+        <div key={index}>
+          <dt className="text-xs text-muted-foreground">{each.question}</dt>
+          <dd>{answerText(each) || <span className="text-muted-foreground">Not answered</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A message sent, as the conversation shows it before it is recorded. */
+export interface SentMessage {
+  text: string;
+  answers: readonly QuestionAnswer[];
+}
+
 /**
  * A person's message. `note` marks one not taken yet (dashed, as a queued instruction is): sent and not answered by
  * the API, or queued behind the running turn, with its `action` (Cancel).
@@ -53,11 +70,14 @@ export interface TimedRow {
 export function PersonMessage({
   author,
   body,
+  answers = [],
   note,
   action,
 }: {
   author: string;
   body: string;
+  /** To what the agent asked: shown each under its question, instead of `body`, which says them too. */
+  answers?: readonly Schemas["QuestionAnswer"][] | undefined;
   note?: string | undefined;
   action?: ReactNode;
 }) {
@@ -73,7 +93,11 @@ export function PersonMessage({
         {author}
         {note && <span className="font-normal">· {note}</span>}
       </span>
-      <div className="text-sm whitespace-pre-wrap">{body}</div>
+      {answers.length > 0 ? (
+        <Answers answers={answers} />
+      ) : (
+        <div className="text-sm whitespace-pre-wrap">{body}</div>
+      )}
       {action && <div className="flex justify-end">{action}</div>}
     </li>
   );
@@ -93,6 +117,7 @@ function QueuedMessage({
     <PersonMessage
       author={queued.author || "You"}
       body={queued.text}
+      answers={queued.answers}
       note="Queued"
       action={
         <Button writes size="sm" variant="secondary" pending={cancelling} onClick={onCancel}>
@@ -130,43 +155,6 @@ function EditedNote({ edited }: { edited: FileChange[] }) {
   );
 }
 
-/** The planner's questions of its last reply, each answered with its recommendation in one click. */
-function Choices({
-  ids,
-  onPick,
-  onTakeAll,
-  sending,
-}: {
-  ids: string[];
-  onPick: (id: string) => void;
-  onTakeAll: () => void;
-  sending: boolean;
-}) {
-  const readOnly = useReadOnly(); // its buttons say so in their own tooltip
-  return (
-    <li aria-label="Answer the questions" role="group" className="flex flex-wrap gap-2">
-      <Button writes size="sm" variant="secondary" pending={sending} onClick={onTakeAll}>
-        <Icon name="approve" />
-        Take every recommendation
-      </Button>
-      {ids.map((id) => (
-        <Tooltip key={id} content={readOnly ? undefined : `Take the recommended answer to ${id}`}>
-          <Button
-            writes
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              onPick(id);
-            }}
-          >
-            {id} yes
-          </Button>
-        </Tooltip>
-      ))}
-    </li>
-  );
-}
-
 /** The conversation with a note wherever a checkpoint changed the spec, and its other rows, oldest first. */
 function items(
   messages: readonly Message[],
@@ -190,9 +178,6 @@ export function Conversation({
   session,
   messages,
   opening,
-  sending,
-  onPick,
-  onSend,
   empty,
   pending,
   onCancel,
@@ -206,14 +191,10 @@ export function Conversation({
   messages: readonly Message[];
   /** A session task's first message, its body: the conversation starts with it. */
   opening?: string | undefined;
-  sending: boolean;
-  /** A question's recommendation picked: it joins the composer. */
-  onPick: (answer: string) => void;
-  onSend: (text: string) => void;
   /** What an empty conversation says (a new session, before its first message). */
   empty?: ReactNode;
   /** The person's message sent, the API not answered yet: shown at once, pending. */
-  pending?: string | undefined;
+  pending?: SentMessage | undefined;
   /** Cancel the message queued behind the running turn (`session.queued`). */
   onCancel?: () => void;
   cancelling?: boolean;
@@ -228,7 +209,6 @@ export function Conversation({
   // a message sent shows its turn at once, before the API answers (not behind a turn running or an action)
   const turn = thinking || (pending !== undefined && (session === undefined || waiting));
   const last = messages.at(-1);
-  const ids = waiting && last?.author_type === "agent" ? questionIds(last.body) : [];
   return (
     <section
       aria-label="Conversation"
@@ -247,6 +227,7 @@ export function Conversation({
               key={item.message.id}
               author={item.message.author}
               body={item.message.body}
+              answers={item.message.answers}
             />
           ) : item.message.source === "command" ? (
             <li key={item.message.id}>
@@ -259,7 +240,12 @@ export function Conversation({
           ),
         )}
         {pending !== undefined && !thinking && (
-          <PersonMessage author="You" body={pending} note="Sending" />
+          <PersonMessage
+            author="You"
+            body={pending.text}
+            answers={pending.answers}
+            note="Sending"
+          />
         )}
         {turn && (
           <LiveTurn
@@ -279,21 +265,14 @@ export function Conversation({
           />
         )}
         {pending !== undefined && thinking && (
-          <PersonMessage author="You" body={pending} note="Sending" />
-        )}
-        {tail}
-        {ids.length > 0 && (
-          <Choices
-            ids={ids}
-            sending={sending}
-            onPick={(id) => {
-              onPick(`${id} yes`);
-            }}
-            onTakeAll={() => {
-              onSend(`Yes to every recommendation (${ids.join(", ")}).`);
-            }}
+          <PersonMessage
+            author="You"
+            body={pending.text}
+            answers={pending.answers}
+            note="Sending"
           />
         )}
+        {tail}
       </ol>
     </section>
   );

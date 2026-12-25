@@ -7,6 +7,7 @@ last turn (`fact.sdk.interactive_saves`). Every message is recorded through `rec
 """
 
 import asyncio
+from collections.abc import Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -21,6 +22,7 @@ with workflow.unsafe.imports_passed_through():
         RESTORE_SESSION,
         SHELL_STEP,
     )
+    from fact.core.chat_questions import ChatQuestion, QuestionAnswer
     from fact.core.conversation import AuthorType, MessageSource, RecordMessageInput
     from fact.core.gates import SessionAction, SessionPhase, SessionState
     from fact.core.step_inputs import StepOutcomeInput
@@ -106,23 +108,29 @@ class InteractiveRecords(Component):
             outputs = {**last.outputs, TIMINGS_KEY: timings.model_dump(mode="json", exclude_none=True)}
             run.last_step = last.model_copy(update={"outputs": outputs})
 
-    async def _message(
+    async def _message(  # noqa: PLR0913 - the message's parts
         self,
         session: Session,
         author_type: AuthorType,
         author: str,
         body: str,
         source: MessageSource = MessageSource.SESSION,
+        *,
+        questions: Sequence[ChatQuestion] = (),
+        answers: Sequence[QuestionAnswer] = (),
     ) -> None:
-        await self._record_soon(session, author_type, author, body, source)
+        await self._record_soon(session, author_type, author, body, source, questions=questions, answers=answers)
 
-    def _record_soon(
+    def _record_soon(  # noqa: PLR0913 - the message's parts
         self,
         session: Session,
         author_type: AuthorType,
         author: str,
         body: str,
         source: MessageSource = MessageSource.SESSION,
+        *,
+        questions: Sequence[ChatQuestion] = (),
+        answers: Sequence[QuestionAnswer] = (),
     ) -> asyncio.Task[None]:
         """
         Start recording a message now, at its time and key, and return its task: the caller goes on meanwhile.
@@ -139,6 +147,8 @@ class InteractiveRecords(Component):
             body=body,
             source=source,
             stage_id=session.step.id,
+            questions=list(questions),
+            answers=list(answers),
             at=workflow.now(),
         )
         return asyncio.create_task(self.run.record(RECORD_MESSAGE, message))

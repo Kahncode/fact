@@ -27,6 +27,7 @@ from fact.api.gate_chat_context import gate_context
 from fact.api.gate_chats import Gate, chat_key, chat_task, find_gate, last_run, project_of
 from fact.api.mirror.store import find
 from fact.api.planning_sessions import reopen_session_task, session_not_started
+from fact.api.question_answers import Answers, message_text
 from fact.api.routers.run_start import RunStart, start_task
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.conversation import MESSAGE_MAX_CHARS
@@ -46,7 +47,8 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 class GateChatIn(BaseModel):
-    message: str = Field(min_length=1, max_length=MESSAGE_MAX_CHARS)  # the person's first message: the first prompt
+    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # the person's message: the run's first prompt
+    answers: Answers  # instead of a message, to what the agent asked in the chat's last run
     choice: str | None = Field(default=None, max_length=100)  # the pick of the composer's model picker; None: default
 
 
@@ -114,7 +116,7 @@ async def read_gate_chat(run_id: str, gate_id: str, session: Session) -> GateCha
 )
 async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: Request, session: Session) -> GateChat:
     """Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open."""
-    message = body.message.strip()
+    message = message_text(body.message, body.answers).strip()
     if not message:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     gate = await find_gate(session, run_id, gate_id)
@@ -141,6 +143,7 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
             author=await author_of(request, session),
             opening_context=context,
             message=message,
+            answers=body.answers,
             choice=body.choice,
             prepared=prepared,
         )

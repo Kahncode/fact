@@ -35,6 +35,8 @@ const MESSAGE: Schemas["MessageOut"] = {
   author_type: "fact",
   author: "fact",
   source: "session",
+  questions: [],
+  answers: [],
   body: "The turn ended failed_error: usage limit reached",
   at: "2026-11-29T08:01:00Z",
 };

@@ -2,8 +2,8 @@
 A command in an interactive step (`docs/spec/planning-sessions.md`, Skills): sent alone, and `/compact` as a notice.
 
 On Claude Code (`instructions`), a message starting with `/<name>` is the whole prompt, the notes fact has for the agent
-moved into that turn's instructions; a turn that ended `command` is a notice that leaves the output and the plan's
-completeness as they were, and gives its notes, which no model read, to the next message.
+moved into that turn's instructions; a turn that ended `command` is a notice that leaves the output, the plan's
+completeness and the open questions as they were, and gives its notes, which no model read, to the next message.
 """
 
 from typing import Any
@@ -24,6 +24,7 @@ from standard_inputs import run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
 
+ASKED = [{"text": "In which order?"}]
 COMMAND_AT = 3  # the third turn is the /compact
 NOTICE = "Context compacted · 182K → 2.7K tokens"
 COMMAND_TURN = StepResult(
@@ -49,7 +50,7 @@ class Turns:
             return COMMAND_TURN
         answers: list[dict[str, Any]] = [
             {"reply": "What should it do?"},
-            {"reply": "Two tasks.", "output": {"tasks": ["a", "b"]}, "plan_complete": True},
+            {"reply": "Two tasks.", "output": {"tasks": ["a", "b"]}, "plan_complete": True, "questions": ASKED},
         ]
         outputs = {"status": "done", "summary": "turn", **answers[min(len(self.specs), 2) - 1]}
         return StepResult(outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1")
@@ -80,6 +81,7 @@ async def test_a_command_goes_alone_and_compact_is_a_notice_that_keeps_the_plan(
             await terminate_if_running(handle)
 
     assert (after.output, after.plan_complete) == ({"tasks": ["a", "b"]}, True)
+    assert [q.text for q in after.questions] == ["In which order?"]  # still open
     command = turns.specs[2]
     assert command.context == "/compact keep the tasks"  # the command starts the prompt: the note is not before it
     assert "created a, b" in (command.instructions_context or "")

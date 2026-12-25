@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { GateChat } from "@/components/gate-chat/gate-chat";
-import { COMPLETE, PROPOSAL, RUN, SESSION, serve } from "@/routes/plan.fixtures";
+import { COMPLETE, PROPOSAL, QUESTIONS, RUN, SESSION, serve } from "@/routes/plan.fixtures";
 import { runDetail } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -46,6 +46,14 @@ test("with no plan, a gate's chat offers its answer to send and nothing to commi
   expect(await screen.findByDisplayValue("Keep them.")).toBeEnabled();
   expect(screen.getByRole("button", { name: "Send answer" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull();
+});
+
+test("what the agent asks shows on the composer, and the gate's answer waits for the person's", async () => {
+  const output = { create: [], edit: [], gate_answer: ANSWER };
+  open({ ...SESSION, output, questions: QUESTIONS }, false);
+
+  expect(await screen.findByRole("group", { name: "The agent asks" })).toHaveTextContent("1 of 3");
+  expect(screen.getByRole("button", { name: "Send answer" })).toBeDisabled();
 });
 
 test("a plan shows in its panel, names the gated run's task, and Commit plan commits it", async () => {

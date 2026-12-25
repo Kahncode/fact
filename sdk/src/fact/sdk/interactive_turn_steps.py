@@ -105,13 +105,13 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         """
         Record a turn's reply (its answer's `reply`) and keep its output if valid; a failed turn is said.
 
-        A turn in which the agent ran a command of its own (`/compact`) is a notice: the output, and whether the plan is
-        complete, stay as they were. No model read that turn's `notes` (moved into its instructions), so they go with the
+        A turn in which the agent ran a command of its own (`/compact`) is a notice: the output, whether the plan is
+        complete, and the open questions stay as they were. No model read that turn's `notes` (moved into its instructions), so they go with the
         next message again.
         """
         if result.outputs.get(SESSION_END_OUTPUT) == "command":
             session.notes = [*notes, *session.notes]
-            session.plan_complete = session.complete_before
+            session.plan_complete, session.questions = session.complete_before, session.questions_before
             notice = result.final_message or result.summary
             await self._message(session, AuthorType.FACT, "fact", notice, MessageSource.COMMAND)
             return
@@ -123,7 +123,12 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         reply = turns.turn_reply(result.final_message, outputs)
         session.reply = reply
         session.plan_complete = outputs.get("plan_complete") is True
-        await self._message(session, AuthorType.AGENT, session.step.label, reply)
+        asked, refused = turns.turn_questions(outputs)
+        session.questions = asked or session.questions  # a turn of the agent's own leaves what it asked before open
+        await self._message(session, AuthorType.AGENT, session.step.label, reply, questions=asked)
+        if refused is not None:
+            session.notes.append(refused)
+            await self._message(session, AuthorType.FACT, "fact", refused)
         model = session.step.output
         if model is not None and outputs.get("output") is not None:
             try:

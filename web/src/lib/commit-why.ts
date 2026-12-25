@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import { ANSWER_FIRST } from "@/lib/chat-questions";
 import { SAVING } from "@/lib/session-outputs";
 
 // Why a chat's Commit plan is off (docs/spec/ui-chats.md, The composer), in a planning chat or a gate's.
@@ -16,6 +17,7 @@ export function commitWhy(
   if (!live) return notComplete(agent);
   if (live.state === "committing") return "The plan is being committed";
   if (live.state !== "waiting") return `The ${agent} is working: wait for its answer`;
+  if (live.questions?.length) return ANSWER_FIRST;
   if (ready) return undefined;
   if (live.commit_error != null)
     return `The commit failed: Try again, or ask the ${agent} for a change`;
