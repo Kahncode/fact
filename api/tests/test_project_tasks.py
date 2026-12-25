@@ -190,7 +190,7 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
         1: ("running", [("implement", "agent", "running", None, None)]),
         3: (
             "waiting",
-            [("implement", "agent", "finished", "passed", None), ("wait_for_review", "github", "waiting", None, None)],
+            [("implement", "agent", "finished", "passed", None), ("wait_for_review", "gate", "waiting", None, None)],
         ),
         5: ("waiting", [("needs_human", "gate", "waiting", None, None)]),
         6: ("waiting", [("implement", "agent", "finished", "failed_error", None)]),  # between steps: no wait
