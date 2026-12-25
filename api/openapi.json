@@ -11146,8 +11146,7 @@
             "title": "Ended At"
           },
           "executor": {
-            "title": "Executor",
-            "type": "string"
+            "$ref": "#/components/schemas/StepExecutor"
           },
           "harness": {
             "anyOf": [

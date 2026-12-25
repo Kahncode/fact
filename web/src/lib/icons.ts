@@ -170,6 +170,5 @@ export function stepExecutorIcon(executor: string): IconName {
   if (executor === "agent") return "agent";
   if (executor === "gate") return "gate";
   if (executor === "github") return "pr";
-  if (executor === "checks") return "checks";
   return "script";
 }

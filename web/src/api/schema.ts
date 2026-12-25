@@ -7935,8 +7935,7 @@ export interface components {
             cost_usd: string | null;
             /** Ended At */
             ended_at: string | null;
-            /** Executor */
-            executor: string;
+            executor: components["schemas"]["StepExecutor"];
             /** Harness */
             harness: string | null;
             /** Harness Version */
