@@ -49,6 +49,19 @@ The framework adds its own stages:
 
 Loops come from the declarations: an `Agent` loops to its `then`, a check to its `fix`, a change set's `review_reply` to its `rework`. A loop to a `Checks` step goes to its first check.
 
+Each stage also has a place in the graph (`place`, `StagePlace`):
+
+| Place | Which stages |
+| --- | --- |
+| `main_path` | every stage not below, in the manifest's order |
+| `alternative_path` | an `Agent` with `then`, and the change set's `fix_ci`, `rerun_ci`, `resolve_conflicts` and `review_reply` |
+| `any_agent_step` | `needs_human` and `answer` |
+| `folded` | `checkpoint`, drawn inside the step it follows |
+
+An alternative path names the main-path stage it leaves from (`leaves_from`) and the one it returns to (`returns_to`). An `Agent` with `then` leaves from the last main-path stage declared before it and returns to its `then`; with none declared before it, it is where the workflow starts, so it is on the main path. `review_reply` has no `returns_to`: it goes back past the change set, to its `loops_to`. On the main path, `loops_to` is a failure loop. An agent the workflow declares itself and gives to a `fix` or `ci_fix` slot stays on the main path, since it may be a stage of its own there, as `implement` is.
+
+A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places never make a new one.
+
 Each run stores its manifest at its start. The UI draws a run's graph from it, so an old run keeps the graph of the version that ran it.
 
 ## Step types

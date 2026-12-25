@@ -7,9 +7,9 @@ import { NODE_STYLES } from "@/lib/run-graph";
 import { step } from "@/test/fixtures";
 
 const MANIFEST: Schemas["ManifestStage"][] = [
-  { id: "implement", label: "Implement", executor: "agent" },
-  { id: "checks", label: "Checks", executor: "shell", loops_to: "implement" },
-  { id: "wait_for_review", label: "Wait for review", executor: "github" },
+  { id: "implement", label: "Implement", executor: "agent", place: "main_path" },
+  { id: "checks", label: "Checks", executor: "shell", place: "main_path", loops_to: "implement" },
+  { id: "wait_for_review", label: "Wait for review", executor: "github", place: "main_path" },
 ];
 
 // implement and checks ran twice (the first checks failed); the second checks is running
@@ -77,6 +77,7 @@ test("each status takes its style", () => {
     id,
     label: id,
     executor: "agent" as const,
+    place: "main_path" as const,
   }));
   render(<RunGraph manifest={stages} run={{ status: "running", steps }} now={NOW} />);
 

@@ -3643,7 +3643,7 @@
         "type": "object"
       },
       "ManifestStage": {
-        "description": "One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.",
+        "description": "One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.\n\n`place` says where it stands in the graph. A stage on an alternative path `leaves_from` a stage of the main path and\n`returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere.",
         "properties": {
           "executor": {
             "$ref": "#/components/schemas/StepExecutor"
@@ -3656,6 +3656,17 @@
             "title": "Label",
             "type": "string"
           },
+          "leaves_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leaves From"
+          },
           "loops_to": {
             "anyOf": [
               {
@@ -3666,6 +3677,21 @@
               }
             ],
             "title": "Loops To"
+          },
+          "place": {
+            "$ref": "#/components/schemas/StagePlace",
+            "default": "main_path"
+          },
+          "returns_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returns To"
           }
         },
         "required": [
@@ -10656,6 +10682,17 @@
         ],
         "title": "StageOutcome",
         "type": "object"
+      },
+      "StagePlace": {
+        "description": "Where a stage stands in its workflow's graph (the spec's `ui-runs.md`, Run graph).",
+        "enum": [
+          "main_path",
+          "alternative_path",
+          "any_agent_step",
+          "folded"
+        ],
+        "title": "StagePlace",
+        "type": "string"
       },
       "StartedBy": {
         "description": "Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`).",

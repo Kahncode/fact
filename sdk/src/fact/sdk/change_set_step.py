@@ -68,7 +68,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_inputs import CriterionResult
     from fact.core.change_set_inputs import ChangeSetFacts, DescribeChangeSetInput, MergeResult, PRDescription
     from fact.core.classification import ClassifyRules, with_project_paths
-    from fact.core.enums import StepExecutor
+    from fact.core.enums import StagePlace, StepExecutor
     from fact.core.harness_spec import Harness
     from fact.core.types import MergeMethod, PRRef, RunOutput
     from fact.sdk.base_sync import RESOLVE_STAGE, SYNC_STAGE
@@ -203,6 +203,7 @@ class ChangeSet(Step):
 
     def entries(self) -> list[ManifestStage]:
         """Return the change set's stages, the `ci_fix` agent's among them unless the workflow declares it itself."""
+        alternative = StagePlace.ALTERNATIVE_PATH
         fix = self.ci_fix if isinstance(self.ci_fix, Agent) else None
         own_fix = fix is not None and fix.name_if_unnamed(FIX_CI_STAGE)  # an inline agent takes the stage `fix_ci`
         github, agent = StepExecutor.GITHUB, StepExecutor.AGENT
@@ -214,8 +215,17 @@ class ChangeSet(Step):
             ManifestStage(CI_STAGE, "Wait for CI", github, fix.id if fix is not None else None),
         ]
         if own_fix and fix is not None:
-            entries.append(ManifestStage(fix.id, fix.label, agent, OPEN_PR_STAGE))
-        entries.append(ManifestStage(RERUN_STAGE, "Re-run CI", github))  # a fix's temporary cause re-runs the jobs
+            entries.append(
+                ManifestStage(
+                    fix.id, fix.label, agent, OPEN_PR_STAGE, alternative, leaves_from=CI_STAGE, returns_to=OPEN_PR_STAGE
+                )
+            )
+        # a fix's temporary cause re-runs the jobs
+        entries.append(
+            ManifestStage(
+                RERUN_STAGE, "Re-run CI", github, None, alternative, leaves_from=CI_STAGE, returns_to=CI_STAGE
+            )
+        )
         if self.on_green != "wait":
             if self.classifier is not None and self.classifier.name_if_unnamed(CLASSIFIER_STAGE):
                 entries += self.classifier.entries()
@@ -227,9 +237,18 @@ class ChangeSet(Step):
         return [
             *entries,
             ManifestStage(SYNC_STAGE, "Merge base branch", StepExecutor.SHELL),
-            ManifestStage(RESOLVE_STAGE, "Resolve conflicts", agent, SYNC_STAGE),
+            ManifestStage(
+                RESOLVE_STAGE,
+                "Resolve conflicts",
+                agent,
+                SYNC_STAGE,
+                alternative,
+                leaves_from=SYNC_STAGE,
+                returns_to=SYNC_STAGE,
+            ),
             ManifestStage(REVIEW_STAGE, "Wait for review", StepExecutor.GATE),
-            ManifestStage(REVIEW_REPLY_STAGE, "Reply to review", agent, rework),
+            # it goes back past the change set, to `rework`: no stage near it to return to
+            ManifestStage(REVIEW_REPLY_STAGE, "Reply to review", agent, rework, alternative, leaves_from=REVIEW_STAGE),
         ]
 
     async def run_on(

@@ -230,7 +230,9 @@ async def test_workflow_insights_count_its_runs_and_give_the_latest_manifest(cli
     body = response.json()
     assert body["runs"] == len(["r1", "r2", "r3", "r5"])  # r4 and r6 are `plan` runs
     assert [_stage(s) for s in body["stages"]] == EXPECTED_STAGES
-    assert body["manifest"] == [{**s, "loops_to": None} for s in MANIFEST_NEW]
+    assert body["manifest"] == [
+        {**s, "loops_to": None, "place": "main_path", "leaves_from": None, "returns_to": None} for s in MANIFEST_NEW
+    ]
     assert [d["other"] for d in body["days"]] == [0, 0, 1]  # r5, still running
     # r1 merged two PRs, one change set
     assert _merges(body) == [("2026-01-01", 1, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]

@@ -1456,6 +1456,7 @@
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "parse": "def (self, step: StepResult) -> AgentResult[A]",
+        "place": "attribute: StagePlace",
         "prompt": "property -> str",
         "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]",
         "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False, hand_back: HandBack | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]",
@@ -1556,6 +1557,7 @@
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
+        "place": "attribute: StagePlace",
         "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None, harness: Harness | HarnessChooser | None = None) -> RunOutput | None",
         "shares_stages": "attribute: bool"
       },
@@ -1609,6 +1611,7 @@
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
+        "place": "attribute: StagePlace",
         "run_on": "async def (self, run: Run, *, harness: Harness | HarnessChooser | None = None) -> list[CheckResult]",
         "shares_stages": "attribute: bool"
       },
@@ -1848,6 +1851,7 @@
         "needs_resume": "attribute: bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
+        "place": "attribute: StagePlace",
         "prompt": "property -> str",
         "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None",
         "shares_stages": "attribute: bool"
@@ -2171,6 +2175,7 @@
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "parse": "def (self, step: StepResult) -> tuple[O | None, StepResult]",
+        "place": "attribute: StagePlace",
         "run_on": "async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None",
         "shares_stages": "attribute: bool",
         "step": "async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]"
@@ -2221,6 +2226,7 @@
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
+        "place": "attribute: StagePlace",
         "shares_stages": "attribute: bool"
       },
       "signature": "(label: str, executor: StepExecutor, *, loops_to: Stage | str | None = None, id: str | None = None) -> None"
@@ -2526,5 +2532,5 @@
       "passed": 0
     }
   },
-  "version": "0.31.2"
+  "version": "0.31.3"
 }
