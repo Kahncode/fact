@@ -117,6 +117,7 @@ function EndedComposer({
           ? {
               questions: asked,
               sent: plan.isPending || plan.isSuccess,
+              refused: plan.isError,
               onAnswer: (answers) => {
                 send("", answers);
               },

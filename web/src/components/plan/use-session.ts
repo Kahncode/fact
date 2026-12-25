@@ -77,8 +77,8 @@ export function useSession(
   // a message clears what the last turn said (the plan complete, the check passed, what it asked): until the session is
   // read again, the last read is stale
   const stale = session.dataUpdatedAt < sentAt || send.isPending;
-  /** Send a message, or the answers to what the agent asked; `refused` is what goes back in the composer. */
-  const sendMessage = (text: string, answers: QuestionAnswer[], refused: string) => {
+  /** Send a message, or the answers to what the agent asked, whose words the card keeps (`useQuestions`). */
+  const sendMessage = (text: string, answers: QuestionAnswer[]) => {
     setSentAt(Date.now()); // before the request: the session read after it answers is fresh again
     setPending({ text, answers, after: messages.length }); // in the conversation at once
     setComposing("");
@@ -87,7 +87,7 @@ export function useSession(
       {
         onError: () => {
           setPending(null); // refused: out of the conversation, back in the composer, its reason shown
-          setComposing(refused);
+          if (answers.length === 0) setComposing(text);
           void session.refetch(); // what it asked is open still: the session read again says so
         },
       },
@@ -132,10 +132,10 @@ export function useSession(
       });
     },
     onSend: (text: string) => {
-      sendMessage(text, [], text);
+      sendMessage(text, []);
     },
     onAnswer: (answers: QuestionAnswer[]) => {
-      sendMessage("", answers, answers.at(-1)?.words ?? "");
+      sendMessage("", answers);
     },
   };
 }

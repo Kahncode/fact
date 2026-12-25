@@ -25,6 +25,28 @@ const asking = (questions = QUESTIONS): Schemas["SessionStatus"] => ({ ...SESSIO
 const cardOf = () => screen.findByRole("group", { name: "The agent asks" });
 const field = () => screen.getByRole("textbox", { name: "Message" });
 const TWO = QUESTIONS.slice(0, 2);
+const DRAFT = runDetail({
+  ...RUN,
+  status: "finished",
+  outcome: "stopped",
+  started_at: RUN.created_at,
+});
+const SAID = {
+  run_id: "r1",
+  stage_id: "plan",
+  source: "session" as const,
+  questions: [],
+  answers: [],
+  at: "2026-11-29T08:01:00Z",
+};
+const ASKED: Schemas["MessageOut"] = {
+  ...SAID,
+  id: 2,
+  author_type: "agent",
+  author: "Plan",
+  body: "One more.",
+  questions: TWO,
+};
 
 test("a click or a number answers a question and shows the next, and the last answer sends them all", async () => {
   const { answered } = serve({ ...COMPLETE, can_commit: false, questions: QUESTIONS });
@@ -105,54 +127,53 @@ test("Take every recommendation answers all at once, and is absent when a questi
   expect(screen.queryByRole("button", { name: "Take every recommendation" })).toBeNull();
 });
 
-test("refused answers come back on the card, the last one's words in the field", async () => {
-  serve(asking());
-  server.use(
-    http.untyped.post("/api/v1/runs/:runId/session/messages", () =>
-      HttpResponse.json({ detail: "the step is stopping" }, { status: 409 }),
-    ),
-  );
-  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+test.each(["live", "draft"])(
+  "refused answers of a %s chat come back on the card, with the words of the question shown",
+  async (chat) => {
+    const refusal = () => HttpResponse.json({ detail: "no runner is free" }, { status: 409 });
+    if (chat === "live") serve(asking(TWO));
+    else serve(SESSION, DRAFT);
+    server.use(
+      http.get("/api/v1/runs/{run_id}/conversation", ({ response }) =>
+        response(200).json(chat === "live" ? [] : [ASKED]),
+      ),
+      http.untyped.post("/api/v1/runs/:runId/session/messages", refusal),
+      http.untyped.post("/api/v1/projects/:project/tasks/:key/plan", refusal),
+    );
+    renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  const card = within(await cardOf());
-  fireEvent.click(card.getByRole("button", { name: /^No/ }));
-  fireEvent.click(card.getByRole("button", { name: "Skip" }));
-  fireEvent.change(field(), { target: { value: "Support" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await cardOf();
+    fireEvent.change(field(), { target: { value: "But not the drafts" } });
+    fireEvent.click(screen.getByRole("button", { name: "Take every recommendation" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("no runner is free");
+    expect(await screen.findByText("1 of 2")).toBeInTheDocument();
+    expect(field()).toHaveValue("But not the drafts");
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("the step is stopping");
-  expect(await screen.findByText("3 of 3")).toBeInTheDocument();
-  expect(field()).toHaveValue("Support");
-});
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(screen.getByText("2 of 2")).toBeInTheDocument();
+    fireEvent.change(field(), { target: { value: "Name, and the owner's team" } });
+    fireEvent.keyDown(field(), { key: "Enter" });
+    expect(field()).toHaveValue("");
+    await waitFor(() => {
+      expect(field()).toHaveValue("Name, and the owner's team");
+    });
+    expect(screen.getByText("2 of 2")).toBeInTheDocument();
+  },
+);
 
 test("a draft shows what its agent asked, its answers resume it, and answers show under their questions", async () => {
-  const draft = runDetail({
-    ...RUN,
-    status: "finished",
-    outcome: "stopped",
-    started_at: RUN.created_at,
-  });
-  serve(SESSION, draft);
-  const said = {
-    run_id: "r1",
-    stage_id: "plan",
-    source: "session" as const,
-    questions: [],
-    answers: [],
-  };
-  const at = "2026-11-29T08:01:00Z";
+  serve(SESSION, DRAFT);
   const messages = [
     {
-      ...said,
+      ...SAID,
       id: 1,
       author_type: "person",
       author: "Ada",
       body: "Question: Which format?\nAnswer: CSV",
       answers: [{ question: "Which format?", chosen: ["CSV"], words: "" }],
-      at,
     },
-    { ...said, id: 2, author_type: "agent", author: "Plan", body: "One more.", questions: TWO, at },
-    { ...said, id: 3, author_type: "fact", author: "fact", body: "The draft is saved.", at },
+    ASKED,
+    { ...SAID, id: 3, author_type: "fact", author: "fact", body: "The draft is saved." },
   ] satisfies Schemas["MessageOut"][];
   const resumed: unknown[] = [];
   server.use(

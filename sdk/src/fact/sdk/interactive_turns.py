@@ -2,15 +2,15 @@
 
 import json
 from datetime import timedelta
-from typing import Any
+from typing import Annotated, Any
 
-from fact.core.chat_questions import ChatQuestion
+from fact.core.chat_questions import QUESTIONS_MAX, ChatQuestion
 from fact.core.enums import OutputType
 from fact.core.proposal import ApplyResult, Proposal
 from fact.core.run_output_keys import PROPOSAL_KEY
 from fact.core.subject_refusal import subject_refusal
 from fact.core.types import RunOutput
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 OUTPUT_DESCRIPTION = "The current structured output, whole, when you have one; leave it out to keep the last one."
 REPLY_DESCRIPTION = (
@@ -21,7 +21,8 @@ QUESTIONS_DESCRIPTION = (
     "What you ask the person this turn, in order: the page shows each with its options to click. Never write a "
     "question in the reply. Leave it out when you ask nothing."
 )
-_QUESTIONS = TypeAdapter(list[ChatQuestion])
+# at most what one message answers: the person could send no answer to a longer list
+_QUESTIONS = TypeAdapter(Annotated[list[ChatQuestion], Field(max_length=QUESTIONS_MAX)])
 
 
 def turn_schema(output: type[BaseModel] | None) -> dict[str, Any]:

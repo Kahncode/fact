@@ -49,7 +49,7 @@ An edit lives in workflow state as the current output, so what a person edited i
 
 ### Questions
 
-What the agent asks the person is data: `questions` in the turn's answer (`fact.core.chat_questions.ChatQuestion`), each with its text, 2 to 4 options (a label and what it means) or none for an open question, `recommended` on the option the agent would take, and `several` when more than one can be chosen. It is not the answer's `question`, which is what a blocked step asks. A list that does not validate is refused as an `output` is: no question shows, and both sides are told.
+What the agent asks the person is data: `questions` in the turn's answer (`fact.core.chat_questions.ChatQuestion`), each with its text, 2 to 4 options (a label and what it means) or none for an open question, `recommended` on the option the agent would take, and `several` when more than one can be chosen. It is not the answer's `question`, which is what a blocked step asks. A turn asks 20 questions at most (`QUESTIONS_MAX`), what one message may answer. A list that does not validate is refused as an `output` is: no question shows, and both sides are told.
 
 The open questions are kept twice: in the session's state, which its status serves (`SessionStatus.questions`), so a reload and a worker restart still have them; and on the agent's message (`task_messages.questions`), where a draft's page reads them once the run ended. They are open until the person's next message starts its turn. Two turns leave them open: one that ran a command such as `/compact`, and the agent's own fix of a failed check when it asks nothing new. While one is open, a commit is refused.
 

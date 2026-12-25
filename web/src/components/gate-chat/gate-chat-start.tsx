@@ -107,6 +107,7 @@ export function GateEnded({
       asking={{
         questions: asked,
         sent: start.isPending || start.isSuccess,
+        refused: start.isError,
         onAnswer: (answers) => {
           send("", answers);
         },

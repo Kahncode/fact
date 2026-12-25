@@ -125,6 +125,7 @@ export function SessionView({
             asking={{
               questions: model.asked,
               sent: model.stale || live?.queued != null,
+              refused: model.send.isError,
               onAnswer: model.onAnswer,
             }}
             canSend={model.canSend}

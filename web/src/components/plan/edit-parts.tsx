@@ -131,6 +131,7 @@ export function EditEnded({
             ? {
                 questions: asked,
                 sent: start.isPending || start.isSuccess,
+                refused: start.isError,
                 onAnswer: (answers) => {
                   go("", answers);
                 },

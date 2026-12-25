@@ -1,16 +1,18 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { everyRecommendation, type ChatQuestion, type QuestionAnswer } from "@/lib/chat-questions";
 
 // The person's way through what the agent asks (docs/spec/ui-chats.md, Questions): one question at a time, what they
 // answered so far, and the last answer sending them all. The words in the message field belong to the question shown:
-// they go with the option picked, and come back with Back.
+// they go with the option picked, and come back with Back, or when the answers are refused.
 
 /** What a composer needs to ask: the open questions, and what sends their answers. */
 export interface Asking {
   questions: readonly ChatQuestion[];
   /** The answers are being sent, or were: the card is hidden, its answers kept in case they are refused. */
   sent: boolean;
+  /** The last send was refused: the words that went with it come back to the field. */
+  refused: boolean;
   onAnswer: (answers: QuestionAnswer[]) => void;
 }
 
@@ -30,6 +32,22 @@ export function useQuestions(
     setGiven([]);
   }
   const question = asked === questions && !asking?.sent ? questions?.[at] : undefined;
+  // the words the field held when the answers went: a refused send puts them back, before any typed since, once the
+  // card returns with the same questions
+  const went = useRef<{ questions: readonly ChatQuestion[]; words: string }>(undefined);
+  const wasSent = useRef(false);
+  const sent = asking?.sent ?? false;
+  const refused = asking?.refused ?? false;
+  useEffect(() => {
+    if (wasSent.current && !sent) {
+      const back = went.current;
+      went.current = undefined;
+      if (refused && back?.words && back.questions === questions) {
+        setWords([back.words, words].filter(Boolean).join("\n"));
+      }
+    }
+    wasSent.current = sent;
+  });
   if (!asking || !questions || !question) return undefined;
 
   const answers = questions.map(
@@ -45,13 +63,15 @@ export function useQuestions(
     setAt(index);
     setWords(all[index]?.words ?? "");
   };
+  const send = (all: QuestionAnswer[]) => {
+    went.current = { questions, words: all[at]?.words ?? "" };
+    setWords("");
+    asking.onAnswer(all);
+  };
   const answer = (picked: string[], said: string) => {
     const all = keep({ chosen: picked, words: said.trim() });
     if (at + 1 < questions.length) show(at + 1, all);
-    else {
-      setWords("");
-      asking.onAnswer(all);
-    }
+    else send(all);
   };
   const every = everyRecommendation(questions);
   return {
@@ -89,8 +109,7 @@ export function useQuestions(
           index === at ? { ...each, words: words.trim() } : each,
         );
         setGiven(all);
-        setWords("");
-        asking.onAnswer(all);
+        send(all);
       }),
   };
 }

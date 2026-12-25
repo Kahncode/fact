@@ -12,7 +12,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 OPTIONS_MAX = 4  # a question has two to four options, or none
-QUESTIONS_MAX = 20  # of one message's answers
+QUESTIONS_MAX = 20  # that a turn asks, and that one message answers
 
 
 class ChatQuestionOption(BaseModel):
