@@ -99,9 +99,13 @@ A row is the task's title linking to its page, its short key (mono, muted) and t
 `run/graph-*`. Nodes and edges on `paper-raised` with soft `graph-dot` dots. It follows the theme and takes no hand-drawn touch.
 
 - A node's 2 px border is its status, dashed when not started.
-- A stage a limit stopped says so under its status, on two lines at most, whole in its title: that its session was resumed, or why it ended. The graph's nodes are then all bigger.
+- **Skipped** and **Not needed** look the same: dashed and faded.
+- A stage a limit stopped says so under its status, on two lines at most, whole in its title: that its session was resumed, or why it ended. That node grows down for it and moves no other.
+- A step whose checkpoint warned has a small `error` icon in `status-waiting` by its name, the warning in its title.
+- The main path is the rows. An alternative path hangs under the stage it leaves from, a second one under the first, with its edge back or a 12 px muted note ("↺ back to Implement"), beside it or under it when something stands there.
+- "From any agent step" is a box of 1 px dashed `graph-untaken` after the last stage. An edge runs into it only from a stage that asked.
 - An edge the run took is solid `graph-taken`; one it did not take is dashed `graph-untaken`.
-- A loop back to an earlier row runs up the left margin, and overlapping loops stack.
+- A failure loop arcs above its row, and overlapping ones stack. An edge back to an earlier row runs up the left margin. No edge crosses a node.
 - Every graph canvas, the stage graph's included, uses the same dots.
 - The zoom and follow controls float over the canvas, so they take a border and a shadow.
 

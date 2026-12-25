@@ -13,6 +13,7 @@ import { StepLayout } from "@/components/run/step-layout";
 import { StepPage } from "@/components/run/step-page";
 import { StepPanel } from "@/components/run/step-panel";
 import { PAGE_CLASSES } from "@/lib/page";
+import { ownerOf } from "@/lib/folded-steps";
 import { stageLabels, stepLabel } from "@/lib/step-order";
 import { queuedInstructions } from "@/lib/steering";
 import { ErrorState, Loading } from "@/components/states";
@@ -66,7 +67,7 @@ function frameOf(
       params: { project, runId: run.id },
       inPlace: true,
     },
-    title: stepLabel(step, stageLabels(run)),
+    title: stepLabel(ownerOf(run, step), stageLabels(run)),
     line: `${project} · ${shortKey(run.task_key)}`,
     bottomBar: false,
   };

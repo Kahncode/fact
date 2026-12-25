@@ -123,9 +123,17 @@ The step's tabs are one button opening a sheet (`output/narrow-output.tsx`). The
 
 ### Run graph
 
-The graph draws the stages of the version that ran, from the run's own manifest, plus any stage a step ran that the manifest does not list. An old run therefore keeps its shape.
+The graph draws the stages of the version that ran, from the run's own manifest, plus any stage a step ran that the manifest does not list, on rows of their own under the rest, with no edge. An old run therefore keeps its shape.
 
-A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. A stage that never ran is skipped once a later one ran or the run ended. Its time adds up every attempt.
+Its shape is what the manifest declares (`lib/graph-shape.ts`, from each stage's [place](workflows.md#stages-and-the-manifest)): the main path, the alternative paths, the failure loops, the "From any agent step" box. Two stages next to each other in the list get no edge for it, and a move the run made that nothing declares draws none. The one edge a run adds is from a stage that asked a person into the box.
+
+Where the nodes go comes from that shape and the canvas's width alone (`lib/graph-grid.ts`), so a run never moves them. Edges run where no node stands: the gutters between rows, the gaps between columns, the left margin (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
+
+A checkpoint is no node (`lib/folded-steps.ts`). It belongs to the last step begun before it: it is a tab of that step's panel, after the attempt it follows, and its warning (`outputs.warning`) shows on that step's node and panel. Its row in the steps table opens that same panel.
+
+A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. Its time adds up every attempt.
+
+A main-path stage that never ran is skipped once a later one ran or the run ended. An alternative path is not needed once the run ended, or once the stage it leaves from passed and the run went on along the main path. Until that next step begins, the alternative may still be what comes next.
 
 A stage stopped at a limit shows the limit's note under its status (`outputs.limit`, [agent sessions](agent-sessions.md#a-limit-pauses-the-session)): the latest attempt's, or the previous one's while the latest runs.
 
