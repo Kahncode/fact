@@ -109,7 +109,7 @@ function EndedComposer({ project, task, run }: { project: string; task: Task; ru
         draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />
       }
       model={{ choices: choices.data, picked, onPick: setPicked }}
-      beside={committed && <NewChatButton project={project} size="default" />}
+      beside={committed && <NewChatButton project={project} size="default" variant="secondary" />}
     />
   );
 }
