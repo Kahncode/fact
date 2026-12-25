@@ -8,9 +8,11 @@ import { Callout } from "@/components/ui/callout";
 import { CopyBox } from "@/components/ui/copy-button";
 import { Heading } from "@/components/ui/heading";
 import { StatusDot } from "@/components/ui/status-dot";
+import { foldedWarnings } from "@/lib/folded-steps";
 import { formatDuration } from "@/lib/format";
 import { stepState, stepStatus } from "@/lib/run-status";
 
+type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
 // A step attempt's details, in its side panel (`step-panel.tsx`) and on its page on a narrow window (`step-page.tsx`):
@@ -128,6 +130,28 @@ export function Warnings({ step }: { step: Step }) {
           {warnings.map((warning) => (
             <li key={String(warning)} className="break-words">
               {String(warning)}
+            </li>
+          ))}
+        </ul>
+      </Callout>
+    </section>
+  );
+}
+
+/** What the checkpoints of the attempt warned of: a push that failed while the run went on. */
+export function CheckpointWarnings({ run, step }: { run: Run; step: Step }) {
+  const warnings = foldedWarnings(run, step);
+  if (warnings.length === 0) return null;
+  return (
+    <section aria-label="Checkpoint warnings" className="shrink-0">
+      <Callout tone="attention">
+        <Heading level="label" className="text-ink">
+          Its checkpoint warned
+        </Heading>
+        <ul className="list-disc pl-6">
+          {warnings.map((warning) => (
+            <li key={warning} className="break-words">
+              {warning}
             </li>
           ))}
         </ul>

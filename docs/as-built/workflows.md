@@ -60,7 +60,7 @@ Each stage also has a place in the graph (`place`, `StagePlace`):
 
 An alternative path names the main-path stage it leaves from (`leaves_from`) and the one it returns to (`returns_to`). An `Agent` with `then` leaves from the last main-path stage declared before it and returns to its `then`; with none declared before it, it is where the workflow starts, so it is on the main path. `review_reply` has no `returns_to`: it goes back past the change set, to its `loops_to`. On the main path, `loops_to` is a failure loop. An agent the workflow declares itself and gives to a `fix` or `ci_fix` slot stays on the main path, since it may be a stage of its own there, as `implement` is.
 
-A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places never make a new one. The run page does not read the places: its graph joins the stages in the manifest's order ([web-pages.md](web-pages.md#run-graph)).
+A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places never make a new one. The run page and Insights draw the graph from the places ([web-pages.md](web-pages.md#run-graph)).
 
 Each run stores its manifest at its start. The UI draws a run's graph from it, so an old run keeps the graph of the version that ran it.
 

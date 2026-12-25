@@ -30,6 +30,7 @@ export function Viewport({
 }) {
   const flow = useReactFlow();
   const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
   const placed = useRef(false);
   const centerOn = (at: Point | undefined, animate: boolean) => {
     if (!at || width === 0) return;
@@ -50,7 +51,7 @@ export function Viewport({
     centerOn(cursor, placed.current);
     placed.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- center only when the cursor, the pane or Follow change
-  }, [cursor?.x, cursor?.y, follow, still, width]);
+  }, [cursor?.x, cursor?.y, follow, still, width, height]);
   return (
     <ViewControls
       follow={follow}
