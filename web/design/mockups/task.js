@@ -9,6 +9,7 @@
   const CHAT = split("Chat", { to: ["chat"] });
   /** Chat in a sheet of actions: a row per choice, as a menu has no room to open there. */
   const CHAT_ROWS = [["ai", "Chat"], ["yourAgent", "Chat with your agent"]];
+  const MANY = Array.from({ length: 12 }, (_, n) => `#${246 + n}`);
   const DROP = B("Drop", "drop", "destructive");
   const OPEN_RUN = B("Open the run", "runs", "default", { to: ["run"] });
   const desc = (...parts) => parts.map((p) => (p.startsWith("<") ? p : `<p>${p}</p>`)).join("");
@@ -73,6 +74,12 @@
       runs: [], place: `<span>Held: Waiting on other tasks</span><span class="cap" style="font-size:14px">Would be ${mono("#2")} after ${taskRef("#228", ["task", "Waiting at a gate"])}</span>`, ready: true, priority: "low", type: "feature", complexity: "standard",
       relations: { waiting: ["#228"], depends: [["#228", "not done"]] },
     },
+    blockedByMany: {
+      key: "gh:acme/atlas#245", title: "Move the settings to the new layout", tone: "passed", state: "Ready", main: RUN_NOW_OFF, tip: "Waiting on other tasks", more: [CHAT, DROP], sheet: [...CHAT_ROWS, ["drop", "Drop", true]],
+      body: desc("Every settings page moves to the new layout, one task per page."),
+      runs: [], place: `<span>Held: Waiting on other tasks</span>`, ready: true, priority: "low", type: "feature", complexity: "complex", labels: ["type:epic"],
+      relations: { waiting: MANY, depends: MANY.map((k) => [k, "not done"]) },
+    },
     scheduled: {
       key: "fact:atlas/dependency-review", title: "Review dependencies", tone: "passed", state: "Ready", main: RUN_NOW, more: [CHAT], sheet: CHAT_ROWS,
       body: desc("List the dependencies of every repository of the project that have a newer version, with what changed, and file one task per upgrade worth making."),
@@ -105,6 +112,7 @@
     "Held by a run's end": ["heldRun"],
     "Human task": ["human"],
     "Blocked by another task": ["blocked", { tipOpen: true }],
+    "Blocked by many tasks": ["blockedByMany"],
     Scheduled: ["scheduled"],
     Done: ["done"],
     Dropped: ["dropped"],

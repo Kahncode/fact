@@ -29,6 +29,28 @@ test("the project switcher and the tabs navigate between a project's pages", asy
   }
 });
 
+test("the header is as tall with counts on its tabs, without them and without tabs", async ({
+  page,
+}) => {
+  const header = page.getByRole("banner");
+  const counted = page
+    .getByRole("navigation", { name: "Home" })
+    .getByRole("link", { name: /^Inbox.*\d/ });
+  await page.goto("/");
+  await expect(counted).toBeVisible();
+  expect((await header.boundingBox())?.height).toBe(96);
+
+  // `empty` has nothing waiting on the person
+  await page.goto("/projects/empty/tasks");
+  const tabs = page.getByRole("navigation", { name: "Project" });
+  await expect(tabs.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
+  expect((await header.boundingBox())?.height).toBe(96);
+
+  await page.goto("/projects");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect((await header.boundingBox())?.height).toBe(96);
+});
+
 test("`/` focuses the search box", async ({ page }) => {
   await page.goto("/projects/demo");
   const search = page.getByRole("combobox", { name: "Search" });

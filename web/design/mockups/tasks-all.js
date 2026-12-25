@@ -3,6 +3,8 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
 (() => {
   const VIEWS = [["Queue", "queue", "tasks"], ["Scheduled", "scheduled", "tasks-scheduled"], ["All tasks", "tasks", "tasks-all"], ["Finished", "finished", "tasks-finished"]];
   const wait = (key, tone) => `<span class="fx-wait">${dot(tone)}<a class="fx-link-mono" href="#"${go("task", "Waiting at a gate")}>${key}</a></span>`;
+  /** A long list of tasks on a line: the first three, then how many more (`MoreKeys`). */
+  const waits = (list, more) => list.map((k) => wait(k, "queued")).join("") + `<span>+${more} more</span>`;
   const status = (tone, label, detail, run) => {
     const words = run ? `<a class="w" href="#"${go("run")}>${dot(tone)}${label}</a>` : `<span class="w">${dot(tone)}${label}</span>`;
     return `<div class="fx-tstat">${words}${detail ? `<span class="d">${detail}</span>` : ""}</div>`;
@@ -25,6 +27,7 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
     ["#240", "Add the deploy key to the repository's secrets", "waiting", "Needs you", "a task for you", "medium", "human", null, false, "Human task", []],
     ["#236", "Import tasks from a CSV file", "passed", "Ready", wait("#228", "waiting"), "low", "feature · standard", null, false, "Blocked by another task", []],
     ["#244", "Group runs by workflow", "running", "Planning", "", "low", "feature · standard", [1, "4m", "$0.31"], true, "Planning", ["type:epic"]],
+    ["#245", "Move the settings to the new layout", "passed", "Ready", waits(["#246", "#247", "#248"], 9), "low", "feature · complex", null, false, "Blocked by many tasks", ["type:epic"]],
     ["#241", "A weekly digest of what merged", "queued", "Planned", "", "low", "feature · standard", null, false, "Planned", []],
     ["#242", "Export runs to CSV", "queued", "Idea", "", "low", "feature · standard", null, false, "Idea", []],
   ];

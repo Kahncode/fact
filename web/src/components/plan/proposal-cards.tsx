@@ -10,10 +10,12 @@ import {
   ReadyToggle,
   type CardText,
 } from "@/components/plan/card-parts";
+import { MoreKeys } from "@/components/tasks/more-keys";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
 import { CARD } from "@/components/ui/surface";
 import type { ProposedTask } from "@/lib/proposal";
+import { foldKeys, KEYS_ON_LINE } from "@/lib/task-waits";
 import { cn } from "@/lib/utils";
 
 // One card of the Tasks tab: a task to create (new, or created once committed, with its link); an edit of an existing
@@ -223,15 +225,19 @@ export function Chips({
   const labels = task.labels ?? [];
   const deps = task.depends_on ?? [];
   if (labels.length === 0 && !task.priority && deps.length === 0) return null;
+  const { shown, rest } = foldKeys(deps, KEYS_ON_LINE);
   return (
     <div className="flex flex-wrap items-center gap-1">
       {labels.map((label) => (
         <Chip key={label}>{label}</Chip>
       ))}
       {task.priority && <Chip>priority:{task.priority}</Chip>}
-      {deps.map((dep) => (
+      {shown.map((dep) => (
         <Chip key={dep}>after {dep}</Chip>
       ))}
+      <MoreKeys keys={rest} renderKey={(dep) => dep}>
+        {(words) => <Chip>{words}</Chip>}
+      </MoreKeys>
     </div>
   );
 }

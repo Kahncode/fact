@@ -98,6 +98,32 @@ test("held tasks share one table, a heading row per hold, each waited-on task a 
     .toBe(`/projects/acme/tasks/${encodeURIComponent("gh:acme/app#3")}`);
 });
 
+test.each([
+  { count: 4, links: ["#11", "#12", "#13", "#14"], more: null },
+  { count: 14, links: ["#11", "#12", "#13"], more: "+11 more" },
+])(
+  "a task waiting on $count others names $links.length of them",
+  async ({ count, links, more }) => {
+    const keys = manyTasks(count, 11).map((each) => each.key);
+    serveQueue({ waiting: [{ ...BLOCKED, blocked_by: keys, waiting_on: keys }] });
+    renderWithRouter(<TasksQueue project="acme" />);
+
+    const waitsOn = await row("Blocked task");
+    const named = within(waitsOn).getAllByRole("link", { name: /^#\d+$/ });
+    expect(named.map((link) => link.textContent)).toEqual(links);
+    if (more === null) {
+      expect(within(waitsOn).queryByText(/more$/)).toBeNull();
+      return;
+    }
+    // the tooltip holds the rest
+    fireEvent.focus(within(waitsOn).getByText(more));
+    const rest = await screen.findByRole("tooltip");
+    expect(rest).toHaveTextContent("#14");
+    expect(rest).toHaveTextContent("#24");
+    expect(rest).not.toHaveTextContent("#13");
+  },
+);
+
 test("a click anywhere in a row opens fact's page of the task, and a row has no actions", async () => {
   serve();
   const { router } = renderWithRouter(<TasksQueue project="acme" />);

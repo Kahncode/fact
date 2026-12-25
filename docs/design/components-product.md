@@ -79,6 +79,15 @@ When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.
 
 `links`. A task always links to fact's page, with a small tracker badge that opens it in the tracker. A PR is a small state-coloured icon (`pr-open`, `pr-merged`, `pr-closed`) and its number.
 
+### Long lists of tasks
+
+`tasks/more-keys` and `foldKeys` (`web/src/lib/task-waits.ts`). A task can wait on dozens of others, and what names them stays small:
+
+- **On a line** (a Tasks row's detail, a queue place, a proposed task's card): the first three, then "+9 more", whose tooltip lists the rest, each with its status dot where the line shows one. In a table they stay on one line, so the row's height never depends on them.
+- **In the task page's sidebar**: the first five, one per line, then **Show all 14**, which opens the list in place, and **Show fewer**.
+
+One task alone is never folded: "+1 more" would be as wide as its key.
+
 ### StepTasks
 
 `run/step-tasks`. The tasks a step filed, in its panel: a Subsection heading with the count, then a group for Created and one for Edited (a Label-style title over a card of rows).

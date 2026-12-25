@@ -42,6 +42,26 @@ test("an open issue's fields are edited from its sidebar; the labels they show a
   await expect.poll(() => sent).toEqual([{ priority: "high" }, { ready: true }]);
 });
 
+test("a long list of dependencies in the sidebar opens in place", async () => {
+  const keys = Array.from({ length: 14 }, (_, at) => `gh:acme/app#${String(at + 11)}`);
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json(taskPage([])),
+    ),
+  );
+  renderWithRouter(
+    <TaskDetail project="acme" task={{ ...HELD, blocked_by: [], depends_on: keys }} />,
+  );
+
+  const all = await screen.findByRole("button", { name: "Show all 14" });
+  const named = () => screen.getAllByRole("link", { name: /^gh:acme\/app#[12]\d$/ });
+  expect(named()).toHaveLength(5);
+  fireEvent.click(all);
+  expect(named().map((link) => link.textContent)).toEqual(keys);
+  fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+  expect(named()).toHaveLength(5);
+});
+
 test.each(["planned", "closed"] as const)(
   "a %s human task's type is read-only, and its labels are not listed again",
   async (state) => {
