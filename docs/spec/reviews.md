@@ -44,7 +44,7 @@ Each review that requests changes is handled once, as a whole:
 
 1. A `review_reply` session reads the review's body and comments, and every other maintainer's comment on the PR since fact last pushed, whether it mentions the App or not.
 2. It replies to each: it acknowledges, pushes back with reasons, or asks for more. fact posts the replies in their threads, since the session holds no GitHub token. It never resolves a thread, which is the reviewer's call.
-3. It decides. `implement` sends the run back through the whole chain with the review as its steering: implement, checks, review, learn, push, CI. `reply` changes nothing.
+3. It decides. `implement` sends the run back through the whole chain with the review as its steering: implement, checks, review, learn, push, CI. Once CI is green the change is [described again](change-sets.md#described-again-from-the-final-diff). `reply` changes nothing.
 4. fact asks the reviewer for another review, and the PR waits again.
 
 A reviewer who accepts the push-back approves.

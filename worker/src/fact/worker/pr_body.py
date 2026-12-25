@@ -79,7 +79,7 @@ def _cell(text: str) -> str:
 
 
 def _criteria(task: Task, reviewed: list[CriterionResult]) -> str:
-    """Render the review's verdict per criterion as a table, else the task's criteria as an unchecked list."""
+    """Render the last verdict per criterion as a table, else the task's criteria as an unchecked list."""
     if not reviewed:
         return "\n".join(f"- [ ] {c}" for c in task.acceptance_criteria) or "(none listed)"
     rows = [f"| {_cell(c.text)} | {'✅ met' if c.met else '❌ not met'} | {_cell(c.evidence)} |" for c in reviewed]
@@ -157,7 +157,8 @@ def _review(classification: Classification | None) -> str:
         verdict = f"**Auto-merge** (`{AUTO_MERGE_LABEL}`): no signal asks for a human's review."
     else:
         why = "\n".join(f"- {' '.join(r.split())}" for r in c.reasons)
-        verdict = f"**Needs review** (`{NEEDS_REVIEW_LABEL}`):\n\n{why}"
+        # a rework may have settled every reason: a person still reviews it
+        verdict = f"**Needs review** (`{NEEDS_REVIEW_LABEL}`)" + (f":\n\n{why}" if why else ".")
     signals = [
         f"- `{s.name}`" + (": " + ", ".join(f"`{p.path}`" for p in s.paths) if s.paths else "") for s in c.signals
     ]

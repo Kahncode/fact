@@ -137,7 +137,7 @@ A long wait's checkpoint during a limited step refuses nothing (`undo_outside` i
 
 ### Read-only sessions
 
-A session that answers people (`converse`: a review reply, an answer on the task) runs under a limit that allows no path. Any commit or file change is refused and undone the same way; it posts none of its replies and returns no answer.
+A session that answers people (`converse`: a review reply, an answer on the task) or describes the final change (`redescribe`, [change sets](change-sets.md#described-again-once-ci-is-green)) runs under a limit that allows no path (`fact.sdk.read_only`). Any commit or file change is refused and undone the same way, and its answer is dropped: a `converse` session posts none of its replies.
 
 Such a session also records the tree of each clone's files at its start, uncommitted ones included. Only what it changed since counts, and a reset puts those files back unstaged, so it never takes away work another step left uncommitted before it.
 

@@ -166,7 +166,7 @@ async def test_stop_in_review_keeps_the_pr_for_the_next_run() -> None:
     assert (result.outcome, result.summary, result.prs) == (RunOutcome.STOPPED, "stopped", [PR])
     (note,) = fakes.of(WRITE_HANDOFF)
     assert (note.stage_id, note.prs, note.summary) == (REVIEW_STAGE, [PR], "")
-    assert [s.stage_id for s in note.steps] == ["implement", "review", "learn", "classify"]
+    assert [s.stage_id for s in note.steps] == ["implement", "review", "learn", "describe_change", "classify"]
     # the review wait tore the workspace down
     assert _before(fakes, TEARDOWN_WORKSPACE, WRITE_HANDOFF)
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1
@@ -182,7 +182,7 @@ async def test_restart_hands_the_note_to_every_agent_session() -> None:
 
     assert result.outcome == RunOutcome.SUCCEEDED
     sessions = fakes.of(AGENT_STEP)
-    assert [s.prompt_name for s in sessions] == ["implement", "review", "learn", "classify"]
+    assert [s.prompt_name for s in sessions] == ["implement", "review", "learn", "describe_change", "classify"]
     assert {s.handoff_ref for s in sessions} == {HANDOFF}
     (note,) = fakes.of(WRITE_HANDOFF)  # and leaves its own
     assert (note.outcome, note.summary) == (RunOutcome.SUCCEEDED, result.summary)

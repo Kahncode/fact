@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.31.3: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.31.4: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -72,10 +72,18 @@ class Assignment(*, variant: <class 'str'>, payload: dict[str, typing.Any] = {})
 
 The variant of an experiment a run got, with its payload.
 
+## `ChangeDescription`
+
+```python
+class ChangeDescription(*, title: typing.Annotated[str, StringConstraints(strip_whitespace=True, to_upper=None, to_lower=None, strict=None, min_length=1, max_length=None, pattern=None, ascii_only=None), StringConstraints(strip_whitespace=None, to_upper=None, to_lower=None, strict=None, min_length=None, max_length=256, pattern=None, ascii_only=None)], summary: typing.Annotated[str, StringConstraints(strip_whitespace=True, to_upper=None, to_lower=None, strict=None, min_length=1, max_length=None, pattern=None, ascii_only=None)], assumptions: list[str], criteria: list[fact.core.activity_inputs.CriterionResult]) -> None
+```
+
+What a `ChangeSet`'s `redescribe` session answers about the final change; it replaces what the PR said.
+
 ## `ChangeSet`
 
 ```python
-class ChangeSet(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None, classifier: Script[Any, Any] | None = None) -> None
+class ChangeSet(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None, classifier: Script[Any, Any] | None = None, redescribe: Agent[Any] | None = None) -> None
 ```
 
 The change set's whole path, from its PRs to the merge; its stages are the framework's.

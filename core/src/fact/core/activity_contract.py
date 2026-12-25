@@ -72,6 +72,7 @@ __all__ = [
     "STORE_RESULT",
     "SYNC_BASE",
     "TEARDOWN_WORKSPACE",
+    "UPDATE_CHANGE_SET",
     "WAIT_FOR_ANSWER",
     "WAIT_FOR_CI",
     "WAIT_FOR_REVIEW",
@@ -177,6 +178,7 @@ READ_OPEN_TASKS = "read_open_tasks"
 READ_STARTED_TASKS = "read_started_tasks"
 CLASSIFY_SIGNALS = "classify_signals"
 LABEL_CHANGE_SET = "label_change_set"
+UPDATE_CHANGE_SET = "update_change_set"
 COLLECT_COMMENTS = "collect_comments"
 POST_REPLIES = "post_replies"
 POST_COMMENT = "post_comment"

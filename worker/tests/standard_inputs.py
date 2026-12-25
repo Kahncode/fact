@@ -23,6 +23,13 @@ LOW_RISK = {
     "door_reason": "a revert undoes it",
     "security_findings": [],
 }
+DESCRIBED = {  # the change described again once CI is green
+    "status": "done",
+    "title": "feat(widget): the final widget",
+    "summary": "Adds the widget, as merged.",
+    "assumptions": [],
+    "criteria": [MET],
+}
 REPLY = {"status": "done", "summary": "pushed back", "decision": "reply", "replies": [], "instructions": ""}
 # fact's own `classify:` paths (`.fact/project.yaml`), which a run of fact's `Standard` carries
 FACT_CLASSIFY = load_project_config(REPO_ROOT).classify

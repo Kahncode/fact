@@ -5,7 +5,7 @@ A step limited to paths (`Agent(paths=...)`) wraps its sessions in `limit_to` an
 clone's head (the `branch_heads` activity; a read-only one also the tree of its files, `worktree_states`), and every checkpoint until `unlimit` (its own, and a long wait's during
 it) passes the paths and those heads to the activity. One that finds a path outside them restores the clones to those
 heads and pushes nothing (`fact.worker.path_limit`); `unlimit` returns the paths it refused, for the step to end
-failed (`refuse_step`: `failed_error`, the paths in its outputs as `outside_paths`). A read-only session (`converse`)
+failed (`refuse_step`: `failed_error`, the paths in its outputs as `outside_paths`). A read-only session (`fact.sdk.read_only`)
 is limited the same way with no path allowed (`limit_to((), read_only=True)`): any commit or any uncommitted or
 untracked file is refused. A long wait's checkpoint refuses nothing: it undoes only what the step changed outside the
 limit and pushes the rest (`CheckpointInput.before_wait`, `fact.sdk.long_waits`).

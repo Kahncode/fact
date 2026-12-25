@@ -1,5 +1,5 @@
 """
-The inputs and results of the change set's activities: describe, open, label, the polls of the wait for CI, logs.
+The inputs and results of the change set's activities: describe, open, update, label, the polls of the wait for CI, logs.
 
 The logs are the failed jobs' whole logs a CI fix reads in its workspace (`write_ci_logs`). With the classification of
 the change set's PRs and their merge.
@@ -60,6 +60,14 @@ class OpenChangeSetInput(_Input):
     classification: Classification | None = None  # once classified: the PR description's `## Review` section
     run_url: str = ""
     attempt: int = 1  # of stage `open_pr`: a CI fix pushes and updates the PR again as the next attempt
+
+
+class UpdateChangeSetInput(_Input):
+    """Give each PR the change set's title and description, with no push: its text changed, not its commits."""
+
+    run_id: str
+    change_set: OpenChangeSetInput  # its `attempt` is this step's, of stage `open_pr`
+    prs: list[PRRef]
 
 
 class LabelChangeSetInput(_Input):

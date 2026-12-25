@@ -34,7 +34,7 @@ uv run python scripts/sdk_snapshot.py
 - Handler names for people (`answer_gate`, `send_message`, `status`, `instruct`) and their models live in `fact.core.gates`. Clients call them by name and never import `fact.sdk`.
 - A run tells the task's source what it does only through `TaskStatusSteps.report`. Never call a `TaskSource` write-back from elsewhere in a run.
 - Text that comes from a log or a check goes into a session's context through `untrusted_block`.
-- The agent never holds a tracker write token. `converse` sessions are read-only, enforced by the path limit.
+- The agent never holds a tracker write token. `converse` and `redescribe` sessions are read-only, enforced by the path limit (`fact.sdk.read_only`).
 - An agent can express a follow-up only as an idea: no status, no labels.
 - Only maintainers' reviews and comments count.
 - fact never pushes a default branch, never force-pushes, never approves a deployment, never queues its own merges and never resolves a review thread.

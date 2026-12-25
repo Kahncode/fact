@@ -70,6 +70,7 @@ from fact.core.activity_contract import (
     STORE_RESULT,
     SYNC_BASE,
     TEARDOWN_WORKSPACE,
+    UPDATE_CHANGE_SET,
     WAIT_FOR_ANSWER,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
@@ -181,6 +182,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     CLASSIFY_SIGNALS: _CONTROL,  # reads the PRs' files and the API snapshot from GitHub, never the workspace
     OPEN_CHANGE_SET: _EXTERNAL,  # reads the pushed branch from GitHub
     LABEL_CHANGE_SET: _EXTERNAL,
+    UPDATE_CHANGE_SET: _EXTERNAL,
     DESCRIBE_CHANGE_SET: ActivitySpec("workspace", CONTROL_DURATION),  # reads the project's template in its clone
     WRITE_CI_LOGS: ActivitySpec("workspace", CONTROL_DURATION),  # downloads, then a write through the runner each
     WAIT_FOR_CI: _CONTROL,  # one poll (and the failed jobs' logs once CI is over): no activity is held for the wait
