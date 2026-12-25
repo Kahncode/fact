@@ -19,12 +19,12 @@ type Step = Schemas["StepOut"];
 // `StepsList` instead.
 
 /** What runs each step, for its icon's tooltip. */
-const EXECUTOR_NAMES: Record<string, string> = {
+const EXECUTOR_NAMES: Record<Schemas["StepExecutor"], string> = {
   agent: "Agent",
-  checks: "Checks",
-  script: "Script",
-  gate: "Gate",
+  shell: "Script",
   github: "GitHub",
+  gate: "Gate",
+  notify: "Notification",
 };
 
 function columns(
@@ -55,7 +55,7 @@ function columns(
           }}
           className="inline-flex items-center gap-1.5 text-left font-medium hover:underline focus-visible:outline-none"
         >
-          <Tooltip content={`${EXECUTOR_NAMES[step.executor] ?? step.executor} step`}>
+          <Tooltip content={`${EXECUTOR_NAMES[step.executor]} step`}>
             <span className="inline-flex">
               <Icon name={stepExecutorIcon(step.executor)} className="text-ink-muted" />
             </span>
