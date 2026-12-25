@@ -10,6 +10,7 @@ import {
 } from "@xyflow/react";
 
 import { Icon } from "@/components/icons";
+import { labelPoint } from "@/lib/edge-labels";
 import { formatDuration } from "@/lib/format";
 import { stepExecutorIcon } from "@/lib/icons";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -177,6 +178,26 @@ export function StageNodeView({ data }: NodeProps<StageNode>) {
 
 /** An edge along the path the layout drew for it (`@/lib/graph-layout`), between its nodes' handles. */
 export function PathEdge({ data, markerEnd, style }: EdgeProps) {
-  const path = (data as { path?: string } | undefined)?.path ?? "";
-  return <BaseEdge path={path} {...(markerEnd && { markerEnd })} {...(style && { style })} />;
+  const { path = "", share } = (data as { path?: string; share?: string } | undefined) ?? {};
+  const at = share ? labelPoint(path) : undefined;
+  return (
+    <BaseEdge
+      path={path}
+      {...(markerEnd && { markerEnd })}
+      {...(style && { style })}
+      {...(at && {
+        label: share,
+        labelX: at.x,
+        labelY: at.y,
+        labelShowBg: true,
+        labelStyle: {
+          fill: "var(--ink)",
+          fontFamily: "var(--font-mono)",
+          fontSize: 12,
+          fontWeight: 600,
+        },
+        labelBgStyle: { fill: "var(--paper-raised)" },
+      })}
+    />
+  );
 }

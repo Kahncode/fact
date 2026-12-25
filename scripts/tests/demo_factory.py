@@ -69,7 +69,7 @@ def _rows(project_id: int, other_id: int, home: Path) -> list[object]:
     runs = [
         Run(id="old", workflow_id="wf-old", task_key="gh:example/fact#1", status=RunStatus.FINISHED,
             outcome="succeeded", created_at=_at(days=-5), started_at=_at(days=-5), ended_at=_at(days=-5, hours=1),
-            manifest={"stages": [{"id": "implement", "executor": "agent"}, {"id": "checks", "executor": "shell"}]},
+            manifest=[{"id": "implement", "executor": "agent"}, {"id": "checks", "executor": "shell"}],
             **common),
         Run(id="reviewed", workflow_id="wf-reviewed", task_key="gh:example/fact#1", status=RunStatus.FINISHED,
             outcome="succeeded", created_at=_at(days=-5), started_at=_at(days=-5), ended_at=_at(days=-5, hours=1),

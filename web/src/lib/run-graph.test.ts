@@ -42,6 +42,36 @@ test("the edges are the moves the workflow declares, whatever the run did", () =
   expect(edges(graph, "ask")).toEqual([]);
 });
 
+test("a move only the version's runs know is drawn too, unless the declarations already say it", () => {
+  const moves = [
+    { source: "implement", target: "test" },
+    { source: "lint", target: "publish" }, // a stage the manifest does not list
+    { source: "review", target: "needs_human" },
+    { source: "needs_human", target: "learn" }, // no edge leaves the box
+    { source: "test", target: "implement" }, // declared: the loop
+    { source: "review_reply", target: "implement" }, // said by the note
+  ];
+  const graph = buildGraph(STANDARD, undefined, NOW, moves);
+
+  expect(edges(graph, "move")).toEqual(["implement->test", "lint->publish"]);
+  expect(edges(graph, "ask")).toEqual(["review->needs_human"]);
+  expect(edges(graph, "loop")).toContain("test->implement");
+  expect(graph.nodes.map((node) => node.stage)).toContain("publish");
+});
+
+test("stages the manifest does not list keep their places as the run reaches them", () => {
+  const moves = [
+    { source: "lint", target: "zeta" },
+    { source: "implement", target: "alpha" },
+  ];
+  const stagesOf = (ran: string[]) =>
+    buildGraph(STANDARD, { steps: stepsOf(...ran), finished: false }, NOW, moves).nodes.map(
+      (node) => node.stage,
+    );
+
+  expect(stagesOf(["implement", "alpha"])).toEqual(stagesOf(["implement"]));
+});
+
 test("a run that asked draws the edge from the stage that asked, and goes on from there", () => {
   const graph = graphOf(["review", "checkpoint", "needs_human", "answer", "learn"]);
 

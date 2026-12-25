@@ -2737,6 +2737,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run Moves
+         * @description Every move a run of this run's workflow version ever made: what its graph draws beside its declarations.
+         */
+        get: operations["get_run_moves_api_v1_runs__run_id__moves_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/outputs": {
         parameters: {
             query?: never;
@@ -4427,6 +4447,18 @@ export interface components {
              * @default
              */
             note: string;
+        };
+        /**
+         * EdgeRuns
+         * @description How many runs went this way when they first moved on from `source`.
+         */
+        EdgeRuns: {
+            /** Runs */
+            runs: number;
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
         };
         /** EditIn */
         EditIn: {
@@ -7711,6 +7743,16 @@ export interface components {
             stage_id: string;
             tokens: components["schemas"]["TokenTotals"];
         };
+        /**
+         * StageMove
+         * @description A move a run made from one stage to another.
+         */
+        StageMove: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+        };
         /** StageOutcome */
         StageOutcome: {
             /** Attempt */
@@ -8784,6 +8826,8 @@ export interface components {
         WorkflowInsights: {
             /** Days */
             days: components["schemas"]["DayRuns"][];
+            /** Edges */
+            edges: components["schemas"]["EdgeRuns"][];
             /**
              * From
              * Format: date-time
@@ -8796,6 +8840,8 @@ export interface components {
             merged_days: components["schemas"]["DayMerges"][];
             /** Models */
             models: components["schemas"]["ModelUsage"][];
+            /** Moves */
+            moves: components["schemas"]["StageMove"][];
             /** Project */
             project: string;
             /** Runs */
@@ -8810,6 +8856,8 @@ export interface components {
              */
             to: string;
             tokens: components["schemas"]["TokenTotals"];
+            /** Version Runs */
+            version_runs: number;
             /** Versions */
             versions: components["schemas"]["VersionInsight"][];
             /** Workflow Type */
@@ -13729,6 +13777,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_moves_api_v1_runs__run_id__moves_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageMove"][];
                 };
             };
             /** @description Validation Error */

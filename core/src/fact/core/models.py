@@ -58,6 +58,7 @@ from fact.core.scheduler_models import (  # noqa: F401 (registers their tables o
 )
 from fact.core.score_models import RunScore  # noqa: F401 (registers its tables on Base.metadata)
 from fact.core.scorers import ScorerRow  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.stage_manifest_models import StageManifest
 from fact.core.task_mirror_models import MirroredTask, SyncLease, TaskCursor, TaskLink, TaskToRead  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.version_models import BreakingUpgrade, FactoryVersion  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
@@ -148,7 +149,7 @@ class Repository(Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class Run(WaitingStart, Base):
+class Run(WaitingStart, StageManifest, Base):
     __tablename__ = "runs"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -188,9 +189,6 @@ class Run(WaitingStart, Base):
     # the variant forced on it (`fact.core.benchmarks.Forced`: Compare, Run on a task); None: every one assigned
     forced_experiment: Mapped[str | None] = mapped_column(String(100))
     forced_variant: Mapped[str | None] = mapped_column(String(100))
-    # the workflow's stage manifest at its start (`Workflow.manifest()`): the graph the UI draws; None before that. Most of
-    # a row's bytes, so a query that uses it asks (`undefer`) and any other read raises
-    manifest: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, deferred=True, deferred_raiseload=True)
     # why a `needs_human` run ended, when a framework loop said (`fact.core.run_end.RunEnd`): the held card's reason
     end: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     # its task's mirror row, once mirrored: a row a run references is never deleted, it stays closed

@@ -100,7 +100,7 @@ A PR in a row carries its change set's state and, once merged, whether a review 
 
 `GET /runs/{id}` returns the run with its steps (ordered by queued time, start, stage and attempt), its outputs, its PRs and what it needs from a person.
 
-Its `manifest` is the workflow's stages as recorded at the run's start, null before it starts.
+Its `manifest` is the workflow's stages as recorded at the run's start, null before it starts. `GET /runs/{id}/moves` gives the moves between stages that any run of the same workflow version made ([insights](insights.md#edge-shares-and-moves)).
 
 Its `task_url` is the issue's page, null for an internal task. Its `handoff_ref` is the key of the note the run left, once the note exists.
 

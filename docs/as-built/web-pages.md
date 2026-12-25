@@ -123,11 +123,13 @@ The step's tabs are one button opening a sheet (`output/narrow-output.tsx`). The
 
 ### Run graph
 
-The graph draws the stages of the version that ran, from the run's own manifest, plus any stage a step ran that the manifest does not list, on rows of their own under the rest, with no edge. An old run therefore keeps its shape.
+The graph draws the stages of the version that ran, from the run's own manifest, plus any stage a step ran that the manifest does not list, on rows of their own under the rest. An old run therefore keeps its shape.
 
-Its shape is what the manifest declares (`lib/graph-shape.ts`, from each stage's [place](workflows.md#stages-and-the-manifest)): the main path, the alternative paths, the failure loops, the "From any agent step" box. Two stages next to each other in the list get no edge for it, and a move the run made that nothing declares draws none. The one edge a run adds is from a stage that asked a person into the box.
+Its shape is what the manifest declares (`lib/graph-shape.ts`, from each stage's [place](workflows.md#stages-and-the-manifest)): the main path, the alternative paths, the failure loops, the "From any agent step" box. Two stages next to each other in the list get no edge for it.
 
-Where the nodes go comes from that shape and the canvas's width alone (`lib/graph-grid.ts`), so a run never moves them. Edges run where no node stands: the gutters between rows, the gaps between columns, the left margin (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
+The moves the version's runs made join it, dashed where this run did not take them ([edge shares and moves](insights.md#edge-shares-and-moves)). The page reads them once per load, before it draws the graph (`lib/use-first.ts`); if that read fails, the graph is drawn without them. A move an alternative path's note already names ("↺ back to Implement") gets no edge. A move this run makes that nothing declares is therefore drawn from the next load. The one edge a run adds at once is from a stage that asked a person into the box.
+
+Where the nodes go comes from that shape, the stages the moves name and the canvas's width (`lib/graph-grid.ts`), so a run following them moves no node. Edges run where no node stands: the gutters between rows, the gaps between columns, the left margin (`lib/graph-routes.ts`, and `lib/graph-move-route.ts` for the moves nothing declares). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
 
 A checkpoint is no node (`lib/folded-steps.ts`). It belongs to the last step begun before it: it is a tab of that step's panel, after the attempt it follows, and its warning (`outputs.warning`) shows on that step's node and panel. Its row in the steps table opens that same panel.
 
