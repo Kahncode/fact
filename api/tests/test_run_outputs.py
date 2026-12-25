@@ -5,7 +5,7 @@ from http import HTTPStatus
 from httpx import AsyncClient
 
 RUN = {"workflow_id": "wf-1", "project": "fact", "task_key": "M1-03", "workflow_type": "standard"}
-PRS = [{"repo": "o/r", "number": 3, "url": "https://github.com/o/r/pull/3", "head_sha": "abc"}]
+PRS = [{"repo": "Kahncode/fact", "number": 3, "url": "https://github.com/Kahncode/fact/pull/3", "head_sha": "abc"}]
 
 
 async def test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run(client: AsyncClient) -> None:
@@ -31,6 +31,18 @@ async def test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run(
     read = await client.get(f"/api/v1/runs/{run['id']}/outputs/proposal")
     assert (read.json()["output_type"], read.json()["data"]) == ("proposal", proposal["data"])
     assert (await client.get(f"/api/v1/runs/{run['id']}/outputs/nope")).status_code == HTTPStatus.NOT_FOUND
+
+
+async def test_a_change_set_naming_a_repository_outside_the_project_is_refused(client: AsyncClient) -> None:
+    run = (await client.post("/api/v1/run-records", json=RUN)).json()
+    outputs = f"/api/v1/runs/{run['id']}/outputs"
+    prs = [*PRS, {**PRS[0], "repo": "Kahncode/remote"}]  # the home of another project
+
+    body = {"output_type": "change_set", "state": "open", "data": {"prs": prs}}
+    refused = await client.put(f"{outputs}/change_set", json=body)
+
+    assert refused.status_code == HTTPStatus.FORBIDDEN
+    assert (await client.get(outputs)).json() == []
 
 
 async def test_an_output_of_an_unknown_run_or_output_type_is_refused(client: AsyncClient) -> None:

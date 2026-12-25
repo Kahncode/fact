@@ -86,7 +86,7 @@ Judging a pull request's checks is in [CI and review](ci-and-review.md).
 
 ### The default branch's checks
 
-The API records whether each registered repository's default branch is red, so showing it never calls GitHub. It feeds the `default_branch_red` project problem ([project problems](project-problems.md)).
+The API records whether the default branch of each repository an active project has [confirmed](projects.md#a-repository-is-confirmed-once) is red, so showing it never calls GitHub. It feeds the `default_branch_red` project problem ([project problems](project-problems.md)).
 
 A head whose checks still run changes nothing: red stays red and green stays green until they finish. A commit with no checks counts as green once it is 2 minutes old, since a fresh push may not list its checks yet.
 

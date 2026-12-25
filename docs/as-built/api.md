@@ -128,6 +128,8 @@ In a PATCH body, an explicit `null` is ignored for a column that cannot be null.
 
 `PUT /runs/{id}/outputs/{key}` creates or replaces what the run produced under `key`: an output type such as `change_set` or `proposal`, a state, a URL and its data. Replacing makes the activity that records it safe to retry.
 
+A `change_set` whose PRs name a repository that is none of the project's (its home and its [confirmed](projects.md#a-repository-is-confirmed-once) ones) is refused, 403: a run gets no token to open a PR there.
+
 `GET /runs/{id}/outputs` lists them, oldest first. `GET /runs/{id}/outputs/{key}` reads one, 404 when the run has none under that key.
 
 Scores about a run have routes of their own ([experiments and benchmarks](experiments-and-benchmarks.md)).

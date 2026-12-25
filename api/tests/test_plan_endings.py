@@ -5,8 +5,21 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from chat_endings_env import GATE, HELD, NEEDS_HUMAN, PR, TASK_PATH, add_run, gate_chat, gated, hold
+from chat_endings_env import (
+    GATE,
+    HELD,
+    HOME,
+    NEEDS_HUMAN,
+    PR,
+    TASK_PATH,
+    add_run,
+    gate_chat,
+    gated,
+    hold,
+    open_change_set,
+)
 from fact.core.gates import GateAnswer
+from fact.core.models import Repository
 from fact.core.plan_subjects import REPLACED_STOP, WAITS_STOP
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
@@ -49,8 +62,30 @@ async def test_replaced_stops_the_run_at_its_gate_closes_its_prs_and_keeps_its_b
     assert ended.status_code == HTTPStatus.OK, ended.text
     assert temporal.cancelled == [(at_gate["workflow_id"], REPLACED_STOP)]  # never the committing run
     assert acme_github.pulls[PR] == "closed"
-    assert ended.json()["closed_prs"] == [f"acme/app#{PR}"]
+    assert ended.json()["closed_prs"] == [f"{HOME}#{PR}"]
     assert not [path for _, path, _ in acme_github.requests if "/git/" in path]  # its branch stays
+
+
+async def test_replaced_closes_prs_in_every_repository_of_the_project_and_never_another_projects(
+    app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub
+) -> None:
+    hold(acme_github)
+    plan = await add_run(client, "plan-1", "plan", "running")
+    async with app.state.sessions() as session:
+        session.add(Repository(project_id=plan["project_id"], full_name="acme/lib"))
+        await session.commit()
+    own = await add_run(client, "impl-1", "manual", "running")
+    await open_change_set(app, own["id"], (HOME, 21), ("Acme/Lib", 22), ("other/app", 23))
+    same_key = await add_run(client, "impl-2", "manual", "running", project="remote")
+    await open_change_set(app, same_key["id"], (HOME, 24))
+    acme_github.pulls = dict.fromkeys([21, 22, 23, 24], "open")
+
+    ended = await client.post(ENDING, json={"run_id": plan["id"], "subject": "replaced"})
+
+    assert ended.status_code == HTTPStatus.OK, ended.text
+    assert acme_github.pulls == {21: "closed", 22: "closed", 23: "open", 24: "open"}
+    assert sorted(ended.json()["closed_prs"]) == ["Acme/Lib#22", f"{HOME}#21"]
+    assert ended.json()["not_closed_prs"] == ["other/app#23"]  # the run of another project gives no PR at all
 
 
 async def test_a_gates_chats_plan_that_replaces_the_task_stops_the_gated_run_and_closes_its_prs(

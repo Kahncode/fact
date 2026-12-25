@@ -5059,13 +5059,20 @@
         "type": "object"
       },
       "PlanEnded": {
-        "description": "What the route did: the runs it stopped at their gate, and the PRs it closed (`owner/repo#n`).",
+        "description": "What the route did: the runs it stopped at their gate, and the PRs it closed, or refused to (`owner/repo#n`).",
         "properties": {
           "closed_prs": {
             "items": {
               "type": "string"
             },
             "title": "Closed Prs",
+            "type": "array"
+          },
+          "not_closed_prs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Closed Prs",
             "type": "array"
           },
           "stopped": {
@@ -17722,7 +17729,7 @@
     },
     "/api/v1/projects/{project}/github/check": {
       "post": {
-        "description": "Mint a token for the home and each repository of the project; say what the App reached (never the token).\n\nOn a `github` pool, also whether the App can dispatch the runner workflow (`runner`).",
+        "description": "Mint a token for the home and each confirmed repository of the project; say what the App reached (never the token).\n\nOn a `github` pool, also whether the App can dispatch the runner workflow (`runner`).",
         "operationId": "check_github_access_api_v1_projects__project__github_check_post",
         "parameters": [
           {
@@ -22686,7 +22693,7 @@
         "summary": "Get Output"
       },
       "put": {
-        "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).\n\nA change set recorded `merged` or `closed` resolves the run's `prs_ready`.",
+        "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).\n\nA change set recorded `merged` or `closed` resolves the run's `prs_ready`. One naming a repository that is none of\nthe project's is refused (403): a run gets no token to open a PR there.",
         "operationId": "record_output_api_v1_runs__run_id__outputs__key__put",
         "parameters": [
           {

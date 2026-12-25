@@ -117,9 +117,9 @@ A stored proposal that no longer matches the model is left out, and the agent is
 
 `POST /projects/{project}/tasks/{key}/draft/discard` deletes the draft:
 
-1. It refuses with a 409 when the task has no draft, or while the work branch has an open PR in one of the project's repositories.
+1. It refuses with a 409 when the task has no draft, or while the work branch has an open PR in one of the project's [confirmed](projects.md#a-repository-is-confirmed-once) repositories.
 2. It cancels an open run with the reason `discarded`, whose checkpoints then push nothing, and waits up to 2 minutes for it to end. A push already under way completes, and would recreate a branch deleted before it. A run still stopping is a 503, with nothing deleted.
-3. It deletes the work branch in each repository, through the App: a planning draft's own `fact/plan/<...>`, an AI edit's its session task's branch (`fact.core.tasks.draft_branch`). The task's branch is never touched.
+3. It deletes the work branch in each of those repositories, through the App: a planning draft's own `fact/plan/<...>`, an AI edit's its session task's branch (`fact.core.tasks.draft_branch`). The task's branch is never touched.
 4. It marks the proposal `discarded` and closes a session task `dropped`.
 
 The runs and the conversation stay. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).

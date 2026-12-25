@@ -164,7 +164,7 @@ What a `subject` asks beyond the tracker writes is the API's: once the tasks are
 | `goes_on` | nothing | gives the `answer` as the card does: Reschedule and Done release the hold with the instructions for its next run (a human task's Done closes it), Drop closes it as not planned. What the card's routes refuse is refused (409). A gate's chat's answers the gate with the `gate_answer` instead; a gate already closed is left as it is |
 | `waits` | a blocked-by link to each task created | stops a run waiting at a gate, releases the hold, stores the `answer`'s instructions for its next run. A human task keeps `fact:needs-human`, which brings it to the Inbox once the new tasks are done |
 | `updated` | the edit of its key | not called |
-| `replaced` | its close as not planned, with the comment | stops a run waiting at a gate and closes the PRs its runs left open unmerged; its branch stays |
+| `replaced` | its close as not planned, with the comment | stops a run waiting at a gate and closes the PRs its runs left open unmerged; its branch stays. Only the project's own runs count, and a PR recorded in a repository that is none of the project's stays open, logged and named in the answer's `not_closed_prs` |
 
 A run stopped so is cancelled with one of `PLAN_STOPS` (`REPLACED_STOP`, `WAITS_STOP`), and its end reports nothing to its task and notifies no one (`fact.sdk.lifecycle`): the task is closed already, or must stay released so it starts once the new tasks are done. The instructions' author is the person who last wrote in the session. Each part is idempotent, since the activity retries. The committing run's own chat is settled by its success, not by the route.
 

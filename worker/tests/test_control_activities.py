@@ -70,7 +70,7 @@ async def test_record_run_started_records_the_pinned_version(client: AsyncClient
 
 async def test_record_output_stores_the_change_set_and_its_new_state(client: AsyncClient, run_id: str) -> None:
     activities = ControlActivities(BASE, client)
-    pr = PRRef(repo="o/r", number=3, url="https://github.com/o/r/pull/3", head_sha="abc")
+    pr = PRRef(repo="Kahncode/fact", number=3, url="https://github.com/Kahncode/fact/pull/3", head_sha="abc")
 
     await activities.record_output(
         RecordOutputInput(run_id=run_id, output=change_set_output([pr], ChangeSetState.OPEN))

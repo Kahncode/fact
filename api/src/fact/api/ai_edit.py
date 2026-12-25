@@ -104,7 +104,8 @@ async def current_edit(session: AsyncSession, project: str) -> Edit:
     if task is None:
         return Edit("none")
     run = await _last_run(session, task.key)
-    prs = await open_prs(session, task.key)
+    owner = await session.scalar(select(Project).where(Project.name == project))
+    prs = (await open_prs(session, owner, task.key))[0] if owner is not None else []
     pr = prs[0] if prs else None
     if run is not None and run.status in ACTIVE_STATUSES:
         return Edit("running", task, run, pr)

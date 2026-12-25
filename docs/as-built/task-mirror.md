@@ -192,7 +192,7 @@ Each action reads its candidates alone, by a query on what their rows store, wit
 
 ### Pull requests
 
-Once a run's workflow has closed, nothing records its change set again. Each pass reads the PRs of every finished run whose change set is open, whatever the run's outcome, and records it `merged` or `closed` once none is open.
+Once a run's workflow has closed, nothing records its change set again. Each pass reads the PRs of every finished run whose change set is open, whatever the run's outcome, and records it `merged` or `closed` once none is open. One naming a repository that is none of the project's [confirmed](projects.md#a-repository-is-confirmed-once) ones is skipped.
 
 ### Runs that ended without saying so
 
@@ -202,7 +202,7 @@ Each run open in the database and created over 5 minutes ago is looked up in Tem
 
 | Temporal says | The run is recorded |
 | --- | --- |
-| completed | `finished`, with its result's outcome and outputs, at its close time |
+| completed | `finished`, with its result's outcome and outputs, at its close time. A change set the API would [refuse](api.md#outputs) is left out |
 | failed, terminated, timed out or canceled | `stopped`, its task held as after a forced stop |
 | not found | `stopped`, reason `lost` |
 | anything else | unchanged |
