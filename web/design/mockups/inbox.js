@@ -91,7 +91,7 @@ const INBOX = (() => {
     const body = `<p class="fx-reading">${code(question)}</p>${choices}${noteField(f.label, f.placeholder, { ...note, disabled: o.readOnly })}${o.stopping ? stopForm() : ""}`;
     const primary = btn(`${f.submit}${o.keys ? ` ${kbd("a")}` : ""}`, { variant: "default", size: "sm", icon: f.icon, disabled: off });
     const stop = btn(`Stop${o.keys ? ` ${kbd("x")}` : ""}`, { variant: "destructive", size: "sm", icon: "stop", disabled: o.readOnly || o.stopping });
-    const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
+    const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat", "Gate's chat: starting"] });
     const actions = cardActions(primary, stop, chat, o);
     const hint = o.readOnly && !o.phone ? `<span class="fx-tip" role="tooltip">${VIEWER_HINT}</span>` : "";
     return needsCard({ look: f.look, reason: f.reason, body, actions }).replace("</section>", `${hint}</section>`);
@@ -104,7 +104,7 @@ const INBOX = (() => {
     const off = o.readOnly || note.over;
     const approve = btn(`${o.approve ?? "Approve"}${o.keys ? ` ${kbd("a")}` : ""}`, { variant: "default", size: "sm", icon: "approve", disabled: off });
     const decline = btn(`${o.decline ?? "Decline"}${o.keys ? ` ${kbd("x")}` : ""}`, { size: "sm", icon: "decline", disabled: off });
-    const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat"] });
+    const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat", "Gate's chat: starting"] });
     return needsCard({ look: "instruction", reason: "Choose how the run goes on.", body, actions: approve + decline + chat });
   }
 

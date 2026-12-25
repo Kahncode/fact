@@ -68,12 +68,12 @@ Why: beside a pane on a phone, a title is cut to its first letters, and the item
 
 A task a run filed on its own (`task_filed`) is news, not a request, so it is not a Needs you card. It shows as a green card that opens with "Idea.", with the task's text and two actions:
 
-- **Plan** (secondary) opens the task's [chat](ui-chats.md#a-chat-on-a-task-or-a-gate), ready to type in. It reads **Open chat** once the chat has started.
+- **Plan** (secondary) opens the task's [chat](ui-chats.md#a-chat-on-a-task-or-a-gate) and starts planning. It reads **Open chat** once the chat has started.
 - **Drop** (destructive) opens its form under the buttons ([ui-tasks.md](ui-tasks.md)).
 
 Why: a filed task is mostly an idea nobody asked for, so the person turns it into work or clears it where it arrives, without opening the task.
 
-Both show while the task is an idea or planned, and neither once it is ready, running, held or closed. Drop resolves the item, and so does the first message of its chat.
+Both show while the task is an idea or planned, and neither once it is ready, running, held or closed. Drop resolves the item, and so does Plan.
 
 ## Needs you card
 
@@ -107,7 +107,7 @@ Checks out of fixes offer Try again, not Answer, because an answer is required t
 
 ### Answering a gate
 
-A question that comes with choices shows them as buttons, one click answering, with the free-text answer under them. The formats a question can take are in [asking-a-person.md](asking-a-person.md).
+A question that comes with options lists them as a [chat does](ui-chats.md#questions), one click answering, with the free-text answer under them. The formats a question can take are in [asking-a-person.md](asking-a-person.md).
 
 Every gate's card also has **Chat** (secondary): it opens a chat about the task and the run beside the card, resuming the one that exists. Its outcome answers the gate ([asking-a-person.md](asking-a-person.md#talking-it-through)).
 

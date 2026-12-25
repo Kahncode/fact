@@ -50,7 +50,7 @@
 .fx-nbar { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 6px; background: var(--paper-raised); border-bottom: 1px solid var(--border); flex: none; }
 .fx-nbar .ib { width: 44px; height: 44px; display: grid; place-items: center; flex: none; color: var(--ink); }
 .fx-nbar .where { flex: 1; min-width: 0; padding: 0 6px; display: flex; flex-direction: column; }
-.fx-nbar .where b { font: 600 18px/1.2 var(--font-heading); } .fx-nbar .where span { font-size: 12px; color: var(--ink-muted); }
+.fx-nbar .where b { font: 600 18px/1.2 var(--font-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fx-nbar .where span { font-size: 12px; color: var(--ink-muted); }
 .fx-nbar .logo { width: 32px; height: 32px; border-radius: var(--radius); background: var(--sage-soft); }
 .fx-bbar { display: flex; height: 60px; background: var(--paper-raised); border-top: 1px solid var(--border); margin-top: auto; flex: none; }
 .fx-bbar a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--ink-muted); text-decoration: none; }
