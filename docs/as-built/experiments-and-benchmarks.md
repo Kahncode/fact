@@ -127,6 +127,13 @@ No activity, harness or helper reads a run's experiments; the workflow passes a 
 
 A base's files may read an experiment. In a project that does not declare it, `self.experiment` returns None and records no exposure, so it never shows in that project's Experiments view; one declared and then deleted still shows as ended from its earlier exposures. fact's own `standard` reads `coder` (`.fact/project.yaml`): its `codex` and `pi` variants, at probability 0, run implement, the checks' fixes, address and every session of `ship` on Codex or on Pi with GLM, and review and learn stay on the workflow's harness ([standard workflow](standard-workflow.md)).
 
+A run without a `coder` variant then reads one experiment on Sonnet writing the code, chosen by its complexity, so each counts only its own runs:
+
+| Experiment | Read by | `sonnet` | Scorers |
+| --- | --- | --- | --- |
+| `sonnet_coder` | Trivial and standard runs | 0.5 | `rework`, `code_quality` |
+| `sonnet_coder_complex` | Complex runs | 0, for Compare | None: its live runs all ran on Opus, so an analysis would pay to judge one arm |
+
 ### Exposure
 
 A run's first `self.experiment(name)` of an experiment its project declares records its exposure: the experiment, the arm and the stage the run had reached (table `run_exposures`, the first kept). The names already seen are workflow state, so a replay records nothing twice. Recording is best effort.
@@ -179,7 +186,7 @@ It is an internal task, `fact:<project>/bench-<n>`: never ready, never in the Ta
 
 A copy starts where its task's first run did: a dry run's recorded base, or the merge base of a live run's PR head with the default branch. Otherwise it starts at the default branch's head. A commit given with the copy replaces it, repository by repository.
 
-`benchmarks:` in `.fact/project.yaml` sets `repetitions` (3, at most 20), `scorers`, `on_change` (true) and `drift`, a UTC cron.
+`benchmarks:` in `.fact/project.yaml` sets `repetitions` (3, at most 20), `scorers`, `on_change` (true) and `drift`, a UTC cron. fact's own sets only `scorers`, to `rework` and `code_quality`.
 
 A benchmark run is a dry run of a benchmark task (trigger `benchmark`), started as a background run after scoring runs, one per task at a time. It starts fresh: no handoff note, no instructions, no conversation.
 
