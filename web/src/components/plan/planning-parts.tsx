@@ -12,7 +12,7 @@ import { TaskLink } from "@/components/links";
 import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
 import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
-import { hasDraft } from "@/lib/planning-draft";
+import { holdsDraft, lastRun } from "@/lib/planning-draft";
 import type { Applied, Proposal } from "@/lib/proposal";
 
 // The planning variant of the session page (docs/spec/ui-chats.md, Planning view): the tasks Commit plan created, under
@@ -69,13 +69,17 @@ function EndedComposer({
   task,
   run,
   asked,
+  reading,
 }: {
   project: string;
   task: Task;
   run: Run;
   asked: readonly ChatQuestion[];
+  reading: boolean;
 }) {
-  const draft = hasDraft(task);
+  const last = lastRun(task.runs);
+  // the run read by itself says it ended before the task's copy does: its questions are asked at once
+  const draft = holdsDraft(last?.id === run.id ? run : last);
   const plan = usePlanTask(project);
   const navigate = useNavigate();
   const [composing, setComposing] = useState("");
@@ -116,6 +120,7 @@ function EndedComposer({
         draft
           ? {
               questions: asked,
+              reading,
               sent: plan.isPending || plan.isSuccess,
               refused: plan.isError,
               onAnswer: (answers) => {
@@ -144,14 +149,17 @@ export function PlanEnded({
   task,
   run,
   asked,
+  reading,
 }: {
   project: string;
   task: Task;
   run: Run | undefined;
   /** What a draft's agent asked and nobody answered. */
   asked: readonly ChatQuestion[];
+  /** The conversation, which holds what was asked, is being read. */
+  reading: boolean;
 }) {
   return run === undefined ? null : (
-    <EndedComposer project={project} task={task} run={run} asked={asked} />
+    <EndedComposer project={project} task={task} run={run} asked={asked} reading={reading} />
   );
 }

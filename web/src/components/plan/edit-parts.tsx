@@ -81,6 +81,7 @@ export function EditEnded({
   edit,
   message,
   asked,
+  reading,
   onStarted,
 }: {
   project: string;
@@ -88,6 +89,8 @@ export function EditEnded({
   message: string | undefined;
   /** What a draft's agent asked and nobody answered. */
   asked: readonly ChatQuestion[];
+  /** The conversation, which holds what was asked, is being read. */
+  reading: boolean;
   onStarted: (key: string) => void;
 }) {
   const start = useStartEdit(project);
@@ -130,6 +133,7 @@ export function EditEnded({
           draft
             ? {
                 questions: asked,
+                reading,
                 sent: start.isPending || start.isSuccess,
                 refused: start.isError,
                 onAnswer: (answers) => {

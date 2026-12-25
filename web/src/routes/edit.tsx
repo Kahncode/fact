@@ -111,6 +111,7 @@ function Editing({
           edit={edit}
           message={message}
           asked={model.asked}
+          reading={model.reading}
           onStarted={onStarted}
         />
       }

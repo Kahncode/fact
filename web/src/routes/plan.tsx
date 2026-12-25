@@ -125,7 +125,15 @@ function Planning({ project, task }: { project: string; task: Task }) {
           />
         )
       }
-      ended={<PlanEnded project={project} task={task} run={run} asked={model.asked} />}
+      ended={
+        <PlanEnded
+          project={project}
+          task={task}
+          run={run}
+          asked={model.asked}
+          reading={model.reading}
+        />
+      }
       panelName={answer.alone && "Answer"}
       panelCount={answer.alone ? undefined : changes.length + taskCount}
       panel={

@@ -11,6 +11,7 @@ import {
   RUN,
   SESSION,
   STARTED,
+  TASK,
   serve,
   tooltipOf,
 } from "@/routes/plan.fixtures";
@@ -192,4 +193,31 @@ test("a draft shows what its agent asked, its answers resume it, and answers sho
   expect(screen.getByRole("term")).toHaveTextContent("Which format?");
   expect(screen.getByRole("definition")).toHaveTextContent("CSV");
   expect(screen.queryByText(/Answer: CSV/)).toBeNull(); // the agent's text, never shown
+});
+
+test("a message to a chat just paused waits for what its agent asked, and answers it", async () => {
+  serve(SESSION, DRAFT);
+  let read: () => void = () => undefined;
+  const reading = new Promise<void>((resolve) => {
+    read = resolve;
+  });
+  server.use(
+    // the task's copy of the run is older than the run: still going
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json({ ...TASK, runs: [RUN] }),
+    ),
+    http.get("/api/v1/runs/{run_id}/conversation", async ({ response }) => {
+      await reading;
+      return response(200).json([ASKED]);
+    }),
+  );
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  await screen.findByText("Draft saved");
+  fireEvent.change(field(), { target: { value: "Only last year's" } });
+  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  read();
+  await cardOf();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(screen.getByText("2 of 2")).toBeInTheDocument();
 });

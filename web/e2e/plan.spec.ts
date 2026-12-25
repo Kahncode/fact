@@ -6,8 +6,8 @@ import { chatSwitch, PHONE, sheet } from "./phone";
 // The planning page against the seeded API (`scripts/seeded_api.py`): `demo` names `plan` as its planning workflow, and
 // `seeded_planning` stands in for its interactive step: an opening reply that asks two questions, then a reply carrying a
 // proposal (a parent and one sub-issue) that says the plan is complete, with a spec file changed; Commit plan says what
-// it created, Pause ends the run keeping its draft, a message to the draft starts it again and Discard deletes the draft,
-// leaving the composer, whose Send continues the session.
+// it created, Pause ends the run keeping its draft, the answers to a draft's questions start it again and Discard
+// deletes the draft, leaving the composer, whose Send continues the session.
 // The session is a chat: it opens in the Chats tab beside the list.
 
 /** New task's empty chat; the first Send creates the session task and opens its chat. */
@@ -65,15 +65,18 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   ).toBeVisible();
 });
 
-test("Pause keeps the draft, a message resumes it; Discard asks first and deletes it", async ({
+test("Pause keeps the draft, answering its questions resumes it; Discard asks first and deletes it", async ({
   page,
 }) => {
   await startSession(page, "Import items from CSV");
 
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByRole("status").getByText("Draft saved")).toBeVisible();
+  // The draft asks its two questions still: Send answers the one shown, and the last answer resumes the session.
+  const card = page.getByRole("group", { name: "The agent asks" });
   await page.getByRole("textbox", { name: "Message" }).fill("Skip empty rows");
   await page.getByRole("button", { name: "Send" }).click();
+  await card.getByRole("button", { name: /^Medium/ }).click();
   await expect(page.getByRole("status").getByText("Waiting for you")).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Conversation" }).getByText("Skip empty rows"),

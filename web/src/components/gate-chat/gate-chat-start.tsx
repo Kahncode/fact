@@ -90,10 +90,13 @@ export function GateFirstMessage({
 export function GateEnded({
   chat,
   asked,
+  reading,
 }: {
   chat: GateChatOut;
   /** What the agent asked and nobody answered. */
   asked: readonly ChatQuestion[];
+  /** The conversation, which holds what was asked, is being read. */
+  reading: boolean;
 }) {
   const { start, composing, setComposing, send } = useStart(chat);
   if (!chat.gate_open) return null;
@@ -106,6 +109,7 @@ export function GateEnded({
       onSend={send}
       asking={{
         questions: asked,
+        reading,
         sent: start.isPending || start.isSuccess,
         refused: start.isError,
         onAnswer: (answers) => {

@@ -9,6 +9,8 @@ import { everyRecommendation, type ChatQuestion, type QuestionAnswer } from "@/l
 /** What a composer needs to ask: the open questions, and what sends their answers. */
 export interface Asking {
   questions: readonly ChatQuestion[];
+  /** An ended chat's conversation is being read: `questions` may lack what it holds, so nothing is sent without them. */
+  reading?: boolean;
   /** The answers are being sent, or were: the card is hidden, its answers kept in case they are refused. */
   sent: boolean;
   /** The last send was refused: the words that went with it come back to the field. */

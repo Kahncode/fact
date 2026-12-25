@@ -76,7 +76,9 @@ export function Composer({
   const questions = useQuestions(asking, value, onChange);
   const commands = useChatCommands(project);
   const menu = useCommandMenu(questions ? NO_COMMANDS : commands, value, onChange);
-  const sendable = canSend && !disabled && Boolean(value.trim()) && !overLimit(value, max);
+  const unread = asking?.reading === true && asking.questions.length === 0;
+  const sendable =
+    canSend && !unread && !disabled && Boolean(value.trim()) && !overLimit(value, max);
   const send = () => {
     if (!sendable) return;
     if (questions) questions.next();

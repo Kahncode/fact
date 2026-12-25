@@ -125,7 +125,7 @@ function Session({
       discard={false}
       commit={null}
       tail={<AnswerRow answer={answer} />}
-      ended={<GateEnded chat={chat} asked={model.asked} />}
+      ended={<GateEnded chat={chat} asked={model.asked} reading={model.reading} />}
       panel={
         <AnswerPanel
           answer={answer}

@@ -117,6 +117,8 @@ export function useSession(
     stale,
     /** What the agent asks and nobody answered yet: the session's, else what an ended one's conversation left open. */
     asked: live ? (live.questions ?? NO_QUESTIONS) : going ? NO_QUESTIONS : openQuestions(messages),
+    /** The conversation is being read: what an ended session's agent asked may not be in `asked` yet. */
+    reading: conversation.isFetching,
     actionError: send.error ?? cancel.error ?? pause.error,
     /** Add `text` to the composer (a picked answer, a question about a card) and focus it. */
     append: (text: string) => {
