@@ -23,7 +23,7 @@
     Log: { ...IMPLEMENT, tab: "Log" },
     Answer: { ...IMPLEMENT, tab: "Answer" },
     "Files edited": { ...IMPLEMENT, tab: "Files edited" },
-    "Tasks it filed": { ...IMPLEMENT, tab: "Answer", filed: true },
+    "Tasks it filed": { ...IMPLEMENT, tabs: [...AGENT_TABS.slice(0, -1), "Tasks", "Answer"], tab: "Tasks" },
     "Tabs sheet": { ...IMPLEMENT, tab: "Transcript" },
     "Attempts sheet": { ...IMPLEMENT, tab: "Transcript" },
     "A running agent step": { run: RUNNING, node: 0, row: 0, title: "Implement", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "running", state: "Running", time: "6m 02s", cost: "$0.42", ended: "—" }, tabs: ["Prompt", "Inputs", "Transcript", "Log"], tab: "Transcript" },
@@ -104,7 +104,7 @@
     Log: () => K.logView({ label: "Latest", lines: K.LONG }),
     Answer: () => `<div style="flex:1;overflow:auto">${ANSWER}</div>`,
     "Files edited": files,
-    "Tasks it filed": () => `<div style="flex:1;overflow:auto">${ANSWER}</div>`,
+    "Tasks it filed": K.filed,
     "Tabs sheet": () => K.transcript({}, ROWS()),
     "Attempts sheet": () => K.transcript({}, ROWS()),
     "A running agent step": running,
@@ -129,7 +129,7 @@
 
   // ---- the narrow layout: the step as its own page, its tabs one button opening a sheet, its details
   // under its state, time and cost, the error stepper docked under the thumb ----
-  const TAB_ICON = { Prompt: "instruct", Inputs: "queue", Instructions: "user", Transcript: "agent", Log: "script", "Files edited": "edit", Answer: "done" };
+  const TAB_ICON = { Prompt: "instruct", Inputs: "queue", Instructions: "user", Transcript: "agent", Log: "script", "Files edited": "edit", Tasks: "tasks", Answer: "done" };
   const SHEETS = {
     "Tabs sheet": { label: "Output", rows: (s) => s.tabs.map((tab) => ({ row: [TAB_ICON[tab], tab, { Instructions: 2, "Files edited": 3 }[tab]], current: tab === s.tab })) },
     "Attempts sheet": { label: "Attempts", rows: (s) => s.attempts.map((attempt) => ({ row: ["runs", attempt, attempt === s.attempt ? "Passed, 11m 12s" : "Passed, 14m 00s"], current: attempt === s.attempt })) },
@@ -148,7 +148,7 @@
     const body = BODY[state]().replace(/<span class="fx-errors"[\s\S]*?<\/span><\/span>/, "").replace(/<div class="fx-otbar">[\s\S]*?<\/div>(?=<div class="fx-(trans|ofill))/, (bar) => (bar.includes("fx-tpos") ? bar.replace(/<button[\s\S]*?<\/button>/, "") : ""));
     const open = SHEETS[state] ? sheet(SHEETS[state].rows(s), SHEETS[state].label) : "";
     const about = s.tabs ? "" : `<div class="stack" style="gap:0">${K.stepDetails({ ...d, open: true })}</div>`;
-    return `<div class="mk-fill fx-npage"><div class="hd">${status}${tabs}</div><div class="bd">${before}${s.filed ? K.filed() : ""}${body}${about}</div>${dock}</div>${open}`;
+    return `<div class="mk-fill fx-npage"><div class="hd">${status}${tabs}</div><div class="bd">${before}${body}${about}</div>${dock}</div>${open}`;
   }
   const narrow = (state) => ({ back: true, title: STEPS[state].title, line: `${DATA.project} · ${STEPS[state].run.key}`, bottomBar: false });
 
