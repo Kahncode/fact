@@ -15,6 +15,8 @@ export interface AlternativePath {
   returnsTo?: string;
   /** Where it goes when it returns further back: "↺ back to Implement". */
   note?: string;
+  /** The stage `note` names: a move there is said by the note, not drawn. */
+  notedStage?: string;
 }
 
 export interface Loop {
@@ -40,7 +42,11 @@ function alternativePath(
   if (stage.returns_to && main.has(stage.returns_to))
     return { stage: stage.id, leavesFrom, returnsTo: stage.returns_to };
   const further = stage.loops_to && labels.get(stage.loops_to);
-  return { stage: stage.id, leavesFrom, ...(further && { note: `↺ back to ${further}` }) };
+  return {
+    stage: stage.id,
+    leavesFrom,
+    ...(further && { note: `↺ back to ${further}`, notedStage: stage.loops_to ?? "" }),
+  };
 }
 
 export function shapeOf(

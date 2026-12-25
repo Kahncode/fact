@@ -128,6 +128,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `started_by`, `started_by_user`: `person` or `scheduler` (the factory itself, a restart included), and which person.
 - `worker_version`, `home_sha`, `fact_version`, `config_version`: the version that ran it, down to the tree hash of its `.fact/`.
 - `manifest`: the stage graph of that version, so an old run still draws its own graph.
+- `manifest_shape`: the hash of the manifest's shape, set with it, so SQL can pick one workflow version's runs ([insights](insights.md#edge-shares-and-moves)). Null without a manifest, and for a run recorded before the column existed, whose moves are therefore not counted among its version's.
 - `end`: why a `needs_human` run ended, when one of the framework's loops said so: the stage, the attempt, the limit and the cause.
 - `pool`: the pool of the slot it holds, or held last; NULL until a restart's first grant.
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).

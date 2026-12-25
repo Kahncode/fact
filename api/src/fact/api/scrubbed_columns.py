@@ -181,6 +181,7 @@ EXEMPT: dict[str, str] = {
     "runs.forced_experiment": "the experiment a person forced, from the project's config",
     "runs.forced_variant": "the variant a person forced, from the project's config",
     "runs.manifest": "the workflow's stage graph, from its code",
+    "runs.manifest_shape": _HASH,
     "sign_in_codes.code_hash": _HASH,
     "runs.pool": _NAME,
     "steps.id": _ID,

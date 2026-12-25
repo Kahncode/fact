@@ -1,7 +1,7 @@
 """
 A long wait's push that fails is retried on workflow timers for an hour (`fact.sdk.long_waits`).
 
-One that recovers within the hour goes on, through a worker that keeps no run in memory (as a restarted one); one still
+One that recovers within the hour goes on, through a worker restart during the retries; one still
 failing at the hour ends the run `failed`, naming what was not pushed, with the workspace never torn down.
 """
 
@@ -10,6 +10,7 @@ from fact.core.enums import RunOutcome
 from fact.core.git_inputs import CheckpointResult
 from fact.core.review_inputs import Comment
 from fact.core.types import RunResult
+from gate_harness import until_status
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import STANDARD, run_standard, workers
@@ -54,7 +55,7 @@ async def test_a_push_failing_for_an_hour_ends_the_run_failed_naming_what_was_no
 async def test_a_push_recovering_within_the_hour_goes_on_through_a_restarted_worker() -> None:
     fakes = _fakes(failures=ATTEMPTS_IN_AN_HOUR - 1)
     env = await time_skipping_env()
-    async with workers(env.client, fakes, STANDARD, cached=False):  # every task replays, as after a restart
+    async with workers(env.client, fakes, STANDARD, cached=False):  # no sticky queue to wait out once stopped
         handle = await env.client.start_workflow(
             STANDARD.run,
             issue_run_input(),
@@ -63,9 +64,15 @@ async def test_a_push_recovering_within_the_hour_goes_on_through_a_restarted_wor
             result_type=RunResult,
         )
         try:
-            result = await handle.result()
-        finally:
+            await until_status(handle, lambda s: (s.waiting or "").startswith("retrying in"), idle=True, timer=True)
+        except BaseException:
             await terminate_if_running(handle)
+            raise
+    try:
+        async with workers(env.client, fakes, STANDARD):  # a new worker replays the run, its retry loop included
+            result = await handle.result()
+    finally:
+        await terminate_if_running(handle)
 
     assert result.outcome == RunOutcome.SUCCEEDED
     assert _wait_checkpoints(fakes) == ATTEMPTS_IN_AN_HOUR

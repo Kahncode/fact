@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from fact.core.artifacts import scrubbed
+from fact.core.artifacts import InvalidArtifactKeyError, scrubbed, validate_key
 from fact.core.enums import StepExecutor, StepStatus
 from fact.core.http_retry import RETRY_STATUSES
 from fact.core.logging import get_logger
@@ -50,7 +50,7 @@ def _usage_fields(usage: Usage) -> dict[str, Any]:
 
 
 class StepApi:
-    """The API and store calls of `StepReporter`, which sets `_base`, `_http`, `_policy`, `_sleep`, `held` and `_machine_id`."""
+    """The API and store calls of `StepReporter`, which sets `_base`, `_http`, `_policy`, `_sleep`, `_log_dir`, `held` and `_machine_id`."""
 
     _machine_id: str | None = (
         None  # the runner's machine, recorded on each step it runs; None: on none (a control activity's)
@@ -142,6 +142,29 @@ class StepApi:
             return None
         response = await self._send("download artifact", "GET", url, storage=lambda: ())
         return response.content if response is not None else None
+
+    async def local_artifact(self, key: str) -> bytes | None:
+        """
+        Read a step's artifact from this machine's step logs, where its step wrote it, scrubbed as its upload is.
+
+        None when the file is not here or cannot be read or scanned: what is on disk is raw, never to be used as is.
+        """
+        try:
+            return await asyncio.to_thread(self._local_scrubbed, key)
+        except (OSError, SecretsError) as exc:
+            log.warning("report_failed", what="read local artifact", error=str(exc) or type(exc).__name__)
+            return None
+
+    def _local_scrubbed(self, key: str) -> bytes | None:
+        try:
+            top, *parts = validate_key(key).split("/")
+        except InvalidArtifactKeyError:
+            return None
+        root = self._log_dir.resolve()
+        path = root.joinpath(*parts).resolve()
+        if top != "runs" or not path.is_relative_to(root) or not path.is_file():
+            return None
+        return self._scrubbed(path)
 
     async def upload(self, key: str, path: Path, *, scrubbed: bool = False) -> bool:
         """

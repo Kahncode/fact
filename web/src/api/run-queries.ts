@@ -50,6 +50,28 @@ export function runQuery(runId: string) {
   });
 }
 
+/**
+ * The moves any run of this run's workflow version made (docs/spec/ui-runs.md, Where the shape comes from), read once a
+ * page load: no change hint names its key, so the graph's layout never changes under the reader.
+ */
+export function runMovesQuery(runId: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: ["run-moves", runId],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/runs/{run_id}/moves", {
+        params: { path: { run_id: runId } },
+      });
+      if (error) {
+        throw new Error("could not load the workflow's moves", { cause: error });
+      }
+      return data;
+    },
+    enabled,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+}
+
 /** The run's scores (docs/spec/experiments.md, Measures): named numbers its scorers wrote. */
 export function runScoresQuery(runId: string) {
   return queryOptions({

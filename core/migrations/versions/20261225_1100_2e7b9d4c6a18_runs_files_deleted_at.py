@@ -5,8 +5,8 @@ runs.files_deleted_at and runs.handoff_kept: when a run's files were deleted, an
 task sync finds the runs due and the notes kept by.
 
 Revision ID: 2e7b9d4c6a18
-Revises: c8d2f6a41b07
-Create Date: 2026-12-25 09:00:00.000000
+Revises: a7d3f9c15e62
+Create Date: 2026-12-25 11:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "2e7b9d4c6a18"
-down_revision: str | None = "c8d2f6a41b07"
+down_revision: str | None = "a7d3f9c15e62"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -1838,6 +1838,30 @@
         "title": "DropIn",
         "type": "object"
       },
+      "EdgeRuns": {
+        "description": "How many runs went this way when they first moved on from `source`.",
+        "properties": {
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "runs"
+        ],
+        "title": "EdgeRuns",
+        "type": "object"
+      },
       "EditIn": {
         "properties": {
           "message": {
@@ -10709,6 +10733,25 @@
         "title": "StageInsight",
         "type": "object"
       },
+      "StageMove": {
+        "description": "A move a run made from one stage to another.",
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target"
+        ],
+        "title": "StageMove",
+        "type": "object"
+      },
       "StageOutcome": {
         "properties": {
           "attempt": {
@@ -13986,6 +14029,13 @@
             "title": "Days",
             "type": "array"
           },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/EdgeRuns"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
           "from": {
             "format": "date-time",
             "title": "From",
@@ -14022,6 +14072,13 @@
             "title": "Models",
             "type": "array"
           },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/StageMove"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -14052,6 +14109,10 @@
           "tokens": {
             "$ref": "#/components/schemas/TokenTotals"
           },
+          "version_runs": {
+            "title": "Version Runs",
+            "type": "integer"
+          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/VersionInsight"
@@ -14078,7 +14139,10 @@
           "headline",
           "time_days",
           "versions",
-          "manifest"
+          "manifest",
+          "version_runs",
+          "edges",
+          "moves"
         ],
         "title": "WorkflowInsights",
         "type": "object"
@@ -22231,6 +22295,50 @@
           }
         },
         "summary": "Record Message"
+      }
+    },
+    "/api/v1/runs/{run_id}/moves": {
+      "get": {
+        "description": "Every move a run of this run's workflow version ever made: what its graph draws beside its declarations.",
+        "operationId": "get_run_moves_api_v1_runs__run_id__moves_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StageMove"
+                  },
+                  "title": "Response Get Run Moves Api V1 Runs  Run Id  Moves Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run Moves"
       }
     },
     "/api/v1/runs/{run_id}/outputs": {
