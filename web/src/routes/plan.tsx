@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 
 import { newChatChoicesQuery } from "@/api/chat-choice-queries";
 import type { Schemas } from "@/api/client";
@@ -61,6 +62,12 @@ function Planning({ project, task }: { project: string; task: Task }) {
   const latest = planningRun(task);
   // the run a message to the draft started, shown at once: the task, which names its runs, is slower to read again
   const [started, setStarted] = useState<string>();
+  // rendered before the start's refetch: the run's reads go first, and the ended run's are not made again
+  const show = (runId: string) => {
+    flushSync(() => {
+      setStarted(runId);
+    });
+  };
   const ahead = started !== undefined && !task.runs.some((run) => run.id === started);
   const model = useSession(ahead ? started : latest?.id, ahead ? "queued" : latest?.status, true);
   const { run, live, waiting, stale } = model;
@@ -122,7 +129,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
           />
         )
       }
-      ended={<PlanEnded project={project} task={task} run={run} onStarted={setStarted} />}
+      ended={<PlanEnded project={project} task={task} run={run} onStarted={show} />}
       panelName={answer.alone && "Answer"}
       panelCount={answer.alone ? undefined : changes.length + taskCount}
       panel={

@@ -86,19 +86,19 @@ test("a stopped session's draft keeps its composer: Send resumes it with the mes
 test("a message to a draft shows the run it started before the task is read again", async () => {
   const stopped = { ...RUN, status: "finished", outcome: "stopped" };
   serve(SESSION, stopped);
-  let taskReads = 0;
+  let resumed = false;
   server.use(
     http.get("/api/v1/projects/{project}/tasks/{key}", async ({ response }) => {
-      taskReads += 1;
-      if (taskReads > 1) await new Promise(() => undefined); // the read after Send never answers
+      if (resumed) await new Promise(() => undefined); // the read after Send never answers
       return response(200).json({ ...TASK, runs: [stopped] });
     }),
     http.get("/api/v1/runs/{run_id}", ({ params, response }) =>
       response(200).json(params.run_id === STARTED.run_id ? { ...RUN, id: "r2" } : stopped),
     ),
-    http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ response }) =>
-      response(201).json({ key: KEY, run: STARTED }),
-    ),
+    http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ response }) => {
+      resumed = true;
+      return response(201).json({ key: KEY, run: STARTED });
+    }),
   );
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
