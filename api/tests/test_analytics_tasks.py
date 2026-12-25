@@ -97,9 +97,10 @@ async def test_a_task_action_sends_its_event_with_the_time_since_the_task_was_cr
 
 
 async def test_a_refused_action_sends_nothing(app: FastAPI, github: MirrorGitHub, posthog: StubPostHog) -> None:
+    github.add(9, "type:human")
     ada, _, _ = await _member(app, github)
     async with ada:
-        response = await ada.post(f"{TASKS}/gh:acme/app%231/ready")  # an idea is never marked ready
+        response = await ada.post(f"{TASKS}/gh:acme/app%239/ready")  # a human task is never marked ready
 
     assert response.status_code == HTTPStatus.CONFLICT
     assert posthog.of(AnalyticsEvent.TASK_MARKED_READY) == []

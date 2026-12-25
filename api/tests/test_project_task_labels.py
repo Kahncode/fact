@@ -49,5 +49,10 @@ async def test_each_field_given_replaces_its_labels_and_the_rest_stay(
     # a field left out keeps its label
     await client.patch(f"{TASKS}/gh:acme/app%231/labels", json={"ready": True})
     assert set(github.issues[1].labels) == expected - {"fact:planned"} | {"fact:ready"}
+    # an idea is one no more, whichever way the switch goes
+    for ready, label in ((True, "fact:ready"), (False, "fact:planned")):
+        github.add(3, "Fact:Idea", "fact:ready", "area:ui")
+        await client.patch(f"{TASKS}/gh:acme/app%233/labels", json={"ready": ready})
+        assert set(github.issues[3].labels) == {label, "area:ui"}
     closed = await client.patch(f"{TASKS}/gh:acme/app%232/labels", json={"priority": "low"})
     assert closed.status_code == 409  # noqa: PLR2004

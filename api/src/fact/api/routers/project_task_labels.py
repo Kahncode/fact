@@ -2,9 +2,9 @@
 Editing fact's labels on a task from its page: ready or planned, priority, work type and complexity.
 
 `docs/spec/ui-tasks.md`, Tasks; the labels are in `docs/spec/task-tracker.md`, Labels. `PATCH
-/projects/{project}/tasks/{key}/labels` sets each field it is given and leaves the others: `ready` swaps `fact:ready`
-and `fact:planned`; `priority`, `type` and `complexity` replace every label of their prefix with the one chosen
-(`type:epic` and `type:human` are not work types and stay). A human task is never set ready (409). One task source reads the issue and writes the labels in one call, then the
+/projects/{project}/tasks/{key}/labels` sets each field it is given and leaves the others: `ready` leaves `fact:ready`
+or `fact:planned` alone of fact's state labels (an idea is one no more); `priority`, `type` and `complexity` replace
+every label of their prefix with the one chosen (`type:epic` and `type:human` are not work types and stay). A human task is never set ready (409). One task source reads the issue and writes the labels in one call, then the
 issue is hydrated into the mirror (best effort), whose change fills the project's pool, as Mark ready does. An internal
 task keeps these fields in its schedule's file (422); a closed issue is 409.
 
@@ -23,7 +23,7 @@ from fact.api.schedule_switch import switch_schedule
 from fact.api.task_schemas import TaskOut
 from fact.core.logging import get_logger
 from fact.core.tasks import is_internal
-from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL, is_human_task
+from fact.core.tasks.github_fields import is_human_task, state_labels
 from fact.core.types import EPIC_TYPE, HUMAN_TYPE, Complexity, Priority, TaskType
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from pydantic import BaseModel
@@ -61,9 +61,9 @@ def label_changes(labels: tuple[str, ...], change: TaskLabelsIn) -> tuple[list[s
     add: list[str] = []
     remove: list[str] = []
     if change.ready is not None:
-        on, off = (READY_LABEL, PLANNED_LABEL) if change.ready else (PLANNED_LABEL, READY_LABEL)
-        add += [on] if on not in have else []
-        remove += [n for n in labels if n.lower() == off]
+        on, off = state_labels("ready" if change.ready else "planned")
+        add += [n for n in on if n not in have]
+        remove += [n for n in labels if n.lower() in off]
     for prefix, value in (("priority", change.priority), ("type", change.type), ("complexity", change.complexity)):
         more, fewer = _replace(labels, prefix, value)
         add += more

@@ -68,6 +68,8 @@ function Choice<T extends string>({
 }
 
 const ISSUE_HINTS = { ready: "the scheduler may start it", planned: "not approved yet" };
+/** A human task's switch, off for good: what it says instead of Planned, and why. */
+const HUMAN_WORDS = { state: "Never ready", why: "only a person does it" };
 const SCHEDULE_HINTS = { ready: "runs when it fires", planned: "its fires are ignored" };
 
 function ReadySwitch({
@@ -75,29 +77,33 @@ function ReadySwitch({
   onChange,
   disabled,
   hints = ISSUE_HINTS,
+  human = false,
 }: {
   ready: boolean;
   onChange: (ready: boolean) => void;
   disabled: boolean;
   hints?: { ready: string; planned: string };
+  /** A human task's: off whatever its labels say, with the reason. */
+  human?: boolean;
 }) {
+  const on = ready && !human;
+  const state = human ? HUMAN_WORDS.state : on ? "Ready" : "Planned";
+  const hint = human ? HUMAN_WORDS.why : on ? hints.ready : hints.planned;
   return (
     <Writes className="flex w-full">
       {(readOnly) => (
         <Switch
-          checked={ready}
+          checked={on}
           aria-label="Ready"
-          disabled={disabled || readOnly}
+          disabled={disabled || readOnly || human}
           onChange={() => {
-            onChange(!ready);
+            onChange(!on);
           }}
           className="w-full gap-2"
         >
           <span>
-            {ready ? "Ready" : "Planned"}
-            <span className="text-xs text-muted-foreground">
-              {` · ${ready ? hints.ready : hints.planned}`}
-            </span>
+            {state}
+            <span className="text-xs text-muted-foreground">{` · ${hint}`}</span>
           </span>
         </Switch>
       )}
@@ -137,6 +143,7 @@ function EditableFields({ project, task }: { project: string; task: Detail }) {
       <Section term="Ready">
         <ReadySwitch
           ready={ready}
+          human={isHumanTask(task)}
           disabled={busy}
           onChange={(on) => {
             change({ ready: on });

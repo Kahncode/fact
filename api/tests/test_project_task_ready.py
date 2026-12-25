@@ -1,6 +1,7 @@
 """Mark ready and Release on a task (`fact.api.routers.project_task_ready`)."""
 
 # ruff: noqa: F811 - fixtures imported from project_tasks_env by name
+from fact.api.candidates import ready_tasks
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import MirrorGitHub
@@ -23,13 +24,28 @@ async def test_mark_ready_adds_the_label_and_mirrors_it(
     assert (await client.post(f"{TASKS}/gh:acme/app%232/ready")).status_code == 409  # noqa: PLR2004 - closed
 
 
-async def test_mark_ready_refuses_an_idea(client: AsyncClient, github: MirrorGitHub) -> None:
-    labels = list(github.issues[12].labels)
-
+async def test_mark_ready_makes_an_idea_a_ready_task_the_scheduler_may_start(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub
+) -> None:
     response = await client.post(f"{TASKS}/gh:acme/app%2312/ready")
 
-    assert response.status_code == 409  # noqa: PLR2004
-    assert github.issues[12].labels == labels
+    assert response.status_code == 200  # noqa: PLR2004
+    assert (response.json()["state"], response.json()["labels"]) == ("ready", [READY])
+    assert github.issues[12].labels == [READY]
+    async with app.state.sessions() as session:
+        candidates = await ready_tasks(app.state.settings, session)
+    assert "gh:acme/app#12" in [task.task_key for task in candidates.tasks]
+
+
+async def test_a_human_task_is_never_marked_ready_on_either_route(client: AsyncClient, github: MirrorGitHub) -> None:
+    labels = ["type:human", NEEDS_HUMAN, "fact:idea"]
+    github.add(13, *labels)
+
+    marked = await client.post(f"{TASKS}/gh:acme/app%2313/ready")
+    switched = await client.patch(f"{TASKS}/gh:acme/app%2313/labels", json={"ready": True})
+
+    assert (marked.status_code, switched.status_code) == (409, 409)
+    assert github.issues[13].labels == labels
 
 
 async def test_release_removes_the_hold_and_resolves_its_notification(
