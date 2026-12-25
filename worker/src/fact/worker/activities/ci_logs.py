@@ -1,12 +1,14 @@
 """
-`write_ci_logs`: the failed CI jobs' whole logs, from the artifact store into the run's workspace, for the CI fix.
+`write_ci_logs`: the failed CI jobs' whole logs, written into the run's workspace for the CI fix.
 
 `wait_for_ci` stores each failed GitHub Actions job's log whole as an artifact of its step (`failures[].log_ref`) and
 hands the fix session only an excerpt; the session cannot open the artifact store. Before the fix, the workflow has
 this activity write each log at `<root>/.fact-ci/<name>` (`CI_LOGS_DIR`), beside the clones and outside every
 repository, so no clone's `git status` lists it and nothing commits it, and names the paths in the session's context
-(`fact.sdk.failures.ci_failure_context`). It returns the path of each log written, by artifact key; a log the store no
-longer gives is left out (the excerpt still says what failed), and a write the runner refuses is retried.
+(`fact.sdk.failures.ci_failure_context`). Each log is read from this machine's step logs when `wait_for_ci` wrote it
+there, scrubbed as its upload was, so nothing is downloaded back; else from the store (`StepApi.local_artifact`).
+It returns the path of each log written, by artifact key; a log neither gives is left out (the excerpt still says what
+failed), and a write the runner refuses is retried.
 """
 
 import re
@@ -44,7 +46,9 @@ class CILogActivities:
         written: dict[str, str] = {}
         with bind_run(spec.run_id):
             for key in spec.logs:
-                data = await self._reporter.download(key)
+                data = await self._reporter.local_artifact(key)
+                if data is None:
+                    data = await self._reporter.download(key)
                 if data is None:
                     log.warning("ci_log_unavailable", key=key)
                     continue
