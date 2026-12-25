@@ -52,7 +52,7 @@ function OptionRow({
     chosen && !several && "bg-paper-sunken", // what Back shows was picked
   );
   const cap = (
-    <span aria-hidden="true">
+    <span aria-hidden="true" className="max-lg:hidden">
       <Kbd>{number}</Kbd>
     </span>
   );

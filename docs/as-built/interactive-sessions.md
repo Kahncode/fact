@@ -35,7 +35,7 @@ On a harness declaring `instructions` (Claude Code, Pi), the step's context, ren
 
 A turn that ended `command` (the agent ran `/compact`, or the harness refused a command a chat does not offer) is no failure: its text joins the conversation as a `fact` message of source `command`, which the page shows as a notice row, and the output and whether the plan is complete stay as they were.
 
-The turn's answer is structured: a required `reply`, first, then an optional `output` of the step's model. An `output` that does not validate leaves the previous one standing, and both sides are told.
+The turn's answer is structured: a required `reply`, first, then the `questions` it asks (below), then an optional `output` of the step's model. An `output` that does not validate leaves the previous one standing, and both sides are told.
 
 The reply is a field of the answer, and not the text the agent writes before it, because a model may return that text as a short progress summary in a thinking block. A tool's input is never summarised. It comes first so that it is written, and streamed to the person, before the output.
 
@@ -46,6 +46,14 @@ The reply ends the turn: the state is `waiting` as soon as it is recorded, and t
 A turn that fails is said in the conversation and the step waits again. A `writes=False` step checkpoints nothing.
 
 An edit lives in workflow state as the current output, so what a person edited is what an apply or a commit writes. The agent hears of it with the next message. It is not a message of the conversation.
+
+### Questions
+
+What the agent asks the person is data: `questions` in the turn's answer (`fact.core.chat_questions.ChatQuestion`), each with its text, 2 to 4 options (a label and what it means) or none for an open question, `recommended` on the option the agent would take, and `several` when more than one can be chosen. It is not the answer's `question`, which is what a blocked step asks. A list that does not validate is refused as an `output` is: no question shows, and both sides are told.
+
+The open questions are kept twice: in the session's state, which its status serves (`SessionStatus.questions`), so a reload and a worker restart still have them; and on the agent's message (`task_messages.questions`), where a draft's page reads them once the run ended. They are open until the person's next message starts its turn. Two turns leave them open: one that ran a command such as `/compact`, and the agent's own fix of a failed check when it asks nothing new. While one is open, a commit is refused.
+
+The answers go back as one message: a send carries `answers` (`QuestionAnswer`: the question, the options chosen, the person's words) in place of its text, never both (422). The API writes the message's text from them (`fact.api.question_answers`, `answers_text`), each question with its answer under it and `(not answered)` for one skipped, which is what the agent reads. The answers are also stored on the message (`task_messages.answers`), so the page shows each under its question without parsing the text. Every route that takes a chat's message takes them: a session's, and the start of a draft's, a gate's chat's and an AI edit's run.
 
 ### Limits and checks
 

@@ -24,6 +24,19 @@
       ["No, keep both", "Blocked for tasks, Waiting for runs."],
     ],
   };
+  const ASK_SEVERAL = {
+    at: 2,
+    of: 3,
+    all: false,
+    several: [0, 1],
+    text: "Which pages change with it?",
+    options: [
+      ["The queue", "Where the two words meet.", true],
+      ["The task's page", "Its state, at the top.", true],
+      ["The Inbox", "Its cards name the state."],
+    ],
+  };
+  const ASK_OPEN = { at: 3, of: 3, all: false, text: "What do you call it when you talk about it?" };
   const H2 = M.answers([["Should Blocked become Waiting?", "Yes, with what it waits for"], ["Should the glossary keep Blocked?", "No, one word is enough"]], { who: me });
   const T2 = M.turn(["The plan is complete: two spec files and three tasks, the first one ready.", "The glossary keeps one word, Waiting: I edited its entry rather than adding one."], {
     work: M.fold("Worked 1m 02s · ran 5 commands · edited 2 files"),
@@ -138,6 +151,8 @@
     Answering: () => working([...ASKED, M.user("/compact", { who: me }), M.notice("Context compacted · 182K → 2.7K tokens"), H2, M.live("Thinking", "12s")]),
     "Background work": () => working([...ASKED, H2, BACKGROUND, M.queued("Also say it on the Inbox's cards.")], { line: REPLACED }),
     "Your turn with a question": () => waiting(ASKED, { ask: ASK }),
+    "Your turn: several options": () => waiting(ASKED, { ask: ASK_SEVERAL }),
+    "Your turn: an open question": () => waiting(ASKED, { ask: ASK_OPEN }),
     "Command menu": () => waiting([...ASKED, M.user("/compact", { who: me }), M.notice("Context compacted · 182K → 2.7K tokens")], { value: "/", menu: true }),
     "Ready to commit": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…" }), opened: "c-12" }),
     "Plan: a task opened": () => ({ ...waiting(DONE, { ready: true, tab: "Tasks", open: true, facts: "2 turns · $0.86", placeholder: "Ask for a change to the plan…", phoneTab: "Plan" }), opened: "c-12" }),
