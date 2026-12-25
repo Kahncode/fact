@@ -3,7 +3,7 @@ Where a task's latest run is while it goes, for the Tasks page's status: its sta
 
 Read in bulk from the runs' steps, never from Temporal (the run page's live `status` query is one run at a time):
 
-- `gate`: its current step is a gate waiting for an answer (a plan to approve, a question to answer);
+- `gate`: its current step is another gate waiting for an answer (a plan to approve, a question to answer);
 - `review`: its current step is `ChangeSet`'s `wait_for_review`;
 - `ci`: its current step is `wait_for_ci`.
 
@@ -43,9 +43,11 @@ _STAGE_WAITS = {WAIT_FOR_REVIEW: RunWait.review, WAIT_FOR_CI: RunWait.ci}
 def _wait(step: Any) -> RunWait | None:  # noqa: ANN401 - a row of `_latest`
     if step.status == StepStatus.FINISHED:
         return None
+    if wait := _STAGE_WAITS.get(step.stage_id):  # before the executor: the review wait is recorded as a gate step
+        return wait
     if step.executor == StepExecutor.GATE and step.status == StepStatus.WAITING:
         return RunWait.gate
-    return _STAGE_WAITS.get(step.stage_id)
+    return None
 
 
 async def _latest(session: AsyncSession, run_ids: list[str]) -> dict[str, Any]:
