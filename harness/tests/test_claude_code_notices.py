@@ -63,6 +63,7 @@ def test_noise_and_foreground_subagent_tasks_give_no_notice() -> None:
         {"type": "system", "subtype": "thinking_tokens", "estimated_tokens": 50},
         {"type": "system", "subtype": "status", "status": "requesting"},
         {"type": "tool_progress", "tool_use_id": "t1", "elapsed_time_seconds": 2},
+        {"type": "system", "subtype": "task_progress", "task_id": "a1", "description": "Running git ls-files"},
         {"type": "command_lifecycle", "state": "started"},
         {"type": "keep_alive"},
         {"type": "stream_event", "event": {"type": "message_start"}},

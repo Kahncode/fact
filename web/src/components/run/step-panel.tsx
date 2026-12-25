@@ -3,7 +3,6 @@ import { StepOutput } from "@/components/output/step-output";
 import { GateStep } from "@/components/run/gate-answer";
 import { CheckpointWarnings, StepDetails, Warnings } from "@/components/run/step-details";
 import { hasOutput, stepCost, stepDuration } from "@/components/run/step-facts";
-import { StepTasks } from "@/components/run/step-tasks";
 import { CloseButton } from "@/components/ui/close-button";
 import { ContentTabs } from "@/components/ui/content-tabs";
 import { Heading } from "@/components/ui/heading";
@@ -20,7 +19,7 @@ type Step = Schemas["StepOut"];
 // The panel of a step attempt, opened from its node in the graph or its row in the steps table
 // (docs/spec/ui-runs.md, Run graph): one tab per attempt of its stage, and one per checkpoint after it, each with its log
 // and transcript filling the panel's height like a file in an editor, and its details (`StepDetails`) folded above them
-// under a one-line summary; a gate also asks its question, and a step that filed tasks lists them. A narrow window
+// under a one-line summary; a gate also asks its question. A narrow window
 // shows the step on a page of its own instead (`StepPage`).
 
 /** The details, folded under a summary line when the output takes the panel; open when there is no output. */
@@ -63,8 +62,7 @@ function Attempt({
       <Warnings step={step} />
       <CheckpointWarnings run={run} step={step} />
       <Details step={step} now={now} open={!output} />
-      <StepTasks step={step} project={project} />
-      {output && <StepOutput key={step.id} step={step} steering={steering} />}
+      {output && <StepOutput key={step.id} step={step} project={project} steering={steering} />}
     </div>
   );
 }

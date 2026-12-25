@@ -6,7 +6,6 @@ import { StepOutput } from "@/components/output/step-output";
 import { GateStep } from "@/components/run/gate-answer";
 import { CheckpointWarnings, StepDetails, Warnings } from "@/components/run/step-details";
 import { hasOutput, stepCost, stepDuration } from "@/components/run/step-facts";
-import { StepTasks } from "@/components/run/step-tasks";
 import { Sheet, SheetItem } from "@/components/ui/sheet";
 import { StatusDot } from "@/components/ui/status-dot";
 import { stepState, stepStatus } from "@/lib/run-status";
@@ -123,14 +122,13 @@ function Summary({
   );
 }
 
-/** What the page shows over its output, or alone: a gate's card, what was cut, the tasks it filed. */
+/** What the page shows over its output, or alone: a gate's card, what was cut. */
 function Above({ run, step, project }: { run: Run; step: Step; project: string | undefined }) {
   return (
     <>
       {step.executor === "gate" && <GateStep run={run} step={step} project={project} />}
       <Warnings step={step} />
       <CheckpointWarnings run={run} step={step} />
-      <StepTasks step={step} project={project} />
     </>
   );
 }
@@ -186,7 +184,7 @@ export function StepPage({
         </section>
       )}
       {output ? (
-        <StepOutput key={step.id} step={step} steering={steering} above={above} />
+        <StepOutput key={step.id} step={step} project={project} steering={steering} above={above} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
           {above}

@@ -419,7 +419,7 @@ Read these pages of fact's docs for agents first, at the version this factory ru
   <h3 class="sub">Chats</h3>
   <div class="pair"><div class="specimen">
     <div class="stack" style="gap:8px;width:300px">
-      <div class="row"><b style="font-family:var(--font-heading);font-size:18px">Chats</b><button class="fx-btn secondary sm" style="margin-left:auto"><svg class="fx-icon"><use href="#i-ai"/></svg>New chat</button></div>
+      <div class="row"><b style="font-family:var(--font-heading);font-size:18px">Chats</b><button class="fx-btn default sm" style="margin-left:auto"><svg class="fx-icon"><use href="#i-ai"/></svg>New chat</button></div>
       <div class="fx-seg"><button aria-pressed="true">All <b>4</b></button><button>Your turn <b>1</b></button></div>
       <ul class="fx-chats">
         <li aria-current="true"><i class="fx-dot queued"></i><span class="body"><span>Group runs by workflow</span><span class="state" style="color:var(--ink-muted)">Draft</span><span class="last">Which view first?</span></span><span class="side">2 h ago<span class="fx-tag muted">plan</span></span></li>
@@ -431,7 +431,7 @@ Read these pages of fact's docs for agents first, at the version this factory ru
       </ul>
       <p class="cap" style="font-size:12px"><kbd class="fx-kbd">j</kbd> <kbd class="fx-kbd">k</kbd> move · <kbd class="fx-kbd">c</kbd> new chat</p>
     </div>
-    <p class="note"><code>ChatList</code> and <code>ChatRow</code> (<code>chats/</code>): every chat not settled yet, newest message first, in the page's resizable left sidebar, the opened chat taking the rest of the window. A row: its state's dot (Answering <code>running</code>, pulsing; Your turn <code>waiting</code>; Ready to commit and an AI edit's Ready for PR <code>passed</code>; In review, an AI edit whose PR is open, <code>waiting</code>, until the PR merges or closes; Draft <code>queued</code>), the title, semibold while unread, the state's word, the last message's first lines, its age and a <code>plan</code>, <code>AI edit</code> or <code>gate</code> tag (on Home the project's tag too). The opened row is <code>sage-soft</code>. New chat is secondary, so that the open chat keeps the page's one main action; on Home it asks which project first.</p>
+    <p class="note"><code>ChatList</code> and <code>ChatRow</code> (<code>chats/</code>): every chat not settled yet, newest message first, in the page's resizable left sidebar, the opened chat taking the rest of the window. A row: its state's dot (Answering <code>running</code>, pulsing; Your turn <code>waiting</code>; Ready to commit and an AI edit's Ready for PR <code>passed</code>; In review, an AI edit whose PR is open, <code>waiting</code>, until the PR merges or closes; Draft <code>queued</code>), the title, semibold while unread, the state's word, the last message's first lines, its age and a <code>plan</code>, <code>AI edit</code> or <code>gate</code> tag (on Home the project's tag too). The opened row is <code>sage-soft</code>. New chat is primary, the list's own main action beside the open chat's; on Home it asks which project first.</p>
   </div></div>
   <h3 class="sub">Narrow layout</h3>
   <p class="lede">Below <code>lg</code> the header is one row of 56 px: the logo (Home), the project switcher with the page's name under it, search, the avatar. On a detail page Back takes the logo's place and the list it returns to the switcher's. The tabs are in the bottom bar, 60 px over the safe area, its counts the same <code>CountBadge</code> as the inbox icon's; More opens the project's other tabs in a sheet. No keyboard hints.</p>
@@ -591,7 +591,7 @@ Read these pages of fact's docs for agents first, at the version this factory ru
 <section id="refs">
   <header>
     <h2>Task and PR links</h2>
-    <p>A task always links to fact's own page, with a small badge that opens it in the tracker. A PR is a small state-coloured icon and its number, never a heavy button. The tasks a step filed list as rows in a card under a group title (Created, Edited): the title links to the task's page, then its key and the tracker badge; a task the mirror no longer has shows its key.</p>
+    <p>A task always links to fact's own page, with a small badge that opens it in the tracker. A PR is a small state-coloured icon and its number, never a heavy button. The tasks a step filed, its Tasks tab, list as rows in a card under a group title (Created, Edited): the title links to the task's page, then its key and the tracker badge; a task the mirror no longer has shows its key.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">

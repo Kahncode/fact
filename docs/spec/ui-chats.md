@@ -45,7 +45,7 @@ Why: stacked, the conversation starts a screen down and the plan is below all of
 
 ### New chat
 
-**New chat**, a secondary button so that the open chat keeps the page's one main action, opens an empty chat in the project, at once and ready to type in. No task or run exists before its first message; the first keystroke only [prepares a workspace](planning-sessions.md#starting). On Home it first asks which project, among those the person may write. **New task** on the Tasks tab opens the same page.
+**New chat**, the list's primary button, opens an empty chat in the project, at once and ready to type in. No task or run exists before its first message; the first keystroke only [prepares a workspace](planning-sessions.md#starting). On Home it first asks which project, among those the person may write. **New task** on the Tasks tab opens the same page.
 
 ### A chat on a task or a gate
 
