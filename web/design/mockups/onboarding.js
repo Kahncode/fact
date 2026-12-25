@@ -44,7 +44,7 @@
     const panel = P ? P.connectPanel({ where: "A Linux server", connected }).replace(/<button[^>]*aria-label="Close"[^]*?<\/button>/, "").replaceAll(DATA.project + " / docker", `${NAME} / docker`).replaceAll(`${DATA.project}/docker`, `${NAME}/docker`) : note("neutral", "info", "Connect a runner: the panel of Settings.");
     const next = connected
       ? btn(`Open ${NAME}`, { variant: "default", icon: "enter", to: ["project-home"] })
-      : btn("Connect later", { to: ["project-home"] }) + `<span class="cap" style="font-size:14px">fact starts no task until a runner connects. You can connect one later in Settings.</span>`;
+      : btn("Connect later", { icon: "scheduled", to: ["project-home"] }) + `<span class="cap" style="font-size:14px">fact starts no task until a runner connects. You can connect one later in Settings.</span>`;
     return `${panel}<div class="row" style="flex-wrap:wrap;gap:12px">${next}</div>`;
   }
 

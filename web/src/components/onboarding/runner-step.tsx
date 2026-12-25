@@ -22,7 +22,7 @@ function ConnectIt({ project, pool }: { project: string; pool: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild variant={connected ? "default" : "secondary"}>
           <Link to="/projects/$project" params={{ project }}>
-            {connected && <Icon name="enter" />}
+            <Icon name={connected ? "enter" : "scheduled"} />
             {connected ? `Open ${project}` : "Connect later"}
           </Link>
         </Button>
