@@ -157,7 +157,7 @@ export const Icons = {
   makePublic: Globe, // Make public: anyone reads the project
   makePrivate: Lock, // Make private
   download: Download,
-  mail: Mail, // sends an email: Invite beta-tester, Send invitation, a factory admin's sign-in link (`/admin/login`)
+  mail: Mail, // email: Keep me posted, Invite beta-tester, Send invitation, a factory admin's sign-in link (`/admin/login`)
   latest: ArrowDown, // brings a log or a transcript back to its last row, and follows it again (`VirtualList`)
   // the user menu's theme choice
   themeLight: Sun,

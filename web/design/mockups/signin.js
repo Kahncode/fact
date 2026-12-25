@@ -13,7 +13,7 @@
 
   const NOT_INVITED = alert(
     `<b style="font-weight:500">This GitHub account is not invited.</b><br>fact is in private beta. If you were invited, sign in with the GitHub account whose primary email received the invitation.`,
-    btn("Keep me posted", { size: "sm" }),
+    btn("Keep me posted", { size: "sm", icon: "mail" }),
   );
   const LOGIN = {
     "Sign in": () => gitHub(),
