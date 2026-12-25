@@ -42,7 +42,8 @@ var workerAPIs = map[string]bool{
 }
 
 // workflowTaskAPIs are the calls a workflow worker makes beyond an activity worker's: poll and complete workflow tasks,
-// answer queries, read a history its cache lost. Allowed to a worker JWT only in a project's namespace, and only with
+// answer queries, read a history its cache lost. It also asks whether a run it holds a slot for is closed, to free the
+// slot (`fact.worker.slots`). Allowed to a worker JWT only in a project's namespace, and only with
 // `projectWorkflows` on (`TEMPORAL_RUNNER_WORKFLOWS`): once a project's workflows run on its runners, every command a
 // workflow task carries stays inside the project's own namespace (`docs/spec/project-isolation.md`, Project isolation).
 // The runner of a project's newest generation also makes its versions current and reads their drainage
@@ -53,6 +54,7 @@ var workflowTaskAPIs = map[string]bool{
 	"RespondWorkflowTaskFailed":         true,
 	"RespondQueryTaskCompleted":         true,
 	"GetWorkflowExecutionHistory":       true,
+	"DescribeWorkflowExecution":         true,
 	"ResetStickyTaskQueue":              true,
 	"SetWorkerDeploymentCurrentVersion": true,
 	"DescribeWorkerDeployment":          true,

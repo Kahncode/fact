@@ -20,8 +20,7 @@ that needs the runner (`fact.sdk.pool_holds`).
 The workspaces held are on disk (`<data_dir>/run/slots/<generation>-<pool>.json`, run id to workflow id), so a
 restarted runner still counts the runs it holds; the polls are only calls in flight, which a restart ends. A
 run that ended without a teardown (failed, or left for a person) keeps its files but not its slot: the runner asks
-Temporal which held runs are closed and frees theirs, every `RECONCILE_S` while every slot is held, else every
-`RECONCILE_OPEN_S`.
+Temporal which held runs are closed and frees theirs, every `RECONCILE_S`.
 """
 
 import asyncio
