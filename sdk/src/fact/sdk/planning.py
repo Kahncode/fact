@@ -56,7 +56,7 @@ with workflow.unsafe.imports_passed_through():
         started_refusal,
     )
     from fact.core.subject_refusal import subject_refusal
-    from fact.core.tasks.github_fields import IDEA_LABEL, is_human_task
+    from fact.core.tasks.github_fields import is_human_task, label_state
     from fact.core.types import PRRef
     from fact.sdk.commit_error import CommitError
     from fact.sdk.component import Component
@@ -204,7 +204,7 @@ class PlanningSteps(Component):
 
     def _idea(self) -> bool:
         """Whether the session's task was an idea (`fact:idea`) when the run started: a commit never leaves it one."""
-        return any(label.lower() == IDEA_LABEL for label in self.run.input.task.labels)
+        return label_state(self.run.input.task.labels) == "idea"
 
     def _human(self) -> bool:
         """Whether the session's task is a human task (`type:human`): no run follows an answer to it."""

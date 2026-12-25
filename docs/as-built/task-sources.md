@@ -75,14 +75,16 @@ A parent with a work type runs like any task once its sub-issues are closed. A p
 | --- | --- |
 | `fact:ready` | the task may run once nothing holds it |
 | `fact:planned` | planned, not to be started yet; on a scheduled task, switched off |
-| `fact:idea` | not planned: mirrored and listed, never run, whatever else it carries |
+| `fact:idea` | not planned: mirrored and listed, never run until it is planned or marked ready |
 | `fact:needs-human` | held for a person ([holds](task-holds.md)) |
+
+The first three are the steps of one state. `state_labels` (`core/src/fact/core/tasks/github_fields.py`) gives the label to add for a step and the two to remove: both routes below and an [applied proposal](planning.md) use it. On an issue whose labels were edited on GitHub and that carries several, `fact:ready` wins, then `fact:idea`, then `fact:planned` (`label_state`, and `open_state` below). The sync writes no label to clean it up.
 
 No label says that a task is running. The `runs` table is the one source of that state. A label would be a second copy that goes stale whenever an end is not reported, and it would cost two GitHub calls a run.
 
 `PATCH /projects/{project}/tasks/{key}/labels` sets ready or planned, priority, work type and complexity from the task's page. Each field given replaces every label of its prefix, `type:epic` and `type:human` aside, and the others are left alone. It refuses to set a human task ready (409). It refuses a closed issue (409) and an internal task (422).
 
-Mark ready (`POST .../ready`) adds `fact:ready` and removes `fact:planned`. It refuses an idea (409), which needs a planning session first. On a scheduled task it is the [switch](internal-tasks.md).
+Mark ready (`POST .../ready`) adds `fact:ready` and removes `fact:planned` and `fact:idea`, so an idea becomes a ready task. It refuses a human task (409). On a scheduled task it is the [switch](internal-tasks.md).
 
 ## Task states
 
@@ -91,7 +93,7 @@ Mark ready (`POST .../ready`) adds `fact:ready` and removes `fact:planned`. It r
 1. `closed`
 2. `needs_human`: it carries `fact:needs-human`
 3. `running`: it has a run queued, running or waiting
-4. `idea`
+4. `idea`: it carries `fact:idea` and is not marked ready
 5. `planned`: not marked ready
 6. `blocked`: an ancestor is not ready, or a dependency is not done
 7. `ready`

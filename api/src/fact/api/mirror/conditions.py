@@ -68,7 +68,8 @@ def human() -> Condition:
 
 
 def idea() -> Condition:
-    return labels_name(IDEA_LABEL)
+    """Whether the row is an idea: labeled `fact:idea` and not marked ready, which wins."""
+    return and_(labels_name(IDEA_LABEL), not_(marked_ready()))
 
 
 def waits() -> Condition:
@@ -94,7 +95,7 @@ def needs_human() -> Condition:
 
 def marked_ready() -> Condition:
     """Whether the row is an open task marked ready, its text trusted or not."""
-    issue = and_(is_issue(), labels_name(READY_LABEL), not_(labels_name(IDEA_LABEL)), not_(labels_name(HUMAN_LABEL)))
+    issue = and_(is_issue(), labels_name(READY_LABEL), not_(labels_name(HUMAN_LABEL)))
     created = and_(MirroredTask.cron.is_(None), not_(is_session()))
     internal = and_(is_internal(), or_(created, MirroredTask.due_since.is_not(None)), not_(is_background()))
     return and_(MirroredTask.minimal.is_(False), func.coalesce(MirroredTask.state, "") == "open", or_(issue, internal))

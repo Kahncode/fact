@@ -116,7 +116,7 @@ test("Mark ready on a task not marked ready calls the API for it", async () => {
   await expect.poll(() => ready).toEqual(["gh:acme/app#1"]);
 });
 
-test("an idea plans, and is never marked ready nor run", async () => {
+test("an idea plans or is marked ready as it is, and does not run", async () => {
   const idea: Schemas["TaskDetail"] = {
     ...HELD,
     state: "idea",
@@ -134,7 +134,7 @@ test("an idea plans, and is never marked ready nor run", async () => {
   renderWithRouter(<TaskDetail project="acme" task={idea} />);
 
   expect(await screen.findByRole("button", { name: "Plan" })).toBeEnabled();
-  expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Mark ready" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
   expect(screen.getAllByText("Idea").length).toBeGreaterThan(0);
 });

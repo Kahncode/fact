@@ -97,7 +97,7 @@ Why: with bodies loaded, the mirror's recomputes were most of the hosted databas
 
 A task is offered when it is ready and has no run in progress. Ready means one of these:
 
-- an open `fact:ready` issue, not an idea, whose text is [trusted](task-holds.md#only-trusted-text-runs);
+- an open `fact:ready` issue, even one still labelled `fact:idea`, whose text is [trusted](task-holds.md#only-trusted-text-runs);
 - a scheduled task that is due;
 - an open task fact created, but for those that [never queue](internal-tasks.md#tasks-that-never-queue).
 

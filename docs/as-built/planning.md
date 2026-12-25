@@ -17,7 +17,7 @@ Plan and Chat in the UI call neither: they open the task's chat, and the person'
 
 A planning run on a task with a draft gets the draft's proposal and saved session. After a discard, Plan starts afresh. A planning run's handoff note is never given to the next one: its memory is the saved session, the conversation and the proposal.
 
-An issue labelled `fact:idea` is never ready, so the scheduler never starts it. Planning is how it becomes a task.
+An issue labelled `fact:idea` alone is not ready, so the scheduler does not start it. It becomes a task by being planned, or by [Mark ready](task-sources.md#labels) when its text already says enough.
 
 ## Session tasks
 
@@ -127,7 +127,7 @@ A `Proposal` holds the tasks to create, the edits to existing ones, `subject`: w
 - only `updated` edits it, and its edit marks it planned or ready;
 - `waits` and `replaced` need a task created;
 - `goes_on` needs the `answer`; an `answer` goes with `goes_on`, or as a Reschedule's instructions with `waits`;
-- an idea (`fact:idea` in the run's input) is `updated` or `replaced`, never left one;
+- an idea (`fact:idea` without `fact:ready` in the run's input) is `updated` or `replaced`, never left one;
 - a human task (`type:human`) has no next run: with `goes_on` its answer is Done or Drop, and it takes no instructions.
 
 A gate's chat's plan is about the task of the run at its gate (`ApplyProposalInput.gate`), and:

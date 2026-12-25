@@ -117,17 +117,20 @@ async def test_a_removed_fact_label_removes_the_row_at_the_next_changes_phase(
     assert set(await _rows(app)) == {key(1)}
 
 
-async def test_an_idea_is_mirrored_and_never_a_scheduler_candidate(app: FastAPI, github: MirrorGitHub) -> None:
+async def test_an_idea_is_mirrored_and_a_scheduler_candidate_only_once_ready(
+    app: FastAPI, github: MirrorGitHub
+) -> None:
     github.add(1, READY)
     github.add(2, "fact:idea")
-    github.add(3, "fact:idea", READY)  # still an idea, whatever else it carries
+    github.add(3, "fact:idea", READY)  # labels edited on GitHub: ready wins
 
     await _sync(app, github)
 
     assert set(await _rows(app)) == {key(1), key(2), key(3)}
     async with app.state.sessions() as session:
         candidates = await ready_tasks(app.state.settings, session)
-    assert [task.task_key for task in candidates.tasks] == [key(1)]
+    assert [task.task_key for task in candidates.tasks] == [key(1), key(3)]
+    assert set(github.issues[3].labels) == {"fact:idea", READY}  # the sync writes no label
 
 
 async def test_a_pass_stops_at_its_time_box_and_the_next_goes_on_from_its_cursor(

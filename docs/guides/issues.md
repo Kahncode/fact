@@ -168,7 +168,7 @@ A blocker on a parent holds every issue under it. To make a whole plan wait on o
 
 ## Ideas
 
-An idea not ready to plan is an open issue labeled `fact:idea`, with no other `fact:*` label. The mirror keeps it and the Tasks tab lists it; the scheduler never starts it. Planning it turns it into planned tasks.
+An idea not ready to plan is an open issue labeled `fact:idea`, with no other `fact:*` label. The mirror keeps it and the Tasks tab lists it; the scheduler does not start it. Planning it turns it into planned tasks; marking it ready makes it a ready task as it is.
 
 ## Commands
 

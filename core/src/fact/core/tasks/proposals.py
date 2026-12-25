@@ -26,7 +26,7 @@ from fact.core.plan_subjects import SubjectFate
 from fact.core.proposal import ApplyResult, Proposal, ProposedTask, TaskEdit
 from fact.core.subject_refusal import subject_refusal
 from fact.core.tasks.base import TaskStatus, is_internal
-from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, PLANNED_LABEL, READY_LABEL
+from fact.core.tasks.github_fields import HUMAN_LABEL, STATE_LABELS, state_labels
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, PRIORITIES, WORK_TYPES, Priority
 
 # the namespaces only fact writes, from a proposal's fields (`ready`, `idea`, `priority`) or on its own (`fact:needs-human`):
@@ -105,10 +105,6 @@ def _is_criteria_heading(line: str) -> bool:
     return bool((m := _HEADING_RE.match(line)) and m.group(1).strip().rstrip(":").lower() == "acceptance criteria")
 
 
-def _status_labels(ready: bool) -> tuple[list[str], list[str]]:  # noqa: FBT001 - the proposal's flag
-    return ([READY_LABEL], [PLANNED_LABEL]) if ready else ([PLANNED_LABEL], [READY_LABEL])
-
-
 def _status(ready: bool) -> TaskStatus:  # noqa: FBT001 - the proposal's flag
     return TaskStatus.todo if ready else TaskStatus.backlog
 
@@ -120,11 +116,10 @@ def _created_labels(task: ProposedTask) -> tuple[list[str], list[str]]:
     An idea is `fact:idea` alone; a human task `type:human` and `fact:needs-human`, never `fact:ready`.
     """
     if task.human:
-        return [HUMAN_LABEL, NEEDS_HUMAN], [READY_LABEL, PLANNED_LABEL, IDEA_LABEL]
+        return [HUMAN_LABEL, NEEDS_HUMAN], list(STATE_LABELS.values())
     if task.idea:
-        return [IDEA_LABEL], [READY_LABEL, PLANNED_LABEL]
-    add, remove = _status_labels(task.ready)
-    return add, [*remove, IDEA_LABEL]
+        return state_labels("idea")
+    return state_labels("ready" if task.ready else "planned")
 
 
 def _own_labels(labels: list[str]) -> tuple[list[str], list[str]]:
@@ -214,8 +209,8 @@ async def _edit(writer: TaskWriter, edit: TaskEdit, keys: dict[str, str]) -> lis
     (add, dropped), (remove, refused) = _own_labels(edit.add_labels), _removable(edit.remove_labels)
     dropped = list(dict.fromkeys([*dropped, *refused]))
     if edit.ready is not None:
-        ready_add, ready_remove = _status_labels(edit.ready)
-        add, remove = [*add, *ready_add], [*remove, *ready_remove, IDEA_LABEL]  # planned now: no longer an idea
+        state_add, state_remove = state_labels("ready" if edit.ready else "planned")
+        add, remove = [*add, *state_add], [*remove, *state_remove]
     if edit.priority is not None:
         priority_add, priority_remove = _priority_labels(edit.priority)
         add, remove = [*add, *priority_add], [*remove, *priority_remove]
