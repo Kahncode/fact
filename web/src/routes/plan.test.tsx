@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
 import { PlanningChat } from "@/routes/plan";
 import {
@@ -54,20 +54,20 @@ test("Send posts the composer's message on Enter, and a question's recommendatio
   expect(composer).toHaveValue("1.2 yes");
   fireEvent.change(composer, { target: { value: "1.1 no, include them\n1.2 yes" } });
   fireEvent.keyDown(composer, { key: "Enter" });
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(sent).toEqual(["1.1 no, include them\n1.2 yes"]);
   });
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(composer).toHaveValue("");
   });
 
   // the composer empties at once, but the button stays pending until the first message's POST answers
   const takeAll = screen.getByRole("button", { name: "Take every recommendation" });
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(takeAll).toBeEnabled();
   });
   fireEvent.click(takeAll);
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(sent).toHaveLength(2);
   });
   expect(sent[1]).toBe("Yes to every recommendation (1.1, 1.2).");
@@ -80,7 +80,7 @@ test("the planned/ready toggle stores the whole proposal, what becomes of the se
   const parent = await screen.findByRole("listitem", { name: "feat: export items as CSV" });
   fireEvent.click(within(parent).getByRole("button", { name: "Ready" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(edits).toHaveLength(1);
   });
   expect(edits[0]).toEqual({
@@ -106,7 +106,7 @@ test("editing a card sends its new title, body and criteria", async () => {
   });
   fireEvent.click(within(route).getByRole("button", { name: "Save" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(edits).toHaveLength(1);
   });
   expect((edits[0] as typeof PROPOSAL).create[1]).toEqual({
@@ -128,7 +128,7 @@ test("editing an existing task's title leaves its body and criteria to its track
   });
   fireEvent.click(within(edited).getByRole("button", { name: "Save" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(edits).toHaveLength(1);
   });
   expect(edits[0]).toEqual({
@@ -207,7 +207,7 @@ test("a failed commit says why in its row, keeps Commit plan off, and Try again 
   expect(row).toHaveTextContent("The check docs failed on PR #12");
   expect(screen.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
   fireEvent.click(within(row).getByRole("button", { name: "Try again" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(calls).toEqual(["commit"]);
   });
 });

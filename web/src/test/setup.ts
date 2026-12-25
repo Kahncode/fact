@@ -1,10 +1,13 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { EventSource } from "eventsource";
 import { afterAll, afterEach } from "vitest";
 
 import { server } from "@/test/server";
 
+// How long `findBy` and `waitFor` wait before they give up: only to catch a hang, as a passing test never waits it out.
+// Far above a file's first render on a loaded machine (the default 1 s measured the load).
+configure({ asyncUtilTimeout: 10_000 });
 // jsdom has no EventSource; this one reads the stream through `fetch`, so MSW's `sse` handlers answer it.
 globalThis.EventSource = EventSource;
 // jsdom has no scrolling; the router restores the scroll position on each navigation.

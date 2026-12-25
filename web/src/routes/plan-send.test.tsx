@@ -100,7 +100,7 @@ test("a message sent while a turn runs is queued in the conversation, and Cancel
   expect(screen.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
 
   fireEvent.click(within(message).getByRole("button", { name: "Cancel" }));
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(cancelled).toHaveBeenCalledOnce();
   });
 });
