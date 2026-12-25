@@ -103,9 +103,9 @@ The end closes the task, holds it for a person, or says nothing; the table of ev
 - Held: `needs_human`, `stopped`, and a change set left open or closed without merging.
 - Nothing: `failed`. The scheduler starts the task again, until the failure cap holds it. A [workflow code error](#workflow-code-errors) counts toward no cap, and the paused pool holds the next start.
 
-An end that holds the task is reported before the run is recorded finished (`LifecycleSteps.end_run`); any other is reported after. A run the API ends itself follows the same order (`fact.api.stopped_run.hold_and_stop`).
+An end that holds or closes the task is reported before the run is recorded finished (`LifecycleSteps.end_run`); a `failed` end says nothing, so it frees the task at once. A run the API ends itself follows the same order (`fact.api.stopped_run.hold_and_stop`).
 
-Why: recording the end frees the task, and the [scheduler](scheduler.md) fills the slot in the same request. The label is the hold, so it must be there first. While its write is retried, the run is still in progress, keeping its task and its slot. A write that fails for good (refused, or out of retries) still lets the run end, its task not held.
+Why: recording the end frees the task, and the [scheduler](scheduler.md) fills the slot in the same request. The hold's label, or the closed issue, must be there first. While its write is retried, the run is still in progress, keeping its task and its slot. A write that fails for good (refused, or out of retries) still lets the run end, its task neither held nor closed.
 
 `nothing_to_do` closes the task because a ready task whose run finds nothing would otherwise start again at once.
 
@@ -146,7 +146,7 @@ A stop that arrives as `steps()` returns still ends the run `stopped`, unless th
 
 The remote branch and the PRs stay. The task's next run starts from the branch, reuses the open PRs and gets the note.
 
-Stop with `force` ("Terminate at once") terminates the workflow instead. No workflow code runs, so the API holds the task and records the end itself (a planning run's task is not held), and the run leaves no note.
+Stop with `force` ("Terminate at once") terminates the workflow instead. No workflow code runs, so the API holds the task and records the end itself (a planning run's and a dry run's task is not held), and the run leaves no note.
 
 The cancellation is handled by the worker version the run is pinned to. A run whose version no worker serves never ends by a plain stop: it needs a forced one.
 

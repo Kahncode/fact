@@ -8,7 +8,8 @@ A forced stop (`fact.api.routers.human`) does it after terminating the workflow;
 workflow closed in Temporal without recording its end (`fact.api.sync.closed_runs`). No workflow code runs at such an
 end, so the run leaves no handoff note, and the task's next run gets none (`fact.api.run_start.latest_handoff`).
 A planning run's stop holds nothing: its draft stays and its task hears nothing, as the workflow's own lifecycle does
-(`LifecycleSteps._planning_stop`, `docs/spec/planning-sessions.md` Drafts).
+(`LifecycleSteps._planning_stop`, `docs/spec/planning-sessions.md` Drafts). Nor does a dry run's, which tells its task
+nothing however it ends (`LifecycleSteps.end_run`): it is never restarted, so nothing would release the hold.
 """
 
 from datetime import datetime
@@ -65,9 +66,9 @@ async def hold_stopped(settings: Settings, session: AsyncSession, run: Run, note
     """
     Report the `stopped` end to the task's source, as the workflow's `report_status` would; the error, or "".
 
-    A planning run reports nothing (module docstring).
+    A planning run and a dry run report nothing (module docstring).
     """
-    if run.trigger == RunTrigger.PLAN:
+    if run.trigger == RunTrigger.PLAN or run.dry:
         return ""
     project = await session.get(Project, run.project_id)
     if project is None:

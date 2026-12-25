@@ -28,7 +28,7 @@ from fact.api.run_start import (
     run_number,
     workflow_type,
 )
-from fact.api.run_start_checks import _release
+from fact.api.run_start_checks import _release, refuse_dry_restart
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.start_pools import Prepared, start_pools
@@ -120,7 +120,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
 
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
     instead, an onboarding restart's), its trigger `restart` with `body.restart_of`, and its run started pinned to the version that routed it. `dry`: a dry run from its base SHAs (`fact.api.dry_start`), which
-    releases no hold and gets no handoff note; `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
+    releases no hold, gets no handoff note and is never restarted (`restart_of` refuses it); `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
     `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
     (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
     gets the variant its point forces. `prepared`: the session prepared while its person typed, whose id and pool the
@@ -134,6 +134,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
     await refuse_if_held(session)  # the kill switch or a breaking upgrade: nothing starts, a person's start included
+    await refuse_dry_restart(session, body.restart_of)
     by_hand = waiting is None and not body.scheduled and body.restart_of is None and dry is None
     if by_hand and body.project is not None:
         await before_start(state, session, body.project)
