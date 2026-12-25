@@ -6,7 +6,9 @@ The class declares the steps and their order, and the framework runs the rest of
 
 There is no plan gate: the `fact:ready` label is the approval.
 
-fact's route hook sends every task to it. Every session, the framework's own included, runs Claude Code on opus when the machine that runs it can use it, else Codex (`claude_or_codex`, [a chooser](agent-sessions.md#chosen-from-what-the-machine-has)); `standard.yaml` sets only prompts and fix limits. A run forced onto a variant of the `coder` experiment (`.fact/project.yaml`, both at probability 0) runs implement, the checks' fixes, address and `ship`'s sessions on that variant's harness, in `rework` too, and review and learn on the workflow's ([experiments and benchmarks](experiments-and-benchmarks.md)).
+fact's route hook sends every task to it. Every session, the framework's own included, but those an experiment moves, runs Claude Code on opus when the machine that runs it can use it, else Codex (`claude_or_codex`, [a chooser](agent-sessions.md#chosen-from-what-the-machine-has)); `standard.yaml` sets only prompts and fix limits. A run forced onto a variant of the `coder` experiment (`.fact/project.yaml`, both at probability 0) runs implement, the checks' fixes, address and `ship`'s sessions on that variant's harness, in `rework` too, and review and learn on the workflow's ([experiments and benchmarks](experiments-and-benchmarks.md)).
+
+Half of the trivial and standard runs have their code written by Sonnet: the `sonnet_coder` experiment's `sonnet` runs implement, the checks' fixes and address on Claude Code with `sonnet`, in `rework` too. Review, learn and every session of `ship` stay on the workflow's harness, since a harness given to `ship`'s call would move classify as well. A complex run reads `sonnet_coder_complex` instead, at probability 0, so it codes on Sonnet only when a person forces it. A run with a `coder` variant reads neither.
 
 ## The path of a run
 
