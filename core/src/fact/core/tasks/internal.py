@@ -68,6 +68,11 @@ class InternalTaskSource:
         found = await self._tasks.read(key)
         return found.task if found else None
 
+    async def assignees(self, key: str) -> list[str]:
+        """Return nothing: an internal task is assigned to nobody."""
+        del key
+        return []
+
     async def deps_done(self, task: Task) -> bool:
         """Return True: an internal task has no dependencies."""
         del task

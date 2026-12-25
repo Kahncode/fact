@@ -535,6 +535,14 @@ A project being set up gets a starter `project.yaml` in its prompt. Keep the val
       "title": "Repositories",
       "type": "array"
     },
+    "reviewers": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Reviewers",
+      "type": "array"
+    },
     "step_defaults": {
       "$ref": "#/$defs/StepDefaultsConfig",
       "default": {

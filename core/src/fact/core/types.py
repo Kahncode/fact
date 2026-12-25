@@ -234,6 +234,7 @@ class RunInput(_Model):
     job_deadline_margin: timedelta = JOB_DEADLINE_MARGIN
     planning_paths: list[str] = Field(default_factory=list)  # the project's `planning.direct_paths`
     classify: ClassifyPaths = Field(default_factory=ClassifyPaths)  # the project's `classify:` paths
+    reviewers: list[str] = Field(default_factory=list)  # the project's `reviewers`
     # a planning session's run ends `stopped` this long after its last reply without a message (`interactive.idle_stop`)
     idle_stop: timedelta = timedelta(minutes=30)
     # Resume planning: the agent session the task's last planning run saved as it stopped; the run restores and resumes
