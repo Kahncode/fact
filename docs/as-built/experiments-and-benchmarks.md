@@ -44,6 +44,8 @@ The runner refreshes its repository cache, then makes a new repository holding o
 
 The task branch and the remote-tracking default branch both sit at the base, so the checks that compare a change with its base work unchanged. LFS files stay pointers. A base the cache lacks fails the prepare step.
 
+A dry run never merges the default branch into its workspace, which has no remote to fetch it from. A scoring run's clone does hold a newer default branch, to find a live result's base.
+
 On a `docker` pool the clone is made in the cache's container with the run's volume mounted beside it, so the run's own container never mounts the cache.
 
 A planning workflow run dry gets an ordinary workspace rather than the shared chat container, which mounts the cache.
@@ -196,7 +198,7 @@ It takes the default of every experiment, whatever the probabilities, but for th
 
 A point is a task's runs at one config version, one fact version and one forced variant, if any. It is full when its runs, those still going included, reach the `repetitions` it was made with, and a full point is never run again. A failed run counts: its outcome is a measure. A [lost](task-mirror.md#lost-and-orphan-runs) one does not, as it measured nothing, so the fill starts another.
 
-A run counts for a point only when the versions it recorded match the point's, or are not recorded yet. A run whose version moved while it waited belongs to no point, and the fill starts another.
+A run counts for a point only when the versions it recorded match the point's, or are not recorded yet. A run whose version moved while it waited belongs to no point, and the fill starts another. A comparison's point counts its runs whatever version they ran, and `run_list` gives each run's.
 
 A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key, and lists its runs, the ones still going included.
 
@@ -206,7 +208,7 @@ The list reads each task's newest points in one query, and a task's page its 200
 
 ### Fills
 
-A fill runs the missing repetitions of the points it names. A project has at most one open, and a trigger during it joins it. It ends once each of its points is full or no longer of the current key: a point left behind by a new version is never filled.
+A fill runs the missing repetitions of the points it names. A project has at most one open, and a trigger during it joins it. It ends once each of its points is full or no longer of the current key: a point left behind by a new version is never filled, but a comparison's, which goes on (`still_fills`).
 
 The current key is the config and fact version a runner last made current. The API learns it from `POST .../route-holds/release`, the one call that already says "this version is now current" for a config change and a fact upgrade alike.
 
@@ -215,6 +217,8 @@ A changed key asks for a fill while `on_change` is on. The `drift` cron, read at
 Each task says where it stands against the current key, no variant forced (`fact.api.benchmark_progress`): `never_run`, `waiting`, `running`, `up_to_date` or `outdated`. `GET .../benchmarks/fill` says how far the open fill is and what asked for it, and answers null once its runs ended.
 
 **Run** fills one task or all of them. **Compare** fills one point per variant of an experiment, its default included. Both answer 409 when no version was made current yet.
+
+A comparison's missing runs start before the fill's others, the variant with the fewest runs next. Compare asked again while a task's comparison goes adds no point to it. When a version made current no longer declares a compared variant, its points leave the open fill (`drop_undeclared`): their starts would be refused for good.
 
 Compare forces a variant on its runs, as [Run on a task](#run-on-a-task) does on a live run.
 

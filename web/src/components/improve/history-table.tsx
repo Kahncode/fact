@@ -10,14 +10,14 @@ import type { Column } from "@/lib/table";
 
 // A benchmark task's history (docs/spec/benchmarks.md, The Benchmarks view), newest first: what changed, the runs that
 // followed, each a dot linking to its run, and what they measured with the change since the version before. A
-// comparison's lines are its variants, each against the default's runs of the same versions.
+// comparison's lines are its variants, each against the default's runs, with every version its runs ran on.
 
 type Point = Schemas["PointOut"];
 
 /** What changed, all of it, the workflow's version after its words. */
 export function Changes({ changes }: { changes: readonly HistoryChange[] }) {
   return changes.map((each, index) => (
-    <span key={each.label}>
+    <span key={`${each.label} ${each.version ?? ""}`}>
       {index > 0 && ", "}
       {each.label}
       {each.version && (
@@ -78,7 +78,7 @@ const VERSIONS: Column<HistoryEntry> = {
   id: "versions",
   header: "Ran on",
   className: "text-muted-foreground",
-  cell: (entry) => <Changes changes={entry.changes} />,
+  cell: (entry) => (entry.changes.length > 0 ? <Changes changes={entry.changes} /> : "—"),
 };
 
 function columns(

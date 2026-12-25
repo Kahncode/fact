@@ -9,6 +9,7 @@ its own branch.
 import subprocess
 from pathlib import Path
 
+import httpx
 import pytest
 from fact.core.dry_run import StoreResultInput, result_key
 from fact.core.scorers import CheckoutResultInput, TargetResult
@@ -16,6 +17,8 @@ from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.activities.result import ResultActivities
 from fact.worker.activities.scoring import CheckoutActivities
+from fact.worker.activities.workspace import WorkspaceActivities
+from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
 from temporalio.testing import ActivityEnvironment
 
@@ -103,4 +106,22 @@ async def test_the_scoring_clone_goes_to_each_results_commit_and_names_one_it_ca
     assert _git("rev-parse", "HEAD", cwd=clone) == pushed
     assert await at("run-gone", TargetResult(full_name=FULL_NAME, head="f" * 40)) == (None, None, [FULL_NAME])
     assert _git("rev-parse", "HEAD", cwd=clone) == base  # back on its own branch
+    await runner.teardown(handle)
+
+
+async def test_a_scoring_clone_the_default_branch_moved_past_is_not_behind_it(
+    settings: Settings, client: httpx.AsyncClient, tmp_path: Path, remote: tuple[Path, str, str]
+) -> None:
+    bare, base, pushed = remote
+    _git("push", "origin", f"{pushed}:main", cwd=tmp_path / "seed")  # `main` is past the scored run's base
+    runner = LocalRunner(settings, remote_url=lambda _name: bare.as_uri())
+    reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
+    repo = _repo("fact/scorer-judge", base, [base])
+    scoring = WorkspaceSpec(run_id="run-score", task_key="fact:acme/scorer-judge", repos=[repo], dry=True)
+
+    handle = await ActivityEnvironment().run(WorkspaceActivities(runner, reporter).prepare_workspace, scoring)
+
+    clone = Path(handle.repos[FULL_NAME])
+    assert _git("rev-parse", "origin/main", cwd=clone) == pushed  # it holds the newer head, for a live result's base
+    assert handle.behind_base == []  # so the run fetches from no remote, which a dry clone has not
     await runner.teardown(handle)

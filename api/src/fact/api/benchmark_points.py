@@ -3,7 +3,8 @@ A benchmark task's points (`fact.core.benchmarks.BenchmarkPoint`), read from its
 
 A point's runs are the benchmark runs started for it (`BenchmarkRun`) that count (`counts_as_run`: a start that never
 reached Temporal does not; nor does a lost run, `LostRun`, which measured nothing) and ran its key: a run whose worker
-recorded another config or fact version (the version changed while it waited) belongs to no point. A point is *full*
+recorded another config or fact version (the version changed while it waited) belongs to no point. A comparison's
+point (a variant forced) counts its runs whatever version they ran, each saying which (`PointRun`). A point is *full*
 once that many reach its `repetitions`, the runs still going included, so a fill never starts more than it needs.
 
 `points_out` aggregates the ended ones: how many, how many succeeded, the median and spread (lowest, highest) of cost,
@@ -68,6 +69,8 @@ class PointRun(BaseModel):
     cost_usd: float
     machine_seconds: float
     created_at: datetime
+    config_version: str | None = None  # what it ran on: a comparison's runs may differ; None until its worker says
+    fact_version: str | None = None
 
 
 class PointOut(BaseModel):
@@ -96,7 +99,9 @@ class PointOut(BaseModel):
 
 
 def ran_key(point: BenchmarkPoint, run: Run) -> bool:
-    """Whether the run ran the point's key, or has not said yet (its worker records it when it starts)."""
+    """Whether the run ran the point's key, or has not said yet; a comparison's run counts whatever it ran."""
+    if point.forced is not None:
+        return True
     config_ok = run.config_version is None or run.config_version == point.config_version
     return config_ok and (run.fact_version is None or run.fact_version == point.fact_version)
 
@@ -200,6 +205,8 @@ def _point_out(
                 cost_usd=float(run.cost_usd),
                 machine_seconds=run.machine_seconds,
                 created_at=run.created_at,
+                config_version=run.config_version,
+                fact_version=run.fact_version,
             )
             for run in runs
         ],

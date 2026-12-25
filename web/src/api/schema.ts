@@ -5893,6 +5893,8 @@ export interface components {
          * @description One run of a point, going or ended.
          */
         PointRun: {
+            /** Config Version */
+            config_version?: string | null;
             /** Cost Usd */
             cost_usd: number;
             /**
@@ -5900,6 +5902,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Fact Version */
+            fact_version?: string | null;
             /** Id */
             id: string;
             /** Machine Seconds */
