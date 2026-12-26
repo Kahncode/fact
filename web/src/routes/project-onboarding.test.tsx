@@ -6,6 +6,7 @@ import { expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { routeTree } from "@/router";
+import { projectProblem } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // the stream's hints refetch at the end of a window: a short one here, their real lengths are
@@ -30,13 +31,13 @@ const PROJECT = {
   settings: { pools: [{ name: "default", priority: 0 }] },
 };
 
-const NO_RUNNER: Schemas["ProjectProblem"] = {
+const NO_RUNNER = projectProblem({
   case: "no_runner",
   severity: "error",
   title: "No runner connected: nothing in this project runs until a machine joins its pool.",
   detail: "",
   reason: "",
-};
+});
 
 const ONBOARDING: Schemas["Onboarding"] = {
   project: "widgets",

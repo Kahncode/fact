@@ -85,7 +85,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `factory_halt` | The kill switch: while its one row exists, nothing new starts. |
 | `pool_locks`, `pool_requests` | Serialize `start_next` per project, below: their `pool` column holds the project's name. |
 | `pool_grants` | When each pool was last given a run, which orders pools of equal priority ([scheduler](scheduler.md#choosing-the-pool)). |
-| `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any. |
+| `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any, with the home commit that holds the file when the home does. |
 | `runner_heartbeats` | What each runner last advertised, per pool and machine. |
 | `factory_versions` | The versions the API ran, and when each stopped being current. |
 | `upgrade_restarts` | The runs an upgrade stopped, so their tasks start again even after a crash part way. |

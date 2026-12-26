@@ -73,6 +73,7 @@ const NOT_TYPED = new Set([
   "RunUpdate.home_sha",
   "RunUpdate.worker_version",
   "RunnerConfigurationErrorIn.file", // where the workflow's code raised it
+  "RunnerConfigurationErrorIn.home_sha", // the home's commit holding that file
   "RunnerConfigurationErrorIn.machine", // a runner's
   "RunnerConfigurationErrorIn.reason",
   "RunnerConfigurationErrorIn.stage_id",

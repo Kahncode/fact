@@ -5,7 +5,7 @@ import type { Schemas } from "@/api/client";
 import { NewChatButton, NewChatPicker } from "@/components/chats/new-chat";
 import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import { CHAT_PLACE_KEY } from "@/lib/chat-place";
-import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
+import { AGENTS, NO_TELEMETRY, projectProblem } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -28,13 +28,13 @@ const ACME = {
   first_sync_requested: false,
   starved: false,
 } satisfies Schemas["ProjectOut"];
-const NO_RUNNER: Schemas["ProjectProblem"] = {
+const NO_RUNNER = projectProblem({
   case: "no_runner",
   severity: "error",
   title: "No runner connected",
   detail: "",
   reason: "",
-};
+});
 const FIX = { refusal: undefined, error: "gate() is deprecated: use Gate" };
 
 function serve({ problems = [] as Schemas["ProjectProblem"][], unreadable = false } = {}) {
