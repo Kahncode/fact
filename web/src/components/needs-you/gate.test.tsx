@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { LIMITS } from "@/api/limits";
 import { renderWithRouter } from "@/test/render";
 import { GateCard, OwnGate } from "@/components/needs-you/gate";
-import type { ChoiceLabels } from "@/components/needs-you/gate-choice";
+import type { ChoiceLabels } from "@/lib/answer-words";
 import type { Decision } from "@/components/needs-you/gate-fields";
 import { http, server } from "@/test/server";
 

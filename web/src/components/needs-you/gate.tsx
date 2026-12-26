@@ -3,9 +3,9 @@ import { useId, useState, type ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { useAnswerGate } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
-import type { IconName } from "@/lib/icons";
+import { GATE_WORDS, type ChoiceLabels } from "@/lib/answer-words";
 import { NeedsYouCard } from "@/components/needs-you/card";
-import { DecisionCard, type ChoiceLabels } from "@/components/needs-you/gate-choice";
+import { DecisionCard } from "@/components/needs-you/gate-choice";
 import { Asked, NoteField, type GateControls } from "@/components/needs-you/gate-fields";
 import { GateChatButton } from "@/components/needs-you/gate-chat-button";
 import { StopButton } from "@/components/needs-you/gate-stop";
@@ -25,30 +25,21 @@ import { noteTooLong } from "@/lib/gate-note";
 
 type HumanNeed = Schemas["HumanNeed"];
 
-const FIELDS: Record<
-  HumanNeed,
-  { reason: string; label: string; placeholder: string; submit: string; icon: IconName }
-> = {
+const FIELDS: Record<HumanNeed, { reason: string; label: string; placeholder: string }> = {
   action: {
     reason: "Do this, then choose Done.",
     label: "Instructions (optional)",
     placeholder: "What you did or found, and what the agent should do next.",
-    submit: "Done",
-    icon: "done",
   },
   instruction: {
     reason: "The agent has a question.",
     label: "Your answer",
     placeholder: "Your answer",
-    submit: "Answer",
-    icon: "send",
   },
   retry: {
     reason: "The checks still fail: try again, or stop the run.",
     label: "Instructions (optional)",
     placeholder: "What the next fix session should know.",
-    submit: "Try again",
-    icon: "retry",
   },
 };
 
@@ -105,8 +96,8 @@ function NeedCard({
         disabled={busy || unanswered || tooLong}
         pending={answering === "approve"}
       >
-        <Icon name={fields.icon} />
-        {fields.submit} {shortcuts && <Kbd>a</Kbd>}
+        <Icon name={GATE_WORDS[need].icon} />
+        {GATE_WORDS[need].label} {shortcuts && <Kbd>a</Kbd>}
       </Button>
     </NeedsYouCard>
   );

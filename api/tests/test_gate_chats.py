@@ -136,6 +136,22 @@ async def test_chat_opens_empty_and_its_first_message_starts_one_session_per_gat
     assert listed == {chat["key"]: "gate"}
 
 
+async def test_a_choices_chat_names_its_two_buttons_as_its_gate_does(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    run_id, gate_step = await _gated(app)
+    async with app.state.sessions() as session:
+        gate = await session.get_one(Step, gate_step)
+        details = {"summary": QUESTION, "approve_label": "Deploy", "decline_label": "Don't deploy"}
+        gate.outputs = {"gate_id": GATE, "details": details}
+        await session.commit()
+
+    opened = (await _start(client, run_id)).json()
+
+    assert (opened["approve_label"], opened["decline_label"]) == ("Deploy", "Don't deploy")
+    assert "Its two buttons: `Deploy` (`approve`)" in temporal.started[-1][1].opening_context
+
+
 @pytest.mark.parametrize("closed_by", ["answer", "run_end"])
 async def test_a_gates_chat_ends_once_its_gate_is_answered_or_its_run_ends(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal, github: FakeGitHub, closed_by: str

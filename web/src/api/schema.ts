@@ -5444,6 +5444,10 @@ export interface components {
          * @description A gate's chat: its task, the project it is about, its last run, and its gate.
          */
         GateChat: {
+            /** Approve Label */
+            approve_label?: string | null;
+            /** Decline Label */
+            decline_label?: string | null;
             /** Gate Id */
             gate_id: string;
             /** Gate Open */

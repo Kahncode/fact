@@ -1,5 +1,5 @@
 import type { Schemas } from "@/api/client";
-import type { ChoiceLabels } from "@/components/needs-you/gate-choice";
+import type { ChoiceLabels } from "@/lib/answer-words";
 import { untrustedBlock } from "@/lib/untrusted";
 
 // The gate's part of its chat's prompt (`chatPrompt`): the gate, its run, its question, and how the agent sends the

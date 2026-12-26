@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { useEditProposal } from "@/api/planning-queries";
 import { overLimit } from "@/lib/limits";
 import type { Proposal } from "@/lib/proposal";
 
-// The instructions of an answer the agent proposes, as the person edits them (docs/spec/planning-sessions.md, An
-// answer): the agent's until then, and again once it proposes another answer. Alone, with no plan, the person sends
-// them; with a plan, the edit is stored in the proposal, so Commit plan gives it, once the field loses focus: the
-// commit waits (`commitWhy`) while the proposal does not hold what the panel shows. A task's answer and a gate's alike.
+// The instructions of an answer the agent proposes, as the person edits them (docs/spec/ui-chats.md, An answer): the
+// agent's until the person edits them, then theirs, also once the agent proposes another version, until they take the
+// agent's (`useAgent`). Alone, with no plan, the person sends them; with a plan, the edit is stored in the proposal, so
+// Commit plan gives it, once the field loses focus, and again over an answer the agent proposes after it: the commit
+// waits (`commitWhy`) while the proposal does not hold what the panel shows. A task's answer and a gate's alike.
 
 interface Stored<A> {
   runId: string;
@@ -16,6 +17,8 @@ interface Stored<A> {
   answer: A | undefined;
   /** It has no plan to go with: nothing is stored, the person sends it. */
   alone: boolean;
+  /** The session takes an edit of its proposal now. */
+  editable: boolean;
   /** The API's longest instructions. */
   max: number;
   /** The proposal with another answer. */
@@ -27,6 +30,7 @@ export function useStoredAnswer<A extends { instructions: string }>({
   proposal,
   answer,
   alone,
+  editable,
   max,
   withAnswer,
 }: Stored<A>) {
@@ -34,31 +38,62 @@ export function useStoredAnswer<A extends { instructions: string }>({
   const [edited, setEdited] = useState<string>();
   const [sent, setSent] = useState<string>(); // the edited instructions on their way to the proposal
   const [seen, setSeen] = useState(answer);
+  const [agent, setAgent] = useState(answer?.instructions); // the agent's latest version
+  const [replaced, setReplaced] = useState(false); // its answer replaced the person's stored edit
   if (answer && JSON.stringify(answer) !== JSON.stringify(seen)) {
-    // another answer than the edit was made on: the agent's replaces it; the person's own, now stored, keeps it
     setSeen(answer);
-    if (answer.instructions !== sent) setEdited(undefined);
-    setSent(undefined);
+    // another answer than the one the person's edit stored is the agent's
+    const agents = answer.instructions !== sent;
+    const kept = agents && edited !== undefined && edited !== agent;
+    if (agents) setAgent(answer.instructions);
+    if (agents && !kept) setEdited(undefined);
+    setReplaced(kept);
+    setSent(kept && !alone ? edited : undefined); // a kept edit is stored again
   }
   const instructions = edited ?? answer?.instructions ?? "";
   const tooLong = overLimit(instructions, max);
   const unstored = !alone && answer !== undefined && instructions !== answer.instructions;
   const storing = !alone && edit.isPending;
   const storeError = storing ? null : edit.error;
-  const save = (next: A) => {
+  const write = (next: A) => {
     if (!proposal) return;
-    setSent(next.instructions);
     edit.mutate(withAnswer(proposal, next), {
       onError: () => {
         setSent(undefined);
       },
     });
   };
+  const save = (next: A) => {
+    setSent(next.instructions);
+    setReplaced(false);
+    write(next);
+  };
+  // the agent's answer replaced the person's stored edit: once per such answer, when the proposal takes an edit
+  const restore =
+    replaced && editable && !alone && !tooLong && answer !== undefined && unstored
+      ? JSON.stringify(answer)
+      : undefined;
+  const storeAgain = useEffectEvent(() => {
+    if (answer) write({ ...answer, instructions });
+  });
+  useEffect(() => {
+    if (restore !== undefined) storeAgain();
+  }, [restore]);
   return {
     instructions,
+    /** The person's version differs from the agent's. */
+    edited: edited !== undefined && agent !== undefined && edited !== agent,
     setInstructions: (text: string) => {
       if (edit.isError) edit.reset(); // its reason was about the text before
       setEdited(text);
+    },
+    /** Take the agent's version back, stored in the plan it goes with. */
+    useAgent: () => {
+      if (agent === undefined) return;
+      setEdited(agent);
+      if (!alone && answer && (sent ?? answer.instructions) !== agent) {
+        save({ ...answer, instructions: agent });
+      }
     },
     storing,
     /** Why the edited answer that goes with the plan could not be stored. */
@@ -71,13 +106,10 @@ export function useStoredAnswer<A extends { instructions: string }>({
       if (instructions === (sent ?? answer.instructions)) return;
       save({ ...answer, instructions });
     },
-    /** Store another answer that goes with the plan at once, with the instructions as edited. */
-    change: (next: Omit<A, "instructions">) => {
-      if (alone || tooLong) return;
-      save({ ...next, instructions } as A);
-    },
   };
 }
+
+export type StoredAnswer = ReturnType<typeof useStoredAnswer<{ instructions: string }>>;
 
 function commitWhy(answer: {
   unstored: boolean;

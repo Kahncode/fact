@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { useStartGateChat } from "@/api/gate-chat-queries";
 import { LIMITS } from "@/api/limits";
 import { usePrepareOnOpen } from "@/api/prepare-queries";
+import { AskedRow } from "@/components/gate-chat/asked-row";
 import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { FirstMessage } from "@/components/plan/session-view";
@@ -42,12 +43,10 @@ export function GateFirstMessage({
   chat,
   title,
   crumbs,
-  panel,
 }: {
   chat: GateChatOut;
   title: string;
   crumbs: ReactNode;
-  panel: ReactNode;
 }) {
   const { start, composing, setComposing, send } = useStart(chat);
   return (
@@ -62,14 +61,17 @@ export function GateFirstMessage({
       pending={start.isPending}
       error={start.error}
       discard={false}
+      lead={chat.question && <AskedRow question={chat.question} />}
       empty={
-        <Empty title="The run asks" sketch="cups" size="section">
-          {chat.question || "Talk it through before you answer."}
-        </Empty>
+        !chat.question && (
+          <Empty title="The run asks" sketch="cups" size="section">
+            Talk it through before you answer.
+          </Empty>
+        )
       }
       placeholder={PLACEHOLDER}
       commit={null}
-      panel={panel}
+      panel={undefined}
     />
   );
 }
@@ -82,8 +84,11 @@ export function GateEnded({
   chat,
   asked,
   reading,
+  buttons,
 }: {
   chat: GateChatOut;
+  /** The buttons that send the answer the chat proposes, when it does. */
+  buttons?: ReactNode;
   /** What the agent asked and nobody answered. */
   asked: readonly ChatQuestion[];
   /** The conversation, which holds what was asked, is being read. */
@@ -109,7 +114,8 @@ export function GateEnded({
       }}
       canSend
       sending={start.isPending}
-      sendPrimary
+      sendPrimary={!buttons}
+      after={buttons}
       placeholder={PLACEHOLDER}
       error={<ActionError error={start.error} what="start the chat" />}
       discard={

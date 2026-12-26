@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { NewPlanningChat, PlanningChat } from "@/routes/plan";
+import { PlanningChat } from "@/routes/plan";
+import { NewPlanningChat } from "@/routes/plan-new";
 import {
   COMPLETE,
   KEY,

@@ -1,7 +1,8 @@
 import { GateChat } from "@/components/gate-chat/gate-chat";
 import { EDIT_CHAT, gateOfChatKey, isEditKey, NEW_CHAT, ShowProjectContext } from "@/lib/chats";
 import { EditChat } from "@/routes/edit";
-import { NewPlanningChat, PlanningChat } from "@/routes/plan";
+import { PlanningChat } from "@/routes/plan";
+import { NewPlanningChat } from "@/routes/plan-new";
 
 // The chat opened beside the Chats list, or in its place on a narrow window (docs/spec/ui-chats.md, Chats): the session page of its variant,
 // its conversation, composer and panel. A new chat (`new`) is planning's empty page, an AI edit the project's edit,

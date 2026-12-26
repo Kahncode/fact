@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { runChoicesQuery } from "@/api/chat-choice-queries";
 import type { Schemas } from "@/api/client";
@@ -62,7 +62,9 @@ function EndedComposer({
   asked,
   reading,
   onStarted,
+  answer,
 }: {
+  answer?: ReactNode;
   project: string;
   task: Task;
   run: Run;
@@ -121,7 +123,8 @@ function EndedComposer({
       }
       canSend
       sending={plan.isPending}
-      sendPrimary
+      sendPrimary={!(draft && answer)}
+      after={draft ? answer : undefined}
       placeholder={committed ? "Ask for a follow-up…" : "Message the planner…"}
       error={<ActionError error={plan.error} what="start the session" />}
       discard={
@@ -141,7 +144,10 @@ export function PlanEnded({
   asked,
   reading,
   onStarted,
+  answer,
 }: {
+  /** The button that sends the answer a draft proposes. */
+  answer?: ReactNode;
   project: string;
   task: Task;
   run: Run | undefined;
@@ -160,6 +166,7 @@ export function PlanEnded({
       asked={asked}
       reading={reading}
       onStarted={onStarted}
+      answer={answer}
     />
   );
 }

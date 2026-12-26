@@ -1,3 +1,4 @@
+import { TASK_WORDS } from "@/lib/answer-words";
 import { useState, type KeyboardEvent, type SyntheticEvent } from "react";
 
 import { LIMITS } from "@/api/limits";
@@ -22,8 +23,8 @@ import { cn } from "@/lib/utils";
 export function DropButton({ onClick, size }: { onClick: () => void; size?: "sm" }) {
   return (
     <Button writes variant="destructive" size={size} onClick={onClick}>
-      <Icon name="drop" />
-      Drop
+      <Icon name={TASK_WORDS.drop.icon} />
+      {TASK_WORDS.drop.label}
     </Button>
   );
 }

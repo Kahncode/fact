@@ -56,6 +56,11 @@ class Gate:
         need = self.details.get("human_need")
         return need if isinstance(need, str) else None
 
+    def label(self, field: str) -> str | None:
+        """Return the name its workflow gave one of a choice's two buttons (`field`), if any."""
+        label = self.details.get(field)
+        return label if isinstance(label, str) else None
+
 
 async def find_gate(session: AsyncSession, run_id: str, gate_id: str) -> Gate:
     """Return gate `gate_id` of run `run_id`, from its gate step; 404 when the run has no such gate."""

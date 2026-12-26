@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client";
 import { gateSection } from "@/components/agent-prompt/gate-prompt";
-import type { ChoiceLabels } from "@/components/needs-you/gate-choice";
+import type { ChoiceLabels } from "@/lib/answer-words";
 import { fixMessage, type Fix } from "@/components/needs-you/fix-message";
 import { agentDocUrl, type AgentPage } from "@/lib/agent-docs";
 import { homeBranch } from "@/lib/github";

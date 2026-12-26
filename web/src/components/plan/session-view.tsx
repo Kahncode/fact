@@ -43,6 +43,7 @@ export function SessionView({
   commit,
   model,
   opening,
+  lead,
   placeholder,
   sendPrimary,
   discardKey,
@@ -57,6 +58,8 @@ export function SessionView({
   model: SessionModel;
   /** A session task's first message, its body: the conversation starts with it. */
   opening?: string | undefined;
+  /** The conversation's first row (`Conversation`). */
+  lead?: ReactNode;
   placeholder: string;
   /** Send is the bar's main action, until the session may commit. */
   sendPrimary: boolean;
@@ -102,6 +105,7 @@ export function SessionView({
           session={live}
           messages={messages}
           opening={opening}
+          lead={lead}
           pending={model.pending}
           cancelling={model.cancel.isPending}
           onCancel={model.onCancel}
@@ -202,6 +206,7 @@ export function FirstMessage({
   onSend,
   pending,
   error,
+  lead,
   empty,
   placeholder,
   picker,
@@ -218,8 +223,10 @@ export function FirstMessage({
   onSend: (text: string) => void;
   pending: boolean;
   error: Error | null;
+  /** The conversation's first row (`Conversation`). */
+  lead?: ReactNode;
   /** What the empty conversation says. */
-  empty: ReactNode;
+  empty?: ReactNode;
   placeholder: string;
 }) {
   const copy = useSessionCopy();
@@ -242,7 +249,8 @@ export function FirstMessage({
           session={undefined}
           messages={[]}
           pending={pending ? { text: value, answers: [] } : undefined}
-          empty={<li>{empty}</li>}
+          lead={lead}
+          empty={empty && <li>{empty}</li>}
         />
       }
       composer={

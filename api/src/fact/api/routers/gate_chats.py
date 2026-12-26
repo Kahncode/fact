@@ -32,6 +32,7 @@ from fact.api.routers.run_start import RunStart, start_task
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import RunOutcome
+from fact.core.gates import APPROVE_LABEL, DECLINE_LABEL
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
@@ -66,6 +67,8 @@ class GateChat(BaseModel):
     gate_open: bool  # the gate waits for its answer; once answered (or its run ended) the chat is over
     question: str  # what the gate asks, as its run wrote it
     human_need: str | None = None  # `action`, `instruction` or `retry`; None for a choice
+    approve_label: str | None = None  # a choice's own names for its two buttons, where its workflow gave them
+    decline_label: str | None = None
     holds_plan: bool = False  # an uncommitted plan, not only an answer: answering the gate discards it
 
 
@@ -86,6 +89,8 @@ async def _read(session: AsyncSession, gate: Gate) -> GateChat:
         gate_open=gate.is_open,
         question=gate.question,
         human_need=gate.human_need,
+        approve_label=gate.label(APPROVE_LABEL),
+        decline_label=gate.label(DECLINE_LABEL),
         holds_plan=run is not None and await _holds_plan(session, run),
     )
 
