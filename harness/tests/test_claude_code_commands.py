@@ -16,6 +16,7 @@ import pytest
 from fact.core.harness_commands import AgentCommand, CommandsEvent
 from fact.core.harness_protocol import HarnessRequest, HarnessResult, parse_event
 from fact.harness.claude_code.adapter import run_claude_code
+from fact.harness.claude_code.sessions import config_dir, session_file
 from fact.harness.protocol_io import Events
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -35,8 +36,10 @@ class Turn:
         monkeypatch.setenv("FAKE_STREAM", str(FIXTURES / "claude_stream_ok.jsonl"))
         monkeypatch.setenv("FAKE_RECORD", str(self.record))
         monkeypatch.setenv("FAKE_INITIALIZE", str(FIXTURES / "claude_initialize.jsonl"))
-        monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)  # no session store: a resume finds its session
         self.monkeypatch = monkeypatch
+        saved = session_file(config_dir(self.root, in_container=False), self.root / CLONE, SESSION)
+        saved.parent.mkdir(parents=True)
+        saved.write_text("{}\n", encoding="utf-8")  # the session a turn resumes
 
     async def __call__(self, prompt: str, resume: str | None = None) -> HarnessResult:
         request = HarnessRequest(
