@@ -87,7 +87,7 @@ A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<ru
 | Route | What it does |
 | --- | --- |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | The person's message, `{message, choice}`, or `answers` in place of `message` to what the chat's last run [asked](interactive-sessions.md#questions), for those who may answer the gate: creates the task the first time and starts a new run, the message its first turn's prompt (`RunInput.resume_message`). 409 once the gate is closed, and while the chat's run is open (a message to it goes to its session). Audited. |
-| `GET` on the same path | Reads the chat: its task, project, last run (none before its first message) and gate. Chat opens the page on it. |
+| `GET` on the same path | Reads the chat: its task, project, last run (none before its first message) and gate, with its question, its `human_need` and the names a choice's workflow gave its two buttons (`approve_label`, `decline_label`). Chat opens the page on it. |
 | `POST .../chat/prepare` | Prepares the chat's session as its page opens ([Interactive sessions](interactive-sessions.md#prepared-sessions)), creating its task (listed nowhere before a run) when it has none. |
 
 A new run is a person's start with trigger `plan`, the project's own run, so its cost counts in the project's Insights beside the gated run's. It runs on one of the project's pools, as an AI edit does. Its light workspace holds the project's repositories, each on the chat's own work branch, `fact/plan/gate-<...>` (`planning_branch`), started from the default branch.
@@ -97,7 +97,7 @@ It is a planning session ([planning](planning.md)) about another task than its o
 - `RunInput.task_branch`, that run's branch (the task's, or a scheduled task's own for that run). Every clone has it as `origin/<branch>`; the prompt names it, and the chat only reads it.
 - `RunInput.plan_task`, that run's task: what a plan says in `subject` is about it, never about the chat's own task.
 
-The API builds its first context (`fact.api.gate_chat_context`): the task and its whole conversation, the gate's need and question, every step of the run with what it recorded, the run's outputs and PRs, and the chat's own conversation when a new run continues it. The question and each step's outputs are untrusted blocks, cut through their own limit (16 KB and 4 KB), so a CI log excerpt cannot end its block.
+The API builds its first context (`fact.api.gate_chat_context`): the task and its whole conversation, the gate's need, a choice's two button names and the question, every step of the run with what it recorded, the run's outputs and PRs, and the chat's own conversation when a new run continues it. The question and each step's outputs are untrusted blocks, cut through their own limit (16 KB and 4 KB), so a CI log excerpt cannot end its block.
 
 The agent reads, searches, edits files and runs git, with no general shell. Its prompt has it change files only once the person asks for a plan, and a checkpoint pushes nothing while none changed.
 
@@ -107,7 +107,7 @@ An idle stop or Pause keeps the draft (the proposal, the saved session, the work
 
 Its output is a `Proposal`, which ends the chat in one of two ways:
 
-- **The gate's answer alone**: `gate_answer` (`ProposedAnswer`: decision and instructions) and nothing else. The chat's panel offers it to the person, who edits it and sends it through the gate's own route. There is nothing to commit, and Commit plan is refused.
+- **The gate's answer alone**: `gate_answer` (`ProposedAnswer`: decision and instructions) and nothing else. The chat's panel shows it to the person, who may edit it, and the composer's button sends it through the gate's own route. A `reject` on a gate that is not a choice is Stop the run: the run's stop route, with the instructions as its reason. No message in the chat sends it. There is nothing to commit, and Commit plan is refused.
 - **A plan**: tasks and spec changes, once the person asks for them. Commit plan lands the spec from the chat's work branch and writes the tasks as any [planning session](planning.md#commit-plan) does, then does what `subject` says of the gated run's task ([planning](planning.md#what-becomes-of-the-sessions-task)). After `stays` the gate is still open, and the next message starts the chat afresh.
 
 `GET .../chat` says `holds_plan` while the chat holds a plan nobody committed. A gate's card reads it as the person answers, and asks them to confirm first, since the answer discards the plan.
