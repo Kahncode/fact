@@ -374,9 +374,9 @@ Each button gives way to its reason form, under its row, as Stop run's: a requir
 
 ### ImproveNav
 
-The tab's `SideNav`: Benchmarks, Comparisons, Experiments and Scorers with their counts. On a task's, a comparison's or an experiment's page, its view's item holds it as the current sub-item.
+The tab's `SideNav`: Benchmarks, Comparisons, Experiments and Scorers with their counts. On a task's, a comparison's, an experiment's or a scorer's page, its view's item holds it as the current sub-item.
 
-Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `cups` for comparisons, `seedling` for experiments, `folder` for scorers, and `clock` for a benchmark task that never ran.
+Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `cups` for comparisons, `seedling` for experiments, `folder` for scorers, `clock` for a benchmark task that never ran, and `signpost` for a scorer that is not there.
 
 An experiment not analysed yet is `coffee` at the `section` size, as its page shows its numbers and arms too.
 
@@ -412,13 +412,23 @@ One measure of a benchmark task over its history, on a `Surface`: its name, its 
 
 The chart is a `sage-ink` median line with dots over a `sage/40` band from the lowest to the highest run, as Insights' spread charts draw theirs. A dashed `line` mark with a number above shows where something changed, and the History table under the charts has the same numbers. Each version has the `ChartTooltip`. A narrow window has no marks and no tooltip.
 
+### ScoreChart
+
+One of a scorer's scores on its page, week by week: `MeasureChart`'s card and plot (`SpreadPlot`) at the page's width, with the newest week's median above and no `Change`. A score is never coloured, here or in the scored runs, because only its scorer knows which way is better. With no live run scored in 90 days it is `clock` at the `small` size.
+
+### Scorer page
+
+The scorer's name as written, in mono, over Score past runs, the page's primary button. Under it: what uses the scorer, its Needs you card while it is held, the score picker when it writes several, the `ScoreChart`, then the scored runs with a `Segmented` for Latest, Lowest and Highest. Why shows only when a run has a note, whole. A score's name reads as words (`scoreLabel`).
+
+In the Scorers list a held scorer has the Needs you `StatusChip` beside its name, or under it on a narrow window.
+
 ### TaskPicker
 
 `tasks/task-picker`. The one field that takes a task: Add task, Run on a task, New comparison's search. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is. Add task's suggests only the tasks that can be added to the benchmarks (`benchmarkable`), and so does New comparison's, which acts on the pick (`onPick`) instead of keeping its key.
 
 ### ChoiceButton
 
-A secondary `Button` opening a `Menu` of choices: Score past runs' ranges. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
+A `Button` opening a `Menu` of choices, `secondary` unless it is its page's primary button: Score past runs' ranges, or a scorer's score (`current`), where the button names the current choice and the menu marks it. A viewer may pick what is shown, as that writes nothing. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
 
 ### Recommendation
 

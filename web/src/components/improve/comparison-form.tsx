@@ -10,7 +10,7 @@ import {
 } from "@/api/comparison-queries";
 import { Icon } from "@/components/icons";
 import { FormTasks } from "@/components/improve/comparison-form-tasks";
-import { ActionError } from "@/components/improve/improve-actions";
+import { ActionError } from "@/components/ui/action-error";
 import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";

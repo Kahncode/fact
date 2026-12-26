@@ -11085,6 +11085,123 @@
         "title": "ScoreTarget",
         "type": "object"
       },
+      "ScoreWeek": {
+        "description": "A week's live runs by one score; no `spread` when none of them has it.",
+        "properties": {
+          "spread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointSpread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "week": {
+            "format": "date",
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week"
+        ],
+        "title": "ScoreWeek",
+        "type": "object"
+      },
+      "ScoredOrder": {
+        "enum": [
+          "latest",
+          "lowest",
+          "highest"
+        ],
+        "title": "ScoredOrder",
+        "type": "string"
+      },
+      "ScoredRun": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "task_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Title"
+          },
+          "task_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Url"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "run_id",
+          "task_key",
+          "value",
+          "recorded_at"
+        ],
+        "title": "ScoredRun",
+        "type": "object"
+      },
+      "ScoredRunPage": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ScoredRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runs",
+          "total"
+        ],
+        "title": "ScoredRunPage",
+        "type": "object"
+      },
       "ScorerOut": {
         "properties": {
           "batch": {
@@ -11095,6 +11212,22 @@
             "default": "0",
             "title": "Cost Usd",
             "type": "string"
+          },
+          "file_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Url"
+          },
+          "held": {
+            "default": false,
+            "title": "Held",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -20621,6 +20754,145 @@
         "summary": "List Scorers"
       }
     },
+    "/api/v1/projects/{project}/scorers/{name}": {
+      "get": {
+        "description": "Return one of the project's scorers, with what the list gives for it.",
+        "operationId": "read_scorer_api_v1_projects__project__scorers__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Scorer"
+      }
+    },
+    "/api/v1/projects/{project}/scorers/{name}/runs": {
+      "get": {
+        "description": "Return the runs that have the scorer's `score`, each once by its latest value: a page of `limit` after `offset`.",
+        "operationId": "list_scored_runs_api_v1_projects__project__scorers__name__runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "score",
+            "required": true,
+            "schema": {
+              "title": "Score",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ScoredOrder",
+              "default": "latest"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoredRunPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Scored Runs"
+      }
+    },
     "/api/v1/projects/{project}/scorers/{name}/score": {
       "post": {
         "description": "Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer.",
@@ -20678,6 +20950,68 @@
           }
         },
         "summary": "Score Past Runs"
+      }
+    },
+    "/api/v1/projects/{project}/scorers/{name}/weeks": {
+      "get": {
+        "description": "Return each week of the last 90 days, oldest first, with its live runs' median, lowest and highest `score`.",
+        "operationId": "read_score_weeks_api_v1_projects__project__scorers__name__weeks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "score",
+            "required": true,
+            "schema": {
+              "title": "Score",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScoreWeek"
+                  },
+                  "title": "Response Read Score Weeks Api V1 Projects  Project  Scorers  Name  Weeks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Score Weeks"
       }
     },
     "/api/v1/projects/{project}/started-tasks": {
