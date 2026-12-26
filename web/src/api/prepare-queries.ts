@@ -1,14 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
 import { api } from "@/api/client";
 
 // A chat's session prepared before its first message (`fact.api.routers.chat_prepare`; docs/spec/planning-sessions.md,
-// Starting): the pool prepares the session the first message will take. A chat a button opened on a task or a gate
-// asks as its page opens, since the click shows the intent (`usePrepareOnOpen`); a new chat or a draft at its first
-// keystroke, since the Chats tab opens one by itself (`usePrepareOnType`). Asked once per page; the answer (prepared or
-// not) changes nothing the page shows, and a refusal or a failure is ignored: the message then prepares its own
-// session, as without it. Asking for another chat replaces the person's prepared session in that project.
+// Starting): the pool prepares the session the first message will take. Asked at the first keystroke
+// (`usePrepareOnType`), since the Chats tab opens a new chat by itself; a chat a button starts needs none, as the click
+// sends its message. Asked once per page; the answer (prepared or not) changes nothing the page shows, and a refusal or
+// a failure is ignored: the message then prepares its own session, as without it. Asking for another chat replaces the
+// person's prepared session in that project.
 
 /** What to prepare: a planning chat (new, or a task's `taskKey`), the project's AI edit, or a gate's chat. */
 export type PrepareTarget =
@@ -51,12 +51,4 @@ export function usePrepareOnType(
     if (text.trim() !== "") ask();
     onChange(text);
   };
-}
-
-/** Ask to prepare the session as the page opens, once (`enabled`: the person may write here). */
-export function usePrepareOnOpen(project: string, target: PrepareTarget, enabled = true): void {
-  const ask = usePrepare(project, target);
-  useEffect(() => {
-    if (enabled) ask();
-  }, [enabled, ask]);
 }

@@ -81,12 +81,15 @@ export function LiveTurn({
   startedAt,
   project,
   phase,
+  starting = false,
 }: {
   /** The running run; none while the message is still being sent. */
   run: Run | undefined;
   stageId: string | undefined;
   /** Where the turn is; none from a workflow that does not say. */
   phase?: SessionPhase | null | undefined;
+  /** The chat is being started: its agent has not replied yet. */
+  starting?: boolean;
   /** When the conversation's last message was recorded: a step started before it is an earlier turn's. */
   since?: string | undefined;
   /** When the person's message started the turn: its seconds count from there, else from when it showed. */
@@ -95,7 +98,7 @@ export function LiveTurn({
 }) {
   const [shown] = useState(() => now().getTime());
   const step = run && stageId ? turnStep(run, stageId, since) : undefined;
-  const doing = phaseLabel(phase);
+  const doing = phaseLabel(phase, starting);
   const from = startedAt ? Math.min(Date.parse(startedAt), shown) : shown;
   return (
     <li aria-live="polite" className="flex max-w-[72ch] flex-col gap-1">

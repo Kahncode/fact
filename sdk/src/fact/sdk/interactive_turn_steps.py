@@ -5,6 +5,8 @@ An `Interactive` step's turns (`fact.sdk.interactive`): run one, take its reply 
 save (checkpoint and check, in the background after the reply) in `fact.sdk.interactive_saves`.
 """
 
+import asyncio
+
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
@@ -15,6 +17,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_protocol import SESSION_END_OUTPUT
     from fact.core.types import StepResult
     from fact.sdk import interactive_turns as turns
+    from fact.sdk.interactive_early import STARTED_OVER, StartOver
     from fact.sdk.interactive_prompts import turn_message
     from fact.sdk.interactive_saves import FIXES, InteractiveSaveSteps
     from fact.sdk.interactive_session import Session
@@ -58,14 +61,15 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         session.state, session.notes, session.phase = SessionState.THINKING, [], SessionPhase.STARTING_AGENT
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
         message_at = None if clock is None else clock.message_at
-        turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=message_at)
+        turn = Turn(turns.turn_schema(step.output), step.writes, message_at, session.early)
         try:
-            result = await run.agents.turn(
-                step.id, prompt, message, session.session_id, turn, harness=session.harness, instructions=rules
-            )
+            result = await self._agent_turn(session, prompt, message, turn, rules)
         except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
             run.raise_if_stopped()
             result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"the turn failed: {exc.cause or exc}")
+        early, session.early = session.early, None  # the agent answered, or failed to: a message is the next turn's
+        if early is not None:
+            await asyncio.gather(*early.recorded)
         if clock is not None:
             clock.returned()
         session.turns += 1
@@ -75,6 +79,27 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         if clock is not None:
             clock.replied()
         return result
+
+    async def _agent_turn(
+        self, session: Session, prompt: str, message: str, turn: Turn, rules: str | None
+    ) -> StepResult:
+        """Run the turn's agent step; the first turn starts over at each message sent before its reply."""
+        run, early = self.run, session.early
+        while True:
+            text, given = message, rules
+            if early is not None:
+                notes = [STARTED_OVER] if early.ran and session.step.writes else []
+                text, given = turn_message(notes, early.prompt(message), rules)
+            try:
+                return await run.agents.turn(
+                    session.step.id, prompt, text, session.session_id, turn, harness=session.harness, instructions=given
+                )
+            except StartOver:
+                session.phase = SessionPhase.STARTING_AGENT
+            except ActivityError:  # the workspace, say: a message it never read is worth another try
+                run.raise_if_stopped()
+                if early is None or not early.unread:
+                    raise
 
     async def _own_turn(self, session: Session) -> None:
         """

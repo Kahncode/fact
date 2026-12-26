@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { sentence } from "@/lib/format";
 
 // What the Improve tab's views compute from the API's numbers (docs/spec/experiments.md): a change
-// between two medians, a score's name in words, an experiment's arms, and the first messages of the AI edits it opens. A
+// between two medians, a score's name in words, an experiment's arms, and what its AI edits ask. A
 // benchmark task's history is in `benchmark-history.ts`, what tells two arms apart in `arm-change.ts`.
 
 type Experiment = Schemas["ExperimentOut"];
@@ -46,14 +46,14 @@ export function shortVersion(version: string): string {
   return version.slice(0, 7);
 }
 
-/** The first message of New experiment's AI edit: what the agent writes, the person filling in the change. */
+/** What New experiment's prompt asks of the person's own agent, the person filling in the change. */
 export const NEW_EXPERIMENT_PROMPT = `Add an experiment to this project: <the change to try>.
 
 Declare it under experiments in .fact/project.yaml with a description (what is tried, what would count as a win, \
 what to watch), its variants and the scorers to run on its exposed runs, and branch on it with \
 self.experiment(name) where the workflow code takes the variant.`;
 
-/** The first message of New scorer's AI edit. */
+/** What New scorer's prompt asks of it. */
 export const NEW_SCORER_PROMPT = `Add a scorer to this project: <what it scores>.
 
 Write it in .fact/scorers/<name>.py, marked @fact.sdk.scorer(name, sample=0, batch=10): a Script for static \

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 
 import { LIMITS } from "@/api/limits";
 import { Composer } from "@/components/plan/composer";
@@ -17,6 +17,9 @@ import { useSessionCopy } from "@/lib/session-variant";
 // live side panel, every action docked beside Send (Discard, Pause, Send, then the commit), each with its icon, and the
 // header holding none. Planning, AI edit and a gate's chat are its variants (`SessionVariantContext`): each gives its panel, its
 // commit and its words, the rest is this. Once the run ended, the variant's next actions take the composer's place.
+
+/** The field's words between a chat's start and the agent's first reply. */
+const EARLY = "Add anything it should know…";
 
 interface Frame {
   project: string;
@@ -78,13 +81,18 @@ export function SessionView({
   tail?: ReactNode;
 }) {
   const copy = useSessionCopy();
-  const { live, waiting, pause, actionError: refusal } = model;
+  const { live, waiting, starting, field, pause, actionError: refusal } = model;
+  // a chat just started is ready for what the person wants to add
+  useEffect(() => {
+    if (starting) field.current?.focus();
+  }, [starting, field]);
   const { action, rows, refused } = useActionRows(model, actions);
   const messages = useMemo(
     () => withoutActionMessages(model.messages, model.run, action, copy.commit),
     [model.messages, model.run, action, copy.commit],
   );
   const acting = live?.state === "committing";
+  const before = "Nothing to discard before the first reply";
   const working = `The ${copy.agent.toLowerCase()} is working: pause once it answers`;
   return (
     <PlanLayout
@@ -95,6 +103,7 @@ export function SessionView({
           crumbs={crumbs}
           run={model.run}
           session={live}
+          starting={starting}
           ended={model.going ? undefined : endedState}
         />
       }
@@ -107,6 +116,7 @@ export function SessionView({
           opening={opening}
           lead={lead}
           pending={model.pending}
+          starting={starting}
           cancelling={model.cancel.isPending}
           onCancel={model.onCancel}
           empty={empty && <li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
@@ -137,7 +147,7 @@ export function SessionView({
             disabled={acting}
             sending={model.send.isPending}
             sendPrimary={sendPrimary}
-            placeholder={placeholder}
+            placeholder={starting ? EARLY : placeholder}
             fieldRef={model.field}
             error={
               refusal ? (
@@ -155,8 +165,8 @@ export function SessionView({
                 <DiscardButton
                   project={project}
                   taskKey={discardKey}
-                  disabled={acting}
-                  why={`${copy.committing}…`}
+                  disabled={acting || starting}
+                  why={acting ? `${copy.committing}…` : before}
                 />
               )
             }
@@ -188,9 +198,8 @@ export function SessionView({
 }
 
 /**
- * A session before its first message (New chat; Plan or Chat on a task or a gate; AI edit opened with a message to
- * send): an empty conversation and a composer whose Send starts the session; Discard, Pause and the commit are off
- * until then.
+ * A session before its first message (New chat; a task's or a gate's chat opened by its link, or discarded): an empty
+ * conversation and a composer whose Send starts the session; Discard, Pause and the commit are off until then.
  */
 export function FirstMessage({
   project,
@@ -248,7 +257,7 @@ export function FirstMessage({
           run={undefined}
           session={undefined}
           messages={[]}
-          pending={pending ? { text: value, answers: [] } : undefined}
+          pending={pending ? [{ text: value, answers: [] }] : undefined}
           lead={lead}
           empty={empty && <li>{empty}</li>}
         />

@@ -80,6 +80,7 @@ export const SESSION: Schemas["SessionStatus"] = {
   can_apply: false,
   plan_complete: false,
   can_commit: false,
+  joins_turn: false,
   saving: false,
 };
 /** What the agent asks: a decision, a question that takes several options, and an open one. */

@@ -13,3 +13,8 @@ export function prState(edit: Edit): SessionState | undefined {
   if (edit.pr.state === "closed") return { status: "queued", words: "Closed" };
   return { status: "waiting", words: "In review" };
 }
+
+/** Whether Send starts a new edit: none started yet, or the last one was discarded (it ended without a PR). */
+export function startsAfresh(edit: Edit): boolean {
+  return edit.state === "none" || (edit.state === "ended" && !edit.pr);
+}

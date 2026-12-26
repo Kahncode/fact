@@ -6,6 +6,8 @@ import type { Schemas } from "@/api/client";
 import { taskQuery } from "@/api/task-queries";
 import { heldNeed } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
+import { TASK } from "@/routes/plan.fixtures";
+import { servePlanStart } from "@/test/chat-start";
 import { runDetail, step, task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -15,22 +17,17 @@ import { http, server } from "@/test/server";
 
 const KEY = "gh:Kahncode/fact#512";
 
-test("Chat on a held task's card opens its chat and starts nothing", async () => {
-  const planned: string[] = [];
+function serveTask(runs: Schemas["RunOut"][]) {
   server.use(
-    http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ params, response }) => {
-      planned.push(params.key);
-      return response(201).json({
-        key: params.key,
-        run: {
-          run_id: "p1",
-          project: "fact",
-          workflow_id: "wf",
-          workflow_type: "plan",
-        },
-      });
-    }),
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json({ ...TASK, key: KEY, state: "needs_human", runs }),
+    ),
   );
+}
+
+test("Chat on a held task's card starts its chat, releasing nothing", async () => {
+  const sent = servePlanStart();
+  serveTask([]);
   const { router } = renderWithRouter(<NeedsYou need={heldNeed(KEY)} project="fact" />);
   const card = await screen.findByRole("region", { name: "Needs you" });
 
@@ -44,7 +41,20 @@ test("Chat on a held task's card opens its chat and starts nothing", async () =>
   await expect
     .poll(() => router.state.location.pathname)
     .toBe(`/projects/fact/chats/${encodeURIComponent(KEY)}`);
-  expect(planned).toEqual([]);
+  expect(sent).toEqual(["Why is this held, and what should I do?"]);
+});
+
+test("Chat on a held task's card sends what its field holds in place of the default", async () => {
+  const sent = servePlanStart();
+  serveTask([]);
+  renderWithRouter(<NeedsYou need={heldNeed(KEY)} project="fact" />);
+
+  fireEvent.change(await screen.findByLabelText("Instructions (optional)"), {
+    target: { value: " Is the token enough? " },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+
+  await expect.poll(() => sent).toEqual(["Is the token enough?"]);
 });
 
 // A task its run held says why when the run's stage ended it (`RunDetail.end`): the stage by its label, out of attempts

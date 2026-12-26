@@ -9,6 +9,7 @@ import { ShowProjectContext } from "@/lib/chats";
 import { formatUsd } from "@/lib/format";
 import { useNarrow } from "@/lib/narrow";
 import { isAnswered, isDiscarded } from "@/lib/planning-draft";
+import { isGettingReady } from "@/lib/session-phase";
 import { useSessionCopy, type SessionCopy } from "@/lib/session-variant";
 import type { Status } from "@/lib/status";
 
@@ -31,7 +32,10 @@ function sessionState(
   run: Run | undefined,
   session: Session | undefined,
   copy: SessionCopy,
+  starting: boolean,
 ): SessionState {
+  if (starting && run?.status !== "finished" && isGettingReady(session?.phase))
+    return { status: "running", words: "Getting ready", pulse: true };
   if (!run) return { status: "queued", words: "Not started" };
   if (run.status === "finished") {
     if (run.outcome === "succeeded") return { status: "passed", words: copy.done };
@@ -84,6 +88,7 @@ export function PlanHeader({
   crumbs,
   run,
   session,
+  starting = false,
   ended,
 }: {
   project: string;
@@ -92,12 +97,14 @@ export function PlanHeader({
   crumbs: ReactNode;
   run: Run | undefined;
   session: Session | undefined;
+  /** The chat is being started: its agent has not replied yet. */
+  starting?: boolean;
   /** How the session ended, when the run alone does not say: an AI edit's PR in review, merged or closed. */
   ended?: SessionState | undefined;
 }) {
   const copy = useSessionCopy();
   const showProject = use(ShowProjectContext);
-  const state = ended ?? sessionState(run, session, copy);
+  const state = ended ?? sessionState(run, session, copy, starting);
   const narrow = useNarrow();
   const turns = session && `${String(session.turns)} turn${session.turns === 1 ? "" : "s"}`;
   const cost = run && `${formatUsd(run.cost_usd)}${run.cost_unknown_steps > 0 ? " +?" : ""}`;

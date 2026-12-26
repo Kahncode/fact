@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 
 import type { Schemas } from "@/api/client";
 import { useCommitPlan } from "@/api/planning-queries";
+import { useStartedChat, type StartedChat } from "@/api/started-chats";
 import { useTask } from "@/api/task-queries";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import type { PlanTab } from "@/components/plan/plan-panel";
@@ -16,6 +17,7 @@ import {
   TaskAnswerPanel,
 } from "@/components/plan/task-answer";
 import { useAnswer } from "@/components/plan/use-answer";
+import { HeldRow } from "@/components/plan/held-row";
 import { SessionView } from "@/components/plan/session-view";
 import { TaskFirstMessage } from "@/components/plan/task-first-message";
 import { useSession } from "@/components/plan/use-session";
@@ -37,7 +39,8 @@ import { cn } from "@/lib/utils";
 // commit Commit plan, which commits at once and shows as a row of the conversation with its steps.
 // `/projects/<project>/chats/<key>` is a task's latest planning run (a session task's page opens on it); once that run
 // ended, a draft keeps its composer, Send resuming it (`PlanEnded`). A task with no planning run, or a tracker task
-// whose draft was discarded, opens its empty chat (`TaskFirstMessage`): Send starts its run.
+// whose draft was discarded, opens its chat not started (`TaskFirstMessage`): Send starts its run. One just started
+// shows its run at once (`useStartedChat`), before the task, which names its runs, is read again.
 
 type Task = Schemas["TaskDetail"];
 type Session = Schemas["SessionStatus"];
@@ -56,10 +59,19 @@ function opensEmpty(task: Task): boolean {
   return !isSessionTaskKey(task.key) && latest.status === "finished" && isDiscarded(latest);
 }
 
-function Planning({ project, task }: { project: string; task: Task }) {
+function Planning({
+  project,
+  task,
+  first,
+}: {
+  project: string;
+  task: Task;
+  /** The first message that just started its run. */
+  first: StartedChat | undefined;
+}) {
   const latest = planningRun(task);
   // the run a message to the draft started, shown at once: the task, which names its runs, is slower to read again
-  const [started, setStarted] = useState<string>();
+  const [started, setStarted] = useState(first?.runId);
   // rendered before the start's refetch: the run's reads go first, and the ended run's are not made again
   const show = (runId: string) => {
     flushSync(() => {
@@ -67,7 +79,12 @@ function Planning({ project, task }: { project: string; task: Task }) {
     });
   };
   const ahead = started !== undefined && !task.runs.some((run) => run.id === started);
-  const model = useSession(ahead ? started : latest?.id, ahead ? "queued" : latest?.status, true);
+  const model = useSession(
+    ahead ? started : latest?.id,
+    ahead ? "queued" : latest?.status,
+    true,
+    first,
+  );
   const { run, live, waiting, stale } = model;
   const commit = useCommitPlan(model.runId);
   const [tab, setTab] = useState<PlanTab>("tasks");
@@ -120,6 +137,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
       title={task.title}
       crumbs={<TaskCrumbs project={project} taskKey={task.key} />}
       model={model}
+      lead={<HeldRow task={task} />}
       opening={isSessionTaskKey(task.key) ? task.body : undefined}
       placeholder={placeholder(live, ready || failed)}
       sendPrimary={
@@ -212,6 +230,9 @@ function placeholder(live: Session | undefined, complete: boolean): string {
 /** A planning chat (`/projects/<project>/chats/<key>`): the task's latest planning session, or its empty chat. */
 export function PlanningChat({ project, taskKey }: { project: string; taskKey: string }) {
   const task = useTask(project, taskKey);
+  const first = useStartedChat(taskKey);
+  const unread =
+    first !== undefined && task.data?.runs.some((run) => run.id === first.runId) === false;
   return (
     <SessionVariantContext value="planning">
       {task.isPending && <Loading label="Loading the planning session…" size="page" />}
@@ -225,10 +246,10 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
         </div>
       )}
       {task.data &&
-        (opensEmpty(task.data) ? (
+        (opensEmpty(task.data) && !unread ? (
           <TaskFirstMessage project={project} task={task.data} />
         ) : (
-          <Planning project={project} task={task.data} />
+          <Planning project={project} task={task.data} first={first} />
         ))}
     </SessionVariantContext>
   );

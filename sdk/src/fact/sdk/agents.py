@@ -233,6 +233,9 @@ class AgentSteps(Component):
         limits = resolve(run.step_defaults).agent
         # an interactive turn keeps its agent alive for the step's idle window, where the harness can
         live = options.turn is not None and harness.can(LIVE_SESSION)
+        early = options.turn.early if options.turn else None
+        if early is not None:  # a message sent while the session got ready joins the prompt first
+            early.check()
         # any other session takes a person's instructions while it runs, where the harness can
         steering = options.turn is None and harness.can(STEER)
         attempt = self.run.next_attempt(stage_id)
@@ -270,6 +273,8 @@ class AgentSteps(Component):
         )
         duration = activity_duration(limits)
         running = self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)
+        if early is not None:
+            running = early.watch(self.run, running)
         result = await (self.run.human.while_running(spec, running, duration) if steering else running)
         if result.session_id is not None:
             self._ran_on[result.session_id] = harness

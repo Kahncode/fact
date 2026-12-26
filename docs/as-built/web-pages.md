@@ -44,7 +44,7 @@ The item's heading is the task's title, with the task's key, its run and its PRs
 
 The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel. On a narrow window it keeps its first action and Chat in view, and its other actions are behind `⋯`; a choice keeps both its buttons.
 
-A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. What the gate asks is rendered as markdown (`Asked`, `needs-you/gate-fields.tsx`). A question with options lists them in the rows the chats use (`QuestionOptions`, `plan/question-options`), and a click sends the option's label and line, then what the field holds, as the answer. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats. While that chat holds a plan, an answer asks to confirm first, as it discards the plan (`usePlanConfirm`; the inbox's keys too).
+A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. What the gate asks is rendered as markdown (`Asked`, `needs-you/gate-fields.tsx`). A question with options lists them in the rows the chats use (`QuestionOptions`, `plan/question-options`), and a click sends the option's label and line, then what the field holds, as the answer. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which starts the gate's chat, or opens the one it has, in its project's Chats. While that chat holds a plan, an answer asks to confirm first, as it discards the plan (`usePlanConfirm`; the inbox's keys too).
 
 The gate to answer is read from the notification's key, `<run id>:gate:<gate id>`. That key is fact's own contract, already used to resolve the notification, so the API needs no field for it.
 
@@ -52,13 +52,13 @@ A held task offers Reschedule after a run's end, or Done when a person had to ac
 
 A filed task offers Plan and Drop while it is an idea or planned, so a person turns it into work or clears it without opening it.
 
-Plan and Chat, on every card, only open the chat's page, or give its prompt ([In fact or with your agent](#in-fact-or-with-your-agent)): nothing starts before the person's first message there. A gate's Chat reads the gate's chat first (`GET /runs/{id}/gates/{gate}/chat`), to learn the project whose Chats hold it. The red default branch's Plan opens a new chat with the failed checks in its composer, handed over in the navigation's history state (`HistoryState.message`), editable.
+Plan and Chat, on every card, start the chat with the click ([Starting a chat](#starting-a-chat)), or give its prompt ([In fact or with your agent](#in-fact-or-with-your-agent)).
 
 ### Refusals
 
 The card of a refused version says whose problem it is, by the refusal's class. The cause and its subject are read from the notification's key, so the error's text is never parsed.
 
-- `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. In fact, it opens AI edit with a first message holding the whole error, the commit and the factory's fact version, and nothing starts before Send. With the person's agent, the prompt holds the same.
+- `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. In fact, it starts an AI edit whose first message holds the whole error, the commit and the factory's fact version. With the person's agent, the prompt holds the same.
 - `access` leads to the project's Settings.
 - `factory` says that no change in a project fixes it and what whoever runs the factory must do. A missing harness also links the project's config, which could name another.
 - `machine` names the runner and its pool, says that no change in `.fact/` fixes it and what to do on that machine, and an admin's **Open Runners** leads to the project's Runners.
@@ -85,7 +85,7 @@ On a narrow window the sidebar's fields come last, in one Details card, editable
 
 Run now is off with its reason while the task cannot start: the API's `run_now_refusal`, in its words ([Run now](task-holds.md#run-now)). It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead, with Mark ready among its other actions.
 
-Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it holds a draft (`planLabel`, `lib/planning-draft.ts`). Each only opens the task's chat. Drop takes an optional note and asks no confirmation, because nothing is deleted.
+Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it holds a draft (`planLabel`, `lib/planning-draft.ts`). Plan and Chat start the task's chat, Open chat opens it. Drop takes an optional note and asks no confirmation, because nothing is deleted.
 
 A task's run time is machine time, never wall time, and a cost fact does not know is marked, never counted as 0. Why: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
 
@@ -184,9 +184,19 @@ Every button that starts a chat is an `AgentSplitButton` (`components/agent-prom
 - On Home, New chat asks for the project first. When that project has no runner, the dialog opens and says so.
 - In a phone's sheet of actions, where a menu has no room, the button is two rows, one per choice.
 
+### Starting a chat
+
+In fact, every button starts its chat through one hook, `useChatStart` (`components/agent-prompt/use-chat-start.ts`): the click sends the default message as the person's own and opens the chat's page. What is typed in a card's answer field goes in place of the default. The defaults are all in `components/agent-prompt/default-messages.ts`, those with a context (failed checks, an error, a report) included, which goes in as an untrusted block.
+
+- It first reads whether a chat on the same thing is open: then it opens that one and sends nothing. A task's is its open planning run or draft, a gate's its run or draft, and a red branch's an open chat with the same first message. A project has one AI edit: a button about something else opens it with its message in the field. That holds for a running edit, a draft and an open PR, and on the edit's own page, where it goes after what is typed (`plan/use-composing.ts`); once something is sent, the history entry forgets it.
+- A click while it starts does nothing. When the API refuses because another click was first, it opens that chat.
+- Chat on a task neither held nor to plan has no default: with nothing typed, it opens the page, which waits.
+
+Until the agent's first reply (`starting`, `plan/use-session.ts`), the field is focused and says "Add anything it should know…", and the turn reads "Getting ready…" until the agent has its request, unless it waits for a runner slot, which it says.
+
 ### A chat's page
 
-A task's chat with no planning run yet, or a tracker task's whose draft was discarded, is its empty chat too (`TaskFirstMessage`): the task's title, a composer, and on an idea or a planned task **Plan this task**, which sends that message in one click. Its first Send starts the task's planning run with the message (`POST .../tasks/{key}/plan`). A held task's empty chat has no plan panel and no Commit plan. A gate's chat with no run is the same (`GateFirstMessage`): what the run asks is its first row, and its first Send starts the chat's run (`POST /runs/{id}/gates/{gate}/chat`). Either page asks to prepare its session once as it opens (`usePrepareOnOpen`); a new chat or a draft asks at its first keystroke, or as it opens when a message is prefilled.
+A chat opened by its link before anyone started it, or after a discard, starts nothing: its default message is in the field, editable, and Send starts it (`TaskFirstMessage` for a task, `GateFirstMessage` and `GateEnded` for a gate, `EditEnded` for AI edit). A held task's has no plan panel and no Commit plan. The first row says why the task is held (`plan/held-row.tsx`), or what the run asks. It asks to prepare its session at the first keystroke, as a new chat and a draft do.
 
 A session's page is the conversation beside what the session changes, with every action next to Send and nothing between the conversation and the composer: an error that stopped a message shows under the composer's bar. Planning shows the commit's subject, the spec's changes and the proposed tasks; AI edit shows the `.fact/` diff. The server side is in [interactive sessions](interactive-sessions.md) and [planning](planning.md).
 
@@ -238,7 +248,7 @@ An experiment compares every variant with its default arm (`lib/arm-change.ts`).
 
 **Add to benchmarks**, on a task's and a run's page, copies the task as Add task does and opens the benchmark task. It shows only when the task's or the run's read says `can_benchmark` ([which tasks](experiments-and-benchmarks.md#benchmarks)): never disabled, and the web holds no rule of its own.
 
-New experiment, New scorer, Ship and Drop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
+New experiment, New scorer, Ship and Drop all end in AI edit, so they are an admin's. In fact, the click starts the edit ([Starting a chat](#starting-a-chat)). Ship asks which variant to keep first, when there are several, wherever it then runs.
 
 A scorer's page keeps the score shown and the order of its runs in the URL (`lib/scorer-search.ts`), each left out at its default: the score named as the scorer, else the first by name, and the latest runs first. While the scorer is `held` it shows its task's own Needs you card, read from the task, since that task is in no list.
 
@@ -248,7 +258,7 @@ A benchmark task, a comparison, New comparison, an experiment and a scorer give 
 
 Settings shows a project's config read-only, because it is code in the home's `.fact/`. Each section's pencil opens its file on GitHub at its lines, and the header edits `.fact/project.yaml` there or starts AI edit. A config fact cannot read shows its error.
 
-In fact, AI edit's button starts or continues the project's edit, then opens its chat; a running edit is only opened. With the person's agent it gives a prompt and touches no edit.
+In fact, AI edit's button starts the project's edit, or opens the one it has, going, a draft or in review. With the person's agent it gives a prompt and touches no edit.
 
 A repository named by the config but confirmed by no admin shows first. Confirm is on only for someone GitHub says is an admin of that repository.
 
@@ -278,9 +288,7 @@ New project offers the repositories fact's GitHub App reaches. It asks where the
 
 The list of reachable repositories is read again whenever the page gets the focus, so a repository the App was just installed on shows up on coming back from GitHub. Every link to the App's `install_url` carries the page it is on, path and search, in GitHub's `state` (`lib/github-install.ts`). GitHub returns to the App's Setup URL, `/github/installed` (`routes/github-installed.tsx`), which renders nothing: it marks the reachable repositories stale and replaces itself with `state` when that is a path of the app (it starts with `/`, not `//` or `/\`, and keeps the page's origin), or with `/` otherwise, such as after a change made on GitHub. It ignores the `installation_id` and `setup_action` GitHub adds: anyone can write them, and the API reads the App's real access itself. The picker tells an empty list (the App reaches no repository the person is an admin of, with the App's install link) from a filter that matches nothing. A repository that is already a project's home cannot be picked and links to that project. Before a project of one's own, an empty list gives way to the four steps to a first project (`components/projects/first-steps.tsx`), the first with **Install the GitHub App**.
 
-An onboarding project opens on its setup (`routes/onboarding.tsx`) until it is live: a checklist (`components/onboarding/onboarding-steps.tsx`) whose config step gives the prompt for the person's own agent (`agent-prompt/agent-prompt.tsx`, its text in `onboarding/setup-prompt.ts`) and Check again, without webhooks or when fact could not read the home. A push's project hint refetches it, and once live it opens on Connect a runner (`runner-step.tsx`) and stays open on it.
-
-Until it is live, an admin can **Abandon** it, which deletes the project as Delete project does and opens the user's Home.
+An onboarding project opens on its setup (`routes/onboarding.tsx`) until it is live: a checklist (`components/onboarding/onboarding-steps.tsx`) whose config step gives the prompt for the person's own agent (`agent-prompt/agent-prompt.tsx`, its text in `onboarding/setup-prompt.ts`) and Check again, without webhooks or when fact could not read the home. A push's project hint refetches it, and once live it opens on Connect a runner (`runner-step.tsx`) and stays open on it. Until it is live, an admin can **Abandon** it, which deletes the project as Delete project does and opens the user's Home.
 
 ## API tokens
 

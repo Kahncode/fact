@@ -5,8 +5,8 @@ A gate has one chat, its *chat task*: an internal task of the gated run's projec
 `fact:<project>/gate-<run id>.<gate id>` (`fact.core.tasks.gate_chat_name`), whose workflow is fact's built-in `chat`.
 Its runs are the project's own (`runs.built_in`: its pool, its cost, its people), in a light workspace of its
 repositories on the chat's own work branch, the gated run's branch only read (`fact.api.run_start_internal`).
-Chat opens its page and starts nothing: the person's first message starts a new run on the gate's context (`fact.api.gate_chat_context`), and a chat run still
-open takes their next messages.
+The person's first message, the one Chat sends with the click or their own, starts a new run on the gate's context
+(`fact.api.gate_chat_context`), and a chat run still open takes their next messages.
 
 It is a planning session, whose proposal is the gate's answer or a plan (`fact.core.proposal`), and ends with its gate
 (`fact.api.gate_chat_ends`).

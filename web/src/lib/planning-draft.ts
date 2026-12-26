@@ -76,11 +76,16 @@ export function chatStarted(task: { runs: Schemas["RunOut"][] }): boolean {
 /** The states of a task still to plan; a dropped one's session starts afresh. Past them, its session is a chat. */
 const TO_PLAN: ReadonlySet<TaskStatusName> = new Set(["idea", "planning", "planned", "dropped"]);
 
+/** Whether the task is still to plan: Plan, not Chat. */
+export function isToPlan(task: Schemas["TaskDetail"]): boolean {
+  return TO_PLAN.has(taskStatus(task).state);
+}
+
 /**
  * The label of the action that opens a task's chat (docs/spec/ui-tasks.md, Actions by state): Open chat once its chat
  * has started (`chatStarted`), Plan up to `Planned`, Chat once the task is past it (ready, held for a person, ...).
  */
 export function planLabel(task: Schemas["TaskDetail"]): string {
   if (chatStarted(task)) return "Open chat";
-  return TO_PLAN.has(taskStatus(task).state) ? "Plan" : "Chat";
+  return isToPlan(task) ? "Plan" : "Chat";
 }

@@ -1,13 +1,14 @@
 """
 A gate's chat (`docs/spec/asking-a-person.md`, Talking it through; `fact.api.gate_chats`): start it, read it.
 
-The person speaks first (`docs/spec/planning-sessions.md`, Starting): Chat opens the chat's page, which `GET` serves
-before it has a run (its task, its project, its last run if any, and its gate), and the first message starts the run.
+The person speaks first (`docs/spec/planning-sessions.md`, Starting): Chat sends its default message with the click,
+which starts the run. `GET` serves the chat before it has a run too (its task, its project, its last run if any, and its
+gate), for its page opened by link.
 `POST /runs/{run_id}/gates/{gate_id}/chat` (those who may answer the gate) is that message, `{message, choice}`: its
 task is created the first time, in the gated run's project, and a new run of fact's built-in `chat` workflow starts on
 the gate's context (`fact.api.gate_chat_context`), the message its first turn's prompt (`RunInput.resume_message`), a
 person's start (`start_task` with `plan`, trigger `plan`): a run of that project, on its pool, at its cost. It takes
-the session prepared as the page opened (`fact.api.prepared_sessions`, `chat`), when there is one. 409 once the gate is
+the session prepared while the person typed (`fact.api.prepared_sessions`, `chat`), when there is one. 409 once the gate is
 closed (answered, or its run ended), and while the chat's run is open: a message to it goes to its session.
 
 The gate is answered as any gate is (`POST /runs/{run_id}/gates/{gate_id}`), which ends the chat and discards the plan

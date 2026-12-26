@@ -16,6 +16,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import RESUME, Harness
     from fact.core.step_limits import limit_of
     from fact.core.types import StepResult
+    from fact.sdk.interactive_early import EarlyMessages
     from fact.sdk.pool_holds import CONFIGURED_RESUMED, LIMIT_RESUMED, limit_refused
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.runner_configuration import configuration_error
@@ -33,6 +34,7 @@ class Turn:
     output_schema: dict[str, Any]
     writes: bool = True
     message_at: datetime | None = None  # when the person's message was taken: the turn is timed from it
+    early: EarlyMessages | None = None  # the first turn's: a message sent before its reply starts it over
 
 
 @dataclass(frozen=True)

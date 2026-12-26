@@ -34,7 +34,7 @@ A project's edit is a session task of the project, `fact:<project>/edit-<n>` on 
 
 | State | What a start does |
 | --- | --- |
-| `none` | Opens a new task whose body is the person's message. With no message the agent speaks first. |
+| `none` | Opens a new task whose body is the person's message; 422 when it is blank. |
 | `running` | 409. |
 | `draft` | Resumes the saved session, the message as its next prompt. |
 | `open_pr` | Starts a new session on the same task, branch and PR. Its first context is the conversation, the PR's link and its review comments, read through the App; the message is the run's instruction. |
@@ -87,8 +87,8 @@ A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<ru
 | Route | What it does |
 | --- | --- |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | The person's message, `{message, choice}`, or `answers` in place of `message` to what the chat's last run [asked](interactive-sessions.md#questions), for those who may answer the gate: creates the task the first time and starts a new run, the message its first turn's prompt (`RunInput.resume_message`). 409 once the gate is closed, and while the chat's run is open (a message to it goes to its session). Audited. |
-| `GET` on the same path | Reads the chat: its task, project, last run (none before its first message) and gate, with its question, its `human_need` and the names a choice's workflow gave its two buttons (`approve_label`, `decline_label`). Chat opens the page on it. |
-| `POST .../chat/prepare` | Prepares the chat's session as its page opens ([Interactive sessions](interactive-sessions.md#prepared-sessions)), creating its task (listed nowhere before a run) when it has none. |
+| `GET` on the same path | Reads the chat: its task, project, last run (none before it started) and gate, with its question, its `human_need` and the names a choice's workflow gave its two buttons (`approve_label`, `decline_label`). |
+| `POST .../chat/prepare` | Prepares the chat's session as the person types in a chat not started, or its draft ([Interactive sessions](interactive-sessions.md#prepared-sessions)), creating its task (listed nowhere before a run) when it has none. |
 
 A new run is a person's start with trigger `plan`, the project's own run, so its cost counts in the project's Insights beside the gated run's. It runs on one of the project's pools, as an AI edit does. Its light workspace holds the project's repositories, each on the chat's own work branch, `fact/plan/gate-<...>` (`planning_branch`), started from the default branch.
 

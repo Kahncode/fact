@@ -31,6 +31,7 @@ type Run = Schemas["RunDetail"];
 type Queued = Schemas["QueuedMessage"];
 
 const NO_ROWS: readonly TimedRow[] = [];
+const NO_MESSAGES: readonly SentMessage[] = [];
 
 type Item =
   | { at: string; message: Message }
@@ -61,6 +62,8 @@ function Answers({ answers }: { answers: readonly Schemas["QuestionAnswer"][] })
 export interface SentMessage {
   text: string;
   answers: readonly QuestionAnswer[];
+  /** The API took it: the chat it starts records it once it is ready, so it shows as said. */
+  taken?: boolean;
 }
 
 /**
@@ -180,7 +183,8 @@ export function Conversation({
   opening,
   lead,
   empty,
-  pending,
+  pending = NO_MESSAGES,
+  starting = false,
   onCancel,
   cancelling = false,
   rows = NO_ROWS,
@@ -196,8 +200,10 @@ export function Conversation({
   lead?: ReactNode;
   /** What an empty conversation says (a new session, before its first message). */
   empty?: ReactNode;
-  /** The person's message sent, the API not answered yet: shown at once, pending. */
-  pending?: SentMessage | undefined;
+  /** The person's messages sent and not recorded yet: shown at once. */
+  pending?: readonly SentMessage[] | undefined;
+  /** The chat is being started: what is sent goes into its first turn, above it. */
+  starting?: boolean;
   /** Cancel the message queued behind the running turn (`session.queued`). */
   onCancel?: () => void;
   cancelling?: boolean;
@@ -210,7 +216,17 @@ export function Conversation({
   const waiting = session?.state === "waiting";
   const thinking = session?.state === "thinking";
   // a message sent shows its turn at once, before the API answers (not behind a turn running or an action)
-  const turn = thinking || (pending !== undefined && (session === undefined || waiting));
+  const turn = thinking || starting || (pending.length > 0 && (session === undefined || waiting));
+  const sent = pending.map((each, index) => (
+    <PersonMessage
+      key={`sent:${String(index)}`}
+      author="You"
+      body={each.text}
+      answers={each.answers}
+      note={each.taken ? undefined : "Sending"}
+    />
+  ));
+  const queues = thinking && !starting; // behind the turn running, not in it
   const last = messages.at(-1);
   return (
     <section
@@ -219,7 +235,7 @@ export function Conversation({
     >
       <ol className="flex flex-col gap-4 p-1 pb-4">
         {lead}
-        {!opening && listed.length === 0 && empty}
+        {!opening && listed.length === 0 && pending.length === 0 && empty}
         {opening && <PersonMessage author="You" body={opening} />}
         {listed.map((item) =>
           "row" in item ? (
@@ -243,22 +259,18 @@ export function Conversation({
             <Note key={item.message.id}>{item.message.body}</Note>
           ),
         )}
-        {pending !== undefined && !thinking && (
-          <PersonMessage
-            author="You"
-            body={pending.text}
-            answers={pending.answers}
-            note="Sending"
-          />
-        )}
+        {!queues && sent}
         {turn && (
           <LiveTurn
             run={thinking ? run : undefined}
             stageId={session?.stage_id}
             since={last?.at}
-            startedAt={thinking && last?.author_type === "person" ? last.at : undefined}
+            startedAt={
+              (thinking || starting) && last?.author_type === "person" ? last.at : undefined
+            }
             project={project}
             phase={thinking ? session.phase : undefined}
+            starting={starting}
           />
         )}
         {session?.queued && (
@@ -268,14 +280,7 @@ export function Conversation({
             onCancel={() => onCancel?.()}
           />
         )}
-        {pending !== undefined && thinking && (
-          <PersonMessage
-            author="You"
-            body={pending.text}
-            answers={pending.answers}
-            note="Sending"
-          />
-        )}
+        {queues && sent}
         {tail}
       </ol>
     </section>

@@ -13,7 +13,7 @@ Both run the workflow the project names in `workflows.plan` (422 when it names n
 
 They are a person's start: they ignore the pool's cap, the task's dependencies and its ancestors. A task with a run going is refused with a 409.
 
-Plan and Chat in the UI call neither: they open the task's chat, and the person's first message there calls Plan with it ([web pages](web-pages.md#chats)). The planner's prompt (`.fact/prompts/plan.md`) answers that message first, and runs its planning routine (refresh, rounds of questions, proposal) only once the person asks for a plan.
+Plan and Chat in the UI call the second with the button's default message, or what the person typed in the card ([web pages](web-pages.md#starting-a-chat)). The planner's prompt (`.fact/prompts/plan.md`) answers the first message, and runs its planning routine (refresh, rounds of questions, proposal) only once the person asks for a plan, as "Plan this task.", Plan's default, does.
 
 A planning run on a task with a draft gets the draft's proposal and saved session. After a discard, Plan starts afresh. A planning run's handoff note is never given to the next one: its memory is the saved session, the conversation and the proposal.
 

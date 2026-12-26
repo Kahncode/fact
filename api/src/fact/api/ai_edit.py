@@ -3,7 +3,7 @@ AI edit (`docs/spec/ui-chats.md`, AI edit): a project's edit, an interactive ses
 
 A project's edit is its *edit task*: an internal task of the project, `fact:<project>/edit-<n>`
 (`fact.core.tasks.is_edit_task`), a session task as planning's whose workflow is `edit`. Its body is the person's first
-message (empty: the agent speaks first); its runs are the project's own (`runs.built_in`: on its pool, counted in its
+message; its runs are the project's own (`runs.built_in`: on its pool, counted in its
 Insights, seen and acted on by its people). A project has one edit at a time, its newest open edit task
 (`current_task`), which is in one of these states (`CurrentEdit`):
 
@@ -161,7 +161,7 @@ async def draft_of(session: AsyncSession, key: str) -> Draft | None:
 
 
 async def create_task(session: AsyncSession, project: str, message: str) -> MirroredTask:
-    """Create `project`'s next edit task, its body `message` (empty: the agent speaks first); commit."""
+    """Create `project`'s next edit task, its body `message`, the first one; commit."""
     return await _create(session, project, message, EDIT_TITLE, EDIT_WORKFLOW)
 
 

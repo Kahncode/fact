@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { ProblemBanner } from "@/components/home/banners";
+import { EDIT_KEY, serveEditStart } from "@/test/chat-start";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -78,6 +79,7 @@ function serve(problems: Schemas["ProjectProblem"][]) {
 
 test("an admin sees a refused config with no version running as an error banner with Fix with AI", async () => {
   serve([REFUSED, PAUSED]);
+  const sent = serveEditStart();
   const { router } = renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
 
   const banner = await screen.findByRole("status");
@@ -91,10 +93,11 @@ test("an admin sees a refused config with no version running as an error banner 
   });
   fireEvent.click(fix);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/chats/edit");
+    expect(router.state.location.pathname).toBe(
+      `/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`,
+    );
   });
-  const message = router.state.location.state.message ?? "";
-  expect(message).toContain("ImportError: cannot import name 'gate'");
+  expect(sent).toEqual([expect.stringContaining("ImportError: cannot import name 'gate'")]);
 });
 
 test("a member sees the same banner with no action", async () => {

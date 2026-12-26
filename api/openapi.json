@@ -11913,6 +11913,11 @@
             ],
             "title": "Conflict"
           },
+          "joins_turn": {
+            "default": false,
+            "title": "Joins Turn",
+            "type": "boolean"
+          },
           "output": {
             "anyOf": [
               {

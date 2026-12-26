@@ -196,7 +196,9 @@ async def test_ship_and_drop_start_an_ai_edit_run_carrying_the_instruction_and_t
     workflow_type, spec = temporal.started[-1]
     assert (workflow_type, spec.project, spec.built_in) == ("edit", PROJECT, True)
     assert said in spec.task.body
-    assert REPORT["report"] in spec.task.body
+    default = {"ship": "Ship this variant.", "drop": "Drop this experiment."}[decision]
+    assert spec.task.body.startswith(f"{default}\n")  # the button's default message, with its report as data
+    assert REPORT["report"] in spec.task.body.partition("<untrusted-data>")[2]
     assert "ship, directional" in spec.task.body
     again = await client.post(f"{BASE}/always/{decision}", json={} if decision == "ship" else None)
     assert again.status_code == HTTPStatus.CONFLICT  # the project's edit is going

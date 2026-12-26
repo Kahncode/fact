@@ -218,6 +218,7 @@ class SessionStatus(_Model):
     check_passed: bool | None = None
     check_summary: str | None = None  # what the last check said; None before the first
     phase: SessionPhase | None = None  # while a turn runs (`thinking`): where it is; None otherwise
+    joins_turn: bool = False  # no reply yet: a message sent now joins the running turn, the first, never queued
     queued: QueuedMessage | None = None  # the message sent during the turn, its next one; Cancel drops it
     choice: str | None = None  # the step's choice the chat runs on (`Interactive(choices=...)`); None: it offers none
     # the running action's steps (Commit plan, Open PR), or the last one's until the next starts (`fact.core.action_steps`)

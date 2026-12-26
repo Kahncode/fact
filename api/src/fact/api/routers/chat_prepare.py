@@ -2,10 +2,10 @@
 Preparing a chat's session while the person types (`docs/spec/planning-sessions.md`, Starting).
 
 `POST /projects/{project}/chat/prepare` (`write`) prepares the person's planning chat: a new one, or a task's
-(`task_key`: a draft's, or a task with no planning run yet, as Plan or Chat opens its page);
+(`task_key`: a draft's, or a task with no planning run yet);
 `POST /projects/{project}/edit/prepare` (`admin`, as AI edit itself) the project's AI edit;
-`POST /runs/{run_id}/gates/{gate_id}/chat/prepare` (those who may answer the gate) a gate's chat, as Chat opens its
-page, which creates the gate's chat task (internal, listed nowhere until a run of it) when it has none. Each answers at
+`POST /runs/{run_id}/gates/{gate_id}/chat/prepare` (those who may answer the gate) a gate's chat, which
+creates the gate's chat task (internal, listed nowhere until a run of it) when it has none. Each answers at
 once whether a session is prepared (`fact.api.prepared_sessions`): it creates no run, takes no slot and calls no model.
 `prepared` False means nothing is shown and the first message prepares its session itself. Asking for another chat
 replaces the person's prepared session in that project.

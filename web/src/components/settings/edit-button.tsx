@@ -3,13 +3,15 @@ import type { ReactNode } from "react";
 import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
 import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import type { ChatSubject } from "@/components/agent-prompt/chat-prompts";
-import { useOpenEdit } from "@/components/settings/use-open-edit";
+import { useChatStart } from "@/components/agent-prompt/use-chat-start";
+import { ActionError } from "@/components/ui/action-error";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useAllowed } from "@/lib/access";
 
 // The buttons that start the project's AI edit about something (docs/spec/ui-chats.md, AI edit): Fix with AI, New
-// experiment, New scorer. In fact each opens its chat with the first message prefilled, and nothing starts before Send;
-// with the person's agent the prompt holds the same. All of AI edit is an admin's.
+// experiment, New scorer, AI edit itself. In fact each starts it, its default message sent with the click, or opens the
+// edit the project already has, that message in its field; with the person's agent the prompt holds the same. All of AI
+// edit is an admin's.
 
 /** Why AI edit is off for whoever is not an admin of the project: its tooltip. */
 export const AI_EDIT_ADMINS =
@@ -37,33 +39,37 @@ export function EditButton({
 }: {
   project: string;
   label: string;
-  /** The first message in fact; undefined while it is not ready (the factory's version not loaded): the button is off. */
+  /** The message the click sends in fact; undefined while it is not ready (the factory's version not loaded): the button is off. */
   message: string | undefined;
-  /** What the prompt is written from; the message without. */
-  about?: Omit<Extract<ChatSubject, { chat: "edit" }>, "chat">;
+  /** What the prompt for the person's agent is written from. */
+  about: Omit<Extract<ChatSubject, { chat: "edit" }>, "chat">;
   variant?: "default" | "secondary" | "destructive";
   size?: "default" | "sm";
 }) {
-  const open = useOpenEdit(project);
+  const edit = useChatStart(project);
   const start = useAgentStart({
     label,
     project,
-    chat: { chat: "edit", ...(about ?? (message !== undefined && { message })) },
+    chat: { chat: "edit", ...about },
     inFact: () => {
-      open(message);
+      edit.start({ chat: "edit" }, message);
     },
   });
   return (
-    <AdminOnly>
-      {(disabled) => (
-        <AgentSplitButton
-          label={label}
-          start={start}
-          variant={variant}
-          size={size}
-          disabled={disabled || message === undefined}
-        />
-      )}
-    </AdminOnly>
+    <>
+      <AdminOnly>
+        {(disabled) => (
+          <AgentSplitButton
+            label={label}
+            start={start}
+            variant={variant}
+            size={size}
+            disabled={disabled || message === undefined}
+            pending={edit.pending}
+          />
+        )}
+      </AdminOnly>
+      <ActionError error={edit.error} what="start the AI edit" className="basis-full" />
+    </>
   );
 }

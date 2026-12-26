@@ -70,7 +70,7 @@ Chat and Plan are `AgentSplitButton`s ([AgentPrompt](#agentprompt)); **Open chat
 
 A question's options are the chats' own rows (`plan/question-options`, `fx-ask` in the mockup) in their `Surface`, between the question and its field. One click, or the option's number, answers with it and with what the field holds. The field then says "Or answer in your own words…". An option that would take the answer past its limit is off, and a help line under the rows says to shorten the answer.
 
-Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats, or gives its prompt.
+Stop opens the run's Stop form inside the card. Chat, last on every gate's card, starts the gate's chat with the click and opens it in Chats, or gives its prompt.
 
 When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.md) and [asking a person](../spec/asking-a-person.md).
 
@@ -255,7 +255,7 @@ Once a session ended, what takes the composer's place depends on how:
 - after a commit, the composer stays, "Ask for a follow-up…", with **New chat** (secondary, `ai`) before Send, which starts a new session from this one;
 - with an AI edit's PR open, the composer with Send alone, secondary, which starts a new session on the PR's branch;
 - once that PR merged or closed, **New AI edit** (primary, `ai`) alone;
-- after a discard, Plan alone.
+- after a discard, the composer stays; a tracker task's, a gate's and an AI edit's hold the default message in the field.
 
 No Continue anywhere: it did not say what it did.
 
@@ -274,7 +274,7 @@ A failure no step recorded (the API refused the click) is a failed row at the co
 
 ### Live turn
 
-`plan/live-turn`. The agent's turn while it runs, shown at once on Send, before the API answers: the agent's name, then a pulsing `running` dot, "Thinking…" in medium weight and its seconds in mono 12 muted. Only a real wait is named instead: "Waiting for a free runner slot", "Preparing the workspace", "Restoring the draft". How the agent is started is never said. Its calls follow under it as they happen (`Turn work`).
+`plan/live-turn`. The agent's turn while it runs, shown at once on Send, before the API answers: the agent's name, then a pulsing `running` dot, "Thinking…" in medium weight and its seconds in mono 12 muted. Only a real wait is named instead: "Waiting for a free runner slot", "Preparing the workspace", "Restoring the draft". A chat just started reads "Getting ready…" in place of "Thinking…" and "Preparing the workspace" until the agent has its request. How the agent is started is never said. Its calls follow under it as they happen (`Turn work`).
 
 ### ModelPicker
 

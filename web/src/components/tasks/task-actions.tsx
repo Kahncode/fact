@@ -39,8 +39,8 @@ export function RunNowButton({ runNow }: { runNow: RunNow }) {
 }
 
 /**
- * Plan (Chat once the task is past `Planned`, Open chat once its chat started, `planLabel`): open the task's chat,
- * starting nothing; its first message there starts the run. Off while a run goes. While the task holds a draft,
+ * Plan (Chat once the task is past `Planned`, Open chat once its chat started, `planLabel`): start the task's chat, or
+ * open the one started. Off while a run goes. While the task holds a draft,
  * Discard draft (confirmed) is beside it.
  */
 export function PlanButton({

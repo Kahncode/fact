@@ -186,6 +186,7 @@ export function GateCard({
         <GateChatButton
           project={project}
           gate={{ runId, gateId, question: askedText(question, options), labels: details }}
+          typed={controls.note}
         />
       )}
       {controls.confirm}

@@ -21,6 +21,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import Harness
     from fact.core.types import RunInput
     from fact.sdk.interactive_choices import checked_choices, pick_refusal
+    from fact.sdk.interactive_early import EarlyMessages
     from fact.sdk.interactive_turns import commit_refusal, edit_refusal, missing_commit_title
     from fact.sdk.script import Script
     from fact.sdk.steps import Step
@@ -121,6 +122,9 @@ class Session[O: BaseModel]:
     check_summary: str | None = None
     phase: SessionPhase | None = None  # where the running turn is (`state` thinking)
     queued: QueuedMessage | None = None  # the message sent while a turn ran: the next turn's, once this one ends
+    # the messages sent before the agent's first reply, which join its first turn; None once it replied, or for a
+    # restored draft, whose agent already did
+    early: EarlyMessages | None = None
     choice: str | None = None  # the step's choice its turns run on (`Interactive.choices`); None: it offers none
     # a planning session's work branch changes files against the default branch, as its last checkpoint read: its
     # proposal then needs a commit subject (`fact.sdk.interactive_turns.missing_commit_title`)
@@ -172,6 +176,7 @@ class Session[O: BaseModel]:
             check_summary=self.check_summary,
             phase=self.phase if self.state == SessionState.THINKING else None,
             queued=self.queued,
+            joins_turn=self.early is not None,
             choice=self.choice,
             saving=self.saving,
             questions=self.questions,
@@ -182,7 +187,7 @@ def action_refusal(session: Session, action: SessionAction, run: RunInput) -> st
     """
     Say why the step cannot take `action` now; None when it can. `run`: the run's input (its task, a commit's subject).
 
-    A message while a turn runs is taken (queued, `Session.queued`); Cancel only while one is queued. While the last
+    A message while a turn runs is taken (queued, `Session.queued`, or joining the first turn, `Session.early`); Cancel only while one is queued. While the last
     turn's save runs, a message and an edit are taken, Commit, Pause, Apply and Finish refused. A message's pick
     (`SessionAction.choice`) is checked against the chat's current choice (`fact.sdk.interactive_choices`).
     """
