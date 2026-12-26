@@ -1,12 +1,13 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { PROJECT, SCORERS, serveImprove, serveScorer } from "@/components/improve/improve.fixtures";
 import { ScorerView } from "@/components/improve/scorer-page";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { HELD } from "@/components/tasks/task-detail.fixtures";
+import { NARROW_QUERY } from "@/lib/narrow";
 import type { ScorerSearch } from "@/lib/scorer-search";
 import { runDetail } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
@@ -14,6 +15,10 @@ import { http, server } from "@/test/server";
 
 // A scorer's page (docs/spec/experiments.md, The Improve tab): one of its scores over the weeks and the runs it scored,
 // and its Needs you card while its task is held.
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 /** The page with its search held as the URL would. */
 function Scorer({ name, initial = {} }: { name: string; initial?: ScorerSearch }) {
@@ -129,4 +134,35 @@ test("a held scorer needs you in the list and on its page until its card's Resch
 
   await expect.poll(() => screen.queryByRole("region", { name: "Needs you" })).toBeNull();
   await expect.poll(() => within(list).queryByText("Needs you")).toBeNull();
+});
+
+test.each([
+  { layout: "desktop", narrow: false },
+  { layout: "narrow", narrow: true },
+])("a click on a scorer's row opens it, one on its open menu does not ($layout)", async (each) => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: each.narrow && query === NARROW_QUERY,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  serveImprove();
+  renderWithRouter(<ScorersView project={PROJECT} />);
+  const link = await screen.findByRole("link", { name: "code_quality" });
+  const row = link.closest<HTMLElement>("tr, li");
+  if (!row) throw new Error("no row");
+  const followed = vi.fn();
+  link.addEventListener("click", followed);
+
+  fireEvent.click(within(row).getByRole("button", { name: "Score past runs" }));
+  fireEvent.click(screen.getByText("Score the runs that ended in"));
+  if (each.narrow) {
+    const backdrop = screen.getByRole("dialog").parentElement;
+    if (!backdrop) throw new Error("no backdrop");
+    fireEvent.click(backdrop);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  }
+  expect(followed).not.toHaveBeenCalled();
+
+  fireEvent.click(row);
+  expect(followed).toHaveBeenCalledOnce();
 });
