@@ -380,7 +380,7 @@ Each view is one `DataTable` with its own [empty state](patterns.md#empty), at t
 
 An experiment not analysed yet is `coffee` at the `section` size, as its page shows its numbers and arms too.
 
-A comparison without a run is `clock`, and one that ended with no report `coffee`, both at the `section` size.
+A comparison without a run is `clock`, and one stopped or ended early with no report `coffee`, both at the `section` size. A finished one with no report has no Report section.
 
 ### Comparison
 
@@ -396,7 +396,7 @@ A benchmark task a comparison uses says "In a comparison" with the `compare` ico
 
 A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%. A score's change in a comparison is a difference ("−0.14"), as a score may be zero.
 
-A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted.
+A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted. In a comparison's By task table only "too few runs" does.
 
 ### RunDots
 

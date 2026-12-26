@@ -136,7 +136,7 @@ The chosen card is `sage-soft` with a `sage-ink` border, as a pressed `FilterChi
 
 ### DataTable
 
-`data-table`. The only table: row hover, whole-row link, sortable headers, a header tooltip (dotted underline) for a column that needs explaining, group heading rows, a total in the last row that never sorts. A selected row is `sage-soft`.
+`data-table`. The only table: row hover, whole-row link, sortable headers, a header tooltip (dotted underline) for a column that needs explaining, group heading rows (a title and its count, or what `groupHeading` gives, which also keeps a group without a row), a total in the last row that never sorts. A selected row is `sage-soft`.
 
 In a row that leads somewhere, the smaller links and buttons inside still work on their own.
 
