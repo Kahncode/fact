@@ -42,12 +42,12 @@ def _walk(old: Json, new: Json, path: str, out: Differences) -> None:
 
 def _walk_dict(old: dict[str, Json], new: dict[str, Json], path: str, out: Differences) -> None:
     for key, value in old.items():
-        child = f"{path}/{_escape(key)}"
+        child = f"{path}/{escape(key)}"
         if key not in new:
             out.breaking.append(f"removed {child}")
         else:
             _walk(value, new[key], child, out)
-    out.added += [f"added {path}/{_escape(key)}" for key in new if key not in old]
+    out.added += [f"added {path}/{escape(key)}" for key in new if key not in old]
 
 
 def _walk_list(old: list[Json], new: list[Json], path: str, out: Differences) -> None:
@@ -79,6 +79,6 @@ def _short(value: Json, limit: int = 80) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
-def _escape(key: str) -> str:
+def escape(key: str) -> str:
     """JSON Pointer escaping, so `/api/v1/runs` stays one path segment."""
     return key.replace("~", "~0").replace("/", "~1")
