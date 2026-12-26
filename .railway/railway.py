@@ -1,5 +1,5 @@
 """
-The hosted factory on Railway, as Infrastructure as Code (`docs/deploy.md`, `docs/spec/19-cloud.md`).
+The hosted factory on Railway, as Infrastructure as Code (`docs/guides/deploy.md`, `docs/spec/hosting.md`).
 
 This file is the whole `fact` project: `railway config plan` diffs it against the linked environment and `railway
 config apply` makes the environment match it. A resource, volume or variable left out of it is deleted by an apply, so
@@ -10,15 +10,16 @@ Railway named them. Run the CLI through `scripts/railway_config.py`, which gives
 Services: `api` (the API and the built UI), `sync` (the task sync service),
 `temporal` (Temporal's server with fact's authorizer), `temporal-db` (Railway's Postgres, Temporal's database),
 `temporal-ui` (Temporal's Web UI) and `cloudflared` (the Cloudflare Tunnel to it). `temporal-ui` has no domain and no
-TCP proxy: the only way in is the Tunnel, which Cloudflare Access guards (`temporal-admin.sofact.dev`, `docs/deploy.md`
-§7), as Railway's edge would let a request around Access reach a Railway domain.
+TCP proxy: the only way in is the Tunnel, which Cloudflare Access guards (`temporal-admin.sofact.dev`,
+`docs/guides/deploy-accounts.md`, Cloudflare), as Railway's edge would let a request around Access reach a Railway
+domain.
 
-This file holds the configuration, never which commit runs: an apply changes configuration and starts no deployment
-of its own, and a source's `commitSha` is not one it moves (from 1 to 13 Dec 2026 every version bump's apply left
-`api` and `sync` pinned to the commit the first one set, and nothing deployed). No source names a branch (but a
-new service's until its first apply, `from_repository`), so Railway deploys nothing on a push; CI's `deploy` job
-deploys a version bump of `main` by applying this file, then deploying that commit to each service that runs it
-(`railway redeploy --commit`, `scripts/railway_deploy.py`; `docs/deploy.md` §4, `docs/spec/19-cloud.md`, Upgrades).
+This file holds the configuration, never which commit runs: an apply changes configuration and starts no deployment of
+its own, and a source's `commitSha` is not one it moves (from 1 to 13 Dec 2026 every version bump's apply left `api` and
+`sync` pinned to the commit the first one set, and nothing deployed). No source names a branch (but a new service's
+until its first apply, `from_repository`), so Railway deploys nothing on a push; CI's `deploy` job deploys a version
+bump of `main` by applying this file, then deploying that commit to each service that runs it (`railway redeploy
+--commit`, `scripts/railway_deploy.py`; `docs/guides/deploy-railway.md`, `docs/spec/upgrades.md`, Upgrades).
 """
 
 from railway_sdk import define_railway, postgres, preserve, project, service, volume
@@ -27,8 +28,8 @@ REPOSITORY = "Kahncode/fact"
 REGION = "europe-west4-drams3a"
 
 # Temporal's public frontend (7233, TLS and JWT) gets a TCP proxy only while a runner connects from outside Railway
-# (`docs/deploy.md`, step 12): on since the PC's runner joined, as its host is what the `temporal` CNAME names. Commit
-# the value applied, or the next plan is not up to date. The internal frontend 7236 never gets one.
+# (`docs/guides/connect-a-runner.md`): on since the PC's runner joined, as its host is what the `temporal` CNAME names.
+# Commit the value applied, or the next plan is not up to date. The internal frontend 7236 never gets one.
 TEMPORAL_PUBLIC = True
 
 # The port `temporal-ui` serves on, which the Tunnel's public hostname names (`http://temporal-ui.railway.internal:8080`)
@@ -80,7 +81,8 @@ def from_repository(dockerfile: str, *, first_deploy: bool = False) -> dict:
 
     `first_deploy` is for a service the project does not have yet: Railway refuses to create a GitHub source with no
     branch, so it names `main` until the apply that creates the service has run, behind Wait for CI and watch paths on
-    its Dockerfile so that only a change to its image deploys it. Drop it once the service exists (`docs/deploy.md` §4).
+    its Dockerfile so that only a change to its image deploys it. Drop it once the service exists
+    (`docs/guides/deploy-railway.md`).
     """
     source: dict = {"type": "github", "repo": REPOSITORY}
     build: dict = {"builder": "DOCKERFILE", "dockerfilePath": dockerfile}
@@ -106,7 +108,8 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         healthcheck="/health",
         healthcheckTimeout=120,
         deploy={"restartPolicyType": "ON_FAILURE", "restartPolicyMaxRetries": 10},
-        # `app.` for browsers, `api.` for the webhook, runners and CI (`docs/deploy.md` §7): the same service on both
+        # `app.` for browsers, `api.` for the webhook, runners and CI (`docs/guides/deploy-accounts.md`, Cloudflare):
+        # the same service on both
         domains=[{"domain": "app.sofact.dev", "port": 8000}, {"domain": "api.sofact.dev", "port": 8000}],
         volumeMounts={"/data": data},
         env={
@@ -149,10 +152,11 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
     )
 
     # Temporal's Web UI on the internal frontend (no TLS, no JWT: the private network is the trust boundary, as for
-    # `api`). No domain and no TCP proxy: `cloudflared` is the only way in (`docs/deploy.md` §7)
+    # `api`). No domain and no TCP proxy: `cloudflared` is the only way in (`docs/guides/deploy-accounts.md`,
+    # Cloudflare)
     temporal_ui = service(
         "temporal-ui",
-        **from_repository("docker/temporal-ui.Dockerfile", first_deploy=True),
+        **from_repository("docker/temporal-ui.Dockerfile"),
         deploy={"restartPolicyType": "ALWAYS"},
         env={
             "TEMPORAL_ADDRESS": "temporal.railway.internal:7236",
@@ -164,10 +168,10 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
     )
 
     # The Cloudflare Tunnel to `temporal-ui`: it dials out to Cloudflare, so it needs no domain and no TCP proxy. It
-    # fails to start until `TUNNEL_TOKEN` is set (`docs/deploy.md` §7)
+    # fails to start until `TUNNEL_TOKEN` is set (`docs/guides/deploy-accounts.md`, Cloudflare)
     cloudflared = service(
         "cloudflared",
-        **from_repository("docker/cloudflared.Dockerfile", first_deploy=True),
+        **from_repository("docker/cloudflared.Dockerfile"),
         deploy={"restartPolicyType": "ALWAYS"},
         env={"TUNNEL_TOKEN": preserve()},
     )
