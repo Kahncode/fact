@@ -20,6 +20,7 @@ export type Target =
         | "/projects/$project/runs"
         | "/projects/$project/insights"
         | "/projects/$project/improve/benchmarks"
+        | "/projects/$project/improve/comparisons"
         | "/projects/$project/improve/experiments"
         | "/projects/$project/improve/scorers"
         | "/projects/$project/settings";

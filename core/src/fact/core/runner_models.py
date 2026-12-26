@@ -67,6 +67,8 @@ class PoolPause(Base):
     # fact's pause for an error of a workflow's code: its file and line; NULL for every other pause
     file: Mapped[str | None] = mapped_column(String(500))
     line: Mapped[int | None] = mapped_column(Integer)
+    # the home's commit holding `file`; NULL when the file is not the home's own (a base's, fact's) or not known
+    home_sha: Mapped[str | None] = mapped_column(String(40))
 
 
 class GitHubDispatch(Base):

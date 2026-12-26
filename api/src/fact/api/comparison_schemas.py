@@ -27,6 +27,13 @@ class LeftOutTask(BaseModel):
     reason: str
 
 
+class TaskRunsDone(BaseModel):
+    """How many of the runs a comparison takes from a task ended already."""
+
+    key: str
+    runs_ended: int
+
+
 class ComparisonPreview(BaseModel):
     """What starting it would run: `runs` is what is done, what goes already and what is left to start."""
 
@@ -38,6 +45,7 @@ class ComparisonPreview(BaseModel):
     # what the runs left would cost, from what each task's runs did (one with none: the others' average); None: not known
     estimated_cost_usd: float | None = None
     left_out: list[LeftOutTask] = Field(default_factory=list)  # tasks an earlier run already showed measure nothing
+    tasks_done: list[TaskRunsDone] = Field(default_factory=list)  # `runs_ended` by task, those left out not listed
 
 
 class ComparisonState(StrEnum):
@@ -52,8 +60,38 @@ class ComparisonWait(StrEnum):
     """Why a waiting comparison waits."""
 
     PAUSED = "paused"  # the project is
-    READY_TASKS = "ready_tasks"  # ready tasks go first
+    READY_TASKS = "ready_tasks"  # ready tasks wait too, and most starts go to them
     BACKGROUND_RUNS = "background_runs"  # another scoring or benchmark run goes
+
+
+class NextStep(StrEnum):
+    """What a comparison's report recommends."""
+
+    SHIP = "ship"
+    TRY_ON_LIVE_RUNS = "try_on_live_runs"
+    RUN_MORE = "run_more"
+    DROP = "drop"
+
+
+class ComparisonVerdict(BaseModel):
+    """What a comparison's report concludes, in the list."""
+
+    next_step: NextStep
+    summary: str
+
+
+class RankedVariant(BaseModel):
+    variant: str  # `default` for the default
+    reason: str
+
+
+class ComparisonReport(ComparisonVerdict):
+    """An agent's report on a comparison: nothing writes one yet."""
+
+    run_id: str  # the analysis run that wrote it
+    recorded_at: datetime
+    ranking: list[RankedVariant]  # the best first
+    report: str  # markdown
 
 
 class ComparisonRow(BaseModel):
@@ -72,6 +110,16 @@ class ComparisonRow(BaseModel):
     ended_at: datetime | None = None
     stopped_by: str | None = None
     end_reason: str | None = None  # why it ended early
+    verdict: ComparisonVerdict | None = None  # its report's, once one is written
+
+
+class CountedTaskRun(BaseModel):
+    """A run that counts in a task's results."""
+
+    id: str
+    variant: str
+    status: RunStatus
+    outcome: RunOutcome | None = None
 
 
 class ComparedTask(BaseModel):
@@ -79,20 +127,27 @@ class ComparedTask(BaseModel):
 
     key: str
     title: str | None = None
+    copied_from: str | None = None  # the task it copies; None: written by hand
     deleted: bool = False  # the benchmark task was deleted since
     left_out: str | None = None  # why it counts in no result
     results: list[ArmResult] = Field(default_factory=list)
+    runs: list[CountedTaskRun] = Field(default_factory=list)  # those its results count, oldest first
 
 
 class ComparisonOut(ComparisonRow):
     """One comparison with what it measured: each variant's line, then the default's, over every task and per task."""
 
     waits_for: ComparisonWait | None = None  # None: it does not wait, or nothing fact knows of holds it
+    ready_tasks: int = 0  # how many ready tasks wait too, while it waits for them
+    more_ready: bool = False  # that count stops at the first few the scheduler would try: there may be more
+    ahead: int = 0  # how many older comparisons still go, whose runs start first, while it waits
+    declared: bool  # the project still declares its experiment and every variant of it, so it can be compared again
+    cost_usd: float  # what its runs that count cost so far
     too_few_runs: bool  # too few to conclude
     score_names: list[str] = Field(default_factory=list)  # a scorer's main one (named as it is) first, then by name
     results: list[ArmResult]
     task_results: list[ComparedTask]
-    report: None = None  # its agent's report, once one is written
+    report: ComparisonReport | None = None  # its agent's report, once one is written
 
 
 class NotCounted(StrEnum):
@@ -113,6 +168,7 @@ class ComparedRun(BaseModel):
     cost_usd: float
     machine_seconds: float
     created_at: datetime
+    ended_at: datetime | None = None
     config_version: str | None = None  # what it ran on; None until its worker says
     fact_version: str | None = None
     before: bool  # it was done, or going, before the comparison started
