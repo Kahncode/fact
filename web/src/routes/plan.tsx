@@ -1,31 +1,31 @@
-import { useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 
-import { newChatChoicesQuery } from "@/api/chat-choice-queries";
 import type { Schemas } from "@/api/client";
-import { LIMITS } from "@/api/limits";
-import { useCommitPlan, useNewTask } from "@/api/planning-queries";
-import { usePrepareOnOpen, usePrepareOnType } from "@/api/prepare-queries";
+import { useCommitPlan } from "@/api/planning-queries";
 import { useTask } from "@/api/task-queries";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import type { PlanTab } from "@/components/plan/plan-panel";
 import { CreatedTasks, PlanEnded } from "@/components/plan/planning-parts";
 import { Plan } from "@/components/plan/planning-panel";
 import { CommitButton } from "@/components/plan/session-actions";
-import { AnswerButton, AnswerRow, AnswerSection } from "@/components/plan/task-answer";
+import {
+  AnswerButton,
+  AnswerRow,
+  AnswerSection,
+  TaskAnswerPanel,
+} from "@/components/plan/task-answer";
 import { useAnswer } from "@/components/plan/use-answer";
-import { FirstMessage, SessionView } from "@/components/plan/session-view";
+import { SessionView } from "@/components/plan/session-view";
 import { TaskFirstMessage } from "@/components/plan/task-first-message";
 import { useSession } from "@/components/plan/use-session";
-import { Empty, ErrorState, Loading } from "@/components/states";
-import { useReadOnly } from "@/lib/access";
+import { ErrorState, Loading } from "@/components/states";
 import { ANSWER_FIRST } from "@/lib/chat-questions";
-import { commitWhy, notComplete } from "@/lib/commit-why";
+import { commitWhy } from "@/lib/commit-why";
+import { useNarrow } from "@/lib/narrow";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges } from "@/lib/plan-changes";
-import { isDiscarded } from "@/lib/planning-draft";
+import { isDiscarded, isSettled } from "@/lib/planning-draft";
 import { asApplied, asProposal, onlyUpdates } from "@/lib/proposal";
 import { outputData } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
@@ -38,9 +38,6 @@ import { cn } from "@/lib/utils";
 // `/projects/<project>/chats/<key>` is a task's latest planning run (a session task's page opens on it); once that run
 // ended, a draft keeps its composer, Send resuming it (`PlanEnded`). A task with no planning run, or a tracker task
 // whose draft was discarded, opens its empty chat (`TaskFirstMessage`): Send starts its run.
-// `/projects/<project>/chats/new` is a new chat before its first message: nothing exists until Send creates the
-// session task and opens its chat. The navigation's `message` (`HistoryState`: the red default branch's Plan) prefills
-// it, editable, and prepares its session as it opens.
 
 type Task = Schemas["TaskDetail"];
 type Session = Schemas["SessionStatus"];
@@ -82,13 +79,41 @@ function Planning({ project, task }: { project: string; task: Task }) {
   const ready = waiting && live?.can_commit === true && !stale && !failed;
   const taskCount = proposal ? proposal.create.length + proposal.edit.length : 0;
   const written = asApplied(live?.applied) ?? asApplied(outputData(run, "tasks"));
-  const answer = useAnswer(project, task.key, model.runId, proposal, changes.length);
+  const answer = useAnswer(
+    project,
+    task.key,
+    model.runId,
+    proposal,
+    changes.length,
+    waiting && !stale,
+  );
+  const narrow = useNarrow();
   const answerWhy =
-    !waiting || stale
+    model.going && (!waiting || stale)
       ? "The planner is working: wait for its answer"
       : model.asked.length > 0
         ? ANSWER_FIRST
         : undefined;
+  const answerButton = (size?: "sm") =>
+    answer.alone && (
+      <AnswerButton
+        answer={answer.alone}
+        instructions={answer.instructions}
+        why={answerWhy}
+        request={answer.request}
+        size={size}
+      />
+    );
+  // an answered or discarded chat's answer is history; a draft's may still be edited and sent
+  const answerEditable =
+    (model.going ? waiting && !stale : !isSettled(run)) && !answer.request.isSuccess;
+  // a held task's chat shows its panel and Commit plan once it has a plan or an answer to propose
+  const bare =
+    task.state === "needs_human" &&
+    !proposal?.answer &&
+    changes.length === 0 &&
+    taskCount === 0 &&
+    written === undefined;
   return (
     <SessionView
       project={project}
@@ -98,7 +123,8 @@ function Planning({ project, task }: { project: string; task: Task }) {
       opening={isSessionTaskKey(task.key) ? task.body : undefined}
       placeholder={placeholder(live, ready || failed)}
       sendPrimary={
-        (!ready || answer.commitWhy !== undefined) && !(answer.alone && answerWhy === undefined)
+        bare ||
+        ((!ready || answer.commitWhy !== undefined) && !(answer.alone && answerWhy === undefined))
       }
       discardKey={task.key}
       onPaused={() => {
@@ -117,13 +143,8 @@ function Planning({ project, task }: { project: string; task: Task }) {
       tail={<AnswerRow request={answer.request} onRetry={answer.send} />}
       commit={
         answer.alone ? (
-          <AnswerButton
-            answer={answer.alone}
-            instructions={answer.instructions}
-            why={answerWhy}
-            request={answer.request}
-          />
-        ) : (
+          answerButton()
+        ) : bare ? undefined : (
           <CommitButton
             why={commitWhy(live, { ready, agent: "planner" }) ?? answer.commitWhy}
             count={`${String(changes.length)} + ${String(taskCount)}`}
@@ -143,36 +164,40 @@ function Planning({ project, task }: { project: string; task: Task }) {
           asked={model.asked}
           reading={model.reading}
           onStarted={show}
+          answer={answerButton()}
         />
       }
       panelName={answer.alone && "Answer"}
       panelCount={answer.alone ? undefined : changes.length + taskCount}
       panel={
-        <Plan
-          project={project}
-          runId={model.runId}
-          sessionKey={task.key}
-          tab={tab}
-          onTabChange={setTab}
-          changes={changes}
-          proposal={proposal}
-          written={written}
-          editable={waiting && !stale}
-          live={model.going ? live?.state === "thinking" : undefined}
-          onAsk={model.append}
-          answer={
-            proposal?.answer && (
-              <AnswerSection
-                answer={proposal.answer}
-                instructions={answer.instructions}
-                editable={model.going && waiting && !stale && !answer.request.isSuccess}
-                error={answer.storeError}
-                onChange={answer.setInstructions}
-                onDone={answer.store}
-              />
-            )
-          }
-        />
+        bare ? undefined : answer.alone ? (
+          <TaskAnswerPanel
+            answer={answer.alone}
+            stored={answer}
+            editable={answerEditable}
+            live={model.going ? live?.state === "thinking" : undefined}
+            foot={narrow ? answerButton("sm") : undefined}
+          />
+        ) : (
+          <Plan
+            project={project}
+            runId={model.runId}
+            sessionKey={task.key}
+            tab={tab}
+            onTabChange={setTab}
+            changes={changes}
+            proposal={proposal}
+            written={written}
+            editable={waiting && !stale}
+            live={model.going ? live?.state === "thinking" : undefined}
+            onAsk={model.append}
+            answer={
+              proposal?.answer && (
+                <AnswerSection answer={proposal.answer} stored={answer} editable={answerEditable} />
+              )
+            }
+          />
+        )
       }
     />
   );
@@ -205,69 +230,6 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
         ) : (
           <Planning project={project} task={task.data} />
         ))}
-    </SessionVariantContext>
-  );
-}
-
-/** A new chat before its first message (New chat, New task): Send creates the session task and opens its chat. */
-export function NewPlanningChat({ project }: { project: string }) {
-  const navigate = useNavigate();
-  const create = useNewTask(project, (started) => {
-    void navigate({
-      to: "/projects/$project/chats/$key",
-      params: { project, key: started.key },
-    });
-  });
-  const prefill = useLocation({ select: ({ state }) => state.message });
-  const readOnly = useReadOnly();
-  const [composing, setComposing] = useState(prefill ?? "");
-  const [tab, setTab] = useState<PlanTab>("tasks");
-  const choices = useQuery(newChatChoicesQuery(project));
-  const [picked, setPicked] = useState<string>(); // a new chat starts on the default, never the last pick
-  const type = usePrepareOnType(project, { chat: "plan" }, setComposing);
-  // a prefilled message shows what the chat is for: its session is prepared at once
-  usePrepareOnOpen(project, { chat: "plan" }, prefill !== undefined && !readOnly);
-  return (
-    <SessionVariantContext value="planning">
-      <FirstMessage
-        picker={{ choices: choices.data, picked, onPick: setPicked }}
-        project={project}
-        title="New chat"
-        crumbs={<TaskCrumbs project={project} taskKey={undefined} />}
-        value={composing}
-        max={LIMITS.SessionIn.message}
-        onChange={type}
-        onSend={(text) => {
-          create.mutate({ message: text, choice: picked });
-        }}
-        pending={create.isPending}
-        error={create.error}
-        empty={
-          <Empty title={`What should ${project} do?`} sketch="cups" size="section">
-            Tell me what&apos;s on your mind.
-          </Empty>
-        }
-        placeholder="Message the planner…"
-        commit={
-          <CommitButton why={notComplete("planner")} count={undefined} onCommit={() => undefined} />
-        }
-        panel={
-          <Plan
-            project={project}
-            runId=""
-            sessionKey=""
-            tab={tab}
-            onTabChange={setTab}
-            changes={[]}
-            proposal={undefined}
-            written={undefined}
-            editable={false}
-            live={undefined}
-            onAsk={setComposing}
-          />
-        }
-        panelCount={0}
-      />
     </SessionVariantContext>
   );
 }

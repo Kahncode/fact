@@ -2,8 +2,9 @@ import { useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { useCommitPlan } from "@/api/planning-queries";
-import { AnswerFields } from "@/components/gate-chat/answer-panel";
+import { gateButtons } from "@/components/gate-chat/gate-send";
 import { GateEnded } from "@/components/gate-chat/gate-chat-start";
+import { AnswerText } from "@/components/plan/answer-text";
 import type { PlanTab } from "@/components/plan/plan-panel";
 import { Plan } from "@/components/plan/planning-panel";
 import { CreatedTasks } from "@/components/plan/planning-parts";
@@ -12,8 +13,7 @@ import { SessionView } from "@/components/plan/session-view";
 import { AnswerSection } from "@/components/plan/task-answer";
 import { useAnswer } from "@/components/plan/use-answer";
 import type { SessionModel } from "@/components/plan/use-session";
-import { useStoredAnswer } from "@/components/plan/use-stored-answer";
-import { ActionError } from "@/components/ui/action-error";
+import type { StoredAnswer } from "@/components/plan/use-stored-answer";
 import { Heading } from "@/components/ui/heading";
 import { commitWhy } from "@/lib/commit-why";
 import type { GateAnswer } from "@/lib/gate-answer";
@@ -29,27 +29,31 @@ import { outputData } from "@/lib/session-outputs";
 
 /** The gate's answer that goes with the plan, which the person may change until they commit. */
 function GateAnswerSection({
-  answer,
+  chat,
+  decision,
   stored,
   editable,
 }: {
-  answer: GateAnswer;
-  stored: ReturnType<typeof useStoredAnswer<GateAnswer>>;
+  chat: Schemas["GateChat"];
+  decision: GateAnswer["decision"];
+  stored: StoredAnswer;
   editable: boolean;
 }) {
+  const main = gateButtons(chat.human_need, chat, decision).at(-1);
   return (
-    <section aria-label="Answer" className="flex flex-col gap-3" onBlur={stored.store}>
-      <Heading level="section">The gate&apos;s answer</Heading>
-      <AnswerFields
-        answer={{ ...answer, instructions: stored.instructions }}
+    <section aria-label="Answer" className="flex flex-col gap-3">
+      <Heading level="section">Your answer</Heading>
+      <AnswerText
+        stored={stored}
+        max={GATE_NOTE_MAX}
+        editable={editable}
+        label="Your answer"
+        hideLabel
         rows={4}
-        disabled={!editable}
-        onDecision={(decision) => {
-          stored.change({ decision });
-        }}
-        onInstructions={stored.setInstructions}
       />
-      <ActionError error={stored.storeError} what="store the edit" />
+      <p className="text-xs text-muted-foreground">
+        Commit plan also sends your answer, as {main?.label}.
+      </p>
     </section>
   );
 }
@@ -58,7 +62,10 @@ export function Planned({
   page,
   chat,
   proposal,
+  stored: toGate,
 }: {
+  /** The gate's answer that goes with the plan, as the person edits it. */
+  stored: StoredAnswer;
   /** What the page shows with or without a plan. */
   page: {
     project: string;
@@ -66,6 +73,7 @@ export function Planned({
     crumbs: ReactNode;
     model: SessionModel;
     placeholder: string;
+    lead: ReactNode;
   };
   chat: Schemas["GateChat"];
   proposal: Proposal | undefined;
@@ -76,21 +84,13 @@ export function Planned({
   const [tab, setTab] = useState<PlanTab>("tasks");
   const changes = latestChanges(run);
   const gateAnswer = proposal?.gate_answer ?? undefined;
-  const toGate = useStoredAnswer<GateAnswer>({
-    runId: model.runId,
-    proposal,
-    answer: gateAnswer,
-    alone: false,
-    max: GATE_NOTE_MAX,
-    withAnswer: (whole, answer) => ({ ...whole, gate_answer: answer }),
-  });
-  const toTask = useAnswer(project, chat.task_key, model.runId, proposal, changes.length);
+  const editable = waiting && !stale;
+  const toTask = useAnswer(project, chat.task_key, model.runId, proposal, changes.length, editable);
   const unstored = toGate.commitWhy ?? toTask.commitWhy;
   const failed = live?.commit_error != null; // Try again commits the same plan; Commit plan waits for a new one
   const ready = waiting && live?.can_commit === true && !stale && !failed;
   const written = asApplied(live?.applied) ?? asApplied(outputData(run, "tasks"));
   const taskCount = proposal ? proposal.create.length + proposal.edit.length : 0;
-  const editable = waiting && !stale;
   return (
     <SessionView
       {...page}
@@ -134,17 +134,15 @@ export function Planned({
           answer={
             <>
               {gateAnswer && (
-                <GateAnswerSection answer={gateAnswer} stored={toGate} editable={editable} />
+                <GateAnswerSection
+                  chat={chat}
+                  decision={gateAnswer.decision}
+                  stored={toGate}
+                  editable={editable}
+                />
               )}
               {proposal?.answer && (
-                <AnswerSection
-                  answer={proposal.answer}
-                  instructions={toTask.instructions}
-                  editable={editable}
-                  error={toTask.storeError}
-                  onChange={toTask.setInstructions}
-                  onDone={toTask.store}
-                />
+                <AnswerSection answer={proposal.answer} stored={toTask} editable={editable} />
               )}
             </>
           }

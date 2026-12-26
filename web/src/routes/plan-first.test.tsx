@@ -4,8 +4,9 @@ import { expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import { GateChat } from "@/components/gate-chat/gate-chat";
 import { PLAN_THIS_TASK } from "@/components/plan/task-first-message";
-import { NewPlanningChat, PlanningChat } from "@/routes/plan";
-import { PROPOSAL, RUN, STARTED, TASK, output } from "@/routes/plan.fixtures";
+import { PlanningChat } from "@/routes/plan";
+import { NewPlanningChat } from "@/routes/plan-new";
+import { KEY, PROPOSAL, RUN, SESSION, STARTED, TASK, output, serve } from "@/routes/plan.fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -22,14 +23,14 @@ const DISCARDED: Schemas["RunDetail"] = {
 };
 
 /** Serve the issue with `runs`; return the prepares asked and the starts' messages. */
-function serveIssue(runs: Schemas["RunOut"][]) {
+function serveIssue(runs: Schemas["RunOut"][], state: Schemas["TaskDetail"]["state"] = "idea") {
   const prepared: (string | null | undefined)[] = [];
   const started: (string | undefined)[] = [];
   const issue: Schemas["TaskDetail"] = {
     ...TASK,
     key: ISSUE,
     title: "Sign in with GitHub",
-    state: "idea",
+    state,
     runs,
   };
   server.use(
@@ -68,6 +69,31 @@ test.each([
     expect(prepared).toEqual([ISSUE]);
   },
 );
+
+test("a held task's chat has no panel before anything is proposed", async () => {
+  serveIssue([], "needs_human");
+  renderWithRouter(<PlanningChat project="acme" taskKey={ISSUE} />);
+
+  expect(await screen.findByRole("heading", { name: "Sign in with GitHub" })).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Plan" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull();
+});
+
+test("a held task's started chat has no panel and no Commit plan with nothing proposed", async () => {
+  const run = { ...RUN, steps: [] };
+  serve({ ...SESSION, output: null }, run);
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json({ ...TASK, state: "needs_human", runs: [run] }),
+    ),
+  );
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+
+  // Pause is on once the session is read and waits for the person
+  await expect.poll(() => screen.queryByRole("button", { name: "Pause" })).toBeEnabled();
+  expect(screen.queryByRole("region", { name: "Plan" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull();
+});
 
 test("a new chat opened with a message prefills it, editable, and prepares its session", async () => {
   const prepared: unknown[] = [];

@@ -152,7 +152,7 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `done` | CircleCheck | Every action that finishes something (Done on a held task, Commit plan, Save on a proposed task), and a finished run's status. |
 | `held` | Pause | Every pause, and Halt. |
 | `start` | Play | Starts work now: Run, a pool's Resume, the kill switch's Release. |
-| `stop` | CircleStop | Stop: on the run page, on a gate's card. |
+| `stop` | CircleStop | Stop: on the run page, on a gate's card, and a gate's chat's Stop the run. |
 | `retry` | RotateCcw | Do it again: Reschedule, Try again. |
 | `delete` | Trash | Every discard or delete. |
 | `drop` | Ban | Drop: a task closed as not planned. |

@@ -178,6 +178,7 @@ export function Conversation({
   session,
   messages,
   opening,
+  lead,
   empty,
   pending,
   onCancel,
@@ -191,6 +192,8 @@ export function Conversation({
   messages: readonly Message[];
   /** A session task's first message, its body: the conversation starts with it. */
   opening?: string | undefined;
+  /** What the chat is about, its first row whatever comes after: what a gate's run asks. */
+  lead?: ReactNode;
   /** What an empty conversation says (a new session, before its first message). */
   empty?: ReactNode;
   /** The person's message sent, the API not answered yet: shown at once, pending. */
@@ -215,6 +218,7 @@ export function Conversation({
       className="flex min-h-0 flex-1 flex-col overflow-auto max-lg:flex-none max-lg:overflow-visible"
     >
       <ol className="flex flex-col gap-4 p-1 pb-4">
+        {lead}
         {!opening && listed.length === 0 && empty}
         {opening && <PersonMessage author="You" body={opening} />}
         {listed.map((item) =>

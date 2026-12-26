@@ -72,16 +72,16 @@
   // link, or after a discard, nothing runs and that message waits in the field
   const taskHead = (key, state) => ({ crumbs: M.taskCrumbs(key), title: DATA.tasks.find((each) => each.key === key).title, state });
   const HELD = `<li>${callout("attention", "held", `<b>Held</b>: the checks failed 3 times on PR #415, <code>test_login</code> times out.`)}</li>`;
-  const onTask = (key, rows, state, { placeholder, value } = {}) => ({
+  const onTask = (key, rows, state, { placeholder, value, held = false } = {}) => ({
     head: taskHead(key, state),
     rows,
-    composer: M.composer({ placeholder, value, discardOff: true, pauseOff: true, model: "closed", sendPrimary: true, sendOff: !value, after: M.commit() }),
+    composer: M.composer({ placeholder, value, discardOff: true, pauseOff: true, model: "closed", sendPrimary: true, sendOff: !value, after: held ? "" : M.commit() }),
     panel: "",
-    phone: { tabs: false, composer: M.phoneComposer({ placeholder, value }) },
+    phone: { tabs: false, composer: M.phoneComposer({ placeholder, value, commit: held ? "" : undefined }) },
   });
   const PLAN = "Plan this task.";
   const WHY = M.user("Why is this held, and what should I do?", { who: me });
-  const taskStarting = (key, rows) => onTask(key, [...rows, M.live("Getting ready", "6s")], ["running", "Getting ready", true], { placeholder: M.BEFORE });
+  const taskStarting = (key, rows, { held } = {}) => onTask(key, [...rows, M.live("Getting ready", "6s")], ["running", "Getting ready", true], { placeholder: M.BEFORE, held });
   const taskNotStarted = () =>
     onTask("#241", [`<li>${empty("cups", "What would you like to know?", "Ask anything about this task.")}</li>`], ["queued", "Not started"], { value: PLAN });
 
@@ -124,7 +124,7 @@
     "AI edit: Merged": () => editReview("merged"),
     "Plan on a task: starting": () => taskStarting("#241", [M.user(PLAN, { who: me })]),
     "Chat on a task: not started": taskNotStarted,
-    "Chat on a held task": () => taskStarting("#224", [HELD, WHY]),
+    "Chat on a held task": () => taskStarting("#224", [HELD, WHY], { held: true }),
     "Chat on a held task: answer proposed": heldAnswer,
     "Chat on a held task: Drop proposed": heldDrop,
     "Chat on a held task: answered": heldAnswered,

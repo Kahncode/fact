@@ -34,7 +34,7 @@ const TYPED: Record<string, string[]> = {
     "/src/components/tasks/run-now-form.tsx",
     "/src/components/plan/edit-parts.tsx",
   ],
-  "SessionIn.message": ["/src/routes/plan.tsx"],
+  "SessionIn.message": ["/src/routes/plan-new.tsx"],
   "StopIn.reason": ["/src/components/run/run-actions.tsx"],
 };
 

@@ -59,11 +59,7 @@ function SubjectLine({
   const said = {
     stays: <>The commit leaves {task} as it is: its hold or its gate still waits for an answer.</>,
     goes_on: proposal.gate_answer ? (
-      <>
-        The commit also answers the gate {task} waits at:{" "}
-        {proposal.gate_answer.decision === "approve" ? "Go on" : "Decline"}, with the instructions
-        above.
-      </>
+      <>The commit also sends your answer to the gate {task} waits at.</>
     ) : (
       answer && (
         <>

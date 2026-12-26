@@ -76,7 +76,7 @@ export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
   gate: {
     agent: "Agent",
     composer: "Message the agent",
-    commit: "Send answer",
+    commit: "Answer",
     commitIcon: "send",
     committing: "Sending the answer",
     commitFailed: "The answer was not sent",

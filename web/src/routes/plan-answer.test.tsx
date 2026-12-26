@@ -23,6 +23,15 @@ test("a plan that only updates the chat's own task commits with Update task", as
   expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull();
 });
 
+/** The answer's field, opened with Edit when the panel shows the text. */
+async function field() {
+  const name = /Instructions for the next run/;
+  if (!screen.queryByRole("textbox", { name })) {
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  }
+  return screen.findByRole("textbox", { name });
+}
+
 test("the planner's Reschedule sends the instructions as edited, and shows as a row of the conversation", async () => {
   const answer = { action: "reschedule", instructions: "Retry." };
   serve({ ...SESSION, output: { create: [], edit: [], answer } }, NO_SPEC);
@@ -35,8 +44,8 @@ test("the planner's Reschedule sends the instructions as edited, and shows as a 
   );
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  const field = await screen.findByRole("textbox", { name: /Instructions for the next run/ });
-  fireEvent.change(field, { target: { value: "Retry with the new key." } });
+  const input = await field();
+  fireEvent.change(input, { target: { value: "Retry with the new key." } });
   fireEvent.click(screen.getByRole("button", { name: "Reschedule" }));
 
   await waitFor(() => {
@@ -64,9 +73,7 @@ test("the planner's Drop drops the task from its chat", async () => {
   });
 });
 
-const field = () => screen.findByRole("textbox", { name: /Instructions for the next run/ });
-
-test("an answer the planner proposes after an edit replaces the edit", async () => {
+test("an edited answer outlives the planner's next one, until Use the agent's version", async () => {
   const propose = (instructions: string) => {
     const answer = { action: "reschedule", instructions };
     serve({ ...SESSION, output: { create: [], edit: [], answer } }, NO_SPEC);
@@ -79,7 +86,30 @@ test("an answer the planner proposes after an edit replaces the edit", async () 
   propose("Retry with a longer timeout.");
   await act(() => client.invalidateQueries({ queryKey: ["runs", "session"] }));
 
-  await expect.poll(async () => (await field()).textContent).toBe("Retry with a longer timeout.");
+  expect(await field()).toHaveValue("Retry twice.");
+  fireEvent.click(screen.getByRole("button", { name: "Use the agent's version" }));
+  expect(await screen.findByText("Retry with a longer timeout.")).toBeVisible();
+});
+
+test("the field that comes back once the planner has replied takes no focus", async () => {
+  const output = { create: [], edit: [], answer: { action: "reschedule", instructions: "Retry." } };
+  serve({ ...SESSION, output }, NO_SPEC);
+  const { client } = renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+  expect(await field()).toHaveFocus(); // Edit's
+  const composer = screen.getByRole("textbox", { name: "Message" });
+  composer.focus();
+  const answer = { name: /Instructions for the next run/ };
+
+  serve({ ...SESSION, state: "thinking", output }, NO_SPEC);
+  await act(() => client.invalidateQueries({ queryKey: ["runs", "session"] }));
+  await waitFor(() => {
+    expect(screen.queryByRole("textbox", answer)).toBeNull();
+  });
+  serve({ ...SESSION, output }, NO_SPEC);
+  await act(() => client.invalidateQueries({ queryKey: ["runs", "session"] }));
+
+  expect(await screen.findByRole("textbox", answer)).not.toHaveFocus();
+  expect(composer).toHaveFocus();
 });
 
 test("Commit plan waits while the edited instructions of its answer are not stored", async () => {

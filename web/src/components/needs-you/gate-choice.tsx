@@ -10,13 +10,8 @@ import {
 } from "@/components/needs-you/gate-fields";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
+import { choiceWords, type ChoiceLabels } from "@/lib/answer-words";
 import { noteTooLong } from "@/lib/gate-note";
-
-/** The names a gate's workflow gave its two buttons; none: Approve and Decline. */
-export interface ChoiceLabels {
-  approve_label?: string | null | undefined;
-  decline_label?: string | null | undefined;
-}
 
 /** A gate that is a choice (a project's own): its two buttons, with an optional note. */
 export function DecisionCard({
@@ -33,6 +28,7 @@ export function DecisionCard({
 }) {
   const { note, onDecide, answering, error, shortcuts = false } = controls;
   const form = useId();
+  const words = choiceWords(labels);
   const blocked = answering !== undefined || noteTooLong(note);
   const body = (
     <form
@@ -76,15 +72,15 @@ export function DecisionCard({
       {decision(
         "approve",
         <>
-          <Icon name="approve" />
-          {labels?.approve_label ?? "Approve"} {shortcuts && <Kbd>a</Kbd>}
+          <Icon name={words.approve.icon} />
+          {words.approve.label} {shortcuts && <Kbd>a</Kbd>}
         </>,
       )}
       {decision(
         "reject",
         <>
-          <Icon name="decline" />
-          {labels?.decline_label ?? "Decline"} {shortcuts && <Kbd>x</Kbd>}
+          <Icon name={words.reject.icon} />
+          {words.reject.label} {shortcuts && <Kbd>x</Kbd>}
         </>,
       )}
     </NeedsYouCard>

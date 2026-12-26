@@ -45,8 +45,11 @@ export function PlanPanel({
   label,
   head,
   live,
+  foot,
   children,
 }: {
+  /** What stays at the narrow layout's bottom edge: an answer's buttons. */
+  foot?: ReactNode;
   /** The panel's name: Plan, Changes. */
   label: string;
   head?: ReactNode;
@@ -71,6 +74,11 @@ export function PlanPanel({
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto pb-10">{children}</div>
+      {foot && (
+        <div className="-mx-4 flex shrink-0 flex-wrap justify-end gap-2 border-t bg-paper-raised px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] [&_button]:h-11">
+          {foot}
+        </div>
+      )}
     </section>
   );
 }
@@ -100,6 +108,7 @@ export function PlanLayout({
   header: ReactNode;
   conversation: ReactNode;
   composer: ReactNode;
+  /** None: the session has nothing to show beside the conversation yet. */
   panel: ReactNode;
   /** The panel in the narrow layout's switch. */
   tab: PanelTab;
@@ -117,13 +126,15 @@ export function PlanLayout({
           {composer}
         </div>
       </div>
-      <div
-        className="flex shrink-0 border-t bg-card xl:h-(--fill) xl:border-t-0"
-        style={split ? { width: `${String(sized.width)}px` } : undefined}
-      >
-        {split && <PanelHandle name={PLAN_PANEL.name} sized={sized} />}
-        <div className="flex min-w-0 flex-1 flex-col xl:border-l">{panel}</div>
-      </div>
+      {panel != null && (
+        <div
+          className="flex shrink-0 border-t bg-card xl:h-(--fill) xl:border-t-0"
+          style={split ? { width: `${String(sized.width)}px` } : undefined}
+        >
+          {split && <PanelHandle name={PLAN_PANEL.name} sized={sized} />}
+          <div className="flex min-w-0 flex-1 flex-col xl:border-l">{panel}</div>
+        </div>
+      )}
     </div>
   );
 }

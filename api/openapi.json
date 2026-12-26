@@ -3724,6 +3724,28 @@
       "GateChat": {
         "description": "A gate's chat: its task, the project it is about, its last run, and its gate.",
         "properties": {
+          "approve_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approve Label"
+          },
+          "decline_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decline Label"
+          },
           "gate_id": {
             "title": "Gate Id",
             "type": "string"

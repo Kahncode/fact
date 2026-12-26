@@ -1,6 +1,6 @@
 // The answer a gate's chat proposes (`fact.core.gates.ProposedAnswer`): its decision and its instructions for the run,
-// its proposal's `gate_answer`. Alone, the person edits it and sends it to the gate as their own answer; with a plan that
-// goes on, the commit gives it.
+// its proposal's `gate_answer`. Alone, the person sends it to the gate as their own answer, edited or not; with a plan
+// that goes on, the commit gives it.
 
 export interface GateAnswer {
   decision: "approve" | "reject";

@@ -12,6 +12,7 @@ import { HumanTaskCard } from "@/components/needs-you/human-task";
 import { HandoffNoteText } from "@/components/run/run-history";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
 import { OPEN_CHAT, TaskChatButton } from "@/components/tasks/task-chat-button";
+import { TASK_WORDS } from "@/lib/answer-words";
 import { overLimit } from "@/lib/limits";
 import { chatHoldsPlan, chatStarted } from "@/lib/planning-draft";
 import { sentence } from "@/lib/format";
@@ -125,7 +126,7 @@ export function HeldCard({
     if (holdsPlan) setConfirming(label);
     else send();
   };
-  const onRelease = answer("Done");
+  const onRelease = answer(TASK_WORDS.done.label);
   const confirm = confirming && (
     <DiscardPlan
       action={confirming}
@@ -176,8 +177,8 @@ export function HeldCard({
         chat={chatButton}
       >
         <Button writes size="sm" disabled={blocked} pending={release.isPending} onClick={onRelease}>
-          <Icon name="done" />
-          Done
+          <Icon name={TASK_WORDS.done.icon} />
+          {TASK_WORDS.done.label}
         </Button>
         {confirm}
       </NeedsYouCard>
@@ -226,10 +227,10 @@ export function HeldCard({
         size="sm"
         disabled={blocked}
         pending={release.isPending}
-        onClick={answer("Reschedule")}
+        onClick={answer(TASK_WORDS.reschedule.label)}
       >
-        <Icon name="retry" />
-        Reschedule
+        <Icon name={TASK_WORDS.reschedule.icon} />
+        {TASK_WORDS.reschedule.label}
       </Button>
       {confirm}
     </NeedsYouCard>
