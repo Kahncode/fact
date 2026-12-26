@@ -149,6 +149,7 @@ class ReviewWaitSteps(DeploymentWaits):
             raise
         self.handled_reviews += [e.review_id for e in events if e.review_id is not None]
         self.handled_reviews += [older for e in events for older in [*e.older_approvals, *e.overtaken_comments]]
+        self.note_settled(events)
         passed = all(e.review_event_type in PASSING_EVENTS for e in events)
         note = ", ".join(f"{e.pr.url}: {e.review_event_type}" for e in events)
         decision = GateDecision.APPROVE if passed else GateDecision.REJECT

@@ -72,6 +72,15 @@ async def test_an_approved_pr_merges_once_the_approved_job_ran_green() -> None:
     assert ended["approval_ended_prs"] == [f"{held.prs[0].repo}#7"]
 
 
+async def test_a_job_waiting_again_on_the_same_head_is_notified_again() -> None:
+    fakes = FakeActivities(ci_approval_waits=3, review_script=["approved", "approval_settled", "approval_settled"])
+    result, _ = await run_standard(fakes, "run-approval-again")
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
+    first, again = [n for n in fakes.of(NOTIFY) if n.notification_type == NotificationType.DEPLOYMENT_APPROVAL]
+    assert first.dedupe_key != again.dedupe_key  # the first was resolved when its job finished
+
+
 async def test_a_red_job_after_its_approval_takes_the_ci_fix_path() -> None:
     fakes = FakeActivities(
         ci_approval_waits=1, ci_failures_after_settled=1, review_script=["approval_settled"], pr_state="merged"

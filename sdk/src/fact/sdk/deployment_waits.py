@@ -7,6 +7,7 @@ step says which environment to approve instead of asking for a review (`wait_det
 approval of the same head is no event.
 """
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -52,6 +53,7 @@ class DeploymentWaits(ReviewRequests):
         super().__init__(run)
         # approvals of PRs whose CI still waits for a deployment approval: they merge once it settles green
         self._held_approvals: dict[tuple[str, int], ReviewEvent] = {}
+        self._settled_waits: Counter[tuple[str, int]] = Counter()  # each PR's `approval_settled` events
 
     async def hold_approval(self, event: ReviewEvent, pr: PRRef, waits: Waits) -> None:
         """Keep the approval `event` while `pr`'s CI waits for `waits`, and say so on the PR and to a person."""
@@ -69,7 +71,13 @@ class DeploymentWaits(ReviewRequests):
             f"Approve the deployment to {environments} so fact can merge the approved PR.\n\n"
             + "\n".join(f"- {w['environment']} ({w['check']}): Review deployments on {w['url']}" for w in waits),
             waits[0]["url"],
-            key=approval_key(pr, (w["check"] for w in waits)),
+            key=approval_key(pr, (w["check"] for w in waits), self._settled_waits[pr.repo, pr.number]),
+        )
+
+    def note_settled(self, events: Sequence[ReviewEvent]) -> None:
+        """Count the waiting jobs that finished: what waits next is a new wait, with its own notification."""
+        self._settled_waits.update(
+            (e.pr.repo, e.pr.number) for e in events if e.review_event_type == "approval_settled"
         )
 
     def release_approval(self, pr: PRRef) -> ReviewEvent | None:
