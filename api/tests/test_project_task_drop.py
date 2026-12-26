@@ -68,7 +68,7 @@ async def _run(client: AsyncClient, task: str, **update: str) -> str:
 async def test_a_member_drops_an_idea_closed_not_planned_with_one_comment_and_its_labels_kept(
     app: FastAPI, github: MirrorGitHub
 ) -> None:
-    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
     labels = list(github.issues[1].labels)
 
     async with await _member(app) as ada:

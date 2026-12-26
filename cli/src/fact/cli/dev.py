@@ -12,7 +12,7 @@ serves the pools `runner.pools` names with their tokens (`fact.cli.dev_runner`).
 
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Annotated
 
@@ -92,7 +92,7 @@ def pin_ready(checkout: Path) -> bool:
 
 
 def generations(settings: Settings, log: Callable[[str], None], runner: DevRunner | None = None) -> Generations:
-    def in_use(versions: list[drainage.Version]) -> drainage.InUseAnswer:
+    def in_use(versions: Sequence[drainage.Version]) -> drainage.InUseAnswer:
         if versions and not port_open(*temporal_endpoint(settings)):
             return drainage.CannotTell("Temporal is not up yet")  # ask at the next check
         return drainage.versions_in_use(settings, versions)

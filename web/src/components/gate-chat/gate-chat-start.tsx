@@ -8,6 +8,7 @@ import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { FirstMessage } from "@/components/plan/session-view";
 import { Empty } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
 import { useReadOnly } from "@/lib/access";
 
@@ -36,16 +37,6 @@ function useStart(chat: GateChatOut) {
   return { start, composing, setComposing, send };
 }
 
-function Refused({ error }: { error: Error | null }) {
-  return (
-    error && (
-      <p role="alert" className="text-sm text-status-failed">
-        Could not start the chat: {error.message}
-      </p>
-    )
-  );
-}
-
 /** The gate's chat with no run yet: what the gate asks, and the composer whose Send starts it. */
 export function GateFirstMessage({
   chat,
@@ -72,7 +63,7 @@ export function GateFirstMessage({
       error={start.error}
       discard={false}
       empty={
-        <Empty title={`Gate ${chat.gate_id} asks`} sketch="cups" size="section">
+        <Empty title="The run asks" sketch="cups" size="section">
           {chat.question || "Talk it through before you answer."}
         </Empty>
       }
@@ -120,7 +111,7 @@ export function GateEnded({
       sending={start.isPending}
       sendPrimary
       placeholder={PLACEHOLDER}
-      error={<Refused error={start.error} />}
+      error={<ActionError error={start.error} what="start the chat" />}
       discard={
         chat.holds_plan && (
           <DiscardButton project={chat.project} taskKey={chat.key} label="Discard draft" />

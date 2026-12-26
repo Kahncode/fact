@@ -153,6 +153,18 @@ const CASES: [string, ChatSubject, Partial<PromptFacts>, string[]][] = [
       `${DOCS}api.md`,
     ],
   ],
+  [
+    "Analyze on a comparison",
+    { chat: "analyze_comparison", id: 7, experiment: "tool", variants: ["strict"] },
+    {},
+    [
+      "`strict`",
+      "https://fact.example/api/v1/projects/widgets/comparisons/7`",
+      "/comparisons/7/runs",
+      "the right **Read**",
+      `${DOCS}api.md`,
+    ],
+  ],
 ];
 
 test.each(CASES)(

@@ -169,7 +169,7 @@ New chat and New task open an empty chat, or give its prompt. Nothing exists bef
 
 Below 1024 px `ChatsView` renders the list or the open chat, never both, and opens none by itself. The list scrolls with the page. An open chat takes the window's height (`FillMain`'s `fillsNarrow`), so the page does not scroll.
 
-- **The height** (`lib/use-fill-height.ts`) ends where the visual viewport does, above an open keyboard. Why not CSS alone: iOS opens its keyboard over the page and resizes no viewport unit. It follows what stands above the pane (a banner that loads late), which the page's own size does not show while the keyboard is open.
+- **The height** (`lib/use-fill-height.ts`) ends where the visual viewport does, above an open keyboard. Why not CSS alone: iOS opens its keyboard over the page and resizes no viewport unit. It follows what stands above the pane (a banner that loads late), which the page's own size does not show while the keyboard is open. What appears or goes there resizes the pane before the next paint (`flushSync`), at every width: a paint at the old height would show the docked composer lower than it is about to be, and a press on its field or its `HeightHandle` would miss.
 - **The header** is the shell's. `PlanHeader` gives it the title, state and cost through `useChatHead` (`lib/chat-head.ts`), and `ChatsView` declares the frame, with no bottom bar. Where the chat is, its turns and its run's link are the conversation's first line.
 - **Chat | Plan** (`plan/narrow-session.tsx`) keeps both panes mounted and laid out, the other one `invisible`, so the conversation's place and the typed message stay. The switch names the panel by the variant (Plan, Changes, Answer) with its count, none for Answer. Ask the planner about this, on a task's card, goes back to Chat with the field focused.
 - **The plan** has no tabs there: the tasks, then the spec files, each folded to its path and count of lines.
@@ -226,17 +226,23 @@ On a narrow window the views are behind one button, and a stage opens full scree
 
 ## Improve
 
-Improve holds Benchmarks, Experiments and Scorers ([experiments and benchmarks](experiments-and-benchmarks.md)). Every reader sees it, with the actions off.
+Improve holds Benchmarks, Comparisons, Experiments and Scorers ([experiments and benchmarks](experiments-and-benchmarks.md)). Every reader sees it, with the actions off.
 
-A benchmark's history (`lib/benchmark-history.ts`) names everything that changed before each version: the config, fact, the harness's version and the served model. A comparison's points are shown apart, since a forced variant is not on the timeline.
+A benchmark's history (`lib/benchmark-history.ts`) names everything that changed before each version: the config, fact, the harness's version and the served model.
 
 An experiment compares every variant with its default arm (`lib/arm-change.ts`). It shows "too few runs" while either arm has fewer than 5 exposed runs, and "no clear change" while their 90% intervals overlap, because the difference may be chance. The share of runs that succeeded has a Wilson interval, worked out in the browser.
 
-**Add to benchmarks**, on a task's and a run's page, copies the task as Add task does and opens the benchmark task. fact's internal tasks do not have it.
+**New comparison** is a page of its own, `improve/new-comparison`, not under `improve/comparisons/`, whose next level is an id. `?experiment=` opens it with that experiment chosen (Compare on its page), and `?from=<id>` filled in as a comparison was (Compare again), less the variants no longer declared and the tasks deleted since. No task is ticked for the person. Its total and the number on Start are `comparison-preview`'s, asked again 300 ms after the last change, and Start is off until they answer what the form says. A past task picked in its search is added to the benchmarks at once, and stays there if the comparison is never started. One that is a benchmark already is only ticked.
 
-New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
+**A comparison's page** (`improve/comparison-*.tsx`) shows a change over every task only once the API says the runs tell it from chance (`clear`), and "too few runs" while the variant or the default has fewer than 5 ended runs. Its report's section says how many runs are left to score before the report, or that it is being written. One stopped or ended early has Analyze. Per task it marks no change as unclear, as the few runs of one task could never tell it from chance; "too few runs" still takes the place of all of them. Compare again is off once the experiment, a variant or one of its tasks is gone, and says which.
 
-A benchmark task and an experiment give `Page` a `header` of their own instead of a title. On a narrow window they are detail pages, without the sidebar, with Back to their list in the header.
+**Add to benchmarks**, on a task's and a run's page, copies the task as Add task does and opens the benchmark task. It shows only when the task's or the run's read says `can_benchmark` ([which tasks](experiments-and-benchmarks.md#benchmarks)): never disabled, and the web holds no rule of its own.
+
+New experiment, New scorer, Ship and Drop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
+
+A scorer's page keeps the score shown and the order of its runs in the URL (`lib/scorer-search.ts`), each left out at its default: the score named as the scorer, else the first by name, and the latest runs first. While the scorer is `held` it shows its task's own Needs you card, read from the task, since that task is in no list.
+
+A benchmark task, a comparison, New comparison, an experiment and a scorer give `Page` a `header` of their own instead of a title. On a narrow window they are detail pages, without the sidebar, with Back to their list in the header.
 
 ## Settings
 

@@ -18,13 +18,13 @@ from datetime import datetime
 from http import HTTPStatus
 
 import httpx
+from fact.core.api_paths import api_path
 from fact.core.enums import RunStatus
 from fact.core.logging import get_logger
 from fact.worker.temporal_jwt import IssuedJwt
 
 log = get_logger(__name__)
 
-API_PREFIX = "/api/v1"
 CREDENTIALS_PATH = "/runner/github-job/credentials"
 OIDC_URL_VAR = "ACTIONS_ID_TOKEN_REQUEST_URL"
 OIDC_TOKEN_VAR = "ACTIONS_ID_TOKEN_REQUEST_TOKEN"  # noqa: S105 - the variable's name
@@ -85,7 +85,7 @@ class JobJwts:
     async def exchange(self) -> JobCredentials:
         """Return the run's credentials; `JobError` when the API refuses the job, `httpx.HTTPError` on a failure."""
         token = await oidc_token(self.http, self.audience, self.env)
-        url = self.api_url.rstrip("/") + API_PREFIX + CREDENTIALS_PATH
+        url = api_path(self.api_url, CREDENTIALS_PATH)
         response = await self.http.post(url, headers={"Authorization": f"Bearer {token}"})
         if response.status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}:
             msg = f"the API refused the job's credentials ({response.status_code}): {_detail(response)}"
@@ -119,7 +119,7 @@ class RunWatch:
 
     async def ended(self) -> str:
         """Return once the run has ended, saying how: `finished`, or the status code its token got."""
-        url = f"{self.api_url.rstrip('/')}{API_PREFIX}/runner/runs/{self.run_id}/status"
+        url = api_path(self.api_url, f"/runner/runs/{self.run_id}/status")
         while True:
             try:
                 response = await self.http.get(url)

@@ -199,6 +199,7 @@ for (const theme of CHECKED) {
         ["/projects/demo/runs", "public-runs"],
         ["/projects/demo/insights", "public-insights"],
         ["/projects/demo/improve/benchmarks", "public-benchmarks"],
+        ["/projects/demo/improve/scorers/code_quality", "public-scorer"],
       ] as const;
       test.setTimeout(pages.length * 10_000);
       for (const [url, name] of pages) {

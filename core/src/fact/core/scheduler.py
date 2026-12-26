@@ -3,9 +3,9 @@ The scheduler's contract: the candidates `start_next` reads from the task mirror
 
 `start_next(project)` (`fact.api.scheduler`, in the API process) picks the project's pool that takes its next run
 (`fact.core.pool_choice`), reads the project's ready tasks from the task mirror,
-orders them with `start_order` (`fact.core.start_queue`: priority, then id), re-reads
+orders them with `start_order` (`fact.core.start_queue`: priority, a due scheduled task first, then id), re-reads
 each candidate in turn and starts the first still valid through the same code as `POST /runs` with
-`scheduled: true`. No Temporal workflow or activity is involved: Temporal runs only project workflows.
+`scheduled: true`. Every fourth start is kept for a background run (`BackgroundTurn`). No Temporal workflow or activity is involved: Temporal runs only project workflows.
 
 `fact.core.start_queue` says the order of the next starts, for `fact scheduler status`.
 """
@@ -14,6 +14,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from fact.core.capacity import RunnerSeen
+from fact.core.enums import RunTrigger
 from fact.core.pool_pause import PoolPause
 from fact.core.types import Priority
 from pydantic import BaseModel, ConfigDict, Field
@@ -47,6 +48,9 @@ class Hold(StrEnum):
     UPGRADING = "upgrading"
 
 
+KEPT_EVERY = 4  # while ready tasks wait, one start in this many is kept for a background run
+
+
 class _Model(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -58,6 +62,7 @@ class ReadyTask(_Model):
     task_key: str
     task_id: str
     priority: Priority = "medium"
+    due: bool = False  # a scheduled task whose fire no run consumed yet: before every other task of its priority
     waiting_on: list[str] = Field(default_factory=list)  # dependencies not done yet
     gated_by: str | None = None  # the nearest ancestor not marked ready
     failed_runs: int = 0  # failed runs in a row, counted since the last run a person started
@@ -113,6 +118,40 @@ class SlotRequest(_Model):
         return pause.holds(by_person=self.by_person, created_at=self.created_at or self.asked_at)
 
 
+class BackgroundRun(_Model):
+    """The background run a project would start next: a scoring run's or a benchmark run's task."""
+
+    task_key: str
+    trigger: RunTrigger  # `score` or `benchmark`
+
+
+class BackgroundTurn(_Model):
+    """
+    Whether a project's next start is kept for a background run (`docs/spec/scheduling.md`, Background runs).
+
+    Read from the project's latest starts, never counted in memory: `start_next` and the preview both decide with
+    `kept_before`.
+    """
+
+    tasks_since: int = (
+        0  # the latest starts that were tasks, since a background run's; `KEPT_EVERY - 1` at most is read
+    )
+    going: bool = False  # a background run goes: no second one is started before a ready task
+    asking: bool = False  # a run asks for its slot back and has none yet
+    due: frozenset[str] = frozenset()  # the keys of the due scheduled tasks nothing holds
+    run: BackgroundRun | None = None  # the one that would start; the preview's alone, as `start_next` just starts it
+
+    def kept_before(self, task: ReadyTask) -> bool:
+        """Whether a waiting background run starts before `task`, the project's first in start order."""
+        if self.going or self.asking or self.due or task.priority == "urgent":
+            return False
+        return self.tasks_since >= KEPT_EVERY - 1
+
+    def after(self, task: ReadyTask) -> BackgroundTurn:
+        """Return the turn once `task` started."""
+        return self.model_copy(update={"tasks_since": self.tasks_since + 1, "due": self.due - {task.task_key}})
+
+
 class ReadyTasks(_Model):
     """The mirror's ready tasks, each project's active runs, each pool's load, and the runs asking for a slot."""
 
@@ -120,6 +159,8 @@ class ReadyTasks(_Model):
     projects: list[ProjectLoad] = Field(default_factory=list)
     pools: list[PoolLoad] = Field(default_factory=list)
     requests: list[SlotRequest] = Field(default_factory=list)  # oldest first
+    # by project, where a background run waits and may get a kept start among the tasks
+    turns: dict[str, BackgroundTurn] = Field(default_factory=dict)
 
 
 class PlannedTask(_Model):
@@ -127,6 +168,17 @@ class PlannedTask(_Model):
     hold: Hold | None = None  # None: `start_next` would start it
     detail: str = ""  # why it waits: its hold's reason, or with none, that its route answer has not come yet
     pool: str | None = None  # the key of the pool it would run on; None while it is held
+
+
+class PlannedBackground(_Model):
+    """A background run given the start kept for it, before a ready task."""
+
+    project: str
+    run: BackgroundRun
+    before: str  # the key of the ready task it goes before
+    hold: Hold | None = None  # None: `start_next` would start it; else why no pool of its project takes it
+    detail: str = ""
+    pool: str | None = None
 
 
 class PlannedRequest(_Model):

@@ -54,7 +54,7 @@ def key() -> rsa.RSAPrivateKey:
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp, key: rsa.RSAPrivateKey) -> Temporal:
     """Acme's issues synced, a runner with free slots, GitHub's JWKS, and the API on OLD."""
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     app.state.temporal = Temporal()
     await connect_runner(app.state)
     jwk = {**jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True), "kid": "gh", "alg": "RS256"}

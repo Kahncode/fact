@@ -12,7 +12,6 @@ const TRIGGERS: Record<string, string> = {
   fact: "fact updated",
   drift: "Scheduled check",
   run: "Asked by hand",
-  compare: "Comparison",
 };
 
 export function BenchmarkFill({ project }: { project: string }) {

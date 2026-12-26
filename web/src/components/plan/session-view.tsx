@@ -8,6 +8,7 @@ import { PlanLayout } from "@/components/plan/plan-panel";
 import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
 import type { SessionModel } from "@/components/plan/use-session";
 import { useActionRows, type ActionOptions } from "@/components/plan/use-action-rows";
+import { ActionError } from "@/components/ui/action-error";
 import type { ModelPick } from "@/lib/model-choice";
 import { withoutActionMessages } from "@/lib/session-action";
 import { useSessionCopy } from "@/lib/session-variant";
@@ -136,9 +137,7 @@ export function SessionView({
             fieldRef={model.field}
             error={
               refusal ? (
-                <p role="alert" className="text-sm text-status-failed">
-                  {refusal.message}
-                </p>
+                <ActionError error={refusal} />
               ) : (
                 model.replaced && (
                   <p role="status" className="text-xs text-muted-foreground">
@@ -257,13 +256,7 @@ export function FirstMessage({
           sending={pending}
           sendPrimary
           placeholder={placeholder}
-          error={
-            error && (
-              <p role="alert" className="text-sm text-status-failed">
-                Could not start the session: {error.message}
-              </p>
-            )
-          }
+          error={<ActionError error={error} what="start the session" />}
           discard={discard && <DiscardButton project={project} taskKey="" disabled why={before} />}
           pause={<PauseButton disabled why={before} pending={false} onPause={() => undefined} />}
           model={picker}

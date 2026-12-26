@@ -26,7 +26,7 @@ import os
 import re
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 from fact.cli.dev_lock import try_lock
@@ -118,7 +118,7 @@ def find(settings: Settings, sha: str) -> Path | None:
 
 
 @contextlib.contextmanager
-def _install_lock(root: Path, wait_s: float) -> Iterator[None]:
+def _install_lock(root: Path, wait_s: float) -> Generator[None]:
     """Hold `versions/.install.lock`, waiting up to `wait_s` for another install; the OS releases it if this dies."""
     root.mkdir(parents=True, exist_ok=True)
     path = root / LOCK_NAME

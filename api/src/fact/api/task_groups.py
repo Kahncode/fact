@@ -79,7 +79,8 @@ def _merged() -> Condition:
     return exists(outputs.where(Run.task_key == MirroredTask.key, merged))
 
 
-def _closed_state() -> ColumnElement[str]:
+def closed_state() -> ColumnElement[str]:
+    """Return which closed state the UI shows a closed row in: done, dropped or closed."""
     reason = func.coalesce(MirroredTask.close_reason, "")
     return case(
         (reason.in_(_DROPPED), ShownState.dropped.value),
@@ -94,7 +95,7 @@ def shown_state(facts: ProjectFacts) -> ColumnElement[str]:
     capped = and_(offered(), not_(blocked()), among(facts.capped))
     schedule_on = and_(MirroredTask.cron.is_not(None), not_(labels_name(PLANNED_LABEL)))
     return case(
-        (MirroredTask.state == "closed", _closed_state()),
+        (MirroredTask.state == "closed", closed_state()),
         (and_(running(), planning, not_(held)), ShownState.planning.value),  # a chat never releases a hold
         (and_(running(), not_(planning), among(facts.gate)), ShownState.needs_you.value),
         (and_(running(), not_(planning), among(facts.review)), ShownState.in_review.value),

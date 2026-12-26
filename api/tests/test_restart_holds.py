@@ -92,7 +92,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp) -> Temporal:
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     app.state.temporal = Temporal(app.state.factory_version[0])
     await connect_runner(app.state)
     await connect_runner(app.state, BETA_POOL, machine="m2")
@@ -152,7 +152,7 @@ async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_per
     assert (spec.repos, spec.handoff_ref) == (first.repos, handoff_key(stopped))  # its branch, so its PR
     mine = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})
     assert (await _run(client, mine.json()["workflow_id"]))["pool_hold"] is None
-    assert temporal.inputs[mine.json()["workflow_id"]][1].starts_without_slot is False  # type: ignore[attr-defined]
+    assert temporal.inputs[mine.json()["workflow_id"]][1].starts_without_slot is False
     assert temporal.signals == []
 
     clock.now += timedelta(minutes=11)  # the pause ended

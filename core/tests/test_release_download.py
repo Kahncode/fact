@@ -70,7 +70,7 @@ def test_a_502_then_the_file_installs_the_tool(
     server.body = _archive()
     failures = [HTTPStatus.BAD_GATEWAY.value]
     server.script = list(failures)
-    monkeypatch.setattr(betterleaks, "RELEASE_URL", server.url)  # type: ignore[attr-defined]
+    monkeypatch.setattr(betterleaks, "RELEASE_URL", server.url)
     monkeypatch.setitem(betterleaks.SHA256, "linux_x64", hashlib.sha256(server.body).hexdigest())
     monkeypatch.setattr(release_download, "FIRST_DELAY_S", 0)
 
@@ -93,7 +93,7 @@ def test_retries(
     server: type[_Release], script: list[int], requests: int, delays: list[float], error: str | None
 ) -> None:
     server.script = script
-    url = f"{server.url}/tool.tar.gz"  # type: ignore[attr-defined]
+    url = f"{server.url}/tool.tar.gz"
     slept: list[float] = []
     if error is None:
         assert release_download.fetch(url, hashlib.sha256(BODY).hexdigest(), sleep=slept.append) == BODY
@@ -107,7 +107,7 @@ def test_retries(
 
 def test_a_file_whose_sha256_differs_is_refused(server: type[_Release]) -> None:
     with pytest.raises(release_download.ReleaseDownloadError, match="SHA-256"):
-        release_download.fetch(f"{server.url}/tool.tar.gz", "0" * 64, sleep=pytest.fail)  # type: ignore[attr-defined]
+        release_download.fetch(f"{server.url}/tool.tar.gz", "0" * 64, sleep=pytest.fail)
 
 
 def test_plain_http_to_another_machine_is_refused() -> None:

@@ -25,9 +25,8 @@ from benchmark_env import (
 )
 from fact.api import benchmark_triggers
 from fact.api.scheduler import start_next
-from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun, BenchmarkState
+from fact.core.benchmarks import BenchmarkRun, BenchmarkState
 from fact.core.enums import RunTrigger
-from fact.core.experiments import dump
 from fact.core.models import Project, Run
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -153,46 +152,3 @@ async def test_the_drift_cron_adds_a_point_of_the_current_key(
 
     points = (await client.get(f"{URL}/tasks/{keys[0]}/points")).json()
     assert [(p["config_version"], p["runs"], p["full"]) for p in points] == [("cfg-1", 2, True)] * 2
-
-
-async def test_compare_records_one_point_per_variant_with_the_variant_forced(
-    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
-) -> None:
-    await hold_issues(app)
-    keys = await add_tasks(client, 1)
-    await make_current(app, client, "cfg-1")
-    await fill_through(client, temporal, "cfg-1")
-    before = len(benchmark_runs(temporal))
-
-    unknown = await client.post(f"{URL}/compare", json={"experiment": "nope"})
-    assert unknown.status_code == HTTPStatus.NOT_FOUND
-    compared = await client.post(f"{URL}/compare", json={"experiment": "always"})
-    assert compared.status_code == HTTPStatus.OK, compared.text
-    runs = (await fill_through(client, temporal, "cfg-1"))[before:]
-
-    variants = [run.experiments.get("always") for run in runs]  # `always` gives every live run "on"
-    assert sorted(str(v.variant) if v else "default" for v in variants) == ["default", "default", "on", "on"]
-    points = (await client.get(f"{URL}/tasks/{keys[0]}/points")).json()
-    forced = sorted((p["experiment"], p["variant"], p["runs"]) for p in points if p["experiment"])
-    assert forced == [("always", "default", 2), ("always", "on", 2)]
-    async with app.state.sessions() as session:
-        assert len(list(await session.scalars(select(BenchmarkPoint)))) == 3  # noqa: PLR2004 - the plain one and two
-
-
-async def test_a_run_of_compare_takes_the_default_of_every_other_experiment(
-    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
-) -> None:
-    await hold_issues(app)
-    await add_tasks(client, 1)
-    await make_current(app, client, "cfg-1")
-    before = len(await fill_through(client, temporal, "cfg-1"))
-
-    compared = await client.post(f"{URL}/compare", json={"experiment": "rare"})
-    assert compared.status_code == HTTPStatus.OK, compared.text
-    runs = (await fill_through(client, temporal, "cfg-1"))[before:]
-
-    got = sorted(sorted((name, a.variant) for name, a in run.experiments.items()) for run in runs)
-    assert got == [[], [], [("rare", "on")], [("rare", "on")]]  # never `always`, which gives every live run "on"
-    async with app.state.sessions() as session:  # the row says what the workflow was given
-        rows = {row.id: row.experiments for row in await session.scalars(select(Run))}
-    assert all(rows[run.run_id] == dump(run.experiments) for run in runs)

@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useAddBenchmark } from "@/api/improve-queries";
 import { OutsideSheet } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
-import { ActionError } from "@/components/improve/improve-actions";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 
 /**

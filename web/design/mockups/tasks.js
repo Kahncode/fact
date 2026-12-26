@@ -92,7 +92,7 @@
     "No open tasks": () => empty("ticked", "No open tasks", "What's next?", "page"),
     "Views sheet": () => queue(false),
     Loading: () => loading("Loading the tasks…"),
-    Error: () => errorBox("Could not load the tasks."),
+    Error: () => errorBox("Could not load the tasks: the API did not answer."),
   };
 
   // The narrow layout: the title with New task and ⋯, the views as one button opening a sheet, each group a list.
@@ -116,7 +116,7 @@
   function queuePhone(state) {
     const head = banner(state) + phoneHead("Queue", state);
     if (state === "Loading") return head + loading("Loading the tasks…");
-    if (state === "Error") return head + errorBox("Could not load the tasks.");
+    if (state === "Error") return head + errorBox("Could not load the tasks: the API did not answer.");
     if (state === "No open tasks") return head + empty("ticked", "No open tasks", "What's next?", "page");
     const paused = state === "Paused";
     if (state === "Reading from GitHub") return head + READING + phoneGroup("Running", 1, ["#231"]);
@@ -155,7 +155,7 @@
     Scheduled: scheduledTable,
     "No scheduled tasks": () => empty("clock", "No scheduled tasks", "Snoozing.", "page"),
     Loading: () => loading("Loading the scheduled tasks…"),
-    Error: () => errorBox("Could not load the scheduled tasks."),
+    Error: () => errorBox("Could not load the scheduled tasks: the API did not answer."),
   };
   function scheduledPhone(state) {
     const head = phoneHead("Scheduled", state);

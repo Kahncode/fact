@@ -52,7 +52,7 @@ async def hold_issues(app: FastAPI, keep: int | None = None) -> None:
 
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     app.state.temporal = FakeTemporal()
     await connect_runner(app.state)
     return app.state.temporal
@@ -82,22 +82,32 @@ def benchmark_runs(temporal: FakeTemporal) -> list[RunInput]:
     return [arg for _, arg in temporal.inputs.values() if isinstance(arg, RunInput) and "/bench-" in arg.task.key]
 
 
-async def end_run(client: AsyncClient, run: RunInput, config: str) -> None:
-    """End the run as its worker records it: started on `config`, then finished."""
+async def end_run(
+    client: AsyncClient, run: RunInput, config: str, *, reached: str | None = None, outcome: str = "succeeded"
+) -> None:
+    """End the run as its worker records it: started on `config`, exposed to the experiment `reached`, then finished."""
     started = {"status": "running", "started_at": datetime.now(UTC).isoformat()}
     started |= {"config_version": config, "fact_version": FACT}
     assert (await client.patch(f"/api/v1/runs/{run.run_id}", json=started)).status_code == HTTPStatus.OK
-    ended = {"status": "finished", "outcome": "succeeded", "ended_at": datetime.now(UTC).isoformat()}
+    if reached is not None:
+        exposed = await client.put(f"/api/v1/runs/{run.run_id}/exposures/{reached}", json={"variant": "any"})
+        assert exposed.status_code == HTTPStatus.OK, exposed.text
+    ended = {"status": "finished", "outcome": outcome, "ended_at": datetime.now(UTC).isoformat()}
     assert (await client.patch(f"/api/v1/runs/{run.run_id}", json=ended)).status_code == HTTPStatus.OK
 
 
 async def fill_through(
-    client: AsyncClient, temporal: FakeTemporal, config: str, ended: tuple[RunInput, ...] = ()
+    client: AsyncClient,
+    temporal: FakeTemporal,
+    config: str,
+    ended: tuple[RunInput, ...] = (),
+    *,
+    reached: str | None = None,
 ) -> list[RunInput]:
     """End every benchmark run as it starts (but those `ended`), until none starts; return every one that started."""
     done: list[RunInput] = list(ended)
     while pending := [run for run in benchmark_runs(temporal) if run not in done]:
         for run in pending:
-            await end_run(client, run, config)
+            await end_run(client, run, config, reached=reached)
             done.append(run)
     return done

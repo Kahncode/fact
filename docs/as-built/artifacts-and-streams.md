@@ -52,7 +52,7 @@ Each pass takes the runs that ended before the limit and are not marked, the old
 
 `handoff.md` stays while the task's next run would read it: the task is open, and the run is its latest that ended, or its latest that ended and was no planning run. The run is then marked `runs.handoff_kept`. Each pass asks the database which of those runs alone no longer need their note, because the task closed, a later run ended or the draft was settled, and deletes it.
 
-What reads the files goes on without them. The run says `files_deleted_at`, and its steps show "Files deleted" in place of the transcript or the log, beside the tabs their row still fills. An output stream sends `end` at once. An experiment's analysis leaves the transcript out, and a planning session whose saved session is gone opens a new one.
+What reads the files goes on without them. The run says `files_deleted_at`, and its steps show "Files deleted" in place of the transcript or the log, beside the tabs their row still fills. An output stream sends `end` at once. An experiment's or a comparison's analysis leaves the transcript out, and a planning session whose saved session is gone opens a new one.
 
 The gate is the store, not a setting: a factory on the local store deletes nothing by itself.
 

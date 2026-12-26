@@ -185,10 +185,10 @@ async def test_a_project_without_a_checkout_reads_its_home() -> None:
     github = HomeSchedules()
     github.files = {"a.yaml": SCHEDULE, "notes.md": "not a schedule"}
 
-    files = await read_schedules(REMOTE, FakeApp(github))  # type: ignore[arg-type]
+    files = await read_schedules(REMOTE, FakeApp(github))
 
     assert [(f.name, f.path, f.config is not None) for f in files] == [("a", ".fact/schedules/a.yaml", True)]
 
 
 async def test_a_home_without_a_schedules_folder_has_none() -> None:
-    assert await read_schedules(REMOTE, FakeApp(HomeSchedules())) == []  # type: ignore[arg-type]
+    assert await read_schedules(REMOTE, FakeApp(HomeSchedules())) == []

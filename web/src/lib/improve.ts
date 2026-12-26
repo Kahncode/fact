@@ -67,9 +67,9 @@ export function shipMessage(name: string, variant: string): string {
 \`${name}\` from \`experiments\` in \`.fact/project.yaml\`.`;
 }
 
-/** What Stop asks of an agent, as the API's own seed does (`fact.api.experiment_edits`). */
-export function stopMessage(name: string): string {
-  return `Stop experiment \`${name}\` of this project: remove every branch on \`self.experiment("${name}")\` from \
+/** What Drop asks of an agent, as the API's own seed does (`fact.api.experiment_edits`). */
+export function dropMessage(name: string): string {
+  return `Drop experiment \`${name}\` of this project: remove every branch on \`self.experiment("${name}")\` from \
 \`.fact/\`, keeping the default's path as the code was before the experiment, and remove \`${name}\` from \
 \`experiments\` in \`.fact/project.yaml\`. A file of \`.fact/\` that overrides a base's file at its path and no \
 longer differs from the base's once the branch is gone is removed, so the project takes the base's again.`;

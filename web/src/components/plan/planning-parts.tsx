@@ -11,6 +11,7 @@ import { NewChatButton } from "@/components/chats/new-chat";
 import { TaskLink } from "@/components/links";
 import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
+import { ActionError } from "@/components/ui/action-error";
 import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
 import { holdsDraft, lastRun } from "@/lib/planning-draft";
 import type { Applied, Proposal } from "@/lib/proposal";
@@ -47,16 +48,6 @@ export function CreatedTasks({
         </li>
       ))}
     </ul>
-  );
-}
-
-function Refused({ error }: { error: Error | null }) {
-  return (
-    error && (
-      <p role="alert" className="text-sm text-status-failed">
-        Could not start the session: {error.message}
-      </p>
-    )
   );
 }
 
@@ -132,7 +123,7 @@ function EndedComposer({
       sending={plan.isPending}
       sendPrimary
       placeholder={committed ? "Ask for a follow-up…" : "Message the planner…"}
-      error={<Refused error={plan.error} />}
+      error={<ActionError error={plan.error} what="start the session" />}
       discard={
         draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />
       }

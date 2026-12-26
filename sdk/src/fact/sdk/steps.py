@@ -44,8 +44,8 @@ with no answer. Its sessions called directly (`session`, as a fix does) are neve
 
 import functools
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any, Self, overload
 
 from pydantic import BaseModel, ValidationError
 from temporalio import workflow
@@ -57,6 +57,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import Harness
     from fact.core.payload_text import limit_text
     from fact.core.types import SUMMARY_MAX_BYTES, RunResult, StepResult
+    from fact.sdk.agent_results import AgentResult, session_failed
     from fact.sdk.asking import is_superseded
     from fact.sdk.changes import skips_without_change
     from fact.sdk.checkpoints import wip_message
@@ -72,39 +73,22 @@ if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 
-@dataclass(frozen=True)
-class AgentResult[A: BaseModel]:
-    """An `Agent` step's result: its last session's step, and its answer parsed as the step's `answer` model."""
-
-    step: StepResult
-    answer: A | None = None
-    skipped: bool = False  # the step needs a change and the run has none: no session ran, nothing was recorded
-
-    @property
-    def passed(self) -> bool:
-        return self.step.outcome == StepOutcome.PASSED
-
-    @property
-    def outcome(self) -> StepOutcome:
-        return self.step.outcome
-
-    @property
-    def summary(self) -> str:
-        return self.step.summary
-
-
-def session_failed(exc: ActivityError) -> StepResult:
-    """Return the `failed_error` step of a session whose activity failed (timed out, interrupted twice, never started)."""
-    summary = limit_text(f"the session failed: {exc.cause or exc}", SUMMARY_MAX_BYTES)
-    return StepResult(outcome=StepOutcome.FAILED_ERROR, summary=summary)
-
-
 class Step(Stage):
     """A stage whose declaration is also a step type: read on a workflow, it is bound to that workflow's run."""
 
-    def __get__(self, instance: FactWorkflow | None, owner: type) -> Any:  # noqa: ANN401 - the step or its call
-        """Return the declaration on the class, and on a workflow the step's call, bound to that workflow's run."""
-        if instance is None:
+    @overload
+    def __get__(self, instance: FactWorkflow, owner: type) -> Any: ...  # noqa: ANN401 - the step's call
+
+    @overload
+    def __get__(self, instance: object, owner: type) -> Self: ...
+
+    def __get__(self, instance: Any, owner: type) -> Any:
+        """
+        Return on a workflow the step's call, bound to that workflow's run, and the declaration itself elsewhere.
+
+        Elsewhere is the workflow class, or an object that holds a step in a field (`Session.step`).
+        """
+        if not hasattr(type(instance), "fact_run"):
             return self
         return functools.partial(self.call, instance.fact_run)
 

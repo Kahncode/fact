@@ -66,7 +66,8 @@ class Collector:
 
     def add(self, event: dict[str, Any]) -> None:
         kind = event.get("type")
-        item = event.get("item") if isinstance(event.get("item"), dict) else {}
+        reported = event.get("item")
+        item = reported if isinstance(reported, dict) else {}
         self.worked = self.worked or item.get("type") in WORK_ITEMS
         if kind == "thread.started" and isinstance(tid := event.get("thread_id"), str):
             self.session_id = tid

@@ -65,11 +65,13 @@ Hydrating is also what the scheduler's re-read of a candidate and a person's act
 
 A hydrate that meets another writer of the same rows reads the issue again and writes it over theirs, at most 3 times in all, then fails. That writer is the sync inserting the same new row (an `IntegrityError`) or, on Postgres, writing the same rows in another order (a deadlock, SQLSTATE `40P01`, which Postgres ends one of the two transactions on). Both are *write conflicts* (`fact.api.mirror.conflicts`); any other database error, a lost connection included, is raised at once.
 
+**A label change whose hydrate fails.** A person's change of a task's labels on its page (`PATCH .../labels`) is on GitHub before the hydrate reads it back. If that read fails, `write_labels` (`api/src/fact/api/mirror/label_write.py`) writes the change to the row itself, and puts the issue on the to-read list for the rest; the project's pool is then filled, as after a hydrate. Why: the page reads the row, so it would show the old value again right after the API answered that it saved the new one.
+
 The worker never touches the database. It calls this route after its write-backs.
 
 ## The to-read list
 
-Whatever learns that an issue may have changed puts its key on `tasks_to_read` (`fact.api.mirror.to_read`), in the transaction that records how it learnt it: an issue webhook with its delivery, the changes phase with its cursor, the comparison with its place. `read_repo` (`fact.api.sync.read_list`) reads it, for all of these:
+Whatever learns that an issue may have changed puts its key on `tasks_to_read` (`fact.api.mirror.to_read`), in the transaction that records how it learnt it: an issue webhook with its delivery, the changes phase with its cursor, the comparison with its place, a [label change whose hydrate failed](#hydrating-one-task) with the row it writes. `read_repo` (`fact.api.sync.read_list`) reads it, for all of these:
 
 - the API, after it answered an issue webhook, for the repositories the event names;
 - the sync service, every 5 seconds, whatever is due: what a restart or a failure left;
@@ -138,7 +140,7 @@ A GitHub failure, an error or the rate floor leaves the request and sets when it
 7. **Access**: people's roles older than their limit ([auth](auth.md)).
 8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold, old webhook deliveries.
 9. **Runs**: the database and Temporal brought in step, both ways.
-10. **Starts**: due benchmark fills and experiment analyses of the projects not paused, the [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, then `start_next` for every project that is not quiet.
+10. **Starts**: due benchmark fills, the comparisons whose runs are all done, due experiment analyses of the projects not paused, the [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, then `start_next` for every project that is not quiet.
 11. **Old files**: on the hosted factory, the files of runs that ended over 30 days ago, every project's ([retention](artifacts-and-streams.md#retention)).
 
 ### Quiet projects
@@ -256,7 +258,7 @@ A held task shows its own hold even when its whole project is paused or held.
 
 Each task carries its newest run: its trigger (so an open planning run shows as planning), its PRs, and, while it goes, its stage and what it waits for.
 
-Closed planning session tasks are left out of the closed list unless it is filtered to a state only closed tasks have. The tasks of scorers, benchmarks, experiment analyses and gates' chats are in no list.
+Closed planning session tasks are left out of the closed list unless it is filtered to a state only closed tasks have. The tasks of scorers, benchmarks, analyses of experiments and comparisons, and gates' chats are in no list.
 
 `GET /projects/{project}/tracker` links the tracker's own task list and its search for the page's text and filters.
 
@@ -274,7 +276,7 @@ The page adds what the task needs from a person (the newest open notification th
 
 ## Search
 
-`GET /search` finds projects by name, tasks, and runs by id prefix or by their task. It reads the mirror only, never a tracker, and searches only the projects the viewer may see. Bodies, comments and transcripts are not searched. It returns 5 projects, 5 tasks and 5 runs by default, at most 20 of each (`limit`).
+`GET /search` finds projects by name, tasks, and runs by id prefix or by their task. It reads the mirror only, never a tracker, and searches only the projects the viewer may see. Bodies, comments and transcripts are not searched. It returns 5 projects, 5 tasks and 5 runs by default, at most 20 of each (`limit`). `project` searches one project alone, and `benchmarkable` keeps only the tasks that can be [added to the benchmarks](experiments-and-benchmarks.md#benchmarks).
 
 A task matches by key, by issue number in any project, or when every word is in its title, in any order. An exact key or number comes first, then a title that starts with the text, then the rest; open before closed, then the most recently updated.
 

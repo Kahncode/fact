@@ -14,42 +14,27 @@ gives the time of each part: the commit, the token, the secret check, LFS, the p
 
 `land_plan`, the first part of a planning session's commit, is in `fact.worker.activities.land_plan`.
 
-`PlanPushActivities` also holds what both halves share: reading a clone's task branch, its status and the write token.
-Each step that pushes asks for a write token of its own and revokes it through GitHub as soon as its pushes end,
-pushed or not (`_push_token`): a token caught in the sandbox is worth nothing afterwards. Every push is checked for
-secrets first (`git_push.check_secrets`) against what the runner holds (`held`, its settings' secrets), the read
-tokens this process gave the run's commands (never one minted for the check) and the push's own write token: one of
-those refuses it like a foreign push (`secret_refused`; for `land_plan`, its `problem`), and a betterleaks finding
-alone is pushed with a warning and a `secret_scrubbed` on the step (`StepContext.pushed_secrets`). A revocation
-GitHub does not confirm is a warning on the step (`outputs.warning`), never a failed push: the token then lasts until
-it expires.
+What both halves share (the clones, the write token, what no push may carry) is `fact.worker.activities.plan_clones`.
 """
 
 import time
-from collections.abc import AsyncIterator, Callable, Mapping
-from contextlib import asynccontextmanager
 
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
-from fact.core.held_secrets import process_held
 from fact.core.logging import get_logger
-from fact.core.plan_inputs import LandPlanInput
 from fact.core.types import RepoCheckout
 from fact.worker.activities.land_plan import LandPlanActivities
 from fact.worker.activities.push_common import (
     Branch,
     Clone,
     last_attempt,
-    revoke_push_token,
     secret_refused,
 )
 from fact.worker.git_push import PushError, PushRejectedError, PushSecretError, push_branch, took
 from fact.worker.path_limit import refuse_outside
-from fact.worker.plan_changes import work_changes
+from fact.worker.plan_changes import FileChange, work_changes
 from fact.worker.plan_land import commit_pending, stopped_merge
-from fact.worker.reporting import StepContext, StepReporter
-from fact.worker.run_github import RunGitHub
-from fact.worker.runners.base import Runner
+from fact.worker.reporting import StepContext
 from fact.worker.workspace_git import WorkspaceGit, branch_heads
 from temporalio import activity
 
@@ -58,32 +43,7 @@ log = get_logger(__name__)
 
 
 class PlanPushActivities(LandPlanActivities):
-    """Without `github` the push gets no token: only a remote needing none (a local bare repository) takes it."""
-
-    def __init__(
-        self,
-        runner: Runner,
-        github: RunGitHub | None,
-        reporter: StepReporter,
-        held: Callable[[], Mapping[str, str]] = process_held,
-    ) -> None:
-        self._runner = runner
-        self._github = github
-        self._reporter = reporter
-        self._held = held  # the secrets the runner holds (its settings'), which no push may carry
-
-    def _run_held(self, run_id: str) -> dict[str, str]:
-        """
-        Return what no push of the run may carry: the runner's secrets and its read tokens (the push adds its own).
-
-        Only the read tokens this process gave the run's commands (`RunGitHub.held_tokens`): one minted now would be
-        one the sandbox never saw, so none is asked for.
-        """
-        held = dict(self._held())
-        tokens = self._github.held_tokens(run_id) if self._github is not None else []
-        for number, token in enumerate(tokens, start=1):
-            held["GitHub token (read)" if number == 1 else f"GitHub token (read, {number})"] = token
-        return held
+    """The checkpoint of a planning run (module docstring)."""
 
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
         """Commit what each clone holds and push its work branch (module docstring); record a step if any."""
@@ -139,7 +99,7 @@ class PlanPushActivities(LandPlanActivities):
                 f"## {name}: a merge of the default branch is still in progress ({', '.join(files)}): nothing pushed"
             )
         pushed: dict[str, str] = {}
-        changes: list[dict[str, str]] = []
+        changes: list[FileChange] = []
         known = set(spec.pushed_heads)
         held = self._run_held(spec.run_id)
         for clone in clones:
@@ -184,12 +144,6 @@ class PlanPushActivities(LandPlanActivities):
         step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing new'}", outputs=outputs)
         return CheckpointResult(pushed=pushed, recorded=True, work_files=len(changes))
 
-    def _clone(self, spec: CheckpointInput | LandPlanInput, repo: RepoCheckout) -> Clone | None:
-        worktree = spec.handle.repos.get(repo.full_name)
-        if worktree is None:
-            return None
-        return Clone(repo=repo, git=WorkspaceGit(self._runner, spec.handle, worktree))
-
     async def _dirty(self, spec: CheckpointInput, repo: RepoCheckout) -> bool:
         """Whether the clone holds uncommitted changes; an unreadable status counts as dirty, losing nothing."""
         worktree = spec.handle.repos.get(repo.full_name)
@@ -213,19 +167,3 @@ class PlanPushActivities(LandPlanActivities):
         remote = lines[0].strip() if code == 0 and lines else None
         on_default = await git.ok("merge-base", "--is-ancestor", head, f"refs/remotes/origin/{repo.default_branch}")
         return Branch(repo=repo, name=name, git=git, head=head, remote=remote, on_default=on_default)
-
-    @asynccontextmanager
-    async def _push_token(self, run_id: str, full_names: list[str], step: StepContext) -> AsyncIterator[str | None]:
-        """Yield a write token for the block's pushes, revoked when it ends, pushed or not; None without `github`."""
-        if self._github is None:
-            yield None
-            return
-        started = time.monotonic()
-        token = await self._github.token(run_id, full_names, "write")
-        step.log(f"got the push's token in {took(started)}")
-        try:
-            yield token
-        finally:
-            started = time.monotonic()
-            await revoke_push_token(self._github, token, step)
-            step.log(f"revoked the push's token in {took(started)}")

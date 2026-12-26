@@ -46,12 +46,12 @@ class FakeQuestionSteps:
 
     @activity.defn(name=APP_SLUG)
     async def app_slug(self, spec: AppSlugInput) -> str:
-        self._call(APP_SLUG, spec)  # type: ignore[attr-defined] - from `FakePRSteps`
+        self._call(APP_SLUG, spec)
         return SLUG
 
     @activity.defn(name=WAIT_FOR_ANSWER)
     async def wait_for_answer(self, spec: WaitForAnswerInput) -> list[Comment]:
-        self._call(WAIT_FOR_ANSWER, spec)  # type: ignore[attr-defined] - from `FakePRSteps`
+        self._call(WAIT_FOR_ANSWER, spec)
         if self.issue_answers:
             return self.issue_answers.pop(0)
         while True:  # nobody answers on the issue: only a cancellation ends it

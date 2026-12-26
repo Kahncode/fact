@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered, done } from "@/api/refusal";
 import type { components } from "@/api/schema";
 
 // A person's own API tokens (docs/spec/ui-settings.md, API tokens): the list, whether a token of theirs may carry Admin
@@ -12,12 +12,7 @@ export type ApiTokenCreate = components["schemas"]["ApiTokenCreate"];
 
 export const apiTokensQuery = queryOptions({
   queryKey: ["account", "api-tokens"],
-  queryFn: async () => {
-    // The schema declares no error answer for this route, so look at the status, not `error`.
-    const { data, response } = await api.GET("/api/v1/account/api-tokens");
-    if (!response.ok || !data) throw refusal(undefined, response);
-    return data;
-  },
+  queryFn: () => answered(api.GET("/api/v1/account/api-tokens")),
 });
 
 function useRefetchTokens() {
@@ -29,11 +24,8 @@ function useRefetchTokens() {
 export function useCreateApiToken() {
   const refetch = useRefetchTokens();
   return useMutation({
-    mutationFn: async (body: ApiTokenCreate) => {
-      const { data, error, response } = await api.POST("/api/v1/account/api-tokens", { body });
-      if (error) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (body: ApiTokenCreate) =>
+      answered(api.POST("/api/v1/account/api-tokens", { body })),
     onSuccess: refetch,
   });
 }
@@ -42,12 +34,12 @@ export function useCreateApiToken() {
 export function useRevokeApiToken() {
   const refetch = useRefetchTokens();
   return useMutation({
-    mutationFn: async (tokenId: number) => {
-      const { error, response } = await api.DELETE("/api/v1/account/api-tokens/{api_token_id}", {
-        params: { path: { api_token_id: tokenId } },
-      });
-      if (!response.ok) throw refusal(error, response);
-    },
+    mutationFn: (tokenId: number) =>
+      done(
+        api.DELETE("/api/v1/account/api-tokens/{api_token_id}", {
+          params: { path: { api_token_id: tokenId } },
+        }),
+      ),
     onSuccess: refetch,
   });
 }

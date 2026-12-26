@@ -50,6 +50,32 @@ class OnlyReviewed(Standard):
         await self.ship()
 
 
+@workflow("standard_only_implements")
+class OnlyImplements(Standard):
+    """
+    One agent session: no checks, review or PR after it, so it ends `nothing_to_do`.
+
+    For a test that replays the run at each workflow task, as `OnlyReviewed`.
+    """
+
+    ship = _ship()
+
+    async def steps(self) -> None:
+        await self.implement()
+
+
+@workflow("standard_only_waits")
+class OnlyWaits(Standard):
+    """A long wait alone, between two workspaces; for a test that replays the run at each workflow task."""
+
+    ship = _ship()
+
+    async def steps(self) -> None:
+        await self.fact_run.workspace()
+        await self.fact_run.long_waits.enter()
+        await self.fact_run.workspace()
+
+
 @workflow("standard_reviews_ambiguous")
 class ReviewsAmbiguous(Standard):
     ship = _ship(classify=ClassifyRules(review_spec_ambiguous=True))

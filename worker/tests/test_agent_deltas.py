@@ -42,7 +42,7 @@ async def test_a_poll_s_deltas_go_live_as_one_line_and_the_stored_events_keep_on
     script["events"] = EVENTS
     path = env.tmp_path / "deltas.json"
     path.write_text(json.dumps(script), encoding="utf-8")
-    harness.script = lambda: path  # type: ignore[method-assign]
+    harness.script = lambda: path
     live: list[str] = []
     compact = HarnessRun._compact  # noqa: SLF001 - wrapped to read the live file before it is compacted
 

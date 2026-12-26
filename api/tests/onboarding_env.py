@@ -117,5 +117,5 @@ class FakeTemporal(FakeSchedules, FakeRoute):
 @pytest.fixture
 def temporal(app: FastAPI) -> FakeTemporal:
     fake = FakeTemporal()
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
     return fake

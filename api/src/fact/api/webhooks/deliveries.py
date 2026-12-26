@@ -8,6 +8,7 @@ GitHub redelivers within days: the task sync prunes the rows older than `DELIVER
 
 from datetime import datetime, timedelta
 
+from fact.core.db import changed_rows
 from fact.core.webhook_models import WebhookDelivery
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,5 +27,4 @@ async def forget_delivery(state: State, delivery: str) -> None:
 async def prune_deliveries(session: AsyncSession, now: datetime) -> int:
     """Delete the deliveries received before `DELIVERY_RETENTION`; return how many. The caller commits."""
     cutoff = now - DELIVERY_RETENTION
-    result = await session.execute(delete(WebhookDelivery).where(WebhookDelivery.received_at < cutoff))
-    return result.rowcount or 0
+    return await changed_rows(session, delete(WebhookDelivery).where(WebhookDelivery.received_at < cutoff))

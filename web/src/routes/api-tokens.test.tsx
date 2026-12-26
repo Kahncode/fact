@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -95,4 +96,29 @@ test.each([
   expect(created).toEqual([{ name: "Nightly", write: true, admin: adminOffered, days: 90 }]);
   fireEvent.click(within(shown).getByRole("button", { name: "Done" }));
   expect(screen.queryByText(SECRET)).toBeNull();
+});
+
+test("a list that did not load and a refused revoke each say the API's reason", async () => {
+  serve([token({})], false);
+  server.use(
+    http.get(
+      "/api/v1/account/api-tokens",
+      ({ response }) =>
+        response.untyped(HttpResponse.json({ detail: "the database is down" }, { status: 503 })),
+      { once: true },
+    ),
+    http.delete("/api/v1/account/api-tokens/{api_token_id}", ({ response }) =>
+      response.untyped(HttpResponse.json({ detail: "the factory is halted" }, { status: 409 })),
+    ),
+  );
+  renderWithQuery(<ApiTokensPage />);
+  const failed = await screen.findByRole("alert");
+  expect(failed).toHaveTextContent("Could not load your API tokens: the database is down");
+
+  fireEvent.click(within(failed).getByRole("button", { name: "Try again" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+  fireEvent.click(screen.getByRole("button", { name: "Revoke token" }));
+  expect(
+    await screen.findByText("Could not revoke the token: the factory is halted"),
+  ).toHaveAttribute("role", "alert");
 });

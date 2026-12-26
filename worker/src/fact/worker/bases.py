@@ -199,7 +199,7 @@ class Bases:
 
 def _ref_sha(listing: str, extends: ExtendsConfig) -> str:
     """Return the SHA `ls-remote` lists for the ref: a branch, else a tag (peeled), else the exact ref name."""
-    found = dict(reversed(line.split("\t", 1)) for line in listing.splitlines() if "\t" in line)
+    found = {name: sha for sha, tab, name in (line.partition("\t") for line in listing.splitlines()) if tab}
     ref = extends.ref
     for name in (f"refs/heads/{ref}", f"refs/tags/{ref}^{{}}", f"refs/tags/{ref}", ref):
         sha = found.get(name, "").strip()

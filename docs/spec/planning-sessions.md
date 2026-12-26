@@ -25,7 +25,7 @@ The person talks to the planner in the web UI, never through a comment on the is
 | **Fix with AI** | "Fix this error.", with [the error](project-problems.md#workflow-code-errors) |
 | **AI edit** | "What is out of date in `.fact/`?" |
 | **New experiment**, **New scorer** | "Help me set up an experiment.", "Help me write a scorer.": the agent asks what it should try or judge |
-| **Ship**, **Stop** on an [experiment](experiments.md#decided-by-a-person) | "Ship this variant." or "Stop this experiment.", with its report |
+| **Ship**, **Drop** on an [experiment](experiments.md#decided-by-a-person), and **Try on live runs** on a [comparison](benchmarks.md#comparisons) | "Ship this variant.", "Drop this experiment." or "Try this variant on live runs.", with its report |
 | **New chat** | None |
 
 Text the person had typed in the card's answer field is sent in place of the default.

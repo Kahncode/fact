@@ -149,7 +149,7 @@ export const Icons = {
   retry: RotateCcw, // do it again: Reschedule a held task, Try again
   sync: RefreshCw,
   add: Plus, // creates something: New task, Add task (a benchmark task)
-  compare: GitCompareArrows, // Compare: a benchmark point per variant of an experiment
+  compare: GitCompareArrows, // a comparison of an experiment's variants
   delete: Trash, // every discard or delete (Discard a planning draft)
   drop: Ban, // Drop: a task closed as not planned, nothing deleted
   send: SendHorizontal, // sends a message (the planning composer's Send)

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+from fact.core.api_paths import API_PREFIX
 from fact.core.settings import Settings
 from fact.core.settings_sections import TemporalSettings
 from fact.core.temporal_namespaces import deployment_namespace
@@ -24,7 +25,7 @@ from fact.core.version_drainage import CANNOT_TELL, TIMEOUT_S, Version, answer_t
 from temporalio.client import Client
 from temporalio.service import TLSConfig
 
-VERSIONS_PATH = "/api/v1/runner/versions-in-use"
+VERSIONS_PATH = f"{API_PREFIX}/runner/versions-in-use"
 BATCH = 32  # the route's `MAX_VERSIONS`
 
 
@@ -41,7 +42,11 @@ InUseAnswer = set[Version] | CannotTell
 def in_namespace(base: Client, version: Version) -> Client:
     """Return a client of the namespace of `version`'s project, on `base`'s connection."""
     namespace = deployment_namespace(version[0])
-    return base if namespace == base.namespace else Client(**{**base.config(), "namespace": namespace})
+    if namespace == base.namespace:
+        return base
+    config = base.config()  # a copy
+    config["namespace"] = namespace
+    return Client(**config)
 
 
 def _tls(temporal: TemporalSettings) -> TLSConfig | bool:

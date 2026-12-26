@@ -29,9 +29,9 @@ class _ReleaseOnRollback:
             await rollback()
             if not self._done:
                 self._done = True
-                await self._meanwhile()  # type: ignore[misc]
+                await self._meanwhile()
 
-        session.rollback = then_release  # type: ignore[method-assign]
+        session.rollback = then_release
         return session
 
 
@@ -45,7 +45,7 @@ async def test_a_release_between_the_insert_and_again_does_not_lose_the_call(app
     holder = ProjectLease(sessions, PROJECT)
     assert await holder.acquire()
 
-    caller = ProjectLease(_ReleaseOnRollback(sessions, holder.release), PROJECT)  # type: ignore[arg-type]
+    caller = ProjectLease(_ReleaseOnRollback(sessions, holder.release), PROJECT)
 
     assert await caller.acquire()  # `again` found no row: it took the free project instead of returning BUSY
     row = await _row(sessions)

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { done } from "@/api/refusal";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { RUNNERS_ANCHOR } from "@/lib/runners";
@@ -20,15 +20,15 @@ function useResume(project: string, paused: Paused, pool: string | null | undefi
       const key = pool ?? "";
       const owner = key.slice(0, key.lastIndexOf("/"));
       const name = key.slice(key.lastIndexOf("/") + 1);
-      const { error, response } =
+      await done(
         paused === "project_paused"
-          ? await api.POST("/api/v1/projects/{project}/resume", {
+          ? api.POST("/api/v1/projects/{project}/resume", {
               params: { path: { project } },
             })
-          : await api.DELETE("/api/v1/pools/{project}/{pool}/pause", {
+          : api.DELETE("/api/v1/pools/{project}/{pool}/pause", {
               params: { path: { project: owner, pool: name } },
-            });
-      if (error) throw refusal(error, response);
+            }),
+      );
     },
     onSettled: () =>
       Promise.all([
@@ -69,12 +69,12 @@ export function Resume({
 export function LiftBudget({ project }: { project: string }) {
   const client = useQueryClient();
   const lift = useMutation({
-    mutationFn: async () => {
-      const { error, response } = await api.POST("/api/v1/projects/{project}/budget/lift", {
-        params: { path: { project } },
-      });
-      if (error) throw refusal(error, response);
-    },
+    mutationFn: () =>
+      done(
+        api.POST("/api/v1/projects/{project}/budget/lift", {
+          params: { path: { project } },
+        }),
+      ),
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: ["projects"] }),

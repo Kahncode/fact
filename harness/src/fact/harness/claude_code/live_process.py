@@ -125,7 +125,7 @@ async def open_turn(record: LiveRecord, request: HarnessRequest, message_id: str
     except OSError, TimeoutError:
         return None
     message = {"type": "user", "uuid": message_id, "message": {"role": "user", "content": request.prompt}}
-    turn = {
+    turn: dict[str, Any] = {
         "token": record.token,
         "uuid": message_id,
         "message": json.dumps(message),

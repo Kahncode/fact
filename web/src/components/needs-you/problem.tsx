@@ -1,14 +1,10 @@
-import { useNavigate } from "@tanstack/react-router";
-
-import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
-import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
-import { CodeSpans } from "@/components/home/banners";
+import { CodeSpans } from "@/components/code-spans";
+import { PlanRedBranch } from "@/components/home/plan-red-branch";
 import { LiftBudget, Resume, ToSettings, type Paused } from "@/components/home/problem-actions";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import type { Need } from "@/components/needs-you/need";
 import { useAllowed } from "@/lib/access";
-import { NEW_CHAT } from "@/lib/chats";
 
 // The Inbox card of a project problem the API keeps or a project's runner sent (docs/spec/project-problems.md,
 // Project problems): what it stops, and for an admin the banner's action. It leaves the inbox once its cause passes.
@@ -33,34 +29,6 @@ function pauseReason(paused: Paused, inCode: boolean): string {
   return inCode
     ? "Fix the workflow's code, then resume the pool. The task then starts again in a new run."
     : "Fix the machine as the error says, then resume the pool. Its runs wait and go on from there.";
-}
-
-/**
- * The red branch's card. Plan opens a new chat with its failed checks prefilled in the composer, editable, and starts
- * nothing: the person's Send does (docs/spec/ui-chats.md, A chat on a task or a gate). With the person's agent, its
- * prompt holds them.
- */
-function RedBranchCard({ need, project }: { need: Need; project: string }) {
-  const navigate = useNavigate();
-  const checks = need.body.replace(/\s*This item leaves the inbox[^\n]*$/, "");
-  const message = `${need.title}. Find the cause and plan the fix.`;
-  const plan = useAgentStart({
-    label: "Plan",
-    project,
-    chat: { chat: "plan", message, attached: { source: "the failed checks", text: checks } },
-    inFact: () => {
-      void navigate({
-        to: "/projects/$project/chats/$key",
-        params: { project, key: NEW_CHAT },
-        state: { message: `${message}\n\n${checks}` },
-      });
-    },
-  });
-  return (
-    <NeedsYouCard reason="The default branch is red.">
-      <AgentSplitButton label="Plan" start={plan} size="sm" variant="secondary" />
-    </NeedsYouCard>
-  );
 }
 
 export function ProblemCard({ need, project }: { need: Need; project: string }) {
@@ -118,7 +86,11 @@ export function ProblemCard({ need, project }: { need: Need; project: string }) 
       );
     case "default_branch_red":
       // informational: it leaves the inbox once the branch is green again, whoever fixes it
-      return <RedBranchCard need={need} project={project} />;
+      return (
+        <NeedsYouCard reason="The default branch is red.">
+          <PlanRedBranch project={project} title={need.title} detail={need.body} />
+        </NeedsYouCard>
+      );
     default:
       return null;
   }

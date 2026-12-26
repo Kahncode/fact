@@ -12,7 +12,7 @@ Why: many sessions run at once, and following and settling them all from one lis
 
 ### The list
 
-Rows are ordered by their latest message, newest first, so a chat moves up whenever either side writes. A row shows its title, its state, the last message's first lines, its age, and a `plan`, `AI edit` or `gate` tag.
+Rows are ordered by their latest message, newest first, so a chat moves up whenever either side writes. A row shows its title, its state, the last message's first lines, its age, and a `plan`, `AI edit`, `gate` or `improve` tag, the last for a [chat on results](experiments.md#a-chat-on-the-results).
 
 | State | Means |
 | --- | --- |
@@ -57,7 +57,7 @@ Opened by its link before anyone started it, or after a discard, the page starts
 
 ## In fact or with your agent
 
-Every button that starts a chat is one split button: New chat, a task's or a gate's Chat, AI edit and its entry points (Settings' header, Fix with AI, New experiment, Ship, updating deprecated uses) and Analyze. Its main part does the person's choice; its arrow opens a menu of two rows, **In fact** and **With your agent**, the choice ticked. Picking a row does it and remembers it, in the browser, for every chat, as the app's other remembered choices are. A browser that remembers nothing starts In fact.
+Every button that starts a chat is one split button: New chat, a task's or a gate's Chat, AI edit and its entry points (Settings' header, Fix with AI, New experiment, Ship, Try on live runs, Drop, updating deprecated uses), an experiment's, a comparison's or a benchmark task's [Chat](experiments.md#a-chat-on-the-results), and Analyze. Its main part does the person's choice; its arrow opens a menu of two rows, **In fact** and **With your agent**, the choice ticked. Picking a row does it and remembers it, in the browser, for every chat, as the app's other remembered choices are. A browser that remembers nothing starts In fact.
 
 - **In fact** starts the chat as a run of the project, with the `ai` icon. The label is the button's own: "New chat", "Fix with AI".
 - **With your agent**, with the clipboard icon (Lucide `ClipboardCopy`, `yourAgent`), opens a dialog in place with a prompt to copy, for [your agent](glossary.md) in the person's own checkout. The label adds "with your agent". fact runs nothing and records nothing for it: no run, no transcript, no cost, only what it produced, a PR, a gate's answer or tasks. The dialog says so in one line.
@@ -120,7 +120,7 @@ A chat's page is `/projects/<project>/chats/<key>`: a full-page conversation wit
 
 Plan or Chat on a task opens the same page. The panel shows once the chat has a plan or an answer to propose, never before, as in every chat. On a narrow window the switch to it appears with it.
 
-**The header** holds the title and key, the session's state (thinking, waiting for you, draft saved, committed, discarded), its cost and its turns. It has no action.
+**The header** holds the title (a gate's chat has the title of the run's task) and key, the session's state (thinking, waiting for you, draft saved, committed, discarded), its cost and its turns. It has no action.
 
 **The conversation** shows the planner's replies, a note of what it edited, and the person's messages. Answered questions show as the person's message, each question with its answer.
 

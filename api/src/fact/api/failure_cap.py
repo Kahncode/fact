@@ -23,6 +23,7 @@ from fact.core.github import GitHubError
 from fact.core.holds import NEEDS_HUMAN, failure_cap_reason, held_text, held_title
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Run
+from fact.core.notification_titles import task_name
 from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.scheduler import Hold, ReadyTask
 from fact.core.settings import Settings
@@ -82,7 +83,7 @@ async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
             task_key=task_key,
             notification_type=NotificationType.TASK_HELD,
             severity=DEFAULT_SEVERITY[NotificationType.TASK_HELD],
-            title=held_title(task_key, reason)[:300],
+            title=held_title(task_name(task_key, row.title if row else None), reason),
             body=held_text(task_key, reason),
             dedupe_key=held_key(last),
         )

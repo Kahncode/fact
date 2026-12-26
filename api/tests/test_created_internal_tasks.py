@@ -61,7 +61,7 @@ async def test_its_runs_clone_its_projects_repositories_and_share_a_branch_and_t
         row.labels = ["type:chore", "fact:needs-review"]  # set on its row, as the worker's label writes do
         await session.commit()
     fake = FailingClient()
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
 
     await connect_runner(app.state)
     first = await start(client, task_key=KEY, scheduled=True)  # ready on creation: the scheduler may start it
@@ -86,7 +86,7 @@ async def test_its_runs_clone_its_projects_repositories_and_share_a_branch_and_t
 
 @pytest.mark.usefixtures("created")
 async def test_close_closes_its_row_and_no_run_starts_after(app: FastAPI, client: AsyncClient) -> None:
-    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(FailingClient())
     async with app.state.sessions() as session:
         source = internal_source(session)
         assert not await source.is_closed(KEY)
@@ -128,7 +128,7 @@ async def test_a_scheduled_task_runs_its_projects_own_workflow_though_it_is_name
         row.cron = "0 3 * * *"  # what the task sync writes for a schedule file
         await session.commit()
     fake = FailingClient()  # it refuses any queue but the project's own workflows'
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
 
     started = await start(client, task_key=f"fact:{PROJECT}/nightly")
 

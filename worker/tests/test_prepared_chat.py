@@ -53,7 +53,7 @@ def _spec(branch: str) -> WorkspaceSpec:
 
 
 def _activities(runner: LocalRunner, settings: Settings) -> PreparedActivities:
-    agent = AgentActivities(None, runner)  # type: ignore[arg-type] - no agent step runs here
+    agent = AgentActivities(None, runner)
     return PreparedActivities(runner, settings, agent, dict)
 
 
@@ -93,7 +93,7 @@ async def test_a_prepared_workspace_no_run_took_is_removed_and_one_a_run_holds_i
 async def test_a_runner_that_starts_removes_a_prepared_workspace(runner: LocalRunner, settings: Settings) -> None:
     handle = await _activities(runner, settings).prepare_chat(_spec(PREPARED_BRANCH))
 
-    removed = await LightSessions(settings, SimpleNamespace(docker=[]), []).sweep()  # type: ignore[arg-type]
+    removed = await LightSessions(settings, SimpleNamespace(docker=[]), []).sweep()
 
     assert removed == [RUN]
     assert not Path(handle.root).exists()

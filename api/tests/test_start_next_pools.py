@@ -52,7 +52,7 @@ def settings(
 
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     app.state.temporal = FakeTemporal()
     await connect_runner(app.state, FRIEND, machine="friend-1")
     await connect_runner(app.state, MINE, machine="mine-1")
@@ -96,7 +96,7 @@ async def test_a_paused_pool_is_skipped_by_the_scheduler_and_by_a_persons_start(
     mine = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})  # past the cap of 1
 
     assert (scheduled.pool, mine.json()["pool"]) == (MINE, MINE)
-    assert temporal.inputs[mine.json()["workflow_id"]][1].runner_pool == MINE  # type: ignore[attr-defined]
+    assert temporal.inputs[mine.json()["workflow_id"]][1].runner_pool == MINE
 
 
 @pytest.mark.usefixtures("temporal")

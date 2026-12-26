@@ -5,6 +5,7 @@ import { taskQuery } from "@/api/task-queries";
 import { RunNowForm } from "@/components/tasks/run-now-form";
 import { RunNowButton } from "@/components/tasks/task-actions";
 import { useRunNow } from "@/components/tasks/use-run-now";
+import { ActionError } from "@/components/ui/action-error";
 
 type Run = Schemas["RunDetail"];
 type TaskDetail = Schemas["TaskDetail"];
@@ -21,11 +22,7 @@ function RunNow({ project, task }: { project: string; task: TaskDetail }) {
         <RunNowButton runNow={runNow} />
       </div>
       <RunNowForm runNow={runNow} />
-      {runNow.start.error && (
-        <p role="alert" className="text-sm text-status-failed">
-          {runNow.start.error.message}
-        </p>
-      )}
+      <ActionError error={runNow.start.error} />
     </div>
   );
 }

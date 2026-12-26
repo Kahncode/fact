@@ -78,13 +78,13 @@ async def test_a_failed_read_stays_on_the_list_and_waits_unless_it_is_added_agai
     app: FastAPI, github: MirrorGitHub
 ) -> None:
     real = github.handle
-    github.handle = lambda r: httpx.Response(502, json={"message": "Bad gateway"})  # type: ignore[method-assign]  # noqa: ARG005
+    github.handle = lambda r: httpx.Response(502, json={"message": "Bad gateway"})  # noqa: ARG005
     await add(app, 1)
     asked = utcnow()
 
     assert (await read(app, github)).failed
 
-    github.handle = real  # type: ignore[method-assign]
+    github.handle = real
     assert (await read(app, github)).read == 0  # not in a tight loop
     async with app.state.sessions() as session:
         row = await session.get(TaskToRead, key(1))
@@ -119,7 +119,7 @@ async def test_an_issue_the_batch_did_not_return_is_read_alone_before_its_row_go
             return None
         return real(n)
 
-    github.node = node  # type: ignore[method-assign]
+    github.node = node
     await add(app, 1, 2)
 
     done = await read(app, github)
@@ -133,7 +133,7 @@ async def test_an_issue_the_mirror_does_not_follow_is_taken_off_unread(app: Fast
         await listing.add(session, ["gh:other/lib#3"])
         await session.commit()
 
-    await read_repo(ListReader(app.state.settings, app.state.sessions, FakeApp(github)), "other/lib")  # type: ignore[arg-type]
+    await read_repo(ListReader(app.state.settings, app.state.sessions, FakeApp(github)), "other/lib")
 
     assert (github.requests, await to_read(app)) == ([], set())
 

@@ -105,5 +105,5 @@ async def test_a_delete_temporal_never_answers_is_asked_again(monkeypatch: pytes
     silent = _SilentOnce()
 
     async with asyncio.timeout(10):
-        assert await temporal_admin._delete(silent, ("wf-x", "b")) is None  # type: ignore[arg-type]  # noqa: SLF001
+        assert await temporal_admin._delete(silent, ("wf-x", "b")) is None  # noqa: SLF001
     assert silent.calls > 1

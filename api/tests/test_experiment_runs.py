@@ -28,7 +28,7 @@ async def test_a_forced_run_keeps_its_variant_through_a_restart_and_the_next_sta
     app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub
 ) -> None:
     acme_github.add(10)  # open, not marked ready: the scheduler never starts it
-    app.state.temporal = Connection(fake := FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake := FailingClient())
 
     started = await client.post(f"{BASE}/rare/runs", json={"task_key": NOT_READY, "variant": "on"})
 
@@ -61,7 +61,7 @@ async def test_a_forced_run_keeps_its_variant_through_a_restart_and_the_next_sta
 async def test_a_restart_of_a_variant_the_project_no_longer_declares_is_assigned_as_usual(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    app.state.temporal = Connection(fake := FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake := FailingClient())
     async with app.state.sessions() as session:
         project_id = await session.scalar(select(Project.id).where(Project.name == PROJECT))
         assert project_id is not None
@@ -94,7 +94,7 @@ async def test_a_restart_of_a_variant_the_project_no_longer_declares_is_assigned
 async def test_run_on_a_task_refuses_an_unknown_experiment_or_variant_and_keeps_the_starts_refusals(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(FailingClient())
 
     unknown = await client.post(f"{BASE}/never/runs", json={"task_key": "gh:acme/app#4", "variant": "on"})
     no_variant = await client.post(f"{BASE}/rare/runs", json={"task_key": "gh:acme/app#4", "variant": "off"})
@@ -111,7 +111,7 @@ async def test_forced_runs_are_left_out_of_the_arms_and_listed_apart_running_one
     app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub
 ) -> None:
     acme_github.add(10)
-    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(FailingClient())
     forced = (await client.post(f"{BASE}/rare/runs", json={"task_key": NOT_READY, "variant": "on"})).json()["run_id"]
     going = (await client.post(f"{BASE}/rare/runs", json={"task_key": "gh:acme/app#5", "variant": "on"})).json()
     assigned = (await start(client, task_key="gh:acme/app#4")).json()["run_id"]

@@ -53,7 +53,7 @@
 
   function listOnly(state) {
     if (state === "Loading") return { side: INBOX.side({ dash: true }), list: loading("Loading the inbox…") };
-    if (state === "Error") return { side: INBOX.side({ dash: true }), list: errorBox("Could not load the inbox.") };
+    if (state === "Error") return { side: INBOX.side({ dash: true }), list: errorBox("Could not load the inbox: the API did not answer.") };
     return { side: INBOX.side({ show: "Reviews", counts: EMPTIED }), list: noMatch("No reviews") };
   }
 
@@ -89,7 +89,7 @@
     const head = `<h2 style="font-size:24px;line-height:32px">Inbox</h2>`;
     if (state === "Empty") return head + empty("coffee", "Nothing in your inbox", "You're free!", "section");
     if (state === "Loading") return head + loading("Loading the inbox…");
-    if (state === "Error") return head + errorBox("Could not load the inbox.");
+    if (state === "Error") return head + errorBox("Could not load the inbox: the API did not answer.");
     if (state === "Filter matches nothing") return head + INBOX.viewButton("Reviews", 0, "pr") + noMatch("No reviews");
     const entries = ITEMS.map((each) => ({ r: INBOX.rowOf(each), to: ["inbox", each.state] }));
     return head + INBOX.viewButton() + INBOX.phoneRows(entries) + (state === "Views sheet" ? INBOX.viewSheet() : "");

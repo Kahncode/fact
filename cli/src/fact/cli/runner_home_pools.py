@@ -13,13 +13,13 @@ from fact.cli.codex_login import use_shared
 from fact.cli.harness_setup import CODEX_KEY
 from fact.cli.public_temporal import UnreachableError, check_reachable, read_public
 from fact.cli.runner_home import TOKEN_VAR, Home, HomeError
+from fact.core.api_paths import API_PREFIX
 from fact.core.pools import pool_owner
 from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, default_machine_id
 from fact.core.runner_home import pool_env_file
 from fact.core.runner_settings import DOCKER_ONLY_FIELDS, RunnerPool, RunType
 from pydantic import ValidationError
 
-API_PREFIX = "/api/v1"
 TRANSPORT: httpx.BaseTransport | None = None  # tests put a stand-in API here
 
 

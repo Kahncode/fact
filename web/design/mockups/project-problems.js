@@ -27,7 +27,7 @@
     },
     accessRefused: {
       tone: "error", icon: "error",
-      title: `GitHub refuses fact a repository of ${DATA.project}: nothing in this project runs until fact can read it. <a href="#"${go("inbox")}>See the error</a>`,
+      title: `GitHub refuses fact a repository of ${DATA.project}: nothing in this project runs until fact can read it. <a href="#"${go("inbox")}>See the refusal</a>: project ${DATA.project}: cannot read its home acme/atlas: it is private, or does not exist`,
       actions: () => "",
     },
     noRunner: {

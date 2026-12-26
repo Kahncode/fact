@@ -289,3 +289,4 @@ class RunDetail(RunOut):
     handoff_ref: str | None = None  # the artifact key of the handoff note the run left at its end, once written
     needs: TaskNeeds | None = None  # what the run needs from a person; None when nothing asks
     pool_hold: RunHold | None = None  # what holds the run while it waits for a slot, as on its row
+    can_benchmark: bool = False  # it ended and its task can be added to the benchmarks

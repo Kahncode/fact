@@ -27,7 +27,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.step_inputs import CanUseHarnessInput, HasSecretInput
 
 if TYPE_CHECKING:
-    from fact.core.types import WorkspaceHandle
+    from fact.core.types import RunInput, WorkspaceHandle
 
 
 class HarnessChooser(Protocol):
@@ -49,6 +49,15 @@ class RunMachine:
 
     `run.input` is the run's input, its `task` included.
     """
+
+    if TYPE_CHECKING:  # what `Run`, the one class built on this, gives it
+
+        @property
+        def input(self) -> RunInput: ...
+
+        handle: WorkspaceHandle | None
+
+        async def activity[T](self, name: str, arg: object, result_type: type[T]) -> T: ...
 
     async def has_secret(self, name: str) -> bool:
         """

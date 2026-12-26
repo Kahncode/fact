@@ -6,6 +6,8 @@ The run's default workspace (`fact.sdk.run`): prepared and set up the first time
 that needs one prepares a fresh one.
 """
 
+from typing import TYPE_CHECKING
+
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
@@ -19,6 +21,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive_session import Interactive
     from fact.sdk.outcomes import needs_human
     from fact.sdk.stages import declarations
+
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
 
 SETUP_STAGE = "setup"
 
@@ -39,11 +44,11 @@ class RunWorkspace:
     """The default workspace of a run: the part of `Run` that prepares, sets up and tears it down."""
 
     @property
-    def chat(self) -> bool:
+    def chat(self: Run) -> bool:
         """Whether the run is a chat (`is_chat`): a person is there, so nothing holds it."""
         return is_chat(type(self.workflow))
 
-    async def workspace(self) -> WorkspaceHandle:
+    async def workspace(self: Run) -> WorkspaceHandle:
         """
         Return the run's default workspace, preparing it and running each repository's `setup` the first time.
 
@@ -59,19 +64,16 @@ class RunWorkspace:
         """
         if self.handle is not None and self.set_up:
             return self.handle
-        if not self.checked_out:
-            self.handle = await self._prepare(checkout=True)
-            self.checked_out = True
-            await self.long_waits.restore()
+        handle = await self.checkout()
         self.set_up = True
         if type(self.workflow).light_workspace:
-            return self.handle
-        await self._set_up(self.handle)
+            return handle
+        await self._set_up(handle)
         if await self.base_sync.catch_up():
-            await self._set_up(self.handle)
-        return self.handle
+            await self._set_up(self._held())
+        return self._held()
 
-    async def checkout(self) -> WorkspaceHandle:
+    async def checkout(self: Run) -> WorkspaceHandle:
         """
         Return the run's default workspace with its checkout, preparing it if needed but running no `setup`.
 
@@ -82,12 +84,16 @@ class RunWorkspace:
             self.handle = await self._prepare(checkout=True)
             self.checked_out = True
             await self.long_waits.restore()
-        if self.handle is None:  # `_prepare` with a checkout keeps it
+        return self._held()
+
+    def _held(self: Run) -> WorkspaceHandle:
+        """Return the handle of the workspace just prepared: `_prepare` with a checkout keeps it."""
+        if self.handle is None:
             msg = "the workspace was prepared without a handle"
             raise RuntimeError(msg)
         return self.handle
 
-    async def _set_up(self, handle: WorkspaceHandle) -> None:
+    async def _set_up(self: Run, handle: WorkspaceHandle) -> None:
         """Run each repository's `setup`; one that does not pass ends the run `needs_human`."""
         for repo in handle.repos:
             step = await shell_step(self, handle, SETUP_STAGE, repo, "setup")
@@ -95,7 +101,7 @@ class RunWorkspace:
                 summary = f"setup ended {step.outcome}: {step.summary}"
                 raise needs_human(summary)
 
-    async def runner(self) -> WorkspaceHandle:
+    async def runner(self: Run) -> WorkspaceHandle:
         """
         Return a workspace in the run's runner for a step that needs no checkout (`Script(workspace=False)`).
 
@@ -111,7 +117,7 @@ class RunWorkspace:
                 await self.long_waits.restore()
         return self.handle
 
-    async def _prepare(self, *, checkout: bool) -> WorkspaceHandle:
+    async def _prepare(self: Run, *, checkout: bool) -> WorkspaceHandle:
         cls = type(self.workflow)
         spec = WorkspaceSpec(
             run_id=self.input.run_id,
@@ -138,13 +144,13 @@ class RunWorkspace:
             self.heads.prepared(handle)
         return handle
 
-    def forget_workspace(self) -> None:
+    def forget_workspace(self: Run) -> None:
         """Forget the workspace a long wait tore down: the next step that needs one prepares and sets it up again."""
         self.handle = None
         self.checked_out = False
         self.set_up = False
 
-    async def teardown(self) -> None:
+    async def teardown(self: Run) -> None:
         """Best effort: a workspace left behind only takes disk space."""
         if self.handle is None:
             return

@@ -214,7 +214,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             machine_.id,
             machine_.slots,
             usage,
-            holds=ChainMap(holds, pools.switching, unserved),
+            holds=ChainMap(holds, pools.switching, unserved),  # ty: ignore[invalid-argument-type] - only its first mapping is ever written
             pools=pools.pools,
             harnesses=lambda: pools.settings.runner.harnesses,  # as read last
             record=heartbeat_path(settings.data_dir, generation),

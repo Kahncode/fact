@@ -12,6 +12,7 @@ session's start logs whether the container was already running and how long the 
 
 import time
 from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
 
 from fact.core.light_sandbox import LIGHT_PREFIX, SESSION_MARKER, light_container, session_root
 from fact.core.logging import get_logger
@@ -30,6 +31,9 @@ from fact.worker.runners.base import RunnerError
 from fact.worker.runners.docker_cli import SH, WORKSPACE, container_name
 from fact.worker.runners.workspace_files import WORKSPACE_MD, check_run_id, run_lock, workspace_md
 
+if TYPE_CHECKING:
+    from fact.worker.runners.docker import DockerRunner
+
 log = get_logger(__name__)
 
 # `$0` the session folder, made afresh (a retry after a crash mid-prepare finds its half-made one), with the marker `$1`
@@ -44,13 +48,13 @@ class DockerSessions:
     `_finished_workspace`, `_handle`), its settings, pool, harness SHA, `remote_url` and clock (`_clock`).
     """
 
-    def _light_container(self, spec: WorkspaceSpec, image: str) -> str:
+    def _light_container(self: DockerRunner, spec: WorkspaceSpec, image: str) -> str:
         """Name the pool's shared light container a session of `spec` runs in: one per pool, image and mounts."""
         cache = repos_volume(self._pool.name, [repo.full_name for repo in spec.repos])
         logins = docker_logins.pool_mounts(self._pool.name)
         return light_container(self._pool.name, [image, cache, self._harness_sha, *logins, *spec.sandbox_args])
 
-    def _target(self, handle: WorkspaceHandle) -> tuple[str, PurePosixPath]:
+    def _target(self: DockerRunner, handle: WorkspaceHandle) -> tuple[str, PurePosixPath]:
         """
         Return the container a handle's commands run in and their root.
 
@@ -64,7 +68,7 @@ class DockerSessions:
             raise RunnerError(msg)
         return handle.container, session_root(handle.run_id)
 
-    async def _prepare_session(self, spec: WorkspaceSpec, image: str) -> WorkspaceHandle:
+    async def _prepare_session(self: DockerRunner, spec: WorkspaceSpec, image: str) -> WorkspaceHandle:
         """Create the chat's session folder and clones, or return those an earlier attempt of this run finished."""
         container, root = self._light_container(spec, image), session_root(spec.run_id)
         async with run_lock(self._lock_path(spec.run_id)):
@@ -75,7 +79,7 @@ class DockerSessions:
             return await self._create_session(spec, image, container, root)
 
     async def _create_session(
-        self, spec: WorkspaceSpec, image: str, container: str, root: PurePosixPath
+        self: DockerRunner, spec: WorkspaceSpec, image: str, container: str, root: PurePosixPath
     ) -> WorkspaceHandle:
         started = time.monotonic()
         full_names = [repo.full_name for repo in spec.repos]
@@ -128,7 +132,7 @@ class DockerSessions:
         )
         return self._handle(spec, branches, root, container)
 
-    async def _end_session(self, handle: WorkspaceHandle) -> None:
+    async def _end_session(self: DockerRunner, handle: WorkspaceHandle) -> None:
         """End the chat's processes and delete its folder; the shared container stays, marked used now."""
         container, root = self._target(handle)
         async with run_lock(self._lock_path(handle.run_id)):

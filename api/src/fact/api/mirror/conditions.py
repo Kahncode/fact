@@ -8,6 +8,8 @@ shows; `api/tests/test_task_states.py` checks that both agree over the same rows
 (`gated_by`, `waiting_on`, `waits_on_open`: `compute.set_blocking`), so no condition walks other tasks; whether it has sub-issues is a lookup in its links.
 """
 
+from typing import Any
+
 from fact.api.mirror.compute import labels_name
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.links import has_link
@@ -17,8 +19,8 @@ from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask, TaskLinkType
 from fact.core.tasks import TaskState
+from fact.core.tasks.analysis_keys import ANALYZE_TASK_KEY
 from fact.core.tasks.base import (
-    ANALYZE_TASK_KEY,
     GATE_CHAT_TASK_KEY,
     GITHUB_PREFIX,
     INTERNAL_PREFIX,
@@ -26,7 +28,7 @@ from fact.core.tasks.base import (
 )
 from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, READY_LABEL
 from fact.core.types import PRIORITIES
-from sqlalchemy import ColumnElement, String, and_, case, cast, func, not_, or_, select
+from sqlalchemy import ColumnElement, SQLColumnExpression, String, and_, case, cast, func, not_, or_, select
 
 Condition = ColumnElement[bool]
 
@@ -34,7 +36,7 @@ Condition = ColumnElement[bool]
 _BACKGROUND_KEYS = (scorers.TASK_KEY, benchmarks.TASK_KEY, ANALYZE_TASK_KEY, GATE_CHAT_TASK_KEY)
 
 
-def empty(column: ColumnElement[object]) -> Condition:
+def empty(column: SQLColumnExpression[Any]) -> Condition:
     """Whether a JSON list column is empty: stored `[]` (or null, which the rules read as empty)."""
     return or_(column.is_(None), cast(column, String).in_(["[]", "null"]))
 
@@ -125,13 +127,14 @@ def task_state() -> ColumnElement[str]:
     )
 
 
-def start_order_sql() -> list[ColumnElement[object]]:
+def start_order_sql() -> list[SQLColumnExpression[Any]]:
     """
-    `fact.core.start_queue.start_order` in SQL: priority, an internal task after every issue, then the key.
+    `fact.core.start_queue.start_order` in SQL: priority, a due scheduled task first, another internal task after every issue, then the key.
 
     Within a repository a key's length then its text is the issue number's order; across repositories it is close
     enough, as the candidates are put in `start_order` again once read.
     """
     rank = case({p: i for i, p in enumerate(PRIORITIES)}, value=MirroredTask.priority, else_=len(PRIORITIES))
+    due = case((MirroredTask.due_since.is_not(None), 0), else_=1)
     internal = case((is_internal(), 1), else_=0)
-    return [rank, internal, func.length(MirroredTask.key), MirroredTask.key]
+    return [rank, due, internal, func.length(MirroredTask.key), MirroredTask.key]

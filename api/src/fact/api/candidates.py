@@ -12,7 +12,8 @@ with a run in progress and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`), and holds one a chat is open on
 (CHAT_OPEN, `fact.api.open_chats`) when nothing else holds the task itself.
 
-`candidates` is a project's first `CANDIDATES` tasks nothing holds, in start order (`fact.core.start_queue.start_order`: priority, then id). It reads them a page
+`candidates` is a project's first `CANDIDATES` tasks nothing holds, in start order (`fact.core.start_queue.start_order`: priority, a due
+scheduled task first, then id). It reads them a page
 at a time (`fact.api.mirror.reads.candidate_rows`, which leaves out in SQL what holds a task by itself), a few pages at
 most, so a pass costs the same however many tasks are ready. The preview (`ready_tasks`) reads its first `PREVIEWED`
 ready tasks the same way, held ones included, and counts the others. The mirror may be stale: `start_next` re-reads each
@@ -81,7 +82,8 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
         project=member.project,
         task_key=row.key,
         task_id=parse_key(row.key).id,
-        priority=row.priority,  # type: ignore[arg-type]
+        priority=row.priority,
+        due=row.due_since is not None,
         waiting_on=list(row.waiting_on or []),
         gated_by=gated_by,
         hold=project_hold(member) or own,
@@ -112,7 +114,8 @@ async def _with_holds(
     """Return the rows the scheduler offers, each with its hold; their ancestors and runs are read for them alone."""
     rows = await with_ancestors(session, ready)
     await load_links(session, ready)
-    tasks = [_task(r, rows, by_project[r.project]) for r in ready if _offered(r, by_project[r.project])]
+    members = [(r, by_project[r.project]) for r in ready if r.project is not None]
+    tasks = [_task(r, rows, member) for r, member in members if _offered(r, member)]
     histories = await run_histories(session, keys={t.task_key for t in tasks})
     max_failed = settings.concurrency.max_failed_runs
     kept = (apply_history(t, histories.get((t.project, t.task_key), []), max_failed) for t in tasks)
@@ -159,6 +162,14 @@ async def candidates(settings: Settings, session: AsyncSession, member: Member) 
             return sorted(found, key=start_order)[:CANDIDATES]
     log.warning("candidates_scan_capped", project=member.project, rows=MAX_PAGES * PAGE, found=len(found))
     return sorted(found, key=start_order)[:CANDIDATES]
+
+
+async def due_waiting(settings: Settings, session: AsyncSession, member: Member) -> frozenset[str]:
+    """Return the keys of the project's due scheduled tasks nothing holds, whatever their priority (a page at most)."""
+    due = MirroredTask.due_since.is_not(None)
+    rows = await candidate_rows(session, member.project, due, offset=0, limit=PAGE)
+    tasks = await _with_holds(settings, session, rows, {member.project: member})
+    return frozenset(t.task_key for t in tasks if t.hold is None)
 
 
 async def still_ready(settings: Settings, session: AsyncSession, member: Member, key: str) -> bool:

@@ -6,13 +6,12 @@ import { AddToBenchmarks } from "@/components/improve/add-to-benchmarks";
 import { InstructionForm, StopForm } from "@/components/run/run-actions";
 import { Button } from "@/components/ui/button";
 import { usePageActions } from "@/lib/page-actions";
-import { isInternalKey } from "@/lib/task-key";
 
 type Run = Schemas["RunDetail"];
 
 /**
- * The run's actions, split for its header: the main one (Add instruction), the others (Add to benchmarks, also once
- * the run ended, then Stop: `DetailHeader`'s `more`) and what they open (the form, then the notice it leaves), under the header.
+ * The run's actions, split for its header: the main one (Add instruction), the others (Add to benchmarks, when the
+ * run's read says so, then Stop: `DetailHeader`'s `more`) and what they open (the form, then the notice it leaves), under the header.
  */
 export function useRunActions(
   run: Run,
@@ -50,8 +49,7 @@ export function useRunActions(
       Add instruction
     </Button>
   );
-  // an internal task's run (a scheduled task's, a chat's, a benchmark's own) is no task to copy from here
-  const benchmarks = project !== undefined && !isInternalKey(run.task_key);
+  const benchmarks = project !== undefined && run.can_benchmark;
   const more = (active || benchmarks) && (
     <>
       {benchmarks && <AddToBenchmarks project={project} taskKey={run.task_key} />}

@@ -121,18 +121,19 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     gate = await find_gate(session, run_id, gate_id)
     if not gate.is_open:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Gate {gate_id} of run {run_id} is closed: it has no chat now")
+        raise HTTPException(status.HTTP_409_CONFLICT, "The gate is closed: it has no chat now")
     task = await chat_task(session, gate)
     run = await last_run(session, task.key)
     if run is not None and run.status in ACTIVE_STATUSES:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"The chat of gate {gate_id} is open: send it the message")
+        raise HTTPException(status.HTTP_409_CONFLICT, "The gate's chat is open: send it the message")
     if task.state != "open":  # a start that failed closed it: the gate is still open
         await reopen_session_task(session, task)
         await session.commit()
     viewer = request.state.viewer.user_id
     prepared = await prepared_sessions.take(session, task.project or "", viewer, "chat", task.key)
     context = await gate_context(session, gate, task.key)
-    start = RunStart(task_key=task.key, project=task.project, override_deps=True, handoff=False)
+    key = task.key  # read now: a refusal's rollback expires the row
+    start = RunStart(task_key=key, project=task.project, override_deps=True, handoff=False)
     try:
         started = await start_task(
             request.app.state,
@@ -149,9 +150,9 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
         )
     except Exception:  # a refusal, Temporal down or anything else: a chat task no run took goes
         await session.rollback()
-        await session_not_started(session, task.key)
+        await session_not_started(session, key)
         raise
     log.info("gate_chat_started", run_id=run_id, gate_id=gate_id, chat_run_id=started.run_id)
-    await audit.record(session, request, "gate.chat", task.key, detail={"run_id": run_id, "gate_id": gate_id})
+    await audit.record(session, request, "gate.chat", key, detail={"run_id": run_id, "gate_id": gate_id})
     await session.commit()
     return await _read(session, gate)

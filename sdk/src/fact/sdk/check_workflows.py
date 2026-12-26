@@ -161,17 +161,16 @@ def harness_problems(cls: type[FactWorkflow]) -> list[str]:
         return ["`harness` must be a harness value, such as `claude_code()` or `harness(command=[...])`"]
     found: list[str] = []
     for agent in {id(a): a for a in _agents(cls)}.values():  # a `Checks` fix may be a declared step too
-        own = agent.harness
-        if is_chooser(own or cls.harness):
+        harness = agent.harness or cls.harness or HARNESS
+        if is_chooser(harness):
             if isinstance(agent, Interactive):
                 found.append(
                     f"{agent.id}: `harness` must be a harness value, not a chooser: its turns resume a session"
                 )
             continue
-        if own is not None and not isinstance(own, Harness):
+        if not isinstance(harness, Harness):  # the step's own: the workflow's is checked above
             found.append(f"{agent.id}: `harness` must be a harness value, such as `claude_code()`")
             continue
-        harness = own or cls.harness or HARNESS
         if agent.needs_resume and not harness.can(RESUME):
             why = "its turns resume the session" if isinstance(agent, Interactive) else "a question's answer resumes it"
             found.append(

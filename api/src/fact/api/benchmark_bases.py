@@ -1,43 +1,50 @@
 """
 Where a benchmark task copied from a task starts (`docs/spec/benchmarks.md`, Benchmarks).
 
-Each repository of the project starts at its first run's base: a dry run's recorded base (its `result` output), a live
-run's fork point, the merge base of its PR's head with the default branch (GitHub's compare); a repository that run
-left nothing in, or a task with no run yet, starts at its default branch's head.
+Each repository of the project starts at the base of the first work run (`work_runs`: no planning chat) that left
+something in it: a dry run's recorded base (its `result` output), a live run's fork point, the merge base of its PR's
+head with the default branch (GitHub's compare). A repository none of the task's runs left anything in starts at its
+default branch's head: fact changed nothing there for the task.
 """
 
 from collections.abc import Sequence
 
-from fact.api.run_start import counts_as_run
+from fact.api.benchmark_eligibility import work_runs
 from fact.api.score_targets import results_of
+from fact.core.dry_run import RESULT_KEY
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.models import Run, RunOutputRow
 from fact.core.project_config import RepositoryConfig
+from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.scorers import TargetResult
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-async def first_run_results(session: AsyncSession, project_id: int, task_key: str) -> list[TargetResult]:
-    """Return where the task's first run left its result in each repository; [] when it has no run."""
+async def first_results(session: AsyncSession, project_id: int, task_key: str) -> list[TargetResult]:
+    """Return, for each repository, where the task's first work run to leave a result there left it."""
     query = (
-        select(Run.id)
-        .where(Run.project_id == project_id, Run.task_key == task_key, counts_as_run())
+        select(RunOutputRow)
+        .join(Run, Run.id == RunOutputRow.run_id)
+        .where(Run.project_id == project_id, Run.task_key == task_key, work_runs())
+        .where(RunOutputRow.key.in_((CHANGE_SET_KEY, RESULT_KEY)))
         .order_by(Run.created_at, Run.id)
-        .limit(1)
     )
-    run_id = await session.scalar(query)
-    if run_id is None:
-        return []
-    outputs = await session.scalars(select(RunOutputRow).where(RunOutputRow.run_id == run_id))
-    return results_of({row.key: row for row in outputs})
+    outputs: dict[str, dict[str, RunOutputRow]] = {}  # by run, oldest first
+    for row in await session.scalars(query):
+        outputs.setdefault(row.run_id, {})[row.key] = row
+    first: dict[str, TargetResult] = {}
+    for found in outputs.values():
+        for result in results_of(found):
+            first.setdefault(result.full_name.lower(), result)
+    return list(first.values())
 
 
 async def task_bases(
     app: GitHubApp, repositories: Sequence[RepositoryConfig], results: Sequence[TargetResult]
 ) -> dict[str, str]:
-    """Return each repository's base SHA by full name: its first run's, else its default branch's head."""
+    """Return each repository's base SHA by full name: its first result's, else its default branch's head."""
     by_name = {result.full_name.lower(): result for result in results}
     bases: dict[str, str] = {}
     for repo in repositories:
