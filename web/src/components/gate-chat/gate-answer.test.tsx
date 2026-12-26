@@ -127,6 +127,27 @@ test("an edit stays when the agent proposes another answer, until the person tak
   await expect.poll(() => sent).toMatchObject([{ note: "Rename them." }]);
 });
 
+test("an edit stays when another run takes over the chat, and Edit alone takes the focus", async () => {
+  propose("approve", "Keep them.");
+  const { client, sent } = open();
+  await edit("Mine.");
+  expect(screen.getByRole("textbox", { name: "Your answer" })).toHaveFocus();
+
+  // paused, then a message: the chat goes on in a new run
+  server.use(
+    http.get("/api/v1/runs/{run_id}/gates/{gate_id}/chat", ({ response }) =>
+      response(200).json({ ...CHAT, run_id: "r2" }),
+    ),
+  );
+  await act(() => client.invalidateQueries({ queryKey: ["runs", "gate-chat"] }));
+
+  // the new run's page shows the text, its field closed
+  await expect.poll(() => screen.queryByRole("textbox", { name: "Your answer" })).toBeNull();
+  expect(await screen.findByText("Mine.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Answer" }));
+  await expect.poll(() => sent).toMatchObject([{ note: "Mine." }]);
+});
+
 test("with no answer proposed, there is no button that sends one, and no panel", async () => {
   serve({ ...SESSION, output: { create: [], edit: [] } }, NO_SPEC);
   open();

@@ -58,6 +58,7 @@ export function TaskFirstMessage({ project, task }: { project: string; task: Tas
     );
   };
   const toPlan = TO_PLAN.has(taskStatus(task).state);
+  const held = task.state === "needs_human"; // its panel waits for a plan or an answer to propose
   return (
     <FirstMessage
       picker={{ choices: choices.data, picked, onPick: setPicked }}
@@ -95,19 +96,21 @@ export function TaskFirstMessage({ project, task }: { project: string; task: Tas
         <CommitButton why={notComplete("planner")} count={undefined} onCommit={() => undefined} />
       }
       panel={
-        <Plan
-          project={project}
-          runId=""
-          sessionKey=""
-          tab={tab}
-          onTabChange={setTab}
-          changes={[]}
-          proposal={undefined}
-          written={undefined}
-          editable={false}
-          live={undefined}
-          onAsk={setComposing}
-        />
+        held ? undefined : (
+          <Plan
+            project={project}
+            runId=""
+            sessionKey=""
+            tab={tab}
+            onTabChange={setTab}
+            changes={[]}
+            proposal={undefined}
+            written={undefined}
+            editable={false}
+            live={undefined}
+            onAsk={setComposing}
+          />
+        )
       }
       panelCount={0}
     />

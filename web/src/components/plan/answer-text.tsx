@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
@@ -33,6 +33,8 @@ export function AnswerText({
 }) {
   const [editing, setEditing] = useState(false);
   const field = editing && editable;
+  // only Edit focuses the field: it also comes back once the agent replies, while the person may be in the composer
+  const focus = useRef(false);
   const useAgent = editable && (field || stored.edited) && (
     <Button
       writes
@@ -59,7 +61,12 @@ export function AnswerText({
           <Writes className="flex w-full flex-col">
             {(readOnly) => (
               <Textarea
-                autoFocus
+                ref={(node) => {
+                  if (node && focus.current) {
+                    focus.current = false;
+                    node.focus();
+                  }
+                }}
                 value={stored.instructions}
                 disabled={readOnly}
                 rows={rows}
@@ -83,6 +90,7 @@ export function AnswerText({
               size="sm"
               variant="secondary"
               onClick={() => {
+                focus.current = true;
                 setEditing(true);
               }}
             >

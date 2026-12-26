@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { gateChatQuery } from "@/api/gate-chat-queries";
@@ -13,7 +14,7 @@ import { Planned } from "@/components/gate-chat/gate-plan";
 import { TaskCrumbs } from "@/components/plan/plan-header";
 import { SessionView } from "@/components/plan/session-view";
 import { useSession } from "@/components/plan/use-session";
-import { useStoredAnswer } from "@/components/plan/use-stored-answer";
+import { useStoredAnswer, type AnswerDraft } from "@/components/plan/use-stored-answer";
 import { ErrorState, Loading } from "@/components/states";
 import { ANSWER_FIRST } from "@/lib/chat-questions";
 import { gateOfChatKey } from "@/lib/chats";
@@ -55,7 +56,9 @@ function Crumbs({ chat }: { chat: GateChatOut }) {
   );
 }
 
-function Talking({ project, chat }: { project: string; chat: GateChatOut }) {
+type Keep = [AnswerDraft, (draft: AnswerDraft) => void];
+
+function Talking({ project, chat, keep }: { project: string; chat: GateChatOut; keep: Keep }) {
   const request = useGateSend(chat.gate_run_id, chat.gate_id);
   // the task the gate is about names its chat
   const task = useTask(chat.gate_project, chat.task_key).data;
@@ -63,7 +66,7 @@ function Talking({ project, chat }: { project: string; chat: GateChatOut }) {
   if (chat.run_id == null) {
     return <GateFirstMessage chat={chat} title={title} crumbs={<Crumbs chat={chat} />} />;
   }
-  return <Session project={project} chat={chat} request={request} title={title} />;
+  return <Session project={project} chat={chat} request={request} title={title} keep={keep} />;
 }
 
 function Session({
@@ -71,11 +74,13 @@ function Session({
   chat,
   request,
   title,
+  keep: [draft, onChange],
 }: {
   project: string;
   chat: GateChatOut;
   request: GateSend;
   title: string;
+  keep: Keep;
 }) {
   const model = useSession(chat.run_id ?? undefined, chat.running ? "running" : "finished");
   const { live, run } = model;
@@ -97,6 +102,7 @@ function Session({
     editable: model.waiting && !model.stale,
     max: GATE_NOTE_MAX,
     withAnswer: (whole, answer) => ({ ...whole, gate_answer: answer }),
+    keep: { draft, onChange },
   });
   const page = {
     project,
@@ -161,6 +167,8 @@ export function GateChat({ project, taskKey }: { project: string; taskKey: strin
     ...gateChatQuery(gate?.runId ?? "", gate?.gateId ?? ""),
     enabled: gate !== undefined,
   });
+  // above the session: the person's edit outlives a pause, after which another run takes over the page
+  const keep = useState<AnswerDraft>({});
   return (
     <SessionVariantContext value="gate">
       {chat.isPending && <Loading label="Loading the chat…" size="page" />}
@@ -175,7 +183,7 @@ export function GateChat({ project, taskKey }: { project: string; taskKey: strin
       )}
       {chat.data && (
         // a new run is a new session: its composer and its reads start afresh
-        <Talking key={chat.data.run_id ?? "none"} project={project} chat={chat.data} />
+        <Talking key={chat.data.run_id ?? "none"} project={project} chat={chat.data} keep={keep} />
       )}
     </SessionVariantContext>
   );

@@ -91,6 +91,27 @@ test("an edited answer outlives the planner's next one, until Use the agent's ve
   expect(await screen.findByText("Retry with a longer timeout.")).toBeVisible();
 });
 
+test("the field that comes back once the planner has replied takes no focus", async () => {
+  const output = { create: [], edit: [], answer: { action: "reschedule", instructions: "Retry." } };
+  serve({ ...SESSION, output }, NO_SPEC);
+  const { client } = renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
+  expect(await field()).toHaveFocus(); // Edit's
+  const composer = screen.getByRole("textbox", { name: "Message" });
+  composer.focus();
+  const answer = { name: /Instructions for the next run/ };
+
+  serve({ ...SESSION, state: "thinking", output }, NO_SPEC);
+  await act(() => client.invalidateQueries({ queryKey: ["runs", "session"] }));
+  await waitFor(() => {
+    expect(screen.queryByRole("textbox", answer)).toBeNull();
+  });
+  serve({ ...SESSION, output }, NO_SPEC);
+  await act(() => client.invalidateQueries({ queryKey: ["runs", "session"] }));
+
+  expect(await screen.findByRole("textbox", answer)).not.toHaveFocus();
+  expect(composer).toHaveFocus();
+});
+
 test("Commit plan waits while the edited instructions of its answer are not stored", async () => {
   const answer = { action: "reschedule", instructions: "Retry." };
   serve({ ...COMPLETE, output: { ...PROPOSAL, subject: "goes_on", answer } }, NO_SPEC);

@@ -10,6 +10,12 @@ import type { Proposal } from "@/lib/proposal";
 // Commit plan gives it, once the field loses focus, and again over an answer the agent proposes after it: the commit
 // waits (`commitWhy`) while the proposal does not hold what the panel shows. A task's answer and a gate's alike.
 
+/** The person's version and the agent's latest, for a page whose session is replaced by another run (`keep`). */
+export interface AnswerDraft {
+  edited?: string | undefined;
+  agent?: string | undefined;
+}
+
 interface Stored<A> {
   runId: string;
   proposal: Proposal | undefined;
@@ -23,6 +29,8 @@ interface Stored<A> {
   max: number;
   /** The proposal with another answer. */
   withAnswer: (proposal: Proposal, answer: A) => Proposal;
+  /** Kept above a part that a new run mounts afresh, such as a gate's chat: the edit outlives it. */
+  keep?: { draft: AnswerDraft; onChange: (draft: AnswerDraft) => void } | undefined;
 }
 
 export function useStoredAnswer<A extends { instructions: string }>({
@@ -33,17 +41,19 @@ export function useStoredAnswer<A extends { instructions: string }>({
   editable,
   max,
   withAnswer,
+  keep,
 }: Stored<A>) {
   const edit = useEditProposal(runId);
-  const [edited, setEdited] = useState<string>();
+  const [edited, setEdited] = useState(keep?.draft.edited);
   const [sent, setSent] = useState<string>(); // the edited instructions on their way to the proposal
-  const [seen, setSeen] = useState(answer);
-  const [agent, setAgent] = useState(answer?.instructions); // the agent's latest version
+  const [seen, setSeen] = useState<A>();
+  const [agent, setAgent] = useState(keep?.draft.agent); // the agent's latest version
   const [replaced, setReplaced] = useState(false); // its answer replaced the person's stored edit
   if (answer && JSON.stringify(answer) !== JSON.stringify(seen)) {
     setSeen(answer);
     // another answer than the one the person's edit stored is the agent's
-    const agents = answer.instructions !== sent;
+    // or the person's own, which a new run's proposal holds as stored
+    const agents = answer.instructions !== sent && answer.instructions !== edited;
     const kept = agents && edited !== undefined && edited !== agent;
     if (agents) setAgent(answer.instructions);
     if (agents && !kept) setEdited(undefined);
@@ -73,6 +83,12 @@ export function useStoredAnswer<A extends { instructions: string }>({
     replaced && editable && !alone && !tooLong && answer !== undefined && unstored
       ? JSON.stringify(answer)
       : undefined;
+  const keepDraft = useEffectEvent(() => {
+    keep?.onChange({ edited, agent });
+  });
+  useEffect(() => {
+    keepDraft();
+  }, [edited, agent]);
   const storeAgain = useEffectEvent(() => {
     if (answer) write({ ...answer, instructions });
   });

@@ -23,14 +23,14 @@ const DISCARDED: Schemas["RunDetail"] = {
 };
 
 /** Serve the issue with `runs`; return the prepares asked and the starts' messages. */
-function serveIssue(runs: Schemas["RunOut"][]) {
+function serveIssue(runs: Schemas["RunOut"][], state: Schemas["TaskDetail"]["state"] = "idea") {
   const prepared: (string | null | undefined)[] = [];
   const started: (string | undefined)[] = [];
   const issue: Schemas["TaskDetail"] = {
     ...TASK,
     key: ISSUE,
     title: "Sign in with GitHub",
-    state: "idea",
+    state,
     runs,
   };
   server.use(
@@ -69,6 +69,14 @@ test.each([
     expect(prepared).toEqual([ISSUE]);
   },
 );
+
+test("a held task's chat has no panel before anything is proposed", async () => {
+  serveIssue([], "needs_human");
+  renderWithRouter(<PlanningChat project="acme" taskKey={ISSUE} />);
+
+  expect(await screen.findByRole("heading", { name: "Sign in with GitHub" })).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Plan" })).toBeNull();
+});
 
 test("a new chat opened with a message prefills it, editable, and prepares its session", async () => {
   const prepared: unknown[] = [];
