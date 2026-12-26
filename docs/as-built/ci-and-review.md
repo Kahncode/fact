@@ -147,7 +147,7 @@ The `request_review` activity picks who, the first of these that names someone:
 
 It asks nobody on a PR already merged, which covers a change set fact merged partly before a refusal.
 
-Each login is requested on its own, since GitHub refuses a whole request over one login. A refusal is logged; any other failure is raised after every login was tried, so the activity is retried, and once its retries are spent the run logs it and goes on.
+Each login is requested on its own, since GitHub refuses a whole request over one login. A refusal is logged; any other failure is raised after every login was tried, so the activity is retried unless the refusal is [final](workers.md#refused-calls). Once the activity has failed, the run logs it and goes on.
 
 ### Who counts
 
