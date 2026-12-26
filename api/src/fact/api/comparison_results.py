@@ -15,8 +15,8 @@ import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
+from fact.core.comparison_data import ArmResult, ComparedMeasure
 from fact.core.experiments import DEFAULT_VARIANT
-from pydantic import BaseModel, Field
 
 ENOUGH = (
     5  # an arm's ended runs before its numbers say anything, as an experiment's arms (`docs/as-built/web-pages.md`)
@@ -34,28 +34,6 @@ class MeasuredRun:
     cost_usd: float | None = None  # None: not known whole
     machine_seconds: float = 0
     scores: dict[str, float] = field(default_factory=dict)
-
-
-class ComparedMeasure(BaseModel):
-    """A measure of an arm, and how it changed against the default on the same tasks."""
-
-    value: float
-    # relative for a cost or a time (-0.2: a fifth less), a difference for a score; None: the default's own, or no task
-    # both have it on
-    change: float | None = None
-    tasks: int = 0  # how many tasks that change was read on
-
-
-class ArmResult(BaseModel):
-    """An arm's runs, over every task or one: how many ended and succeeded, then what the successful ones measured."""
-
-    variant: str  # `default` for the default
-    ended: int = 0
-    running: int = 0
-    succeeded: int = 0
-    cost_usd: ComparedMeasure | None = None
-    machine_seconds: ComparedMeasure | None = None
-    scores: dict[str, ComparedMeasure] = Field(default_factory=dict)
 
 
 @dataclass(frozen=True)

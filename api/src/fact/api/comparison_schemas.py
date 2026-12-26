@@ -3,8 +3,8 @@
 from datetime import datetime
 from enum import StrEnum
 
-from fact.api.comparison_results import ArmResult
 from fact.core.benchmarks import MAX_REPETITIONS
+from fact.core.comparison_data import ArmResult, ComparisonReport, NextStep
 from fact.core.enums import RunOutcome, RunStatus
 from pydantic import BaseModel, Field
 
@@ -56,6 +56,20 @@ class ComparisonWait(StrEnum):
     BACKGROUND_RUNS = "background_runs"  # another scoring or benchmark run goes
 
 
+class ReportLine(BaseModel):
+    """A comparison's latest report in the list."""
+
+    next_step: NextStep
+    summary: str  # one line
+
+
+class ComparisonReportOut(ComparisonReport):
+    """A comparison's latest report, whole."""
+
+    run_id: str  # the analysis run that wrote it
+    recorded_at: datetime
+
+
 class ComparisonRow(BaseModel):
     """A comparison in the list: what it compares and how far it is."""
 
@@ -72,6 +86,7 @@ class ComparisonRow(BaseModel):
     ended_at: datetime | None = None
     stopped_by: str | None = None
     end_reason: str | None = None  # why it ended early
+    latest_report: ReportLine | None = None
 
 
 class ComparedTask(BaseModel):
@@ -92,7 +107,10 @@ class ComparisonOut(ComparisonRow):
     score_names: list[str] = Field(default_factory=list)  # a scorer's main one (named as it is) first, then by name
     results: list[ArmResult]
     task_results: list[ComparedTask]
-    report: None = None  # its agent's report, once one is written
+    report: ComparisonReportOut | None = None  # the latest its agent wrote; None: none yet
+    # a report asked for waits for these runs to end and be scored, then is written by itself; None: none waits
+    runs_left_to_score: int | None = None
+    analysis_run_id: str | None = None  # the analysis run going now, which writes the next report
 
 
 class NotCounted(StrEnum):

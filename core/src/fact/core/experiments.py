@@ -24,7 +24,7 @@ DEFAULT_VARIANT = "default"  # reserved: the project as it is, never a variant's
 NAME_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,62}$"  # an experiment's name: part of its analysis task's key
 _NAME = re.compile(NAME_PATTERN)
 CRON_FIELDS = 5  # `analyze`: minute, hour, day of month, month, day of week, in UTC
-REPORT_KEY = "report"  # an analysis run's output: its `ExperimentReport`
+REPORT_KEY = "report"  # an analysis run's output: its `ExperimentReport`, or a comparison's `ComparisonReport`
 _TOLERANCE = 1e-9  # probabilities such as 0.1 + 0.2 + 0.7 add up to a hair over 1
 _HASH_BYTES = 8
 
@@ -169,7 +169,7 @@ class RecordExposureInput(BaseModel):
     stage: str | None = None
 
 
-Recommendation = Literal["continue", "ship", "stop"]
+Recommendation = Literal["continue", "ship", "drop"]
 Confidence = Literal["directional", "moderate", "strong"]
 
 

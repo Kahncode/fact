@@ -10,15 +10,15 @@ import { ActionError } from "@/components/improve/improve-actions";
 import { AdminOnly } from "@/components/settings/edit-button";
 import { useOpenEdit } from "@/components/settings/use-open-edit";
 import { rememberChatPlace, type ChatPlace } from "@/lib/chat-place";
-import { shipMessage, stopMessage } from "@/lib/improve";
+import { shipMessage, dropMessage } from "@/lib/improve";
 
 // What a person decides of an experiment (docs/spec/experiments.md, Experiments), beside what its report recommends:
-// Ship and Stop, each an AI edit seeded with the latest report, an admin's, in fact or with the person's own agent
+// Ship and Drop, each an AI edit seeded with the latest report, an admin's, in fact or with the person's own agent
 // (`AgentSplitButton`), whose prompt holds the same.
 
 type Detail = Schemas["ExperimentDetail"];
 
-/** The latest report whole, as Ship's and Stop's prompts hold it. */
+/** The latest report whole, as Ship's and Drop's prompts hold it. */
 function reportOf(experiment: Detail) {
   const [latest] = experiment.reports;
   if (!latest) return undefined;
@@ -105,19 +105,19 @@ function Ship({ project, experiment, decide }: DecisionProps) {
   );
 }
 
-function Stop({ project, experiment, decide }: DecisionProps) {
+function Drop({ project, experiment, decide }: DecisionProps) {
   const openEdit = useOpenEdit(project);
-  const stop = useAgentStart({
-    label: "Stop",
+  const drop = useAgentStart({
+    label: "Drop",
     project,
     chat: {
       chat: "edit",
-      message: stopMessage(experiment.name),
+      message: dropMessage(experiment.name),
       attached: reportOf(experiment),
     },
     inFact: () => {
       decide.mutate(
-        { decision: "stop" },
+        { decision: "drop" },
         {
           onSuccess: () => {
             openEdit();
@@ -130,12 +130,12 @@ function Stop({ project, experiment, decide }: DecisionProps) {
     <AdminOnly>
       {(disabled) => (
         <AgentSplitButton
-          label="Stop"
-          start={stop}
+          label="Drop"
+          start={drop}
           variant="secondary"
           size="sm"
           disabled={disabled || !experiment.declared}
-          pending={decide.isPending && decide.variables.decision === "stop"}
+          pending={decide.isPending && decide.variables.decision === "drop"}
         />
       )}
     </AdminOnly>
@@ -147,7 +147,7 @@ export function Decide({ project, experiment }: { project: string; experiment: D
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Ship project={project} experiment={experiment} decide={decide} />
-      <Stop project={project} experiment={experiment} decide={decide} />
+      <Drop project={project} experiment={experiment} decide={decide} />
       <ActionError error={decide.error} what="open AI edit" />
     </div>
   );

@@ -8,8 +8,10 @@ is gone: nothing here reads the project's config but why a waiting one waits.
 
 from collections.abc import Sequence
 
+from fact.api.analysis_requests import runs_left
 from fact.api.authors import author_name
 from fact.api.candidates import candidates
+from fact.api.comparison_reports import latest_report, report_lines
 from fact.api.comparison_results import MeasuredRun, results, too_few
 from fact.api.comparison_runs import (
     CountedRun,
@@ -30,10 +32,11 @@ from fact.api.comparison_schemas import (
     ComparisonUse,
     ComparisonWait,
     NotCounted,
+    ReportLine,
 )
 from fact.api.experiments import latest_scores
 from fact.api.pools import project_member
-from fact.api.run_start import ACTIVE_STATUSES
+from fact.api.run_start import ACTIVE_STATUSES, active_run_id
 from fact.core.access_models import User
 from fact.core.benchmarks import BenchmarkTask
 from fact.core.comparisons import Comparison, ComparisonTask
@@ -41,6 +44,7 @@ from fact.core.enums import RunOutcome, RunTrigger
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
+from fact.core.tasks import analyze_comparison_name, internal_key
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,10 +52,10 @@ BACKGROUND = (RunTrigger.SCORE, RunTrigger.BENCHMARK)
 
 
 async def comparison_rows(
-    session: AsyncSession, project_id: int, *, limit: int, offset: int
+    session: AsyncSession, project: Project, *, limit: int, offset: int
 ) -> tuple[list[ComparisonRow], int]:
     """Return a page of the project's comparisons, newest first, and how many it has."""
-    mine = Comparison.project_id == project_id
+    mine = Comparison.project_id == project.id
     query = select(Comparison).where(mine).order_by(Comparison.id.desc()).limit(limit).offset(offset)
     rows = list(await session.scalars(query))
     total = await session.scalar(select(func.count()).select_from(Comparison).where(mine)) or 0
@@ -59,7 +63,9 @@ async def comparison_rows(
     scopes = {row.id: scope_of(row, tasks[row.id]) for row in rows}
     progress = await progress_of(session, list(scopes.values()))
     people = await _people(session, rows)
-    return [_row(row, tasks[row.id], scopes[row.id], progress[row.id], people) for row in rows], total
+    lines = await report_lines(session, project, [row.id for row in rows])
+    found = [_row(row, tasks[row.id], scopes[row.id], progress[row.id], people) for row in rows]
+    return [each.model_copy(update={"latest_report": lines.get(each.id)}) for each in found], total
 
 
 async def _people(session: AsyncSession, rows: Sequence[Comparison]) -> dict[int, str]:
@@ -102,12 +108,20 @@ async def comparison_out(settings: Settings, session: AsyncSession, project: Pro
     counted = await counted_runs(session, [scope])
     ended = sum(run.ended for run in counted)
     listed = _row(row, tasks, scope, Progress(ended, len(counted) - ended), await _people(session, [row]))
-    measured = await _measured(session, counted)
+    measured = await measured_runs(session, counted)
     names = _score_names(row, measured)
     found = results(measured, scope.arms, scope.tasks, names)
     waits = await _waits_for(settings, session, project) if listed.state == ComparisonState.WAITING else None
+    report = await latest_report(session, project, row.id)
+    line = ReportLine(next_step=report.next_step, summary=report.summary) if report is not None else None
     return ComparisonOut(
-        **listed.model_dump(),
+        **listed.model_dump(exclude={"latest_report"}),
+        latest_report=line,
+        report=report,
+        runs_left_to_score=await runs_left(settings, session, project, row.experiment, row.id),
+        analysis_run_id=await active_run_id(
+            session, project.name, internal_key(project.name, analyze_comparison_name(row.id))
+        ),
         waits_for=waits,
         too_few_runs=too_few(found),
         score_names=names,
@@ -121,7 +135,7 @@ def _score_names(row: Comparison, runs: Sequence[MeasuredRun]) -> list[str]:
     return sorted(names, key=lambda name: (name not in row.scorers, name))
 
 
-async def _measured(session: AsyncSession, counted: Sequence[CountedRun]) -> list[MeasuredRun]:
+async def measured_runs(session: AsyncSession, counted: Sequence[CountedRun]) -> list[MeasuredRun]:
     """Return the runs with what they measured."""
     ids = [run.run_id for run in counted]
     query = select(Run.id, Run.cost_usd, Run.cost_unknown_steps, Run.machine_seconds).where(Run.id.in_(ids))

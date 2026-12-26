@@ -414,4 +414,4 @@ A report's `StatusChip` (Continue `running`, Ship `passed`, Stop `failed`) with 
 
 ### AdminOnly
 
-New experiment, New scorer, Ship and Stop need an admin. For anyone else they are disabled, with a tooltip saying so.
+New experiment, New scorer, Ship and Drop need an admin. For anyone else they are disabled, with a tooltip saying so.

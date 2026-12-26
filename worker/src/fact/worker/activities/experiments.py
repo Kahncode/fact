@@ -5,12 +5,14 @@ Experiments' control activities (`fact.core.experiments`, `fact.sdk.experiments`
   stage; the API keeps the first, so a retry or a second call changes nothing.
 - `read_experiment`: what an analysis run analyses (`ExperimentData`), `GET /runner/runs/{id}/experiment`, read by
   the API from the run's task: the experiment, its exposed runs per arm and sampled transcripts.
+- `read_comparison`: the same for a comparison's analysis run (`ComparisonData`), `GET /runner/runs/{id}/comparison`.
 """
 
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import READ_EXPERIMENT, RECORD_EXPOSURE
+from fact.core.activity_contract import READ_COMPARISON, READ_EXPERIMENT, RECORD_EXPOSURE
+from fact.core.comparison_data import ComparisonData, ReadComparisonInput
 from fact.core.experiment_stats import ExperimentData, ReadExperimentInput
 from fact.core.experiments import RecordExposureInput
 from fact.core.logging import bind_run, get_logger
@@ -24,7 +26,7 @@ SERVER_ERROR = 500
 
 
 class ExperimentActivities:
-    """A run's exposures recorded, and an analysis run's experiment read."""
+    """A run's exposures recorded, and what an analysis run analyses read."""
 
     def __init__(self, api_base_url: str, http_client: httpx.AsyncClient) -> None:
         self._base = api_base_url.rstrip("/") + API_PREFIX
@@ -42,6 +44,11 @@ class ExperimentActivities:
     async def read_experiment(self, spec: ReadExperimentInput) -> ExperimentData:
         response = await self._send(spec.run_id, "get", f"{self._base}/runner/runs/{spec.run_id}/experiment", None)
         return ExperimentData.model_validate(response.json())
+
+    @activity.defn(name=READ_COMPARISON)
+    async def read_comparison(self, spec: ReadComparisonInput) -> ComparisonData:
+        response = await self._send(spec.run_id, "get", f"{self._base}/runner/runs/{spec.run_id}/comparison", None)
+        return ComparisonData.model_validate(response.json())
 
     async def _send(self, run_id: str, method: str, url: str, body: Any) -> httpx.Response:  # noqa: ANN401 - JSON
         """Send `body`; a 4xx will not get better on retry, anything else is left to the activity's retry policy."""

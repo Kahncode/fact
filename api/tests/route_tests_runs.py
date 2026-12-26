@@ -87,6 +87,9 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runner/runs/{run_id}/experiment", "GET"): [
         "test_experiments.test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_reads_its_experiment",
     ],
+    ("/api/v1/runner/runs/{run_id}/comparison", "GET"): [
+        "test_comparison_reports.test_the_agent_is_given_each_arms_results_and_the_task_left_out_with_why",
+    ],
     ("/api/v1/projects/{project}/experiments", "GET"): [
         "test_experiments.test_the_list_and_detail_count_exposed_runs_per_arm_with_their_measures_and_latest_report",
     ],
@@ -101,10 +104,10 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_experiment_runs.test_run_on_a_task_refuses_an_unknown_experiment_or_variant_and_keeps_the_starts_refusals",
     ],
     ("/api/v1/projects/{project}/experiments/{name}/ship", "POST"): [
-        "test_experiments.test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report",
+        "test_experiments.test_ship_and_drop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report",
     ],
-    ("/api/v1/projects/{project}/experiments/{name}/stop", "POST"): [
-        "test_experiments.test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report",
+    ("/api/v1/projects/{project}/experiments/{name}/drop", "POST"): [
+        "test_experiments.test_ship_and_drop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report",
     ],
     ("/api/v1/runs", "POST"): [
         "test_run_start.test_refuses_unfinished_dependencies",

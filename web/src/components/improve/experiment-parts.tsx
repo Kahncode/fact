@@ -15,7 +15,7 @@ type Recommendation = Schemas["ReportOut"]["recommendation"];
 const RECOMMENDATIONS: Record<Recommendation, { status: Status; label: string }> = {
   continue: { status: "running", label: "Continue" },
   ship: { status: "passed", label: "Ship" },
-  stop: { status: "failed", label: "Stop" },
+  drop: { status: "failed", label: "Drop" },
 };
 
 export function ArmTags({ experiment }: { experiment: Experiment }) {

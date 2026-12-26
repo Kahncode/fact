@@ -208,7 +208,7 @@ export function useRunExperiment(project: string, name: string) {
 }
 
 /**
- * Ship (keeping `variant`) or Stop: start the project's AI edit seeded with the experiment's latest report.
+ * Ship (keeping `variant`) or Drop: start the project's AI edit seeded with the experiment's latest report.
  */
 export function useDecideExperiment(project: string, name: string) {
   const client = useQueryClient();
@@ -217,7 +217,7 @@ export function useDecideExperiment(project: string, name: string) {
       decision,
       variant,
     }: {
-      decision: "ship" | "stop";
+      decision: "ship" | "drop";
       variant?: string | undefined;
     }) => {
       const path = { params: { path: { project, name } } };
@@ -227,7 +227,7 @@ export function useDecideExperiment(project: string, name: string) {
               ...path,
               body: { variant: variant ?? null },
             })
-          : await api.POST("/api/v1/projects/{project}/experiments/{name}/stop", path);
+          : await api.POST("/api/v1/projects/{project}/experiments/{name}/drop", path);
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },

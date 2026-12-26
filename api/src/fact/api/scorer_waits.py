@@ -10,15 +10,16 @@ when something asks for it, until that ask had it scored once, whatever the scor
 - a stored Score past runs range (`ScorerRow.ranges`), for the runs that ended in it and that the scorer's version had
   not scored when the person asked: each until it is scored after that;
 - an analysis waiting for its scorers (`AnalysisRequest`, `fact.api.analysis_requests`), for the experiment's runs that
-  had ended when it was asked and that the scorer has never scored (`analysed_runs`).
+  had ended when it was asked and that the scorer has never scored (`analysed_runs`); or a comparison's report, for the
+  runs that count for the comparison, those done before it that no benchmark setting had scored included.
 
 So a new config version, which is a new version of every scorer, asks for nothing.
 
 Oldest ended first. A run the scorer gave no scores for keeps waiting, so a later batch takes it again, until
 `MAX_TRIES` scoring runs that answered (ended `succeeded` or `nothing_to_do`) were given it (`scoring_run_targets`):
 then it is left unscored, so a run the scorer always skips (one that left no result) never keeps starting scoring runs
-nor holds back the runs after it. Tries count across versions; a person's ask (a range, an analysis) counts those since
-it. A scoring run that failed spends no try: the failure cap holds its scorer task instead
+nor holds back the runs after it. Tries count across versions; a person's ask (a range, an experiment's analysis) counts those
+since it. A scoring run that failed spends no try: the failure cap holds its scorer task instead
 (`fact.api.scoring_starts`).
 """
 
@@ -26,6 +27,7 @@ from datetime import datetime
 from itertools import islice
 from typing import Any
 
+from fact.api.comparison_runs import counted_ids, scope_by_id
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.benchmarks import BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
@@ -116,15 +118,28 @@ def analysed_runs(experiment: str, asked_at: datetime) -> ColumnElement[bool]:
     )
 
 
-def _to_analyse(scorer: ScorerRow, request: AnalysisRequest) -> ColumnElement[bool]:
-    asked = analysed_runs(request.experiment, request.requested_at)
-    return and_(asked, _never_scored(scorer), _tries_left(scorer, request.requested_at))
+async def _covered(session: AsyncSession, request: AnalysisRequest) -> ColumnElement[bool]:
+    """Select the runs the analysis reads: the experiment's, or those that count for the comparison."""
+    if request.comparison_id is None:
+        return analysed_runs(request.experiment, request.requested_at)
+    counted = counted_ids(await scope_by_id(session, request.comparison_id)).subquery()
+    return Run.id.in_(select(counted.c.run_id))
+
+
+def _to_analyse(scorer: ScorerRow, request: AnalysisRequest, covered: ColumnElement[bool]) -> ColumnElement[bool]:
+    # a benchmark run had its tries as it ended, before the comparison's report was asked
+    since = request.requested_at if request.comparison_id is None else None
+    return and_(covered, _never_scored(scorer), _tries_left(scorer, since))
 
 
 async def runs_to_analyse(session: AsyncSession, request: AnalysisRequest, scorers: list[ScorerRow]) -> int:
-    """Count the runs the analysis still waits for: those one of `scorers` has left to score."""
-    left = or_(false(), *(_to_analyse(scorer, request) for scorer in scorers))
-    query = select(func.count()).select_from(Run).where(_scorable(request.project_id), left)
+    """Count the runs the analysis waits for: those one of `scorers` has left to score, and a comparison's still going."""
+    covered = await _covered(session, request)
+    to_score = or_(false(), *(_to_analyse(scorer, request, covered) for scorer in scorers))
+    left = and_(_scorable(request.project_id), to_score)
+    if request.comparison_id is not None:
+        left = or_(left, and_(covered, Run.status != RunStatus.FINISHED))
+    query = select(func.count()).select_from(Run).where(left)
     return await session.scalar(query) or 0
 
 
@@ -152,7 +167,7 @@ async def waiting_runs(session: AsyncSession, scorer: ScorerRow, limit: int | No
     asked = or_(
         Run.id.in_(benched) if benched else false(),
         _in_ranges(scorer),
-        *(_to_analyse(scorer, request) for request in requests),
+        *[_to_analyse(scorer, request, await _covered(session, request)) for request in requests],
     )
     ended = select(Run.ended_at, Run.id).where(_scorable(scorer.project_id)).order_by(Run.ended_at, Run.id)
     found = {(ended_at, run_id) for ended_at, run_id in await session.execute(ended.where(asked).limit(limit))}

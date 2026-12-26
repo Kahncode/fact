@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 
 // An experiment's actions, for its header (docs/spec/experiments.md, Experiments): Analyze, the main one, which has the
 // experiment's scorers score the runs they never did, then starts a run of fact's built-in `analyze`, in fact or with
-// the person's agent (`AgentSplitButton`); and Run on a task. Ship and Stop are beside the report (`Decide`).
+// the person's agent (`AgentSplitButton`); and Run on a task. Ship and Drop are beside the report (`Decide`).
 
 type Detail = Schemas["ExperimentDetail"];
 

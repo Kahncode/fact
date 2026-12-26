@@ -43,6 +43,7 @@ from fact.core.activity_contract import (
     PREPARE_CHAT,
     PREPARE_WORKSPACE,
     PUSH_BRANCH,
+    READ_COMPARISON,
     READ_EXPERIMENT,
     READ_OPEN_TASKS,
     READ_POOL_HOLD,
@@ -213,6 +214,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RECORD_SCORES: _CONTROL,
     # the run's own bookkeeping, which a dry run writes too: the analysis counts only live runs
     RECORD_EXPOSURE: _CONTROL,
+    READ_COMPARISON: _CONTROL,  # reads only
     READ_EXPERIMENT: _CONTROL,  # reads only
     COLLECT_COMMENTS: _CONTROL,
     POST_REPLIES: _EXTERNAL,

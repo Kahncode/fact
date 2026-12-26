@@ -83,6 +83,6 @@ test("a run adds its task to the benchmarks only when its read says it can", asy
 
   unmount();
   renderWithRouter(<RunActions run={runDetail({ ...run, id: "r2", status: "running" })} />);
-  expect(await screen.findByRole("button", { name: "Stop" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Drop" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Add to benchmarks" })).toBeNull();
 });

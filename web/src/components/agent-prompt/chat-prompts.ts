@@ -217,7 +217,7 @@ function analyzePrompt(
     ...(chat.description ? [untrustedBlock("the experiment's description", chat.description)] : []),
     `${calling(facts, "Read")}\n\n- The experiment, its arms with their measures and scores, its exposed runs and its earlier reports: \`GET ${api}/projects/${project}/experiments/${name}\`\n- One run, with its steps, cost and pull requests: \`GET ${api}/runs/<run_id>\`\n- A run's scores: \`GET ${api}/runs/<run_id>/scores\``,
     "How to judge it:\n\n- Hold the variant against the description: what is tried, what counts as a win, what to watch.\n- Compare medians with their intervals. Intervals that overlap widely show no difference.\n- Count only exposed runs. A forced run's task was picked by a person.\n- Split by work type and complexity, and read a few runs to explain a difference you see.\n- Say how sure you are, and what more runs would settle.",
-    "End with a recommendation, **continue**, **ship** or **stop**, and its main reason. Change nothing: I decide.",
+    "End with a recommendation, **continue**, **ship** or **drop**, and its main reason. Change nothing: I decide.",
   ];
 }
 
