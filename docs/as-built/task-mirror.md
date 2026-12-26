@@ -258,7 +258,7 @@ A held task shows its own hold even when its whole project is paused or held.
 
 Each task carries its newest run: its trigger (so an open planning run shows as planning), its PRs, and, while it goes, its stage and what it waits for.
 
-Closed planning session tasks are left out of the closed list unless it is filtered to a state only closed tasks have. The tasks of scorers, benchmarks, experiment analyses and gates' chats are in no list.
+Closed planning session tasks are left out of the closed list unless it is filtered to a state only closed tasks have. The tasks of scorers, benchmarks, analyses of experiments and comparisons, and gates' chats are in no list.
 
 `GET /projects/{project}/tracker` links the tracker's own task list and its search for the page's text and filters.
 

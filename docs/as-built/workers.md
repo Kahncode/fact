@@ -125,7 +125,7 @@ None of the `record_*` activities, `notify`, `report_status` and `write_handoff`
 | `open_change_set` to `merge_change_set`, reviews, replies | The change set on GitHub | [Change sets](change-sets.md) |
 | `write_handoff` | The note left for the task's next run | [Run lifecycle](run-lifecycle.md) |
 | `dispatch_github_runner`, `cancel_github_runner` | A `github` pool's job | [GitHub runners](github-runners.md) |
-| `record_scores`, `record_exposure`, `read_experiment` | Scoring and experiments | [Experiments and benchmarks](experiments-and-benchmarks.md) |
+| `record_scores`, `record_exposure`, `read_experiment`, `read_comparison` | Scoring, experiments and comparisons | [Experiments and benchmarks](experiments-and-benchmarks.md) |
 
 `record_run_started` stores the run's `worker_version`, `fact_version`, `home_sha` and `config_version`, those of the version its worker serves, and the workflow's stage manifest, so a run keeps the graph of the version that ran it.
 

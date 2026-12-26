@@ -93,13 +93,13 @@ An ended run waits for a scorer when something asks for it, until that ask had i
 - the scorer's `sample` rate, by a stable hash of scorer and run, for the runs that ended since the scorer first appeared, until the scorer has scored them;
 - the project's `benchmarks.scorers`, for every benchmark run whose fill recorded them, as it ends, until the scorer has scored it;
 - a **Score past runs** range (`POST /api/v1/projects/{project}/scorers/{name}/score`, a member's, audited), for the runs that ended in it and that the scorer's version had not scored when the person asked, until they are scored after that. The range is stored with that moment and version. The last 50 are kept per scorer, and the same range asked again replaces the first;
-- an experiment's [analysis](#analysis) that waits for its scores, for the runs it covers that the scorer has never scored. An experiment that lists the scorer asks for nothing by itself.
+- an experiment's [analysis](#analysis) that waits for its scores, for the runs it covers that the scorer has never scored. An experiment that lists the scorer asks for nothing by itself. A comparison's [report](#comparisons) asks the same for the runs that count for it.
 
 A scoring run is never scored, and a run that never started never waits.
 
 Waiting runs are read from state at each call, oldest ended first. A `sample` is applied to at most 2,000 ended runs per call, read apart from the runs a benchmark, a range or an analysis asked for, so the runs it leaves out never hide those. Only the ranges and the analyses asked for are stored.
 
-A run the scorer leaves out keeps waiting and a later batch takes it again, until two scoring runs that ended `succeeded` or `nothing_to_do` were given it (`scoring_run_targets`), whatever their version. A range or an analysis counts those started since it was asked, so asking again tries again. Without that limit, a run the scorer always skips would keep starting scoring runs and hold back the runs after it. A failed scoring run spends no try.
+A run the scorer leaves out keeps waiting and a later batch takes it again, until two scoring runs that ended `succeeded` or `nothing_to_do` were given it (`scoring_run_targets`), whatever their version. A range or an experiment's analysis counts those started since it was asked, so asking again tries again. A comparison's report counts them all, because its benchmark runs had their tries as they ended. Without that limit, a run the scorer always skips would keep starting scoring runs and hold back the runs after it. A failed scoring run spends no try.
 
 ### Scoring runs
 
@@ -234,7 +234,7 @@ Its runs are never listed on it. They are found through what they ran (`fact.api
 
 A run still needs a point (`benchmark_runs.point_id`). The default's is the task's ordinary one at the current key, so the timeline shows it too. A variant's names the variant, and only holds its runs. `benchmark_runs.comparison_id` says which comparison started a run.
 
-`fact.api.comparison_steps` moves comparisons on, from the database alone, at each benchmark run's end and before each background start:
+`fact.api.comparison_steps` moves comparisons on, from the database alone, at each benchmark run's end, before each background start and at each full sync pass:
 
 - **Next run.** On each task with no run going, the variant with the fewest runs is next, so they take turns. Comparisons go before the fill, the oldest first, each run at the version current when it starts.
 - **A task is left out**, with the reason, when a run of it succeeded without an exposure to the experiment, or when the benchmark task was deleted. The others go on.
@@ -255,9 +255,9 @@ The results (`fact.api.comparison_results`) give each variant's ended and succee
 
 **The report** (`fact.core.comparison_data.ComparisonReport`) names a next step (`ship`, `try_live`, `run_more` or `drop`), the best variant, one line, the ranking with a reason per variant, and the whole text. The built-in `analyze` workflow writes it, on the comparison's own analysis task, `fact:<project>/analyze-comparison.<id>`. Its agent reads each arm's results over every task and per task, the tasks left out with why, each run's figures, how many runs each scorer left without a score, and the end of a transcript from up to three runs per arm.
 
-What was compared is not in the answer's schema, so the workflow checks it: a report that does not rank every variant and the default once is asked for once more, then the run fails.
+What was compared is not in the answer's schema, so the workflow checks it: a report that does not rank every variant and the default once, whose best variant is not the first ranked, or that says `ship` or `try_live` with the default as the best is asked for once more, then the run fails.
 
-A comparison that finishes asks for its report itself, in the transaction that ends it (`comparison_steps.settle`, a row of `analysis_requests`), so one end never asks twice. The request waits as an experiment's does ([Analysis](#analysis)), for the comparison's runs still going and for those its scorers have left to score, a run done before it that no benchmark setting had scored included. The full sync pass settles the comparisons too, for a run's end the API missed as it restarted. It is a start of fact's own: in a paused project it waits.
+A comparison that finishes asks for its report itself, in the transaction that ends it (`comparison_steps.settle`, a row of `analysis_requests`), so one end never asks twice. The request waits as an experiment's does ([Analysis](#analysis)), for the comparison's runs still going and for those its scorers have left to score, a run done before it that no benchmark setting had scored included. The full sync pass makes up for a run's end the API missed as it restarted. The report's run is a start of fact's own: in a paused project it waits.
 
 One that was stopped or ended early asks for none, nor does one that finished before fact wrote reports. **Analyze** asks for it, on any comparison that ended.
 
