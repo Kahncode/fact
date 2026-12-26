@@ -171,6 +171,14 @@ A table whose columns say nothing stays a table there, scrolling sideways in its
 
 With `banner` it is page-level: one line, full width, no radius, only a bottom border ([Page banners](components-product.md#page-banners)).
 
+### ActionError
+
+`ui/action-error`. Why an action was refused: one red line (Small, `status-failed`, `role="alert"`) beside its button, never a box. It shows nothing without an error.
+
+- `what` is the action, as "Could not …" goes on: `<ActionError error={drop.error} what="drop the task" />` reads "Could not drop the task: it has a run going." Without it the line is the reason alone, where what was asked is plain, as in the action's own form.
+- `className` places it: `basis-full` on a row of its own under a wrapping row of buttons, `lg:text-right` under buttons at the right of a wide page. Inside a `⋯` sheet, which closes on the pick, it sits in `OutsideSheet`.
+- A page or a section that could not load is [`ErrorState`](patterns.md#error) instead.
+
 ### FoldedCard
 
 `ui/folded-card`. A closed card for what is read less often on a long page of the [narrow layout](patterns.md#the-narrow-layout), such as an Inbox item's Runs and Details. Its 44 px row has the title, its one number or few words at the right, and a chevron; opened, its content is under a rule. With `open` it starts opened, for what is read first, such as a run's handoff note.

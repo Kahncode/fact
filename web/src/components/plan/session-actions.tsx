@@ -4,6 +4,7 @@ import { useDiscardEdit } from "@/api/edit-queries";
 import { useDiscardDraft } from "@/api/planning-queries";
 import { OutsideSheet } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
@@ -111,13 +112,9 @@ export function DiscardButton({
           }}
         />
       )}
-      {discard.error && (
-        <OutsideSheet>
-          <p role="alert" className="basis-full text-sm text-status-failed">
-            Could not discard: {discard.error.message}
-          </p>
-        </OutsideSheet>
-      )}
+      <OutsideSheet>
+        <ActionError error={discard.error} what="discard" className="basis-full" />
+      </OutsideSheet>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered, done } from "@/api/refusal";
 import { API_POLL_MS } from "@/lib/refresh-times";
 
 // The kill switch (docs/spec/operations.md, Kill switch): the factory's halt, Halt, Release and Stop all. Admin's
@@ -11,19 +11,14 @@ import { API_POLL_MS } from "@/lib/refresh-times";
 /** The factory's halt, as Admin's Danger zone reads it (a factory admin's route); null while not halted. */
 export const haltQuery = queryOptions({
   queryKey: ["admin", "halt"],
-  queryFn: async () => {
-    const { data, error, response } = await api.GET("/api/v1/admin/halt");
-    if (!response.ok) throw refusal(error, response);
-    return data ?? null;
-  },
+  queryFn: () => answered(api.GET("/api/v1/admin/halt")),
 });
 
 /** What the session says holds the whole factory, for the banners of every page: one read for the two of them. */
 const sessionHoldsQuery = queryOptions({
   queryKey: ["session", "holds"],
   queryFn: async () => {
-    const { data, error, response } = await api.GET("/api/v1/auth/session");
-    if (!response.ok || !data) throw refusal(error, response);
+    const data = await answered(api.GET("/api/v1/auth/session"));
     return { halt: data.halt ?? null, upgrade: data.upgrade ?? null };
   },
   refetchInterval: API_POLL_MS,
@@ -60,11 +55,7 @@ export function useHalt() {
   const client = useQueryClient();
   const refetch = useRefetchHalt();
   return useMutation({
-    mutationFn: async (reason: string) => {
-      const { data, error, response } = await api.PUT("/api/v1/admin/halt", { body: { reason } });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (reason: string) => answered(api.PUT("/api/v1/admin/halt", { body: { reason } })),
     onSuccess: (halt) => {
       client.setQueryData(haltQuery.queryKey, halt);
       return refetch();
@@ -76,10 +67,7 @@ export function useReleaseHalt() {
   const client = useQueryClient();
   const refetch = useRefetchHalt();
   return useMutation({
-    mutationFn: async (reason: string) => {
-      const { error, response } = await api.DELETE("/api/v1/admin/halt", { body: { reason } });
-      if (!response.ok) throw refusal(error, response);
-    },
+    mutationFn: (reason: string) => done(api.DELETE("/api/v1/admin/halt", { body: { reason } })),
     onSuccess: () => {
       client.setQueryData(haltQuery.queryKey, null);
       client.setQueryData(sessionHoldsQuery.queryKey, (held) => held && { ...held, halt: null });
@@ -91,13 +79,12 @@ export function useReleaseHalt() {
 export function useStopAllRuns() {
   const refetch = useRefetchHalt();
   return useMutation({
-    mutationFn: async (reason: string) => {
-      const { data, error, response } = await api.POST("/api/v1/admin/runs/stop", {
-        body: { reason },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (reason: string) =>
+      answered(
+        api.POST("/api/v1/admin/runs/stop", {
+          body: { reason },
+        }),
+      ),
     onSuccess: refetch,
   });
 }

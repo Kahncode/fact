@@ -31,7 +31,8 @@ function Week({
   if (insights.isError) {
     return (
       <ErrorState
-        message="Could not load the last 7 days."
+        message="Could not load the last 7 days"
+        error={insights.error}
         onRetry={() => void insights.refetch()}
       />
     );

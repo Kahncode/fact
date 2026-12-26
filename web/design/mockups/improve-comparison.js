@@ -150,7 +150,7 @@
   }
   function body(state, phone) {
     if (state === "Loading") return loading("Loading the comparison…");
-    if (state === "Error") return errorBox("Could not load the comparison.");
+    if (state === "Error") return errorBox("Could not load the comparison: the API did not answer.");
     return head(state, phone) + result(state, phone) + report(state) + byTask(state, phone) + runs(state, phone);
   }
   const over = (state) => (state === "Stop asks first" ? dialog("Stop this comparison?", `<p style="margin:0">Its run in progress is stopped, and the 19 others never start. The 7 that ended stay, with their results.</p><p class="cap" style="margin:0;font-size:14px">Comparing again later runs only what is missing.</p>`, btn("Cancel", { icon: "close" }) + btn("Stop comparison", { variant: "destructive", icon: "stop" })) : "");

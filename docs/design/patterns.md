@@ -61,7 +61,10 @@ A list a filter emptied gets one quiet line with Clear filters (`NoMatch`), neve
 
 ### Error
 
-When nothing could be read, `ErrorState` shows an error callout saying what failed, with Try again (secondary, small, `retry`).
+Both say what failed, then the API's reason:
+
+- **A page or a section that could not load** is `ErrorState`: an error callout, with Try again (secondary, small, `retry`).
+- **An action that was refused** is [`ActionError`](components.md#actionerror): a red line beside its button, never a callout.
 
 ### Times
 

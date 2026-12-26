@@ -3,11 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import type { Schemas } from "@/api/client";
 import { scorersQuery, useScorePastRuns } from "@/api/improve-queries";
 import { DataTable } from "@/components/data-table";
-import { ActionError, ChoiceButton } from "@/components/improve/improve-actions";
+import { ChoiceButton } from "@/components/improve/improve-actions";
 import { ImproveNav } from "@/components/improve/improve-nav";
 import { Page } from "@/components/page";
 import { EditButton } from "@/components/settings/edit-button";
 import { Empty, LiveQuery } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Tag } from "@/components/ui/chip";
 import { formatUsd } from "@/lib/format";
 import { NEW_SCORER_PROMPT, shortVersion } from "@/lib/improve";
@@ -158,7 +159,7 @@ export function ScorersView({ project }: { project: string }) {
         query={scorers}
         source="the scorers"
         loading="Loading the scorers…"
-        failed="Could not load the scorers."
+        failed="Could not load the scorers"
         quiet
       >
         {(data) =>

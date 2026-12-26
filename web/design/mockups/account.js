@@ -30,7 +30,7 @@
       accessCards("Read"),
       admin ? adminBox : "",
       `<div class="stack" style="gap:4px"><label class="fx-label">Expires after</label>${select("90 days", { size: "", width: 372 })}</div>`,
-      error ? errorBox("Could not create the token: the API answered 503.") : "",
+      error ? actionError("Could not create the token: the API answered 503.") : "",
     ].join("");
     return dialog("Create token", `<div class="stack" style="gap:16px">${body}</div>`, btn("Cancel") + btn("Create token", { variant: "default", icon: "add", disabled: !name }));
   };
@@ -52,13 +52,13 @@
     Tokens: (rows) => rows(),
     Empty: () => EMPTY,
     Loading: () => loading("Loading your API tokens…"),
-    Error: () => errorBox("Could not load your API tokens."),
+    Error: () => errorBox("Could not load your API tokens: the API did not answer."),
     "Create token": (rows) => rows() + createDialog({ name: "Claude diagnosis" }),
     "Create token, without an admin right": (rows) => rows() + createDialog({ admin: false }),
     "Could not create": (rows) => rows() + createDialog({ name: "Claude diagnosis", error: true }),
     "Token shown once": (rows) => rows() + created(),
     "Revoke asks first": (rows) => rows() + revoke(),
-    "Could not revoke": (rows) => errorBox("Could not revoke the token: the API answered 503.") + rows(),
+    "Could not revoke": (rows) => actionError("Could not revoke the token: the API answered 503.") + rows(),
   };
   const desktop = (state) => page(`${pageHead("API tokens", CREATE, SUB)}<div class="stack">${BODY[state](tokenTable)}</div>`, "narrow");
 

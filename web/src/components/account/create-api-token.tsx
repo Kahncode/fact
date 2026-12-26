@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { type ApiTokenCreate, useCreateApiToken } from "@/api/api-token-queries";
 import { LIMITS } from "@/api/limits";
 import { Icon } from "@/components/icons";
-import { ErrorState } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CopyBox } from "@/components/ui/copy-button";
@@ -136,9 +136,7 @@ export function CreateApiTokenDialog({
             ))}
           </Select>
         </Field>
-        {create.isError && (
-          <ErrorState message={`Could not create the token: ${create.error.message}`} />
-        )}
+        <ActionError error={create.error} what="create the token" />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel

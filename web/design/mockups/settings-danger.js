@@ -8,7 +8,7 @@
 
   /** The Danger zone's three rows. o: paused, isPublic, busy (a run open), pending (which button), error (which row). */
   function dangerZone(o = {}, n = false) {
-    const err = (row, text) => (o.error === row ? errorBox(text) : "");
+    const err = (row, text) => (o.error === row ? actionError(text) : "");
     const pause = P.dangerRow(
       o.paused ? "This project is paused" : "Pause this project",
       PAUSE_LINE,
