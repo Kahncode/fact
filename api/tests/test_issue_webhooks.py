@@ -64,35 +64,30 @@ async def test_a_burst_of_deliveries_about_a_few_issues_is_read_in_a_few_batches
     for n in issues:
         github.add(n, "fact:planned")
     batches: list[int] = []
-    all_in, received = asyncio.Event(), 0
-    real_batch, real_handle = read_list.read_batch, github_webhook.handle
+    reading, all_in = asyncio.Event(), asyncio.Event()
+    real_batch = read_list.read_batch
 
     async def slow_batch(client: AsyncClient, wanted: list[Any]) -> Any:  # noqa: ANN401
         batches.append(len(wanted))
-        async with asyncio.timeout(30):
-            await all_in.wait()  # GitHub answers only once every delivery is in
+        if len(batches) == 1:
+            reading.set()
+            await all_in.wait()  # GitHub answers the first read only once every delivery is in
         return await real_batch(client, wanted)
 
-    async def handled(*args: Any) -> None:  # noqa: ANN401
-        nonlocal received
-        received += 1
-        if received == events:
-            all_in.set()
-        await real_handle(*args)
-
     monkeypatch.setattr(read_list, "read_batch", slow_batch)
-    monkeypatch.setattr(github_webhook, "handle", handled)
-
-    at_once = asyncio.Semaphore(10)
 
     async def send(n: int) -> None:
-        async with at_once:
-            edited = {"action": "edited", "issue": issue(1 + n % len(issues))}
-            await deliver(github_client, "issues", f"d-{n}", edited)
+        await deliver(github_client, "issues", f"d-{n}", {"action": "edited", "issue": issue(1 + n % len(issues))})
 
-    await asyncio.gather(*(send(n) for n in range(events)))
+    async with asyncio.TaskGroup() as group:
+        group.create_task(send(0))
+        async with asyncio.timeout(30):
+            await reading.wait()
+        for n in range(1, events):  # one at a time: writers at once would wait for SQLite's one lock, past its limit
+            await send(n)
+        all_in.set()
 
-    assert len(batches) <= 3  # noqa: PLR2004 - what the first delivery listed, then the rest
+    assert batches == [1, len(issues)]  # what the first delivery listed, then the rest
     async with app.state.sessions() as session:
         assert len(await store.find_many(session, [f"gh:{REPO}#{n}" for n in issues])) == len(issues)
     assert temporal.started == []
