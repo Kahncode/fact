@@ -6812,6 +6812,11 @@ export interface components {
             cache_read_tokens: number;
             /** Cache Write Tokens */
             cache_write_tokens: number;
+            /**
+             * Can Benchmark
+             * @default false
+             */
+            can_benchmark: boolean;
             /** Complexity */
             complexity: string | null;
             /** Config Version */
@@ -8366,6 +8371,11 @@ export interface components {
             blocks?: string[];
             /** Body */
             body: string;
+            /**
+             * Can Benchmark
+             * @default false
+             */
+            can_benchmark: boolean;
             /** Close Reason */
             close_reason?: string | null;
             /** Closed At */
@@ -14880,6 +14890,8 @@ export interface operations {
                 limit?: number;
                 /** @description Search this project alone */
                 project?: string | null;
+                /** @description Only the tasks that can be added to the benchmarks */
+                benchmarkable?: boolean;
             };
             header?: never;
             path?: never;

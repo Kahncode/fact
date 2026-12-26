@@ -52,6 +52,7 @@ export const TASK: Schemas["TaskDetail"] = {
   task_hold_detail: "",
   body: "Export items as CSV",
   acceptance_criteria: [],
+  can_benchmark: false,
   runs: [RUN],
 };
 export const PROPOSAL = {

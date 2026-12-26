@@ -402,7 +402,7 @@ The chart is a `sage-ink` median line with dots over a `sage/40` band from the l
 
 ### TaskPicker
 
-`tasks/task-picker`. The one field that takes a task: Add task, Run on a task. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is.
+`tasks/task-picker`. The one field that takes a task: Add task, Run on a task. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is. Add task's suggests only the tasks that can be added to the benchmarks (`benchmarkable`).
 
 ### ChoiceButton
 

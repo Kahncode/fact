@@ -128,6 +128,7 @@ export function AddBenchmarkForm({
           help="Only the text, labels and base commits are copied."
           value={taskKey}
           max={LIMITS.BenchmarkAdd.task_key}
+          benchmarkable
           onChange={setTaskKey}
         />
       ) : (

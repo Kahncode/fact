@@ -186,6 +186,10 @@ It is an internal task, `fact:<project>/bench-<n>`: never ready, never in the Ta
 
 **Add task** copies a task once (title, body, work type, complexity and labels, but fact's own `fact:*`) and never reads the original again. It also takes one written by hand, with a commit for every repository.
 
+Only a past task is copied: a tracker's task that is done and that fact ran. Done is the state the UI shows (closed as completed, or closed with no reason and a merged change set). fact's own tasks, human tasks, open and dropped ones are refused with a sentence saying which. Why: an open task has nothing to be judged against, and a done one fact never ran has its work on the default branch already.
+
+`fact.api.benchmark_eligibility` is that one rule, as SQL over the task mirror. The add route refuses by it, the task's and the run's reads answer `can_benchmark` with it (a run's only once the run ended), and `GET /search?benchmarkable=true`, Add task's picker, filters by it.
+
 A copy starts where its task's first run did: a dry run's recorded base, or the merge base of a live run's PR head with the default branch. Otherwise it starts at the default branch's head. A commit given with the copy replaces it, repository by repository.
 
 `benchmarks:` in `.fact/project.yaml` sets `repetitions` (3, at most 20), `scorers`, `on_change` (true) and `drift`, a UTC cron. fact's own sets only `scorers`, to `rework` and `code_quality`.
