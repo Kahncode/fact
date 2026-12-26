@@ -13,10 +13,10 @@ repos:
   # the staged changes, with fact's config only, as CI scans the commits (`.github/betterleaks.toml`); pre-commit builds
   # the pinned release with Go, which it downloads itself when none is installed
   - repo: https://github.com/betterleaks/betterleaks
-    rev: v1.10.1
+    rev: v2.0.3
     hooks:
       - id: betterleaks
-        args: ["--config", ".github/betterleaks.toml", "--ignore-gitleaks-allow", "--no-banner"]
+        args: ["--config", ".github/betterleaks.toml", "--no-allow-signatures", "--no-banner"]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.

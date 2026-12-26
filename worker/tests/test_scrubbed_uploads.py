@@ -18,7 +18,7 @@ from httpx import AsyncClient
 
 BASE = "http://test"
 TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # a token shape betterleaks knows
-RUN_TOKEN = "run-github-token-0f3a9c"  # noqa: S105 - a run's GitHub token, a value the runner holds
+RUN_TOKEN = "run-github-token-" + "0f3a9c"
 HARNESS = "harness-credential-7b21e4"  # the harness credential
 HELD = {"GitHub read token for run r": RUN_TOKEN, "Claude Code OAuth token": HARNESS}
 

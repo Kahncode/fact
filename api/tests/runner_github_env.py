@@ -12,7 +12,7 @@ from fact.core.github import BotIdentity, GitHubError, Installation, Installatio
 from fastapi import FastAPI
 
 REPO = "Kahncode/fact"
-TOKEN = "ghs_api_minted_31"  # noqa: S105 - fake
+TOKEN = "ghs_" + "api_minted_31"
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
 

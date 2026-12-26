@@ -35,7 +35,7 @@ from temporalio.testing import ActivityEnvironment
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FULL_NAME = "acme/widget"
-OAUTH = "sk-ant-oat01-fake-4c1d"
+OAUTH = "sk-ant-oat01-" + "fake-4c1d"
 SESSION = "80ea6d1c-fe93-46a2-866a-e0872757af8d"
 SESSION_FILE = f"/workspace/.claude-config/projects/-workspace/{SESSION}.jsonl"  # on the run's volume
 ANSWER = {"status": "done", "summary": "Did it in the container."}

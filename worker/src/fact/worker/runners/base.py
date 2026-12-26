@@ -1,7 +1,7 @@
 """The runner interface: prepare a workspace, run commands in it, tear it down."""
 
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Protocol
 
@@ -93,14 +93,10 @@ class FactBetterleaks:
     How fact runs the pinned betterleaks over a clone's commits before it pushes them (`fact.worker.push_check`).
 
     `command` starts it by its absolute path: on `local` the host's (`fact.core.secrets.binary`), on `docker` the linux
-    one in the read-only tools volume (`sandbox_tools`), through `/usr/bin/env` as `FactGit` does, so the git it starts
-    is the image's `/usr/bin/git` with no user or system config (on `local`, `env` puts fact's git first on `PATH`).
-    `null` is an empty file: its ignore file.
+    one in the read-only tools volume (`sandbox_tools`). It reads the clone itself and starts no git.
     """
 
     command: tuple[str, ...]
-    null: str
-    env: Mapping[str, str] = field(default_factory=dict)  # on `local`: `PATH` starting with fact's git's folder
 
 
 class Runner(Protocol):

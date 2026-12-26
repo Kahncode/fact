@@ -61,7 +61,7 @@ The step's log gives how long each part of a push took: the clone's guards, the 
 
 Every push first checks the commits it would send, which are those of the branch that no `origin` remote-tracking branch has. That range covers a new branch and a resumed one alike. A check that cannot run fails the push: nothing is pushed unchecked. Its duration is in the step's log.
 
-**betterleaks** scans the range in git mode over the clone's git directory, with fact's own config and every way a repository has of changing findings turned off. It never scans the worktree, because it obeys a `.betterleaksignore` in the folder it scans, and the agent writes that file. A finding by a rule alone is pushed, with `outputs.warning` on the step and one `secret_scrubbed` notification.
+**betterleaks** scans the range in git mode: fact's git lists its commits, and betterleaks reads them from the clone's objects itself, with fact's own config and every way a repository has of changing findings turned off. Merges are left out, and a file over 512 MiB is skipped, as git shows no diff of one. A finding by a rule alone is pushed, with `outputs.warning` on the step and one `secret_scrubbed` notification.
 
 **Exact values**: the secrets the runner holds, the read tokens it gave the run and the push's own token are searched, in their encoded forms, in the lines the commits add and in their messages. A match refuses the push. The commits stay in the clone, and the error names the commit, the file and line, and the secret by name, never its value. fact searches these itself because only fact knows them.
 

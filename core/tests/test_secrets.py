@@ -1,5 +1,6 @@
 import base64
 import json
+import subprocess
 from pathlib import Path
 from urllib.parse import quote
 
@@ -115,6 +116,33 @@ def test_allow_comments_ignore_files_and_configs_change_nothing(
     (tmp_path / ".gitleaks.toml").write_text(allow_all)
     monkeypatch.chdir(tmp_path)
     assert scrub(f"token = {GITHUB}  # betterleaks:allow gitleaks:allow", {}).text.startswith(f"token = {MARKER}")
+
+
+def test_a_scan_never_asks_for_validation_or_analysis(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Betterleaks would send what it finds to the credential's provider."""
+    for name in ("BETTERLEAKS_VALIDATE", "BETTERLEAKS_ANALYZE"):
+        monkeypatch.setenv(name, "true")
+    ran: list[tuple[list[str], dict[str, str]]] = []
+    real = subprocess.run
+
+    def run(command: list[str], *, env: dict[str, str], **options: object) -> object:
+        ran.append((command, env))
+        return real(command, env=env, **options)
+
+    monkeypatch.setattr(secrets.subprocess, "run", run)
+    assert scrub(GITHUB, {}).text == MARKER
+
+    ((command, env),) = ran
+    assert not {"-v", "--validate", "-a", "--analyze"} & {argument.split("=")[0] for argument in command}
+    assert not [name for name in env if name.upper().startswith("BETTERLEAKS_")]
+
+
+@pytest.mark.parametrize("report", ["", "[]", '{"findings": [], "scan": {"state": "incomplete"}}'])
+def test_a_scan_without_the_report_of_a_complete_scan_raises(report: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    done = subprocess.CompletedProcess([], 0, stdout=report.encode(), stderr=b"")
+    monkeypatch.setattr(secrets.subprocess, "run", lambda *_args, **_options: done)
+    with pytest.raises(SecretsError):
+        scrub(GITHUB, {})
 
 
 def test_a_scan_that_cannot_run_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

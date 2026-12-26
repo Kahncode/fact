@@ -28,6 +28,7 @@ from typing import Any
 from urllib.parse import quote
 
 from fact.core import betterleaks
+from fact.core.betterleaks_scan import FLAGS, read_report, scan_env
 from fact.core.payload_text import cut_text
 from fact.core.settings import get_settings
 
@@ -36,7 +37,6 @@ MIN_SECRET_LENGTH = 8  # a shorter exact value is never used: it would mangle or
 CONFIG = Path(__file__).with_name("betterleaks.toml")
 SCAN_TIMEOUT_S = 120
 STDERR_MAX_BYTES = 2000  # of a failed scan's, its start kept: a crash names its cause first, then its stack
-_ENV_CONFIG = ("BETTERLEAKS_", "GITLEAKS_")  # a config named in the environment would replace ours
 
 type Held = Mapping[str, str]  # a held secret's name ("GitHub App key") to its value
 
@@ -204,18 +204,19 @@ def binary() -> Path:
 
 
 def _run_betterleaks(data: bytes) -> list[dict[str, Any]]:
-    env = {key: value for key, value in os.environ.items() if not key.upper().startswith(_ENV_CONFIG)}
     try:
         binary = _binary()
-        # an empty folder as the working directory and the ignore path: no ignore file or config is ever found
+        # an empty folder as the working directory: no file of a repository is ever found
         with tempfile.TemporaryDirectory(prefix="fact-scan-") as empty:
-            command = [
-                str(binary), "stdin", "--config", str(CONFIG), "--ignore-gitleaks-allow",
-                "--gitleaks-ignore-path", empty, "--report-format", "json", "--report-path", "-",
-                "--exit-code", "0", "--no-banner", "--no-color", "--log-level", "error",
-            ]  # fmt: skip
+            command = [str(binary), "stdin", "--config", str(CONFIG), *FLAGS]
             done = subprocess.run(  # noqa: S603 (the pinned binary, an argument list)
-                command, input=data, capture_output=True, cwd=empty, env=env, timeout=SCAN_TIMEOUT_S, check=False
+                command,
+                input=data,
+                capture_output=True,
+                cwd=empty,
+                env=scan_env(os.environ),
+                timeout=SCAN_TIMEOUT_S,
+                check=False,
             )
     except (OSError, subprocess.SubprocessError, betterleaks.BetterleaksError) as exc:
         msg = f"betterleaks could not scan: {exc}"
@@ -226,11 +227,10 @@ def _run_betterleaks(data: bytes) -> list[dict[str, Any]]:
         )
         raise SecretsError(msg)
     try:
-        report = json.loads(done.stdout or b"[]")
+        return read_report(done.stdout)
     except ValueError as exc:
-        msg = "betterleaks wrote no JSON report"
+        msg = "betterleaks wrote no report of a complete scan"
         raise SecretsError(msg) from exc
-    return report or []
 
 
 def _betterleaks_hits(data: bytes) -> list[_Hit]:
@@ -244,14 +244,15 @@ def _betterleaks_hits(data: bytes) -> list[_Hit]:
 
 def _finding_hits(data: bytes, starts: list[int], found: dict[str, Any]) -> list[_Hit]:
     """Where one betterleaks finding is: its secret within the rule's match, or the encoded fragment it came from."""
-    first, last = int(found["StartLine"]), int(found["EndLine"])
+    place = found["location"]
+    first, last = int(place["start_line"]), int(place["end_line"])
     # columns are 1-based bytes, the end included
-    start = starts[min(first, len(starts)) - 1] + int(found["StartColumn"]) - 1
-    end = min(starts[min(last, len(starts)) - 1] + int(found["EndColumn"]), len(data))
-    finding = Finding(line=first, rule=str(found["RuleID"]))
-    if any(str(tag).startswith("decoded:") for tag in found.get("Tags") or []):
+    start = starts[min(first, len(starts)) - 1] + int(place["start_column"]) - 1
+    end = min(starts[min(last, len(starts)) - 1] + int(place["end_column"]), len(data))
+    finding = Finding(line=first, rule=str(found["rule_id"]))
+    if found.get("encodings"):
         return [_Hit(start, end, finding)]
-    secret = str(found["Secret"]).encode("utf-8", errors="surrogatepass")
+    secret = str(found["match"]["value"]).encode("utf-8", errors="surrogatepass")
     at = data.find(secret, start, end) if secret else -1
     if at >= 0:
         return [_Hit(at, at + len(secret), finding)]

@@ -8,22 +8,19 @@ container mounts read-only at `TOOLS` (`docker_run_args.run_args`), so the agent
 image that ships none still has it. `ensure_volume` fills that volume before a container is made, once, holding the
 volume's lock on the host (`workspace_files.cache_lock`, under `workspaces_dir`) so runs preparing at once never run a
 binary another is still copying. A container of the run's image that never starts receives the binary through
-`docker cp`, and a throwaway container checks it runs. fact starts it as it starts its git (`sandbox_git.FACT_GIT`): through `/usr/bin/env`, `PATH` limited to the image's
-root-owned folders and git's user and system config off, so the `git` betterleaks starts is `/usr/bin/git` with
-nothing of the agent's.
+`docker cp`, and a throwaway container checks it runs. fact starts it by its path; it reads the clone itself and starts
+no git.
 """
 
 import asyncio
-import os
 import uuid
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
 from fact.core import betterleaks, secrets
 from fact.core.sandboxes import BETTERLEAKS_VOLUME_PREFIX, LABEL_TOOLS
 from fact.core.settings import Settings
 from fact.worker.runners import docker_cli
 from fact.worker.runners.base import FactBetterleaks, RunnerError
-from fact.worker.runners.sandbox_git import ENV, GIT_CONFIG_OFF, NO_FILE, SAFE_PATH
 from fact.worker.runners.workspace_files import cache_lock
 
 TOOLS = docker_cli.TOOLS  # where the tools volume is mounted, read-only
@@ -31,19 +28,14 @@ BETTERLEAKS = TOOLS / "betterleaks"
 _FILL = PurePosixPath("/fill")  # the volume in the container that fills it
 
 
-def host_betterleaks(git: str) -> FactBetterleaks:
-    """
-    Return the host's pinned betterleaks, for a `local` runner; `BetterleaksError` when it is not installed.
-
-    The git it starts is fact's own (`git`, found when the runner started): its folder comes first on `PATH`.
-    """
-    path = f"{Path(git).parent}{os.pathsep}{os.environ.get('PATH', '')}"
-    return FactBetterleaks((str(secrets.binary()),), os.devnull, {"PATH": path})
+def host_betterleaks() -> FactBetterleaks:
+    """Return the host's pinned betterleaks, for a `local` runner; `BetterleaksError` when it is not installed."""
+    return FactBetterleaks((str(secrets.binary()),))
 
 
 def docker_betterleaks() -> FactBetterleaks:
     """Return the pinned linux betterleaks in the tools volume, for a `docker` runner's container."""
-    return FactBetterleaks((ENV, f"PATH={SAFE_PATH}", *GIT_CONFIG_OFF, str(BETTERLEAKS)), NO_FILE)
+    return FactBetterleaks((str(BETTERLEAKS),))
 
 
 def volume_name(platform: str) -> str:

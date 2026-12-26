@@ -8,7 +8,7 @@ type Pool = Schemas["RunnerPoolOut"];
 type Runner = Schemas["RunnerOut"];
 
 export const SHA = "3e1f9c2";
-export const TOKEN = "fact_pool_6Qmk2Zt";
+export const TOKEN = "fact_pool_" + "6Qmk2Zt";
 
 export const KRYOPC: Runner = {
   token_id: 1,

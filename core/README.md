@@ -104,7 +104,7 @@ fact's docs for a person's own coding agent (`docs/spec/site.md`, Docs) are Mark
 ### Secrets
 
 - Text is scrubbed when it is written, never when it is read, and a scan that fails writes nothing.
-- A scan never loads a repository's betterleaks configuration and never validates a finding with a vendor (no `--unsafe-auto-load-config`, no `--validation`).
+- A scan never loads a repository's betterleaks configuration and never validates a finding with a vendor (no `-v`, `--validate`, `-a` or `--analyze`; `fact.core.betterleaks_scan` holds the flags and the environment of every scan).
 
 ### Processes
 

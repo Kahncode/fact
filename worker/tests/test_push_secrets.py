@@ -8,6 +8,7 @@ nothing the agent commits changes that.
 # ruff: noqa: F811 - the tests take the fixtures imported from push_secrets_env by name
 import base64
 import json
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from fact.core.types import RepoCheckout, WorkspaceHandle
 from fact.worker.activities.push import PushActivities
 from fact.worker.reporting import StepReporter
 from fact.worker.run_github import ApiGitHub
-from fact.worker.runners import LocalRunner
+from fact.worker.runners import LocalRunner, local
 from push_secrets_env import (
     BRANCH,
     HELD,
@@ -158,6 +159,34 @@ async def test_a_token_only_betterleaks_finds_is_pushed_with_a_warning_and_one_n
     assert "fixture.py" in notification["body"]
     for text in (json.dumps(step), log, json.dumps(notification)):
         assert UNKNOWN_TOKEN not in text
+
+
+async def test_the_push_check_never_asks_for_validation_or_analysis(
+    push: PushActivities,
+    runner: LocalRunner,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Betterleaks would send what it finds to the credential's provider."""
+    for name in ("BETTERLEAKS_VALIDATE", "BETTERLEAKS_ANALYZE"):
+        monkeypatch.setenv(name, "true")
+    spawned: list[tuple[list[str], dict[str, str]]] = []
+    real = local.spawn
+
+    async def spawn(argv: Sequence[str], cwd: Path, env: Mapping[str, str], **options: object) -> object:
+        spawned.append((list(argv), dict(env)))
+        return await real(argv, cwd, env, **options)
+
+    monkeypatch.setattr(local, "spawn", spawn)
+    head = _commit(Path(handle.repos[REPO]), {"fixture.py": f"TOKEN = '{UNKNOWN_TOKEN}'\n"})
+
+    assert (await _checkpoint(push, handle, repos)).pushed == {REPO: head}
+
+    binary = runner.fact_betterleaks().command[0]
+    ((argv, env),) = [(argv, env) for argv, env in spawned if argv[0] == binary]
+    assert not {"-v", "--validate", "-a", "--analyze"} & {argument.split("=")[0] for argument in argv}
+    assert (env["BETTERLEAKS_VALIDATE"], env["BETTERLEAKS_ANALYZE"]) == ("false", "false")
 
 
 async def test_a_clean_push_logs_the_time_its_check_took(

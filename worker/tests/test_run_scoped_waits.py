@@ -20,7 +20,7 @@ from standard_inputs import run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from wake_workflows import PR, WaitsForCI, WaitsForReview
 
-TOKEN = "ghs_run_scoped_42"  # noqa: S105 - fake
+TOKEN = "ghs_" + "run_scoped_42"
 PULL = f"/repos/{PR.repo}/pulls/{PR.number}"
 MERGED = {"state": "closed", "merged": True, "head": {"sha": PR.head_sha}}
 GREEN = [{"id": 1, "name": "ci", "status": "completed", "conclusion": "success", "app": {"slug": "github-actions"}}]

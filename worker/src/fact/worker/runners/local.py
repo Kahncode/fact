@@ -6,7 +6,6 @@ A light workspace's repositories are local clones of the runner's repository cac
 """
 
 import asyncio
-import functools
 import os
 import shutil
 import sysconfig
@@ -83,7 +82,7 @@ class LocalRunner(LocalClones):
         self._factory_root = factory_root
         self.fact_git = FactGit((shutil.which("git") or "git",), clone_overrides(os.devnull))
         self.fact_sh = shutil.which("sh") or "sh"  # unused so far: fact reads and writes local files directly
-        self.fact_betterleaks = functools.partial(host_betterleaks, self.fact_git.command[0])  # for the push check
+        self.fact_betterleaks = host_betterleaks  # for the push check
 
     def on_pool(self, pool: str, machine: str | None = None) -> LocalRunner:
         """Return the same runner for runner pool `pool`: its handles name `runner-<pool>-<machine>` (or `runner-<pool>`)."""

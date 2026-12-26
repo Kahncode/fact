@@ -49,9 +49,9 @@ RUN arch="$(dpkg --print-architecture)" \
 # core/src/fact/core/betterleaks.py as the Railway images do: the version and SHA-256s below are copies of that file's
 # `VERSION` and `SHA256`, which core/tests/test_betterleaks.py checks match, and the archive is checked before it is
 # extracted.
-ARG BETTERLEAKS_VERSION=1.10.1
-ARG BETTERLEAKS_SHA256_LINUX_X64=c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e
-ARG BETTERLEAKS_SHA256_LINUX_ARM64=62a63199f9f61a6b5e5a6f58f048493db20fbc8c770014f4d903a4d97886e1bf
+ARG BETTERLEAKS_VERSION=2.0.3
+ARG BETTERLEAKS_SHA256_LINUX_X64=08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac
+ARG BETTERLEAKS_SHA256_LINUX_ARM64=8790663ed57553f56aa8b750773c745fc900a5bf88055a224317fea37f096927
 RUN case "$(dpkg --print-architecture)" in \
         amd64) platform=linux_x64; sha256="${BETTERLEAKS_SHA256_LINUX_X64}" ;; \
         arm64) platform=linux_arm64; sha256="${BETTERLEAKS_SHA256_LINUX_ARM64}" ;; \

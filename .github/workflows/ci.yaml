@@ -114,10 +114,11 @@ jobs:
           tools: betterleaks
       - name: Scan the added commits
         env:
-          RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || github.event_name == 'push' && format('{0}..{1}', github.event.before, github.sha) || '-1' }}
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || github.event_name == 'push' && format('{0}..{1}', github.event.before, github.sha) || 'HEAD^!' }}
         run: |
-          mkdir -p "$RUNNER_TEMP/no-ignore"
-          ~/.fact/tools/betterleaks/*/linux_x64/betterleaks git . --log-opts="$RANGE" --config .github/betterleaks.toml             --ignore-gitleaks-allow --gitleaks-ignore-path "$RUNNER_TEMP/no-ignore" --redact --no-banner --verbose
+          git rev-list "$RANGE" > "$RUNNER_TEMP/commits"
+          ~/.fact/tools/betterleaks/*/linux_x64/betterleaks git . --commit-list-file="$RUNNER_TEMP/commits" \
+            --config .github/betterleaks.toml --no-allow-signatures --redact --no-banner
 
   lint:
     needs: paths
