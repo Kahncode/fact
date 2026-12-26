@@ -39,7 +39,7 @@ function Header({
   task: Task;
   points: readonly Point[];
 }) {
-  const latest = points.findLast((point) => !point.experiment);
+  const latest = points.at(-1);
   return (
     <DetailHeader
       above={

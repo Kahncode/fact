@@ -57,7 +57,7 @@ async def _turns(
         turn = await background_turn(session, member.project)
         if turn.going or turn.tasks_since + startable < KEPT_EVERY:
             continue
-        run = await next_background(session, member.project, settings.concurrency.max_failed_runs)
+        run = await next_background(settings, session, member.project)
         if run is not None:
             due = await due_waiting(settings, session, member)
             turns[member.project] = turn.model_copy(update={"run": run, "due": due})

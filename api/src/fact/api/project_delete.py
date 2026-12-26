@@ -25,6 +25,7 @@ from fact.core.analysis_models import AnalysisRequest
 from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
 from fact.core.audit_models import AuditEntry, PoolAuditEntry
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
+from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.exposures import RunExposure
 from fact.core.logging import get_logger
@@ -93,7 +94,9 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     await _bulk(session, delete(AnalysisRequest).where(AnalysisRequest.project_id == project.id))
     await _bulk(session, delete(ScorerRow).where(ScorerRow.project_id == project.id))
     await _bulk(session, delete(BenchmarkRun).where(BenchmarkRun.run_id.in_(runs)))
-    for model in (BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask):
+    compared = select(Comparison.id).where(Comparison.project_id == project.id)
+    await _bulk(session, delete(ComparisonTask).where(ComparisonTask.comparison_id.in_(compared)))
+    for model in (Comparison, BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask):
         await _bulk(session, delete(model).where(model.project_id == project.id))
     used = select(Run.task_id).where(Run.project_id == project.id)
     kept = select(MirroredTask.key).where(MirroredTask.minimal.is_(True), MirroredTask.id.in_(used))

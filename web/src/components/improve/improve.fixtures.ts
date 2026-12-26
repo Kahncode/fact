@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { http, server } from "@/test/server";
 
 // What the Improve tab's component tests serve: two benchmark tasks (one copied, one written by hand) whose first has
-// three points over two config versions and a comparison's two, an active experiment with a report and an ended one,
+// three points over two config versions, an active experiment with a report and an ended one,
 // and two scorers.
 
 export const PROJECT = "demo";
@@ -57,8 +57,6 @@ export const POINTS: Point[] = [
   }),
   point(2, { cost_usd: spread(3.2) }),
   point(3, { cost_usd: spread(2.88), machine_seconds: spread(720), succeeded: 2 }),
-  point(4, { experiment: "verify_tool", variant: "tool", cost_usd: spread(2) }),
-  point(5, { experiment: "verify_tool", variant: "default", cost_usd: spread(3) }),
 ];
 
 export const TASK: Schemas["BenchmarkTaskOut"] = {
@@ -83,7 +81,7 @@ export const TASKS: Schemas["BenchmarkTaskRow"][] = [
     copied_from: "gh:example/demo#1",
     created_at: TASK.created_at,
     progress: { state: "up_to_date", runs_ended: 3, repetitions: 3 },
-    recent: POINTS.slice(0, 3),
+    recent: POINTS,
   },
   {
     key: "fact:demo/bench-2",

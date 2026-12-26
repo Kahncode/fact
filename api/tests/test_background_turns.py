@@ -20,6 +20,7 @@ from benchmark_env import (
     make_current,
     temporal,  # noqa: F401 - fixture
 )
+from comparison_env import start_comparison
 from fact.api.mirror import store
 from fact.api.scheduler import start_next
 from fact.api.scorer_tasks import keep_scorers
@@ -146,6 +147,7 @@ async def test_one_start_in_four_is_a_background_run_in_the_order_the_preview_sh
     ("case", "first"),
     [
         ("a benchmark waits", "bench"),
+        ("a comparison waits", "compared"),
         ("none waits", f"gh:acme/app#{NEXT}"),
         ("one goes", f"gh:acme/app#{NEXT}"),
         ("an urgent task waits", f"gh:acme/app#{LATER}"),
@@ -155,6 +157,10 @@ async def test_one_start_in_four_is_a_background_run_in_the_order_the_preview_sh
 @pytest.mark.usefixtures("temporal")
 async def test_what_goes_on_the_kept_start(app: FastAPI, client: AsyncClient, case: str, first: str) -> None:
     bench = await _benchmarks_wait(app, client) if case != "none waits" else []
+    if case == "a comparison waits":  # on the timeline's second task: it goes before the first
+        await _pause(app, paused=True)
+        await start_comparison(client, bench[1])
+        await _pause(app, paused=False)
     if case == "one goes":
         await _past_starts(app, RunTrigger.SCORE, *TASKS, going=0)
     else:
@@ -168,7 +174,7 @@ async def test_what_goes_on_the_kept_start(app: FastAPI, client: AsyncClient, ca
     previewed = await _previewed(client)
     started = await _next_key(app)
 
-    assert started == (bench[0] if first == "bench" else first)
+    assert started == {"bench": bench[:1], "compared": bench[1:]}.get(first, [first])[0]
     assert previewed[0] == started
 
 

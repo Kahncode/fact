@@ -4,7 +4,9 @@ Where a project's benchmark tasks stand: each one's state against the current ke
 A task's state is about its point of the *current key* (`fact.api.benchmark_fills.current_key`) with no variant forced:
 `up_to_date` once that point is full and its runs ended, `running` while one of them goes, `waiting` when the open fill
 will run it and none goes, `outdated` when it ran before but not (or not wholly) at the current key, `never_run` when
-no run of it counts. A task that is `up_to_date` has nothing to run: a full point is never run again.
+no run of it counts. What a comparison uses the task for is apart
+(`fact.api.comparison_reads.using`), though its default's runs are ordinary ones. A task that is `up_to_date` has
+nothing to run: a full point is never run again.
 """
 
 from collections.abc import Sequence
@@ -38,10 +40,10 @@ class TaskProgress(BaseModel):
 
 
 class FillProgress(BaseModel):
-    """The project's fill still going: what asked for it and how far it is, comparisons included."""
+    """The project's fill still going: what asked for it and how far it is: the timeline's runs, no comparison's."""
 
     id: int
-    triggers: list[str]  # `config`, `fact`, `drift`, `run`, `compare`, in the order they asked
+    triggers: list[str]  # `config`, `fact`, `drift`, `run`, in the order they asked
     started_at: datetime
     tasks: int  # the benchmark tasks it still runs
     runs_ended: int  # of `runs`
@@ -111,6 +113,7 @@ async def _filled(session: AsyncSession, filling: BenchmarkFill, key: Key) -> li
         .join(BenchmarkTask, BenchmarkTask.task_key == BenchmarkPoint.task_key)
         .where(
             BenchmarkPoint.id.in_(filling.points),
+            BenchmarkPoint.experiment.is_(None),
             BenchmarkTask.deleted_at.is_(None),
         )
     )

@@ -63,7 +63,7 @@ export function benchmarkTaskQuery(project: string, key: string) {
   });
 }
 
-/** The task's `limit` newest points, oldest first, comparisons included. */
+/** The task's `limit` newest points, oldest first. */
 export function benchmarkPointsQuery(project: string, key: string, limit: number) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "benchmarks", key, "points", limit],
@@ -167,22 +167,6 @@ export function useRunBenchmarks(project: string) {
       const { data, error, response } = await api.POST(
         "/api/v1/projects/{project}/benchmarks/run",
         { params: { path: { project } }, body: { task_key: taskKey ?? null } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
-    onSuccess: refetch,
-  });
-}
-
-/** Compare: one point per variant of the experiment, its default included, on every benchmark task. */
-export function useCompareBenchmarks(project: string) {
-  const refetch = useRefetchImprove(project);
-  return useMutation({
-    mutationFn: async (experiment: string) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/benchmarks/compare",
-        { params: { path: { project } }, body: { experiment } },
       );
       if (!response.ok || !data) throw refusal(error, response);
       return data;

@@ -399,6 +399,62 @@
         "title": "ApiTokensOut",
         "type": "object"
       },
+      "ArmResult": {
+        "description": "An arm's runs, over every task or one: how many ended and succeeded, then what the successful ones measured.",
+        "properties": {
+          "cost_usd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedMeasure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ended": {
+            "default": 0,
+            "title": "Ended",
+            "type": "integer"
+          },
+          "machine_seconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedMeasure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running": {
+            "default": 0,
+            "title": "Running",
+            "type": "integer"
+          },
+          "scores": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ComparedMeasure"
+            },
+            "title": "Scores",
+            "type": "object"
+          },
+          "succeeded": {
+            "default": 0,
+            "title": "Succeeded",
+            "type": "integer"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant"
+        ],
+        "title": "ArmResult",
+        "type": "object"
+      },
       "ArmRun": {
         "description": "One exposed, ended live run: its arm, where it was exposed, its task's sort and its measures and scores.",
         "properties": {
@@ -817,35 +873,6 @@
         "title": "BenchmarkAdd",
         "type": "object"
       },
-      "BenchmarkCompareAsk": {
-        "description": "Compare: one point per variant of `experiment`, its default included, each with that variant forced.",
-        "properties": {
-          "experiment": {
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Experiment",
-            "type": "string"
-          },
-          "task_key": {
-            "anyOf": [
-              {
-                "maxLength": 300,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Task Key"
-          }
-        },
-        "required": [
-          "experiment"
-        ],
-        "title": "BenchmarkCompareAsk",
-        "type": "object"
-      },
       "BenchmarkRunAsk": {
         "description": "Run: fill the current key's point of one benchmark task (`task_key`), or of every one (None).",
         "properties": {
@@ -879,6 +906,13 @@
           "body": {
             "title": "Body",
             "type": "string"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonUse"
+            },
+            "title": "Comparisons",
+            "type": "array"
           },
           "complexity": {
             "anyOf": [
@@ -949,6 +983,13 @@
       "BenchmarkTaskRow": {
         "description": "A benchmark task in the list: what it is, where it stands and its newest points.",
         "properties": {
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonUse"
+            },
+            "title": "Comparisons",
+            "type": "array"
+          },
           "complexity": {
             "anyOf": [
               {
@@ -1491,6 +1532,220 @@
         "title": "CommandsReport",
         "type": "object"
       },
+      "ComparedMeasure": {
+        "description": "A measure of an arm, and how it changed against the default on the same tasks.",
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "tasks": {
+            "default": 0,
+            "title": "Tasks",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "ComparedMeasure",
+        "type": "object"
+      },
+      "ComparedRun": {
+        "description": "One run of a comparison.",
+        "properties": {
+          "before": {
+            "title": "Before",
+            "type": "boolean"
+          },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "fact_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Version"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "machine_seconds": {
+            "title": "Machine Seconds",
+            "type": "number"
+          },
+          "not_counted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotCounted"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task_key",
+          "variant",
+          "status",
+          "cost_usd",
+          "machine_seconds",
+          "created_at",
+          "before"
+        ],
+        "title": "ComparedRun",
+        "type": "object"
+      },
+      "ComparedTask": {
+        "description": "A task of a comparison, and its own results; none when it was left out.",
+        "properties": {
+          "deleted": {
+            "default": false,
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "left_out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Out"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ArmResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ComparedTask",
+        "type": "object"
+      },
+      "ComparisonAsk": {
+        "description": "What to compare: variants of an experiment, always beside the default, on benchmark tasks of the project.",
+        "properties": {
+          "experiment": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Experiment",
+            "type": "string"
+          },
+          "runs_each": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs Each"
+          },
+          "tasks": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Tasks",
+            "type": "array"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment"
+        ],
+        "title": "ComparisonAsk",
+        "type": "object"
+      },
       "ComparisonAsked": {
         "properties": {
           "repo": {
@@ -1503,6 +1758,350 @@
         ],
         "title": "ComparisonAsked",
         "type": "object"
+      },
+      "ComparisonOut": {
+        "description": "One comparison with what it measured: each variant's line, then the default's, over every task and per task.",
+        "properties": {
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "report": {
+            "title": "Report",
+            "type": "null"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ArmResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "runs_each": {
+            "title": "Runs Each",
+            "type": "integer"
+          },
+          "runs_ended": {
+            "title": "Runs Ended",
+            "type": "integer"
+          },
+          "score_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Score Names",
+            "type": "array"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ComparisonState"
+          },
+          "stopped_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped By"
+          },
+          "task_results": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedTask"
+            },
+            "title": "Task Results",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "too_few_runs": {
+            "title": "Too Few Runs",
+            "type": "boolean"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Variants",
+            "type": "array"
+          },
+          "waits_for": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonWait"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "experiment",
+          "variants",
+          "tasks",
+          "runs_each",
+          "state",
+          "runs_ended",
+          "runs",
+          "started_at",
+          "too_few_runs",
+          "results",
+          "task_results"
+        ],
+        "title": "ComparisonOut",
+        "type": "object"
+      },
+      "ComparisonPreview": {
+        "description": "What starting it would run: `runs` is what is done, what goes already and what is left to start.",
+        "properties": {
+          "estimated_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Usd"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOutTask"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "runs_each": {
+            "title": "Runs Each",
+            "type": "integer"
+          },
+          "runs_ended": {
+            "title": "Runs Ended",
+            "type": "integer"
+          },
+          "runs_going": {
+            "title": "Runs Going",
+            "type": "integer"
+          },
+          "runs_left": {
+            "title": "Runs Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runs_each",
+          "runs",
+          "runs_ended",
+          "runs_going",
+          "runs_left"
+        ],
+        "title": "ComparisonPreview",
+        "type": "object"
+      },
+      "ComparisonRow": {
+        "description": "A comparison in the list: what it compares and how far it is.",
+        "properties": {
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "runs_each": {
+            "title": "Runs Each",
+            "type": "integer"
+          },
+          "runs_ended": {
+            "title": "Runs Ended",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ComparisonState"
+          },
+          "stopped_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped By"
+          },
+          "tasks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "experiment",
+          "variants",
+          "tasks",
+          "runs_each",
+          "state",
+          "runs_ended",
+          "runs",
+          "started_at"
+        ],
+        "title": "ComparisonRow",
+        "type": "object"
+      },
+      "ComparisonState": {
+        "enum": [
+          "waiting",
+          "running",
+          "finished",
+          "stopped",
+          "ended_early"
+        ],
+        "title": "ComparisonState",
+        "type": "string"
+      },
+      "ComparisonUse": {
+        "description": "A comparison going now that uses a benchmark task.",
+        "properties": {
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "experiment"
+        ],
+        "title": "ComparisonUse",
+        "type": "object"
+      },
+      "ComparisonWait": {
+        "description": "Why a waiting comparison waits.",
+        "enum": [
+          "paused",
+          "ready_tasks",
+          "background_runs"
+        ],
+        "title": "ComparisonWait",
+        "type": "string"
       },
       "ConfigPushes": {
         "description": "The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.\n\nRecorded with GitHub webhooks on (`fact.api.webhooks.pushes`), each None until one came; the worker's config round\ncompares them.",
@@ -2608,7 +3207,7 @@
         "type": "object"
       },
       "FillProgress": {
-        "description": "The project's fill still going: what asked for it and how far it is, comparisons included.",
+        "description": "The project's fill still going: what asked for it and how far it is: the timeline's runs, no comparison's.",
         "properties": {
           "id": {
             "title": "Id",
@@ -3852,6 +4451,24 @@
         "title": "LabelsChange",
         "type": "object"
       },
+      "LeftOutTask": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "reason"
+        ],
+        "title": "LeftOutTask",
+        "type": "object"
+      },
       "LineRange": {
         "description": "Lines of a file, from 1, both included.",
         "properties": {
@@ -4350,6 +4967,15 @@
         ],
         "title": "NextStart",
         "type": "object"
+      },
+      "NotCounted": {
+        "description": "Why a run of a comparison counts in no result.",
+        "enum": [
+          "stopped",
+          "task_left_out"
+        ],
+        "title": "NotCounted",
+        "type": "string"
       },
       "NotificationCreate": {
         "properties": {
@@ -5450,17 +6076,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "experiment": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Experiment"
-          },
           "fact_version": {
             "title": "Fact Version",
             "type": "string"
@@ -5530,17 +6145,6 @@
           "task_key": {
             "title": "Task Key",
             "type": "string"
-          },
-          "variant": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Variant"
           },
           "wall_seconds": {
             "anyOf": [
@@ -16809,56 +17413,6 @@
         "summary": "Add Benchmark Task"
       }
     },
-    "/api/v1/projects/{project}/benchmarks/compare": {
-      "post": {
-        "description": "Fill one point per variant of the experiment, its default included, each with its variant forced.",
-        "operationId": "compare_benchmarks_api_v1_projects__project__benchmarks_compare_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BenchmarkCompareAsk"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FillOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Compare Benchmarks"
-      }
-    },
     "/api/v1/projects/{project}/benchmarks/fill": {
       "get": {
         "description": "Return how far the project's fill still going is; null without one.",
@@ -16909,7 +17463,7 @@
     },
     "/api/v1/projects/{project}/benchmarks/points": {
       "get": {
-        "description": "Return each benchmark task's latest point with no variant forced, in task order; a task with none is left out.",
+        "description": "Return each benchmark task's latest point, in task order; a task with none is left out.",
         "operationId": "latest_benchmark_points_api_v1_projects__project__benchmarks_points_get",
         "parameters": [
           {
@@ -17099,7 +17653,7 @@
     },
     "/api/v1/projects/{project}/benchmarks/tasks/{key}/points": {
       "get": {
-        "description": "Return the benchmark task's `limit` newest points, oldest first: its timeline, comparisons included.",
+        "description": "Return the benchmark task's `limit` newest points, oldest first: its timeline.",
         "operationId": "benchmark_task_points_api_v1_projects__project__benchmarks_tasks__key__points_get",
         "parameters": [
           {
@@ -17485,6 +18039,406 @@
           }
         },
         "summary": "Project Commands"
+      }
+    },
+    "/api/v1/projects/{project}/comparison-preview": {
+      "get": {
+        "description": "Say how many runs the comparison would make, how many are done already, how many are left and what they cost.",
+        "operationId": "preview_comparison_api_v1_projects__project__comparison_preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "experiment",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Experiment",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "variants",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Variants",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tasks",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "title": "Tasks",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "runs_each",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 20,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Runs Each"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Comparison"
+      }
+    },
+    "/api/v1/projects/{project}/comparisons": {
+      "get": {
+        "description": "Return the project's comparisons, newest first: a page of at most `limit` after `offset`.",
+        "operationId": "list_comparisons_api_v1_projects__project__comparisons_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ComparisonRow"
+                  },
+                  "title": "Response List Comparisons Api V1 Projects  Project  Comparisons Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Total-Count": {
+                "description": "How many comparisons there are in all.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Comparisons"
+      },
+      "post": {
+        "description": "Start a comparison: only the runs it misses are run, and one that misses none is finished at once.",
+        "operationId": "start_comparison_api_v1_projects__project__comparisons_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComparisonAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Comparison"
+      }
+    },
+    "/api/v1/projects/{project}/comparisons/{comparison_id}": {
+      "get": {
+        "description": "Return one comparison with what each variant measured against the default, over every task and per task.",
+        "operationId": "read_comparison_api_v1_projects__project__comparisons__comparison_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comparison_id",
+            "required": true,
+            "schema": {
+              "title": "Comparison Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Comparison"
+      }
+    },
+    "/api/v1/projects/{project}/comparisons/{comparison_id}/runs": {
+      "get": {
+        "description": "Return the comparison's runs, newest first: a page of at most `limit` after `offset`.",
+        "operationId": "list_comparison_runs_api_v1_projects__project__comparisons__comparison_id__runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comparison_id",
+            "required": true,
+            "schema": {
+              "title": "Comparison Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ComparedRun"
+                  },
+                  "title": "Response List Comparison Runs Api V1 Projects  Project  Comparisons  Comparison Id  Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Total-Count": {
+                "description": "How many runs there are in all.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Comparison Runs"
+      }
+    },
+    "/api/v1/projects/{project}/comparisons/{comparison_id}/stop": {
+      "post": {
+        "description": "Stop the comparison: nothing more starts, its runs in progress are stopped, those that ended stay.",
+        "operationId": "stop_comparison_api_v1_projects__project__comparisons__comparison_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comparison_id",
+            "required": true,
+            "schema": {
+              "title": "Comparison Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Comparison"
       }
     },
     "/api/v1/projects/{project}/edit": {

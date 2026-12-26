@@ -78,9 +78,8 @@ project.
 | `GET /api/v1/projects/{project}` | read | Get Project |
 | `GET /api/v1/projects/{project}/benchmarks` | read | Return the project's benchmark tasks, oldest first, each with where it stands and its newest points. |
 | `POST /api/v1/projects/{project}/benchmarks` | write | Add a benchmark task: a copy of a task of the project, or written by hand. |
-| `POST /api/v1/projects/{project}/benchmarks/compare` | write | Fill one point per variant of the experiment, its default included, each with its variant forced. |
 | `GET /api/v1/projects/{project}/benchmarks/fill` | read | Return how far the project's fill still going is; null without one. |
-| `GET /api/v1/projects/{project}/benchmarks/points` | read | Return each benchmark task's latest point with no variant forced, in task order; a task with none is left out. |
+| `GET /api/v1/projects/{project}/benchmarks/points` | read | Return each benchmark task's latest point, in task order; a task with none is left out. |
 | `POST /api/v1/projects/{project}/benchmarks/run` | write | Fill the current key's point of one benchmark task, or of every one; a full point is never run again. |
 | `POST /api/v1/projects/{project}/budget/lift` | admin | Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response. |
 | `POST /api/v1/projects/{project}/catch-up` | write | Read a quiet project again from GitHub after the response, at most once every few minutes. |
@@ -89,6 +88,12 @@ project.
 | `POST /api/v1/projects/{project}/chat/prepare` | write | Prepare the person's session of a new planning chat, or of a draft's (`task_key`). |
 | `GET /api/v1/projects/{project}/chats` | read | List the project's unsettled chats (its AI edits included), newest message first. |
 | `GET /api/v1/projects/{project}/commands` | read | Return the last commands reported for the project's home repository: `harness`'s, else the latest. |
+| `GET /api/v1/projects/{project}/comparison-preview` | read | Say how many runs the comparison would make, how many are done already, how many are left and what they cost. |
+| `GET /api/v1/projects/{project}/comparisons` | read | Return the project's comparisons, newest first: a page of at most `limit` after `offset`. |
+| `POST /api/v1/projects/{project}/comparisons` | write | Start a comparison: only the runs it misses are run, and one that misses none is finished at once. |
+| `GET /api/v1/projects/{project}/comparisons/{comparison_id}` | read | Return one comparison with what each variant measured against the default, over every task and per task. |
+| `GET /api/v1/projects/{project}/comparisons/{comparison_id}/runs` | read | Return the comparison's runs, newest first: a page of at most `limit` after `offset`. |
+| `POST /api/v1/projects/{project}/comparisons/{comparison_id}/stop` | write | Stop the comparison: nothing more starts, its runs in progress are stopped, those that ended stay. |
 | `GET /api/v1/projects/{project}/edit` | read | Read the project's current AI edit: none, a draft, an open PR, or running. |
 | `POST /api/v1/projects/{project}/edit` | admin | Start or continue the project's AI edit (module docstring); 409 while it runs. |
 | `POST /api/v1/projects/{project}/edit/discard` | admin | Discard the project's AI edit draft, as planning's Discard does (`planning_drafts.discard`). |

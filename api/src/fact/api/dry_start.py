@@ -28,15 +28,16 @@ class DryStart:
 
 @dataclass(frozen=True)
 class BenchmarkStart:
-    """A benchmark run's start (`fact.api.benchmark_starts`): its point, the variant it forces, its scorers."""
+    """A benchmark run's start (`fact.api.benchmark_starts`): its point, the variant forced, its scorers and comparison."""
 
     point_id: int
     forced: Forced | None = None
     scorers: tuple[str, ...] = ()
+    comparison_id: int | None = None  # the comparison that starts it; None: a fill does
 
 
 def forcing(found: FoundTask, forced: Forced | None) -> FoundTask:
-    """Return the task with `forced`, as a benchmark run's point or Run on a task forces it; 409 when undeclared."""
+    """Return the task with `forced`, as a comparison or Run on a task forces it; 409 when undeclared."""
     found = replace(found, forced=forced)
     try:
         run_experiments(found, "")

@@ -127,7 +127,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     releases no hold, gets no handoff note and is never restarted (`restart_of` refuses it); `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
     `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
     (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
-    gets the variant its point forces. `prepared`: the session prepared while its person typed, whose id and pool the
+    gets the variant its comparison forces. `prepared`: the session prepared while its person typed, whose id and pool the
     run takes. `forced`: the variant Run on a task forces (`fact.api.forced_starts`). The run's pool is picked among
     its project's here (`fact.api.start_pools`), a restart's as it is granted its slot.
 

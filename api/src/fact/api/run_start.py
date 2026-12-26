@@ -73,7 +73,7 @@ class FoundTask:
     repositories: list[RepositoryConfig] | None = None
     built_in: bool = False  # it runs one of fact's built-in workflows (`fact.core.builtin_workflows`)
     forced: Forced | None = (
-        None  # the variant its start forces: Compare, Run on a task, a restart (`fact.api.forced_starts`)
+        None  # the variant its start forces: a comparison, Run on a task, a restart (`fact.api.forced_starts`)
     )
     benchmark: bool = False  # a benchmark run's start: the default of every experiment but the one `forced` names
     gated: GatedRun | None = (

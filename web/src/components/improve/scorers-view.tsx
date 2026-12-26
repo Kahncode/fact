@@ -44,7 +44,6 @@ function ScorePastRuns({ project, scorer }: { project: string; scorer: string })
         label="Score past runs"
         icon="scorer"
         menu="Score the runs that ended in"
-        empty=""
         size="sm"
         choices={RANGES}
         pending={score.isPending}

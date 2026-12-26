@@ -75,6 +75,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `scoring_run_targets` | The runs each scoring run was given, a row each (`runs.scores_runs` holds the same list): how often a scorer was given a run is counted from them. |
 | `analysis_requests` | The analyses of experiments asked for whose runs are scored first: the scorers, who asked and when, and the analysis run once it started. An experiment has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
 | `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](experiments-and-benchmarks.md). |
+| `comparisons`, `comparison_tasks` | [Comparisons](experiments-and-benchmarks.md#comparisons): what each compares, how it ended, and the tasks left out with why. Their runs are not listed: they are found through what they ran. |
 
 ### The factory's own state
 
@@ -133,7 +134,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `pool`: the pool of the slot it holds, or held last; NULL until a restart's first grant.
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).
 - `experiments`: the variants assigned at its start; empty when it got only defaults.
-- `forced_experiment`, `forced_variant`: the variant forced on it by Compare or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when its start forced none. No analysis counts a forced run, and fact's restarts force it again.
+- `forced_experiment`, `forced_variant`: the variant forced on it by a [comparison](experiments-and-benchmarks.md#comparisons) or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when its start forced none. No analysis counts a forced run, and fact's restarts force it again.
 - `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the agent steps that reported no cost.
 - `dry`, `scores_runs`: a dry run, and the runs a scoring run scores.
 - `waiting_start`: what a person's start asked while no runner serves its project yet; null once it started ([run start](run-start.md#a-start-in-a-quiet-project)).

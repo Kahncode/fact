@@ -174,7 +174,7 @@ async def test_points_report_medians_of_cost_machine_time_and_each_score_and_the
 
     assert len(points) == 1
     point = points[0]
-    assert (point["config_version"], point["fact_version"], point["variant"]) == ("c1", "0.22.4", None)
+    assert (point["config_version"], point["fact_version"]) == ("c1", "0.22.4")
     assert (point["runs"], point["succeeded"], point["full"]) == (3, 2, True)
     assert (point["cost_usd"]["median"], point["cost_usd"]["low"], point["cost_usd"]["high"]) == (2, 1, 6)
     assert point["machine_seconds"]["median"] == 60  # noqa: PLR2004 - of 30, 60 and 90

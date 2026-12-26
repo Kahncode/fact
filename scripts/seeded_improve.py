@@ -4,8 +4,8 @@ The seeded API's Improve tab of `demo` (`scripts/seeded_api.py`): benchmark task
 Written straight in the database, as the worker and the runners would leave them (nothing here has a route that writes
 it whole): fact's stock scorers `code_quality` and `diff_shape` with their scorer tasks (`keep_scorers`) and one scoring
 run; two benchmark tasks (one copied from `gh:example/demo#1`, one written by hand, without a point), the first with a
-timeline of four points over two config versions, two fact versions and a harness upgrade, and a comparison of
-`verify_tool`'s variants, each point's dry runs with an agent step, their runtime versions and a `code_quality` score;
+timeline of four points over two config versions, two fact versions and a harness upgrade, and a finished comparison of
+`verify_tool`'s variant beside the default, each point's dry runs with an agent step, their runtime versions and a `code_quality` score;
 `demo`'s finished live runs exposed to `verify_tool` (declared in its `project.yaml`, `seeded_demo.PROJECT_YAML`), in
 both arms, and to the ended `session_labels`; and an analysis run of `verify_tool` with its report. Every run added here
 is dated `AGO` days back, so the Insights ranges and the Runs page's first rows stay as the other seeds make them.
@@ -20,6 +20,7 @@ from fact.api.app import create_app
 from fact.api.benchmark_tasks import TaskCopy, add_benchmark
 from fact.api.scorer_tasks import keep_scorers
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun
+from fact.core.comparisons import Comparison, ComparisonEnding, ComparisonTask
 from fact.core.enums import OutputType, RunOutcome, RunStatus, RunTrigger, StepStatus
 from fact.core.experiments import REPORT_KEY
 from fact.core.exposures import RunExposure
@@ -115,7 +116,30 @@ def _dry_run(project: Project, task_key: str, workflow_id: str, at: datetime, mi
     )
 
 
-async def _point(session: AsyncSession, project: Project, task_key: str, seeded: SeededPoint, n: int) -> None:
+async def _comparison(session: AsyncSession, project: Project, task_key: str) -> int:
+    """Write the finished comparison the points with a variant are of; return its id."""
+    compared = next(point for point in POINTS if point.variant is not None)
+    row = Comparison(
+        project_id=project.id,
+        experiment=EXPERIMENT,
+        variants=["tool"],
+        runs_each=REPETITIONS,
+        scorers=[SCORER],
+        config_version=compared.config,
+        fact_version=compared.fact,
+        started_at=_start(compared.days),
+        ended_at=_start(compared.days + 1),
+        ending=ComparisonEnding.FINISHED,
+    )
+    session.add(row)
+    await session.flush()
+    session.add(ComparisonTask(comparison_id=row.id, task_key=task_key))
+    return row.id
+
+
+async def _point(  # noqa: PLR0913, PLR0917 - the point and whose it is
+    session: AsyncSession, project: Project, task_key: str, seeded: SeededPoint, n: int, comparison_id: int
+) -> None:
     """Write the point and its runs, each with its agent step and its `code_quality` score."""
     at = _start(seeded.days)
     point = BenchmarkPoint(
@@ -138,9 +162,13 @@ async def _point(session: AsyncSession, project: Project, task_key: str, seeded:
         run.trigger, run.config_version, run.fact_version = RunTrigger.BENCHMARK, seeded.config, seeded.fact
         run.outcome = RunOutcome.FAILED if rep < seeded.failed else RunOutcome.SUCCEEDED
         run.cost_usd = cost
+        run.forced_experiment, run.forced_variant = point.experiment, point.variant
         session.add(run)
         await session.flush()
-        session.add(BenchmarkRun(run_id=run.id, point_id=point.id, scorers=[SCORER]))
+        started_by = comparison_id if seeded.variant else None
+        session.add(BenchmarkRun(run_id=run.id, point_id=point.id, scorers=[SCORER], comparison_id=started_by))
+        if seeded.variant is not None:
+            session.add(RunExposure(run_id=run.id, experiment=EXPERIMENT, variant=seeded.variant, stage="implement"))
         session.add(_agent_step(run.id, started, minutes, cost, seeded.harness_version))
         session.add(_score(run.id, 0.74 + n * 0.015 + rep * 0.01))
 
@@ -159,8 +187,9 @@ async def _benchmarks(session: AsyncSession, project: Project) -> None:
         copied_from=f"gh:example/{PROJECT}#1",
     )
     task = await add_benchmark(session, project, copied)
+    comparison_id = await _comparison(session, project, task.task_key)
     for n, seeded in enumerate(POINTS):
-        await _point(session, project, task.task_key, seeded, n)
+        await _point(session, project, task.task_key, seeded, n, comparison_id)
     written = TaskCopy(
         title="Rename the seeded runs",
         body="Rename every seeded run so its title says what it shows.",

@@ -7,16 +7,19 @@ holds the title, body, work type, complexity and labels copied, this row the bas
 deletion, never in the Tasks list.
 
 A *benchmark run* is a dry run of one (trigger `benchmark`), fresh every time, started as a background run. Its results
-are *points* (`BenchmarkPoint`): keyed by the task, the config version and the fact version its runs ran, and the
-variant forced on them when a comparison forced one (`Forced`), each filled to the project's `repetitions`
-(`BenchmarksConfig`). A *fill* (`BenchmarkFill`) runs the missing repetitions of its points; a project has at most one
-open, and a trigger during it joins it. `BenchmarkState` is the project's current key, as its runner last made a
-version current, and when its `drift` cron last ran a fill.
+are *points* (`BenchmarkPoint`): keyed by the task, the config version and the fact version its runs ran, each filled to
+the project's `repetitions` (`BenchmarksConfig`). A *fill* (`BenchmarkFill`) runs the missing repetitions of its points;
+a project has at most one open, and a trigger during it joins it. `BenchmarkState` is the project's current key, as its
+runner last made a version current, and when its `drift` cron last ran a fill.
+
+A comparison (`fact.core.comparisons`) starts benchmark runs too, some with a variant forced (`Forced`): their points
+name it, and are on no timeline and in no fill.
 """
 
 import re
 from datetime import datetime
 
+from fact.core.comparisons import Comparison
 from fact.core.cron import cron_error
 from fact.core.db import Base
 from fact.core.model_columns import _ts
@@ -60,7 +63,7 @@ class BenchmarksConfig(BaseModel):
 
 
 class Forced(BaseModel):
-    """A variant forced on a run (Compare): `variant` of `experiment`, or its default (`DEFAULT_VARIANT`)."""
+    """A variant forced on a run (a comparison, Run on a task): `variant` of `experiment`, or its default (`DEFAULT_VARIANT`)."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -91,10 +94,13 @@ class BenchmarkTask(Base):
 
 class BenchmarkPoint(Base):
     """
-    One point of a benchmark task: its runs at one config version and fact version, with a variant forced or none.
+    One point of a benchmark task: its runs at one config version and fact version.
 
     `repetitions` is the project's when the point was made: once that many of its runs ran (`fact.api.benchmark_points`)
     it is full and never run again. A drift fill makes a new point of the same key beside a full one.
+
+    One with `experiment` and `variant` only holds the runs a comparison forced that variant on, at that version: it is
+    no point of the timeline, is in no fill and is never full.
     """
 
     __tablename__ = "benchmark_points"
@@ -104,14 +110,10 @@ class BenchmarkPoint(Base):
     task_key: Mapped[str] = mapped_column(String(300), index=True)
     config_version: Mapped[str] = mapped_column(String(64))
     fact_version: Mapped[str] = mapped_column(String(32))
-    experiment: Mapped[str | None] = mapped_column(String(100))  # the forced variant's experiment; None: none forced
+    experiment: Mapped[str | None] = mapped_column(String(100))  # a comparison's forced variant; None: the timeline's
     variant: Mapped[str | None] = mapped_column(String(100))
     repetitions: Mapped[int] = mapped_column(Integer, default=DEFAULT_REPETITIONS)
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
-
-    @property
-    def forced(self) -> Forced | None:
-        return Forced.of(self.experiment, self.variant)
 
 
 class BenchmarkRun(Base):
@@ -122,6 +124,8 @@ class BenchmarkRun(Base):
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), primary_key=True)
     point_id: Mapped[int] = mapped_column(ForeignKey("benchmark_points.id"), index=True)
     scorers: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # the comparison that started it, whichever others it counts for; None: a fill did
+    comparison_id: Mapped[int | None] = mapped_column(ForeignKey(Comparison.id))
 
 
 class BenchmarkFill(Base):
@@ -136,7 +140,7 @@ class BenchmarkFill(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     points: Mapped[list[int]] = mapped_column(JSON, default=list)
-    triggers: Mapped[list[str]] = mapped_column(JSON, default=list)  # `config`, `fact`, `drift`, `run`, `compare`
+    triggers: Mapped[list[str]] = mapped_column(JSON, default=list)  # `config`, `fact`, `drift`, `run`
     scorers: Mapped[list[str]] = mapped_column(JSON, default=list)  # the project's `benchmarks.scorers` when asked
     started_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
     ended_at: Mapped[datetime | None] = _ts()
