@@ -1,0 +1,31 @@
+# Temporary (gh:Kahncode/fact#1515), removed before the change merges: how often betterleaks crashes on Windows when many
+# scans start at once, for the version fact pinned and the one it moves to. Each job's notice holds its counts.
+name: betterleaks crash rate
+
+on:
+  push:
+    branches: [fact/gh-1515]
+    paths: [.github/workflows/betterleaks-crash-rate.yaml, scripts/betterleaks_crash_rate.py]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: ${{ matrix.version }} ${{ matrix.cache }} (${{ matrix.machine }})
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["1.10.1", "2.0.3"]
+        cache: ["", "--cold"]
+        machine: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+          enable-cache: false
+      # side by side on several machines: a crash this rare needs thousands of scans to show
+      - run: uv run --no-project python -I scripts/betterleaks_crash_rate.py ${{ matrix.version }} ${{ matrix.cache }} --seconds 120
