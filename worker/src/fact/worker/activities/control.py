@@ -46,6 +46,7 @@ from fact.core.activity_inputs import (
     RunSlotInput,
     RunStartedInput,
 )
+from fact.core.api_paths import api_path
 from fact.core.conversation import RecordMessageInput
 from fact.core.enums import RunStatus
 from fact.core.logging import bind_run, get_logger
@@ -54,17 +55,10 @@ from fact.core.slot_grants import RunSlotAnswer
 from fact.core.step_inputs import StepInstructionsInput, StepOutcomeInput
 from fact.core.turn_timings import TIMING_EVENT, TIMINGS_KEY
 from fact.core.version import VERSION
+from fact.worker.factory_api import accepted
 from temporalio import activity
-from temporalio.exceptions import ApplicationError
 
 log = get_logger(__name__)
-
-API_PREFIX = "/api/v1"
-SERVER_ERROR = 500
-
-
-def _non_retryable(message: str) -> ApplicationError:
-    return ApplicationError(message, non_retryable=True)
 
 
 class ControlActivities:
@@ -77,7 +71,7 @@ class ControlActivities:
         config_version: str | None = None,
     ) -> None:
         """`home_sha` and `config_version`: the project version these activities serve, recorded with its runs."""
-        self._base = api_base_url.rstrip("/") + API_PREFIX
+        self._base = api_path(api_base_url)
         self._http = http_client
         self._home_sha = home_sha
         self._config_version = config_version
@@ -174,16 +168,9 @@ class ControlActivities:
             log.info("run_recorded", **{k: str(v) for k, v in body.items()})
 
     async def _send(self, run_id: str, method: str, url: str, body: dict[str, Any] | None = None) -> httpx.Response:
-        """Send `body`; a 4xx will not get better on retry, anything else is left to the activity's retry policy."""
-        try:
-            response = await self._http.request(method, url, json=body)
-            response.raise_for_status()
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code < SERVER_ERROR:
-                msg = f"runs API refused the update of run {run_id}: {exc.response.status_code} {exc.response.text}"
-                raise _non_retryable(msg) from exc
-            raise
-        return response
+        """Send `body` to the runs API (`fact.worker.factory_api.accepted`)."""
+        response = await self._http.request(method, url, json=body)
+        return accepted(f"the update of run {run_id}", response)
 
 
 def _now() -> str:

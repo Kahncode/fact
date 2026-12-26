@@ -27,6 +27,7 @@ from pathlib import Path
 
 import httpx
 from fact.core.activity_contract import github_runner_queue
+from fact.core.api_paths import api_path
 from fact.core.held_secrets import held_from_settings
 from fact.core.logging import get_logger
 from fact.core.runner_auth import default_machine_id
@@ -55,7 +56,6 @@ from temporalio.worker import Worker
 
 log = get_logger(__name__)
 
-API_PREFIX = "/api/v1"
 LOG_KEY = "runs/{run_id}/github-job/job.log"
 LOG_INTERVAL_S = 5.0  # between uploads of the job's log
 JOB_STARTED_VAR = "FACT_JOB_STARTED"  # the job's start (ISO 8601, UTC), which the runner workflow's first step records
@@ -205,7 +205,7 @@ async def _serve(settings: Settings, credentials: JobCredentials, options: GitHu
     """Serve the run; log how the job ended, then upload the job's log a last time so the store has the end."""
     headers = {"Authorization": f"Bearer {credentials.session}"}
     async with api_http(settings, HTTP_TIMEOUT_S, headers) as http:
-        base = settings.api_url.rstrip("/") + API_PREFIX
+        base = api_path(settings.api_url)
         job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
         held = held_from_settings(settings) | job_held(credentials)
         copy = ScrubbedCopy(job_log, lambda: held)

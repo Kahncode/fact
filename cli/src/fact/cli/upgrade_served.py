@@ -21,10 +21,11 @@ from fact.cli.api_follow import ApiFollower
 from fact.cli.generations import Generations
 from fact.cli.supervisor import Changes
 from fact.core import generations
+from fact.core.api_paths import API_PREFIX
 from fact.core.runner_auth import runner_headers, token_problem
 from fact.core.settings import Settings, reads_runner_home
 
-SERVED_PATH = "/api/v1/runner/upgrade/served"
+SERVED_PATH = f"{API_PREFIX}/runner/upgrade/served"
 
 
 def credential(settings: Settings, machine_id: str | None) -> Callable[[], Mapping[str, str]]:

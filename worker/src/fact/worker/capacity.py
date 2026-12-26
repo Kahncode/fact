@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from fact.core.api_paths import api_path
 from fact.core.capacity import HEARTBEAT_S
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.logging import get_logger
@@ -41,8 +42,6 @@ from fact.worker.usage_watch import Refusal, UsageWatch
 from fact.worker.wake import Wake
 
 log = get_logger(__name__)
-
-API_PREFIX = "/api/v1"
 
 
 class Advertiser:
@@ -62,7 +61,7 @@ class Advertiser:
         record: Path | None = None,
         generations: MachineGenerations | None = None,
     ) -> None:
-        self._http, self._base = http, api_url.rstrip("/") + API_PREFIX
+        self._http, self._base = http, api_path(api_url)
         self._machine_id, self._slots, self._watch = machine_id, slots, watch
         self._holds = holds if holds is not None else {}  # pool to why it takes no run (`docker_watch.DockerWatch`)
         self._pools = pools if pools is not None else {}  # how it runs each pool (`runner_pools.RunnerPools.pools`)

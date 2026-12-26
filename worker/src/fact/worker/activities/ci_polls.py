@@ -7,7 +7,7 @@ yet being a pending one (GitHub blocks the merge on it), else GitHub Actions'. R
 alone, and the log says so. While no counted check has reported, it also reads the PR: one that conflicts with its base
 ends the wait at once. Where checks are required the wait then goes on for them; where none is, a commit without a
 workflow file passes at once, and one with workflows passes once no check came within `no_checks_grace_s`.
-A transient GitHub error only skips a poll; a permanent one (`PERMANENT_STATUSES`) is raised.
+A transient GitHub error only skips a poll; a final one fails the wait (`fact.worker.github_errors`).
 """
 
 from collections.abc import Awaitable, Callable
@@ -20,12 +20,12 @@ from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.github.checks import CICheck, list_checks
 from fact.core.types import BranchHead, PRRef
 from fact.worker.ci_checks import ApprovalWait, approval_waits
+from fact.worker.github_errors import raise_for_github
 from fact.worker.merge_rules import EXPECTED, MergeRules, has_workflows, read_rules
 from fact.worker.pr_heads import pr_head
 from fact.worker.pull_requests import merge_state
 from fact.worker.reporting import StepContext
 
-PERMANENT_STATUSES = frozenset({401, 404, 422})  # bad credentials, commit or App not found, bad request
 Ending = Callable[[StepContext], Awaitable[None]]
 
 
@@ -71,8 +71,7 @@ class CIPolls:
                 body = (await client.get(f"/repos/{pr.repo}/pulls/{pr.number}")).json()
                 return await pr_head(client, pr, body, spec.own_heads)
         except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise
+            raise_for_github(exc)
             notes.append(f"reading the PR's head failed, polling again: {exc}")
         except httpx.HTTPError as exc:
             notes.append(f"reading the PR's head failed, polling again: {type(exc).__name__}: {exc}")
@@ -100,8 +99,7 @@ class CIPolls:
                 waits_anyway = state == "dirty" or rules.requires_checks or not rules.readable
                 workflows = waits_anyway or await has_workflows(client, pr.repo, pr.head_sha)
         except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise
+            raise_for_github(exc)
             notes.append(f"reading the PR failed, polling again: {exc}")
             return None
         except httpx.HTTPError as exc:
@@ -141,8 +139,7 @@ class CIPolls:
                 _note(rules, checks, counted, notes)
                 return Polled(counted, await approval_waits(client, pr.repo, counted), rules)
         except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise
+            raise_for_github(exc)
             notes.append(f"polling CI failed, trying again: {exc}")
         except httpx.HTTPError as exc:
             notes.append(f"polling CI failed, trying again: {type(exc).__name__}: {exc}")

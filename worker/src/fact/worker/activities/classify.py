@@ -32,6 +32,7 @@ from fact.core.project_config import ProjectConfig, load_project_config
 from fact.core.settings import Settings, get_settings, project_path
 from fact.core.tasks import source_for
 from fact.core.types import PRRef
+from fact.worker.github_errors import raise_for_github
 from fact.worker.pull_requests import PRFilesError, pr_files
 from fact.worker.registry import Registry, StaticRegistry
 from temporalio import activity
@@ -40,7 +41,6 @@ from temporalio.exceptions import ApplicationError
 log = get_logger(__name__)
 
 RAW = "application/vnd.github.raw+json"  # a file's content as is, any size
-PERMANENT_STATUSES = frozenset({401, 404, 422})  # bad credentials, PR or App not found, bad request
 NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
 
 PATH_SIGNALS: tuple[tuple[SignalName, str], ...] = (
@@ -165,7 +165,12 @@ class ClassifyActivities:
             found: dict[SignalName, list[ChangedPath]] = {}
             for name, paths in (await self._signals(spec)).items():
                 found.setdefault(name, []).extend(paths)
-            if await self._task_closed(config, spec.task_key):
+            try:
+                closed = await self._task_closed(config, spec.task_key)
+            except GitHubError as exc:
+                raise_for_github(exc)
+                raise
+            if closed:
                 found["task_closed"] = []
             signals = [ClassifySignal(name=name, paths=paths) for name, paths in found.items()]
             log.info("classify_signals", signals={s.name: [p.path for p in s.paths] for s in signals})
@@ -183,7 +188,6 @@ class ClassifyActivities:
                     for name, paths in (await _pr_signals(client, spec, pr)).items():
                         found.setdefault(name, []).extend(paths)
         except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise _non_retryable(str(exc)) from exc
+            raise_for_github(exc)
             raise
         return found
