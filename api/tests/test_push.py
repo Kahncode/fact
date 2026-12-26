@@ -4,6 +4,7 @@
 
 from http import HTTPStatus
 
+from fact.api.project_problem_items import PROBLEM_TYPES
 from fact.api.push.delivery import deliver
 from fact.api.sync.service import Service, deliver_due
 from fact.core.enums import NotificationType
@@ -32,7 +33,12 @@ from run_start_env import finish
 from sqlalchemy import func, select
 from task_repo import PROJECT
 
-IN = {"gate_waiting", "prs_ready", "task_held", "error", "no_runner", "runner_problem", "budget_reached"}
+IN = {"gate_waiting", "prs_ready", "task_held", "error"}
+# a project's problems and what each is stored as: those with a row on Home first, then those without
+TO_FIX = {"no_runner:acme": "error", "pool_paused:acme:acme/docker:pool_misconfigured": "error"}
+TO_FIX |= {"default_branch_red:acme:acme/app": "warning", "runner_problem:acme:m1": "error"}
+PAUSES = {"pool_paused:acme:acme/docker:pool_reserve": "warning", "pool_paused:acme:acme/docker:pool_paused": "info"}
+PAUSES |= {"budget_reached:acme": "warning", "project_paused:acme": "info"}
 
 
 async def _say(client: AsyncClient, run_id: str, key: str, author_type: str, author: str) -> None:
@@ -75,18 +81,45 @@ async def test_only_what_waits_on_a_person_is_sent(
     app: FastAPI, client: AsyncClient, ada: AsyncClient, service: PushService
 ) -> None:
     await turn_on(service, ada, "laptop")
-    for each in NotificationType:
-        more = {"severity": "warning"} if each is NotificationType.DEFAULT_BRANCH_RED else {}  # it has no default
-        await notify(client, each, each, **more)
+    for each in set(NotificationType) - PROBLEM_TYPES:
+        await notify(client, each, each)
+    for key, severity in {**PAUSES, "runner_problem:acme:m2": "warning"}.items():  # another runner carries on
+        await notify(client, key.split(":")[0], key, severity=severity)
     await after_a_minute(app)
     ((_, sent),) = service.take()
-    assert sent["count"] == len(IN)  # a person's own pause of a pool informs, and so does the rest
+    assert sent["count"] == len(IN)  # no pause, whoever or whatever set it, nor what informs
     async with app.state.sessions() as session:
         device = await session.scalar(select(PushDevice))
         rows = await session.execute(select(Notification.id, Notification.notification_type))
     assert device is not None
     types = {f"item:{item_id}": notification_type for item_id, notification_type in rows}
     assert {types[key] for key in device.known} == IN
+
+
+async def test_a_projects_problems_are_one_thing_that_opens_it_and_alerts_for_each_new_one(
+    app: FastAPI, client: AsyncClient, ada: AsyncClient, service: PushService
+) -> None:
+    await turn_on(service, ada, "laptop")
+    _, *others = [
+        await notify(client, key.split(":")[0], key, severity=severity) for key, severity in reversed(TO_FIX.items())
+    ]
+    await after_a_minute(app)
+    ((_, sent),) = service.take()
+    assert (sent["count"], sent["title"], sent["body"], sent["url"]) == (
+        1,
+        "no_runner:acme",  # the most severe
+        PROJECT,
+        f"/projects/{PROJECT}",
+    )
+
+    await resolve(app, *others)  # what is left was known already
+    ((_, left),) = service.take()
+    assert (left["count"], left["alert"]) == (1, False)
+
+    await notify(client, "error", "config_unreadable:acme")
+    await after_a_minute(app)
+    ((_, again),) = service.take()
+    assert (again["count"], again["title"], again["alert"]) == (1, "config_unreadable:acme", True)
 
 
 async def test_an_item_handled_within_the_minute_or_met_while_the_person_uses_fact_is_not_sent(

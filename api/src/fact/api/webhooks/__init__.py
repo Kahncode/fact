@@ -9,5 +9,5 @@ once; `access` reads again from GitHub the project roles a `member`, `membership
 deleting at once the rows a removal names; `pushes` records the head of a `push` to a project's home default branch or
 to its repository base's ref, which the worker's config round compares instead of asking GitHub; `branch_checks` reads a
 repository's default branch checks again on a `check_suite` or `check_run` completed, a `status` or a `push` there,
-and keeps the Inbox of the projects registering it (`default_branch_red`). A lost delivery only delays: the task sync and the runs' fallback polls read the same state later.
+and keeps the problems of the projects registering it (`default_branch_red`). A lost delivery only delays: the task sync and the runs' fallback polls read the same state later.
 """

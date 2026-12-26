@@ -61,6 +61,7 @@ export function serve(items: Item[], project: Partial<Schemas["ProjectOut"]> = {
   const one = (id: number) => items.find((item) => item.id === id) ?? notification({ id });
   server.use(
     // every project's (Home), and one project's under it (a project's tab)
+    http.get("/api/v1/problems-to-fix", ({ response }) => response(200).json([])),
     http.get("/api/v1/notifications", ({ request, response }) => response(200).json(page(request))),
     http.get("/api/v1/projects/{project}/notifications", ({ request, response }) =>
       response(200).json(page(request)),

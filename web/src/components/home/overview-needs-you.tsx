@@ -2,20 +2,29 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { chatsQuery } from "@/api/chat-queries";
-import { projectsQuery } from "@/api/queries";
+import { problemsToFixQuery, projectsQuery } from "@/api/queries";
+import { CodeSpans } from "@/components/code-spans";
 import { CHAT_STATES, chatId, isYourTurn, sortChats, type Chat } from "@/components/chats/model";
 import { useOpenNotifications } from "@/components/home/home-data";
 import { InboxNeedsRow, NeedsRow } from "@/components/home/needs-row";
 import { HOME_SHOWN, HomeSection } from "@/components/home/section";
-import { groupRows, NOTIFICATION_TYPE_ICONS, sortRows } from "@/components/inbox/model";
+import {
+  groupRows,
+  NOTIFICATION_TYPE_ICONS,
+  othersOf,
+  sortRows,
+  type ProblemRow,
+} from "@/components/inbox/model";
 import { IconTile } from "@/components/inbox/notification-type-icon";
+import { ProblemTile, PROJECT_PROBLEM } from "@/components/inbox/problem-rows";
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Surface } from "@/components/ui/surface";
 
 // The user home's Needs you (docs/spec/ui-home.md, The user home): the first few (`HOME_SHOWN`) of what waits on the
-// person across projects, the inbox's rows by priority, then the chats whose turn it is, newest first; then how many
-// more of each there are. A row opens its item in Home's Inbox, or its chat; none has a button.
+// person across projects: a row for each project with a problem to fix, the inbox's rows by priority, then the chats
+// whose turn it is, newest first; then how many more of each there are. A row opens its project, its item in Home's
+// Inbox, or its chat; none has a button.
 
 function ChatNeedsRow({ chat }: { chat: Chat }) {
   const label = CHAT_STATES[chat.state].word;
@@ -31,6 +40,21 @@ function ChatNeedsRow({ chat }: { chat: Chat }) {
       project={chat.project}
       at={chat.last_at}
       unread={chat.unread}
+    />
+  );
+}
+
+function ProblemNeedsRow({ problem }: { problem: ProblemRow }) {
+  return (
+    <NeedsRow
+      link={{ to: "/projects/$project", params: { project: problem.project } }}
+      icon={<ProblemTile problem={problem} />}
+      title={<CodeSpans text={problem.headline} />}
+      label={PROJECT_PROBLEM}
+      ask={othersOf(problem)}
+      project={problem.project}
+      at={problem.since}
+      unread
     />
   );
 }
@@ -69,16 +93,20 @@ function LeftOut({
 
 export function OverviewNeedsYou() {
   const list = useOpenNotifications(undefined);
+  const problems = useQuery(problemsToFixQuery);
   const chats = useQuery(chatsQuery(undefined));
   const projects = useQuery(projectsQuery);
   const open = groupRows(list.data ?? []);
   const taskOf = useInboxTasks(open);
   const rows = sortRows(open, "priority", taskOf);
   const turns = sortChats((chats.data ?? []).filter(isYourTurn));
-  const shownRows = rows.slice(0, HOME_SHOWN);
-  const shownChats = turns.slice(0, HOME_SHOWN - shownRows.length);
-  const loaded = list.data !== undefined && chats.data !== undefined;
-  const count = rows.length + turns.length;
+  const toFix = problems.data ?? [];
+  const shownProblems = toFix.slice(0, HOME_SHOWN);
+  const shownRows = rows.slice(0, HOME_SHOWN - shownProblems.length);
+  const shownChats = turns.slice(0, HOME_SHOWN - shownProblems.length - shownRows.length);
+  const reads = [problems, list, chats];
+  const loaded = reads.every((read) => read.data !== undefined);
+  const count = toFix.length + rows.length + turns.length;
   return (
     <HomeSection
       id="home-needs-you"
@@ -86,7 +114,16 @@ export function OverviewNeedsYou() {
       count={loaded ? count : undefined}
       link={{ to: "/inbox" }}
     >
-      {(list.isPending || chats.isPending) && count === 0 && <Loading label="Loading the inbox…" />}
+      {reads.some((read) => read.isPending) && count === 0 && (
+        <Loading label="Loading the inbox…" />
+      )}
+      {problems.isError && (
+        <ErrorState
+          message="Could not load the projects' problems"
+          error={problems.error}
+          onRetry={() => void problems.refetch()}
+        />
+      )}
       {list.isError && (
         <ErrorState
           message="Could not load the inbox"
@@ -107,6 +144,9 @@ export function OverviewNeedsYou() {
       {count > 0 && (
         <Surface padding="none" className="flex flex-col p-1 max-lg:p-0">
           <ul aria-label="Needs you" className="flex flex-col max-lg:divide-y">
+            {shownProblems.map((problem) => (
+              <ProblemNeedsRow key={problem.project} problem={problem} />
+            ))}
             {shownRows.map((row) => (
               <InboxNeedsRow
                 key={row.key}
@@ -123,7 +163,7 @@ export function OverviewNeedsYou() {
             ))}
           </ul>
           <LeftOut
-            items={rows.length - shownRows.length}
+            items={toFix.length + rows.length - shownProblems.length - shownRows.length}
             chats={turns.length - shownChats.length}
             chatShown={shownChats.length > 0}
           />

@@ -8,7 +8,7 @@ import pytest
 from fact.api.auth import pool_tokens
 from fact.core.activity_inputs import MisconfiguredPoolInput
 from fact.core.audit_models import PoolAuditEntry
-from fact.core.models import Run
+from fact.core.models import Notification, Run
 from fact.worker.activities.control import ControlActivities
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -79,8 +79,15 @@ async def test_a_runner_configuration_error_pauses_the_pool_until_a_person_resum
     assert (await _hold(client, run_id), await _problems(client)) == (None, [])
 
 
+async def _stored(app: FastAPI) -> list[str]:
+    """Return the keys of the stored pauses of a pool."""
+    async with app.state.sessions() as session:
+        query = select(Notification.dedupe_key).where(Notification.notification_type == "pool_paused")
+        return list(await session.scalars(query))
+
+
 async def test_it_is_one_problem_and_one_notification_however_many_runs_meet_it(
-    client: AsyncClient, run_id: str
+    app: FastAPI, client: AsyncClient, run_id: str
 ) -> None:
     await _raise(client, run_id)
     await _raise(client, run_id)
@@ -88,9 +95,7 @@ async def test_it_is_one_problem_and_one_notification_however_many_runs_meet_it(
     (problem,) = await _problems(client)
     assert (problem["case"], problem["severity"]) == ("pool_misconfigured", "error")
     assert problem["detail"] == f"runner `pc-1`: {LACKS}"
-    items = (await client.get("/api/v1/projects/fact/notifications")).json()["items"]
-    (item,) = [n for n in items if n["notification_type"] == "pool_paused"]
-    assert item["id"] == problem["notification_id"]
+    assert await _stored(app) == [problem["dedupe_key"]]
 
 
 async def test_it_is_in_the_audit_log_as_the_pools_with_the_machine_and_the_step(
@@ -122,8 +127,7 @@ async def test_a_workflow_code_error_pauses_the_pool_as_one_problem_naming_its_f
         file,
         line,
     )
-    items = (await client.get("/api/v1/projects/fact/notifications")).json()["items"]
-    assert [n["id"] for n in items if n["notification_type"] == "pool_paused"] == [problem["notification_id"]]
+    assert await _stored(app) == [problem["dedupe_key"]]
 
     assert (await person.delete(PAUSE)).is_success
     assert await _problems(client) == []

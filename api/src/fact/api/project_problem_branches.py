@@ -29,11 +29,10 @@ def _commit_url(red: RedBranch) -> str:
 
 
 def _detail(red: RedBranch) -> str:
-    """Name the commit and list each failed check with its link, as the Inbox shows a body (plain text, links)."""
+    """Name the commit and list each failed check with its link, as plain text (what Plan's chat starts with)."""
     lines = [
         f"Commit {red.sha[:SHORT_SHA]} on {red.branch} of {red.repo} failed these checks ({_commit_url(red)}):",
         "",
     ]
     lines += [f"- {c.get('name', '')}: {c['url']}" if c.get("url") else f"- {c.get('name', '')}" for c in red.failed]
-    lines += ["", "This item leaves the inbox once the branch is green again."]
     return "\n".join(lines)

@@ -122,6 +122,7 @@ export function seed(): { finished: string[]; inbox: (string | null)[] } {
     http.get("/api/v1/needs-you-counts", ({ response }) =>
       response(200).json([{ project: "acme", tasks: 1 }]),
     ),
+    http.get("/api/v1/problems-to-fix", ({ response }) => response(200).json([])),
     http.get("/api/v1/notifications", ({ query, response }) => {
       if (query.get("resolved") === "false" && query.get("limit") === null) inbox.push(null);
       return response(200).json({ items: ITEMS, count: ITEMS.length });

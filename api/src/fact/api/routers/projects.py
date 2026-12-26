@@ -12,13 +12,13 @@ an open run (`open_runs`), which the person pauses and waits for.
 `POST /projects/{project}/pause` stops fact starting anything in the project by itself (runs already going continue, and
 Run now still starts one); `resume` lets it start again, at once, and makes the scheduled tasks that missed a fire due
 (`fact.api.missed_fires`). Both bring its Temporal Schedules in step after the response (`fact.api.schedule_firing`). Each project says whether its new runs are
-held and why (`held`: paused); each also keeps its project's Inbox item (`project_paused`) after the response.
+held and why (`held`: paused); each also keeps its project's stored problem (`project_paused`) after the response.
 
 `POST /projects/{project}/budget/lift` (an admin's Lift for today) lifts the hold of a project that spent its daily
 budget for the rest of the UTC day (`projects.budget_lifted_at`, `fact.api.budgets`): its held runs and tasks go on.
 
 `GET /projects/{project}/problems` lists what stops or weakens the whole project, most severe first
-(`fact.api.project_problems`): the UI's one banner shows the first, and each is an item of its Inbox.
+(`fact.api.project_problems`): the UI's one banner shows the first.
 """
 
 from typing import Annotated

@@ -4,7 +4,7 @@ from fact.api.budgets import held_spends
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import read_member
 from fact.api.project_problem_model import RedBranch
-from fact.api.project_problems import ProblemState, ProjectProblem, is_kept, problems_of
+from fact.api.project_problems import ProblemState, ProjectProblem, problems_of
 from fact.api.projects import ref_of
 from fact.api.quiet import OpenWork, open_work, project_is_quiet
 from fact.api.repository_confirmations import usable
@@ -72,17 +72,7 @@ async def state_of(settings: Settings, session: AsyncSession, project: Project) 
 
 
 async def project_problems(settings: Settings, session: AsyncSession, project: Project) -> list[ProjectProblem]:
-    """Return the project's problems, each with its Inbox item once there is one; none for a project still onboarding."""
+    """Return the project's problems; none for a project still onboarding."""
     if project.status == ProjectStatus.ONBOARDING:
         return []
-    problems = problems_of(await state_of(settings, session, project))
-    kept = [p.dedupe_key for p in problems if is_kept(p) and p.dedupe_key]
-    if kept:
-        rows = await session.execute(
-            select(Notification.dedupe_key, Notification.id).where(
-                Notification.dedupe_key.in_(kept), Notification.resolved_at.is_(None)
-            )
-        )
-        ids: dict[str, int] = {str(key): int(found) for key, found in rows.all()}
-        problems = [p.model_copy(update={"notification_id": ids.get(p.dedupe_key or "")}) for p in problems]
-    return problems
+    return problems_of(await state_of(settings, session, project))

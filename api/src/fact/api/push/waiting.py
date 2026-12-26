@@ -1,11 +1,12 @@
 """
 What waits on a person (`docs/spec/notifications.md`, On a device): one function over the state.
 
-Two things wait: the unresolved notifications of the types that ask for something (`checks.WAITING_TYPES`), and the chats
-whose turn it is for a person who wrote in them. Both only in the projects the person may act in: those they are at
+Three things wait: the unresolved notifications of the types that ask for something (`checks.ASKING_TYPES`), each project
+with a problem to fix (Home's row, `fact.api.project_problem_rows`), and the chats whose turn it is for a person who
+wrote in them. All only in the projects the person may act in: those they are at
 least a member of, and for a factory admin the internal ones, with the notifications about no project.
 
-A person's own pause, of a project or of a pool, stops the project but waits on no one: its `info` item is left out.
+A pause waits on no one, whoever or whatever set it.
 """
 
 from collections.abc import Mapping
@@ -15,16 +16,18 @@ from urllib.parse import quote
 
 from fact.api.auth.access import NEEDS, RANK, Action, Viewer, lists_unaddressed
 from fact.api.authors import author_name
-from fact.api.push.checks import WAITING_TYPES
+from fact.api.project_problem_items import is_problem
+from fact.api.project_problem_rows import to_fix
+from fact.api.push.checks import ASKING_TYPES
 from fact.api.run_counts import ACTIVE
 from fact.core.access_models import User
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import NotificationSeverity, NotificationType, RunTrigger
+from fact.core.enums import RunTrigger
 from fact.core.models import MirroredTask, Notification, Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
 from fact.core.tasks import is_gate_chat_task
-from sqlalchemy import exists, false, func, or_, select
+from sqlalchemy import exists, false, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -39,6 +42,12 @@ class Waiting:
     url: str  # its page, a path of the UI
     since: datetime
     chat_run_id: str | None = None  # a chat's run
+    holds: tuple[str, ...] = ()  # a project's problems to fix, the one it shows first
+
+    @property
+    def keys(self) -> tuple[str, ...]:
+        """What a device must know of to have heard of all of it."""
+        return self.holds or (self.key,)
 
 
 def acts_in(viewer: Viewer) -> frozenset[int]:
@@ -52,17 +61,15 @@ async def waiting_on(session: AsyncSession, user: User, viewer: Viewer) -> list[
     projects = acts_in(viewer)
     names = dict((await session.execute(select(Project.id, Project.name).where(Project.id.in_(projects)))).all())
     items = await _notifications(session, names, unaddressed=lists_unaddressed(viewer))
-    return sorted([*items, *await _chats(session, names, author_name(user))], key=lambda each: (each.since, each.key))
+    items += [*await _problems(session, names), *await _chats(session, names, author_name(user))]
+    return sorted(items, key=lambda each: (each.since, each.key))
 
 
 async def _notifications(session: AsyncSession, names: Mapping[int, str], *, unaddressed: bool) -> list[Waiting]:
     query = select(Notification.id, Notification.title, Notification.project_id, Notification.created_at).where(
         Notification.resolved_at.is_(None),
-        Notification.notification_type.in_(WAITING_TYPES),
-        or_(
-            Notification.notification_type != NotificationType.POOL_PAUSED,
-            Notification.severity != NotificationSeverity.INFO,
-        ),
+        Notification.notification_type.in_(ASKING_TYPES),
+        not_(is_problem()),
         or_(Notification.project_id.in_(names), Notification.project_id.is_(None) if unaddressed else false()),
     )
     found = []
@@ -70,9 +77,28 @@ async def _notifications(session: AsyncSession, names: Mapping[int, str], *, una
         project = names.get(project_id)
         page = f"/projects/{quote(project, safe='')}/inbox" if project else "/inbox"
         found.append(
-            Waiting(f"item:{item_id}", title, project or "The factory", f"{page}?item={item_id}", since=created_at)
+            Waiting(_item(item_id), title, project or "The factory", f"{page}?item={item_id}", since=created_at)
         )
     return found
+
+
+async def _problems(session: AsyncSession, names: Mapping[int, str]) -> list[Waiting]:
+    """Return each project with a problem to fix as one thing, as Home's row is, new again with each new problem."""
+    return [
+        Waiting(
+            _item(each.problems[0].id),
+            each.problems[0].title,
+            each.project,
+            f"/projects/{quote(each.project, safe='')}",
+            since=max(problem.since for problem in each.problems),
+            holds=tuple(_item(problem.id) for problem in each.problems),
+        )
+        for each in await to_fix(session, names)
+    ]
+
+
+def _item(notification_id: int) -> str:
+    return f"item:{notification_id}"
 
 
 async def _chats(session: AsyncSession, names: Mapping[int, str], author: str) -> list[Waiting]:

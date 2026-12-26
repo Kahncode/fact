@@ -17,8 +17,12 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_projects.test_a_deleted_project_can_be_created_again_with_no_history",
     ],
     ("/api/v1/projects/{project}/problems", "GET"): [
-        "test_project_problems.test_several_problems_list_the_most_severe_first_and_each_is_in_the_inbox",
-        "test_project_problems.test_one_runner_of_two_with_docker_down_is_a_warning_and_both_an_error",
+        "test_project_problems.test_several_problems_list_the_most_severe_first_and_each_is_stored",
+        "test_runner_problems.test_one_runner_of_two_with_docker_down_is_a_warning_and_both_an_error",
+    ],
+    ("/api/v1/problems-to-fix", "GET"): [
+        "test_problems_to_fix.test_no_runner_and_a_red_branch_are_one_row_that_counts_the_other",
+        "test_query_counts.test_homes_problems_run_as_many_statements_however_many_projects_have_one",
     ],
     ("/api/v1/projects/{project}/budget/lift", "POST"): [
         "test_budgets.test_a_project_at_its_limit_starts_nothing_and_holds_its_runs_while_another_project_goes_on",

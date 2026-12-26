@@ -2,8 +2,8 @@
 A `check_suite` or `check_run` completed, a `status`, or a `push` on a repository's default branch: read its checks again.
 
 The repository's default branch checks are read again from GitHub and recorded (`fact.api.branch_checks`), and once that
-changed whether it is red or what failed, the Inbox of each project registering it is kept at once (`keep_soon`), so
-its `default_branch_red` item opens, changes or resolves. Nothing is taken from the payload but which repository and
+changed whether it is red or what failed, the problems of each project registering it are kept at once (`keep_soon`), so
+its `default_branch_red` one opens, changes or resolves. Nothing is taken from the payload but which repository and
 whether it is about the default branch; a failed read changes nothing, and the task sync's pass reads it later.
 """
 
@@ -39,7 +39,7 @@ def on_default_branch(event: str, payload: Payload) -> bool:
 
 
 async def read_branch_checks(state: State, event: str, payload: Payload) -> list[str]:
-    """Read the default branch's checks again; return the projects whose Inbox was kept, as it changed."""
+    """Read the default branch's checks again; return the projects whose problems were kept, as it changed."""
     repo = repository(payload)
     if repo is None or not on_default_branch(event, payload):
         return []

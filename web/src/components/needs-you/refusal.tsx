@@ -7,19 +7,15 @@ import { projectQuery } from "@/api/queries";
 import { ToSettings } from "@/components/home/problem-actions";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
-import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import { Button } from "@/components/ui/button";
 import { useAllowed } from "@/lib/access";
 import { sentence } from "@/lib/format";
 import { homeBranch } from "@/lib/github";
 
-// A refused version's card (docs/spec/project-problems.md, Refusals): whose problem it is and how to fix it,
-// by its `refusal.class`. A project's problem leads to the file to fix at the refused SHA; access to the project's
-// Settings. A project's problem leads with Fix with AI (`FixWithAi`): its AI edit, or the prompt for the person's
-// agent, written from the refusal (an admin's, as Settings' AI edit). A `factory` problem says no change in a project
-// fixes it and who does, and never sends a project's maintainers into its `.fact/` for it, but for a harness the
-// project could name another of. A `machine` problem is a runner's of the project's pool: the fix is on that machine,
-// and an admin opens its Runners.
+// A refusal's card in the Inbox (docs/spec/project-problems.md, Refusals): whose problem it is and how to fix it, by its
+// `refusal.class`. Access leads to the project's Settings. A `factory` problem says no change in a project fixes it and
+// who does, and never sends a project's maintainers into its `.fact/` for it, but for a harness the project could name
+// another of. A `machine` problem's fix is on that machine. A `project` one is in its project's banner alone.
 
 type Refusal = Schemas["Refusal"];
 type Project = Schemas["ProjectOut"];
@@ -63,30 +59,6 @@ function refusalCause(key: string | undefined): { cause: string; subject: string
     return { cause: parts[1] ?? "", subject: parts.slice(2).join(":") };
   if (parts[0] === "machine_refused") return { cause: parts.at(-1) ?? "", subject: "" };
   return { cause: "", subject: "" };
-}
-
-function ProjectRefusal({
-  refusal,
-  error,
-  project,
-}: {
-  refusal: Refusal;
-  error: string;
-  project: string | undefined;
-}) {
-  const known = useProject(project);
-  const file = refusal.file ?? FACT_DIR;
-  const open = known && (
-    <External href={githubUrl(known, refusal.home_sha, file, refusal.line)}>Open {file}</External>
-  );
-  return (
-    <NeedsYouCard
-      more={open}
-      reason={`Fix \`.fact/\` in ${known?.home_repo ?? project ?? "its home"}. This ends once a fixed version loads.`}
-    >
-      {known && <FixWithAi project={known.name} fix={{ refusal, error }} />}
-    </NeedsYouCard>
-  );
 }
 
 function AccessRefusal({ project }: { project: string | undefined }) {
@@ -211,19 +183,16 @@ function MachineRefusal({
 export function RefusalCard({
   refusal,
   refusalKey,
-  error,
   project,
 }: {
   refusal: Refusal;
-  /** Its notification's body: the error, whole. */
-  error: string;
   /** Its notification's dedupe key: a factory problem's cause and subject. */
   refusalKey: string | undefined;
   project: string | undefined;
 }) {
   switch (refusal.class) {
     case "project":
-      return <ProjectRefusal refusal={refusal} error={error} project={project} />;
+      return null; // no Inbox holds it: the project's banner does
     case "access":
       return <AccessRefusal project={project} />;
     case "factory":

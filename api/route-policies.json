@@ -265,6 +265,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/problems-to-fix",
+    "class": "user",
+    "policy": "listed"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/project-activity",
     "class": "user",
     "policy": "listed"

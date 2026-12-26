@@ -1,5 +1,5 @@
 """
-A red default branch is one `default_branch_red` Inbox item per repository, resolved once green (`fact.api.branch_checks`).
+A red default branch is one stored `default_branch_red` problem per repository, resolved once green (`fact.api.branch_checks`).
 
 Project `fact` registers `Kahncode/fact`; a fake GitHub answers its default branch's head and the checks on it.
 """
@@ -17,6 +17,7 @@ from fact.api.project_problem_inbox import keep_all
 from fact.core.branch_check_models import BranchChecks
 from fact.core.github import app as github_app
 from fact.core.github import github_client
+from fact.core.models import Notification
 from fact.core.settings import Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -89,7 +90,7 @@ def fake_app(github: BranchGitHub, monkeypatch: pytest.MonkeyPatch) -> FakeApp:
 
 
 async def _pass(app: FastAPI, fake: FakeApp) -> None:
-    """Do what a task sync pass does for it: read the stale repositories, then keep every project's Inbox."""
+    """Do what a task sync pass does for it: read the stale repositories, then keep every project's problems."""
     async with app.state.sessions() as session:
         await read_stale(session, fake)  # type: ignore[arg-type] - the fake answers what the read calls
         await keep_all(app.state.settings, session)
@@ -99,10 +100,12 @@ async def _red(client: AsyncClient) -> list[dict[str, Any]]:
     return [p for p in (await client.get(PROBLEMS)).json() if p["case"] == "default_branch_red"]
 
 
-async def _items(client: AsyncClient, resolved: str = "false") -> list[dict[str, Any]]:
-    query = {"resolved": resolved}
-    items = (await client.get("/api/v1/projects/fact/notifications", params=query)).json()["items"]
-    return [n for n in items if n["notification_type"] == "default_branch_red"]
+async def _items(app: FastAPI, *, resolved: bool = False) -> list[Notification]:
+    """Return the branch's stored problem: what Home's row and the devices read."""
+    red = Notification.notification_type == "default_branch_red"
+    async with app.state.sessions() as session:
+        items = await session.scalars(select(Notification).where(red))
+        return [item for item in items if (item.resolved_at is not None) == resolved]
 
 
 async def _age(app: FastAPI) -> None:
@@ -130,8 +133,8 @@ async def test_a_red_branch_is_one_item_updated_while_red_kept_while_running_and
     assert problem["headline"] == f"`main` is red in {REPO}"  # its line's parts, as data
     assert problem["commit"] == {"text": RED[:7], "url": f"https://github.com/{REPO}/commit/{RED}"}
     assert {"text": "check", "url": "https://ci.test/check"} in problem["checks"]
-    [item] = await _items(client)
-    assert item["body"] == problem["detail"]
+    [item] = await _items(app)
+    assert item.body == problem["detail"]
 
     calls = github.calls
     await _pass(app, fake_app)  # a fresh record: not read again
@@ -140,39 +143,39 @@ async def test_a_red_branch_is_one_item_updated_while_red_kept_while_running_and
     github.head, github.runs, github.statuses = REDDER, [run("web", "timed_out")], []
     await _age(app)
     await _pass(app, fake_app)
-    [again] = await _items(client)
-    assert again["id"] == item["id"]
-    assert "- web: https://ci.test/web" in again["body"]
-    assert "- check" not in again["body"]
+    [again] = await _items(app)
+    assert again.id == item.id
+    assert "- web: https://ci.test/web" in again.body
+    assert "- check" not in again.body
 
     github.head, github.runs = GREEN, [run("web", None, status="in_progress")]  # still running: as it was
     await _age(app)
     await _pass(app, fake_app)
-    assert [n["body"] for n in await _items(client)] == [again["body"]]
+    assert [n.body for n in await _items(app)] == [again.body]
 
     github.runs = [run("web", "success")]
     await _pass(app, fake_app)  # a head moved past its record is read again whatever its age
     assert await _red(client) == []
-    assert await _items(client) == []
-    assert [n["id"] for n in await _items(client, "true")] == [item["id"]]
+    assert await _items(app) == []
+    assert [n.id for n in await _items(app, resolved=True)] == [item.id]
 
 
 async def test_a_head_with_no_check_is_green_once_old_enough_to_list_them(
-    app: FastAPI, client: AsyncClient, github: BranchGitHub, fake_app: FakeApp
+    app: FastAPI, github: BranchGitHub, fake_app: FakeApp
 ) -> None:
     github.runs = [run("check", "action_required")]
     await _pass(app, fake_app)
-    assert len(await _items(client)) == 1
+    assert len(await _items(app)) == 1
 
     github.head, github.runs, github.committed = GREEN, [], datetime.now(UTC)  # just pushed: none listed yet
     await _age(app)
     await _pass(app, fake_app)
-    assert len(await _items(client)) == 1
+    assert len(await _items(app)) == 1
 
     github.committed = datetime.now(UTC) - timedelta(hours=1)
     await _age(app)
     await _pass(app, fake_app)
-    assert await _items(client) == []
+    assert await _items(app) == []
 
 
 @pytest.fixture
@@ -193,9 +196,8 @@ async def _deliver(app: FastAPI, delivery: str, event: str, payload: dict[str, A
         (await http.post("/api/v1/github/webhook", content=body, headers=headers)).raise_for_status()
 
 
-async def test_a_default_branchs_checks_completing_read_it_again_and_keep_the_inbox_at_once(
+async def test_a_default_branchs_checks_completing_read_it_again_and_keep_the_problem_at_once(
     app: FastAPI,
-    client: AsyncClient,
     github: BranchGitHub,
     fake_app: FakeApp,  # noqa: ARG001 - the App the webhook reads with
 ) -> None:
@@ -209,8 +211,8 @@ async def test_a_default_branchs_checks_completing_read_it_again_and_keep_the_in
     await _deliver(
         app, "d-3", "check_run", {"action": "completed", "check_run": {"check_suite": {"head_branch": "main"}}}
     )
-    assert len(await _items(client)) == 1
+    assert len(await _items(app)) == 1
 
     github.head, github.runs = GREEN, [run("check", "success")]
     await _deliver(app, "d-4", "status", {"sha": GREEN, "branches": [{"name": "main"}]})
-    assert await _items(client) == []
+    assert await _items(app) == []

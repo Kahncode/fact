@@ -24,19 +24,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 WAITS_FOR = timedelta(minutes=1)  # what arrives together makes one alert
-WAITING_TYPES: frozenset[NotificationType] = frozenset(
+ASKING_TYPES: frozenset[NotificationType] = frozenset(
     {
         NotificationType.GATE_WAITING,
         NotificationType.PRS_READY,
         NotificationType.TASK_HELD,
         NotificationType.ERROR,
-        # the project problems that stop a project
-        NotificationType.NO_RUNNER,
-        NotificationType.RUNNER_PROBLEM,
-        NotificationType.POOL_PAUSED,
-        NotificationType.BUDGET_REACHED,
     }
 )
+# with the project problems some of which have a row on Home (`fact.api.project_problems.has_row` says which wait)
+WAITING_TYPES = ASKING_TYPES | {
+    NotificationType.NO_RUNNER,
+    NotificationType.RUNNER_PROBLEM,
+    NotificationType.POOL_PAUSED,
+    NotificationType.DEFAULT_BRANCH_RED,
+}
 PENDING = "fact.push.pending"  # `Session.info` key: (project id, due at) of the checks the transaction asks for
 
 type Pending = set[tuple[int | None, datetime | None]]  # due at None: now

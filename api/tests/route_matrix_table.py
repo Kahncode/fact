@@ -39,6 +39,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/chats"): Rule.LISTED,
     ("GET", "/api/v1/chat-count"): Rule.LISTED,
     ("GET", "/api/v1/needs-you-counts"): Rule.LISTED,
+    ("GET", "/api/v1/problems-to-fix"): Rule.LISTED,
     ("GET", "/api/v1/notifications"): Rule.LISTED,
     ("POST", "/api/v1/notifications"): Rule.RUN,
     ("GET", "/api/v1/notifications/{notification_id}"): Rule.LISTED,

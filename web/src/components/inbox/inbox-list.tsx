@@ -43,7 +43,7 @@ export function InboxList({
   rows: readonly InboxRow[];
   taskOf: ReturnType<typeof useInboxTasks>;
   empty: string;
-  /** Another row already fills the list (a starved project): no sketch under it. */
+  /** Another row already fills the list (a starved project, or one with a problem): no sketch under it. */
   hideEmpty: boolean;
   /** Back to every notification type, when a type emptied the list. */
   onClear: (() => void) | undefined;

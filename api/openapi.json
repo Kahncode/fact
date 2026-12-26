@@ -6779,6 +6779,40 @@
         "title": "ProblemLink",
         "type": "object"
       },
+      "ProblemRow": {
+        "description": "A project's row on Home.",
+        "properties": {
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "more": {
+            "title": "More",
+            "type": "integer"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/NotificationSeverity"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "headline",
+          "severity",
+          "more",
+          "since"
+        ],
+        "title": "ProblemRow",
+        "type": "object"
+      },
       "ProjectActivity": {
         "properties": {
           "cost_unknown_steps": {
@@ -7329,7 +7363,7 @@
         "type": "object"
       },
       "ProjectProblem": {
-        "description": "One problem of a project: its banner's line and its Inbox item.\n\nThe line is `headline`, then what the case has of `file`, `error`, `checks` and `commit`, each as data so the UI\nparses nothing out of a sentence.",
+        "description": "One problem of a project: its banner's line, whose headline Home's row and a device show too.\n\nThe line is `headline`, then what the case has of `file`, `error`, `checks` and `commit`, each as data so the UI\nparses nothing out of a sentence.",
         "properties": {
           "case": {
             "$ref": "#/components/schemas/ProblemCase"
@@ -7398,17 +7432,6 @@
               }
             ],
             "title": "Machine Id"
-          },
-          "notification_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notification Id"
           },
           "open_chats": {
             "anyOf": [
@@ -17255,6 +17278,29 @@
         "summary": "Put Presigned"
       }
     },
+    "/api/v1/problems-to-fix": {
+      "get": {
+        "description": "Home's row of each project with a problem a person must fix: the most severe, and how many more the project has.\n\nNever for a pause, whoever or whatever set it. The most severe first, then by project name; a project with none is left out.",
+        "operationId": "problems_to_fix_api_v1_problems_to_fix_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProblemRow"
+                  },
+                  "title": "Response Problems To Fix Api V1 Problems To Fix Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Problems To Fix"
+      }
+    },
     "/api/v1/project-activity": {
       "get": {
         "description": "Each project's runs going and tasks next up, its PRs merged on each of the last 7 UTC days, failures and cost.",
@@ -21964,7 +22010,7 @@
     },
     "/api/v1/runner/notifications": {
       "post": {
-        "description": "Record the `error` notification of a project version, or its own machine, the runner refused; once per key.",
+        "description": "Record the `error` notification of a project version, or its own machine, the runner refused; once per key.\n\nAfter the response its projects' stored problems are kept: the refusal gets the severity their banners show.",
         "operationId": "runner_notification_api_v1_runner_notifications_post",
         "requestBody": {
           "content": {

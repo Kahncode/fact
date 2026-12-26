@@ -1,10 +1,10 @@
 # Project problems
 
-What stops or weakens a whole project, how each problem reaches the banner and the Inbox, and the refusals a worker sends when it cannot load a project. The target is in [the spec](../spec/project-problems.md).
+What stops or weakens a whole project, how each problem reaches the banner, Home and the devices, and the refusals a worker sends when it cannot load a project. The target is in [the spec](../spec/project-problems.md).
 
 ## Read from state
 
-`GET /api/v1/projects/{project}/problems` lists a project's problems, computed on each read and never stored. It is a project read, open to visitors of a public project. A project still onboarding has none.
+`GET /api/v1/projects/{project}/problems` lists a project's problems, computed on each read. It is a project read, open to visitors of a public project. A project still onboarding has none.
 
 The list orders errors, then warnings, then info, and within a severity the order of the table below. The UI shows the first as the one banner on the project's pages, and the others under it once "+2 more" is pressed ([the banner](#the-banner)).
 
@@ -13,7 +13,7 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `config_refused` | a worker refused the project's `.fact/`, or the API cannot parse it | error, or warning while a previous version runs |
 | `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
 | `no_runner` | no runner of any of its pools is connected; a project with `github` pools alone, or a [quiet one](scheduler.md#a-quiet-project), never has this | error |
-| `runner_problem` | a runner holds its slots (Docker down, the project not running on it) or refused the project; one per machine | error, or warning while another runner of its pools can work |
+| `runner_problem` | a runner holds its slots (Docker down, the project not running on it) or refused the project; one per machine | error, or warning while another runner of its pool can work |
 | `pool_misconfigured` | fact paused one of its pools: a step found its machine not set up for its work ([runner pools](runner-pools.md#runner-configuration-errors)), or a workflow's code raised an error ([run lifecycle](run-lifecycle.md#workflow-code-errors)); one per pool | error |
 | `pool_reserve` | a runner paused one of its pools for its usage; one per pool | warning |
 | `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
@@ -25,44 +25,61 @@ The list orders errors, then warnings, then info, and within a severity the orde
 
 The API's own read of `.fact/project.yaml` counts for `config_refused` only when the file is missing, does not parse or does not validate, and only while no worker's refusal says it already. A read that fails because GitHub is unreachable neither raises nor clears it.
 
-A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner and Inbox card show **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.
+A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner shows **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.
 
 Two more cases have names in the model, `repository_to_confirm` and `deprecated_config`, but nothing produces them: they are never listed.
 
 ## The banner
 
-Each problem carries its line as data, so the web parses nothing out of a sentence: `headline` (what is wrong), then what the case has of `file` (a text and a GitHub link), `error` (the whole error), `checks` and `commit` (a red branch's). `title` stays the Inbox item's title, and `headline` is the title where a case sets no other.
+Each problem carries its line as data, so the web parses nothing out of a sentence: `headline` (what is wrong), then what the case has of `file` (a text and a GitHub link), `error` (the whole error), `checks` and `commit` (a red branch's). `title` says it in a sentence, and `headline` is the title where a case sets no other.
 
 A refused version's file is linked at the refused commit, or on the home's default branch when no commit is known, as for a config the API cannot read. A workflow code error's is linked at the run's home commit only when the home has that file: the worker's activity looks in its home clone and the pause keeps the commit (`pool_pauses.home_sha`). A file of a base, of `stock`, of fact's built-in workflows or outside `.fact/` is named without a link. A machine not set up names it in the headline, split off the pause's reason by the API (`fact.core.pool_pause.split_machine_reason`).
 
 `ProblemBanner` (`web/src/components/home/banners.tsx`) shows the first problem on one line and "+2 more" for the others; which is open lives in the page only. Every page banner is a `Callout` with `banner`, whose line (`ui/banner-line.tsx`) measures whether its text is cut and is a button only then, or while a phone hides its second action.
 
-A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It opens a new chat with the failed checks prefilled and sends nothing; the Inbox card has the same one (`home/plan-red-branch.tsx`).
+A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It opens a new chat with the failed checks prefilled and sends nothing (`home/plan-red-branch.tsx`).
 
-## Their Inbox items
+## Stored as notifications
 
-Each problem is also an Inbox item. A worker's refusal is its own item. A `factory_held` problem points at the factory's item, which only factory admins see.
+Each problem is also stored as a notification, so that what reads every project's problems does it in a query or two: Home's rows, the devices and [`starved`](projects.md#a-starved-project). No Inbox lists one, open or resolved, and no count holds it (`fact.api.project_problem_items.is_problem`): not the Inbox tab, a project's Home, `needs-you-counts` or Insights' human actions.
 
-The API keeps the items of the others itself, from the same computation. An item is created while the case lasts, reopened when it comes back and resolved once it passes.
+Why stored and not computed for each reader: computing one project's problems reads its config and its pools, so Home would cost more with each project.
+
+A worker's refusal is its own notification. A `factory_held` problem of a refusal is the factory's item, in Home's Inbox. The API keeps the others itself: created while the case lasts, reopened when it comes back and resolved once it passes.
 
 | Item's key | Notification type |
 | --- | --- |
 | `config_unreadable:<project>` | `error` |
+| `factory_held:<project>`: a range only a newer fact satisfies, with no refusal naming the project | `error` |
 | `no_runner:<project>` | `no_runner` |
+| `runner_problem:<project>:<machine id>`: what its heartbeat says | `runner_problem` |
 | `pool_paused:<project>:<pool>:<case>` | `pool_paused` |
 | `budget_reached:<project>` | `budget_reached` |
 | `project_paused:<project>` | `project_paused` |
 | `default_branch_red:<project>:<owner/repo>` | `default_branch_red` |
 
-Why one computation: it decides both the banner and the Inbox, so they cannot disagree, and no table of problems has to be kept in step.
+**One severity.** The stored title and severity are the computed `headline` and `severity`, for a worker's refusal too (`keep_notifications`), whatever it was sent with. So a refused version is stored as a warning while the previous one runs, and a runner's problem as an error once no runner of its pool can work.
 
-`pool_misconfigured`, `pool_reserve` and `pool_paused` share a notification type but not a key, so a reserve's pause ending and a person's starting are two items.
+An `access` refusal stays in the Inbox: its case, `repository_to_confirm`, has no source yet, so no banner says it.
 
-Every task sync pass brings the items of every project that is not [quiet](scheduler.md#a-quiet-project) up to date; a project that fails is logged and does not stop the others. Some events do it at once for their project: a project or pool paused or resumed, the first runner connecting to a pool, and a change in a default branch's checks.
+Every task sync pass brings the stored problems of every project that is not [quiet](scheduler.md#a-quiet-project) up to date; a project that fails is logged and does not stop the others. A project that fell quiet with `no_runner` or a runner's own hold open is kept once more, since its runners rightly stop serving it. Some events do it at once for their project:
+
+- a project or pool paused or resumed;
+- a runner connecting to a pool, or starting or ending a hold there;
+- a runner's refusal sent or resolved;
+- a change in a default branch's checks.
 
 The sync pass is needed because some causes have no event, such as a runner that stops sending heartbeats or a new UTC day ending a budget's hold.
 
-The same pass sends the daily budget's warning: once a project's spend of the day reaches 80% of its budget, one `budget_warning` item keyed `budget_warning:<project>:<UTC day>`. It only informs, so reading it resolves it, and the key makes it once a day.
+The same pass sends the daily budget's warning: once a project's spend of the day reaches 80% of its budget, one `budget_warning` item keyed `budget_warning:<project>:<UTC day>`. It is an Inbox item, as no banner says it. It only informs, so reading it resolves it, and the key makes it once a day.
+
+## Home's row
+
+`GET /api/v1/problems-to-fix` returns one row for each project the person's pages list that has a problem to fix, the most severe project first: the headline and severity of its most severe one, how many more problems the project has, and since when. `fact.api.project_problems.has_row` alone decides which problems count as one to fix, beside the rule for their severity. "More" counts every other problem, a pause included, as the banner's "+2 more" does.
+
+It takes three queries at most, whatever the number of projects (`fact.api.project_problem_rows`). Home's Overview and Home's Inbox show the rows first, in the Inbox under **All** alone, and count each as one. The row links to the project.
+
+A device is told of the same rows ([On a device](gates-and-notifications.md#on-a-device)).
 
 ## A red default branch
 
@@ -89,7 +106,7 @@ A refusal of a project's version is keyed `version_refused:<project>:...`. A `fa
 
 Why by cause: one cause is one card, however many projects it holds, and a machine's is one per project.
 
-A `factory`, `machine` or `access` refusal sent again after it was resolved goes back in the Inbox with its new text. Otherwise Docker stopping twice would notify once.
+A `factory`, `machine` or `access` refusal sent again after it was resolved is open again with its new text. Otherwise Docker stopping twice would notify once.
 
 ### What a runner sends
 
@@ -99,7 +116,7 @@ A runner sends its refusals through `POST /api/v1/runner/notifications`, with it
 - its own machine's, with no project; any other machine id is 403;
 - a `factory` one, with no project but naming a project of its pools in the refusal, 403 otherwise.
 
-A `machine` refusal becomes a `runner_problem` item of the project whose pool the refusal names, keyed `machine_refused:<project>:<machine id>:<cause>`. When it names none of the runner's pools, each project of its pools gets one, since every project's members must see it in their own Inbox.
+A `machine` refusal becomes a `runner_problem` item of the project whose pool the refusal names, keyed `machine_refused:<project>:<machine id>:<cause>`. When it names none of the runner's pools, each project of its pools gets one, since every project's members must see it in their own banner.
 
 ### Resolving a refusal
 

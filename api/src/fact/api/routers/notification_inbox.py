@@ -6,8 +6,12 @@ A person sees only the notifications of their own projects (`listed`), and a fac
 under the project (`GET /projects/{project}/notifications`, and one item of it): a project read, so a `viewer` and,
 on a public project, an anonymous visitor read the same items a member sees (`docs/spec/access.md`, Public
 projects). `GET /needs-you-counts` counts the tasks that need a person in each project,
-which the switcher, the tabs and Home's cards show without loading the inbox. Marking an item read changes it for everyone, so it is a write: a person who may not write its project
-gets 403.
+which the switcher, the tabs and Home's cards show without loading the inbox. Marking an item read changes it for
+everyone, so it is a write: a person who may not write its project gets 403.
+
+A project's problem (`fact.api.project_problem_items.is_problem`) is stored as a notification but is in none of these,
+resolved ones included: its project's banner shows it, and `GET /problems-to-fix` gives Home's row of each project with
+one to fix.
 """
 
 from enum import StrEnum
@@ -20,13 +24,15 @@ from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.notification_resolve import read_resolves
+from fact.api.project_problem_items import is_problem
+from fact.api.project_problem_rows import ProblemRow, to_fix
 from fact.api.routers.notifications import NotificationOut, _out
 from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, NotificationSeverity, NotificationType
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Run
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Select, String, cast, false, func, or_, select
+from sqlalchemy import ColumnElement, Select, String, cast, false, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
@@ -90,6 +96,7 @@ def _visible(viewer: Viewer) -> ColumnElement[bool] | None:
 
 
 def _filtered(query: Select[Any], scope: NotificationFilter, visible: ColumnElement[bool] | None) -> Select[Any]:
+    query = query.where(not_(is_problem()))
     if visible is not None:
         query = query.where(visible)
     if scope.project is not None:
@@ -150,6 +157,20 @@ async def needs_you_counts(request: Request, session: Session) -> list[NeedsYouC
     return [NeedsYouCount(project=name, tasks=tasks) for name, tasks in rows]
 
 
+@router.get("/problems-to-fix", dependencies=[USER, listed()])
+async def problems_to_fix(request: Request, session: Session) -> list[ProblemRow]:
+    """
+    Home's row of each project with a problem a person must fix: the most severe, and how many more the project has.
+
+    Never for a pause, whoever or whatever set it. The most severe first, then by project name; a project with none is left out.
+    """
+    query = select(Project.id, Project.name)
+    if (ids := listed_ids(request.state.viewer)) is not None:
+        query = query.where(Project.id.in_(ids))
+    names = dict((await session.execute(query)).all())
+    return [each.row() for each in await to_fix(session, names)]
+
+
 async def _page(
     session: AsyncSession, scope: NotificationFilter, visible: ColumnElement[bool] | None, limit: int, offset: int
 ) -> NotificationList:
@@ -186,8 +207,8 @@ async def list_project_notifications(  # noqa: PLR0913 - the route's parameters
 async def _notification_or_404(
     session: AsyncSession, notification_id: int, visible: ColumnElement[bool] | None
 ) -> Notification:
-    """Return the notification, 404 when it is unknown or not `visible` to the viewer."""
-    query = select(Notification).where(Notification.id == notification_id)
+    """Return the notification, 404 when it is unknown, a project's problem or not `visible` to the viewer."""
+    query = select(Notification).where(Notification.id == notification_id, not_(is_problem()))
     if visible is not None:
         query = query.where(visible)
     notification = await session.scalar(query)

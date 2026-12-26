@@ -40,7 +40,7 @@ class ProblemLink(BaseModel):
 
 class ProjectProblem(BaseModel):
     """
-    One problem of a project: its banner's line and its Inbox item.
+    One problem of a project: its banner's line, whose headline Home's row and a device show too.
 
     The line is `headline`, then what the case has of `file`, `error`, `checks` and `commit`, each as data so the UI
     parses nothing out of a sentence.
@@ -48,15 +48,14 @@ class ProjectProblem(BaseModel):
 
     case: ProblemCase
     severity: NotificationSeverity
-    title: str  # its Inbox item's title
+    title: str  # what is wrong and what it stops, in a sentence
     headline: str = ""  # what is wrong, first on the line; the title when not set
     file: ProblemLink | None = None  # the file to fix, at the refused commit
     error: str = ""  # the whole error, as it was sent
     checks: list[ProblemLink] = []  # a red default branch's failed checks
     commit: ProblemLink | None = None  # and the commit they failed on
     detail: str = ""  # what it says whole: a refusal's error (what Fix with AI is prefilled with)
-    dedupe_key: str | None = None  # its Inbox item's key
-    notification_id: int | None = None  # its Inbox item in the project's Inbox, once there is one
+    dedupe_key: str | None = None  # its stored item's key (`fact.api.project_problem_items`)
     pool: str | None = None  # the pool it is about, keyed `<project>/<pool>`
     machine_id: str | None = None  # the runner it is about
     refusal: Refusal | None = None  # a refusal's: whose problem it is, its file and line
@@ -122,7 +121,6 @@ def problem_of(  # noqa: PLR0913 - what a problem from a notification is made of
     item: Notification,
     *,
     refusal: Refusal | None = None,
-    linked: bool = True,
     machine_id: str | None = None,
     headline: str = "",
     file: ProblemLink | None = None,
@@ -133,7 +131,6 @@ def problem_of(  # noqa: PLR0913 - what a problem from a notification is made of
         title=title,
         detail=item.body,
         dedupe_key=item.dedupe_key,
-        notification_id=item.id if linked else None,
         refusal=refusal,
         machine_id=machine_id,
         headline=headline,

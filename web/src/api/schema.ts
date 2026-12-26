@@ -644,6 +644,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/problems-to-fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Problems To Fix
+         * @description Home's row of each project with a problem a person must fix: the most severe, and how many more the project has.
+         *
+         *     Never for a pause, whoever or whatever set it. The most severe first, then by project name; a project with none is left out.
+         */
+        get: operations["problems_to_fix_api_v1_problems_to_fix_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/project-activity": {
         parameters: {
             query?: never;
@@ -2211,6 +2233,8 @@ export interface paths {
         /**
          * Runner Notification
          * @description Record the `error` notification of a project version, or its own machine, the runner refused; once per key.
+         *
+         *     After the response its projects' stored problems are kept: the refusal gets the severity their banners show.
          */
         post: operations["runner_notification_api_v1_runner_notifications_post"];
         delete?: never;
@@ -6443,6 +6467,24 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /**
+         * ProblemRow
+         * @description A project's row on Home.
+         */
+        ProblemRow: {
+            /** Headline */
+            headline: string;
+            /** More */
+            more: number;
+            /** Project */
+            project: string;
+            severity: components["schemas"]["NotificationSeverity"];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
         /** ProjectActivity */
         ProjectActivity: {
             /**
@@ -6690,7 +6732,7 @@ export interface components {
         };
         /**
          * ProjectProblem
-         * @description One problem of a project: its banner's line and its Inbox item.
+         * @description One problem of a project: its banner's line, whose headline Home's row and a device show too.
          *
          *     The line is `headline`, then what the case has of `file`, `error`, `checks` and `commit`, each as data so the UI
          *     parses nothing out of a sentence.
@@ -6723,8 +6765,6 @@ export interface components {
             headline: string;
             /** Machine Id */
             machine_id?: string | null;
-            /** Notification Id */
-            notification_id?: number | null;
             /** Open Chats */
             open_chats?: number | null;
             /** Open Runs */
@@ -10834,6 +10874,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    problems_to_fix_api_v1_problems_to_fix_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemRow"][];
                 };
             };
         };

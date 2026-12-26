@@ -75,12 +75,12 @@ Pausing a pool is separate ([runner pools](runner-pools.md)).
 `GET /api/v1/projects` says which projects are `starved`: active, not paused, and with nothing to start. `fact.api.starved` rules a project out by, in order:
 
 1. a run going, but one with an open Inbox item that asks a person something;
-2. an open [problem](project-problems.md) that holds its runs, read from its Inbox item or from the factory refusal naming it;
+2. an open [problem](project-problems.md) that holds its runs, read from the stored problem or from the factory refusal naming it;
 3. a ready task that nothing of its own holds.
 
 Each reads only the projects the ones before left, so the list costs a fixed number of queries.
 
-A worker's refusal of a version is stored as an error, so it holds the project even while the previous version runs. A `runner_problem` item is always stored as a warning, so the runners' heartbeats decide: it holds the project while no other connected runner of it works.
+What holds runs is a stored problem that is an error, or any pause (`fact.api.project_problem_items.holds_runs`). Its severity is [the banner's](project-problems.md#stored-as-notifications), so a refused version does not hold a project while the previous one runs, nor a runner's problem while another runner of its pool works.
 
 ## Visibility
 

@@ -12,7 +12,7 @@ const HOME_PARTS = (() => {
 
   /** What waits on a person, by priority (`needs-you.tsx`): a project's problem first, one row per project; `chat` rows are the chats whose turn it is, after them. */
   const NEEDS = [
-    { tile: "failed", icon: "error", title: "Runner not set up for pool docker", need: "Project problem", ask: "2 more in the project", project: "atlas", age: "5 min ago", unread: true, problem: true },
+    { tile: "failed", icon: "error", title: "Runner not set up: <code>studio-mac</code>, pool <code>docker</code>", need: "Project problem", ask: "2 more in the project", project: "atlas", age: "5 min ago", unread: true, problem: true },
     { tile: "waiting", icon: "needsHuman", title: "Add the deploy key to the repository's secrets", need: "Needs human action", ask: "Create the key, then add it as DEPLOY_KEY.", project: "atlas", key: "#240", priority: "high", age: "22 min ago", unread: true },
     { tile: "waiting", icon: "gate", title: "Retry failed webhook deliveries with backoff", need: "Gate", ask: "Review: the retry budget is per delivery, not per hook.", project: "atlas", key: "#228", priority: "high", age: "38 min ago", unread: true },
     { tile: "waiting", icon: "question", title: "Fix the flaky login test", need: "Needs instruction", ask: "Failed 3 times at Checks: retry, or say what to change.", project: "atlas", key: "#224", priority: "urgent", age: "2 h ago" },

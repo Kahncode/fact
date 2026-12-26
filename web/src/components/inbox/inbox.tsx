@@ -1,10 +1,17 @@
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
+import { problemsToFixQuery } from "@/api/queries";
 import { InboxSideNav, type NotificationTypeChoice } from "@/components/inbox/inbox-filters";
 import { InboxList, Truncated } from "@/components/inbox/inbox-list";
 import { ItemPage, ItemPane } from "@/components/inbox/item-pane";
-import { NOTIFICATION_TYPE_FILTERS, type NotificationTypeFilter } from "@/components/inbox/model";
+import {
+  NOTIFICATION_TYPE_FILTERS,
+  type NotificationTypeFilter,
+  type ProblemRow,
+} from "@/components/inbox/model";
+import { ProblemRows } from "@/components/inbox/problem-rows";
 import { StarvedProjectRows } from "@/components/inbox/starved-projects";
 import { useInbox, type InboxProps } from "@/components/inbox/use-inbox";
 import { useStarvedProjects } from "@/components/inbox/use-starved-projects";
@@ -42,6 +49,9 @@ export function Inbox(props: InboxProps) {
   const inbox = useInbox(props);
   const { item, detail, narrow, found } = inbox;
   const starved = useStarvedProjects(project);
+  // a project's own problems are in its banner, never in its Inbox
+  const problems = useQuery({ ...problemsToFixQuery, enabled: project === undefined }).data ?? [];
+  const besides = starved.length + problems.length;
   const title = <PageTitle title="Inbox" />;
   const pane = <Opened inbox={inbox} project={project} />;
 
@@ -53,7 +63,7 @@ export function Inbox(props: InboxProps) {
     );
   }
   // Nothing open at all: no controls, no list and no pane, only the sketch, across the whole width.
-  if (found.list.data?.length === 0 && !item.opened && starved.length === 0) {
+  if (found.list.data?.length === 0 && !item.opened && besides === 0) {
     return (
       <>
         {title}
@@ -65,8 +75,8 @@ export function Inbox(props: InboxProps) {
       </>
     );
   }
-  const sidebar = <Controls inbox={inbox} />;
-  const items = <Items inbox={inbox} project={project} selected={selected} starved={starved} />;
+  const sidebar = <Controls inbox={inbox} problems={problems.length} />;
+  const items = <Items {...{ inbox, project, selected, starved, problems }} />;
   if (narrow) {
     return (
       <WithSidebar title={title} sidebar={sidebar}>
@@ -81,12 +91,18 @@ export function Inbox(props: InboxProps) {
   );
 }
 
-function Controls({ inbox: { controls, found } }: { inbox: InboxState }) {
+function Controls({
+  inbox: { controls, found },
+  problems,
+}: {
+  inbox: InboxState;
+  problems: number;
+}) {
   return (
     <InboxSideNav
       value={controls.notificationType}
       counts={found.counts ?? NO_COUNTS}
-      total={found.total}
+      total={found.total === undefined ? undefined : found.total + problems}
       onChange={controls.setNotificationType}
       sort={controls.sort}
       onSort={controls.setSort}
@@ -97,29 +113,32 @@ function Controls({ inbox: { controls, found } }: { inbox: InboxState }) {
   );
 }
 
-/** The list: the starved projects, then every row; across projects each names its own. */
+/** The list: the projects with a problem to fix (one of All alone), the starved ones, then every row; across projects each names its own. */
 function Items({
   inbox: { controls, found, stored, cursor, open, nameOf },
   project,
   selected,
   starved,
+  problems,
 }: {
   inbox: InboxState;
   project: string | undefined;
   selected: number | undefined;
   starved: ReturnType<typeof useStarvedProjects>;
+  problems: readonly ProblemRow[];
 }) {
   const { notificationType, setNotificationType } = controls;
   const all = notificationType === "all";
   return (
     <section aria-label="Inbox items" className="flex min-w-0 flex-col gap-3">
+      {all && <ProblemRows problems={problems} />}
       <StarvedProjectRows projects={starved} showProject={project === undefined} />
       <InboxList
         list={found.list}
         rows={found.rows}
         taskOf={found.taskOf}
         empty={emptyText(notificationType)}
-        hideEmpty={starved.length > 0 && all}
+        hideEmpty={starved.length + problems.length > 0 && all}
         onClear={
           all
             ? undefined

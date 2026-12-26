@@ -161,7 +161,7 @@ Conversations, chat lists, a gate's chat and an AI edit have no fast poll: each 
 
 ### Only what shows
 
-The number of chats that are the person's turn comes from `GET /projects/{project}/chat-count` and `GET /chat-count`, what needs them from `GET /needs-you-counts`, and the Improve sidebar's numbers from `GET /projects/{project}/improve-counts`. No page loads a list to show its length. The project switcher reads the projects and their activity when it opens. The factory's halt and an upgrade share one read of the session.
+The number of chats that are the person's turn comes from `GET /projects/{project}/chat-count` and `GET /chat-count`, what needs them from `GET /needs-you-counts` and `GET /problems-to-fix`, and the Improve sidebar's numbers from `GET /projects/{project}/improve-counts`. No page loads a list to show its length. The project switcher reads the projects and their activity when it opens. The factory's halt and an upgrade share one read of the session.
 
 A step's output follows a stream of its own ([web pages](web-pages.md)).
 

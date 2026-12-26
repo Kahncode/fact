@@ -33,7 +33,7 @@
   const REVIEW = { row: { key: "#85", look: "prs_ready", ask: "PR #96 waits for your review", priority: "medium", age: "2 h", project: "ledger" } };
   const ROW_TITLE = (each) => ({ ...each.row, title: each.row.title ?? INBOX.TASKS[each.row.key].title, project: each.row.project ?? "atlas" });
 
-  const PROBLEM = "Runner not set up for pool `docker`";
+  const PROBLEM = "Runner not set up: `studio-mac`, pool `docker`";
   /** The rows below Factory: atlas's and ledger's, by priority then newest. */
   const PROJECT_ROWS = (() => {
     const all = [QUESTION, ...ITEMS, REVIEW];

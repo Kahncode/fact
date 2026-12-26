@@ -1,0 +1,73 @@
+"""A project's `runner_problem` cases (`fact.api.project_problem_runners`): how severe each is, and its worker's refusal."""
+
+from http import HTTPStatus
+
+from fact.api.auth import pool_tokens
+from fact.api.project_problem_model import ProblemState
+from fact.api.project_problem_runners import runner_problems
+from fact.core.capacity import RunnerSeen
+from fact.core.model_columns import utcnow
+from fact.core.scheduler import PoolLoad
+from fastapi import FastAPI
+from httpx import AsyncClient
+from problems_env import POOL, PROBLEMS, heartbeat, problems, stored
+
+DOCKER = {"class": "machine", "machine_id": "studio-mac", "pool": POOL}
+
+
+async def test_one_runner_of_two_with_docker_down_is_a_warning_and_both_an_error(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    down = "Docker is not available on this runner"
+    await heartbeat(client, "m1", down)
+    await heartbeat(client, "m2")
+    (problem,) = (await client.get(PROBLEMS)).json()
+    assert (problem["case"], problem["severity"], problem["machine_id"]) == ("runner_problem", "warning", "m1")
+    assert await stored(app) == [("runner_problem", "warning")]
+
+    await heartbeat(client, "m2", down)
+
+    assert await problems(client) == [("runner_problem", "error"), ("runner_problem", "error")]
+    assert await stored(app) == [("runner_problem", "error"), ("runner_problem", "error")]
+
+
+def test_a_runners_problem_is_an_error_while_no_runner_of_its_own_pool_works() -> None:
+    down = RunnerSeen(machine_id="m1", slots=1, free=0, last_seen=utcnow(), hold="Docker is down")
+    works = RunnerSeen(machine_id="m2", slots=1, free=1, last_seen=utcnow())
+
+    def pool(name: str, *runners: RunnerSeen) -> PoolLoad:
+        return PoolLoad(
+            pool=f"fact/{name}", project="fact", pool_type="runner", max_concurrent_runs=1, runners=list(runners)
+        )
+
+    (alone,) = runner_problems(ProblemState("fact", pools=[pool("local", works), pool("docker", down)]))
+    (beside,) = runner_problems(ProblemState("fact", pools=[pool("local"), pool("docker", down, works)]))
+
+    assert (alone.severity, alone.pool) == ("error", "fact/docker")
+    assert (beside.severity, beside.pool) == ("warning", "fact/docker")
+
+
+async def test_a_project_runners_machine_refusal_is_the_projects_and_not_the_factorys(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, POOL, "studio-mac")).token
+    runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "studio-mac"}
+    key = "machine_refused:runner:studio-mac:docker"
+    body = {"title": "Runner `studio-mac` (pool `fact/docker`): Docker", "dedupe_key": key, "refusal": DOCKER}
+    await heartbeat(client, "m1")
+
+    response = await client.post("/api/v1/runner/notifications", json=body, headers=runner)
+
+    assert response.status_code == HTTPStatus.NO_CONTENT
+    assert (await client.get("/api/v1/notifications")).json()["items"] == []  # not in Home's Factory section
+    (problem,) = (await client.get(PROBLEMS)).json()
+    assert (problem["case"], problem["severity"]) == ("runner_problem", "warning")  # m1 carries on
+    assert problem["dedupe_key"] == "machine_refused:fact:studio-mac:docker"
+    assert await stored(app) == [("runner_problem", "warning")]
+    assert problem["title"].startswith("Runner `studio-mac`: Docker is not running.")
+
+    resolve = "/api/v1/runner/notifications/resolve"
+    assert (await client.post(resolve, json={"dedupe_key": key}, headers=runner)).status_code == HTTPStatus.NO_CONTENT
+
+    assert (await problems(client), await stored(app)) == ([], [])

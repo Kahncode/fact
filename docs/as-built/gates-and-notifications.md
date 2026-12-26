@@ -102,7 +102,7 @@ A notification belongs to its run's project, else to the `project` named, else t
 | `step_notice` | info | a `Script` step's `notify` event |
 | `secret_scrubbed` | warning | a secret was scrubbed from a post, or betterleaks found one in pushed commits; `error` when fact holds the secret |
 | `error` | error | a project version or the factory's setup was refused, or a project's config cannot be read |
-| `no_runner`, `runner_problem`, `pool_paused`, `budget_reached`, `project_paused`, `default_branch_red` | varies | [project problems](project-problems.md), kept from state |
+| `no_runner`, `runner_problem`, `pool_paused`, `budget_reached`, `project_paused`, `default_branch_red` | by case | [project problems](project-problems.md), kept from state and in no Inbox |
 | `budget_warning` | warning | a project's spend of the day reaches 80% of its daily budget, once a day ([runner pools](runner-pools.md#daily-budget)) |
 | `draft_saved` | info | never: retired, kept for older rows |
 
@@ -124,7 +124,7 @@ Its card (`web/src/components/needs-you/chat-open.tsx`) has Open chat and Discar
 
 ## The inbox
 
-`GET /api/v1/notifications` lists the unresolved notifications, newest first. `resolved=true` lists the resolved ones and `resolved=all` every one. `project`, `notification_type`, `severity` and `unread=true` narrow the list.
+`GET /api/v1/notifications` lists the unresolved notifications, newest first. `resolved=true` lists the resolved ones and `resolved=all` every one. `project`, `notification_type`, `severity` and `unread=true` narrow the list. A [project's problem](project-problems.md#stored-as-notifications) is stored as a notification but is in no list, count or single read here, resolved ones included.
 
 A page holds 100 items by default and at most 500 (`limit`, `offset`). The answer's `count` is how many match the same filters over every page; `limit=0` returns the count alone, for the badge.
 
@@ -140,9 +140,11 @@ A person sees the notifications of their own projects, and a factory admin also 
 
 A person's browser that turned on [Notify this device](web-app.md#notify-this-device) holds one notification of what waits on them. The code is `fact.api.push`; the rules are the spec's ([On a device](../spec/notifications.md#on-a-device)).
 
-**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `checks.WAITING_TYPES`, and the open chats the person wrote in where the agent spoke last. Both only in the projects listed for the person where they are at least a member; a factory admin also has the [internal projects](auth.md) and the notifications about no project. A person's own pause of a pool (`info`) is left out.
+**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `checks.ASKING_TYPES`, the projects with a [problem to fix](project-problems.md#homes-row), and the open chats the person wrote in where the agent spoke last. All only in the projects listed for the person where they are at least a member; a factory admin also has the [internal projects](auth.md) and the notifications about no project.
 
-`project_paused`, `budget_warning`, `chat_open` and `default_branch_red` send nothing: a person set the first, and the others stop no project.
+A project's problems are one thing, as on Home: the most severe one's headline, opening the project. The device remembers each of them, so a new one alerts again and one that passes does not.
+
+No pause is sent, whoever or whatever set it, nor `budget_warning` and `chat_open`.
 
 **When to look** is a `push_checks` row, written by a session hook in the transaction of what happened (`checks.listen`): a minute after a notification is created, at once when it is resolved or when a chat gets a message. A bulk `UPDATE` bypasses the hook, so its caller names the projects with `checks.check_now`. Two things do the checks due (`delivery.deliver`):
 

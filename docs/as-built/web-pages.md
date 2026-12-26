@@ -24,6 +24,8 @@ Open items are grouped in one row per task, sorted by the task's priority as the
 
 The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, ideas and failures. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
 
+In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), and so has it first in the Overview's Needs you. The API decides which projects do.
+
 A [starved](projects.md#a-starved-project) project the viewer may write to also has a row, **Nothing is running**, linking to its queue. The page only filters the list of projects on `starved`. The row follows a run's or a notification's change within about 10 seconds ([live updates](web-app.md#live-updates)).
 
 An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a device's notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
@@ -56,7 +58,7 @@ Plan and Chat, on every card, only open the chat's page, or give its prompt ([In
 
 ### Refusals
 
-The card of a refused version says whose problem it is, by the refusal's class. The cause and its subject are read from the notification's key, so the error's text is never parsed.
+The card of a refusal says whose problem it is, by the refusal's class. A project's own refused version has none: it is in the project's banner. The cause and its subject are read from the notification's key, so the error's text is never parsed.
 
 - `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. In fact, it opens AI edit with a first message holding the whole error, the commit and the factory's fact version, and nothing starts before Send. With the person's agent, the prompt holds the same.
 - `access` leads to the project's Settings.

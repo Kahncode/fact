@@ -94,3 +94,30 @@ test("the chats whose turn it is follow the inbox's rows, newest first, in the r
   expect(rows[3]).toHaveAttribute("href", "/chats?project=shop&key=fact%3Ashop%2Fplan-2");
   expect(screen.getByRole("link", { name: "1 more chat is your turn" })).toBeInTheDocument();
 });
+
+test("a project with a problem to fix is one row before the inbox's, which counts as one and opens the project", async () => {
+  seedNeeds(5, []);
+  server.use(
+    http.get("/api/v1/problems-to-fix", ({ response }) =>
+      response(200).json([
+        {
+          project: "shop",
+          headline: "Runner not set up: `studio-mac`, pool `docker`",
+          severity: "error",
+          more: 2,
+          since: "2026-11-29T10:00:00Z",
+        },
+      ]),
+    ),
+  );
+  renderWithRouter(<UserHome onDismissDeleted={() => undefined} />);
+
+  await screen.findByRole("link", { name: /^Needs you\s*6$/ });
+  const rows = await needsYou();
+  expect(rows).toHaveLength(5);
+  expect(rows[0]).toHaveTextContent(
+    "Runner not set up: studio-mac, pool dockerProject problem · 2 more in the projectshop",
+  );
+  expect(rows[0]).toHaveAttribute("href", "/projects/shop");
+  expect(screen.getByRole("link", { name: "1 more in Inbox" })).toBeInTheDocument();
+});

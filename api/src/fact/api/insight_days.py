@@ -4,7 +4,7 @@ Cost per day and human actions per day (`docs/spec/ui-insights.md`, Insights), o
 - Cost per day: each finished step's reported cost on the UTC day it ended, whenever its run was created; a step that
   ran an agent without reporting a cost counts on its day as unknown, never as 0 (as `fact.api.run_totals` does).
 - Human actions: the notifications that ask a person to act (`HUMAN_ACTION_NOTIFICATION_TYPES`): opened on the day created,
-  resolved on the day resolved, and outstanding at the end of each day (at the window's end for its last day).
+  resolved on the day resolved, and outstanding at the end of each day (at the window's end for its last day). A project's problem is none: its banner shows it, no Inbox does.
   The informational notification types (`INFORMATIONAL_NOTIFICATION_TYPES`: a run finished or failed, a step's notice) ask nothing.
 """
 
@@ -16,10 +16,11 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from fact.api.insight_schemas import DayActions, DayCost
+from fact.api.project_problem_items import is_problem
 from fact.api.run_predicates import costed_steps, counts_for
 from fact.core.enums import NotificationType
 from fact.core.models import Notification, Run, Step
-from sqlalchemy import or_, select
+from sqlalchemy import not_, or_, select
 
 if TYPE_CHECKING:
     from fact.api.insights import Window
@@ -66,6 +67,7 @@ async def action_days(session: AsyncSession, window: Window, *, project_id: int 
     """Count the human actions opened and resolved on each day, and those still open at its end."""
     query = select(Notification.created_at, Notification.resolved_at).where(
         Notification.notification_type.in_(HUMAN_ACTION_NOTIFICATION_TYPES),
+        not_(is_problem()),
         Notification.created_at < window.end,
         or_(Notification.resolved_at.is_(None), Notification.resolved_at >= window.start),
     )

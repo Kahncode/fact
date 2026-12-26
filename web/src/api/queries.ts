@@ -40,9 +40,19 @@ export const needsYouCountsQuery = queryOptions({
 });
 
 /**
+ * Home's row of each project with a problem a person must fix (docs/spec/ui-home.md, Home's Inbox): the API decides
+ * which. Keyed under `notifications`, as each problem is stored as one: its hints refetch it.
+ */
+export const problemsToFixQuery = queryOptions({
+  queryKey: ["notifications", "problems-to-fix"],
+  queryFn: () =>
+    answered(api.GET("/api/v1/problems-to-fix"), "could not load the projects' problems"),
+});
+
+/**
  * What stops or weakens the project, most severe first (docs/spec/project-problems.md, Project problems): the
- * banner shows the first. Keyed under `notifications`, as each comes with its Inbox item, and polled for what has none
- * (a runner's heartbeat saying Docker is down).
+ * banner shows the first. Keyed under `notifications`, as each is stored as one, and polled for what changes with
+ * no hint (a runner that stops sending its heartbeat).
  */
 export function projectProblemsQuery(project: string) {
   return queryOptions({

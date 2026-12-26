@@ -3,22 +3,21 @@ A project's problems: what stops or weakens the whole project (`docs/spec/projec
 
 Twelve cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
 /api/v1/projects/{project}/problems` lists them ordered: errors, then warnings, then info, and within a severity in
-the order of `ProblemCase`. The UI shows the first as the project's one banner. Each is also an item of the project's
-Inbox, resolved by the same state:
+the order of `ProblemCase`. The UI shows the first as the project's one banner, and Home has one row per project with a
+problem a person must fix (`has_row`):
 
 1. `config_refused`: an open `project` refusal of the project (the worker's `error`, `version_refused:<project>:...`),
    an error while no version of the project runs (the scheduler holds its tasks incompatible, `Member.incompatible`),
    else a warning: a refused version leaves the current one running. Without one, the API's own read of its
-   `.fact/project.yaml` failing to parse or validate (`Member.config_error`) is the same error, its Inbox item kept
-   here (`config_unreadable:<project>`); a read failing for another reason (GitHub unreachable) is no problem.
+   `.fact/project.yaml` failing to parse or validate (`Member.config_error`) is the same error; a read failing for another reason (GitHub unreachable) is no problem.
 2. `factory_held`: a factory problem holds the project (a `fact` range only a newer fact satisfies, or an open
-   `factory_refused:` refusal naming it): an error. Its Inbox item is the factory's own, in Home's Factory section.
+   `factory_refused:` refusal naming it): an error. The refusal's item is the factory's own, in Home's Factory section.
 3. `repository_to_confirm` (#750) and 6. `deprecated_config` (#844): no source yet, so never listed.
 4. `no_runner`: no runner of any of the project's pools is connected (a `github` pool has none of its own): an error; never of a quiet
    project (`fact.api.quiet`), which no runner serves.
 5. `runner_problem`: a connected runner of one of its pools holds its slots (Docker down), or an open `machine` refusal
    of a runner of one, addressed to the project (`machine_refused:<project>:<machine>:<cause>`,
-   `fact.api.routers.runner_projects`); one per machine, an error while no runner of the project can take work, else a
+   `fact.api.routers.runner_refusals`); one per machine, an error while no runner of its pool can take work, else a
    warning.
 `pool_misconfigured`, after case 5: fact paused one of its pools for a runner configuration error a step raised, a
    machine not set up for its work, or for an error a workflow's code raised, whose file and line are its `refusal`'s
@@ -31,13 +30,9 @@ Inbox, resolved by the same state:
 11. `default_branch_red`: a registered repository's default branch head has a failed check run or status, as last
    read (`fact.api.branch_checks`, never GitHub from here): a warning per repository, informational (no action).
 
-The refusals' Inbox items are the workers' own notifications (`error`, `runner_problem`); those of the API's own read
-of case 1 and of cases 4, `pool_misconfigured`, 7, 8, 9, 10 and 11 are kept here (`keep_notifications`): created while the case lasts
-(reopened when it comes back), resolved once it passes, keyed by project and cause (and pool):
-`config_unreadable:<project>`, `no_runner:<project>`, `pool_paused:<project>:<pool>:<case>`,
-`budget_reached:<project>`, `project_paused:<project>`, `default_branch_red:<project>:<owner/repo>`. The task sync's pass keeps every project's (`keep_all`), and the events
-that change them keep their project's at once: a project paused or resumed, a pool paused or resumed, a runner
-connecting, a default branch's checks read again changing (`keep_soon`).
+Each problem is stored as a notification no Inbox lists (`fact.api.project_problem_items`), which Home's rows
+(`fact.api.project_problem_rows`), the devices and `fact.api.starved` read; its title and severity are the ones computed
+here (`fact.api.project_problem_inbox`).
 
 The problem's model and state are in `fact.api.project_problem_model`, case 5 in `fact.api.project_problem_runners`,
 case 10 in `fact.api.project_problem_branches`.
@@ -46,7 +41,8 @@ case 10 in `fact.api.project_problem_branches`.
 from collections.abc import Iterable
 from datetime import UTC
 
-from fact.api.project_problem_branches import DEFAULT_BRANCH_RED, red_branch_problems
+from fact.api.project_problem_branches import red_branch_problems
+from fact.api.project_problem_items import CONFIG_UNREADABLE, FACTORY_HELD
 from fact.api.project_problem_model import (
     ProblemCase,
     ProblemLink,
@@ -72,30 +68,16 @@ from fact.core.refusals import (
 CASE_ORDER = list(ProblemCase)
 SEVERITY_ORDER = (NotificationSeverity.ERROR, NotificationSeverity.WARNING, NotificationSeverity.INFO)
 
-CONFIG_UNREADABLE = "config_unreadable:"  # `config_unreadable:<project>`: the API's own read of its config failed
 PROJECT_YAML = ".fact/project.yaml"
-
-# the cases whose Inbox item is kept here, each with its notification type (the others' are the workers' refusals;
-# case 1's is kept here only from the API's own read, `CONFIG_UNREADABLE`)
-KEPT: dict[ProblemCase, NotificationType] = {
-    ProblemCase.CONFIG_REFUSED: NotificationType.ERROR,
-    ProblemCase.NO_RUNNER: NotificationType.NO_RUNNER,
-    ProblemCase.POOL_MISCONFIGURED: NotificationType.POOL_PAUSED,
-    ProblemCase.POOL_RESERVE: NotificationType.POOL_PAUSED,
-    ProblemCase.BUDGET_REACHED: NotificationType.BUDGET_REACHED,
-    ProblemCase.PROJECT_PAUSED: NotificationType.PROJECT_PAUSED,
-    ProblemCase.POOL_PAUSED: NotificationType.POOL_PAUSED,
-    ProblemCase.DEFAULT_BRANCH_RED: NotificationType.DEFAULT_BRANCH_RED,
-}
-KEPT_TYPES = frozenset(KEPT.values())
-# the keys of the items kept here: never a worker's refusal, whose type (`error`) one of them shares
-KEPT_PREFIXES = (
-    CONFIG_UNREADABLE,
-    f"{NotificationType.NO_RUNNER}:",
-    f"{NotificationType.POOL_PAUSED}:",
-    f"{NotificationType.BUDGET_REACHED}:",
-    f"{NotificationType.PROJECT_PAUSED}:",
-    DEFAULT_BRANCH_RED,
+# the cases that always have a row on Home (`has_row`)
+TO_FIX = frozenset(
+    {
+        ProblemCase.CONFIG_REFUSED,
+        ProblemCase.REPOSITORY_TO_CONFIRM,
+        ProblemCase.NO_RUNNER,
+        ProblemCase.POOL_MISCONFIGURED,
+        ProblemCase.DEFAULT_BRANCH_RED,
+    }
 )
 
 
@@ -138,20 +120,22 @@ def _config_unreadable(state: ProblemState) -> ProjectProblem:
     )
 
 
-def is_kept(problem: ProjectProblem) -> bool:
-    """Whether the problem's Inbox item is kept here (`keep_notifications`), not a worker's own."""
-    return problem.case in KEPT and bool(problem.dedupe_key) and str(problem.dedupe_key).startswith(KEPT_PREFIXES)
-
-
 def _factory_held(state: ProblemState) -> list[ProjectProblem]:
     error = NotificationSeverity.ERROR
     found = [
-        problem_of(ProblemCase.FACTORY_HELD, error, f"Held by a factory problem: {item.title}.", item, linked=False)
+        problem_of(ProblemCase.FACTORY_HELD, error, f"Held by a factory problem: {item.title}.", item)
         for item in state.notifications
         if item.dedupe_key.startswith(FACTORY_REFUSED)
     ]
     if not found and state.factory_problem and state.incompatible:
-        found.append(ProjectProblem(case=ProblemCase.FACTORY_HELD, severity=error, title=_held(state.incompatible)))
+        found.append(
+            ProjectProblem(
+                case=ProblemCase.FACTORY_HELD,
+                severity=error,
+                title=_held(state.incompatible),
+                dedupe_key=f"{FACTORY_HELD}{state.project}",
+            )
+        )
     return found
 
 
@@ -210,7 +194,7 @@ def _paused(state: ProblemState, pause: PoolPause) -> ProjectProblem:
         case=case,
         severity=severity,
         title=title,
-        detail=pause.reason if pause.misconfigured else "",  # whole: its Inbox item's title is cut
+        detail=pause.reason if pause.misconfigured else "",
         dedupe_key=f"{NotificationType.POOL_PAUSED}:{state.project}:{pause.pool}:{case}",
         headline=headline,
         file=file,
@@ -242,9 +226,23 @@ def _budget_reached(state: ProblemState) -> list[ProjectProblem]:
     ]
 
 
+def rank(case: ProblemCase, severity: NotificationSeverity) -> tuple[int, int]:
+    """Errors, then warnings, then info; within a severity, in the cases' order."""
+    return SEVERITY_ORDER.index(severity), CASE_ORDER.index(case)
+
+
+def has_row(case: ProblemCase, severity: NotificationSeverity) -> bool:
+    """
+    Whether a person must fix the problem, so Home has a row for it and a device is notified of it.
+
+    Never a pause, whoever set it, nor what the factory's own item says; a runner's problem only while it stops a pool.
+    """
+    return case in TO_FIX or (case == ProblemCase.RUNNER_PROBLEM and severity == NotificationSeverity.ERROR)
+
+
 def ordered(problems: Iterable[ProjectProblem]) -> list[ProjectProblem]:
-    """Errors, then warnings, then info; within a severity, in the cases' order (a stable sort keeps the rest)."""
-    return sorted(problems, key=lambda p: (SEVERITY_ORDER.index(p.severity), CASE_ORDER.index(p.case)))
+    """Sort the most severe first (`rank`; a stable sort keeps the rest)."""
+    return sorted(problems, key=lambda p: rank(p.case, p.severity))
 
 
 def problems_of(state: ProblemState) -> list[ProjectProblem]:

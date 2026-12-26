@@ -124,7 +124,8 @@ async def test_needs_you_counts_a_task_once_and_nothing_that_only_informs(client
         _body(run_id, "gate"),
         _body(run_id, "prs", notification_type="prs_ready"),  # the same task's
         _body(None, "held", project="fact", task_key="task:M9-01", notification_type="task_held"),
-        _body(None, "no-task", project="fact", notification_type="no_runner"),
+        _body(None, "no-task", project="fact", notification_type="error"),
+        _body(None, "no_runner:fact", project="fact", notification_type="no_runner"),  # its banner's
         _body(None, "factory", notification_type="error"),  # about no project
         _body(run_id, "news", task_key="task:M9-02", notification_type="task_filed"),
         _body(theirs, "their-news", notification_type="run_finished"),

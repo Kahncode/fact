@@ -10,7 +10,13 @@ import { priorityRank } from "@/lib/tasks-search";
 export type Notification = Schemas["NotificationOut"];
 export type HumanNeed = Schemas["HumanNeed"];
 export type RunDetail = Schemas["RunDetail"];
+export type ProblemRow = Schemas["ProblemRow"];
 type Task = Schemas["TaskOut"];
+
+/** "2 more in the project", or nothing when it is the only one. */
+export function othersOf({ more }: ProblemRow): string {
+  return more > 0 ? `${String(more)} more in the project` : "";
+}
 
 /**
  * Each notification type's icon and tint (`NotificationTypeIcon`): what the item is, at a glance, wherever an item
@@ -28,12 +34,6 @@ export const NOTIFICATION_TYPE_ICONS: Record<string, { icon: IconName; tone: str
   run_finished: { icon: "done", tone: "bg-status-passed/10 text-status-passed" },
   step_notice: { icon: "info", tone: "bg-paper-sunken text-ink-muted" },
   secret_scrubbed: { icon: "secret", tone: "bg-status-waiting/15 text-status-waiting" },
-  no_runner: { icon: "error", tone: "bg-status-failed/10 text-status-failed" },
-  runner_problem: { icon: "error", tone: "bg-status-waiting/15 text-status-waiting" },
-  pool_paused: { icon: "held", tone: "bg-paper-sunken text-ink-muted" },
-  project_paused: { icon: "held", tone: "bg-paper-sunken text-ink-muted" },
-  default_branch_red: { icon: "failed", tone: "bg-status-waiting/15 text-status-waiting" },
-  budget_reached: { icon: "held", tone: "bg-status-waiting/15 text-status-waiting" },
   budget_warning: { icon: "info", tone: "bg-status-waiting/15 text-status-waiting" },
 };
 
@@ -152,12 +152,6 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   run_finished: "Run finished",
   step_notice: "Notice",
   secret_scrubbed: "Secret scrubbed",
-  no_runner: "No runner",
-  runner_problem: "Runner problem",
-  pool_paused: "Pool paused",
-  project_paused: "Project paused",
-  default_branch_red: "Default branch red",
-  budget_reached: "Budget reached",
   budget_warning: "Budget warning",
 };
 

@@ -9,7 +9,7 @@ from fact.core.models import Notification, Project
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
-from scheduler_env import add_run, connect_runner
+from scheduler_env import add_run
 from sqlalchemy import select, update
 
 KEY = "gh:acme/app#1"
@@ -119,6 +119,8 @@ async def test_a_task_at_the_failure_cap_is_not_next_up(app: FastAPI, client: As
         ("error", "config_unreadable:fact", ERROR, False),
         ("error", "version_refused:fact:abc:", ERROR, False),
         ("error", "version_refused:fact:abc:", WARNING, True),
+        ("runner_problem", DOCKER, ERROR, False),
+        ("runner_problem", DOCKER, WARNING, True),  # another runner of its pool works
         ("default_branch_red", "default_branch_red:fact:acme/app", WARNING, True),
         ("budget_warning", "budget_warning:fact:2026-12-24", WARNING, True),
     ],
@@ -150,16 +152,3 @@ async def test_a_factory_refusal_holds_the_project_it_names(
     await _problem(app, "error", "factory_refused:range:x", ERROR, project_id=None, refusal=refusal)
 
     assert await _starved(client) is starved
-
-
-async def test_a_runners_problem_holds_runs_until_another_runner_of_the_project_works(
-    app: FastAPI, client: AsyncClient
-) -> None:
-    await _problem(app, "runner_problem", DOCKER, WARNING)  # the severity every one is stored with
-    await connect_runner(app.state, "fact/docker", machine="m1")
-    await connect_runner(app.state, "remote/docker", machine="m2")
-    assert not await _starved(client)
-
-    await connect_runner(app.state, "fact/docker", machine="m2")
-
-    assert await _starved(client)
