@@ -72,11 +72,6 @@ router = APIRouter(prefix="/api/v1", dependencies=[USER])
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-async def _known(session: AsyncSession, project: str) -> None:
-    if await registered_ref(session, project) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
-
-
 @asynccontextmanager
 async def _source(settings: Settings, session: AsyncSession, project: str) -> AsyncGenerator[TaskSource]:
     """Open the project's task source; its failures become HTTP errors (404, 422, 502)."""

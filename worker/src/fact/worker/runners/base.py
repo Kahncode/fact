@@ -35,8 +35,6 @@ ExecOutput = ExecLine | ExecExit
 class RunnerCapabilities:
     name: str
     isolation: str  # "none" for local, "container" for docker
-    runs_as_user: bool = True
-    supports_resume: bool = True
 
 
 def clone_overrides(hooks_path: str) -> tuple[tuple[str, str], ...]:

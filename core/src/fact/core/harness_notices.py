@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict
 # What a `notice` tells of: the session's context compacted, a usage or rate limit, a request the harness retries, a
 # background task started or finished, or a native line the harness does not translate yet (`unknown`)
 NoticeType = Literal["compaction", "rate_limit", "api_retry", "background_task", "unknown"]
-NOTICE_TYPES: tuple[NoticeType, ...] = ("compaction", "rate_limit", "api_retry", "background_task", "unknown")
 NoticeSeverity = Literal["info", "warning", "error"]
 BackgroundTaskType = Literal["command", "agent", "monitor", "other"]
 BackgroundTaskStatus = Literal["started", "completed", "failed", "stopped"]

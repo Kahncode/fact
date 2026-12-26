@@ -4,26 +4,30 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+import httpx
 import pytest
 from fact.core.activity_inputs import CheckResult
 from fact.core.enums import StepOutcome
 from fact.core.payload_text import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
-from fact.core.settings import REPO_ROOT
+from fact.core.settings import REPO_ROOT, Settings
 from fact.core.shared_prompts import shared_file, shared_placeholders
-from fact.core.types import PRRef, StepResult, Task
+from fact.core.step_inputs import AgentStepInput
+from fact.core.types import PRRef, StepResult, Task, WorkspaceHandle
+from fact.sdk import claude_code
 from fact.sdk.failures import ci_failure_context, failure_context
+from fact.worker.activities.agent_prompt import Prompts, Rendered
 from fact.worker.prompts import (
     PROMPTS_DIR,
     SDK_API,
     PromptError,
     first_prompt,
-    output_schema,
     render,
-    render_prompt,
-    render_template,
     task_block,
     variables,
 )
+from fact.worker.reporting import StepReporter
+from fact.worker.runners import LocalRunner
+from temporalio.exceptions import ApplicationError
 
 TASK = Task(
     key="gh:acme/widget#1",
@@ -39,6 +43,24 @@ def _write(root: Path, name: str, text: str) -> None:
     folder = root / ".fact" / "prompts"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{name}.md").write_text(text, encoding="utf-8")
+
+
+async def _rendered(root: Path, name: str, context: str = "") -> Rendered:
+    """Render prompt `name` of `root` as an agent step does: read on this machine, as a built-in run's prompts are."""
+    handle = WorkspaceHandle(run_id="r1", root="/ws", task_queue="sandbox", repos={})
+    spec = AgentStepInput(
+        run_id="r1",
+        stage_id="implement",
+        attempt=1,
+        handle=handle,
+        task=TASK,
+        prompt_name=name,
+        context=context,
+        harness=claude_code(),
+        factory_prompts=True,
+    )
+    async with httpx.AsyncClient() as client:  # never called: the step has no handoff note
+        return await Prompts(LocalRunner(Settings()), StepReporter("http://api", client), root).prompt(spec)
 
 
 BLOCK = """# Task gh:acme/widget#1: Add a thing
@@ -63,10 +85,10 @@ Body text
 PROMPT_FOLDERS = [REPO_ROOT / PROMPTS_DIR, REPO_ROOT / "builtin" / PROMPTS_DIR]
 
 
-def test_the_task_block_comes_before_the_steps_own_placeholders(tmp_path: Path) -> None:
+async def test_the_task_block_comes_before_the_steps_own_placeholders(tmp_path: Path) -> None:
     _write(tmp_path, "p", "$context|$workspace|$stage_id|$$5")
-    text = render_prompt(tmp_path, "p", TASK, "ctx", "/ws", "implement")
-    assert text == f"{BLOCK}ctx|/ws|implement|$5"
+    rendered = await _rendered(tmp_path, "p", "ctx")
+    assert rendered.prompt == f"{BLOCK}ctx|/ws|implement|$5"
 
 
 def test_the_task_block_ends_with_the_handoff_note_when_there_is_one() -> None:
@@ -108,51 +130,46 @@ def test_every_shipped_prompt_starts_with_the_same_task_block(prompt: Path) -> N
 )
 def test_a_removed_task_placeholder_says_what_to_change(name: str) -> None:
     with pytest.raises(PromptError, match=rf"\${name} was removed.*task above"):
-        render_template(f"# Implement ${name}", TASK, "", "/ws")
+        first_prompt(f"# Implement ${name}", variables("", "/ws"), TASK)
 
 
-def test_unreadable_prompt(tmp_path: Path) -> None:
+async def test_unreadable_prompt(tmp_path: Path) -> None:
     (tmp_path / ".fact" / "prompts" / "p.md").mkdir(parents=True)  # a directory, not a file
-    with pytest.raises(PromptError, match="cannot read"):
-        render_prompt(tmp_path, "p", TASK, "", "/ws")
+    with pytest.raises(ApplicationError, match="cannot read"):
+        await _rendered(tmp_path, "p")
 
 
 def test_values_are_not_rendered_again() -> None:
     assert render("$context", {"context": "$workspace"}) == "$workspace"
 
 
-def test_unknown_placeholder(tmp_path: Path) -> None:
+async def test_unknown_placeholder(tmp_path: Path) -> None:
     _write(tmp_path, "p", "hello $nope")
-    with pytest.raises(PromptError, match=r"\$nope"):
-        render_prompt(tmp_path, "p", TASK, "", "/ws")
+    with pytest.raises(ApplicationError, match=r"\$nope"):
+        await _rendered(tmp_path, "p")
 
 
-def test_lone_dollar(tmp_path: Path) -> None:
+async def test_lone_dollar(tmp_path: Path) -> None:
     _write(tmp_path, "p", "cost $ 5")
-    with pytest.raises(PromptError, match=r"\$\$"):
-        render_prompt(tmp_path, "p", TASK, "", "/ws")
-
-
-def test_missing_prompt(tmp_path: Path) -> None:
-    with pytest.raises(PromptError, match="not found"):
-        render_prompt(tmp_path, "absent", TASK, "", "/ws")
+    with pytest.raises(ApplicationError, match=r"\$\$"):
+        await _rendered(tmp_path, "p")
 
 
 @pytest.mark.parametrize("name", ["../x", "a/b", "a\b", "", ".hidden"])
-def test_unsafe_name(tmp_path: Path, name: str) -> None:
-    with pytest.raises(PromptError, match="prompt name"):
-        render_prompt(tmp_path, name, TASK, "", "/ws")
+async def test_unsafe_name(tmp_path: Path, name: str) -> None:
+    with pytest.raises(ApplicationError, match="prompt name"):
+        await _rendered(tmp_path, name)
 
 
 @pytest.mark.parametrize("name", ["implement", "fix_checks", "review", "address_review"])
-def test_shipped_prompts_render(name: str) -> None:
-    text = render_prompt(REPO_ROOT, name, TASK, "lint failed", "/ws")
+async def test_shipped_prompts_render(name: str) -> None:
+    text = (await _rendered(REPO_ROOT, name, "lint failed")).prompt
     assert text.startswith(BLOCK)
     assert "$" not in text  # no placeholder left unrendered
 
 
-def test_implement_answer_requires_ambiguity_and_assumptions() -> None:
-    schema = output_schema(REPO_ROOT, "implement")
+async def test_implement_answer_requires_ambiguity_and_assumptions() -> None:
+    schema = (await _rendered(REPO_ROOT, "implement")).schema
     assert {"status", "summary", "spec_ambiguous", "assumptions"} <= set(schema["required"])
     assert schema["properties"]["assumptions"]["items"] == {"type": "string"}
 
@@ -173,8 +190,8 @@ def _fix_checks_context() -> str:
 
 
 @pytest.mark.parametrize(("name", "context"), [("fix_ci", _fix_ci_context), ("fix_checks", _fix_checks_context)])
-def test_ci_and_check_output_reach_a_fix_only_as_untrusted_data(name: str, context: Callable[[], str]) -> None:
-    text = render_prompt(REPO_ROOT, name, TASK, context(), "/ws")
+async def test_ci_and_check_output_reach_a_fix_only_as_untrusted_data(name: str, context: Callable[[], str]) -> None:
+    text = (await _rendered(REPO_ROOT, name, context())).prompt
 
     start = text.index(f"{UNTRUSTED_OPEN}\nsource:")  # the block, not the prompt's note naming it
     end = text.index(UNTRUSTED_CLOSE, start)

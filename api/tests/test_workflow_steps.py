@@ -1,7 +1,7 @@
 """The `ChangeSet` settings a workflow's code declares, read from its syntax tree for the Settings page."""
 
 import pytest
-from fact.api.workflow_steps import ChangeSetSettings, WorkflowCode, change_set_settings, workflow_change_sets
+from fact.api.workflow_steps import ChangeSetSettings, WorkflowCode, workflow_change_sets
 
 HEAD = '@workflow("standard")\nclass Standard(Workflow):\n    ship = '
 
@@ -25,11 +25,11 @@ def test_a_change_set_declaration_is_read_without_running_the_code(
     declaration: str, expected: ChangeSetSettings
 ) -> None:
     source = f"OFF = False\nRULES = make_rules()\n{HEAD}{declaration}\n"
-    assert change_set_settings(source) == {"standard": [expected]}
+    assert workflow_change_sets({"flow": source}) == {"standard": WorkflowCode(file="flow", change_sets=[expected])}
 
 
 def test_a_file_that_does_not_parse_declares_nothing() -> None:
-    assert change_set_settings(f"{HEAD}ChangeSet(\n") == {}
+    assert workflow_change_sets({"flow": f"{HEAD}ChangeSet(\n"}) == {}
 
 
 def test_a_workflow_inherits_the_change_set_of_its_base_class() -> None:

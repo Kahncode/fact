@@ -71,15 +71,6 @@ def _parse_home(text: str, home: str) -> ProjectConfig:
         raise HomeConfigError(msg) from exc
 
 
-async def read_home_config(settings: Settings, home: str, app: GitHubApp | None = None) -> ProjectConfig:
-    """
-    Read and parse `.fact/project.yaml` on the home's default branch; `HomeError` says what is wrong.
-
-    `HomeAccessError` when the App cannot read the home, `HomeConfigError` when the file is missing or invalid.
-    """
-    return _parse_home(await _home_text(settings, home, app), home)
-
-
 async def has_project_file(settings: Settings, home: str, app: GitHubApp | None = None) -> bool:
     """
     Whether the home's default branch has `.fact/project.yaml` (New project then asks none of the template's options).

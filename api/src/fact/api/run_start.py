@@ -6,7 +6,7 @@ the workflow its file names, never routed, with its body, or its prompt file's t
 fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
 its project's `route` hook routes it, its runs share its branch and get the handoff note. A task is found in its
 project's task source by `fact.api.run_start_search`. A workspace holds only the repositories the API admitted
-(`admitted_workspace`, `fact.api.repository_admins.admitted`), never one a refused version adds on the default branch.
+(`admitted_workspace`, `fact.api.repository_confirmations.admitted`), never one a refused version adds on the default branch.
 
 A task of a built-in workflow (AI edit's `fact:<project>/edit-<n>`, an analysis's, a gate's chat's) runs it on
 `builtin-<project>`, as a run of its project (`FoundTask.built_in`, `runs.built_in`): on its pool, at its cost. AI edit's

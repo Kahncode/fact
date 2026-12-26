@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
-from fastapi import HTTPException, Request, status
+from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import Client
@@ -43,11 +43,6 @@ class TemporalConnection:
                 config["namespace"] = wanted
                 self._clients[wanted] = Client(**config)
             return self._clients[wanted]
-
-
-async def temporal_client(request: Request, namespace: str | None = None) -> Client:
-    """Return the app's client of `namespace` (tests replace `app.state.temporal`); 503 while Temporal is unreachable."""
-    return await connect_temporal(request.app.state.temporal, namespace)
 
 
 async def connect_temporal(connection: TemporalConnection, namespace: str | None = None) -> Client:

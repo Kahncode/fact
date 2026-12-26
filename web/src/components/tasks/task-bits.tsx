@@ -1,15 +1,10 @@
-import { Link } from "@tanstack/react-router";
-
-import type { Schemas } from "@/api/client";
 import type { Task } from "@/api/task-queries";
-import { RelativeTime } from "@/components/relative-time";
 import { TaskLink } from "@/components/links";
-import { StatusBadge } from "@/components/runs/run-bits";
 import { taskStatus } from "@/lib/task-status";
 import { Tag } from "@/components/ui/chip";
 import { StatusDot } from "@/components/ui/status-dot";
 
-// Pieces the Tasks page and a task's page share: the state badge, a run of the task.
+// Pieces the Tasks page and a task's page share: the state badge, a row's task, its labels.
 
 /** The task's one state (`@/lib/task-status`), as its dot and word. */
 export function TaskStateBadge({ task }: { task: Task }) {
@@ -19,28 +14,6 @@ export function TaskStateBadge({ task }: { task: Task }) {
       <StatusDot status={status.tone} />
       {status.label}
     </span>
-  );
-}
-
-/** A run of the task: its status (or how it ended), when, linking to its page. */
-export function TaskRunLink({
-  project,
-  run,
-}: {
-  project: string;
-  run: Pick<Schemas["TaskRun"], "id" | "status" | "outcome" | "created_at">;
-}) {
-  return (
-    <Link
-      to="/projects/$project/runs/$runId"
-      params={{ project, runId: run.id }}
-      className="inline-flex flex-wrap items-center gap-2 text-sm hover:underline"
-    >
-      <StatusBadge run={run} />
-      <span className="text-muted-foreground">
-        <RelativeTime value={run.created_at} />
-      </span>
-    </Link>
   );
 }
 

@@ -25,11 +25,6 @@ def now() -> datetime:
     return utcnow()
 
 
-def cost_project(run: Run) -> int:
-    """Return the id of the project whose budget `run`'s cost counts against: its own."""
-    return run.project_id
-
-
 async def spends(session: AsyncSession, budgets: Mapping[str, float | None]) -> dict[str, DaySpend]:
     """Return, by project name, the day's spend of each project of `budgets` (its `budget_usd_per_day`, None: none)."""
     if not budgets:

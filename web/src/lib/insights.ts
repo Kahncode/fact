@@ -119,11 +119,6 @@ export function formatShare(share: number | null | undefined): string {
   return share === null || share === undefined ? "—" : percent.format(share);
 }
 
-/** A stage's failure rate: the runs that failed there over the runs that reached it. */
-export function failureRate(stage: StageInsight): number | null {
-  return stage.runs ? stage.failed_runs / stage.runs : null;
-}
-
 /** A stage's share of the cost and of the machine time of every stage in the response (the picked version's). */
 export function workflowShares(
   stage: StageInsight,

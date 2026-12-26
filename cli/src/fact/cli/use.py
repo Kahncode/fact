@@ -204,20 +204,6 @@ def fact_version(sha: str, repo: Path = REPO_ROOT) -> str:
     return version
 
 
-def github_url(full_name: str) -> str:
-    return f"https://github.com/{full_name}.git"
-
-
-def remote_head(url: str, cwd: Path) -> str:
-    """Return the SHA the remote's `HEAD` (its default branch) points at, as the worker resolves a project's home."""
-    for line in _run(["git", "ls-remote", url, "HEAD"], cwd, timeout=FETCH_TIMEOUT_S).splitlines():
-        sha, _, ref = line.partition("	")
-        if ref.strip() == "HEAD" and _SHA.match(sha):
-            return sha
-    msg = f"{url} has no default branch (empty repository?)"
-    raise PinError(msg)
-
-
 def changed(repo: Path, old: str, new: str, paths: list[str]) -> bool:
     """Return whether any of `paths` differs between commits `old` and `new` (both fetched into `repo`)."""
     try:

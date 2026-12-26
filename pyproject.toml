@@ -83,13 +83,6 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 "core/migrations/*" = [
     "INP001",
 ] # Alembic env and versions are scripts, not packages
-".claude/skills/*/*.py" = [
-    "INP001",
-    "T201",
-    "S603",
-    "S607",
-    "PLW1510",
-] # standalone skill scripts
 ".fact/workflows/*.py" = [
     "INP001",
 ] # project workflows are loaded by path, not imported as a package
