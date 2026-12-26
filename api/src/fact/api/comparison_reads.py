@@ -116,6 +116,7 @@ async def comparison_out(settings: Settings, session: AsyncSession, project: Pro
         **listed.model_dump(),
         waits_for=waiting.reason,
         ready_tasks=waiting.ready_tasks,
+        more_ready=waiting.more_ready,
         ahead=waiting.ahead,
         declared=config is not None and undeclared(scope, config) is None,
         cost_usd=await _cost(session, counted),

@@ -36,7 +36,9 @@ from comparison_env import (
     ready,
     start_comparison,
 )
+from fact.api.candidates import CANDIDATES
 from fact.core.models import Project
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 from scheduler_env import FakeTemporal
@@ -213,7 +215,15 @@ async def test_a_waiting_comparison_says_why(app: FastAPI, client: AsyncClient, 
         await session.commit()
 
     read = await read_comparison(client, comparison_id)
-    assert (read["waits_for"], read["ready_tasks"]) == ("ready_tasks", 1)
+    assert (read["waits_for"], read["ready_tasks"], read["more_ready"]) == ("ready_tasks", 1, False)
+
+    async with app.state.sessions() as session:  # past the few the scheduler would try, the count says it stops
+        internal = [f"fact:{PROJECT}/tidy-{n}" for n in range(CANDIDATES + 1)]
+        session.add_all(MirroredTask(key=key, project=PROJECT, state="open", priority="medium") for key in internal)
+        await session.commit()
+
+    read = await read_comparison(client, comparison_id)
+    assert (read["ready_tasks"], read["more_ready"]) == (CANDIDATES, True)
     assert benchmark_runs(temporal) == []
 
 

@@ -134,7 +134,7 @@
     const chat = I.chatAct("Chat", w, { to: ["chat", "Comparison's chat: starting"] });
     const analyze = I.chatAct("Analyze", w, { variant: "default" });
     const below = {
-      Waiting: callout("neutral", "time", "<b>Waiting for a turn.</b> 12 ready tasks wait too, and every 4th start goes to a background run. 1 comparison is ahead of this one."),
+      Waiting: callout("neutral", "time", "<b>Waiting for a turn.</b> 10 or more ready tasks wait too, and every 4th start goes to a background run. 1 comparison is ahead of this one."),
       "Ended early": callout("attention", "info", `<b>Ended early</b>: The project no longer declares the experiment ${NAME}. What ran is kept.`),
       "Experiment ended": callout("neutral", "info", `The experiment has ended: the project no longer declares ${mono(NAME)} with these variants. This comparison is kept with its runs.`),
     }[state] ?? "";

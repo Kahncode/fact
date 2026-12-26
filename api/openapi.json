@@ -1841,6 +1841,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "more_ready": {
+            "default": false,
+            "title": "More Ready",
+            "type": "boolean"
+          },
           "ready_tasks": {
             "default": 0,
             "title": "Ready Tasks",

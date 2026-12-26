@@ -70,13 +70,19 @@ function Facts({ comparison }: { comparison: Comparison }) {
   );
 }
 
+/** How many ready tasks wait too; the API's count stops at the first few (`more_ready`). */
+function readyText({ ready_tasks: ready, more_ready: more }: Comparison): string {
+  if (more) return `${String(ready)} or more ready tasks wait`;
+  return `${counted(ready, "ready task")} ${ready === 1 ? "waits" : "wait"}`;
+}
+
 /** What a waiting comparison waits for. */
-function waitText({ waits_for: reason, ready_tasks: ready }: Comparison): string {
-  switch (reason) {
+function waitText(comparison: Comparison): string {
+  switch (comparison.waits_for) {
     case "paused":
       return "The project is paused: its runs start once it is resumed.";
     case "ready_tasks":
-      return `${counted(ready, "ready task")} ${ready === 1 ? "waits" : "wait"} too, and every 4th start goes to a background run.`;
+      return `${readyText(comparison)} too, and every 4th start goes to a background run.`;
     case "background_runs":
       return "Another background run goes, and its own come after it.";
     default:

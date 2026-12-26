@@ -4,9 +4,9 @@ import type { Schemas } from "@/api/client";
 import { useAddBenchmark } from "@/api/improve-queries";
 import { LIMITS } from "@/api/limits";
 import { ActionError } from "@/components/improve/improve-actions";
+import { Writes } from "@/components/read-only";
 import { TaskPicker } from "@/components/tasks/task-picker";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useReadOnly } from "@/lib/access";
 import { counted } from "@/lib/comparisons";
 import { shortKey } from "@/lib/task-key";
 
@@ -28,14 +28,17 @@ function TaskRow({
   preview: Preview | undefined;
   onToggle: () => void;
 }) {
-  const readOnly = useReadOnly();
   const done = checked ? preview?.tasks_done?.find((each) => each.key === task.key) : undefined;
   const out = checked ? preview?.left_out?.find((each) => each.key === task.key) : undefined;
   return (
     <li className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 max-lg:min-h-11">
-      <Checkbox checked={checked} disabled={readOnly} onChange={onToggle}>
-        {task.title}
-      </Checkbox>
+      <Writes>
+        {(readOnly) => (
+          <Checkbox checked={checked} disabled={readOnly} onChange={onToggle}>
+            {task.title}
+          </Checkbox>
+        )}
+      </Writes>
       <span className="flex items-center gap-2 text-xs text-muted-foreground">
         {task.copied_from ? (
           <span className="font-mono">{shortKey(task.copied_from)}</span>
@@ -65,7 +68,6 @@ export function FormTasks({
   preview: Preview | undefined;
   onChange: (update: (chosen: readonly string[]) => readonly string[]) => void;
 }) {
-  const readOnly = useReadOnly();
   const add = useAddBenchmark(project);
   const [text, setText] = useState("");
   const tick = (key: string) => {
@@ -110,23 +112,29 @@ export function FormTasks({
           ))}
         </ul>
       )}
-      <TaskPicker
-        project={project}
-        label="Another past task"
-        hideLabel
-        placeholder="Find another past task, by number or title…"
-        listLabel="Past tasks"
-        help={
-          add.isPending ? "Adding it to the benchmarks…" : "Choosing one adds it to the benchmarks."
-        }
-        value={text}
-        max={LIMITS.BenchmarkAdd.task_key}
-        benchmarkable
-        autoFocus={false}
-        disabled={readOnly || add.isPending}
-        onPick={pick}
-        onChange={setText}
-      />
+      <Writes className="flex w-full flex-col">
+        {(readOnly) => (
+          <TaskPicker
+            project={project}
+            label="Another past task"
+            hideLabel
+            placeholder="Find another past task, by number or title…"
+            listLabel="Past tasks"
+            help={
+              add.isPending
+                ? "Adding it to the benchmarks…"
+                : "Choosing one adds it to the benchmarks."
+            }
+            value={text}
+            max={LIMITS.BenchmarkAdd.task_key}
+            benchmarkable
+            autoFocus={false}
+            disabled={readOnly || add.isPending}
+            onPick={pick}
+            onChange={setText}
+          />
+        )}
+      </Writes>
       <ActionError error={add.error} what="add the task" />
     </fieldset>
   );

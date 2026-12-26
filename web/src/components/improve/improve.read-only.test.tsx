@@ -54,6 +54,22 @@ test.each(
   }
 });
 
+test("a viewer sees New comparison's fields off, saying why", async () => {
+  serveComparison();
+  renderWithRouter(
+    asSignedIn("read", <NewComparisonView project={PROJECT} search={{ from: 1 }} />),
+  );
+
+  const fields = [
+    await screen.findByRole("combobox", { name: /Experiment/ }),
+    screen.getByRole("checkbox", { name: "tool" }),
+    screen.getByRole("checkbox", { name: "Retire the running label" }),
+    screen.getByRole("combobox", { name: /Another past task/ }),
+    screen.getByRole("textbox", { name: /Runs each/ }),
+  ];
+  for (const field of fields) await expectReadOnly(field, VIEWER_HINT);
+});
+
 const AI_EDITS: [string, ReactElement, string[]][] = [
   ["Experiments", <ExperimentsView project={PROJECT} />, ["New experiment"]],
   ["an experiment", <ExperimentView project={PROJECT} name="verify_tool" />, ["Ship", "Stop"]],

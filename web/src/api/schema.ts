@@ -4514,6 +4514,11 @@ export interface components {
             /** Id */
             id: number;
             /**
+             * More Ready
+             * @default false
+             */
+            more_ready: boolean;
+            /**
              * Ready Tasks
              * @default 0
              */

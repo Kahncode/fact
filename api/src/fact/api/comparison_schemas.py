@@ -139,6 +139,7 @@ class ComparisonOut(ComparisonRow):
 
     waits_for: ComparisonWait | None = None  # None: it does not wait, or nothing fact knows of holds it
     ready_tasks: int = 0  # how many ready tasks wait too, while it waits for them
+    more_ready: bool = False  # that count stops at the first few the scheduler would try: there may be more
     ahead: int = 0  # how many older comparisons still go, whose runs start first, while it waits
     declared: bool  # the project still declares its experiment and every variant of it, so it can be compared again
     cost_usd: float  # what its runs that count cost so far

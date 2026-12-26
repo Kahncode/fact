@@ -49,6 +49,7 @@ export const COMPARISON: Schemas["ComparisonOut"] = {
   started_by: "Ada",
   ended_at: "2026-12-10T18:00:00Z",
   ready_tasks: 0,
+  more_ready: false,
   ahead: 0,
   declared: true,
   cost_usd: 20.5,

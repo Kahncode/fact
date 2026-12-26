@@ -11,6 +11,7 @@ import {
 import { Icon } from "@/components/icons";
 import { FormTasks } from "@/components/improve/comparison-form-tasks";
 import { ActionError } from "@/components/improve/improve-actions";
+import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldHelp, Input } from "@/components/ui/input";
@@ -74,7 +75,6 @@ function Variants({
   chosen: readonly string[];
   onToggle: (variant: string) => void;
 }) {
-  const { write } = useAllowed();
   return (
     <fieldset className="flex min-w-0 flex-col gap-1">
       <legend className="mb-1 text-xs font-medium text-muted-foreground">Variants</legend>
@@ -84,16 +84,19 @@ function Variants({
             <span className="font-mono">{DEFAULT_ARM}</span>
           </Checkbox>
           {Object.keys(experiment.variants).map((variant) => (
-            <Checkbox
-              key={variant}
-              checked={chosen.includes(variant)}
-              disabled={!write}
-              onChange={() => {
-                onToggle(variant);
-              }}
-            >
-              <span className="font-mono">{variant}</span>
-            </Checkbox>
+            <Writes key={variant}>
+              {(readOnly) => (
+                <Checkbox
+                  checked={chosen.includes(variant)}
+                  disabled={readOnly}
+                  onChange={() => {
+                    onToggle(variant);
+                  }}
+                >
+                  <span className="font-mono">{variant}</span>
+                </Checkbox>
+              )}
+            </Writes>
           ))}
         </div>
       ) : (
@@ -220,24 +223,28 @@ export function ComparisonForm({
   return (
     <form aria-label="New comparison" onSubmit={submit} className="flex max-w-3xl flex-col gap-5">
       <Field label="Experiment" help={experiment?.description}>
-        <Select
-          size="default"
-          className="w-full max-w-xs"
-          value={name}
-          disabled={!write}
-          onChange={(event) => {
-            const picked = experiments.find((one) => one.name === event.target.value);
-            setName(event.target.value);
-            setVariants(Object.keys(picked?.variants ?? {}));
-          }}
-        >
-          <option value="">Choose an experiment</option>
-          {experiments.map((one) => (
-            <option key={one.name} value={one.name}>
-              {one.name}
-            </option>
-          ))}
-        </Select>
+        <Writes className="flex w-full">
+          {(readOnly) => (
+            <Select
+              size="default"
+              className="w-full max-w-xs"
+              value={name}
+              disabled={readOnly}
+              onChange={(event) => {
+                const picked = experiments.find((one) => one.name === event.target.value);
+                setName(event.target.value);
+                setVariants(Object.keys(picked?.variants ?? {}));
+              }}
+            >
+              <option value="">Choose an experiment</option>
+              {experiments.map((one) => (
+                <option key={one.name} value={one.name}>
+                  {one.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Writes>
       </Field>
       <Variants
         experiment={experiment}
@@ -263,16 +270,20 @@ export function ComparisonForm({
         error={valid ? undefined : "A whole number, 1 or more."}
         className="max-w-52"
       >
-        <Input
-          mono
-          inputMode="numeric"
-          disabled={!write}
-          placeholder="The project's"
-          value={each ?? preview?.runs_each.toString() ?? ""}
-          onChange={(event) => {
-            setEach(event.target.value);
-          }}
-        />
+        <Writes className="flex w-full flex-col">
+          {(readOnly) => (
+            <Input
+              mono
+              inputMode="numeric"
+              disabled={readOnly}
+              placeholder="The project's"
+              value={each ?? preview?.runs_each.toString() ?? ""}
+              onChange={(event) => {
+                setEach(event.target.value);
+              }}
+            />
+          )}
+        </Writes>
       </Field>
       <Submit
         project={project}

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from fact.api.candidates import candidates
+from fact.api.candidates import CANDIDATES, candidates
 from fact.api.comparison_schemas import ComparisonWait
 from fact.api.pools import project_member
 from fact.api.run_start import ACTIVE_STATUSES
@@ -20,6 +20,7 @@ BACKGROUND = (RunTrigger.SCORE, RunTrigger.BENCHMARK)
 class Waiting:
     reason: ComparisonWait | None = None  # None: nothing fact knows of holds it
     ready_tasks: int = 0
+    more_ready: bool = False  # `ready_tasks` is where the count stops: there may be more
     ahead: int = 0  # older comparisons still going: their runs start first
 
 
@@ -35,7 +36,7 @@ async def waiting_of(settings: Settings, session: AsyncSession, project: Project
     if member.paused:
         return Waiting(ComparisonWait.PAUSED, ahead=ahead)
     if ready := await candidates(settings, session, member):
-        return Waiting(ComparisonWait.READY_TASKS, len(ready), ahead)
+        return Waiting(ComparisonWait.READY_TASKS, len(ready), len(ready) >= CANDIDATES, ahead)
     going = select(Run.id).where(
         Run.project_id == project.id, Run.status.in_(ACTIVE_STATUSES), Run.trigger.in_(BACKGROUND)
     )
