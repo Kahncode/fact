@@ -36,8 +36,9 @@ into the work branch sends the agent a turn to resolve it. Such a step takes nei
 - **Finish**: the step ends and returns the last output (None if the agent never gave one).
 
 One action at a time (`fact.sdk.interactive_actions`): while a turn, an Apply or a commit runs, the update is refused,
-but a message: one sent before the first reply joins the first turn (`fact.sdk.interactive_early`), a later one is held (`SessionStatus.queued`, one at most: another replaces it, and the
-update's `SessionAck` says so) and is the next turn's; Cancel drops it. The turn ends with its reply: its checkpoint
+but a message: one sent before the first reply joins the first turn (`fact.sdk.interactive_early`), a later one is held
+(`SessionStatus.queued`, one at most: another replaces it, and the update's `SessionAck` says so) and is the next
+turn's; Cancel drops it. The turn ends with its reply: its checkpoint
 and check run in the background (`fact.sdk.interactive_saves`), the session `waiting` with `saving` on its status. A
 message sent then is recorded at once and its turn starts once they ended; Commit, Pause, Apply and Finish are
 refused until then. A check that failed starts the agent's own turn on it, twice at most per message of the person
@@ -93,9 +94,12 @@ class InteractiveSteps(InteractiveActionSteps):
         # the opening turn answers the request that started the run: its draft's restore counts in it
         opening = TurnClock(workflow.info().workflow_start_time)
         self._clock = opening
-        context = await self._opening(session, context)
+        if self.run.input.resumed_session is None:  # a restored draft's agent has already replied: a message is queued
+            takes = self.run.harness(session.harness).can(INSTRUCTIONS)
+            session.early = EarlyMessages(early_heading(self.run.input, takes=takes))
         try:
-            await self._first_messages(session)
+            await self._first_messages(session)  # before a draft's restore: a message sent during it is taken as sent
+            context = await self._opening(session, context)
             await self._turn(session, context, opening)
             while True:
                 action = await self._next(session)
@@ -158,8 +162,6 @@ class InteractiveSteps(InteractiveActionSteps):
         """
         run = self.run
         takes, restored = run.harness(session.harness).can(INSTRUCTIONS), False
-        if run.input.resumed_session is None:  # a restored draft's agent has already replied: a message is queued
-            session.early = EarlyMessages(early_heading(run.input, takes=takes))
         if session.commit is not None:  # a continued planning session starts from its stored proposal
             context = with_task_branch(run.input, context)  # the branch a run of its task worked on, to read
             session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)

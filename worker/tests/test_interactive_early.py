@@ -9,7 +9,7 @@ import asyncio
 from datetime import UTC, datetime
 
 import pytest
-from fact.core.activity_contract import AGENT_STEP, PREPARE_WORKSPACE, RECORD_RUN_STARTED
+from fact.core.activity_contract import AGENT_STEP, PREPARE_WORKSPACE, RECORD_RUN_STARTED, RESTORE_SESSION
 from fact.core.activity_inputs import RunStartedInput
 from fact.core.conversation import AuthorType
 from fact.core.gates import SessionActionType, SessionState
@@ -19,7 +19,7 @@ from fact.worker.loader import sandbox_runner
 from gate_harness import until_status
 from interactive_env import Turns, _waiting
 from interactive_holds import Holds, act, held
-from interactive_workflows import LightPlanning, OwnHarnessPlanning, Planning, PreparedPlanning
+from interactive_workflows import DraftPlanning, LightPlanning, OwnHarnessPlanning, Planning, PreparedPlanning
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import workers
 from standard_inputs import run_input
@@ -171,3 +171,27 @@ async def test_a_message_sent_before_a_chats_step_opens_joins_its_first_turn() -
 
     assert [t.context for t in turns.specs] == ["Help me.\n\nIt is urgent."]
     assert _said(turns, AuthorType.PERSON) == ["Help me.", "It is urgent."]
+
+
+@pytest.mark.parametrize("while_running", [RECORD_RUN_STARTED, RESTORE_SESSION])  # before its step opens, and after
+async def test_messages_while_a_draft_is_restored_queue_and_the_replaced_one_is_said(while_running: str) -> None:
+    turns, fakes = Turns(), HeldStart()
+    hold = fakes.hold(while_running)
+    env = await time_skipping_env()
+    saved = SavedSession(run_id="r-0", stage_id="plan", session_id="s-0")
+    run = run_input().model_copy(update={"resumed_session": saved, "resume_message": _first("Go on.")})
+    async with workers(env.client, fakes, DraftPlanning, real=[turns.agent_step, turns.record_message]):
+        handle = await env.client.start_workflow(
+            DraftPlanning.run, run, id=f"run-draft-{while_running}", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            await held(hold)
+            first = await act(handle, SessionActionType.SEND, "And the widget.")
+            second = await act(handle, SessionActionType.SEND, "No, the gadget.")
+            hold.release.set()
+            await _waiting(handle, 2)
+        finally:
+            await terminate_if_running(handle)
+
+    assert (first.queued, first.replaced, second.queued, second.replaced) == (True, False, True, True)
+    assert [t.context for t in turns.specs] == ["Go on.", "No, the gadget."]

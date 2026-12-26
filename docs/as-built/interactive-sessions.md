@@ -87,7 +87,7 @@ A message sent before the agent's first reply joins the first turn, so the perso
 - **While the session gets ready**, each message is recorded in the conversation at once and held in workflow state. The first prompt is written right before the agent step is scheduled, with every message so far, in order. Preparing the workspace is never cut short.
 - **Before the workflow's interactive step opens** (the run waits for a slot), a chat's workflow holds the message and takes it as the step opens.
 - **Once the first agent step runs**, a message cancels it, waits for its end, and the turn starts over in a new session with every message. The stopped step keeps its row, `stopped`, with the tokens and cost it reported. Its workspace is as it left it, and the prompt says so. It uses none of the step's attempts.
-- **After the first reply**, a message waits its turn, as below. So does one sent during the first turn of a resumed draft, whose agent has replied before.
+- **After the first reply**, a message waits its turn, as below. So does one sent to a resumed draft before its first turn ends, its restore included: its agent has replied before.
 
 It is all in the workflow's history, so a restarted worker holds the same messages.
 

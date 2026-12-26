@@ -49,8 +49,10 @@ class InteractiveActionSteps(InteractiveTurnSteps):
             raise ApplicationError(problem)
         session = self._session
         if self._ahead is not None and action.action == SessionActionType.SEND:
-            self._ahead.append(action)
-            return SessionAck()
+            queues = self.run.input.resumed_session is not None  # as once its step opened: one at most is held
+            replaced = queues and bool(self._ahead)
+            self._ahead = [action] if queues else [*self._ahead, action]
+            return SessionAck(queued=queues, replaced=replaced)
         if session is None:  # refused by `_refusal`
             return SessionAck()
         if action.action == SessionActionType.CANCEL:

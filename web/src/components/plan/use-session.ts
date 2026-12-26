@@ -101,10 +101,13 @@ export function useSession(
     send.mutate(
       { text, answers, choice: picked },
       {
-        onSuccess: () => {
+        onSuccess: ({ queued }) => {
           if (!starting) return;
+          // a draft being restored queues it after all, one at most
           setPending((before) =>
-            before.map((each) => (each === sent ? { ...sent, taken: true } : each)),
+            queued
+              ? before.filter((each) => each === sent)
+              : before.map((each) => (each === sent ? { ...sent, taken: true } : each)),
           );
         },
         onError: () => {
