@@ -43,9 +43,9 @@ with no answer. Its sessions called directly (`session`, as a fix does) are neve
 """
 
 import functools
-from collections.abc import Sequence
+from collections.abc import Callable, Coroutine, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Self, overload
+from typing import TYPE_CHECKING, Any, Protocol, Self, overload
 
 from pydantic import BaseModel, ValidationError
 from temporalio import workflow
@@ -58,9 +58,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.payload_text import limit_text
     from fact.core.types import SUMMARY_MAX_BYTES, RunResult, StepResult
     from fact.sdk.agent_results import AgentResult, session_failed
-    from fact.sdk.asking import is_superseded
     from fact.sdk.changes import skips_without_change
     from fact.sdk.checkpoints import wip_message
+    from fact.sdk.needs import is_superseded
     from fact.sdk.outcomes import RunEnded, step_ended
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.runner_configuration import RunnerConfigurationError
@@ -73,11 +73,19 @@ if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 
+class _Runs[**P, R](Protocol):
+    """A step, by its `run_on`: what its call on a workflow takes (`P`) and returns (`R`)."""
+
+    def run_on(self, run: Run, *args: P.args, **kwargs: P.kwargs) -> Coroutine[Any, Any, R]: ...
+
+
 class Step(Stage):
     """A stage whose declaration is also a step type: read on a workflow, it is bound to that workflow's run."""
 
     @overload
-    def __get__(self, instance: FactWorkflow, owner: type) -> Any: ...  # noqa: ANN401 - the step's call
+    def __get__[**P, R](
+        self: _Runs[P, R], instance: FactWorkflow, owner: type
+    ) -> Callable[P, Coroutine[Any, Any, R]]: ...
 
     @overload
     def __get__(self, instance: object, owner: type) -> Self: ...

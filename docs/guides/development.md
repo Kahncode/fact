@@ -76,6 +76,8 @@ Move the version with any change that affects projects. `sdk/api-snapshot.json` 
 
 A removed, changed or newly required name is breaking, and the test fails when only the patch moved. A keyword-only parameter with a default added to a function or class member is compatible, and so is one more type taken by a parameter or by a class attribute a workflow sets (`fact.sdk.api_signatures`). The image's requirements go the other way: one added is breaking, one dropped compatible; a build argument added is compatible, one removed or renamed breaking.
 
+The schemas of the files a project writes (`project.yaml`, a schedule) are judged by what still loads: a numeric bound relaxed is compatible; a bound made tighter, or a validation keyword added to a property that was already there (`minimum`, `maximum`, `multipleOf`, a length or count limit, `pattern`, `format`, `enum`, `const`, `uniqueItems`, `additionalProperties: false`), is breaking. A new property brings its own constraints and stays compatible (`fact.sdk.schema_bounds`).
+
 A change no test catches moves the version too: a behaviour changed behind the same signature. A `.fact/` change that needs something new in fact raises the minimum of the `fact` range in `.fact/project.yaml` to that version in the same PR (`>=0.27.1`).
 
 The test also compares with the snapshot on `origin/main` (skipped without it), so a hand-edited snapshot does not pass.
@@ -138,7 +140,7 @@ The API started from [Kahncode/py-fastapi-template](https://github.com/Kahncode/
 
 ### Type checking
 
-`uv run ty check` runs in `scripts/check.py lint` and CI's `lint` job, not in pre-commit. Its settings are `[tool.ty]` in the root `pyproject.toml`:
+`uv run ty check` runs in `scripts/check.py lint` and CI's `lint` job, not in pre-commit. Its version is `fact-sdk`'s dependency, since `fact-check` runs the same ty on a project's `.fact/` with rules of its own ([workflows](../as-built/workflows.md#types)). Its settings are `[tool.ty]` in the root `pyproject.toml`:
 
 - It checks the `src/` of the six packages, not their tests nor `scripts/`. A warning fails it like an error.
 - Make a type precise before anything else: a narrower type, or a check for `None` that fails clearly, not a cast or a wrapper added only for ty when a better type would do.

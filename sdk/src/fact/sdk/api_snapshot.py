@@ -16,6 +16,8 @@ adds keyword-only parameters with defaults (`Agent(..., writes=True)`), or takes
 class attribute a project sets (`harness: Harness | HarnessChooser | None`), is an addition: every existing call still works.
 So is a numeric bound relaxed in a file schema a project writes (`project.yaml`, a schedule: `fact.sdk.schema_bounds`):
 every file that loaded still loads.
+A constraint added to a property such a schema already had (`minimum`, `pattern`, `enum`, `additionalProperties:
+false`, ...) is breaking: a file that loaded may be refused.
 Once the version moved
 far enough, regenerate the snapshot: `uv run python scripts/sdk_snapshot.py`, which refuses to write it otherwise.
 """
@@ -33,7 +35,7 @@ from fact.core.project_config import ProjectConfig
 from fact.core.schedule_config import ScheduleConfig
 from fact.core.version import VERSION, Bump, breaking_bump, bump
 from fact.sdk.api_signatures import only_extends
-from fact.sdk.schema_bounds import relaxed
+from fact.sdk.schema_bounds import added_constraints, relaxed
 
 SNAPSHOT_PATH = Path(__file__).resolve().parents[3] / "api-snapshot.json"
 REGENERATE_COMMAND = "uv run python scripts/sdk_snapshot.py"
@@ -44,7 +46,7 @@ SANDBOX_KEY = "sandbox_contract"
 FILE_SCHEMAS = (
     "project_yaml",
     "schedule_yaml",
-)  # the files a project writes and fact reads: a bound relaxed is compatible
+)  # the files a project writes and fact reads: a bound relaxed is compatible, a constraint added breaks
 REQUIRES_KEY = "image_requires"  # compared the other way round: a requirement added breaks, one dropped does not
 
 type Json = Any
@@ -181,6 +183,9 @@ def _differences(published: dict[str, Json], live: dict[str, Json]) -> schema_di
         old_requires = new_requires
     old = {key: relaxed(value, new.get(key)) if key in FILE_SCHEMAS else value for key, value in old.items()}
     differences = schema_diff.compare(_extended(old, new), new)
+    tightened = [item for key in FILE_SCHEMAS for item in added_constraints(old.get(key), new.get(key), f"/{key}")]
+    differences.added = [item for item in differences.added if item not in tightened]
+    differences.breaking += tightened
     path = f"/{SANDBOX_KEY}/{REQUIRES_KEY}"
     differences.breaking += [f"added {path}: {item}" for item in sorted(new_requires - old_requires)]
     differences.added += [f"dropped {path}: {item}" for item in sorted(old_requires - new_requires)]

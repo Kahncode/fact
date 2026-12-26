@@ -9,14 +9,19 @@ import { DecisionCard } from "@/components/needs-you/gate-choice";
 import { Asked, NoteField, type GateControls } from "@/components/needs-you/gate-fields";
 import { GateChatButton } from "@/components/needs-you/gate-chat-button";
 import { StopButton } from "@/components/needs-you/gate-stop";
+import { AskSurface, QuestionOptions } from "@/components/plan/question-options";
 import { useGateStop } from "@/components/needs-you/use-gate-stop";
 import { usePlanConfirm } from "@/components/needs-you/use-plan-confirm";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
-import { noteTooLong } from "@/lib/gate-note";
+import { FieldHelp } from "@/components/ui/input";
+import { useReadOnly } from "@/lib/access";
+import { askedText, optionText, type QuestionOption } from "@/lib/chat-questions";
+import { GATE_NOTE_MAX, noteTooLong } from "@/lib/gate-note";
 
 // A gate's card, by what it needs (docs/spec/ui-inbox.md, Needs you card): an action gate shows the
-// steps, Done (with optional instructions) and Stop; an instruction gate the question, Answer (the answer) and Stop.
+// steps, Done (with optional instructions) and Stop; an instruction gate the question, Answer (the answer) and Stop. A
+// question with options lists them as a chat does (`QuestionOptions`): one click answers, with what the field holds.
 // Checks out of fixes show Try again (with optional instructions) and Stop. Done, Answer and Try again approve the gate with
 // the text as its note, which resumes the run; Stop is the run page's Stop. A gate with no need is a choice (a project's
 // own): Approve and Decline, or the names its workflow gave them. Every card ends with Chat, which talks the gate through
@@ -24,6 +29,9 @@ import { noteTooLong } from "@/lib/gate-note";
 // answers the gate itself.
 
 type HumanNeed = Schemas["HumanNeed"];
+
+const OPEN: readonly QuestionOption[] = [];
+const OWN_WORDS = "Or answer in your own words…";
 
 const FIELDS: Record<HumanNeed, { reason: string; label: string; placeholder: string }> = {
   action: {
@@ -43,16 +51,55 @@ const FIELDS: Record<HumanNeed, { reason: string; label: string; placeholder: st
   },
 };
 
+/**
+ * The options of a question: one click answers with it, and with what the field holds. One whose whole answer is past
+ * the API's limit is off until the field is shortened.
+ */
+function Options({
+  options,
+  controls,
+}: {
+  options: readonly QuestionOption[];
+  controls: GateControls;
+}) {
+  const { note, answering, onDecide } = controls;
+  const readOnly = useReadOnly();
+  const answerOf = (option: QuestionOption) =>
+    [optionText(option), note.trim()].filter(Boolean).join("\n");
+  const tooLong = (option: QuestionOption) => noteTooLong(answerOf(option));
+  return (
+    <AskSurface>
+      <QuestionOptions
+        scope="Needs you"
+        options={options}
+        disabled={readOnly || answering !== undefined}
+        blocked={tooLong}
+        onPick={(option) => {
+          onDecide("approve", answerOf(option));
+        }}
+      />
+      {/* past the limit by itself, the field says so */}
+      {!noteTooLong(note) && options.some(tooLong) && (
+        <FieldHelp>
+          {`With your answer, an option is over ${GATE_NOTE_MAX.toLocaleString("en-US")} characters: shorten your answer to pick it.`}
+        </FieldHelp>
+      )}
+    </AskSurface>
+  );
+}
+
 /** Done or Answer, Stop, and Stop's form once opened. */
 function NeedCard({
   need,
   question,
+  options,
   runId,
   controls,
   chat,
 }: {
   need: HumanNeed;
   question: string;
+  options: readonly QuestionOption[];
   runId: string | undefined;
   controls: GateControls;
   chat: ReactNode;
@@ -63,6 +110,7 @@ function NeedCard({
   const fields = FIELDS[need];
   const unanswered = need === "instruction" && !controls.note.trim();
   const tooLong = noteTooLong(controls.note);
+  const busy = answering !== undefined;
   const body = (
     <>
       <form
@@ -74,12 +122,16 @@ function NeedCard({
         }}
       >
         <Asked text={question} />
-        <NoteField label={fields.label} placeholder={fields.placeholder} controls={controls} />
+        {options.length > 0 && <Options options={options} controls={controls} />}
+        <NoteField
+          label={fields.label}
+          placeholder={options.length > 0 ? OWN_WORDS : fields.placeholder}
+          controls={controls}
+        />
       </form>
       {stop.panel}
     </>
   );
-  const busy = answering !== undefined;
   return (
     <NeedsYouCard
       reason={fields.reason}
@@ -106,6 +158,7 @@ function NeedCard({
 export function GateCard({
   question,
   need,
+  options = OPEN,
   details,
   project,
   runId,
@@ -115,6 +168,8 @@ export function GateCard({
   question: string;
   /** What the gate needs (its `human_need`); none for a choice. */
   need: HumanNeed | null | undefined;
+  /** The answers its question offers; none for an open one. */
+  options?: readonly QuestionOption[] | undefined;
   /** A choice's own button names. */
   details?: ChoiceLabels | undefined;
   /** The gate's project, whose chat Chat opens; none until it is known: no Chat. */
@@ -128,7 +183,10 @@ export function GateCard({
   const chat = (
     <>
       {project && runId && gateId && (
-        <GateChatButton project={project} gate={{ runId, gateId, question, labels: details }} />
+        <GateChatButton
+          project={project}
+          gate={{ runId, gateId, question: askedText(question, options), labels: details }}
+        />
       )}
       {controls.confirm}
     </>
@@ -138,6 +196,7 @@ export function GateCard({
       <NeedCard
         need={need}
         question={question}
+        options={options}
         runId={runId ?? undefined}
         controls={controls}
         chat={chat}
@@ -154,6 +213,7 @@ export function OwnGate({
   gateId,
   question,
   need,
+  options,
   details,
 }: {
   project: string | undefined;
@@ -161,6 +221,7 @@ export function OwnGate({
   gateId: string;
   question: string;
   need: HumanNeed | null | undefined;
+  options?: readonly QuestionOption[] | undefined;
   details?: ChoiceLabels | undefined;
 }) {
   const answer = useAnswerGate(runId);
@@ -169,9 +230,9 @@ export function OwnGate({
   const controls: GateControls = {
     note,
     onNote: setNote,
-    onDecide: (decision) => {
+    onDecide: (decision, said = note) => {
       ask({ runId, gateId }, decision, () => {
-        answer.mutate({ gateId, decision, note: note.trim() });
+        answer.mutate({ gateId, decision, note: said.trim() });
       });
     },
     answering: answer.isPending || answer.isSuccess ? answer.variables.decision : asking,
@@ -182,6 +243,7 @@ export function OwnGate({
     <GateCard
       question={question}
       need={need}
+      options={options}
       details={details}
       project={project}
       runId={runId}

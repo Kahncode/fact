@@ -2287,7 +2287,7 @@
         "needs_workspace": "attribute: bool",
         "parse": "def (self, step: StepResult) -> tuple[O | None, StepResult]",
         "place": "attribute: StagePlace",
-        "run_on": "async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None",
+        "run_on": "async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O",
         "shares_stages": "attribute: bool",
         "step": "async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]"
       },
@@ -2656,5 +2656,5 @@
       "passed": 0
     }
   },
-  "version": "0.33.0"
+  "version": "0.34.1"
 }

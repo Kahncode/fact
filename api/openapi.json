@@ -5534,6 +5534,20 @@
             "title": "Notification Type",
             "type": "string"
           },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ChatQuestionOption"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
           "project_id": {
             "anyOf": [
               {
@@ -7113,6 +7127,7 @@
         "enum": [
           "config_refused",
           "factory_held",
+          "access_refused",
           "repository_to_confirm",
           "no_runner",
           "runner_problem",
@@ -14092,6 +14107,20 @@
           },
           "notification_type": {
             "$ref": "#/components/schemas/NotificationType"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ChatQuestionOption"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
           },
           "run_id": {
             "anyOf": [
@@ -22924,7 +22953,7 @@
     },
     "/api/v1/runner/projects/{project}/base-token": {
       "post": {
-        "description": "Mint a read token of a project's base, through its home's own account's installation only.",
+        "description": "Mint a read token of a project's home or base, through its home's own account's installation only.",
         "operationId": "base_token_api_v1_runner_projects__project__base_token_post",
         "parameters": [
           {

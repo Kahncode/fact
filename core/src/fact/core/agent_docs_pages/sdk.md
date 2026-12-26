@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.33.0: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.34.1: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -492,6 +492,8 @@ class Script(label: str, *, run: Sequence[str], input: type[I] | None = None, ou
 
 A command of the project's repository, run in the run's runner by the step protocol.
 
+`O` is what a call returns: the `output` model, None for a script that declares none.
+
 Members:
 
 - `asks`: `attribute: bool`
@@ -505,7 +507,7 @@ Members:
 - `needs_workspace`: `attribute: bool`
 - `parse`: `def (self, step: StepResult) -> tuple[O | None, StepResult]`. Validate a passed step's result against `output`; one that does not match makes the step `failed_error`.
 - `place`: `attribute: StagePlace`
-- `run_on`: `async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None`. Run the script on `value` (the `input` model) and return its result as the `output` model.
+- `run_on`: `async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O`. Run the script on `value` (the `input` model) and return its result as the `output` model, None without one.
 - `shares_stages`: `attribute: bool`
 - `step`: `async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]`. Run one attempt on `data` (the input as JSON data) and return its result, validated, with the step.
 

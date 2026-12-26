@@ -2353,7 +2353,7 @@ export interface paths {
         put?: never;
         /**
          * Base Token
-         * @description Mint a read token of a project's base, through its home's own account's installation only.
+         * @description Mint a read token of a project's home or base, through its home's own account's installation only.
          */
         post: operations["base_token_api_v1_runner_projects__project__base_token_post"];
         delete?: never;
@@ -6090,6 +6090,8 @@ export interface components {
             link: string | null;
             /** Notification Type */
             notification_type: string;
+            /** Options */
+            options?: components["schemas"]["ChatQuestionOption"][] | null;
             /** Project Id */
             project_id: number | null;
             /** Read At */
@@ -6679,7 +6681,7 @@ export interface components {
          * @description The cases of Project problems, in their order within a severity.
          * @enum {string}
          */
-        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
+        ProblemCase: "config_refused" | "factory_held" | "access_refused" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
         /**
          * ProblemLink
          * @description Something a problem's line names, and its page on GitHub when known.
@@ -9149,6 +9151,8 @@ export interface components {
             /** Notification Id */
             notification_id: number;
             notification_type: components["schemas"]["NotificationType"];
+            /** Options */
+            options?: components["schemas"]["ChatQuestionOption"][] | null;
             /** Run Id */
             run_id: string | null;
             /** Task Key */

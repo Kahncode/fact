@@ -68,6 +68,8 @@ Each run stores its manifest at its start. The UI draws a run's graph from it, s
 
 A step type read on a workflow instance is its call, bound to the run: `await self.review(context)`.
 
+That call is typed: `Step.__get__` gives it the parameters and the return of the step's own `run_on`, less the run, so ty and an editor know each step's options with nothing declared twice. A `Script`'s call returns its `output` model, or `None` when it declares none.
+
 | Step type | What a call does |
 | --- | --- |
 | `Agent` | one agent session, its answer parsed |
@@ -215,6 +217,7 @@ When a start routes, and what happens when routing fails, is in [run-start.md](r
 - every step declaration is valid, a harness that must resume included;
 - `workflows.plan`, the workflow files and the schedule files name things that exist;
 - there is one `route` hook, and it returns a workflow for each of a set of sample tasks;
+- the types of the workflow, scorer and hook files are right (`fact.sdk.check_types`, below).
 
 A `.fact/` that extends a base is checked laid over it. Imports from outside fact are allowed, since a `Script` needs pydantic models.
 
@@ -224,13 +227,23 @@ In fact's own repository a run checks with the workspace's SDK, so the SDK and i
 
 A person's own coding agent runs it with only `uv`, at the factory's commit: `GET /api/v1/version` gives the exact command ([upgrades](upgrades.md#get-version)).
 
+### Types
+
+`fact.sdk.check_types` runs ty on a `.fact/`'s workflows, scorers and hooks, and each finding is a problem with its file, line and rule. It takes a fraction of a second on fact's own `.fact/`.
+
+- **ty comes with `fact-sdk`**, a dependency at an exact version, which `uv run ty check` uses on fact's own code too. Where it is missing or fails, `fact-check` fails saying so, and a worker refuses the version as its machine's failure, which is tried again, not the project's.
+- **fact chooses the rules**, `RULES` there: every other rule of ty's is off. A project's or a person's own ty settings are not read.
+- **An import ty cannot resolve is no finding**, since the check imports every file, except `fact.sdk` itself: without it every type would be unknown and pass.
+
+It checks a copy of the files in a temporary folder. `.fact` is not a name a Python package can have, so ty could not place a hook's `from ..workflows.standard import Standard` in the folder itself; the copy is a package named `project`. The copy also leaves behind any `ty.toml` or `pyproject.toml` around the project.
+
 ## SDK snapshot
 
 `sdk/api-snapshot.json` holds what fact promises to projects at its version: the public `fact.sdk` names and signatures, the schemas of `project.yaml` and of a schedule file, the step protocol, the harness protocol, and the sandbox contract (`fact.core.sandbox_contract`: the build arguments a project's Dockerfile gets and each requirement of its image).
 
 A change that does not move fact's version fails the tests, and so does a breaking change that moves only the patch. Before 1.0 a breaking change needs the minor.
 
-Signatures are compared as text, so any change to one is breaking, which errs toward the larger bump. Adding keyword-only parameters with defaults is the exception: every existing call still works. So is a numeric bound relaxed in the schema of `project.yaml` or of a schedule file (`fact.sdk.schema_bounds`, such as a variant's `probability` going from over 0 to 0 or more): a project writes those files and fact reads them, so every file that loaded still loads. The image's requirements are compared the other way round: one added is breaking, since every image lacking it is refused, and one dropped is compatible.
+Signatures are compared as text, so any change to one is breaking, which errs toward the larger bump. Adding keyword-only parameters with defaults is the exception: every existing call still works. So is a numeric bound relaxed in the schema of `project.yaml` or of a schedule file (`fact.sdk.schema_bounds`, such as a variant's `probability` going from over 0 to 0 or more): a project writes those files and fact reads them, so every file that loaded still loads. A validation keyword added to a property those schemas already had (`added_constraints` in the same module) is breaking, since a file that loaded may be refused. `fact.core.schema_diff` alone reports it as an addition, which is right for the published API: a new bound on an answer breaks no client. The image's requirements are compared the other way round: one added is breaking, since every image lacking it is refused, and one dropped is compatible.
 
 fact has one version, in the root `pyproject.toml`, which every package takes. The API checks a project's range itself, from the `project.yaml` it already reads, so refusing an incompatible project needs no state from the worker.
 

@@ -28,7 +28,7 @@
   const QUESTION = {
     state: "A project's item",
     row: { key: "#87", look: "instruction", ask: "Should a missing receipt fail the run or be listed?", priority: "high", age: "15 min", unread: true, project: "ledger" },
-    pane: { stage: "Implement", attempt: 1, title: "Should a missing receipt fail the run or be listed?", run: { status: "waiting", text: "waiting at Implement" }, card: (o) => gateCard("instruction", "Four March lines have no receipt. Should a missing receipt fail the reconciliation, or be listed at the end for a person?", { choices: ["Fail the run", "List them at the end"], ...o }) },
+    pane: { stage: "Implement", attempt: 1, title: "Should a missing receipt fail the run or be listed?", run: { status: "waiting", text: "waiting at Implement" }, card: (o) => gateCard("instruction", "Four March lines have no receipt. Should a missing receipt fail the reconciliation, or be listed at the end for a person?", { options: [["List them at the end", "The run finishes, and a person sorts the missing ones.", true], ["Fail the run", "Nothing is reconciled until every receipt is there."]], ...o }) },
   };
   const REVIEW = { row: { key: "#85", look: "prs_ready", ask: "PR #96 waits for your review", priority: "medium", age: "2 h", project: "ledger" } };
   const ROW_TITLE = (each) => ({ ...each.row, title: each.row.title ?? INBOX.TASKS[each.row.key].title, project: each.row.project ?? "atlas" });

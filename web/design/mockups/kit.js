@@ -36,6 +36,9 @@ const chip = (status, label, { sm = true } = {}) => `<span class="fx-chip ${sm ?
 /** A tracker label or a small mark: `tag("type:feature")`, quiet with `tag("plan", true)`. */
 const tag = (text, muted = false) => `<span class="fx-tag ${muted ? "muted" : ""}">${text}</span>`;
 const kbd = (key) => `<kbd class="fx-kbd">${key}</kbd>`;
+/** An option of a question an agent asks (`QuestionOptions`), in a `.fx-ask`: [label, why, recommended], numbered from `i` 0. */
+const askWords = ([label, why, pick]) => `<span class="t"><b>${label}</b>${pick ? ` <span class="pick">recommended</span>` : ""}<small>${why}</small></span>`;
+const askOption = (option, i, off = false) => `<button type="button" class="opt"${off ? " disabled" : ""}>${kbd(i + 1)}${askWords(option)}</button>`;
 const mono = (text) => `<span style="font-family:var(--font-mono)">${text}</span>`;
 const muted = (text) => `<span class="cap" style="font-size:inherit;line-height:inherit">${text}</span>`;
 

@@ -40,6 +40,7 @@ async def test_prompt_schema_adds_fields_to_the_answer(env: Env) -> None:
         "human_need",
         "action",
         "question",
+        "options",
         "retryable",
         "title",
     }
