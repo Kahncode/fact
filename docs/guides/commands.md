@@ -197,4 +197,4 @@ VS Code has launch configurations for `fact dev`, the cloud runner, the seeded f
 | Pause a project's new runs | **Pause project** in its Settings tab |
 | Check a repository's setup, create fact's labels | **Repository setup** in the project's Settings tab |
 
-**Run now** is on when a task is ready and its dependencies are done; it takes optional instructions for the run. Through the API, `override_deps` on `POST /api/v1/runs` starts it anyway.
+**Run now** is on when a task is ready, not held and its dependencies are done; it takes optional instructions for the run. When it is off, it says why ([the rule](../as-built/task-holds.md#run-now)). Through the API, a factory admin's `override_deps` on `POST /api/v1/runs` ignores a parent not ready and unfinished dependencies, never a hold.

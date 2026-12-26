@@ -80,7 +80,7 @@ Killing `fact dev` alone leaves its processes running, and the next one adopts t
 
 1. Stop its run on the run's page, with a reason.
 2. Pin the new version: `uv run fact use main`.
-3. Press **Run now** on the task's page.
+3. Press **Done** on the Needs you card of the task's page. The stop held the task, and Run now is off while it is held. The scheduler then starts it; **Run now** starts it sooner.
 
 No work is lost. The new run resumes the task branch, reuses the open PR and gets the stopped run's handoff note, which names the last commit pushed. What a session left uncommitted is pushed as one `wip:` commit, except by a step under a path limit.
 
