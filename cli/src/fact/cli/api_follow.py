@@ -34,12 +34,13 @@ from fact.cli.supervisor import Changes
 from fact.cli.use import PinError
 from fact.core import generations
 from fact.core.activity_contract import workflow_queue
+from fact.core.api_paths import API_PREFIX
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.factory_sha import UNKNOWN
 from fact.core.generations import Generation
 from fact.core.settings import Settings
 
-VERSION_PATH = "/api/v1/version"
+VERSION_PATH = f"{API_PREFIX}/version"
 READ_ERRORS = (httpx.HTTPError, ValueError, KeyError, TypeError)  # the API down or answering something else
 CHECK_ERRORS = (PinError, OSError)
 

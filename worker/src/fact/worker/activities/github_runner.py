@@ -25,9 +25,11 @@ from datetime import timedelta
 
 import httpx
 from fact.core.activity_contract import CANCEL_GITHUB_RUNNER, DISPATCH_GITHUB_RUNNER
+from fact.core.api_paths import api_path
 from fact.core.github.actions import dispatch_inputs, run_name
 from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.logging import bind_run, get_logger
+from fact.worker.factory_api import accepted
 from fact.worker.heartbeats import previous_details, report
 from fact.worker.loader import factory_sha
 from temporalio import activity
@@ -35,25 +37,16 @@ from temporalio.exceptions import ApplicationError
 
 log = get_logger(__name__)
 
-API_PREFIX = "/api/v1"
 FIND_WINDOW = timedelta(seconds=60)  # how long GitHub may take to list a dispatched run
 FIND_INTERVAL = timedelta(seconds=3)
 DISPATCHED = "dispatched"  # the heartbeat of an attempt that dispatched: no later attempt dispatches again
-
-
-def _refused(what: str, answer: httpx.Response) -> None:
-    """Fail for good on a refusal (4xx), retry on anything else that is not a success."""
-    if answer.is_client_error:
-        msg = f"{what} refused: {answer.status_code} {answer.text}"
-        raise ApplicationError(msg, non_retryable=True)
-    answer.raise_for_status()
 
 
 class ApiGitHubJobs:
     """The API's `github-job` routes with the run's own token (`http`, a run-scoped client)."""
 
     def __init__(self, api_base_url: str, http: httpx.AsyncClient) -> None:
-        self._base = api_base_url.rstrip("/") + API_PREFIX
+        self._base = api_path(api_base_url)
         self._http = http
 
     def _url(self, run_id: str, action: str) -> str:
@@ -63,7 +56,7 @@ class ApiGitHubJobs:
         """Return the Actions run `workflow` was dispatched as for the run, None while GitHub lists none past `after`."""
         body = {"repository": repository, "workflow": workflow, "after": after}
         answer = await self._http.post(self._url(run_id, "find"), json=body)
-        _refused(f"finding the job of run {run_id}", answer)
+        accepted(f"finding the job of run {run_id}", answer)
         found = answer.json()["actions_run_id"]
         return None if found is None else int(found)
 
@@ -76,15 +69,14 @@ class ApiGitHubJobs:
             "factory_sha": inputs["factory_sha"],
             "home_sha": inputs["home_sha"],
         }
-        _refused(
-            f"dispatching the job of run {run_id}", await self._http.post(self._url(run_id, "dispatch"), json=body)
-        )
+        answer = await self._http.post(self._url(run_id, "dispatch"), json=body)
+        accepted(f"dispatching the job of run {run_id}", answer)
 
     async def cancel(self, run_id: str, repository: str, actions_run_id: int) -> bool:
         """Cancel the Actions run; False when it had already completed."""
         body = {"repository": repository, "actions_run_id": actions_run_id}
         answer = await self._http.post(self._url(run_id, "cancel"), json=body)
-        _refused(f"cancelling the job of run {run_id}", answer)
+        accepted(f"cancelling the job of run {run_id}", answer)
         return bool(answer.json()["cancelled"])
 
 
