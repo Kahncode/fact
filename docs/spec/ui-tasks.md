@@ -92,7 +92,7 @@ Why: an idea, a draft and a planned task are one flow to the person who follows 
 | `Planned` | Planned and agreed; may be planned again or marked ready |
 | `Ready` | The scheduler may start it |
 | `Running` | A run is going |
-| `Needs you` | Held for a person: `fact:needs-human`, or the failure cap |
+| `Needs you` | Held for a person (`fact:needs-human`, or the failure cap), or its approved PR waits for a [deployment approval](change-sets.md#a-deployment-approval) |
 | `In review` | Its PR waits for a review |
 | `Done` | Closed as completed |
 | `Dropped` | Closed without being done: not planned, or a duplicate |
@@ -111,7 +111,7 @@ What holds a `Ready` task is its detail line, never a state of its own:
 - the project paused, its pool full or without a runner;
 - an incompatible fact version, or a factory problem.
 
-While a run goes, the line is the run's own words, linking to it: Starting, its stage, Waiting for you, Waiting for review or for CI with the PR. `Needs you` says why: how the run ended, failed n times in a row, a task for a person. `Done` shows its merged PR.
+While a run goes, the line is the run's own words, linking to it: Starting, its stage, Waiting for you, Waiting for a deployment approval, Waiting for review or for CI with the PR. `Needs you` says why: how the run ended, failed n times in a row, a task for a person, a deployment to approve. `Done` shows its merged PR.
 
 A parent whose only open dependencies are its own sub-issues is being worked, not waiting: its line says "n open sub-issues".
 

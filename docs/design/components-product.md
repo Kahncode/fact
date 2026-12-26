@@ -60,6 +60,7 @@ In the [narrow layout](patterns.md#the-narrow-layout) the leading action and Cha
 | A question gate | **Answer** (primary, `send`, off until the answer has text), **Stop**, **Chat**; with options, their rows above the field |
 | Checks out of fixes | **Try again** (primary, `retry`), **Stop**, **Chat** |
 | A gate that is a choice | **Approve** (primary, `approve`), **Decline** (secondary, `decline`), or the names its workflow gave them, **Chat** |
+| An approved PR waiting for a deployment approval | **Approve `<environment>`** (primary, `external`), one per Actions run, or **Review deployments** when the run's jobs are not read; **Open the run** (secondary, `runs`) |
 | A task held with no run | **Done** (primary, `done`), **Chat** (secondary, `ai`) |
 | A task held by a run's end | **Reschedule** (primary, `retry`), **Open the last run** (secondary, `runs`), **Open the step** (secondary, when there is one), **Chat** (secondary, `ai`) |
 | A red default branch | **Plan** (secondary, `ai`) |
