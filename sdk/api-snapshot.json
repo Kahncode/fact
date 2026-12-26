@@ -126,12 +126,71 @@
         "type": "object"
       },
       "notice": {
+        "$defs": {
+          "BackgroundTask": {
+            "properties": {
+              "description": {
+                "default": "",
+                "type": "string"
+              },
+              "task_id": {
+                "type": "string"
+              },
+              "task_status": {
+                "enum": [
+                  "started",
+                  "completed",
+                  "failed",
+                  "stopped"
+                ],
+                "type": "string"
+              },
+              "task_type": {
+                "enum": [
+                  "command",
+                  "agent",
+                  "monitor",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "tool_call_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "task_id",
+              "task_type",
+              "task_status"
+            ],
+            "type": "object"
+          }
+        },
         "properties": {
           "at": {
             "anyOf": [
               {
                 "format": "date-time",
                 "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "background_task": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BackgroundTask"
               },
               {
                 "type": "null"

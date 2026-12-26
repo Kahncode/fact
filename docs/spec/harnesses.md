@@ -165,6 +165,10 @@ The harness appends fact's transcript events to the JSON-lines file named by `FA
 
 A notice has a `notice_type` (`compaction`, `rate_limit`, `api_retry`, `background_task` or `unknown`), a severity (`info`, `warning`, `error`) and its text. A refused rate limit or a failed request is an `error`.
 
+A `background_task` notice also carries its task as `background_task`: `task_id`, `task_type` (`command`, `agent`, `monitor` or `other`), `task_status` (`started`, `completed`, `failed` or `stopped`), `description` and `tool_call_id`, the call that started it. A harness sends one when the work starts and one when it ends; work the agent waits for sends none.
+
+The UI reads these fields and never the text, which is for people, so rewording it changes nothing the UI shows.
+
 A native line that a harness neither translates nor drops as noise becomes an `unknown` notice naming its native type, and a warning in its log. What the transcript does not cover yet therefore shows, and coverage grows from it.
 
 A subagent's events name the tool call they run under (`parent_id`), and the UI nests them there. `session` names the workspace root it runs in (`cwd`), so the files edited can be matched with the files changed. Both are optional: a harness without such a notion leaves them out.

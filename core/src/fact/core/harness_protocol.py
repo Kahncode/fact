@@ -23,6 +23,7 @@ from typing import Annotated, Any, Literal
 
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.harness_commands import CommandsEvent
+from fact.core.harness_notices import BackgroundTask, NoticeSeverity, NoticeType
 from fact.core.harness_spec import LOGIN_ENV
 from fact.core.types import Usage
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
@@ -188,18 +189,12 @@ class ProgressEvent(_Event):
     text: str
 
 
-# What a `notice` tells of: the session's context compacted, a usage or rate limit, a request the harness retries, a
-# background task started or finished, or a native line the harness does not translate yet (`unknown`)
-NoticeType = Literal["compaction", "rate_limit", "api_retry", "background_task", "unknown"]
-NOTICE_TYPES: tuple[NoticeType, ...] = ("compaction", "rate_limit", "api_retry", "background_task", "unknown")
-NoticeSeverity = Literal["info", "warning", "error"]
-
-
 class NoticeEvent(_Event):
     """
     Something that happened to the session rather than in its conversation, shown as a row of the transcript.
 
-    `text` says it in a line. An `unknown` notice is a native line the harness neither translates nor drops as noise:
+    `text` says it in a line, for a person to read; a `background_task` notice also carries its task as fields, which
+    is what a program reads. An `unknown` notice is a native line the harness neither translates nor drops as noise:
     `native_type` names that line's type (Claude Code's `system/vcs_state_changed`), sent once per type a session.
     """
 
@@ -208,6 +203,7 @@ class NoticeEvent(_Event):
     severity: NoticeSeverity = "info"
     text: str
     native_type: str | None = None  # an `unknown` notice's native line type
+    background_task: BackgroundTask | None = None  # a `background_task` notice's task
     parent_id: str | None = None  # the tool call a subagent it happened to runs under; None: the session's own
 
 
