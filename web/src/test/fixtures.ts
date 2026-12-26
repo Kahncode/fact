@@ -55,6 +55,7 @@ export function runDetail(fields: Partial<Schemas["RunDetail"]>): Schemas["RunDe
     steps: [],
     outputs: [],
     manifest: null,
+    can_benchmark: false,
     ...fields,
   };
 }

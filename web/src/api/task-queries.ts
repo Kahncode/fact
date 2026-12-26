@@ -81,7 +81,14 @@ function mirrored(client: QueryClient, project: string, key: string): Task | und
 
 /** A task's page from its mirrored row: what the tracker alone holds (its body, its runs, its needs) is not there yet. */
 function fromMirror(task: Task): TaskDetail {
-  return { ...task, body: "", acceptance_criteria: [], runs: [], needs: null };
+  return {
+    ...task,
+    body: "",
+    acceptance_criteria: [],
+    runs: [],
+    needs: null,
+    can_benchmark: false,
+  };
 }
 
 /**

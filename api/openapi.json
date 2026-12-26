@@ -8536,6 +8536,11 @@
             "title": "Cache Write Tokens",
             "type": "integer"
           },
+          "can_benchmark": {
+            "default": false,
+            "title": "Can Benchmark",
+            "type": "boolean"
+          },
           "complexity": {
             "anyOf": [
               {
@@ -13061,6 +13066,11 @@
           "body": {
             "title": "Body",
             "type": "string"
+          },
+          "can_benchmark": {
+            "default": false,
+            "title": "Can Benchmark",
+            "type": "boolean"
           },
           "close_reason": {
             "anyOf": [
@@ -24982,6 +24992,18 @@
               ],
               "description": "Search this project alone",
               "title": "Project"
+            }
+          },
+          {
+            "description": "Only the tasks that can be added to the benchmarks",
+            "in": "query",
+            "name": "benchmarkable",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only the tasks that can be added to the benchmarks",
+              "title": "Benchmarkable",
+              "type": "boolean"
             }
           }
         ],

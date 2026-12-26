@@ -24,6 +24,7 @@ from fact.api.auth import USER
 from fact.api.auth.access import Action, can
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
+from fact.api.benchmark_eligibility import can_add
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import read_internal
@@ -236,4 +237,12 @@ async def get_task(
     needs = await task_needs(session, task_key, [r.id for r in found])
     body = await with_prompt_text(state.settings, session, project, task_key, body)
     planner = await planned_by(session, project, task_key)
-    return TaskDetail(**fields, body=body, acceptance_criteria=criteria, runs=runs, needs=needs, planned_by=planner)
+    return TaskDetail(
+        **fields,
+        body=body,
+        acceptance_criteria=criteria,
+        runs=runs,
+        needs=needs,
+        planned_by=planner,
+        can_benchmark=await can_add(session, project, task_key),
+    )

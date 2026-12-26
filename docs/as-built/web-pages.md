@@ -232,7 +232,7 @@ A benchmark's history (`lib/benchmark-history.ts`) names everything that changed
 
 An experiment compares every variant with its default arm (`lib/arm-change.ts`). It shows "too few runs" while either arm has fewer than 5 exposed runs, and "no clear change" while their 90% intervals overlap, because the difference may be chance. The share of runs that succeeded has a Wilson interval, worked out in the browser.
 
-**Add to benchmarks**, on a task's and a run's page, copies the task as Add task does and opens the benchmark task. fact's internal tasks do not have it.
+**Add to benchmarks**, on a task's and a run's page, copies the task as Add task does and opens the benchmark task. It shows only when the task's or the run's read says `can_benchmark` ([which tasks](experiments-and-benchmarks.md#benchmarks)): never disabled, and the web holds no rule of its own.
 
 New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
 

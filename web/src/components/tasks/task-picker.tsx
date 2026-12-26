@@ -21,9 +21,9 @@ type Found = Schemas["SearchTask"];
 
 const SHOWN = 8;
 
-function useSuggestions(project: string, text: string, openOnly: boolean) {
+function useSuggestions(project: string, text: string, openOnly: boolean, benchmarkable: boolean) {
   const settled = useSettled(text);
-  const query = useQuery(taskSearchQuery(project, settled));
+  const query = useQuery(taskSearchQuery(project, settled, benchmarkable));
   // Only the results for the text as it is now: Enter must never pick from an earlier text's results.
   const current = settled === text ? query.data : undefined;
   const tasks = (current ?? [])
@@ -58,6 +58,7 @@ export function TaskPicker({
   value,
   max,
   openOnly = false,
+  benchmarkable = false,
   onChange,
 }: {
   project: string;
@@ -68,6 +69,8 @@ export function TaskPicker({
   max: number;
   /** Suggest open tasks alone. */
   openOnly?: boolean;
+  /** Suggest the tasks alone that can be added to the benchmarks. */
+  benchmarkable?: boolean;
   onChange: (text: string) => void;
 }) {
   const listId = useId();
@@ -75,7 +78,7 @@ export function TaskPicker({
   const [active, setActive] = useState(0);
   const [picked, setPicked] = useState<Found>();
   const text = value.trim();
-  const { tasks, failed, searching } = useSuggestions(project, text, openOnly);
+  const { tasks, failed, searching } = useSuggestions(project, text, openOnly, benchmarkable);
   const listed = open && text !== "";
   const at = Math.min(active, tasks.length - 1);
   const pick = (task: Found) => {

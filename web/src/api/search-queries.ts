@@ -18,12 +18,12 @@ export function searchQuery(text: string) {
 }
 
 /** The tasks of one project `text` finds, for a field that takes a task (`TaskPicker`). */
-export function taskSearchQuery(project: string, text: string) {
+export function taskSearchQuery(project: string, text: string, benchmarkable = false) {
   return queryOptions({
-    queryKey: ["search", project, text],
+    queryKey: ["search", project, text, benchmarkable],
     queryFn: async () => {
       const { data, error } = await api.GET("/api/v1/search", {
-        params: { query: { q: text, project, limit: 20 } },
+        params: { query: { q: text, project, limit: 20, benchmarkable } },
       });
       if (error) {
         throw new Error("could not search", { cause: error });
