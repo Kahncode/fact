@@ -81,7 +81,7 @@ async def test_a_runner_that_never_loaded_a_project_reads_the_head_of_the_first_
     workers = VersionWorkers(None, settings, None, Clones(repo.bare), Machine("pc", {}), None)
     ops = version_ops(workers, Served([], current=True), FACTORY, StaticRegistry())
 
-    assert await ops.head(HOME) == sha
+    assert await ops.head("acme", HOME) == sha
 
 
 @pytest.mark.usefixtures("runs_local")

@@ -29,8 +29,8 @@ class Remote:
     def __init__(self, sha: str) -> None:
         self.sha, self.asked = sha, 0
 
-    async def __call__(self, home: str) -> str:
-        assert home == HOME
+    async def __call__(self, project: str, home: str) -> str:
+        assert (project, home) == (PROJECT, HOME)
         self.asked += 1
         return self.sha
 
@@ -58,7 +58,7 @@ def _heads(remote: Remote, clock: Clock, bases: Any = None) -> ConfigHeads:  # n
 
 async def _round(heads: ConfigHeads, pushes: RecordedPushes | None) -> str:
     heads.read({PROJECT: HOME}, {PROJECT: pushes} if pushes is not None else {})
-    return await heads.head(HOME)
+    return await heads.head(PROJECT, HOME)
 
 
 async def test_with_webhooks_off_every_round_asks() -> None:
