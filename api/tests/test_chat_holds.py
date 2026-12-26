@@ -92,7 +92,7 @@ async def _hold(app: FastAPI, settings: Settings, key: str) -> Hold | None:
     return next(t.task_hold for t in ready.tasks if t.task_key == key)
 
 
-async def test_a_chat_leaves_the_hold_and_its_task_held_until_run_now_releases_it(
+async def test_a_chat_leaves_the_hold_and_its_task_held(
     app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub, acme_app: FakeApp
 ) -> None:
     acme_github.add(10, "fact:ready", "fact:needs-human", "type:feature", body="Do it.")
@@ -105,10 +105,6 @@ async def test_a_chat_leaves_the_hold_and_its_task_held_until_run_now_releases_i
 
     assert "fact:needs-human" in acme_github.issues[10].labels
     assert await _unresolved(app, NotificationType.TASK_HELD, HELD) == held
-    started = await start(client, task_key=HELD)  # Run now releases it
-    assert started.status_code == HTTPStatus.CREATED, started.text
-    assert "fact:needs-human" not in acme_github.issues[10].labels
-    assert await _unresolved(app, NotificationType.TASK_HELD, HELD) == []
 
 
 async def test_a_ready_task_holding_a_draft_waits_for_its_chat_until_discarded(

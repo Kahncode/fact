@@ -67,12 +67,12 @@ async def test_ranks_number_and_key_first_then_title_prefix_then_open_before_clo
 
     # title words in any order: title prefix first, then the others open before closed, newest update first
     found = (await _search(client, "box SEARCH"))["tasks"]
-    assert [(t["key"], t["state"], t["can_start"]) for t in found] == [
-        ("gh:acme/app#120", "running", False),
-        ("gh:acme/app#124", "ready", True),  # labeled idea too: ready wins
-        ("gh:acme/app#122", "planned", False),
-        ("gh:acme/app#12", "ready", True),
-        ("gh:acme/app#121", "closed", False),
+    assert [(t["key"], t["state"]) for t in found] == [
+        ("gh:acme/app#120", "running"),
+        ("gh:acme/app#124", "ready"),  # labeled idea too: ready wins
+        ("gh:acme/app#122", "planned"),
+        ("gh:acme/app#12", "ready"),
+        ("gh:acme/app#121", "closed"),
     ]
 
 
@@ -102,10 +102,10 @@ async def test_a_sub_issue_under_a_parent_not_ready_is_blocked_as_on_the_tasks_p
     )
 
     # #3's parent #2 lacks fact:ready, so the gate blocks it; #4's whole chain is ready
-    found = {t["key"]: (t["state"], t["can_start"]) for t in (await _search(client, "#3"))["tasks"]}
-    assert found["gh:acme/app#3"] == ("blocked", False)
-    found = {t["key"]: (t["state"], t["can_start"]) for t in (await _search(client, "#4"))["tasks"]}
-    assert found["gh:acme/app#4"] == ("ready", True)
+    found = {t["key"]: t["state"] for t in (await _search(client, "#3"))["tasks"]}
+    assert found["gh:acme/app#3"] == "blocked"
+    found = {t["key"]: t["state"] for t in (await _search(client, "#4"))["tasks"]}
+    assert found["gh:acme/app#4"] == "ready"
 
 
 async def test_finds_runs_by_id_task_key_or_task_title(client: AsyncClient, app: FastAPI) -> None:

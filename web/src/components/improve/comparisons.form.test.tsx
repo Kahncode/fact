@@ -81,7 +81,6 @@ test("choosing a past task adds it to the benchmarks and to the comparison", asy
             project: PROJECT,
             title: "Remember the tab",
             state: "closed",
-            can_start: false,
             updated_at: null,
           },
         ],

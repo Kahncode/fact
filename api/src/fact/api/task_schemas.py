@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
+from fact.api.run_now_rule import run_now_refusal
 from fact.api.run_schemas import CurrentStage, RunOut, RunPR, TaskNeeds
 from fact.api.task_filter import QueueGroup, ShownState
 from fact.api.task_queue import MirroredView, TaskQueue
@@ -108,6 +109,8 @@ class TaskOut(BaseModel):
     after: list[str] = Field(default_factory=list)  # with `optimistic_position`: the tasks it comes after
     blocks: list[str] = Field(default_factory=list)  # the project's open tasks that wait on it, in the list or its page
     related: list[RelatedTask] = Field(default_factory=list)  # those of `blocked_by` and `blocks` the mirror holds
+    # why a person may not start it now, in the words `POST /runs` refuses it with; None when Run now may
+    run_now_refusal: str | None = None
 
     @classmethod
     def of(cls, view: TaskView) -> TaskOut:
@@ -126,6 +129,14 @@ class TaskOut(BaseModel):
             parent=view.parent,
             sub_issues=list(view.sub_issues),
             url=view.url,
+            run_now_refusal=run_now_refusal(
+                task.key,
+                view.labels,
+                closed=view.state == TaskState.closed,
+                running=view.state == TaskState.running,
+                gated_by=None,  # a source's view names its gate first in `blocked_by`
+                waiting_on=view.blocked_by,
+            ),
         )
 
     @classmethod
@@ -159,6 +170,7 @@ _FROM_MIRROR = (
     "after",
     "blocks",
     "related",
+    "run_now_refusal",
 )
 
 

@@ -35,7 +35,6 @@ from fact.api.mirror.compute import (
     human_waits,
     is_human,
     is_marked_ready,
-    is_ready,
     not_ready_ancestor,
 )
 from fact.api.run_start import ACTIVE_STATUSES
@@ -72,8 +71,6 @@ class SearchTask(BaseModel):
     # the task's state as the Tasks page decides it from the mirror (a not-ready ancestor blocks it) (`closed` for a closed task)
     state: TaskState
     updated_at: datetime | None  # the tracker's, as last mirrored
-    # marked ready, waiting on nothing and no run going: what Run now needs, as the mirror has it
-    can_start: bool
 
 
 class SearchRun(BaseModel):
@@ -178,7 +175,6 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
         project=row.project or "",
         state=state,
         updated_at=row.updated_at,
-        can_start=state == TaskState.ready and is_ready(row),  # an issue whose text is not trusted never starts
     )
 
 

@@ -72,7 +72,7 @@ The pick reads a page of a project's tasks at a time in this order, with what ho
 
 Priority comes only from the tracker. There is no manual reordering.
 
-Priority only orders which ready task starts next. It never preempts a run and never bypasses a cap or a pool's pause. **Run now** starts anything by hand.
+Priority only orders which ready task starts next. It never preempts a run and never bypasses a cap or a pool's pause. **Run now** starts a task by hand, where [its rule](ui-tasks.md#run-now) allows.
 
 Projects are ordered independently. A [runner pool](runner-pools.md) belongs to one project and serves no other, so projects never compete. The factory has no pool of its own.
 

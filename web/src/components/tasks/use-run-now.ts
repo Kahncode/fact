@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
-import { runNowBlocker, useStartRun } from "@/api/task-queries";
+import { useStartRun } from "@/api/task-queries";
 
 type TaskDetail = Schemas["TaskDetail"];
 
@@ -18,7 +18,8 @@ export function useRunNow(project: string, task: TaskDetail) {
   const start = useStartRun(project);
   const [open, setOpen] = useState(false);
   const going = task.runs.find((run) => run.status !== "finished");
-  const hint = going ? undefined : runNowBlocker(task);
+  // the API says whether a person may start it, in the words `POST /runs` refuses with
+  const hint = going ? undefined : (task.run_now_refusal ?? undefined);
   const runNow = () => {
     setOpen(true);
   };

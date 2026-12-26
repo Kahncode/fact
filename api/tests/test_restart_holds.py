@@ -27,7 +27,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
-from mirror_github import FakeApp
+from mirror_github import FakeApp, MirrorGitHub
 from scheduler_env import (
     BETA,
     BETA_POOL,
@@ -160,6 +160,18 @@ async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_per
 
     assert temporal.signals == [(RESTART, GRANTED)]
     assert (await _run(client, RESTART))["pool_hold"] is None
+
+
+async def test_a_restart_lifts_the_hold_its_runs_stop_added(
+    app: FastAPI, client: AsyncClient, temporal: Temporal, acme_github: MirrorGitHub
+) -> None:
+    await _stop(app, client, PROJECT)
+    acme_github.add(4, "fact:ready", "fact:needs-human")  # the stopped run held its task
+
+    await _restart(app)
+
+    assert RESTART in temporal.started
+    assert "fact:needs-human" not in acme_github.issues[4].labels
 
 
 async def test_a_restart_waits_for_the_next_day_once_its_project_spent_its_budget(

@@ -11571,10 +11571,6 @@
       },
       "SearchTask": {
         "properties": {
-          "can_start": {
-            "title": "Can Start",
-            "type": "boolean"
-          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -11608,8 +11604,7 @@
           "title",
           "project",
           "state",
-          "updated_at",
-          "can_start"
+          "updated_at"
         ],
         "title": "SearchTask",
         "type": "object"
@@ -13848,6 +13843,17 @@
             "title": "Related",
             "type": "array"
           },
+          "run_now_refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Now Refusal"
+          },
           "runs": {
             "items": {
               "$ref": "#/components/schemas/RunOut"
@@ -14310,6 +14316,17 @@
             },
             "title": "Related",
             "type": "array"
+          },
+          "run_now_refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Now Refusal"
           },
           "schedule": {
             "anyOf": [

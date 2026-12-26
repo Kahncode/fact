@@ -185,7 +185,7 @@ An experiment that left the config keeps its history in its runs' exposures and 
 
 **Run on a task**, on an experiment's page, is `POST /projects/<project>/experiments/<name>/runs` (`fact.api.routers.experiment_runs`): a member's, audited `experiment.run`. It takes a task's key and one of the experiment's variants, and starts a live run through `start_task` as Run now does, with that variant forced. The project's other experiments are assigned as usual.
 
-It takes any open task of the project, marked ready or not, and a person's start's refusals stand: a run going, an unfinished dependency, an ancestor not ready, text not trusted, a task for a person, a closed task. An experiment the project does not declare is 404, a variant it does not have 422. The UI's form shows the refusal; once started, the run opens.
+It takes any open task of the project, marked ready or not, and a person's start's refusals stand: a run going, an unfinished dependency, an ancestor not ready, text not trusted, a task for a person, a closed task. A held task and an idea start too, unlike Run now, and a hold's label stays. An experiment the project does not declare is 404, a variant it does not have 422. The UI's form shows the refusal; once started, the run opens.
 
 The run records the forced variant (`runs.forced_experiment`, `runs.forced_variant`), as a comparison's runs do. Only fact's own restarts force it again (`RunStart.restart_of`, `fact.api.forced_starts`): a lost run, a breaking upgrade and the cloud upgrade's drain. A restart whose project no longer declares the variant is assigned as usual, never refused. Every other start of the task, the scheduler's after a failure included, is assigned afresh.
 

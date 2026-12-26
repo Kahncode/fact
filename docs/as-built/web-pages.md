@@ -83,7 +83,7 @@ A task's page shows fact's copy first, then the tracker's live text, and says wh
 
 On a narrow window the sidebar's fields come last, in one Details card, editable as on a wide one.
 
-Run now is off with its reason while the task cannot start. It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead, with Mark ready among its other actions.
+Run now is off with its reason while the task cannot start: the API's `run_now_refusal`, in its words ([Run now](task-holds.md#run-now)). It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead, with Mark ready among its other actions.
 
 Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it holds a draft (`planLabel`, `lib/planning-draft.ts`). Each only opens the task's chat. Drop takes an optional note and asks no confirmation, because nothing is deleted.
 

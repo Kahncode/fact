@@ -8318,8 +8318,6 @@ export interface components {
         };
         /** SearchTask */
         SearchTask: {
-            /** Can Start */
-            can_start: boolean;
             /** Key */
             key: string;
             /** Project */
@@ -9106,6 +9104,8 @@ export interface components {
             queue?: components["schemas"]["TaskQueue"] | null;
             /** Related */
             related?: components["schemas"]["RelatedTask"][];
+            /** Run Now Refusal */
+            run_now_refusal?: string | null;
             /** Runs */
             runs: components["schemas"]["RunOut"][];
             schedule?: components["schemas"]["TaskSchedule"] | null;
@@ -9234,6 +9234,8 @@ export interface components {
             queue?: components["schemas"]["TaskQueue"] | null;
             /** Related */
             related?: components["schemas"]["RelatedTask"][];
+            /** Run Now Refusal */
+            run_now_refusal?: string | null;
             schedule?: components["schemas"]["TaskSchedule"] | null;
             state: components["schemas"]["TaskState"];
             /** Sub Issues */
