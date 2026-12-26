@@ -42,14 +42,19 @@ def fake_sdk() -> ModuleType:
 
 
 @pytest.fixture
-def services(monkeypatch: pytest.MonkeyPatch) -> dict[str, Node]:
+def iac(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     monkeypatch.setitem(sys.modules, "railway_sdk", fake_sdk())
     spec = importlib.util.spec_from_file_location("railway_iac", IAC)
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.main()
+    return module
+
+
+@pytest.fixture
+def services(iac: ModuleType) -> dict[str, Node]:
+    return iac.main()
 
 
 @pytest.mark.parametrize("name", ["temporal-ui", "cloudflared"])
@@ -63,15 +68,14 @@ def test_the_tunnel_token_is_set_in_railway_only(services: dict[str, Node]) -> N
     assert services["cloudflared"].config["env"]["TUNNEL_TOKEN"] == PRESERVED
 
 
-@pytest.mark.parametrize("name", ["temporal-ui", "cloudflared"])
-def test_a_new_service_deploys_from_main_only_when_its_image_changes(services: dict[str, Node], name: str) -> None:
-    config = services[name].config
+def test_a_new_service_deploys_from_main_only_when_its_image_changes(iac: ModuleType) -> None:
+    config = iac.from_repository("docker/new.Dockerfile", first_deploy=True)
     assert config["source"]["branch"] == "main"
     assert config["source"]["checkSuites"] is True
     assert config["build"]["watchPatterns"] == [config["build"]["dockerfilePath"]]
 
 
-@pytest.mark.parametrize("name", ["api", "sync", "temporal"])
+@pytest.mark.parametrize("name", ["api", "sync", "temporal", "temporal-ui", "cloudflared"])
 def test_a_service_railway_has_names_no_branch(services: dict[str, Node], name: str) -> None:
     assert "branch" not in services[name].config["source"]
     assert "watchPatterns" not in services[name].config["build"]
