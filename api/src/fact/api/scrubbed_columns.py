@@ -185,6 +185,7 @@ EXEMPT: dict[str, str] = {
     "runs.trigger": _ENUM,
     "runs.started_by": _ENUM,
     "runs.worker_version": "a build id",
+    "pool_pauses.home_sha": "a git SHA",
     "runs.home_sha": "a git SHA",
     "runs.fact_version": "fact's version",
     "runs.config_version": "a git tree hash",
