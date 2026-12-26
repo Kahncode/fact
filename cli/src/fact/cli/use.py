@@ -20,6 +20,7 @@ from typing import Annotated
 
 import typer
 from fact.cli.removal import make_writable_and_retry
+from fact.core.atomic_files import write_whole
 from fact.core.pins import CURRENT_FILE, FACTORY_SUBDIR
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
@@ -248,7 +249,7 @@ def prepare(settings: Settings, ref: str, uv: str, repo: Path = REPO_ROOT) -> Pa
 
 
 def set_current(settings: Settings, sha: str) -> None:
-    current_file(settings).write_text(f"{sha}\n", encoding="utf-8", newline="\n")
+    write_whole(current_file(settings), f"{sha}\n".encode())
 
 
 def pin(settings: Settings, ref: str, uv: str, repo: Path = REPO_ROOT) -> Path:
