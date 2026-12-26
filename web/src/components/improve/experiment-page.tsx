@@ -115,7 +115,8 @@ export function ExperimentView({ project, name }: { project: string; name: strin
       {experiment.isPending && <Loading label="Loading the experiment…" />}
       {experiment.isError && (
         <ErrorState
-          message={`Could not load experiment ${name}.`}
+          message={`Could not load experiment ${name}`}
+          error={experiment.error}
           onRetry={() => void experiment.refetch()}
         />
       )}

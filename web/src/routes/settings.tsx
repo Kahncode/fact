@@ -46,7 +46,7 @@ export function SettingsPage({
         source="GitHub"
         size="page"
         loading="Loading the settings…"
-        failed="Could not load the settings."
+        failed="Could not load the settings"
       >
         {(loaded, { note }) => (
           <>

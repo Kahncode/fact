@@ -146,7 +146,8 @@ function EditSession({
       {edit.isError && (
         <div className={cn("py-6", PAGE_CLASSES.wide)}>
           <ErrorState
-            message={`Could not load ${project}'s AI edit: ${edit.error.message}`}
+            message={`Could not load ${project}'s AI edit`}
+            error={edit.error}
             onRetry={() => void edit.refetch()}
           />
         </div>

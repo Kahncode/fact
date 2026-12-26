@@ -7,6 +7,7 @@ import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { Icon } from "@/components/icons";
 import { AdminOnly } from "@/components/settings/edit-button";
 import { useOpenEdit } from "@/components/settings/use-open-edit";
+import { ActionError } from "@/components/ui/action-error";
 import { EDIT_CHAT } from "@/lib/chats";
 
 // Settings' AI edit (docs/spec/ui-chats.md, AI edit): an admin's button that starts the project's edit,
@@ -67,11 +68,7 @@ export function AiEdit({ project }: { project: string }) {
           />
         )}
       </AdminOnly>
-      {start.error && (
-        <p role="alert" className="basis-full text-sm text-status-failed">
-          Could not start the AI edit: {start.error.message}
-        </p>
-      )}
+      <ActionError error={start.error} what="start the AI edit" className="basis-full" />
     </>
   );
 }

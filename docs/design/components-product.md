@@ -357,7 +357,7 @@ Each command is in a sunken `CopyBox`, under the line saying where and as whom t
 
 ### AdminInvite
 
-`admin/admin-invite`. Admin's **Invite beta-tester** (icon `mail`), in its sidebar when the factory can invite (`can_invite`): a `Section` holding a form, not a dialog. An Email field with the hint that it is the primary email of their GitHub account, then **Send invitation** (icon `mail`). A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an `ErrorState` with the API's answer.
+`admin/admin-invite`. Admin's **Invite beta-tester** (icon `mail`), in its sidebar when the factory can invite (`can_invite`): a `Section` holding a form, not a dialog. An Email field with the hint that it is the primary email of their GitHub account, then **Send invitation** (icon `mail`). A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an [`ActionError`](components.md#actionerror) with the API's reason.
 
 ### AdminDangerZone
 

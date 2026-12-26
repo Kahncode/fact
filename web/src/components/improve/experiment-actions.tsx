@@ -5,7 +5,7 @@ import { useAnalyzeExperiment } from "@/api/improve-queries";
 import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
 import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { Icon } from "@/components/icons";
-import { ActionError } from "@/components/improve/improve-actions";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 
 // An experiment's actions, for its header (docs/spec/experiments.md, Experiments): Analyze, the main one, which has the

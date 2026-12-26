@@ -3,6 +3,7 @@ import { useSetTaskLabels, type LabelsChange } from "@/api/task-label-queries";
 import { useMarkPlanned, useMarkReady } from "@/api/task-queries";
 import { Writes } from "@/components/read-only";
 import { None, Section } from "@/components/tasks/sidebar-section";
+import { ActionError } from "@/components/ui/action-error";
 import { Tag } from "@/components/ui/chip";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -187,11 +188,7 @@ function EditableFields({ project, task }: { project: string; task: Detail }) {
             change({ complexity });
           }}
         />
-        {set.error && (
-          <p role="alert" className="text-sm text-status-failed">
-            {set.error.message}
-          </p>
-        )}
+        <ActionError error={set.error} />
       </Section>
       <OtherLabels labels={task.labels} />
     </>
@@ -213,11 +210,7 @@ function ScheduleReady({ project, task }: { project: string; task: Detail }) {
           (on ? ready : planned).mutate(task.key);
         }}
       />
-      {error && (
-        <p role="alert" className="text-sm text-status-failed">
-          {error.message}
-        </p>
-      )}
+      <ActionError error={error} />
     </Section>
   );
 }

@@ -81,7 +81,9 @@ const toggle = (label, note, on = false) =>
 /** A `Callout`: tone neutral, attention, error or success. */
 const callout = (tone, name, html, action = "") =>
   `<div class="fx-callout ${tone === "neutral" ? "" : tone}"><span class="grow">${icon(name)}<span>${html}</span></span>${action}</div>`;
-/** A section's error with Try again (`ErrorState`). */
+/** Why an action was refused: a red line beside its button (`ActionError`). */
+const actionError = (text) => `<p class="fx-action-error" role="alert">${text}</p>`;
+/** A page or a section that could not load, and why, with Try again (`ErrorState`). */
 const errorBox = (text) => `<div class="fx-error" role="alert"><span>${text}</span>${btn("Try again", { size: "sm", icon: "retry" })}</div>`;
 
 /** `Loading`: inside a page, or the whole page (`{ page: true }`). */

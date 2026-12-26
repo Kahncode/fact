@@ -140,7 +140,8 @@ export function ChatsView({
           {chats.isPending && <Loading label="Loading the chats…" />}
           {chats.isError && (
             <ErrorState
-              message={`Could not load the chats: ${chats.error.message}`}
+              message="Could not load the chats"
+              error={chats.error}
               onRetry={() => void chats.refetch()}
             />
           )}
