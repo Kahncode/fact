@@ -17,7 +17,6 @@ from acme_github import DEEP, LATER, NEXT, WAITING
 from fact.api import benchmark_bases
 from fact.api.mirror import store
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.models import Project, Run, RunOutputRow, Step
@@ -27,6 +26,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import sync_pass
 from scheduler_env import write_config
 from sqlalchemy import select
 from task_repo import PROJECT
@@ -71,7 +71,7 @@ async def _project_id(app: FastAPI) -> int:
 
 async def _close(app: FastAPI, acme_app: FakeApp, closed: dict[int, str]) -> None:
     """Mirror acme's issues, then close each of `closed` for its reason."""
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     async with app.state.sessions() as session:
         for number, reason in closed.items():
             row = await store.find(session, f"gh:acme/app#{number}")

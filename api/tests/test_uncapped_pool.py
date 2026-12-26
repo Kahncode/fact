@@ -11,11 +11,11 @@ from pathlib import Path
 import pytest
 from fact.api.scheduler import start_all, start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from scheduler_env import POOL, SCHEDULE, FakeTemporal, connect_runner, set_due, write_config
 from task_repo import PROJECT, write
 

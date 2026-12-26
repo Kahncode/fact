@@ -49,7 +49,7 @@ async def test_a_lost_benchmark_run_starts_no_live_run_and_counts_as_no_repetiti
         await session.commit()
     temporal.errors[workflow_id] = RPCError("workflow not found", RPCStatusCode.NOT_FOUND, b"")
 
-    assert await record_closed_runs(app.state) == [workflow_id]
+    assert await record_closed_runs(app.state, PROJECT) == [workflow_id]
     await fill_through(client, temporal, "cfg-1", ended=(lost,))
 
     async with app.state.sessions() as session:
@@ -99,7 +99,7 @@ async def test_a_dry_run_terminated_in_temporal_leaves_its_task_unheld(
         await session.commit()
     temporal.closed[workflow_id] = Closed(WorkflowExecutionStatus.TERMINATED, datetime.now(UTC))
 
-    assert await record_closed_runs(app.state) == [workflow_id]
+    assert await record_closed_runs(app.state, PROJECT) == [workflow_id]
 
     async with app.state.sessions() as session:
         task = await store.find(session, keys[0])

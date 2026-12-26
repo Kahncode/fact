@@ -15,8 +15,6 @@ from fact.api.auth import pool_tokens
 from fact.api.auth.webhook import signature
 from fact.api.quiet import LEAVE_OUT_AFTER, READ_AGAIN, QuietRepositories
 from fact.api.sync.budget import Deadline
-from fact.api.sync.full_pass import sync_and_start
-from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
@@ -28,6 +26,7 @@ from httpx import AsyncClient, Response
 from issues_env import PROJECT, write_issues_config
 from mirror_github import REPO, FakeApp, MirrorGitHub
 from mirror_rows import ask_comparison, changed_since, load
+from pass_env import pass_projects, sync_pass
 from scheduler_env import FakeTemporal, add_run
 from sqlalchemy import event, func, select, update
 
@@ -67,7 +66,7 @@ async def _state(app: FastAPI) -> str | None:
         return (await load(session))[KEY].state
 
 
-async def test_the_full_pass_asks_github_and_temporal_nothing_for_a_quiet_project(
+async def test_the_sync_asks_github_and_temporal_nothing_for_a_quiet_project(
     app: FastAPI, github: MirrorGitHub
 ) -> None:
     github.add(1, "fact:ready", "type:bug")
@@ -76,7 +75,7 @@ async def test_the_full_pass_asks_github_and_temporal_nothing_for_a_quiet_projec
     github.requests.clear()
     app.state.temporal = temporal = FakeTemporal()
 
-    await sync_and_start(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await pass_projects(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
 
     assert github.requests == []
     assert [n for n in temporal.namespaces if n and PROJECT in n] == []
@@ -209,6 +208,7 @@ async def test_an_issue_of_a_quiet_projects_repository_another_projects_task_wai
     await _pass(app, github)
     await _pause(app)
     async with app.state.sessions() as session:
+        session.add(Project(name="other", home_repo="acme/other", task_repo="acme/other"))  # its pass reads the issue
         waiting = MirroredTask(key="gh:acme/other#9", repo="acme/other", project="other", state="open", labels=[])
         waiting.links, waiting.depends_on = [], [KEY]
         session.add(waiting)

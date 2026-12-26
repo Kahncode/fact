@@ -4,7 +4,7 @@ How the factory decides what runs next: what calls `start_next`, what one call d
 
 ## Nothing ticks
 
-`start_next(state, project)` (`api/src/fact/api/scheduler.py`) runs when something may have freed a slot or readied a task. It runs in the API, and in the task sync's process at the end of each pass.
+`start_next(state, project)` (`api/src/fact/api/scheduler.py`) runs when something may have freed a slot or readied a task. It runs in the API, and in the task sync's process at the end of each project's pass.
 
 The scheduler is not a Temporal workflow. It is stateless and the start checks everything again, so durability would add nothing, while a workflow ticking with nothing to do would fill Temporal's history.
 
@@ -29,7 +29,7 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | A person clears a pool's pause | that pool's project |
 | A factory admin releases the halt | every project |
 | A breaking upgrade's tasks started again | every project |
-| A task sync pass ends | every project that is not quiet |
+| A task sync pass ends | the pass's project, and any other whose tasks an issue it read moved |
 | `fact scheduler on` (dev) | every project |
 | `fact scheduler run-next` | one call for each project |
 
@@ -179,13 +179,13 @@ A paused project with no run open is quiet (`fact.api.quiet`). `is_quiet` reads 
 
 | What | While quiet |
 | --- | --- |
-| Task sync | the pass and everything after it skip the project ([task mirror](task-mirror.md#quiet-projects)); its Inbox items stay as they are |
+| Task sync | no pass is due for the project ([task mirror](task-mirror.md#quiet-projects)); its Inbox items stay as they are |
 | Webhooks | a delivery about a repository only quiet projects use is answered and dropped ([GitHub](github.md#webhooks)) |
 | Runners | `GET /runner/projects` leaves it out from 15 minutes after its last run ended, so its runners drop it at their next config round ([runner credentials](runner-access.md)) |
 | Problems | no `no_runner`, and no `runner_problem` from a runner's own hold |
 | Roles | the signed-in person's are read again as they open the UI ([auth](auth.md#where-roles-come-from)) |
 
-It is caught up from GitHub (`fact.api.sync.catch_up`) when a person who may write to it opens it (`POST /projects/{project}/catch-up`, which the UI calls) and before a start by hand: one sync pass about that project alone, at most once every 5 minutes. The claim is one `UPDATE` of `projects.caught_up_at`, so two API processes never catch it up twice.
+It is caught up from GitHub (`fact.api.sync.catch_up`) when a person who may write to it opens it (`POST /projects/{project}/catch-up`, which the UI calls) and before a start by hand: one sync pass, at most once every 5 minutes, which holds the project like any other and leaves it due for when it wakes. The claim is one `UPDATE` of `projects.caught_up_at`, so two API processes never catch it up twice.
 
 Why 15 minutes: a run is recorded as ended before its workflow reports the end to the task, notifies and tears the workspace down. Dropping the project stops the workers that do it.
 

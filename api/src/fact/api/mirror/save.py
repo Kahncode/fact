@@ -31,7 +31,7 @@ from fact.api.mirror.compute import Rows
 from fact.api.mirror.derived import settle
 from fact.api.mirror.issue import TRUSTED, UNTRUSTED, Issue, Ref
 from fact.api.mirror.links import load_links, lowered, references
-from fact.api.mirror.repos import SyncedRepos
+from fact.api.mirror.repos import SyncedRepos, learn
 from fact.api.mirror.store import aware, link_runs, minimal_row, remove
 from fact.api.notification_resolve import task_released
 from fact.core.task_mirror_models import MirroredTask, distinct_keys
@@ -81,6 +81,7 @@ async def save_issues(  # noqa: PLR0913 - what was read, when, and how to mark i
     (`store.remove`). Without `mark_unchanged`, an issue that did not change writes nothing, not even when it was read.
     """
     batch, gone = {i.key.lower(): i for i in issues}, gone or {}
+    await learn(session, synced, {i.repo for i in batch.values()})  # one moved to another project's stays that one's
     full = [i for i in batch.values() if i.fact_labelled and synced.project_of(i.repo) is not None]
     named = [k for i in full for k in [*(r.key for r in _refs(i)), *i.depends_on]]
     await session.flush()

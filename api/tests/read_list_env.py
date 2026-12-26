@@ -7,13 +7,14 @@ import pytest
 from fact.api.mirror import to_read as listing
 from fact.api.sync.budget import Deadline
 from fact.api.sync.read_list import ListRead, ListReader, read_repo
-from fact.api.sync.run import SyncReport, sync_pass
+from fact.api.sync.run import SyncReport
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from issues_env import write_issues_config
 from mirror_github import REPO, FakeApp, MirrorGitHub
 from mirror_rows import load
+from pass_env import sync_pass
 
 READY = "fact:ready"
 

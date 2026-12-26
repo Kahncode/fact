@@ -84,7 +84,9 @@ For a lost or corrupt `temporal-db`:
 
 ### Then wait one task sync pass
 
-Wait for the next full pass, an hour after the last one started, or restart the `sync` service in Railway: a pass it cut starts again at once. It reconciles the two databases, acting only on runs and workflows over 5 minutes old, and only on Temporal's definite *not found*.
+Each project has its own pass, about an hour after its last one started. Wait an hour and a quarter, and every project that is not quiet has had one (`task_sync_done` in the `sync` service's log names the project). A quiet project gets its own when it wakes. Restarting `sync` does not bring a pass forward, except for a project whose pass it cut.
+
+The pass reconciles the two databases for its project, acting only on runs and workflows over 5 minutes old, and only on Temporal's definite *not found*.
 
 - A run open in the database whose workflow Temporal no longer has is recorded `stopped` (reason `lost`, logged `run_lost`). Its task starts again, resumes its branch and reuses its PR.
 - A planning run keeps its draft instead, which waits in Chats. A closed or dropped task is not started. A restart lost in turn holds its task (`fact:needs-human`) rather than starting again.

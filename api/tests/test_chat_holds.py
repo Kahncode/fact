@@ -9,7 +9,6 @@ import pytest
 from fact.api.candidates import ready_tasks
 from fact.api.chat_open_notifications import notify_open_chats, resolve_settled
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.enums import NotificationType
 from fact.core.models import Notification
 from fact.core.scheduler import Hold
@@ -19,6 +18,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
 from mirror_rows import changed_since
+from pass_env import id_of, sync_pass
 from planning_env import (
     ISSUE,
     PROJECT,
@@ -142,9 +142,10 @@ async def test_chat_open_is_sent_once_a_day_after_the_last_message_and_resolves_
     await finish(client, run_id, "stopped")
 
     async with app.state.sessions() as session:
-        assert await notify_open_chats(session, SAID + timedelta(hours=23)) == []
-        assert await notify_open_chats(session, SAID + timedelta(hours=24)) == [ISSUE]
-        assert await notify_open_chats(session, SAID + timedelta(hours=48)) == []  # once per last message
+        acme = await id_of(session, PROJECT)
+        assert await notify_open_chats(session, SAID + timedelta(hours=23), acme) == []
+        assert await notify_open_chats(session, SAID + timedelta(hours=24), acme) == [ISSUE]
+        assert await notify_open_chats(session, SAID + timedelta(hours=48), acme) == []  # once per last message
         await session.commit()
     assert len(await _unresolved(app, NotificationType.CHAT_OPEN, ISSUE)) == 1
 
@@ -162,7 +163,8 @@ async def test_chat_open_resolves_once_the_chat_is_settled_or_the_task_starts_or
     if settle != "committed":
         await finish(client, run_id, "stopped")
     async with app.state.sessions() as session:
-        assert await notify_open_chats(session, SAID + timedelta(days=1)) == [ISSUE]
+        acme = await id_of(session, PROJECT)
+        assert await notify_open_chats(session, SAID + timedelta(days=1), acme) == [ISSUE]
         await session.commit()
 
     if settle == "committed":
@@ -174,7 +176,7 @@ async def test_chat_open_resolves_once_the_chat_is_settled_or_the_task_starts_or
             row = await session.scalar(select(MirroredTask).where(MirroredTask.key == ISSUE))
             assert row is not None
             row.labels = ["type:feature"]  # `fact:ready` removed
-            assert await resolve_settled(session) == 1
+            assert await resolve_settled(session, await id_of(session, PROJECT)) == 1
             await session.commit()
 
     assert await _unresolved(app, NotificationType.CHAT_OPEN, ISSUE) == []

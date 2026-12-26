@@ -12,9 +12,7 @@ import pytest
 from fact.api.planning_sessions import latest_draft
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.full_pass import sync_and_start
 from fact.api.sync.lost_runs import LOST_HEADING
-from fact.api.sync.run import sync_pass
 from fact.core.artifacts import handoff_key
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
@@ -24,6 +22,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import pass_projects, sync_pass
 from scheduler_env import FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
 from task_repo import PROJECT
@@ -84,7 +83,7 @@ async def test_a_lost_run_is_stopped_and_its_task_restarted_told_of_it_as_the_fa
     acme_github.issues[4].body = "Depends on #6."  # unfinished meanwhile: the restart overrides it
     temporal.errors[LOST] = _not_found()
 
-    report = await sync_and_start(app.state, None, Deadline(60))
+    report = await pass_projects(app.state, None, Deadline(60))
 
     runs = await _runs(app)
     lost, restart = runs[LOST], runs[RESTART]
@@ -114,7 +113,7 @@ async def test_a_lost_planning_run_keeps_its_draft_and_starts_nothing(app: FastA
     await _running(app, run_id, trigger=RunTrigger.PLAN)
     temporal.errors[LOST] = _not_found()
 
-    await sync_and_start(app.state, None, Deadline(60))
+    await pass_projects(app.state, None, Deadline(60))
 
     runs = await _runs(app)
     assert runs[LOST].outcome == RunOutcome.STOPPED
@@ -135,7 +134,7 @@ async def test_a_lost_run_of_a_closed_task_starts_nothing(
     acme_github.issues[4].state, acme_github.issues[4].reason = "closed", "completed"
     temporal.errors[LOST] = _not_found()
 
-    await sync_and_start(app.state, None, Deadline(60))
+    await pass_projects(app.state, None, Deadline(60))
 
     runs = await _runs(app)
     assert runs[LOST].outcome == RunOutcome.STOPPED
@@ -151,11 +150,11 @@ async def test_a_lost_restart_is_held_and_not_restarted_again(
 ) -> None:
     await _running(app)
     temporal.errors[LOST] = _not_found()
-    await sync_and_start(app.state, None, Deadline(60))
+    await pass_projects(app.state, None, Deadline(60))
     restart_id = await _running(app, (await _runs(app))[RESTART].id)
     temporal.errors[RESTART] = _not_found()
 
-    await sync_and_start(app.state, None, Deadline(60))
+    await pass_projects(app.state, None, Deadline(60))
 
     runs = await _runs(app)
     assert runs[RESTART].outcome == RunOutcome.STOPPED
@@ -168,7 +167,7 @@ async def test_a_temporal_error_other_than_not_found_leaves_the_run_open(app: Fa
     run_id = await _running(app)
     temporal.errors[LOST] = RPCError("unavailable", RPCStatusCode.UNAVAILABLE, b"")
 
-    report = await sync_and_start(app.state, None, Deadline(60))
+    report = await pass_projects(app.state, None, Deadline(60))
 
     run = (await _runs(app))[LOST]
     assert (run.status, run.outcome, run.holds_slot) == (RunStatus.RUNNING, None, True)

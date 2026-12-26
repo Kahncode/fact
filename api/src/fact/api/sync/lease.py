@@ -1,11 +1,12 @@
 """
-The task sync service's leases in the database (`sync_leases`): one full pass, one first sync, one reader of a repository at a time.
+The task sync's leases in the database (`sync_leases`): one reader of a repository's to-read list at a time.
 
-Two instances of the service share the database while a deploy replaces one, so an `asyncio.Lock` would not do. A
+The API's processes and the sync service read the same list (`fact.api.sync.read_list`), so an `asyncio.Lock` would not
+do. A project's pass is held on its own row instead (`fact.api.sync.hold`). A
 holder takes the lease's row in one `UPDATE ... WHERE` it is free or its `expires_at` passed: Postgres re-checks the
 `WHERE` on the row a concurrent taker committed, and SQLite has one writer at a time, so two never both take it. The
 holder renews it every `RENEW` while it works (`held`); a holder that stops renewing is dead after `TTL`, and the next
-taker takes it over. A release frees the row and keeps it, with when the last pass started and whether it ended.
+taker takes it over. A release frees the row and keeps it.
 
 Each statement commits on its own, in a session of its own: no transaction stays open while a pass waits on GitHub.
 """
@@ -28,8 +29,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
 
-FULL_PASS = "full_pass"  # noqa: S105 - a lease name, no password
-FIRST_SYNC = "first_sync"
 TTL = timedelta(seconds=90)  # a holder that did not renew for this long is dead
 RENEW = timedelta(seconds=20)
 
@@ -99,10 +98,6 @@ class Lease:
                 .values(holder=None, expires_at=None, subject=None, **values)
             )
             await session.commit()
-
-    async def row(self) -> SyncLease | None:
-        async with self._sessions() as session:
-            return await session.get(SyncLease, self.name)
 
     @asynccontextmanager
     async def held(self) -> AsyncIterator[None]:

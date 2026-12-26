@@ -1,133 +1,84 @@
 """
-Run the first sync of one project (`fact.api.sync.first_sync`), beside a full pass, one project at a time.
+Read a project's tasks for its first sync (`fact.api.sync.first_sync`), in place of a pass's own GitHub phases.
 
-The service calls `run_next` every `task_sync.first_sync_poll_seconds`. It takes the `first_sync` lease (one first
-sync at a time, across instances), picks the project asked first whose retry time came, and names its task repository
-on the lease, so the full pass skips it; a full pass reading that very repository now makes it wait for the next poll.
-It is a comparison of the repository's open tasks (`fact.api.sync.compare`), box after box of `box` seconds, then a read of
-what changed since that comparison started and of what is on the to-read list; it then clears the request and fills the
-project's pool (`start_ready`). Closed tasks are not imported.
+It is a comparison of the project's task repository's open tasks (`fact.api.sync.compare`), then a read of what changed
+since that comparison started and of what is on the to-read list; it then clears the request. Closed tasks are not
+imported. A comparison that ended after the request counts, so the repository is not listed twice.
 
-The comparison and the changes save their place, so a restart, a GitHub failure or the rate floor in the middle leaves
-the request and the next attempt goes on from there. A failure or the rate floor counts as a failed attempt
-(`first_sync.failed`); a stop of the service does not.
+The comparison and the changes save their place, so after a restart, a GitHub failure, the rate floor or the time box,
+the request stays and the project's next pass goes on from there. A failure or the rate floor counts as a failed attempt
+(`first_sync.failed`), which waits; the time box and a stop of the service do not.
 """
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import httpx
-from fact.api.mirror.repos import SyncedRepos, synced_repos
-from fact.api.projects import ref_of
-from fact.api.scheduler import start_ready
+from fact.api.mirror import to_read
 from fact.api.sync import first_sync
-from fact.api.sync.budget import Budgets, Deadline, SyncContext
+from fact.api.sync.budget import SyncContext
 from fact.api.sync.changes import read_changes
 from fact.api.sync.compare import compare_repo
-from fact.api.sync.lease import FULL_PASS, Lease, live_subject
 from fact.api.sync.read_list import ListRead, ListReader, read_repo
 from fact.core.github import GitHubError
-from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
-from fact.core.settings_sections import TaskSyncSettings
 from sqlalchemy.exc import DBAPIError
-from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.datastructures import State
 
 log = get_logger(__name__)
 
 
-class _RateFloorError(Exception):
-    """The repository's installation is under the rate floor: the attempt fails, and waits."""
+class _FailedError(Exception):
+    """The attempt failed, for a reason that is no exception of its own: the rate floor, a config that cannot be read."""
 
 
 @dataclass(frozen=True)
-class Attempt:
-    project: str
-    repo: str
-    asked_at: datetime
+class FirstSync:
+    whole: bool = False  # its request is cleared
+    retry_at: datetime | None = None  # it failed, and is tried again then; None: it did not
+    listed: ListRead = field(default_factory=ListRead)  # what it read of the to-read list
 
 
-async def _read(ctx: SyncContext, attempt: Attempt) -> bool:
-    """Compare the repository's open tasks, then list what changed meanwhile, in one box; whether both were done."""
-    compared = await compare_repo(ctx, attempt.repo, attempt.asked_at)
-    changes = await read_changes(ctx, attempt.repo) if compared.finished else None
-    if compared.skipped or (changes is not None and changes.skipped):
-        raise _RateFloorError(attempt.repo)
-    if changes is not None and changes.finished:
-        return True
-    log.info("task_sync_first_sync_box", project=attempt.project, repo=attempt.repo)
-    return False
-
-
-async def _attempt(state: State, session: AsyncSession, app: GitHubApp, lease: Lease) -> Attempt | None:
-    """Pick the next project, name its repository on the lease; None when none is due or the full pass reads it."""
-    project = await first_sync.next_due(session, datetime.now(UTC))
-    if project is None or project.first_sync_requested_at is None:
-        return None
-    asked_at = project.first_sync_requested_at
-    synced = await synced_repos(session, state.settings, [ref_of(project)], app)
-    if project.name in synced.unreadable:
-        await first_sync.failed(session, project.name, state.settings.task_sync, datetime.now(UTC), "config unread")
-        return None
-    if not synced.github:  # its tasks are not GitHub issues any more: nothing to read
-        await first_sync.done(session, [project.name])
-        return None
-    repo, _ = next(iter(synced.github.values()))
-    await lease.update(subject=repo.lower())
-    if await live_subject(session, FULL_PASS) == repo.lower():  # the full pass reads it now: the next poll
-        return None
-    return Attempt(project.name, repo, asked_at)
-
-
-async def run_next(state: State, app: GitHubApp, lease: Lease, box: float, stopped: Callable[[], bool]) -> str | None:
-    """Run the first sync due next, holding `lease`; return the project it read whole, None otherwise."""
-    if not await lease.acquire():
-        return None
+async def read_first(ctx: SyncContext, reader: ListReader, asked_at: datetime) -> FirstSync:
+    """Read the project's task repository, its first sync asked for at `asked_at`, whole or until the time box is up."""
+    log.info("task_sync_first_sync_started", project=ctx.project, repos=ctx.repos)
+    listed, task_sync = ListRead(), reader.settings.task_sync
     try:
-        async with lease.held(), state.sessions() as session:
-            attempt = await _attempt(state, session, app, lease)
-            if attempt is None:
-                return None
-            await session.commit()  # no transaction stays open while GitHub answers
-            log.info("task_sync_first_sync_started", project=attempt.project, repo=attempt.repo)
-            return await _run(state, session, app, attempt, box, stopped)
-    finally:
-        await lease.release()
+        for repo in _repos(ctx):
+            if not await _read(ctx, reader, repo, asked_at, listed):
+                log.info("task_sync_first_sync_box", project=ctx.project, repo=repo)
+                return FirstSync(listed=listed)
+    except (_FailedError, GitHubError, httpx.HTTPError, DBAPIError) as exc:
+        await ctx.session.rollback()
+        retry_at = await first_sync.failed(ctx.session, ctx.project, task_sync, datetime.now(UTC), repr(exc))
+        return FirstSync(retry_at=retry_at, listed=listed)
+    await first_sync.done(ctx.session, ctx.project)
+    return FirstSync(whole=True, listed=listed)
 
 
-async def _run(  # noqa: PLR0913, PLR0917
-    state: State, session: AsyncSession, app: GitHubApp, attempt: Attempt, box: float, stopped: Callable[[], bool]
-) -> str | None:
-    task_sync = state.settings.task_sync
-    synced = SyncedRepos({attempt.repo.lower(): (attempt.repo, attempt.project)})
-    reader = ListReader(state.settings, state.sessions, app, task_sync.rate_floor, stopped)
-    whole, listed = False, ListRead()
-    try:
-        while not whole and not stopped():
-            ctx = SyncContext(session, app, synced, Budgets(task_sync.rate_floor), Deadline(box, stopped=stopped))
-            whole = await _read(ctx, attempt)
-        if whole:
-            listed = await read_repo(reader, attempt.repo)
-    except (_RateFloorError, GitHubError, httpx.HTTPError, DBAPIError) as exc:
-        await _failed(session, attempt, task_sync, repr(exc))
-        return None
-    except Exception as exc:  # reported; the request waits as after any failure
-        log.exception("task_sync_first_sync_error", project=attempt.project)
-        await _failed(session, attempt, task_sync, repr(exc))
-        return None
+def _repos(ctx: SyncContext) -> tuple[str, ...]:
+    """Return what to read; nothing when its tasks are not GitHub issues any more, or another project's pass reads them."""
+    if ctx.project in ctx.synced.unreadable:
+        msg = "config unread"
+        raise _FailedError(msg)
+    return ctx.repos
+
+
+async def _read(ctx: SyncContext, reader: ListReader, repo: str, asked_at: datetime, listed: ListRead) -> bool:
+    """Compare the repository's open tasks, then read what changed meanwhile; False when the time box is up first."""
+    while True:
+        compared = await compare_repo(ctx, repo, asked_at)
+        changes = await read_changes(ctx, repo) if compared.finished else None
+        if compared.skipped or (changes is not None and changes.skipped):
+            msg = f"{repo}: under the rate floor"
+            raise _FailedError(msg)
+        if changes is not None and changes.finished:
+            break
+        if ctx.deadline.passed():
+            return False
+    listed.add(await read_repo(reader, repo))
     if listed.failed:  # what it could not read stays on the list
-        await _failed(session, attempt, task_sync, "issues left on the to-read list")
-        return None
-    if not whole:  # the service stops: the next one goes on from the cursor
-        return None
-    await first_sync.done(session, [attempt.project])
-    for project in sorted(listed.woken | {attempt.project}):
-        await start_ready(state, project)
-    return attempt.project
-
-
-async def _failed(session: AsyncSession, attempt: Attempt, task_sync: TaskSyncSettings, why: str) -> None:
-    await session.rollback()
-    await first_sync.failed(session, attempt.project, task_sync, datetime.now(UTC), why)
+        msg = f"{repo}: issues left on the to-read list"
+        raise _FailedError(msg)
+    left = ctx.deadline.passed() and await to_read.is_due(ctx.session, repo, datetime.now(UTC))
+    await ctx.session.commit()
+    return not left

@@ -32,13 +32,11 @@ It grants or starts at most one; `start_ready` calls it until it does neither. C
 (`run_ended`, which first holds an issue that reached the failure cap, then starts the analyses whose runs are all scored), a hydrate that changed a task, a runner whose
 heartbeat brought a pool's capacity back or is the first after a pause's end or 00:00 UTC, which ends a budget's hold
 (`PUT /runner/heartbeat`), a person clearing a pool's pause (`DELETE
-/pools/{project}/{pool}/pause`), the end of each task sync pass (`start_all`),
+/pools/{project}/{pool}/pause`), the end of each task sync pass of its project,
 `fact scheduler on`, and `fact scheduler run-next` (one `start_next` per project).
 
 What it would start next, without starting anything, is `fact.api.scheduler_preview`.
 """
-
-from collections.abc import Collection
 
 from fact.api import upgrade_hold
 from fact.api.analysis_requests import start_scored
@@ -244,11 +242,11 @@ async def start_ready(state: State, project: str) -> list[NextStart]:
         return results
 
 
-async def start_all(state: State, skip: Collection[str] = ()) -> list[NextStart]:
-    """`start_ready` for every registered project not in `skip` (the end of a sync pass, `fact scheduler on`)."""
+async def start_all(state: State) -> list[NextStart]:
+    """`start_ready` for every registered project (the factory's halt released, `fact scheduler on`)."""
     try:
         async with state.sessions() as session:
-            projects = [ref.name for ref in await registered(session) if ref.name not in skip]
+            projects = [ref.name for ref in await registered(session)]
     except Exception:
         log.exception("start_next_failed")
         return []

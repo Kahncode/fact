@@ -35,7 +35,7 @@ The refusals' Inbox items are the workers' own notifications (`error`, `runner_p
 of case 1 and of cases 4, `pool_misconfigured`, 7, 8, 9, 10 and 11 are kept here (`keep_notifications`): created while the case lasts
 (reopened when it comes back), resolved once it passes, keyed by project and cause (and pool):
 `config_unreadable:<project>`, `no_runner:<project>`, `pool_paused:<project>:<pool>:<case>`,
-`budget_reached:<project>`, `project_paused:<project>`, `default_branch_red:<project>:<owner/repo>`. The task sync's pass keeps every project's (`keep_all`), and the events
+`budget_reached:<project>`, `project_paused:<project>`, `default_branch_red:<project>:<owner/repo>`. The task sync's pass keeps every project's (`keep_soon`), and the events
 that change them keep their project's at once: a project paused or resumed, a pool paused or resumed, a runner
 connecting, a default branch's checks read again changing (`keep_soon`).
 

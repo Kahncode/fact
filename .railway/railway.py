@@ -118,9 +118,9 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         },
     )
 
-    # The task sync service, from the `api` image: always on, one instance (`replicas`), a full pass an hour after the
-    # last one started (`task_sync.interval_seconds`) and a new project's first sync within seconds. Two instances
-    # while a deploy replaces it share the database's lease, so their passes never overlap
+    # The task sync service, from the `api` image: always on, one instance (`replicas`), a pass over each project an
+    # hour after its last one started (`task_sync.interval_seconds`) and over a new project within seconds. Two instances
+    # while a deploy replaces it each hold the projects they pass, in the database, so no project gets two at once
     sync = service(
         "sync",
         **from_repository("docker/api.Dockerfile"),

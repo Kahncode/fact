@@ -8,8 +8,7 @@ Against the fake GitHub of the mirror tests; Temporal is a fake recording the st
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
-from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
+from fact.api.sync.daily import run_daily
 from fact.core.gates import GITHUB_EVENT, GitHubEvent
 from fact.core.webhook_models import WebhookDelivery
 from fastapi import FastAPI
@@ -111,15 +110,19 @@ async def test_a_redelivery_of_a_delivery_whose_handling_failed_is_handled(
     assert temporal.signals == [("run-1", GITHUB_EVENT, expected)]
 
 
-async def test_the_sync_pass_prunes_the_deliveries_older_than_their_retention(app: FastAPI) -> None:
+async def test_the_sync_prunes_the_deliveries_older_than_their_retention_once_a_day(app: FastAPI) -> None:
     now = datetime.now(UTC)
     async with app.state.sessions() as session:
         session.add(WebhookDelivery(id="old", event="issues", received_at=now - timedelta(days=31)))
         session.add(WebhookDelivery(id="recent", event="issues", received_at=now - timedelta(days=29)))
         await session.commit()
 
-    report = await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
-
+    assert await run_daily(app.state, now) == timedelta(days=1)
     async with app.state.sessions() as session:
-        kept = (await session.scalars(select(WebhookDelivery.id))).all()
-    assert (report.pruned_deliveries, kept) == (1, ["recent"])
+        assert (await session.scalars(select(WebhookDelivery.id))).all() == ["recent"]
+
+    hour, day = now + timedelta(hours=1), now + timedelta(days=2)
+    assert await run_daily(app.state, hour) == timedelta(hours=23)  # after a restart too: not again
+    await run_daily(app.state, day)
+    async with app.state.sessions() as session:
+        assert (await session.scalars(select(WebhookDelivery.id))).all() == []

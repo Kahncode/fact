@@ -9,7 +9,7 @@ from fact.api.candidates import ready_tasks
 from fact.api.mirror.issue import TRUSTED
 from fact.api.sync.actions import PARENT_CLOSED
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import SyncReport, sync_pass
+from fact.api.sync.run import SyncReport
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
@@ -18,6 +18,7 @@ from issues_env import PROJECT, write_issues_config
 from mirror_github import START, FakeApp, MirrorGitHub
 from mirror_github_home import HomeGitHub
 from mirror_rows import ask_comparison, changed_since, load, to_read
+from pass_env import sync_pass
 from sqlalchemy import update
 
 READY, PLANNED, NEEDS_HUMAN = "fact:ready", "fact:planned", "fact:needs-human"

@@ -2,7 +2,7 @@
 Record the end of each run the database still shows open whose Temporal workflow already closed.
 
 `Run.record` is best effort: a run whose `record_run_finished` failed ends in Temporal but stays `queued`, `running`
-or `waiting` in the database, holding its pool's slot. Once per sync pass, before `start_all`, each such run started
+or `waiting` in the database, holding its pool's slot. Once per sync pass of its project, before its pools are filled, each such run started
 more than `GRACE` ago is described in Temporal, in its project's namespace; a closed workflow is recorded:
 
 - completed: `finished` with the outcome, `end` and outputs of its `RunResult`, `ended_at` its close time;
@@ -56,13 +56,15 @@ ENDED_BADLY = frozenset(
 )
 
 
-async def record_closed_runs(state: State) -> list[str]:
-    """Record every open run whose workflow closed (module docstring); return their workflow ids."""
+async def record_closed_runs(state: State, project: str) -> list[str]:
+    """Record every open run of `project` whose workflow closed (module docstring); return their workflow ids."""
     async with state.sessions() as session:
         now = datetime.now(UTC)
         cutoff = now - GRACE
         query = (
             select(Run.id)
+            .join(Project, Project.id == Run.project_id)
+            .where(Project.name == project)
             .where(Run.status.in_(OPEN), Run.created_at < cutoff)
             .where(Run.waiting_start.is_(None))  # not started yet: Temporal has no workflow of it
             .order_by(Run.created_at)

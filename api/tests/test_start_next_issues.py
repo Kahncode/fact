@@ -12,8 +12,6 @@ from pathlib import Path
 import pytest
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.full_pass import sync_and_start
-from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
 from fact.core.models import Project
 from fact.core.pools import DEFAULT_POOL
@@ -23,6 +21,7 @@ from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
 from mirror_github_home import HomeGitHub
+from pass_env import pass_projects, sync_pass
 from scheduler_env import FakeTemporal, connect_runner
 from sqlalchemy import update
 
@@ -59,7 +58,7 @@ async def test_a_task_labelled_ready_starts_at_the_next_sync_pass(
     app: FastAPI, github: MirrorGitHub, temporal: FakeTemporal
 ) -> None:
     github.add(1, READY, "type:bug")
-    report = await sync_and_start(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    report = await pass_projects(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
     assert report.started == temporal.started == ["run-gh-acme-app-1-1"]
 
 
@@ -73,7 +72,7 @@ async def test_a_project_registered_without_a_checkout_starts_its_ready_task(
         await session.execute(update(Project).where(Project.name == PROJECT).values(path=None))
         await session.commit()
 
-    report = await sync_and_start(app.state, FakeApp(home), Deadline(60))  # type: ignore[arg-type]
+    report = await pass_projects(app.state, FakeApp(home), Deadline(60))  # type: ignore[arg-type]
 
     assert report.started == temporal.started == ["run-gh-acme-app-1-1"]
 

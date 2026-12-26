@@ -11,7 +11,7 @@ import httpx
 import pytest
 from fact.api.project_home import HomeError
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import SyncReport, sync_pass
+from fact.api.sync.run import SyncReport
 from fact.core.models import Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
@@ -20,6 +20,7 @@ from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import REPO, FakeApp, MirrorGitHub
 from mirror_rows import ask_comparison, load, set_cursor, to_read
+from pass_env import sync_pass
 from sqlalchemy import delete, event, select
 from structlog.testing import capture_logs
 

@@ -18,7 +18,6 @@ from access_github import AccessGitHub
 from fact.api.auth.webhook import signature
 from fact.api.project_access import effective_role
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.access_models import ProjectAccess, User
 from fact.core.enums import AccessRole
 from fact.core.github import app as github_app
@@ -27,6 +26,7 @@ from fact.core.settings import Settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from sqlalchemy import select, update
 from supabase_env import github_account, hosted_api, prod, token
 
@@ -241,7 +241,7 @@ async def test_the_sync_reads_a_home_once_per_pass_and_stops_at_the_rate_floor(
     github.rate_remaining, reads = 0, github.permission_reads()  # under `task_sync.rate_floor` once GitHub says so
     report = await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
     assert report.access is not None
-    assert (github.permission_reads() - reads, len(report.access.rate_floor), report.finished) == (1, 1, False)
+    assert (github.permission_reads() - reads, len(report.access.rate_floor)) == (1, 1)
 
 
 async def test_an_access_check_never_calls_github(hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub) -> None:

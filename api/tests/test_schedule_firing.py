@@ -14,7 +14,6 @@ import temporal_server
 from fact.api.mirror import store
 from fact.api.schedule_firing import ScheduleSync, Wanted, put_schedules, sync_schedules
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.activity_contract import FIRE_SCHEDULE
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.enums import ProjectStatus
@@ -24,6 +23,7 @@ from fact.core.task_mirror_models import MirroredTask
 from fake_schedules import FakeSchedules
 from fastapi import FastAPI
 from httpx import AsyncClient
+from pass_env import sync_pass
 from runner_github_env import runner_headers
 from scheduler_env import add_run, write_config
 from sqlalchemy import update

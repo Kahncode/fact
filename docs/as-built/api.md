@@ -146,7 +146,7 @@ A step's cost is null when its harness reported none. The run's cost sums the kn
 
 ## Search
 
-`GET /search` finds projects, tasks and runs for the command box. How tasks match and rank is in [the task mirror](task-mirror.md#search).
+`GET /search` finds projects, tasks and runs for the command box. How tasks match and rank is in [task lists](task-lists.md#search).
 
 A run matches by the start of its id, or by its task's key, issue number or title. Runs come newest first.
 

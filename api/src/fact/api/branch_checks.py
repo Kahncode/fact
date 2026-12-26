@@ -7,12 +7,11 @@ status `failure` or `error`), and green when none did, a commit with no check at
 `NO_CHECKS_GRACE` old: just pushed, its checks may not be listed yet). A head whose checks still run changes nothing, so red stays red and green stays green until they finish; a failed read changes nothing either.
 GitHub stays the truth: the record is a cache, so the Project problems' `default_branch_red` never calls GitHub.
 
-It is read again on the webhooks that change it (`fact.api.webhooks.branch_checks`), and by every task sync pass for each
-repository whose record is older than its head (a home's head recorded by a push) or than `READ_AGAIN`, so a lost
+It is read again on the webhooks that change it (`fact.api.webhooks.branch_checks`), and by each task sync pass for each
+repository of its project whose record is older than its head (a home's head recorded by a push) or than `READ_AGAIN`, so a lost
 delivery, or no webhooks at all, still settles within a pass (`read_stale`).
 """
 
-from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -108,20 +107,23 @@ async def registering(session: AsyncSession, full_name: str) -> list[str]:
     return sorted(set(await session.scalars(query)))
 
 
-async def stale(session: AsyncSession, now: datetime, skip: Collection[str] = ()) -> list[str]:
+async def stale(session: AsyncSession, now: datetime, project: str) -> list[str]:
     """
     Return each repository whose record is missing, older than its head or than `READ_AGAIN`.
 
-    Those an active project that is not one of `skip` may use (`usable`).
+    Those the (active) project may use (`usable`).
     """
     rows = await session.execute(
         select(Repository.full_name, Project.home_repo, Project.home_pushed_sha)
         .join(Project, Project.id == Repository.project_id)
-        .where(Project.status != ProjectStatus.ONBOARDING, Project.name.not_in(skip), usable())
+        .where(Project.status != ProjectStatus.ONBOARDING, Project.name == project, usable())
     )
-    records = {r.full_name: r for r in await session.scalars(select(BranchChecks))}
+    repos = rows.all()
+    names = [full_name.lower() for full_name, _, _ in repos]
+    checks = await session.scalars(select(BranchChecks).where(BranchChecks.full_name.in_(names)))
+    records = {r.full_name: r for r in checks}
     found: dict[str, str] = {}
-    for full_name, home, pushed in rows.all():
+    for full_name, home, pushed in repos:
         row = records.get(full_name.lower())
         moved = pushed is not None and full_name.lower() == home.lower() and row is not None and row.sha != pushed
         if row is None or moved or _aware(row.read_at) < now - READ_AGAIN:
@@ -133,14 +135,14 @@ def _aware(at: datetime) -> datetime:
     return at if at.tzinfo is not None else at.replace(tzinfo=UTC)  # SQLite gives naive datetimes back
 
 
-async def read_stale(session: AsyncSession, app: GitHubApp, skip: Collection[str] = ()) -> list[str]:
+async def read_stale(session: AsyncSession, app: GitHubApp, project: str) -> list[str]:
     """
-    Read again every stale repository of a project not in `skip` (`stale`), and commit; return those read.
+    Read again every stale repository of the project (`stale`), and commit; return those read.
 
-    Past the pass's time box too, as `keep_all` after it: a few light reads per repository, which the box would
+    Past the pass's time box too, as its problems' Inbox items after it: a few light reads per repository, which the box would
     otherwise starve when the pass's earlier phases spend it.
     """
-    read = await stale(session, datetime.now(UTC), skip)
+    read = await stale(session, datetime.now(UTC), project)
     for full_name in read:
         await read_branch(session, app, full_name)
         await session.commit()

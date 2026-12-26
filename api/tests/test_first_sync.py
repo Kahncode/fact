@@ -1,4 +1,4 @@
-"""A project's first sync: its open tasks compared beside a full pass, then its pool filled; kept on failure."""
+"""A project's first sync: its first pass compares its open tasks; kept, and waiting longer, on failure."""
 
 import json
 from collections.abc import Iterator
@@ -8,12 +8,8 @@ from typing import Any
 
 import httpx
 import pytest
-from fact.api.sync import first_sync_run
 from fact.api.sync.budget import Deadline
-from fact.api.sync.first_sync_run import run_next
-from fact.api.sync.lease import FIRST_SYNC, FULL_PASS, Lease
-from fact.api.sync.run import sync_pass
-from fact.api.sync.service import Service, full_pass_claim
+from fact.api.sync.run import SyncReport, sync_pass
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.task_mirror_models import TaskCursor
@@ -44,19 +40,6 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     reset_settings()
 
 
-@pytest.fixture
-def started(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Record the projects whose pool a first sync filled."""
-    filled: list[str] = []
-
-    async def start_ready(_state: Any, project: str) -> list:  # noqa: ANN401
-        filled.append(project)
-        return []
-
-    monkeypatch.setattr(first_sync_run, "start_ready", start_ready)
-    return filled
-
-
 async def _request(app: FastAPI, **values: Any) -> None:  # noqa: ANN401
     async with app.state.sessions() as session:
         when = datetime.now(UTC) - timedelta(minutes=1)
@@ -71,34 +54,29 @@ async def _project(app: FastAPI) -> Project:
         return (await session.scalars(select(Project).where(Project.name == PROJECT))).one()
 
 
-async def _first_sync(app: FastAPI, github: MirrorGitHub) -> str | None:
-    lease = Lease(app.state.sessions, FIRST_SYNC, "first-sync")
-    return await run_next(app.state, FakeApp(github), lease, 60, lambda: False)  # type: ignore[arg-type]
+async def _pass(app: FastAPI, github: MirrorGitHub, box: float = 60) -> SyncReport:
+    state = app.state
+    return await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(box), project=PROJECT)  # type: ignore[arg-type]
 
 
-async def test_a_first_sync_reads_the_issues_with_their_relations_and_fills_the_pool_beside_a_full_pass(
-    app: FastAPI, github: MirrorGitHub, started: list[str]
-) -> None:
+async def test_a_first_sync_reads_the_issues_with_their_relations(app: FastAPI, github: MirrorGitHub) -> None:
     github.add(1, READY)
     github.add(2, READY, blocked_by=[1])
     github.add(3, "bug")  # no fact label: not mirrored
     github.add(4, READY, state="closed", reason="completed")  # closed before the project joined
     await _request(app)
-    assert await Lease(app.state.sessions, FULL_PASS, "a full pass").acquire("other/repo")  # one is running
 
-    assert await _first_sync(app, github) == PROJECT
+    report = await _pass(app, github)
 
+    assert (report.first_synced, report.finished) == (True, True)
     async with app.state.sessions() as session:
         rows = await load(session)
     assert set(rows) == {key(1), key(2)}
     assert rows[key(2)].waiting_on == [key(1)]
     assert (await _project(app)).first_sync_requested_at is None
-    assert started == [PROJECT]
 
 
-async def test_an_issue_changed_during_its_first_sync_is_read_again(
-    app: FastAPI, github: MirrorGitHub, started: list[str]
-) -> None:
+async def test_an_issue_changed_during_its_first_sync_is_read_again(app: FastAPI, github: MirrorGitHub) -> None:
     github.page_size = 1
     github.add(1, READY)
     github.add(2, READY)
@@ -114,11 +92,27 @@ async def test_an_issue_changed_during_its_first_sync_is_read_again(
     github._open_page = page  # type: ignore[method-assign]  # noqa: SLF001
     await _request(app)
 
-    assert await _first_sync(app, github) == PROJECT
+    assert (await _pass(app, github)).first_synced
 
     async with app.state.sessions() as session:
         assert (await load(session))[key(1)].state == "closed"
-    assert started == [PROJECT]
+
+
+async def test_a_first_sync_its_time_box_cut_stays_asked_for_and_does_not_count_as_a_failure(
+    app: FastAPI, github: MirrorGitHub
+) -> None:
+    for n in (1, 2, 3):
+        github.add(n, READY, updated=n)
+    github.page_size = 1
+    await _request(app)
+
+    report = await _pass(app, github, box=0)
+
+    assert (report.first_synced, report.finished, report.retry_at) == (False, False, None)
+    project = await _project(app)
+    assert project.first_sync_requested_at is not None
+    assert project.first_sync_failures == 0
+    assert (await _pass(app, github)).first_synced
 
 
 def _fail_second_page(github: MirrorGitHub) -> None:
@@ -133,8 +127,8 @@ def _fail_second_page(github: MirrorGitHub) -> None:
 
 
 @pytest.mark.parametrize("cause", ["failure", "rate floor"])
-async def test_a_first_sync_that_fails_stays_requested_waits_and_goes_on_from_its_page(
-    app: FastAPI, github: MirrorGitHub, started: list[str], cause: str
+async def test_a_first_sync_that_fails_stays_requested_waits_longer_each_time_and_goes_on_from_its_page(
+    app: FastAPI, github: MirrorGitHub, cause: str
 ) -> None:
     for n in (1, 2, 3):
         github.add(n, READY, updated=n)
@@ -144,51 +138,32 @@ async def test_a_first_sync_that_fails_stays_requested_waits_and_goes_on_from_it
     else:
         github.remaining = 10  # under the floor of 500, learned from the first answer
     await _request(app)
+    first = app.state.settings.task_sync.first_sync_retry_seconds
 
-    assert await _first_sync(app, github) is None
+    waits = []
+    for _ in range(2):
+        before = datetime.now(UTC)
+        report = await _pass(app, github)
+        assert (report.first_synced, report.finished) == (False, True)  # not cut: it waits for its retry
+        assert report.retry_at is not None
+        waits.append((report.retry_at - before).total_seconds())
 
+    assert [first <= waits[0] < 2 * first, 2 * first <= waits[1] < 4 * first] == [True, True]
     project = await _project(app)
     assert project.first_sync_requested_at is not None
-    assert project.first_sync_failures == 1
-    assert project.first_sync_retry_at is not None
-    assert project.first_sync_retry_at > datetime.now(UTC)
     async with app.state.sessions() as session:
         cursor = await session.get(TaskCursor, REPO)
         assert cursor is not None
         assert cursor.compare_after == "1"  # what it read is kept: the next attempt goes on from there
         cursor.budgets = {}  # (the rate budget's reset came)
         await session.commit()
-    github.requests.clear()
-    assert await _first_sync(app, github) is None  # not before its retry time
-    assert github.requests == []
 
     github.handle = MirrorGitHub.handle.__get__(github)  # type: ignore[method-assign]
     github.remaining = 4000
     github.compared.clear()
-    await _request(app, first_sync_retry_at=datetime.now(UTC) - timedelta(seconds=1))
 
-    assert await _first_sync(app, github) == PROJECT
+    assert (await _pass(app, github)).first_synced
     async with app.state.sessions() as session:
         assert set(await load(session)) == {key(1), key(2), key(3)}
+    assert (await _project(app)).first_sync_failures == 0
     assert github.compared == [2, 3]
-    assert started == [PROJECT]
-
-
-async def test_a_full_pass_skips_a_project_whose_first_sync_runs(app: FastAPI, github: MirrorGitHub) -> None:
-    github.add(1, READY)
-    await _request(app)
-    svc = Service(app.state, FakeApp(github), 3600, 60)  # type: ignore[arg-type]
-    lease = svc.lease(FULL_PASS)
-    assert await lease.acquire()
-    first = Lease(app.state.sessions, FIRST_SYNC, "first-sync")
-    assert await first.acquire(REPO.lower())
-
-    async def full() -> list[str]:
-        claim = full_pass_claim(svc, lease)
-        report = await sync_pass(app.state.settings, app.state.sessions, svc.app, Deadline(60), claim=claim)
-        return [c.repo for c in report.changes] + [c.repo for c in report.compared]
-
-    assert await full() == []
-    await first.release()
-
-    assert await full() == [REPO, REPO]

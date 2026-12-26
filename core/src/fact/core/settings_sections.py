@@ -71,13 +71,15 @@ class ConcurrencySettings(_Section):
 
 
 class TaskSyncSettings(_Section):
-    """The task sync service (`python -m fact.api.sync`): its interval, time box, rate floor and first syncs."""
+    """The task sync service (`python -m fact.api.sync`): each project's passes, their time box and the rate floor."""
 
-    interval_seconds: float = Field(default=3600.0, gt=0)  # a full pass starts this long after the last one started
-    max_seconds: float = Field(default=3300.0, gt=0)  # and stops after this (hosted: every hour, for 55 minutes)
-    dev_interval_seconds: float = Field(default=120.0, gt=0)  # under `fact dev`, a full pass starts this often
-    dev_max_seconds: float = Field(default=60.0, gt=0)  # and gets this time box
-    first_sync_poll_seconds: float = Field(default=5.0, gt=0)  # how often the service looks for a first sync to run
+    interval_seconds: float = Field(default=3600.0, gt=0)  # a project is due this long after its last pass started
+    interval_jitter: float = Field(default=0.08, ge=0, lt=1)  # give or take up to this share of it, at random
+    max_seconds: float = Field(default=600.0, gt=0)  # a pass's time box; what it did not reach is due at once
+    dev_interval_seconds: float = Field(default=600.0, gt=0)  # under `fact dev`, a project is due this often
+    dev_max_seconds: float = Field(default=60.0, gt=0)  # and its pass gets this time box
+    passes_at_once: int = Field(default=3, ge=1)  # projects passed at the same time; those going live have as many more
+    look_seconds: float = Field(default=5.0, gt=0)  # how often the service looks for what is due
     # a first sync that failed (or met the rate floor) is tried again after this, doubled at each failure, at most max
     first_sync_retry_seconds: float = Field(default=30.0, gt=0)
     first_sync_retry_max_seconds: float = Field(default=1800.0, gt=0)

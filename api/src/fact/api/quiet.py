@@ -4,8 +4,8 @@ Which projects are quiet: paused, with no run or chat open (`docs/spec/schedulin
 `is_quiet` is the one definition, read from those two facts each time and never stored. A chat open is its planning
 run, open like any other; the draft a chat leaves once its run ended keeps nothing awake.
 
-A quiet project costs nothing while nobody looks at it: the task sync's pass and its sweeps skip it
-(`fact.api.sync.run`), its runners stop serving it (`GET /runner/projects`) and its webhooks are dropped
+A quiet project costs nothing while nobody looks at it: no sync pass is due for it
+(`fact.api.sync.due`), its runners stop serving it (`GET /runner/projects`) and its webhooks are dropped
 (`QuietRepositories`). A person who may write to it catches it up as they open it (`fact.api.sync.catch_up`).
 
 A run recorded as finished still has work on its runner: its workflow reports the end to the task, notifies and tears
@@ -22,9 +22,9 @@ from datetime import timedelta
 
 from fact.core.enums import RunStatus, RunTrigger
 from fact.core.model_columns import utcnow
-from fact.core.models import Notification, Project, Repository, Run
+from fact.core.models import Project, Repository, Run
 from fact.core.task_mirror_models import MirroredTask
-from sqlalchemy import ColumnElement, and_, exists, func, not_, or_, select, true, update
+from sqlalchemy import ColumnElement, and_, exists, func, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 READ_AGAIN = timedelta(minutes=1)  # how long a process keeps the quiet repositories it read
@@ -86,14 +86,6 @@ async def awaits_runner(session: AsyncSession, name: str) -> bool:
     """Whether a start by hand waits for a runner: the project is quiet, or woke and no runner serves it again yet."""
     waits = or_(is_quiet(), Project.left_out_at.is_not(None))
     return await session.scalar(select(Project.id).where(Project.name == name, waits)) is not None
-
-
-def not_about(skip: Collection[str]) -> ColumnElement[bool]:
-    """Match the notifications about none of the projects `skip`: those about no project among them."""
-    if not skip:
-        return true()
-    skipped = select(Project.id).where(Project.name.in_(skip))
-    return or_(Notification.project_id.is_(None), Notification.project_id.not_in(skipped))
 
 
 async def quiet_repositories(session: AsyncSession) -> frozenset[str]:

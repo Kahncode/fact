@@ -26,7 +26,7 @@ from fact.api.mirror import store, to_read
 from fact.api.mirror.conflicts import committed, is_conflict
 from fact.api.mirror.graphql import BATCH, Wanted, read_batch, read_one
 from fact.api.mirror.issue import Issue
-from fact.api.mirror.repos import SyncedRepos, synced_repos
+from fact.api.mirror.repos import SyncedRepos, learn, synced_repos
 from fact.api.mirror.save import Saved, save_issues
 from fact.api.mirror.to_read import Listed
 from fact.api.mirror.trust import judge
@@ -56,6 +56,7 @@ class ListReader:
     app: GitHubApp
     rate_floor: int = 0  # leave a repository whose GraphQL budget is under it; the API reads whatever is left
     stopped: Callable[[], bool] = lambda: False  # asked between batches: a time box, a service that stops
+    synced: SyncedRepos | None = None  # who syncs what, as one project's pass knows it; None: every config is read
 
 
 @dataclass
@@ -151,9 +152,10 @@ async def _put_off(reader: ListReader, items: Collection[Listed]) -> None:
 
 
 async def _read_and_save(reader: ListReader, repo: str, items: list[Listed], budgets: Budgets) -> ListRead:
-    refs = await registry(reader.sessions)
+    refs = await registry(reader.sessions) if reader.synced is None else []
     async with reader.sessions() as session:
-        synced = await synced_repos(session, reader.settings, refs, reader.app)
+        synced = reader.synced or await synced_repos(session, reader.settings, refs, reader.app)
+        await learn(session, synced, [repo])
         rows = await store.find_many(session, [item.key for item in items])
     follows_all = synced.project_of(repo) is not None
     wanted = [

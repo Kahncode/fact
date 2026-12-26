@@ -105,7 +105,7 @@ The answers are kept as `project_access` rows. They are read from GitHub at thes
 
 - at sign-in, for each active project whose row is missing or older than `access.ttl` (15 minutes);
 - after a `member`, `membership`, `team` or `team_add` webhook, for the people and repositories it names, a removal deleting the rows first;
-- in each task sync pass, for every row older than `access.ttl`, the oldest first, within the pass's time box;
+- in each task sync pass, for every row of its project older than `access.ttl`, the oldest first, within the pass's time box;
 - at registration, when the registrant's `admin` just confirmed by GitHub is recorded on the new project. Without it they could not open the project they registered. A factory admin is asked for too, and registers without a role when GitHub does not confirm it: the project then opens for them by link, and is listed nowhere.
 
 The sync skips a home whose installation's rate budget is under `task_sync.rate_floor`.

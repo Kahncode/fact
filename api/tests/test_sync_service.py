@@ -1,166 +1,221 @@
-"""The task sync service's full passes: one lease holder at a time, the interval kept across restarts, on both DBs."""
+"""The task sync service: each project passed when it is due, a few at once, a new one at once; cut ones run again."""
+
+# ruff: noqa: F811 - fixtures imported from sync_service_env by name
 
 import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from fact.api.sync import lease, service
-from fact.api.sync.lease import FULL_PASS, TTL, Lease, LostLeaseError
+from fact.api.sync.catch_up import catch_up
+from fact.api.sync.due import due_projects
+from fact.api.sync.hold import TTL, Hold
 from fact.api.sync.run import SyncReport
-from fact.api.sync.service import Service, full_pass, serve
+from fact.api.sync.service import look_once, pass_all, serve
 from fact.api.sync.temporal_monitor import check_temporal
 from fastapi import FastAPI
 from sentry_stub import reporting
-from starlette.datastructures import State
-
-START = datetime(2026, 12, 1, 12, tzinfo=UTC)
-HOUR = 3600.0
-
-
-class Clock:
-    def __init__(self) -> None:
-        self.now = START
-
-    def __call__(self) -> datetime:
-        return self.now
-
-
-class Passes:
-    """`sync_and_start` as the service calls it: counts the passes, raises or stops the service when told."""
-
-    def __init__(self) -> None:
-        self.count = 0
-        self.raises = False
-        self.stop: asyncio.Event | None = None  # set during the pass: the service is stopped meanwhile
-
-    async def __call__(self, _state: State, _app: Any, _deadline: Any, **_: Any) -> SyncReport:  # noqa: ANN401
-        self.count += 1
-        if self.stop is not None:
-            self.stop.set()
-        if self.raises:
-            raise RuntimeError
-        return SyncReport()
+from sqlalchemy import event
+from sync_service_env import (  # noqa: F401 - fixtures
+    SOON,
+    START,
+    Clock,
+    Passes,
+    add_projects,
+    alone,
+    change,
+    drain,
+    passes,
+    project_of,
+    service_of,
+)
 
 
-@pytest.fixture
-def passes(monkeypatch: pytest.MonkeyPatch) -> Passes:
-    fake = Passes()
-    monkeypatch.setattr(service, "sync_and_start", fake)
-    return fake
-
-
-def _service(app: FastAPI, clock: Clock, holder: str = "one") -> Service:
-    return Service(app.state, None, HOUR, 60, holder=holder, clock=clock)
-
-
-async def test_two_holders_never_hold_the_lease_together_and_a_dead_ones_is_taken_over(app: FastAPI) -> None:
-    clock = Clock()
-    leases = [Lease(app.state.sessions, FULL_PASS, f"holder-{n}", clock) for n in range(6)]
-
-    taken = await asyncio.gather(*(lease.acquire() for lease in leases))
-
-    assert sum(taken) == 1
-    holder = leases[taken.index(True)]
-    other = leases[taken.index(False)]
-    clock.now += TTL - timedelta(seconds=1)
-    assert not await other.acquire()  # alive: it renews within the TTL
-    clock.now += timedelta(seconds=2)
-    assert await other.acquire()  # dead: taken over
-    assert not await holder.update()  # the old holder learns it lost it
-
-
-class FailingRenewals(Lease):
-    """A lease whose renewals raise `failures` times, the clock moving `step` each, then succeed."""
-
-    def __init__(self, app: FastAPI, clock: Clock, failures: int, step: timedelta) -> None:
-        super().__init__(app.state.sessions, FULL_PASS, "holder", clock)
-        self.clock, self.failures, self.step = clock, failures, step
-        self.renewed = asyncio.Event()
-
-    async def update(self, **values: Any) -> bool:  # noqa: ANN401
-        if self.failures:
-            self.failures -= 1
-            self.clock.now += self.step
-            raise ConnectionError
-        ours = await super().update(**values)
-        self.renewed.set()
-        return ours
-
-
-async def test_a_renewal_that_raises_is_tried_again_and_the_lease_stays_held(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(lease, "RENEW", timedelta(0))
-    held = FailingRenewals(app, Clock(), failures=1, step=timedelta(seconds=20))
-    assert await held.acquire()
-
-    async with held.held():
-        await asyncio.wait_for(held.renewed.wait(), timeout=5)
-
-    assert (await held.row()).holder == "holder"  # type: ignore[union-attr]
-
-
-async def test_renewals_failing_until_the_ttl_ran_out_lose_the_lease(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(lease, "RENEW", timedelta(0))
-    held = FailingRenewals(app, Clock(), failures=10, step=TTL / 2)
-    assert await held.acquire()
-
-    with pytest.raises(LostLeaseError):
-        async with held.held():
-            await asyncio.wait_for(asyncio.Event().wait(), timeout=5)
-
-
-async def test_a_pass_is_due_an_hour_after_the_last_started_also_after_a_restart(app: FastAPI, passes: Passes) -> None:
-    clock = Clock()
-    assert await full_pass(_service(app, clock)) == HOUR
-
-    clock.now += timedelta(minutes=10)
-    restarted = _service(app, clock, holder="two")  # a new process
-
-    assert await full_pass(restarted) == pytest.approx(HOUR - 600)
-    assert passes.count == 1
-    clock.now += timedelta(minutes=50)
-    await full_pass(restarted)
-    assert passes.count == 2  # noqa: PLR2004
-
-
-async def test_a_pass_the_service_stopped_starts_again_at_once_its_check_in_closed(
+async def test_projects_due_together_are_passed_a_few_at_once_and_are_not_due_together_again(
     app: FastAPI, passes: Passes
 ) -> None:
+    names = [f"p{n}" for n in range(5)]
+    await add_projects(app, *names)
+    passes.block(*names)
+    spread = iter([-1.0, -0.5, 0.0, 0.5, 1.0])
+    svc = service_of(app, Clock(), spread=lambda: next(spread))
+    at_once = app.state.settings.task_sync.passes_at_once
+
+    await look_once(svc)
+    await look_once(svc)  # no place left: it starts nothing more
+    assert len(svc.passes) == at_once
+    for name in names:
+        passes.blocked[name].set()
+    await drain(svc)
+    await look_once(svc)
+    await drain(svc)
+
+    assert (sorted(passes.started), passes.most) == (names, at_once)
+    due = [(await project_of(app, name)).sync_due_at for name in names]
+    assert len(set(due)) == len(names)
+    assert all(abs(at - START - timedelta(hours=1)) <= timedelta(minutes=5) for at in due)
+
+
+async def test_a_slow_or_failing_project_does_not_delay_the_others(app: FastAPI, passes: Passes) -> None:
+    await add_projects(app, "slow", "fails", "fine")
+    passes.block("slow")
+    passes.reports["fails"] = RuntimeError("down")
     clock = Clock()
-    stopped = _service(app, clock)
-    passes.stop = stopped.stop
-    with reporting() as sent:
-        await full_pass(stopped)  # cut: the stop came while it ran
-        passes.stop = None
-        clock.now += timedelta(minutes=1)
-        await full_pass(_service(app, clock, holder="two"))
+    svc = service_of(app, clock, spread=lambda: 0.0)
 
-    assert passes.count == 2  # noqa: PLR2004
-    cut, closed, new, ended = sent.check_ins
-    assert (cut["status"], closed["status"], closed["check_in_id"]) == ("in_progress", "ok", cut["check_in_id"])
-    assert (new["status"], ended["status"], ended["check_in_id"]) == ("in_progress", "ok", new["check_in_id"])
+    for _ in range(2):
+        await look_once(svc)
+        await drain(svc, {"fails", "fine"})
+        clock.now += timedelta(hours=1)
+        await Hold(app.state.sessions, "slow", clock)._write(sync_expires_at=clock.now + TTL)  # noqa: SLF001 - it renews
 
-
-async def test_a_pass_that_raised_checks_in_error_ends_and_waits_for_its_interval(app: FastAPI, passes: Passes) -> None:
-    passes.raises = True
-    with reporting() as sent:
-        wait = await full_pass(_service(app, Clock()))
-
-    assert wait == HOUR  # the service goes on: the next pass on its interval
-    assert [c["status"] for c in sent.check_ins] == ["in_progress", "error"]
+    assert (passes.started.count("slow"), passes.started.count("fails"), passes.started.count("fine")) == (1, 2, 2)
+    passes.blocked["slow"].set()
+    await drain(svc)
 
 
-async def test_the_service_ends_once_stopped(app: FastAPI, passes: Passes) -> None:
-    svc = _service(app, Clock())
+async def test_a_new_projects_first_pass_starts_while_every_place_is_taken(app: FastAPI, passes: Passes) -> None:
+    names = [f"p{n}" for n in range(app.state.settings.task_sync.passes_at_once + 1)]
+    await add_projects(app, *names)
+    passes.block(*names)
+    svc = service_of(app, Clock())
+    await look_once(svc)
+
+    await add_projects(app, "new", sync_due_at=START, sync_started_at=None)
+    await look_once(svc)
+    await passes.until_started("new")
+
+    assert len(passes.started) == len(names)  # the last of `names` still waits for a place
+    for name in names:
+        passes.blocked[name].set()
+    await drain(svc)
+
+
+async def test_the_projects_due_the_longest_go_first_after_those_going_live(app: FastAPI) -> None:
+    await add_projects(app, "late")
+    await add_projects(app, "later", sync_due_at=START - timedelta(hours=3))
+    await add_projects(app, "live", first_sync_requested_at=START, sync_due_at=START)
+    await add_projects(app, "waiting", first_sync_requested_at=START, sync_due_at=START + timedelta(minutes=1))
+
+    async with app.state.sessions() as session:
+        found = await due_projects(session, START, 10)
+
+    assert [project.name for project in found] == ["live", "later", "late"]
+
+
+async def test_an_idle_look_is_one_query_and_writes_nothing(app: FastAPI, passes: Passes) -> None:
+    await add_projects(app, "p", sync_due_at=START + timedelta(minutes=1))
+    svc = service_of(app, Clock())
+    statements: list[str] = []
+    engine = app.state.engine.sync_engine
+    event.listen(engine, "before_cursor_execute", lambda *args: statements.append(str(args[2])))
+
+    await look_once(svc)
+
+    assert [statement.split()[0] for statement in statements] == ["SELECT"]
+    assert "FOR UPDATE" not in statements[0]
+    assert passes.started == []
+
+
+@pytest.mark.parametrize("how", ["stopped", "cancelled", "time box"])
+async def test_a_pass_that_was_cut_runs_again_at_once(app: FastAPI, passes: Passes, how: str) -> None:
+    await add_projects(app, "p")
+    clock = Clock()
+    svc = service_of(app, clock)
+    if how == "time box":
+        passes.reports["p"] = SyncReport(finished=False)
+    else:
+        passes.block("p")
+    await look_once(svc)
+    (task,) = svc.passes
+    if how == "stopped":
+        svc.stop.set()
+        passes.blocked["p"].set()
+    if how == "cancelled":
+        await passes.until_started("p")
+        task.cancel()
+    await asyncio.wait({task}, timeout=SOON)
+
+    restarted = service_of(app, clock)
+    passes.blocked.clear()
+    await look_once(restarted)
+    await drain(restarted)
+
+    assert passes.started == ["p", "p"]
+
+
+async def test_a_failed_first_sync_is_due_after_its_wait_and_a_failed_pass_on_the_interval(
+    app: FastAPI, passes: Passes
+) -> None:
+    await add_projects(app, "live", first_sync_requested_at=START)
+    await add_projects(app, "raises", first_sync_requested_at=START)
+    await add_projects(app, "p")
+    passes.reports |= {"live": SyncReport(retry_at=START + timedelta(minutes=2))}
+    passes.reports |= {"raises": RuntimeError("down"), "p": RuntimeError("down")}
+    svc = service_of(app, Clock(), spread=lambda: 0.0)
+
+    await look_once(svc)
+    await drain(svc)
+
+    due = {name: (await project_of(app, name)).sync_due_at - START for name in ("live", "raises", "p")}
+    first = timedelta(seconds=app.state.settings.task_sync.first_sync_retry_seconds)
+    assert due == {"live": timedelta(minutes=2), "raises": first, "p": timedelta(hours=1)}
+
+
+async def test_a_quiet_project_gets_no_pass_until_it_wakes_a_catch_up_in_between_or_not(
+    app: FastAPI, passes: Passes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await add_projects(app, "p", paused=True)
+    svc = service_of(app, Clock())
+    await look_once(svc)
+    assert await pass_all(svc)
+    assert passes.started == []
+
+    holders = []
+
+    async def read(*_args: Any, project: str, **_kw: Any) -> SyncReport:  # noqa: ANN401
+        holders.append((await project_of(app, project)).sync_holder)
+        return SyncReport()
+
+    monkeypatch.setattr("fact.api.sync.catch_up.sync_pass", read)
+    monkeypatch.setattr("fact.api.sync.catch_up.github_app.shared_app", lambda _settings: None)
+    await catch_up(app.state, "p", 1)
+    assert [holder is not None for holder in holders] == [True]  # it holds the project, like any pass
+    other = Hold(app.state.sessions, "p")
+    assert await other.take()
+    await catch_up(app.state, "p", 1)
+    assert len(holders) == 1  # a pass is reading it
+    await other.release()
+
+    await change(app, "p", paused=False)
+    svc.clock = lambda: datetime.now(UTC)
+    await look_once(svc)
+    await drain(svc)
+    assert passes.started == ["p"]
+
+
+async def test_once_passes_every_project_due_or_not_and_says_when_one_was_held(app: FastAPI, passes: Passes) -> None:
+    await add_projects(app, "a", "b", sync_due_at=START + timedelta(hours=1))
+    svc = service_of(app, Clock())
+
+    assert await pass_all(svc)
+    assert await Hold(app.state.sessions, "a", svc.clock).take()
+    assert not await pass_all(svc)
+
+    assert sorted(passes.started) == ["a", "b", "b"]
+
+
+async def test_the_service_passes_what_is_due_and_ends_once_stopped(app: FastAPI, passes: Passes) -> None:
+    app.state.temporal = Temporal(health=True)
+    await add_projects(app, "p")
+    svc = service_of(app, Clock())
+    serving = asyncio.create_task(serve(svc, grace=1))
+    await passes.until_started("p")
+
     svc.stop.set()
+    await asyncio.wait_for(serving, timeout=SOON)
 
-    await asyncio.wait_for(serve(svc, grace=1), timeout=5)
-
-    assert passes.count == 0
+    assert (await project_of(app, "p")).sync_holder is None
 
 
 class Temporal:

@@ -10,6 +10,7 @@ import pytest
 from fact.api.mirror import to_read as listing
 from fact.api.sync import read_list
 from fact.api.sync.read_list import ListReader, read_repo
+from fact.api.sync.service import Service, look_once
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fact.core.task_mirror_models import MirroredTask, TaskToRead
@@ -55,6 +56,24 @@ async def test_an_issue_added_again_while_it_is_read_is_read_once_more(
     assert batches == [[key(1), key(2)], [key(1)]]
     assert (await rows(app))[key(1)].title == "Changed again"
     assert await to_read(app) == set()
+
+
+async def test_the_sync_service_reads_what_is_left_on_the_list_at_its_next_look(
+    app: FastAPI, github: MirrorGitHub
+) -> None:
+    async with app.state.sessions() as session:  # no project is due
+        await session.execute(update(Project).values(sync_due_at=utcnow() + timedelta(hours=1)))
+        await session.commit()
+    await add(app, 1)
+    svc = Service(app.state, FakeApp(github), 3600, 60)  # type: ignore[arg-type]
+
+    await look_once(svc)
+    assert svc.reading is not None
+    await svc.reading
+
+    assert set(await rows(app)) == {key(1)}
+    assert await to_read(app) == set()
+    assert not svc.passes
 
 
 async def test_two_readers_never_read_a_repository_at_once_nor_leave_what_the_other_was_told(

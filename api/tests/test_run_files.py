@@ -7,6 +7,7 @@ from http import HTTPStatus
 import pytest
 from fact.api.sync import run_files
 from fact.api.sync.budget import Deadline
+from fact.api.sync.daily import run_daily
 from fact.api.sync.run_files import delete_old_files
 from fact.core.artifacts import handoff_key, step_key
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
@@ -94,14 +95,30 @@ async def test_only_the_files_of_runs_ended_over_30_days_ago_go_and_a_marked_run
 
 
 @pytest.mark.usefixtures("store")
-async def test_a_pass_takes_the_oldest_runs_first_up_to_its_bound(
+async def test_a_batch_takes_the_oldest_runs_first_up_to_its_bound(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(run_files, "RUNS_PER_PASS", 2)
+    monkeypatch.setattr(run_files, "RUNS_PER_BATCH", 2)
     for run_id, days in (("b", 32), ("c", 31), ("a", 33)):
         await _run(app, run_id, days)
 
     assert [await _clean(app), await _clean(app)] == [["a", "b"], ["c"]]
+
+
+@pytest.mark.usefixtures("store")
+async def test_the_days_work_deletes_every_batch_a_paused_projects_too(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(run_files, "RUNS_PER_BATCH", 1)
+    for run_id, days in (("a", 33), ("b", 32)):
+        await _run(app, run_id, days)
+    async with app.state.sessions() as session:
+        await session.execute(update(Project).values(paused=True))
+        await session.commit()
+
+    await run_daily(app.state, NOW)
+
+    assert [_left(app, r) for r in ("a", "b")] == [(False, False), (False, False)]
 
 
 async def test_a_failed_delete_leaves_its_run_unmarked_and_the_next_ones_are_cleaned(

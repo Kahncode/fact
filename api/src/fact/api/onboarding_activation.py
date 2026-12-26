@@ -6,7 +6,7 @@ it, the PR the person's agent opened merged and a file pushed by hand all make t
 
 - New project, right after registering it (`activate_if_ready`);
 - a webhook `push` to the home's default branch (`fact.api.webhooks.dispatch`), so the page moves on at once;
-- each task sync pass, for every onboarding project (`activate_waiting`), which recovers a lost delivery.
+- each sync pass of an onboarding project (`activate_waiting`), which recovers a lost delivery.
 
 Valid means that the API reads and parses it and its `fact` range includes this version. A workflow of it that does not
 load is a refused version, as for any active project.
@@ -15,12 +15,11 @@ Once live, its `.fact/schedules/` is read at once, whatever its task tracker (`f
 there leaves it live, for the next sync pass to read.
 
 `activate` records the repositories the file names, the home confirmed and each other one waiting for an admin of it to
-confirm it, and creates fact's labels on the task repository when the tasks are GitHub issues (`create_labels`). Such a
-project's first sync is requested in the transaction that makes it active (`fact.api.sync.first_sync`): the sync
-service reads its issues within seconds, then fills its pool.
+confirm it, and creates fact's labels on the task repository when the tasks are GitHub issues (`create_labels`). The
+transaction that makes it active makes its first pass due at once, ahead of every other project's, with its first sync
+when its tasks are GitHub issues (`fact.api.sync.first_sync`): the sync service starts it within seconds.
 """
 
-from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import NamedTuple
 
@@ -86,7 +85,7 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
     choices = OnboardingChoices.stored(project.onboarding_choices)
     await analytics_tasks.project_activated(session, project, choices.model_dump(mode="json"))
     project.status = ProjectStatus.ACTIVE
-    first_sync.request(project, config, datetime.now(UTC))  # its issues, read by the sync service within seconds
+    first_sync.go_live(project, config, datetime.now(UTC))  # its first pass, by the sync service within seconds
     await session.commit()
     log.info("project_activated", project=project.name, repositories=sorted(names))
     if config.task_source is not None:
@@ -107,9 +106,9 @@ async def activate_if_ready(state: State, session: AsyncSession, project: Projec
     return True
 
 
-async def activate_waiting(state: State, names: list[str] | None = None, *, skip: Collection[str] = ()) -> list[str]:
-    """Make `active` every onboarding project (or those of `names`) not in `skip` whose home is ready; their names."""
-    query = select(Project).where(Project.status == ProjectStatus.ONBOARDING, Project.name.not_in(skip))
+async def activate_waiting(state: State, names: list[str] | None = None) -> list[str]:
+    """Make `active` every onboarding project (or those of `names`) whose home is ready; their names."""
+    query = select(Project).where(Project.status == ProjectStatus.ONBOARDING)
     query = query.order_by(Project.id)
     if names is not None:
         query = query.where(Project.name.in_(names))

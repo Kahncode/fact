@@ -248,22 +248,20 @@ class TaskCursor(Base):
 
 class SyncLease(Base):
     """
-    One of the task sync's leases (`fact.api.sync.lease`): `full_pass`, `first_sync`, or one per repository being read.
+    One of the task sync's leases (`fact.api.sync.lease`), one per repository being read, and the `daily` row.
 
-    The last is the to-read list's (`fact.api.sync.read_list`): one batch of a repository at a time, whoever reads it.
-
+    The leases are the to-read list's (`fact.api.sync.read_list`): one batch of a repository at a time, whoever reads it.
     A holder takes the row while it is free or its `expires_at` passed (its holder died), and renews it while it works.
-    The row stays once released: `started_at` and `ended_at` say when the last pass started and whether it ended (None:
-    it was cut, and starts again at once), so a restart keeps the interval.
+    `daily` keeps in `started_at` when the work about no project last ran (`fact.api.sync.daily`). A project's pass is
+    held on the project's own row (`fact.core.project_sync_models`).
     """
 
     __tablename__ = "sync_leases"
 
-    name: Mapped[str] = mapped_column(String(50), primary_key=True)  # `full_pass`, `first_sync`, `to_read:<hash>`
+    name: Mapped[str] = mapped_column(String(50), primary_key=True)  # `daily`, `to_read:<hash>`
     holder: Mapped[str | None] = mapped_column(String(100))  # the process holding it; None: free
     expires_at: Mapped[datetime | None] = _ts()  # past this its holder is dead, and another takes it over
-    # what it reads now: the full pass's task repository, the first sync's, the list's; None: nothing of one
-    subject: Mapped[str | None] = mapped_column(String(300))
-    started_at: Mapped[datetime | None] = _ts()  # when the last pass started; None: never
-    ended_at: Mapped[datetime | None] = _ts()  # when it ended; None: it has not (running, or cut)
-    check_in_id: Mapped[str | None] = mapped_column(String(100))  # the Sentry check-in of a pass not ended yet
+    subject: Mapped[str | None] = mapped_column(String(300))  # the repository it reads now; None: none
+    started_at: Mapped[datetime | None] = _ts()  # when the day's work last started; None: never
+    ended_at: Mapped[datetime | None] = _ts()  # unused, as the next
+    check_in_id: Mapped[str | None] = mapped_column(String(100))

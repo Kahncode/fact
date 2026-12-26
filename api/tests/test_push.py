@@ -5,7 +5,7 @@
 from http import HTTPStatus
 
 from fact.api.push.delivery import deliver
-from fact.api.sync.service import Service, deliver_due
+from fact.api.sync.service import Service, look_once
 from fact.core.enums import NotificationType
 from fact.core.models import Notification
 from fact.core.push_models import PushCheck, PushDevice
@@ -165,7 +165,9 @@ async def test_the_task_sync_has_the_api_do_the_checks_due(
     service.take()
     async with app.state.sessions() as session, session.begin():
         (await session.get_one(Notification, done)).resolved_at = (await session.get_one(Notification, done)).created_at
-    await deliver_due(sync)
+    await look_once(sync)
+    assert sync.sending is not None
+    await sync.sending
     assert [sent["count"] for _, sent in service.take()] == [0]
 
 

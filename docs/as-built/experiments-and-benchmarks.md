@@ -167,7 +167,7 @@ Its answer is the run's `report` output: `continue`, `ship` or `stop`, a confide
 
 **Its scorers run first** (`fact.api.analysis_requests`). Asking for an analysis stores the experiment, its scorers and the moment (`analysis_requests`). It covers the experiment's live runs that had ended by then, exposed in either arm or forced, that a scorer it lists has never scored: they are read from state, never stored run by run. They wait for their scorers in the usual batches, and the analysis run starts by itself once every one is scored or out of tries. With no scorer listed, or nothing left to score, it starts at once and nothing is stored.
 
-That is checked whenever a run of the project ends and at each full sync pass, so a restart of the API loses nothing. A start that is refused is tried again at the next check.
+That is checked whenever a run of the project ends and at each sync pass of the project, so a restart of the API loses nothing. A start that is refused is tried again at the next check.
 
 A scorer held by the failure cap or by `fact:needs-human`, or deleted, does not hold the analysis back. The analysis reads how many of the exposed runs it compares each scorer left without a score (`ExperimentData.unscored`), those that ended while others were scored included, and its prompt has the report say so. In a paused project no scoring run starts, so an analysis with runs left to score waits until the project is resumed; with none left, one a person asked for starts and the cron's waits.
 

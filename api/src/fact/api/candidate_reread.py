@@ -3,9 +3,9 @@
 import httpx
 from fact.api.candidates import still_ready
 from fact.api.mirror.hydrate import hydrate
-from fact.api.mirror.repos import synced_repos
+from fact.api.mirror.repos import project_repos
 from fact.api.pools import Member
-from fact.api.projects import registered
+from fact.api.projects import registered_ref
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -26,7 +26,10 @@ async def reread(state: State, member: Member, task: ReadyTask) -> str:
     try:
         app = github_app.shared_app(settings)
         async with state.sessions() as session:
-            synced = await synced_repos(session, settings, await registered(session))
+            ref = await registered_ref(session, member.project, onboarding=False)
+            if ref is None:
+                return "its project is gone"
+            synced, _ = await project_repos(session, settings, ref)
             await hydrate(session, app, synced, task.task_key)
             await session.commit()
             ok = await still_ready(settings, session, member, task.task_key)

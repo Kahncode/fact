@@ -58,7 +58,7 @@ Why one computation: it decides both the banner and the Inbox, so they cannot di
 
 `pool_misconfigured`, `pool_reserve` and `pool_paused` share a notification type but not a key, so a reserve's pause ending and a person's starting are two items.
 
-Every task sync pass brings the items of every project that is not [quiet](scheduler.md#a-quiet-project) up to date; a project that fails is logged and does not stop the others. Some events do it at once for their project: a project or pool paused or resumed, the first runner connecting to a pool, and a change in a default branch's checks.
+Each task sync pass brings its project's items up to date; a [quiet project](scheduler.md#a-quiet-project) gets no pass. Some events do it at once for their project: a project or pool paused or resumed, the first runner connecting to a pool, and a change in a default branch's checks.
 
 The sync pass is needed because some causes have no event, such as a runner that stops sending heartbeats or a new UTC day ending a budget's hold.
 

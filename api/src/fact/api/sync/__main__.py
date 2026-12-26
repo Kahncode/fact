@@ -1,13 +1,13 @@
 """
 `python -m fact.api.sync`: the task sync service, up until it is stopped (`fact.api.sync.service`).
 
-It runs a full pass every `--interval-seconds` (default `task_sync.interval_seconds`) within `--max-seconds` (default
-`task_sync.max_seconds`), and the first syncs projects ask for. `--once` runs one full pass now, whatever the interval,
-and exits (1 when another instance holds the full pass's lease): for tests and a run by hand.
+It gives each project a pass every `--interval-seconds` (default `task_sync.interval_seconds`) within `--max-seconds`
+(default `task_sync.max_seconds`), a few at once, and the projects going live theirs at once. `--once` gives every
+project that is not quiet one pass now, due or not, and exits (1 when another process was passing one): for tests and a
+run by hand.
 
 It stops on SIGTERM or SIGINT (SIGBREAK too on Windows) and, started by `fact dev`, once its stop file appears
-(`fact.core.stop_file`). With a Sentry DSN, each full pass checks in to the cron monitor `sync`, and an exception is
-reported. With `posthog.api_key`, its sessions send the product events of what it records (`fact.api.analytics`: runs
+(`fact.core.stop_file`). With a Sentry DSN, an exception is reported. With `posthog.api_key`, its sessions send the product events of what it records (`fact.api.analytics`: runs
 ended, change sets merged), like the API's.
 """
 
@@ -22,7 +22,7 @@ import httpx
 from fact.api import analytics
 from fact.api.auth import url_signer
 from fact.api.events import Forwarder, session_class
-from fact.api.sync.service import Service, full_pass, serve
+from fact.api.sync.service import Service, pass_all, serve
 from fact.api.temporal import TemporalConnection
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.error_reports import report_errors
@@ -44,13 +44,13 @@ _watches: set[asyncio.Task[None]] = set()  # keeps the stop file's watch referen
 
 def _args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m fact.api.sync", description=__doc__)
-    parser.add_argument("--max-seconds", type=float, help="a full pass's time box (default: task_sync.max_seconds)")
+    parser.add_argument("--max-seconds", type=float, help="a pass's time box (default: task_sync.max_seconds)")
     parser.add_argument(
         "--interval-seconds",
         type=float,
-        help="from a full pass's start to the next (default: task_sync.interval_seconds)",
+        help="from a project's pass to its next (default: task_sync.interval_seconds)",
     )
-    parser.add_argument("--once", action="store_true", help="run one full pass now and exit")
+    parser.add_argument("--once", action="store_true", help="give every project one pass now and exit")
     return parser.parse_args(argv)
 
 
@@ -115,7 +115,7 @@ def _stop_on_signals(stop: asyncio.Event) -> None:
 
 
 async def run(args: argparse.Namespace) -> int:
-    """Serve until stopped, or run one full pass with `--once`."""
+    """Serve until stopped, or give every project one pass with `--once`."""
     settings = get_settings()
     configure_logging(settings.env, settings.effective_log_level, gcp=settings.log_gcp)
     report_errors(settings)
@@ -123,7 +123,7 @@ async def run(args: argparse.Namespace) -> int:
     try:
         async with _service(settings, args) as svc:
             if args.once:
-                return 0 if await full_pass(svc, force=True) is not None else 1
+                return 0 if await pass_all(svc) else 1
             _stop_on_signals(svc.stop)
             await serve(svc)
             return 0

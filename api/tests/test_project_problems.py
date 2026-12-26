@@ -11,7 +11,7 @@ import pytest
 from fact.api import pool_pauses, pools, project_home
 from fact.api.auth import pool_tokens
 from fact.api.project_home import HomeAccessError
-from fact.api.project_problem_inbox import keep_all
+from fact.api.project_problem_inbox import keep_soon
 from fact.core import generations
 from fact.core.generations import Generation
 from fact.core.models import Run
@@ -70,8 +70,7 @@ INVALID = "task_source:\n  kind: github\n"  # a 0.9-era config: `type` required,
 
 
 async def _keep(app: FastAPI) -> None:
-    async with app.state.sessions() as session:
-        await keep_all(app.state.settings, session)
+    await keep_soon(app.state.settings, app.state.sessions, ["fact"])
 
 
 async def test_a_refusal_is_an_error_while_no_version_runs_and_a_warning_once_one_does(

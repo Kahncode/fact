@@ -10,7 +10,6 @@ import pytest
 from fact.api.auth import pool_tokens
 from fact.api.scheduler import start_ready
 from fact.api.sync.budget import Deadline
-from fact.api.sync.full_pass import sync_and_start
 from fact.core.github import app as github_app
 from fact.core.models import Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -18,6 +17,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import pass_projects
 from routing_env import route_raises
 from scheduler_env import FakeTemporal, connect_runner
 from sqlalchemy import update
@@ -123,7 +123,7 @@ async def test_a_waiting_run_survives_a_sync_pass_and_stopping_it_ends_it(
         run.created_at -= timedelta(hours=1)
         await session.commit()
 
-    report = await sync_and_start(app.state, None, Deadline(60))
+    report = await pass_projects(app.state, None, Deadline(60))
     assert (report.reconciled, (await _run(app, run_id)).status) == ([], "queued")
 
     assert (await client.post(f"/api/v1/runs/{run_id}/stop", json={})).status_code == HTTPStatus.ACCEPTED
@@ -164,7 +164,7 @@ async def test_a_start_after_resuming_waits_until_a_runner_serves_the_project_ag
 
     run_id = await _run_now(client)
     github.add(2, "fact:ready", "type:bug")
-    await sync_and_start(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await pass_projects(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
     assert temporal.started == []
 
     await _served(app, client, temporal)  # the scheduler's own ready task starts then too, not at the next pass

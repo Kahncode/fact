@@ -17,7 +17,6 @@ import pytest
 from fact.api import breaking_upgrade, upgrade_restarts
 from fact.api.scheduler import start_next, start_ready
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.artifacts import handoff_key
 from fact.core.enums import StepStatus
 from fact.core.model_columns import utcnow
@@ -28,6 +27,7 @@ from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from scheduler_env import (
     BETA,
     BETA_POOL,

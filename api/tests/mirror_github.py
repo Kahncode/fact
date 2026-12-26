@@ -56,6 +56,7 @@ class Fake:
     labeled_at: int = 1
     edits: list[tuple[str, int]] = field(default_factory=list)  # (editor, minute) of each body edit
     bots: frozenset[str] = frozenset({BOT})  # the logins above that are bots
+    repo: str = REPO
 
 
 @dataclass
@@ -93,20 +94,19 @@ class MirrorGitHub(FakePulls):
             "created_at": _created(n),
             "updated_at": _iso(f.updated),
             "closed_at": None if f.closed is None else _iso(f.closed),
-            "repository_url": f"https://gh.test/repos/{REPO}",
-            "html_url": f"https://github.test/{REPO}/issues/{n}",
+            "repository_url": f"https://gh.test/repos/{f.repo}",
+            "html_url": f"https://github.test/{f.repo}/issues/{n}",
         }
 
     def _listing(self, request: httpx.Request) -> httpx.Response:
         params = request.url.params
+        issues = {n: f for n, f in self.issues.items() if request.url.path == f"/repos/{f.repo}/issues"}
         if params["state"] == "open":  # the Tasks page's listing: open issues in GitHub's default order
-            found = [self._rest(n, f) for n, f in sorted(self.issues.items(), reverse=True) if f.state == "open"]
+            found = [self._rest(n, f) for n, f in sorted(issues.items(), reverse=True) if f.state == "open"]
         else:
             assert params["state"] == "all"
             assert (params["sort"], params["direction"]) == ("updated", "asc")
-            found = sorted(
-                (self._rest(n, f) for n, f in self.issues.items()), key=lambda i: (i["updated_at"], i["number"])
-            )
+            found = sorted((self._rest(n, f) for n, f in issues.items()), key=lambda i: (i["updated_at"], i["number"]))
         since = datetime.fromisoformat(params["since"]) if "since" in params else None
         found = [i for i in found if since is None or datetime.fromisoformat(i["updated_at"]) >= since]
         page = int(params.get("page", "1"))
@@ -176,7 +176,7 @@ class MirrorGitHub(FakePulls):
             "number": n,
             "state": f.state.upper(),
             "stateReason": f.reason.upper() if f.reason else None,
-            "repository": {"nameWithOwner": REPO},
+            "repository": {"nameWithOwner": f.repo},
         }
 
     def node(self, n: int) -> dict[str, Any] | None:

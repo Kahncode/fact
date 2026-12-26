@@ -59,18 +59,19 @@ async def add(session: AsyncSession, keys: Iterable[str], *, by_comparison: bool
         await session.execute(statement.on_conflict_do_update(index_elements=[TaskToRead.key], set_=again))
 
 
-def _due(now: datetime) -> ColumnElement[bool]:
+def due(now: datetime) -> ColumnElement[bool]:
+    """Match the issues to read now, in a statement on `tasks_to_read`."""
     return or_(TaskToRead.read_after.is_(None), TaskToRead.read_after <= now)
 
 
 async def due_repos(session: AsyncSession, now: datetime) -> list[str]:
     """Return the repositories, lower-cased, with an issue to read now."""
-    return list(await session.scalars(select(TaskToRead.repo).where(_due(now)).distinct().order_by(TaskToRead.repo)))
+    return list(await session.scalars(select(TaskToRead.repo).where(due(now)).distinct().order_by(TaskToRead.repo)))
 
 
 async def is_due(session: AsyncSession, repo: str, now: datetime) -> bool:
     """Whether `repo` has an issue to read now."""
-    query = select(TaskToRead.key).where(TaskToRead.repo == repo.lower(), _due(now)).limit(1)
+    query = select(TaskToRead.key).where(TaskToRead.repo == repo.lower(), due(now)).limit(1)
     return await session.scalar(query) is not None
 
 
@@ -78,7 +79,7 @@ async def take(session: AsyncSession, repo: str, now: datetime, limit: int) -> l
     """Return the next issues of `repo` to read, the oldest first; they stay on the list until `take_off`."""
     query = (
         select(TaskToRead.key, TaskToRead.mark, TaskToRead.failures, TaskToRead.by_comparison)
-        .where(TaskToRead.repo == repo.lower(), _due(now))
+        .where(TaskToRead.repo == repo.lower(), due(now))
         .order_by(TaskToRead.added_at, TaskToRead.key)
         .limit(limit)
     )

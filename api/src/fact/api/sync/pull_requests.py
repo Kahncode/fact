@@ -6,7 +6,7 @@ set open sends `prs_ready` and stops (an AI edit's sends nothing), and one that 
 `failed`, `needs_human` or `stopped` with a PR open leaves it for a person to merge or close by hand. Two paths record
 its end, through the same code (`record_if_ended`): the API's `pull_request` `closed` webhook, at once, for the change
 sets holding that PR (`fact.api.webhooks.change_set_ends`), and each pass here, the backstop, which reads the PRs of
-every finished run whose change set is still `open`, whatever the run's outcome. Both read each PR through
+every finished run of its project whose change set is still `open`, whatever the run's outcome. Both read each PR through
 `GET /repos/{repo}/pulls/{number}`. Once they all merged or closed, the change set's end is recorded (`merged`, else
 `closed`) as the workflow would have, with how it merged (the output's `MERGE_REVIEW_FIELD`): a PR another run of the
 task holds in a change set recorded `merged` (a later run that reused and merged it) merged as that run recorded; one
@@ -21,7 +21,6 @@ left for a later pass. A change set naming a repository that is none of its run'
 answer for another project's repository.
 """
 
-from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -63,21 +62,17 @@ class PrReads:
     budgets: Budgets
 
 
-def finished_open_change_sets(skip: Collection[str] = ()) -> Select[tuple[RunOutputRow]]:
-    """Select the open change sets of finished runs but those of the projects `skip`, the longest unread first."""
-    skipped = select(Project.id).where(Project.name.in_(skip))
-    return (
-        select(RunOutputRow)
-        .join(Run, Run.id == RunOutputRow.run_id)
-        .where(
-            Run.status == RunStatus.FINISHED,
-            RunOutputRow.key == CHANGE_SET_KEY,
-            RunOutputRow.output_type == OutputType.CHANGE_SET,
-            RunOutputRow.state == ChangeSetState.OPEN,
-            *([Run.project_id.not_in(skipped)] if skip else []),
-        )
-        .order_by(RunOutputRow.updated_at)  # the longest unread first, should a time box cut the phase
-    )
+def finished_open_change_sets(project_id: int | None = None) -> Select[tuple[RunOutputRow]]:
+    """Select the open change sets of finished runs (of one project, given its id), the longest unread first."""
+    query = select(RunOutputRow).join(Run, Run.id == RunOutputRow.run_id)
+    if project_id is not None:
+        query = query.where(Run.project_id == project_id)
+    return query.where(
+        Run.status == RunStatus.FINISHED,
+        RunOutputRow.key == CHANGE_SET_KEY,
+        RunOutputRow.output_type == OutputType.CHANGE_SET,
+        RunOutputRow.state == ChangeSetState.OPEN,
+    ).order_by(RunOutputRow.updated_at)  # the longest unread first, should a time box cut the phase
 
 
 @dataclass(frozen=True)
@@ -192,10 +187,10 @@ async def record_if_ended(ctx: PrReads, row: RunOutputRow) -> bool:
     return True
 
 
-async def read_pull_requests(ctx: SyncContext, skip: Collection[str] = ()) -> PullRequests:
-    """Record the end of each open change set of a finished run whose PRs all merged or closed, committing each."""
+async def read_pull_requests(ctx: SyncContext) -> PullRequests:
+    """Record the end of each open change set of the project's finished runs whose PRs all merged or closed, committing each."""
     found, reads = PullRequests(), PrReads(ctx.session, ctx.app, ctx.budgets)
-    for row in (await ctx.session.scalars(finished_open_change_sets(skip))).all():
+    for row in (await ctx.session.scalars(finished_open_change_sets(ctx.project_id))).all():
         if ctx.deadline.passed():
             found.finished = False
             break

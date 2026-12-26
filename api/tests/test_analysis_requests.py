@@ -197,9 +197,9 @@ async def test_the_sync_pass_starts_an_analysis_the_api_missed_the_last_score_of
         session.add_all([RunScore(run_id=each, name="quality", value=1, scorer=SCORER) for each in EXPOSED])
         await session.commit()
 
-    (run_id,) = await start_scored(app.state)
+    (run_id,) = await start_scored(app.state, PROJECT)
 
     assert _last(temporal, "analyze").run_id == run_id
     await _end(client, run_id)
-    assert await start_scored(app.state) == []
+    assert await start_scored(app.state, PROJECT) == []
     assert _count(temporal, "analyze") == 1

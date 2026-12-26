@@ -40,6 +40,7 @@ from fact.core.mixin_columns import DeletedFiles, QuietTimes, WaitingStart
 from fact.core.model_columns import USD, _ts, new_id
 from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.project_sync_models import ProjectSync
 from fact.core.push_models import OpenView, PushCheck, PushDevice  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
@@ -77,7 +78,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
-class Project(QuietTimes, Base):
+class Project(QuietTimes, ProjectSync, Base):
     """The project registry: a project exists when it has a row (`fact.api.projects`), not when `fact.yaml` names it."""
 
     __tablename__ = "projects"
@@ -124,11 +125,6 @@ class Project(QuietTimes, Base):
     # secret names of theirs its runner last reported lacking; None: not reported yet
     chat_choices: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     choices_missing: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
-    # its first sync (`fact.api.sync.first_sync`): when going live asked for it, None once it was read whole (or never
-    # asked: fact's own tasks); the failures since, and when it is tried again after the last one
-    first_sync_requested_at: Mapped[datetime | None] = _ts()
-    first_sync_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    first_sync_retry_at: Mapped[datetime | None] = _ts()
     # New project's choices (`OnboardingChoices`), which onboarding's starter `project.yaml` is written from
     onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 

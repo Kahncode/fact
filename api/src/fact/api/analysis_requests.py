@@ -10,10 +10,10 @@ A scorer that takes no scoring run until a person acts (the failure cap, `fact:n
 longer has, holds nothing back (`_scoring`): the analysis starts with the scores there are, and is told how many runs
 each scorer left without one (`ExperimentData.unscored`).
 
-The cron is read at each full sync pass (`start_due_analyses`): it asks when it fired since the experiment's last
+The cron is read at each sync pass of the project (`start_due_analyses`): it asks when it fired since the experiment's last
 analysis, or since its first exposure when it has none. Its analysis is the scheduler's start.
 
-`start_scored` runs whenever a run of the project ends, before its slot is filled, and at each full sync pass, which
+`start_scored` runs whenever a run of the project ends, before its slot is filled, and at each sync pass of the project, which
 makes up for a restart of the API, a scorer deleted or held meanwhile, and a start refused. One analysis of an
 experiment is asked for at a time: 409 while its scoring or its run is going, the first kept by a unique index.
 """
@@ -119,21 +119,19 @@ def _going(experiment: str) -> HTTPException:
     return HTTPException(HTTPStatus.CONFLICT, f"An analysis of experiment {experiment} is already going")
 
 
-async def start_scored(state: State, project: str | None = None) -> list[str]:
-    """Start the analyses whose runs are all scored, of `project` or of every one; return the run ids started."""
+async def start_scored(state: State, project: str) -> list[str]:
+    """Start the project's analyses whose runs are all scored; return the run ids started."""
     query = (
-        select(AnalysisRequest.id, Project.name)
+        select(AnalysisRequest.id)
         .join(Project, Project.id == AnalysisRequest.project_id)
-        .where(AnalysisRequest.run_id.is_(None))
+        .where(Project.name == project, AnalysisRequest.run_id.is_(None))
         # the scheduler starts nothing in a paused project; what a person asked for goes on
         .where(or_(AnalysisRequest.by_cron.is_(False), Project.paused.is_(False)))
         .order_by(AnalysisRequest.id)
     )
-    if project is not None:
-        query = query.where(Project.name == project)
     async with state.sessions() as session:
-        waiting = [(row[0], row[1]) for row in await session.execute(query)]
-    started = [await _start_one(state, request_id, name) for request_id, name in waiting]
+        waiting = list(await session.scalars(query))
+    started = [await _start_one(state, request_id, project) for request_id in waiting]
     return [run_id for run_id in started if run_id is not None]
 
 
@@ -197,32 +195,32 @@ def _utc(when: datetime) -> datetime:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-async def start_due_analyses(state: State, now: datetime | None = None) -> list[str]:
+async def start_due_analyses(state: State, project: str, now: datetime | None = None) -> list[str]:
     """
-    Ask for the analyses whose `analyze` cron fired since their anchor (`_anchor`); return the run ids started.
+    Ask for the project's analyses whose `analyze` cron fired since their anchor (`_anchor`); return the run ids started.
 
-    None for a paused project. One whose scorers score first starts later (`start_scored`).
+    None while it is paused. One whose scorers score first starts later (`start_scored`).
     """
     now = now or datetime.now(UTC)
     started: list[str] = []
     async with state.sessions() as session:
-        projects = list(await session.scalars(select(Project).where(Project.paused.is_(False))))
-    for project in projects:
-        experiments = await declared(state.settings, ref_of(project)) or {}
-        for name, config in experiments.items():
-            if config.analyze is None:
+        row = await session.scalar(select(Project).where(Project.name == project, Project.paused.is_(False)))
+    if row is None:
+        return started
+    experiments = await declared(state.settings, ref_of(row)) or {}
+    for name, config in experiments.items():
+        if config.analyze is None:
+            continue
+        async with state.sessions() as session:
+            anchor = await _anchor(session, row, name)
+            fired = croniter(config.analyze, now).get_prev(datetime)
+            if anchor is None or _utc(fired) <= _utc(anchor):
                 continue
-            async with state.sessions() as session:
-                anchor = await _anchor(session, project, name)
-                fired = croniter(config.analyze, now).get_prev(datetime)
-                if anchor is None or _utc(fired) <= _utc(anchor):
-                    continue
-                try:
-                    asked = await request_analysis(state, session, project, name, config.scorers, by_cron=True)
-                except HTTPException as exc:
-                    # one going, its project refused or its pool full: the next pass tries again
-                    log.info("experiment_analysis_skipped", project=project.name, experiment=name, detail=exc.detail)
-                    continue
-                if asked.run_id is not None:
-                    started.append(asked.run_id)
+            try:
+                asked = await request_analysis(state, session, row, name, config.scorers, by_cron=True)
+            except HTTPException as exc:  # one going, its project refused or its pool full: the next pass tries again
+                log.info("experiment_analysis_skipped", project=project, experiment=name, detail=exc.detail)
+                continue
+            if asked.run_id is not None:
+                started.append(asked.run_id)
     return started

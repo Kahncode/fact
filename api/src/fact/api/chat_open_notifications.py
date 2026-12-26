@@ -15,14 +15,12 @@ The sweep reads the open chats on open tasks alone (`_open_chats`: the planning 
 the task's open mirror row), never the history of every run or message.
 """
 
-from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from fact.api.mirror.compute import has_label, is_ready
 from fact.api.mirror.store import aware
 from fact.api.notification_resolve import resolve
-from fact.api.quiet import not_about
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
@@ -58,8 +56,8 @@ def _newest_counted() -> ColumnElement[bool]:
     return not_(exists(later))
 
 
-async def _open_chats(session: AsyncSession) -> list[OpenChat]:
-    """Read the unsettled chats (`fact.api.open_chats`) on ready tasks: few, however long the history."""
+async def _open_chats(session: AsyncSession, project_id: int) -> list[OpenChat]:
+    """Read the project's unsettled chats (`fact.api.open_chats`) on ready tasks: few, however long the history."""
     said = exists(select(TaskMessage.id).where(TaskMessage.run_id == Run.id))
     discarded = exists(
         select(RunOutputRow.run_id).where(
@@ -71,6 +69,7 @@ async def _open_chats(session: AsyncSession) -> list[OpenChat]:
         .join(Project, Project.id == Run.project_id)
         .join(MirroredTask, and_(MirroredTask.key == Run.task_key, MirroredTask.project == Project.name))
         .where(
+            Run.project_id == project_id,
             Run.trigger == RunTrigger.PLAN,
             or_(Run.outcome.is_(None), Run.outcome != RunOutcome.SUCCEEDED),
             MirroredTask.state == "open",
@@ -99,16 +98,10 @@ async def _last_message(session: AsyncSession, run: Run) -> TaskMessage | None:
     return await session.scalar(query)
 
 
-async def notify_open_chats(session: AsyncSession, now: datetime, skip: Collection[str] = ()) -> list[str]:
-    """
-    Send the `chat_open` of each chat holding a ready task whose last message is `QUIET` old; return their keys.
-
-    None for the projects `skip`.
-    """
+async def notify_open_chats(session: AsyncSession, now: datetime, project_id: int) -> list[str]:
+    """Send the `chat_open` of each chat of the project holding a ready task whose last message is `QUIET` old; return their keys."""
     sent: list[str] = []
-    for chat in await _open_chats(session):
-        if chat.row.project in skip:
-            continue
+    for chat in await _open_chats(session, project_id):
         message = await _last_message(session, chat.run)
         if message is None or now - (aware(message.at) or now) < QUIET:
             continue
@@ -133,16 +126,16 @@ async def notify_open_chats(session: AsyncSession, now: datetime, skip: Collecti
     return sent
 
 
-async def resolve_settled(session: AsyncSession, skip: Collection[str] = ()) -> int:
-    """Resolve each `chat_open` whose chat no longer holds a ready task: settled, or the task not ready; return how many."""
+async def resolve_settled(session: AsyncSession, project_id: int) -> int:
+    """Resolve each `chat_open` of the project whose chat no longer holds a ready task: settled, or the task not ready; return how many."""
     asked = select(Notification.id, Notification.run_id).where(
         Notification.notification_type == NotificationType.CHAT_OPEN,
         Notification.resolved_at.is_(None),
-        not_about(skip),
+        Notification.project_id == project_id,
     )
     found = (await session.execute(asked)).all()
     if not found:
         return 0
-    still = {chat.run.id for chat in await _open_chats(session)}
+    still = {chat.run.id for chat in await _open_chats(session, project_id)}
     stale = [id_ for id_, run_id in found if run_id not in still]
     return await resolve(session, Notification.id.in_(stale)) if stale else 0

@@ -7,11 +7,10 @@ notification says so (`fact.api.held_notifications.held_body`). Before it is due
 
 `notify_due` is called over the mirror's rows once they are recomputed: after a hydrate (`fact.api.mirror.hydrate`), over
 the rows its refresh read (every one the change can move, with what its rules read),
-so a write-through that closes its last blocker brings it in at once, and in each sync pass's sweep (`fact.api.sync.run`).
+so a write-through that closes its last blocker brings it in at once, and in each sync pass's sweep of its project (`notify_due_of`).
 `notify_held` keeps it to one per hold.
 """
 
-from collections.abc import Collection
 from datetime import datetime
 
 from fact.api.held_notifications import Due, held_rows, is_held, notify_held
@@ -20,18 +19,19 @@ from fact.api.mirror.reads import with_blockers
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-async def notify_due(
-    session: AsyncSession, now: datetime, rows: Rows | None = None, *, skip: Collection[str] = ()
-) -> list[str]:
-    """Add the `task_held` of every held human task now due that has none (but for `skip`); return their keys."""
-    if rows is None:  # the sweep: the held rows and what their rules read, never the whole table
-        rows = await with_blockers(session, await held_rows(session, skip))
+async def notify_due(session: AsyncSession, now: datetime, rows: Rows, project: str | None = None) -> list[str]:
+    """Add the `task_held` of each held human task of `rows` (of `project`, when given) now due that has none; return their keys."""
     notified: list[str] = []
     for row in list(rows.values()):
-        if row.project in skip:
+        if project is not None and row.project != project:
             continue
         if row.minimal or not is_human(row) or not is_held(row) or human_waits(row, rows):
             continue
         if await notify_held(session, row, now, Due(tuple(closed_unfinished(row, rows)))):
             notified.append(row.key)
     return notified
+
+
+async def notify_due_of(session: AsyncSession, now: datetime, project: str) -> list[str]:
+    """Do `notify_due` for the project's held tasks: the sweep, reading them and what their rules read alone."""
+    return await notify_due(session, now, await with_blockers(session, await held_rows(session, project)), project)
