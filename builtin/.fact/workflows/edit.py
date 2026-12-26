@@ -2,9 +2,9 @@
 Edit: a project admin changes a project's `.fact/` by talking to an agent, and gets a PR to review (AI edit).
 
 `docs/spec/ui-chats.md`, AI edit. A built-in workflow (`docs/spec/project-config.md`, Built-in workflows): its run is the
-project's own, of its session task `fact:<project>/edit-<n>`, the person's first message its body, on the
-project's runner and pool, at its cost. It runs on fact's own code and prompts, served apart from
-the project's `.fact/`, so it works on a project whose `.fact/` is refused.
+project's own, of its session task `fact:<project>/edit-<n>`, the person's first message its body, on the project's
+runner and pool, at its cost. It runs on fact's own code and prompts, served apart from the project's `.fact/`, so it
+works on a project whose `.fact/` is refused.
 
 One `Interactive` step on fact's prompt `edit`, given fact's SDK API snapshot (`$sdk_api`) and the authoring
 rules (`$shared_authoring_*`, one text per domain, which the docs for agents publish too), in a light workspace: the

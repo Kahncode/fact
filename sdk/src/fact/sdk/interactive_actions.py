@@ -2,10 +2,11 @@
 The person's actions on an `Interactive` step (the `send_message` update): which it takes now, and how.
 
 One action at a time. A message sent before the agent's first reply joins the first turn (`Session.early`,
-`fact.sdk.interactive_early`). While a later turn runs (or a message waits to start the next one), a message is held as the next
-turn's (`Session.queued`, one at most: another replaces it, and `SessionAck` says so) and Cancel drops it; everything
-else is refused (`fact.sdk.interactive_session.action_refusal`). While only the last turn's save runs, the session
-waits for the person: a message is taken as sent, and its turn starts once the save ended (`fact.sdk.interactive`).
+`fact.sdk.interactive_early`). While a later turn runs (or a message waits to start the next one), a message is held as
+the next turn's (`Session.queued`, one at most: another replaces it, and `SessionAck` says so) and Cancel drops it;
+everything else is refused (`fact.sdk.interactive_session.action_refusal`). While only the last turn's save runs, the
+session waits for the person: a message is taken as sent, and its turn starts once the save ended
+(`fact.sdk.interactive`).
 """
 
 from temporalio import workflow
@@ -40,9 +41,9 @@ class InteractiveActionSteps(InteractiveTurnSteps):
         """
         Take a validated action; one that another got ahead of is refused.
 
-        A message before the first reply joins the first turn. Another while a turn runs (or right after another message, before its turn starts) is held as the next
-        turn's (`Session.queued`), replacing one held already; Cancel drops it. Workflow state: a worker that restarts
-        replays the update, so the message is still held.
+        A message before the first reply joins the first turn. Another while a turn runs (or right after another
+        message, before its turn starts) is held as the next turn's (`Session.queued`), replacing one held already;
+        Cancel drops it. Workflow state: a worker that restarts replays the update, so the message is still held.
         """
         if (problem := self._refusal(action)) is not None:
             raise ApplicationError(problem)
