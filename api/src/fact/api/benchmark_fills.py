@@ -5,9 +5,10 @@ A fill names points (`BenchmarkFill.points`) and runs their missing repetitions 
 (`fact.api.benchmark_starts`), one at a time per task, until every one is full. A project has at most one open: a
 trigger during it adds its points to it. `fill` takes, for each benchmark task asked (every one not deleted, or one),
 the latest point of the *current key*: the config version and fact version its runner last made current
-(`BenchmarkState`, `record_current`); none yet makes one, with the project's `repetitions`. A full point is never run
-again: the same key gives the same setup. A `drift` fill makes a new point beside a full one of the current key, to
-measure what changed outside the code. A point of another key is never filled (`still_fills`).
+(`BenchmarkState`, `record_current`); none yet makes one, with the project's `repetitions`. The fill keeps its points in
+the order they run: what a person asked for (`RUN`) goes before the timeline's. A full point is never run again: the
+same key gives the same setup. A `drift` fill makes a new point beside a full one of the current key, to measure what
+changed outside the code. A point of another key is never filled (`still_fills`).
 
 A fill keeps the timeline alone: a comparison's runs are its own (`fact.api.comparison_steps`), though its default's
 are the current key's ordinary runs, on the point a fill would fill (`point_at`).
@@ -125,7 +126,9 @@ async def fill(
     if joined is None:
         joined = BenchmarkFill(project_id=project.id, points=[], triggers=[], scorers=[])
         session.add(joined)
-    joined.points = list(dict.fromkeys([*joined.points, *(point.id for point in points)]))
+    asked = [point.id for point in points]
+    ordered = [*asked, *joined.points] if trigger == RUN else [*joined.points, *asked]
+    joined.points = list(dict.fromkeys(ordered))
     joined.triggers = [*joined.triggers, trigger]
     joined.scorers = list(config.scorers)
     await session.commit()

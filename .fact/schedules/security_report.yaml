@@ -7,4 +7,3 @@ cron: "0 0 1 1 *"
 workflow: report
 prompt: security_report
 type: chore
-priority: low

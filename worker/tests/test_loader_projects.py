@@ -93,7 +93,7 @@ async def test_a_version_whose_project_yaml_is_refused_is_its_own_problem(
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:
     project = _project()
-    config = f"name: {project}\nfact: '~0.31'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
+    config = f"name: {project}\nfact: '~0.32'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
     home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config})
     home.push({".fact/project.yaml": config + "runner_pool: gpu\n"})
     refused: list[Refused] = []

@@ -740,6 +740,24 @@
         "title": "AuthorType",
         "type": "string"
       },
+      "BackgroundRun": {
+        "description": "The background run a project would start next: a scoring run's or a benchmark run's task.",
+        "properties": {
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/RunTrigger"
+          }
+        },
+        "required": [
+          "task_key",
+          "trigger"
+        ],
+        "title": "BackgroundRun",
+        "type": "object"
+      },
       "BaseTokenIn": {
         "properties": {
           "repository": {
@@ -5875,6 +5893,55 @@
         "title": "PlanIn",
         "type": "object"
       },
+      "PlannedBackground": {
+        "description": "A background run given the start kept for it, before a ready task.",
+        "properties": {
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/BackgroundRun"
+          }
+        },
+        "required": [
+          "project",
+          "run",
+          "before"
+        ],
+        "title": "PlannedBackground",
+        "type": "object"
+      },
       "PlannedBy": {
         "description": "The planning session that created a task (`fact.api.task_planned_by`): its run and the run's task, the session.",
         "properties": {
@@ -7754,6 +7821,11 @@
       "ReadyTask": {
         "description": "A ready task of the task mirror with no run in progress and none that ended otherwise.",
         "properties": {
+          "due": {
+            "default": false,
+            "title": "Due",
+            "type": "boolean"
+          },
           "failed_runs": {
             "default": 0,
             "title": "Failed Runs",
@@ -10336,6 +10408,13 @@
       },
       "SchedulerPreview": {
         "properties": {
+          "background": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedBackground"
+            },
+            "title": "Background",
+            "type": "array"
+          },
           "pools": {
             "items": {
               "$ref": "#/components/schemas/PoolLoad"

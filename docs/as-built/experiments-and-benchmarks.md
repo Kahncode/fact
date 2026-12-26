@@ -105,7 +105,7 @@ A run the scorer leaves out keeps waiting and a later batch takes it again, unti
 
 A scoring run is a dry run of the scorer task (trigger `score`) on the scorer's oldest waiting runs, up to its `batch`. Being a run of its own task, its cost sits on its own row, and the scored task's run in progress, failure cap and handoff note are left alone.
 
-It is a background run: the scheduler starts one only when a pool can take it and its project has no ready task and no run asking for its slot back, one per call. A scorer task has one run at a time.
+It is a background run: the scheduler starts one when a pool can take it and its project has no ready task, or on the [start kept for one](scheduler.md#background-runs), and never while a run asks for its slot back. A scorer task has one run at a time.
 
 A scorer task is held as any task is, by the failure cap over its failed scoring runs and by `fact:needs-human` ([task holds](task-holds.md)).
 
@@ -217,6 +217,8 @@ A changed key asks for a fill while `on_change` is on. The `drift` cron, read at
 Each task says where it stands against the current key (`fact.api.benchmark_progress`): `never_run`, `waiting`, `running`, `up_to_date` or `outdated`, and which comparisons going now use it (`comparisons`). `GET .../benchmarks/fill` says how far the open fill is and what asked for it, and answers null once its runs ended.
 
 **Run** fills one task or all of them. It answers 409 when no version was made current yet.
+
+The fill's runs start in the order of its points, where those **Run** asked for come before the timeline's.
 
 A fill runs the timeline's runs alone. The runs a comparison makes with a variant forced are in no fill, no progress and no point the API shows.
 

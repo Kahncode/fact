@@ -44,8 +44,48 @@ class WantedRun:
     arm: str
 
 
-async def settle(session: AsyncSession, project_id: int) -> dict[int, tuple[Scope, list[CountedRun]]]:
+Going = dict[int, tuple[Scope, list[CountedRun]]]  # each comparison going, over the tasks it keeps, with their runs
+
+
+@dataclass(frozen=True)
+class _Standing:
+    """Where a comparison not ended yet stands, from its runs."""
+
+    scope: Scope  # over the tasks it keeps
+    runs: list[CountedRun]  # of those tasks
+    left_out: dict[str, str]  # the tasks it runs no more, with why
+
+    @property
+    def done(self) -> bool:
+        wanted = len(self.scope.tasks) * len(self.scope.arms) * self.scope.runs_each
+        return sum(run.ended for run in self.runs) >= wanted  # with no task kept too
+
+
+async def settle(session: AsyncSession, project_id: int) -> Going:
     """Leave out the tasks and end the comparisons their runs say; return those still going with their runs. Commits."""
+    standings = await _standings(session, project_id)
+    if not standings:
+        return {}
+    for scope_id, standing in standings.items():
+        await _leave_out(session, scope_id, standing.left_out)
+        if not standing.scope.tasks:
+            await end(session, [scope_id], ComparisonEnding.ENDED_EARLY, NO_TASK_LEFT)
+        elif standing.done:
+            await end(session, [scope_id], ComparisonEnding.FINISHED)
+    await session.commit()
+    return _going(standings)
+
+
+async def still_going(session: AsyncSession, project_id: int) -> Going:
+    """Return what `settle` would, writing nothing: for the scheduler's preview."""
+    return _going(await _standings(session, project_id))
+
+
+def _going(standings: dict[int, _Standing]) -> Going:
+    return {scope_id: (each.scope, each.runs) for scope_id, each in standings.items() if not each.done}
+
+
+async def _standings(session: AsyncSession, project_id: int) -> dict[int, _Standing]:
     scopes = await open_scopes(session, project_id)
     if not scopes:
         return {}
@@ -53,21 +93,14 @@ async def settle(session: AsyncSession, project_id: int) -> dict[int, tuple[Scop
     for run in await counted_runs(session, list(scopes.values())):
         runs[run.scope_id].append(run)
     live = await _live_tasks(session, {key for scope in scopes.values() for key in scope.tasks})
-    going: dict[int, tuple[Scope, list[CountedRun]]] = {}
+    standings: dict[int, _Standing] = {}
     for scope_id, scope in scopes.items():
         out = dict.fromkeys(unreached(runs[scope_id]), UNREACHED)
         out |= dict.fromkeys((key for key in scope.tasks if key not in live), TASK_DELETED)
-        await _leave_out(session, scope_id, out)
         kept = tuple(key for key in scope.tasks if key not in out)
         counted = [run for run in runs[scope_id] if run.task_key in kept]
-        if not kept:
-            await end(session, [scope_id], ComparisonEnding.ENDED_EARLY, NO_TASK_LEFT)
-        elif sum(run.ended for run in counted) >= len(kept) * len(scope.arms) * scope.runs_each:
-            await end(session, [scope_id], ComparisonEnding.FINISHED)
-        else:
-            going[scope_id] = (_over(scope, kept), counted)
-    await session.commit()
-    return going
+        standings[scope_id] = _Standing(_over(scope, kept), counted, out)
+    return standings
 
 
 async def settle_project(state: State, project: str) -> None:
@@ -102,7 +135,7 @@ async def end(session: AsyncSession, ids: Sequence[int], ending: ComparisonEndin
     log.info("comparison_ended", comparisons=list(ids), ending=ending, reason=reason)
 
 
-def wanted_runs(going: dict[int, tuple[Scope, list[CountedRun]]], busy: set[str]) -> list[WantedRun]:
+def wanted_runs(going: Going, busy: set[str]) -> list[WantedRun]:
     """Return the next run each comparison misses on each of its tasks not in `busy`, the oldest comparison's first."""
     found: list[WantedRun] = []
     for scope_id, (scope, runs) in going.items():
@@ -120,14 +153,17 @@ async def busy_tasks(session: AsyncSession, keys: set[str]) -> set[str]:
     return set(await session.scalars(query))
 
 
+def undeclared(scope: Scope, config: ProjectConfig) -> str | None:
+    """Return why `config` no longer declares what the comparison compares; None when it does."""
+    if scope.experiment not in config.experiments:
+        return f"The project no longer declares the experiment {scope.experiment}."
+    gone = [v for v in scope.variants if not declares(config, Forced(experiment=scope.experiment, variant=v))]
+    return f"The project no longer declares the variant {gone[0]} of {scope.experiment}." if gone else None
+
+
 async def end_undeclared(session: AsyncSession, project_id: int, config: ProjectConfig) -> None:
     """End the comparisons still going of an experiment or a variant `config` no longer declares; commits."""
     for scope_id, scope in (await open_scopes(session, project_id)).items():
-        gone = [v for v in scope.variants if not declares(config, Forced(experiment=scope.experiment, variant=v))]
-        if not gone:
-            continue
-        reason = f"The project no longer declares the variant {gone[0]} of {scope.experiment}."
-        if scope.experiment not in config.experiments:
-            reason = f"The project no longer declares the experiment {scope.experiment}."
-        await end(session, [scope_id], ComparisonEnding.ENDED_EARLY, reason)
+        if (reason := undeclared(scope, config)) is not None:
+            await end(session, [scope_id], ComparisonEnding.ENDED_EARLY, reason)
     await session.commit()
