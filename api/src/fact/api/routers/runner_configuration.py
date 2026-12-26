@@ -39,6 +39,7 @@ class RunnerConfigurationErrorIn(BaseModel):
     stage_id: str | None = Field(default=None, max_length=100)  # the step that raised it
     file: str | None = Field(default=None, max_length=500)  # of an error of the workflow's code; None: the machine's
     line: int | None = Field(default=None, ge=1)
+    home_sha: str | None = Field(default=None, max_length=40)  # the home's commit holding `file`; None: not its own
 
 
 @router.post("/runs/{run_id}/runner-configuration-error", dependencies=[RUNNER, runner(run=True)])
@@ -59,7 +60,7 @@ async def pause_misconfigured_pool(
     reason = machine_reason(body.machine, body.reason) if body.machine and body.file is None else body.reason
     detail = {"machine": body.machine, "step": body.stage_id, "reason": body.reason}
     pause, changed = await pool_pauses.pause_misconfigured(
-        session, pool, reason, run, detail, where=(body.file, body.line)
+        session, pool, reason, run, detail, where=(body.file, body.line, body.home_sha)
     )
     if changed:
         background.add_task(keep_soon, settings, request.app.state.sessions, [name])

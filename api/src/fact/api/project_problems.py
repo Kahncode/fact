@@ -49,9 +49,11 @@ from datetime import UTC
 from fact.api.project_problem_branches import DEFAULT_BRANCH_RED, red_branch_problems
 from fact.api.project_problem_model import (
     ProblemCase,
+    ProblemLink,
     ProblemState,
     ProjectProblem,
     file_link,
+    file_text,
     pool_name,
     problem_of,
     refusal_of,
@@ -184,7 +186,11 @@ def _paused(state: ProblemState, pause: PoolPause) -> ProjectProblem:
         title = f"Runner pool `{name}` paused by an error in a workflow's code: {pause.reason}"
         refusal = Refusal(refusal_class=RefusalClass.PROJECT, file=pause.file, line=pause.line)
         headline = f"Workflow code error stops pool `{name}`"
-        file = file_link(state, pause.file, pause.line)
+        # a base's or fact's own file is not in the home: named, never linked
+        if pause.home_sha:
+            file = file_link(state, pause.file, pause.line, pause.home_sha)
+        else:
+            file = ProblemLink(text=file_text(pause.file, pause.line))
         error = pause.reason.removeprefix(f"{pause.file}, line {pause.line}: ")  # as the run's `CodeError` writes it
     elif pause.misconfigured:
         case, severity = ProblemCase.POOL_MISCONFIGURED, NotificationSeverity.ERROR

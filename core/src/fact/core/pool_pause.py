@@ -50,6 +50,7 @@ class PoolPause(BaseModel):
     # fact's own for an error a workflow's code raised: where; None for every other pause
     file: str | None = None
     line: int | None = None
+    home_sha: str | None = None  # the home's commit holding `file`; None when the file is not the home's own
 
     @field_validator("paused_until", "set_at", "since")
     @classmethod

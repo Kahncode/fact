@@ -33,7 +33,7 @@ Two more cases have names in the model, `repository_to_confirm` and `deprecated_
 
 Each problem carries its line as data, so the web parses nothing out of a sentence: `headline` (what is wrong), then what the case has of `file` (a text and a GitHub link), `error` (the whole error), `checks` and `commit` (a red branch's). `title` stays the Inbox item's title, and `headline` is the title where a case sets no other.
 
-A refused version's file is linked at the refused commit. A workflow code error's is linked on the home's default branch, since a pool's pause keeps no commit. A machine not set up names it in the headline, split off the pause's reason by the API (`fact.core.pool_pause.split_machine_reason`).
+A refused version's file is linked at the refused commit. A workflow code error's is linked at the run's home commit only when the home has that file: the worker's activity looks in its home clone and the pause keeps the commit (`pool_pauses.home_sha`). A file of a base, of `stock`, of fact's built-in workflows or outside `.fact/` is named without a link. A machine not set up names it in the headline, split off the pause's reason by the API (`fact.core.pool_pause.split_machine_reason`).
 
 `ProblemBanner` (`web/src/components/home/banners.tsx`) shows the first problem on one line and "+2 more" for the others; which is open lives in the page only. Every page banner is a `Callout` with `banner`, whose line (`ui/banner-line.tsx`) measures whether its text is cut and is a button only then, or while a phone hides its second action.
 

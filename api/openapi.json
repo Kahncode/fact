@@ -6423,6 +6423,17 @@
             ],
             "title": "File"
           },
+          "home_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
+          },
           "line": {
             "anyOf": [
               {
@@ -9899,6 +9910,18 @@
               }
             ],
             "title": "File"
+          },
+          "home_sha": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
           },
           "line": {
             "anyOf": [

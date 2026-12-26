@@ -6332,6 +6332,8 @@ export interface components {
         PoolPause: {
             /** File */
             file?: string | null;
+            /** Home Sha */
+            home_sha?: string | null;
             /** Line */
             line?: number | null;
             /** Paused Until */
@@ -7581,6 +7583,8 @@ export interface components {
         RunnerConfigurationErrorIn: {
             /** File */
             file?: string | null;
+            /** Home Sha */
+            home_sha?: string | null;
             /** Line */
             line?: number | null;
             /** Machine */

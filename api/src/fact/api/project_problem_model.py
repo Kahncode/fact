@@ -149,6 +149,11 @@ def file_link(state: ProblemState, path: str | None, line: int | None, sha: str 
     ref = sha or state.home_branch
     if path.endswith("/"):
         return ProblemLink(text=path, url=f"https://github.com/{state.home_repo}/tree/{ref}/{path.rstrip('/')}")
-    text = f"{path}, line {line}" if line else path
     anchor = f"#L{line}" if line else ""
-    return ProblemLink(text=text, url=f"https://github.com/{state.home_repo}/blob/{ref}/{path}{anchor}")
+    url = f"https://github.com/{state.home_repo}/blob/{ref}/{path}{anchor}"
+    return ProblemLink(text=file_text(path, line), url=url)
+
+
+def file_text(path: str, line: int | None) -> str:
+    """Name a file and its line."""
+    return f"{path}, line {line}" if line else path

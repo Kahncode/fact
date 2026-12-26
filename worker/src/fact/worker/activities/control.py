@@ -10,7 +10,7 @@ Control activities: bookkeeping a workflow needs around its steps.
 - `read_pool_hold`: before a step that needs the runner, whether the run's pool's pause holds it
   (`GET /runs/{id}/pool-hold`, `fact.sdk.pool_holds`); it returns the hold, none when the run may go on.
 - `pause_misconfigured_pool`: a step raised a runner configuration error: pause the run's pool until a person resumes it
-  (`POST /runs/{id}/runner-configuration-error`); sending the same error again changes nothing, so a retry is harmless.
+  (`POST /runs/{id}/runner-configuration-error`), with the home's SHA when a code error's file is the home's own; sending the same error again changes nothing, so a retry is harmless.
 - `record_output`: store what the run produced (a change set and its state), by run and key; recording it again
   replaces it, so a retry is harmless.
 - `record_message`: a message joins the task's conversation (`fact.core.conversation`), by run and key; recording it
@@ -23,7 +23,9 @@ Control activities: bookkeeping a workflow needs around its steps.
   reached it while it ran (`fact.sdk.agents`); the list replaces the row's, so a retry is harmless.
 """
 
+import asyncio
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -50,6 +52,7 @@ from fact.core.conversation import RecordMessageInput
 from fact.core.enums import RunStatus
 from fact.core.logging import bind_run, get_logger
 from fact.core.pool_pause import PoolHoldAnswer
+from fact.core.project_extends import FACT_DIR
 from fact.core.slot_grants import RunSlotAnswer
 from fact.core.step_inputs import StepInstructionsInput, StepOutcomeInput
 from fact.core.turn_timings import TIMING_EVENT, TIMINGS_KEY
@@ -75,12 +78,18 @@ class ControlActivities:
         *,
         home_sha: str | None = None,
         config_version: str | None = None,
+        home_clone: Path | None = None,
     ) -> None:
-        """`home_sha` and `config_version`: the project version these activities serve, recorded with its runs."""
+        """
+        `home_sha` and `config_version`: the project version these activities serve, recorded with its runs.
+
+        `home_clone`: the home checked out at `home_sha`; None where no `.fact/` file of the version is the home's.
+        """
         self._base = api_base_url.rstrip("/") + API_PREFIX
         self._http = http_client
         self._home_sha = home_sha
         self._config_version = config_version
+        self._home_clone = home_clone
 
     @activity.defn(name=RECORD_RUN_STARTED)
     async def record_run_started(self, spec: RunStartedInput) -> None:
@@ -124,9 +133,16 @@ class ControlActivities:
     @activity.defn(name=PAUSE_MISCONFIGURED_POOL)
     async def pause_misconfigured_pool(self, spec: MisconfiguredPoolInput) -> None:
         body = spec.model_dump(mode="json", exclude={"run_id"})
+        body["home_sha"] = await asyncio.to_thread(self._home_sha_holding, spec.file)
         await self._send(spec.run_id, "post", f"{self._base}/runs/{spec.run_id}/runner-configuration-error", body)
         with bind_run(spec.run_id):
             log.warning("pool_misconfigured", machine=spec.machine, stage=spec.stage_id, reason=spec.reason)
+
+    def _home_sha_holding(self, file: str | None) -> str | None:
+        """Return the home's SHA when `file` is a `.fact/` file of its own, not one of a base or of fact."""
+        if self._home_clone is None or file is None or not file.startswith(f"{FACT_DIR}/"):
+            return None
+        return self._home_sha if (self._home_clone / file).is_file() else None
 
     @activity.defn(name=RECORD_OUTPUT)
     async def record_output(self, spec: RecordOutputInput) -> None:

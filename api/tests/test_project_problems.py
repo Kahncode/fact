@@ -103,22 +103,31 @@ async def test_a_refusal_is_an_error_while_no_version_runs_and_a_warning_once_on
     [
         (
             "runner `studio-mac`: harness codex needs CODEX_API_KEY",
-            (None, None),
+            (None, None, None),
             ("Runner not set up: `studio-mac`, pool `docker`", "harness codex needs CODEX_API_KEY", None),
         ),
         (
             ".fact/workflows/standard.py, line 41: TypeError: boom",
-            (".fact/workflows/standard.py", 41),
+            (".fact/workflows/standard.py", 41, "b" * 40),
             (
                 "Workflow code error stops pool `docker`",
                 "TypeError: boom",
-                "https://github.com/Kahncode/fact/blob/main/.fact/workflows/standard.py#L41",
+                f"https://github.com/Kahncode/fact/blob/{'b' * 40}/.fact/workflows/standard.py#L41",
             ),
+        ),
+        (  # a base's or fact's own file: not in the home, so no link
+            ".fact/workflows/standard.py, line 41: TypeError: boom",
+            (".fact/workflows/standard.py", 41, None),
+            ("Workflow code error stops pool `docker`", "TypeError: boom", None),
         ),
     ],
 )
 async def test_a_pool_stopped_by_fact_says_what_is_wrong_and_the_whole_error_apart(
-    app: FastAPI, client: AsyncClient, reason: str, where: tuple[str | None, int | None], line: tuple[str, ...]
+    app: FastAPI,
+    client: AsyncClient,
+    reason: str,
+    where: tuple[str | None, int | None, str | None],
+    line: tuple[str | None, ...],
 ) -> None:
     await _heartbeat(client, "m1")
     await add_run(client, 1, "fact:fact/a", project="fact", status="running")
