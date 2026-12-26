@@ -7,15 +7,18 @@ import { ComparisonsView } from "@/components/improve/comparisons-view";
 import { ExperimentView } from "@/components/improve/experiment-page";
 import { ExperimentsView } from "@/components/improve/experiments-view";
 import { NewComparisonView } from "@/components/improve/new-comparison";
+import { ScorerView } from "@/components/improve/scorer-page";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { parseNewComparison } from "@/lib/comparisons";
+import { parseScorerSearch } from "@/lib/scorer-search";
 import { projectRoute } from "@/project-routes";
 
 // A project's Improve tab (docs/spec/experiments.md, The Improve tab), its views picked in its
 // sidebar: Benchmarks (`improve/benchmarks`, the tab's default, so `improve` opens it), a benchmark task
 // (`improve/benchmarks/<key>`, the key one encoded segment), Comparisons (`improve/comparisons`, one at
 // `improve/comparisons/<id>`, the form that starts one at `improve/new-comparison`), Experiments (`improve/experiments`, an experiment at
-// `improve/experiments/<name>`) and Scorers (`improve/scorers`).
+// `improve/experiments/<name>`) and Scorers (`improve/scorers`, a scorer at `improve/scorers/<name>`, its score
+// and its runs' order in the URL).
 
 export const projectImproveRoute = createRoute({
   getParentRoute: () => projectRoute,
@@ -99,6 +102,24 @@ export const projectScorersRoute = createRoute({
   },
 });
 
+export const projectScorerRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "improve/scorers/$name",
+  validateSearch: parseScorerSearch,
+  component: function ProjectScorer() {
+    const { project, name } = projectScorerRoute.useParams();
+    const navigate = projectScorerRoute.useNavigate();
+    return (
+      <ScorerView
+        project={project}
+        name={name}
+        search={projectScorerRoute.useSearch()}
+        onSearchChange={(search) => void navigate({ search, replace: true })}
+      />
+    );
+  },
+});
+
 export const IMPROVE_ROUTES = [
   projectImproveRoute,
   projectBenchmarksRoute,
@@ -109,4 +130,5 @@ export const IMPROVE_ROUTES = [
   projectExperimentsRoute,
   projectExperimentRoute,
   projectScorersRoute,
+  projectScorerRoute,
 ] as const;

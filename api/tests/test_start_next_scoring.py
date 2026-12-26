@@ -169,7 +169,15 @@ async def test_failing_scoring_runs_stop_starting_at_the_failure_cap(
     async with app.state.sessions() as session:
         task = await store.find(session, TASK)
         assert task is not None
-        assert "fact:needs-human" in task.labels  # held as every task: a person's Done releases it
+        assert "fact:needs-human" in task.labels  # held as every task: a person's Reschedule releases it
+    scorers = f"/api/v1/projects/{PROJECT}/scorers"
+    assert (await client.get(f"{scorers}/{SCORER}")).json()["held"] is True
+    assert [each["held"] for each in (await client.get(scorers)).json()] == [True]
+
+    released = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{TASK}/release", json={"instructions": ""})
+
+    assert released.status_code == HTTPStatus.OK, released.text
+    assert (await client.get(f"{scorers}/{SCORER}")).json()["held"] is False
 
 
 async def test_a_scoring_run_never_starts_while_a_ready_task_waits(app: FastAPI, temporal: FakeTemporal) -> None:

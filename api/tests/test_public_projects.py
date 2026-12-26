@@ -25,6 +25,7 @@ from fact.core.enums import ProjectVisibility, StepStatus
 from fact.core.exposures import RunExposure
 from fact.core.gates import SessionState, SessionStatus, WorkflowStatus
 from fact.core.models import Notification, Project, Run, RunOutputRow, Step
+from fact.core.scorers import ScorerRow
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -63,7 +64,8 @@ async def seeded(app: FastAPI) -> FastAPI:
 
     One of each run's steps is a gate, whose chat a visitor of a public project reads.
 
-    Each task is also a benchmark task, and each run is exposed to an experiment, for the Improve tab's reads.
+    Each task is also a benchmark task, each run is exposed to an experiment, and each project has a scorer, for the
+    Improve tab's reads.
     """
     app.state.temporal = _Temporal()
     now = datetime.now(UTC)
@@ -102,6 +104,8 @@ async def seeded(app: FastAPI) -> FastAPI:
             session.add(RunOutputRow(run_id=run_id, key="k", output_type="proposal"))  # `_url` names an output `k`
             session.add(MirroredTask(key=_task(name), project=name, title="t", state="open", body="b"))
             session.add(BenchmarkTask(project_id=row.id, task_key=_task(name)))  # the task is a benchmark task too
+            scorer = {"name": "log", "task_key": f"fact:{name}/scorer-log", "version": "c"}  # `_url` names it
+            session.add(ScorerRow(project_id=row.id, **scorer))
             compared = {"experiment": "log", "variants": ["on"], "runs_each": 1, "config_version": "c"}
             compared |= {"id": COMPARISON_IDS[name], "project_id": row.id, "fact_version": "f"}
             session.add(Comparison(**compared))
@@ -145,7 +149,7 @@ def _routes(app: FastAPI) -> list[tuple[str, str, bool]]:
 
 
 def _url(path: str, name: str) -> str:
-    """Fill the path with project `name`'s run, task, stage and attempt."""
+    """Fill the path with project `name`'s run, task, stage and attempt, and ask for the score a scorer's reads need."""
     values = {
         "project": name,
         "run_id": f"r-{name}",
@@ -159,7 +163,7 @@ def _url(path: str, name: str) -> str:
         "notification_id": str(NOTIFICATION_IDS.get(name, 0)),
         "comparison_id": str(COMPARISON_IDS.get(name, 0)),
     }
-    return re.sub(r"{([^}]+)}", lambda m: values.get(m.group(1), "x"), path)
+    return re.sub(r"{([^}]+)}", lambda m: values.get(m.group(1), "x"), path) + "?score=quality"
 
 
 def _reads(app: FastAPI) -> list[str]:

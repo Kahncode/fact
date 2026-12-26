@@ -121,7 +121,10 @@ project.
 | `POST /api/v1/projects/{project}/resume` | admin | Let fact start the project's work again, its missed scheduled tasks too, filling its pools after the response. |
 | `GET /api/v1/projects/{project}/runs` | read | Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project. |
 | `GET /api/v1/projects/{project}/scorers` | read | List the project's scorers still defined, by name. |
+| `GET /api/v1/projects/{project}/scorers/{name}` | read | Return one of the project's scorers, with what the list gives for it. |
+| `GET /api/v1/projects/{project}/scorers/{name}/runs` | read | Return the runs that have the scorer's `score`, each once by its latest value: a page of `limit` after `offset`. |
 | `POST /api/v1/projects/{project}/scorers/{name}/score` | write | Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer. |
+| `GET /api/v1/projects/{project}/scorers/{name}/weeks` | read | Return each week of the last 90 days, oldest first, with its live runs' median, lowest and highest `score`. |
 | `POST /api/v1/projects/{project}/task-comparison` | admin | Compare the project's open tasks at GitHub with the mirror's at the next sync pass, correcting what differs. |
 | `GET /api/v1/projects/{project}/task-labels` | read | List every label the project's tasks carry, open and closed ones, sorted. |
 | `GET /api/v1/projects/{project}/task-queue` | read | Count the tasks of each group of the project's queue, and say what holds the whole project. |
