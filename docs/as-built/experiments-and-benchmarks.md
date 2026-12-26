@@ -117,7 +117,16 @@ The workspace is prepared at the scorer's first `checkout`, so a scorer that cal
 
 A live run's result is the head its PRs were last pushed at, compared with its fork point from the default branch. A dry run's result is its bundles on their bases. A result that cannot be reached is named `missing`, and the clone goes back to its branch.
 
-`GET /api/v1/projects/{project}/scorers` lists the scorers with the score names each wrote, what its last run ran as, what asks for it, how many runs it scored and its cost over 30 days.
+`GET /api/v1/projects/{project}/scorers` lists the scorers with the score names each wrote, what its last run ran as, what asks for it, how many runs it scored, its cost over 30 days, and whether its task is held (`held`, the `fact:needs-human` label). `/scorers/{name}` gives one of them, or 404.
+
+`file_url` links the scorer's file on GitHub only in a project that extends no base: with one, the file may be the base's, and the scorer's row does not say which.
+
+The scorer's page reads one of its scores at a time (`fact.api.scorer_scores`), and a run counts once, by its latest value of that score, as in a benchmark:
+
+- `/scorers/{name}/weeks?score=` gives each week of the last 90 days, the median, lowest and highest value and the count, over live runs only. A run counts in the week it ended, not the week it was scored: Score past runs would otherwise pile old runs on today. Weeks start on Monday, UTC, and one without a scored run has no spread.
+- `/scorers/{name}/runs?score=&order=` gives a page of the runs it scored, dry ones included, `latest`, `lowest` or `highest` first, with the whole count.
+
+SQL does the filters, the median, the order and the page.
 
 ## Experiments
 
@@ -248,13 +257,13 @@ A run still needs a point (`benchmark_runs.point_id`). The default's is the task
 
 | Route, under `/api/v1/projects/{project}` | What it does |
 | --- | --- |
-| `GET comparison-preview` | For what a start would take: how many runs, ended, going and left, and what those left would cost at each task's average. Refused as a start is. |
+| `GET comparison-preview` | For what a start would take: how many runs, ended, going and left, and what those left would cost at each task's average, with how many ended on each task. Refused as a start is. |
 | `POST comparisons` | Starts one. 404 for an experiment not declared, 422 for a variant or a task that cannot be compared or none chosen, 409 with no version current yet. |
-| `GET comparisons`, `GET comparisons/{id}` | A page of them, newest first, counted in SQL; one with its results, and why a waiting one waits: the project paused, ready tasks ahead, or background runs ahead. |
+| `GET comparisons`, `GET comparisons/{id}` | A page of them, or of one `experiment`'s, newest first, counted in SQL; one with its results, what its runs cost, whether the project still declares what it compares (`declared`), and why a waiting one waits (`fact.api.comparison_waits`): the project paused, how many ready tasks wait too (`more_ready` when that count stopped at the 10 the scheduler would try, so the page says "10 or more"), or background runs, with how many older comparisons go before it. |
 | `GET comparisons/{id}/runs` | A page of its runs, newest first, each saying when it was made before the comparison, or why it counts in no result. |
 | `POST comparisons/{id}/stop` | Stops it. One that ended by itself keeps its own end. 502 when Temporal refuses to stop a run: the comparison is stopped, and asking again retries its runs. |
 
-The results (`fact.api.comparison_results`) give each variant's ended and succeeded runs, then the medians of cost, machine time and scores over the succeeded ones alone. A run with a step of unknown cost has no cost there. A change is read on each task, then combined over the tasks both have: a geometric mean for cost and time, a mean difference for scores. An arm with fewer than 5 ended runs makes `too_few_runs` true. `report` is null: nothing writes one yet.
+The results (`fact.api.comparison_results`) give each variant's ended and succeeded runs, then the medians of cost, machine time and scores over the succeeded ones alone. A run with a step of unknown cost has no cost there. A change is read on each task, then combined over the tasks both have: a geometric mean for cost and time, a mean difference for scores. An arm with fewer than 5 ended runs makes `too_few_runs` true. A change over every task is `clear` when at most 5% of the ways to deal each task's runs to the two arms (every way, or 200 at random when there are more) change as much on the same side, by means, as many ways share a median. Drawing again from each task's own runs would not do: a task with one run per arm always draws the same, so chance would read as clear. `report`, and its `verdict` in the list, are null: nothing writes one yet.
 
 A comparison forces a variant on its runs, as [Run on a task](#run-on-a-task) does on a live run.
 
@@ -262,4 +271,4 @@ A comparison forces a variant on its runs, as [Run on a task](#run-on-a-task) do
 
 Every reader of a project reads its benchmarks, comparisons, experiments and scorers, an anonymous visitor of a public project included. A comparison's preview needs a signed-in reader. Their other routes need write access, a comparison's stop included, and an experiment's Ship and Stop an admin.
 
-`GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which work out every item's points, arms and costs.
+`GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, comparisons, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which work out every item's points, arms and costs.

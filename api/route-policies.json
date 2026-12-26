@@ -594,10 +594,28 @@
     "policy": "project(read, by_project(project), anonymous)"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/scorers/{name}",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/scorers/{name}/runs",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/scorers/{name}/score",
     "class": "user",
     "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/scorers/{name}/weeks",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "GET",

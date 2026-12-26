@@ -220,6 +220,6 @@ Migrations are additive, because two worker generations share one database durin
 
 ## Tests on Postgres
 
-The tests run on SQLite. With `FACT_TEST_DATABASE_URL` naming a Postgres server, each core and API database test gets a database of its own there, dropped afterwards, as in CI's `postgres` job.
+The tests run on SQLite. With `FACT_TEST_DATABASE_URL` naming a Postgres server, each core and API database test gets a database of its own there, dropped afterwards, as in CI's `postgres` job (3 shards, `testing/shard.py`).
 
 API tests get a copy of a database migrated once per session: copying a template is much faster than migrating each time. Tests of one engine's own mechanics run only on that engine.

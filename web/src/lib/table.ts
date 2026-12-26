@@ -43,11 +43,15 @@ export interface GroupPages {
   end: ReactNode;
 }
 
-/** The rows under their groups, in `order` (then any other group as first met); one untitled group without `group`. */
+/**
+ * The rows under their groups, in `order` (then any other group as first met); one untitled group without `group`. A
+ * group without a row is left out, but with `keepEmpty`.
+ */
 export function sections<T>(
   rows: readonly T[],
   group: ((row: T) => string) | undefined,
   order: readonly string[] = [],
+  keepEmpty = false,
 ): Section<T>[] {
   if (!group) return [{ title: undefined, rows: [...rows] }];
   const found = new Map<string, T[]>(order.map((title) => [title, []]));
@@ -56,7 +60,7 @@ export function sections<T>(
     found.set(title, [...(found.get(title) ?? []), row]);
   }
   return [...found]
-    .filter(([, each]) => each.length > 0)
+    .filter(([, each]) => keepEmpty || each.length > 0)
     .map(([title, each]) => ({ title, rows: each }));
 }
 

@@ -166,7 +166,7 @@ An action that deletes what cannot be got back (Discard a planning draft, an ans
 - what it deletes, and what stays;
 - a secondary Cancel and a destructive button naming the action, never OK.
 
-An action that takes a form of its own keeps that form instead: Stop run's reason, Drop's optional note, the Danger zone's typed name. Nothing else confirms.
+An action that takes a form of its own keeps that form instead: Stop run's reason, Drop's optional note, the Danger zone's typed name. Nothing else confirms, but Stop comparison: it deletes nothing, and ends many runs at once.
 
 ## Charts
 

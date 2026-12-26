@@ -62,7 +62,7 @@ How it works is in [live updates](../docs/as-built/web-app.md#live-updates).
 ### Actions
 
 - The command box never starts, stops or answers anything, even behind a form: no Run now, Mark ready, Stop, Approve or Decline. It navigates and lists safe page actions. New task is there because it only opens an empty chat or its prompt.
-- An action that deletes what cannot be got back asks to confirm, through the one confirmation dialog. Nothing else adds a confirmation.
+- An action that deletes what cannot be got back asks to confirm, through the one confirmation dialog. So does Stop comparison, which ends many runs at once. Nothing else adds a confirmation.
 - Every call to action has its icon, one per meaning (`src/lib/icons.ts`).
 - A shortcut is declared with `useShortcuts` (`src/lib/shortcuts.ts`), never with a listener of its own, so the `?` sheet lists it.
 

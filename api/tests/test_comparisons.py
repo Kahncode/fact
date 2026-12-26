@@ -36,7 +36,9 @@ from comparison_env import (
     ready,
     start_comparison,
 )
+from fact.api.candidates import CANDIDATES
 from fact.core.models import Project
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 from scheduler_env import FakeTemporal
@@ -57,6 +59,7 @@ async def test_a_comparison_counts_the_runs_done_and_runs_only_what_it_misses_on
     runs = (await fill_through(client, temporal, "cfg-1", tuple(done), reached=RARE))[len(done) :]
 
     assert (preview["runs"], preview["runs_ended"], preview["runs_left"]) == (6, 2, 4)
+    assert preview["tasks_done"] == [{"key": key, "runs_ended": 2}]
     assert (started["state"], started["runs"], started["runs_ended"]) == ("running", 6, 2)
     assert {run.task.key for run in runs} == {key}  # nothing on `other`
     assert arms(runs) == ["on", "on", "on", "default"]  # the one with the fewest runs next
@@ -67,9 +70,13 @@ async def test_a_comparison_counts_the_runs_done_and_runs_only_what_it_misses_on
         {"on": (3, 3), "default": (3, 3)},
     )
     ran = (await client.get(f"{COMPARISONS}/{comparison_id}/runs")).json()
+    assert sorted(run["id"] for run in finished["task_results"][0]["runs"]) == sorted(run["id"] for run in ran)
     assert sorted(run["id"] for run in ran if run["before"]) == sorted(run.run_id for run in done)
     listed = await client.get(COMPARISONS)
     assert [(row["id"], row["state"], row["tasks"]) for row in listed.json()] == [(comparison_id, "finished", [key])]
+    assert (await client.get(COMPARISONS, params={"experiment": "another"})).json() == []
+    counted = (await client.get(URL.replace("/benchmarks", "/improve-counts"))).json()
+    assert counted["comparisons"] == 1
     assert (await client.get(f"{URL}/tasks/{other}/points")).json() == []
 
 
@@ -187,6 +194,7 @@ async def test_a_comparison_ends_early_once_the_project_no_longer_declares_what_
     read = await read_comparison(client, comparison_id)
     assert (read["state"], read["results"][0]["ended"]) == ("ended_early", 1)
     assert RARE in read["end_reason"]
+    assert read["declared"] is False
 
 
 async def test_a_waiting_comparison_says_why(app: FastAPI, client: AsyncClient, temporal: FakeTemporal) -> None:
@@ -195,15 +203,27 @@ async def test_a_waiting_comparison_says_why(app: FastAPI, client: AsyncClient, 
         await session.execute(update(Project).where(Project.name == PROJECT).values(paused=True))
         await session.commit()
     await make_current(app, client, "cfg-1")
-    comparison_id = await start_comparison(client, *await add_tasks(client, 1))
+    [key] = await add_tasks(client, 1)
+    comparison_id = await start_comparison(client, key)
     read = await read_comparison(client, comparison_id)
-    assert (read["state"], read["waits_for"]) == ("waiting", "paused")
+    assert (read["state"], read["waits_for"], read["declared"]) == ("waiting", "paused", True)
+    later = await read_comparison(client, await start_comparison(client, key))
+    assert (read["ahead"], later["ahead"]) == (0, 1)
 
     async with app.state.sessions() as session:
         await session.execute(update(Project).where(Project.name == PROJECT).values(paused=False))
         await session.commit()
 
-    assert (await read_comparison(client, comparison_id))["waits_for"] == "ready_tasks"
+    read = await read_comparison(client, comparison_id)
+    assert (read["waits_for"], read["ready_tasks"], read["more_ready"]) == ("ready_tasks", 1, False)
+
+    async with app.state.sessions() as session:  # past the few the scheduler would try, the count says it stops
+        internal = [f"fact:{PROJECT}/tidy-{n}" for n in range(CANDIDATES + 1)]
+        session.add_all(MirroredTask(key=key, project=PROJECT, state="open", priority="medium") for key in internal)
+        await session.commit()
+
+    read = await read_comparison(client, comparison_id)
+    assert (read["ready_tasks"], read["more_ready"]) == (CANDIDATES, True)
     assert benchmark_runs(temporal) == []
 
 

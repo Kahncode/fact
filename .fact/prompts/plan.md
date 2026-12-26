@@ -95,7 +95,7 @@ Each task's `body` has these sections, in this order (or the project's own task 
 
 - `## Goal`: what the task delivers and why, in a few lines;
 - `## Read first`: the exact files and spec sections a run needs, each with a word on why;
-- `## Do`: the change, concrete enough that a run makes no design decision of its own;
+- `## Do`: the change, concrete enough that a run makes no design decision of its own, and, when it replaces or drops something, what goes away with it;
 - `## Out of scope`: what a run might be tempted to do but must leave, naming the task that does it.
 
 The acceptance criteria are not in the body: they go in the task's `acceptance_criteria`, one checkable item each (a test to add or pass, a command and its expected result, or a behavior a reviewer can confirm), which fact writes as the body's `## Acceptance criteria` checklist. The criteria are the contract: the implementing agent works to them and the review checks each one.

@@ -90,7 +90,7 @@ project.
 | `GET /api/v1/projects/{project}/chats` | read | List the project's unsettled chats (its AI edits included), newest message first. |
 | `GET /api/v1/projects/{project}/commands` | read | Return the last commands reported for the project's home repository: `harness`'s, else the latest. |
 | `GET /api/v1/projects/{project}/comparison-preview` | read | Say how many runs the comparison would make, how many are done already, how many are left and what they cost. |
-| `GET /api/v1/projects/{project}/comparisons` | read | Return the project's comparisons, newest first: a page of at most `limit` after `offset`. |
+| `GET /api/v1/projects/{project}/comparisons` | read | Return the project's comparisons, or an experiment's, newest first: a page of `limit` after `offset`. |
 | `POST /api/v1/projects/{project}/comparisons` | write | Start a comparison: only the runs it misses are run, and one that misses none is finished at once. |
 | `GET /api/v1/projects/{project}/comparisons/{comparison_id}` | read | Return one comparison with what each variant measured against the default, over every task and per task. |
 | `GET /api/v1/projects/{project}/comparisons/{comparison_id}/runs` | read | Return the comparison's runs, newest first: a page of at most `limit` after `offset`. |
@@ -122,7 +122,10 @@ project.
 | `POST /api/v1/projects/{project}/resume` | admin | Let fact start the project's work again, its missed scheduled tasks too, filling its pools after the response. |
 | `GET /api/v1/projects/{project}/runs` | read | Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project. |
 | `GET /api/v1/projects/{project}/scorers` | read | List the project's scorers still defined, by name. |
+| `GET /api/v1/projects/{project}/scorers/{name}` | read | Return one of the project's scorers, with what the list gives for it. |
+| `GET /api/v1/projects/{project}/scorers/{name}/runs` | read | Return the runs that have the scorer's `score`, each once by its latest value: a page of `limit` after `offset`. |
 | `POST /api/v1/projects/{project}/scorers/{name}/score` | write | Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer. |
+| `GET /api/v1/projects/{project}/scorers/{name}/weeks` | read | Return each week of the last 90 days, oldest first, with its live runs' median, lowest and highest `score`. |
 | `POST /api/v1/projects/{project}/task-comparison` | admin | Compare the project's open tasks at GitHub with the mirror's at the next sync pass, correcting what differs. |
 | `GET /api/v1/projects/{project}/task-labels` | read | List every label the project's tasks carry, open and closed ones, sorted. |
 | `GET /api/v1/projects/{project}/task-queue` | read | Count the tasks of each group of the project's queue, and say what holds the whole project. |
