@@ -97,7 +97,11 @@ An ended run waits for a scorer when something asks for it, until that ask had i
 
 A scoring run is never scored, and a run that never started never waits.
 
-Waiting runs are read from state at each call, oldest ended first. A `sample` is applied to at most 2,000 ended runs per call, read apart from the runs a benchmark, a range or an analysis asked for, so the runs it leaves out never hide those. Only the ranges and the analyses asked for are stored.
+Waiting runs are read from state at each call, oldest ended first. A `sample` is applied to at most 2,000 ended runs per call, read apart from the runs a benchmark, a range or an analysis asked for, so the runs it leaves out never hide those. Only the ranges and the analyses asked for are stored, and how far each scorer's sample got.
+
+Before each scoring start, `advance_sample` moves that point (the end time and id of the last run passed, `scorers.sample_read_*`) past up to 2,000 runs the sample left out, that were scored or that are out of tries, never past a sampled run that still waits. Without it, the runs left out would pile up until they filled every read, and newer runs would get no score. The point holds for the `sample` rate it was reached with: another rate starts again from the scorer's creation.
+
+A run's end can be recorded late, with a time before that point. So the sampled runs still open are stored by id beside it, and each stays considered until it is scored or out of tries. The point also stays an hour behind the present, as the clock of the machine that ended a run may be behind.
 
 A run the scorer leaves out keeps waiting and a later batch takes it again, until two scoring runs that ended `succeeded` or `nothing_to_do` were given it (`scoring_run_targets`), whatever their version. A range or an experiment's analysis counts those started since it was asked, so asking again tries again. A comparison's report counts them all, because its benchmark runs had their tries as they ended. Without that limit, a run the scorer always skips would keep starting scoring runs and hold back the runs after it. A failed scoring run spends no try.
 
@@ -113,7 +117,16 @@ The workspace is prepared at the scorer's first `checkout`, so a scorer that cal
 
 A live run's result is the head its PRs were last pushed at, compared with its fork point from the default branch. A dry run's result is its bundles on their bases. A result that cannot be reached is named `missing`, and the clone goes back to its branch.
 
-`GET /api/v1/projects/{project}/scorers` lists the scorers with the score names each wrote, what its last run ran as, what asks for it, how many runs it scored and its cost over 30 days.
+`GET /api/v1/projects/{project}/scorers` lists the scorers with the score names each wrote, what its last run ran as, what asks for it, how many runs it scored, its cost over 30 days, and whether its task is held (`held`, the `fact:needs-human` label). `/scorers/{name}` gives one of them, or 404.
+
+`file_url` links the scorer's file on GitHub only in a project that extends no base: with one, the file may be the base's, and the scorer's row does not say which.
+
+The scorer's page reads one of its scores at a time (`fact.api.scorer_scores`), and a run counts once, by its latest value of that score, as in a benchmark:
+
+- `/scorers/{name}/weeks?score=` gives each week of the last 90 days, the median, lowest and highest value and the count, over live runs only. A run counts in the week it ended, not the week it was scored: Score past runs would otherwise pile old runs on today. Weeks start on Monday, UTC, and one without a scored run has no spread.
+- `/scorers/{name}/runs?score=&order=` gives a page of the runs it scored, dry ones included, `latest`, `lowest` or `highest` first, with the whole count.
+
+SQL does the filters, the median, the order and the page.
 
 ## Experiments
 
@@ -244,14 +257,14 @@ A run still needs a point (`benchmark_runs.point_id`). The default's is the task
 
 | Route, under `/api/v1/projects/{project}` | What it does |
 | --- | --- |
-| `GET comparison-preview` | For what a start would take: how many runs, ended, going and left, and what those left would cost at each task's average. Refused as a start is. |
+| `GET comparison-preview` | For what a start would take: how many runs, ended, going and left, and what those left would cost at each task's average, with how many ended on each task. Refused as a start is. |
 | `POST comparisons` | Starts one. 404 for an experiment not declared, 422 for a variant or a task that cannot be compared or none chosen, 409 with no version current yet. |
-| `GET comparisons`, `GET comparisons/{id}` | A page of them, newest first, counted in SQL; one with its results, and why a waiting one waits: the project paused, ready tasks ahead, or background runs ahead. |
+| `GET comparisons`, `GET comparisons/{id}` | A page of them, or of one `experiment`'s, newest first, counted in SQL; one with its results, what its runs cost, whether the project still declares what it compares (`declared`), and why a waiting one waits (`fact.api.comparison_waits`): the project paused, how many ready tasks wait too (`more_ready` when that count stopped at the 10 the scheduler would try, so the page says "10 or more"), or background runs, with how many older comparisons go before it. |
 | `GET comparisons/{id}/runs` | A page of its runs, newest first, each saying when it was made before the comparison, or why it counts in no result. |
 | `POST comparisons/{id}/analyze` | Asks for the report of one that ended, written once its runs ended and were scored. 409 while it goes on, while a report is asked for or being written, or when none of its runs counts. |
 | `POST comparisons/{id}/stop` | Stops it. One that ended by itself keeps its own end. 502 when Temporal refuses to stop a run: the comparison is stopped, and asking again retries its runs. |
 
-The results (`fact.api.comparison_results`) give each variant's ended and succeeded runs, then the medians of cost, machine time and scores over the succeeded ones alone. A run with a step of unknown cost has no cost there. A change is read on each task, then combined over the tasks both have: a geometric mean for cost and time, a mean difference for scores. An arm with fewer than 5 ended runs makes `too_few_runs` true.
+The results (`fact.api.comparison_results`) give each variant's ended and succeeded runs, then the medians of cost, machine time and scores over the succeeded ones alone. A run with a step of unknown cost has no cost there. A change is read on each task, then combined over the tasks both have: a geometric mean for cost and time, a mean difference for scores. An arm with fewer than 5 ended runs makes `too_few_runs` true. A change over every task is `clear` when at most 5% of the ways to deal each task's runs to the two arms (every way, or 200 at random when there are more) change as much on the same side, by means, as many ways share a median. Drawing again from each task's own runs would not do: a task with one run per arm always draws the same, so chance would read as clear.
 
 **The report** (`fact.core.comparison_data.ComparisonReport`) names a next step (`ship`, `try_live`, `run_more` or `drop`), the best variant, one line, the ranking with a reason per variant, and the whole text. The built-in `analyze` workflow writes it, on the comparison's own analysis task, `fact:<project>/analyze-comparison.<id>`. Its agent reads each arm's results over every task and per task, the tasks left out with why, each run's figures, how many runs each scorer left without a score, and the end of a transcript from up to three runs per arm.
 
@@ -261,7 +274,7 @@ A comparison that finishes asks for its report itself, in the transaction that e
 
 One that was stopped or ended early asks for none, nor does one that finished before fact wrote reports. **Analyze** asks for it, on any comparison that ended.
 
-A comparison's read gives the latest `report`, `runs_left_to_score` while one waits (null otherwise) and `analysis_run_id` while one is being written. The list gives the latest report's next step and line alone.
+A comparison's read gives the latest `report`, `runs_left_to_score` while one waits (null otherwise) and `analysis_run_id` while one is being written. The list gives the latest report's next step and line alone (`verdict`).
 
 A comparison forces a variant on its runs, as [Run on a task](#run-on-a-task) does on a live run.
 
@@ -269,4 +282,4 @@ A comparison forces a variant on its runs, as [Run on a task](#run-on-a-task) do
 
 Every reader of a project reads its benchmarks, comparisons, experiments and scorers, an anonymous visitor of a public project included. A comparison's preview needs a signed-in reader. Their other routes need write access, a comparison's stop included, and an experiment's Ship and Drop an admin.
 
-`GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which work out every item's points, arms and costs.
+`GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, comparisons, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which work out every item's points, arms and costs.

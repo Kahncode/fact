@@ -35,6 +35,7 @@ class ComparedMeasure(BaseModel):
     # both have it on
     change: float | None = None
     tasks: int = 0  # how many tasks that change was read on
+    clear: bool = False  # the runs tell that change from chance
 
 
 class ArmResult(BaseModel):

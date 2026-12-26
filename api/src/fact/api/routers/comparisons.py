@@ -5,8 +5,8 @@ Comparisons' routes (`docs/spec/benchmarks.md`, Comparisons; `fact.core.comparis
   an experiment's variants beside the default, on benchmark tasks (`fact.api.comparison_asks`); its missing runs start
   as background runs after the response. `GET .../comparison-preview` takes the same as its query and says what that
   would run (a project read, signed in).
-- `GET .../comparisons` (as each read here, anyone's on a public project): the project's comparisons, newest first, a
-  page (`X-Total-Count`); `GET .../comparisons/{comparison_id}` one, with its results; `GET .../{comparison_id}/runs`
+- `GET .../comparisons` (as each read here, anyone's on a public project): the project's comparisons, newest first, or
+  those of one `experiment`, a page (`X-Total-Count`); `GET .../comparisons/{comparison_id}` one, with its results; `GET .../{comparison_id}/runs`
   its runs, newest first, a page.
 - `POST .../comparisons/{comparison_id}/stop` (**Stop comparison**, `project(write)`, audited `comparison.stop`):
   nothing more starts, and its runs nothing else needs are stopped (`fact.api.comparison_stop`). Asked again, it asks
@@ -98,16 +98,17 @@ async def start_comparison(
 
 
 @router.get("/projects/{project}/comparisons", dependencies=READ, responses=_total("comparisons"))
-async def list_comparisons(
+async def list_comparisons(  # noqa: PLR0913, PLR0917 - the route's parameters
     project: str,
     response: Response,
     session: Session,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = MAX_PAGE,
     offset: Offset = 0,
+    experiment: Annotated[str | None, Query(max_length=100)] = None,
 ) -> list[ComparisonRow]:
-    """Return the project's comparisons, newest first: a page of at most `limit` after `offset`."""
+    """Return the project's comparisons, or an experiment's, newest first: a page of `limit` after `offset`."""
     row = await find_project(session, project)
-    rows, total = await comparison_rows(session, row, limit=limit, offset=offset)
+    rows, total = await comparison_rows(session, row, experiment, limit=limit, offset=offset)
     response.headers[TOTAL_HEADER] = str(total)
     return rows
 

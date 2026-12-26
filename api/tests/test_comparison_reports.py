@@ -192,4 +192,4 @@ async def test_the_read_gives_the_latest_report_and_the_list_its_next_step_and_l
 
     assert {name: read["report"][name] for name in REPORT} == REPORT
     assert read["report"]["run_id"] == analysis.run_id
-    assert listed["latest_report"] == {"next_step": "try_live", "summary": REPORT["summary"]}
+    assert listed["verdict"] == {"next_step": "try_live", "summary": REPORT["summary"]}

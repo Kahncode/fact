@@ -154,7 +154,8 @@ export function GateChat({ project, taskKey }: { project: string; taskKey: strin
       {chat.isError && (
         <div className={cn("py-6", PAGE_CLASSES.wide)}>
           <ErrorState
-            message={`Could not load the gate's chat: ${chat.error.message}`}
+            message="Could not load the gate's chat"
+            error={chat.error}
             onRetry={() => void chat.refetch()}
           />
         </div>

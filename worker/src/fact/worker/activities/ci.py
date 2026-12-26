@@ -41,9 +41,10 @@ from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.github.checks import CICheck
 from fact.core.payload_text import limit_text
 from fact.core.types import SUMMARY_MAX_BYTES, BranchHead
-from fact.worker.activities.ci_polls import PERMANENT_STATUSES, CIPolls, Ending
+from fact.worker.activities.ci_polls import CIPolls, Ending
 from fact.worker.ci_checks import ApprovalWait, job_log, rejection
 from fact.worker.ci_excerpt import excerpt
+from fact.worker.github_errors import raise_for_github
 from fact.worker.poll_cache import PollCache
 from fact.worker.pr_heads import foreign
 from fact.worker.reporting import StepContext, StepReporter
@@ -102,8 +103,7 @@ class CIActivities(CIPolls):
         try:
             return await self._once(self._github, spec)
         except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise _non_retryable(str(exc)) from exc
+            raise_for_github(exc)
             raise
 
     async def _once(self, github: GitHubAccess, spec: WaitForCIInput) -> CIPoll:

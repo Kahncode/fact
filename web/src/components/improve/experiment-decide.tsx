@@ -6,9 +6,9 @@ import { AgentPromptDialog } from "@/components/agent-prompt/agent-prompt-dialog
 import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
 import { PickFirst } from "@/components/agent-prompt/pick-first";
 import { useAgentStart, useMainPlace } from "@/components/agent-prompt/use-agent-start";
-import { ActionError } from "@/components/improve/improve-actions";
 import { AdminOnly } from "@/components/settings/edit-button";
 import { useOpenEdit } from "@/components/settings/use-open-edit";
+import { ActionError } from "@/components/ui/action-error";
 import { rememberChatPlace, type ChatPlace } from "@/lib/chat-place";
 import { shipMessage, dropMessage } from "@/lib/improve";
 

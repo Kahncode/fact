@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered, Refusal } from "@/api/refusal";
 import { tasksByKeyQuery } from "@/api/task-list-queries";
 import { isInternalKey, isSessionTaskKey } from "@/lib/task-key";
 import { isScheduleOff, taskStatus } from "@/lib/task-status";
@@ -26,15 +26,13 @@ export function trackerQuery(project: string, search: TasksSearch) {
   );
   return queryOptions({
     queryKey: ["tracker", project, query],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/tracker", {
-        params: { path: { project }, query },
-      });
-      if (error) {
-        throw new Error(`could not read the tracker of ${project}`, { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/tracker", {
+          params: { path: { project }, query },
+        }),
+        `could not read the tracker of ${project}`,
+      ),
     staleTime: Infinity, // the links only change with the search
   });
 }
@@ -43,27 +41,19 @@ export function trackerQuery(project: string, search: TasksSearch) {
 export function taskQuery(project: string, key: string) {
   return queryOptions({
     queryKey: ["tasks", project, "one", key],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/projects/{project}/tasks/{key}", {
-        params: { path: { project, key } },
-      });
-      if (error) {
-        throw new TaskReadError(key, response.status, error);
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/tasks/{key}", { params: { path: { project, key } } }),
+        `could not load task ${key}`,
+      ),
     // a refusal (an unknown or malformed key, no access) answers the same again: shown at once, not after the backoff
-    retry: (failures, error) => !(error instanceof TaskReadError && error.refused) && failures < 3,
+    retry: (failures, error) => !isRefused(error) && failures < 3,
   });
 }
 
-/** A task the API would not give: `refused` when it answered 4xx, which asking again will not change. */
-export class TaskReadError extends Error {
-  readonly refused: boolean;
-  constructor(key: string, status: number, cause: unknown) {
-    super(`could not load task ${key}`, { cause });
-    this.refused = status >= 400 && status < 500;
-  }
+/** Whether the API would not give it: it answered 4xx, which asking again will not change. */
+function isRefused(error: Error): boolean {
+  return error instanceof Refusal && error.status >= 400 && error.status < 500;
 }
 
 /** The task as a list of the mirror has it, from whichever list of the project is in the cache. */
@@ -122,19 +112,19 @@ export function useRefetchTasks() {
 }
 
 /** Start the project's workflow for the task, as a person (`POST /runs`). */
-async function startRun(project: string, taskKey: string, instructions = "") {
-  const { data, error, response } = await api.POST("/api/v1/runs", {
-    body: {
-      task_key: taskKey,
-      project,
-      override_deps: false,
-      scheduled: false,
-      handoff: true,
-      instructions,
-    },
-  });
-  if (!response.ok || !data) throw refusal(error, response);
-  return data;
+function startRun(project: string, taskKey: string, instructions = "") {
+  return answered(
+    api.POST("/api/v1/runs", {
+      body: {
+        task_key: taskKey,
+        project,
+        override_deps: false,
+        scheduled: false,
+        handoff: true,
+        instructions,
+      },
+    }),
+  );
 }
 
 /** Run now on one project's task, with instructions for the run (empty: none). */
@@ -151,14 +141,12 @@ export function useStartRun(project: string) {
 export function useMarkPlanned(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
-    mutationFn: async (key: string) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/tasks/{key}/planned",
-        { params: { path: { project, key } } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (key: string) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/tasks/{key}/planned", {
+          params: { path: { project, key } },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -167,14 +155,12 @@ export function useMarkPlanned(project: string) {
 export function useMarkReady(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
-    mutationFn: async (key: string) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/tasks/{key}/ready",
-        { params: { path: { project, key } } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (key: string) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/tasks/{key}/ready", {
+          params: { path: { project, key } },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -187,14 +173,13 @@ export function useReleaseTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
     /** Release `key`, with instructions for its next run (empty: none). */
-    mutationFn: async ({ key, instructions }: { key: string; instructions: string }) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/tasks/{key}/release",
-        { params: { path: { project, key } }, body: { instructions } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: ({ key, instructions }: { key: string; instructions: string }) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/tasks/{key}/release", {
+          params: { path: { project, key } },
+          body: { instructions },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -208,22 +193,13 @@ export function useDropTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
     /** Drop `key`, with why (empty: no note). */
-    mutationFn: async ({
-      key,
-      note,
-      chat = false,
-    }: {
-      key: string;
-      note: string;
-      chat?: boolean;
-    }) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/tasks/{key}/drop",
-        { params: { path: { project, key } }, body: { note, chat } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: ({ key, note, chat = false }: { key: string; note: string; chat?: boolean }) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/tasks/{key}/drop", {
+          params: { path: { project, key } },
+          body: { note, chat },
+        }),
+      ),
     onSuccess: refetch,
   });
 }

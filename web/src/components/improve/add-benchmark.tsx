@@ -6,6 +6,7 @@ import { LIMITS } from "@/api/limits";
 import { projectQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { TaskPicker } from "@/components/tasks/task-picker";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
@@ -134,11 +135,7 @@ export function AddBenchmarkForm({
       ) : (
         <WriteFields repositories={repositories} written={written} onChange={setWritten} />
       )}
-      {add.error && (
-        <p role="alert" className="text-sm text-status-failed">
-          Could not add the task: {add.error.message}
-        </p>
-      )}
+      <ActionError error={add.error} what="add the task" />
       <div className="flex gap-2">
         <Button writes type="submit" size="sm" disabled={!ready} pending={add.isPending}>
           <Icon name="add" />

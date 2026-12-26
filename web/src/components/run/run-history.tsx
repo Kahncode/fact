@@ -31,7 +31,11 @@ export function HandoffNoteText({
   const note = useQuery(artifactTextQuery(noteRef));
   if (note.isError) {
     return (
-      <ErrorState message="Could not load the handoff note." onRetry={() => void note.refetch()} />
+      <ErrorState
+        message="Could not load the handoff note"
+        error={note.error}
+        onRetry={() => void note.refetch()}
+      />
     );
   }
   if (note.data === undefined) return null;

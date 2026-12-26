@@ -168,7 +168,7 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `dangerZone` | OctagonAlert | Admin's Danger zone page, in its sidebar. |
 | `queue`, `scheduled`, `tasks`, `finished` | ListOrdered, CalendarClock, SquareCheck, ListChecks | The Tasks tab's views: Queue, Scheduled, All tasks, Finished. `scheduled` is also onboarding's Connect later. |
 | `improve`, `benchmark`, `scorer` | FlaskConical, Gauge, Star | The Improve tab and its Experiments; Benchmarks; Scorers. |
-| `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker, a sidebar's views, a step's tabs and its attempts on a narrow window, where a chat runs (`AgentSplitButton`). |
+| `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker, a sidebar's views, a step's tabs and its attempts on a narrow window, where a chat runs (`AgentSplitButton`). Also a project banner's "+2 more", which opens its other problems. |
 | `previous`, `next` | ChevronUp, ChevronDown | Moves to the one before or after in what is stepped through: an error, a search match (the narrow layout). |
 | `enter` | DoorOpen | Enters a project once its setup is over: onboarding's Open. |
 | `back` | ArrowLeft | Back to the list a detail page came from, in the narrow layout's header. |

@@ -94,7 +94,11 @@ def _record_activities(c: _Control) -> ControlActivities:
         return ControlActivities(c.settings.api_url, c.http)
     project = c.project
     return ControlActivities(
-        c.settings.api_url, c.http, home_sha=project.home_sha, config_version=project.config_version
+        c.settings.api_url,
+        c.http,
+        home_sha=project.home_sha,
+        config_version=project.config_version,
+        home_clone=None if project.built_in else project.home_clone,
     )
 
 

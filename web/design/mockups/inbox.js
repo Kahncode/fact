@@ -47,7 +47,7 @@ const INBOX = (() => {
     const line = `<p class="fx-nline">${tile(look, true)}<span><b>${first}</b> ${code(reason)}</span></p>`;
     const sent = message ? `<p class="fx-reading">${code(message)}</p>` : "";
     const buttons = actions ? `<div class="row">${actions}</div>` : "";
-    const fail = error ? `<p class="fx-nerr" role="alert">${error}</p>` : "";
+    const fail = error ? actionError(error) : "";
     return `<section aria-label="Needs you" class="fx-callout attention fx-ncard">${line}${sent}${body}${buttons}${fail}</section>`;
   }
 

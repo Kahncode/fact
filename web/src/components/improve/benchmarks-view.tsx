@@ -10,13 +10,14 @@ import { Icon } from "@/components/icons";
 import { AddBenchmarkForm } from "@/components/improve/add-benchmark";
 import { LatestMeasure, ProgressChip, RunDots } from "@/components/improve/benchmark-cells";
 import { BenchmarkFill } from "@/components/improve/benchmark-fill";
-import { ActionError } from "@/components/improve/improve-actions";
 import { ImproveNav } from "@/components/improve/improve-nav";
+import { InComparison } from "@/components/improve/in-comparison";
 import { COST, scoreMeasures, TIME, type Measure } from "@/components/improve/measures";
 import { TaskLink } from "@/components/links";
 import { Page } from "@/components/page";
 import { WhyOff } from "@/components/plan/session-actions";
 import { Empty, LiveQuery } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { whyNoRun } from "@/lib/benchmark-history";
 import type { Column } from "@/lib/table";
@@ -61,8 +62,14 @@ function columns(project: string, score: Measure | undefined): Column<Task>[] {
       id: "state",
       header: "State",
       hint: "Up to date: every run it needs on today's workflow, fact version and harness has ended.",
-      cell: (task) => <ProgressChip progress={task.progress} size="sm" />,
+      cell: (task) => (
+        <span className="flex flex-col items-start gap-1">
+          <ProgressChip progress={task.progress} size="sm" />
+          <InComparison project={project} uses={task.comparisons ?? []} />
+        </span>
+      ),
       item: 0,
+      itemCell: (task) => <ProgressChip progress={task.progress} size="sm" />,
     },
     {
       id: "runs",
@@ -82,6 +89,13 @@ function columns(project: string, score: Measure | undefined): Column<Task>[] {
       header: "Copied from",
       cell: (task) => <Origin project={project} task={task} />,
       item: 4,
+      itemOnly: true,
+    },
+    {
+      id: "comparison",
+      header: "Comparison",
+      cell: (task) => <InComparison project={project} uses={task.comparisons ?? []} />,
+      item: 5,
       itemOnly: true,
     },
   ];
@@ -186,7 +200,7 @@ export function BenchmarksView({ project }: { project: string }) {
         query={tasks}
         source="the benchmarks"
         loading="Loading the benchmarks…"
-        failed="Could not load the benchmarks."
+        failed="Could not load the benchmarks"
         quiet
       >
         {(data) =>

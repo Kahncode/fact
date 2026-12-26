@@ -192,7 +192,11 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
       {task.isPending && <Loading label="Loading the planning session…" size="page" />}
       {task.isError && (
         <div className={cn("py-6", PAGE_CLASSES.wide)}>
-          <ErrorState message={`Could not load ${taskKey}.`} onRetry={() => void task.refetch()} />
+          <ErrorState
+            message={`Could not load ${taskKey}`}
+            error={task.error}
+            onRetry={() => void task.refetch()}
+          />
         </div>
       )}
       {task.data &&

@@ -82,7 +82,8 @@ async def start_decision(
     if edit.task is not None:  # an open edit task that never ran: it takes this message
         task.body = message
         await session.commit()
-    body = RunStart(task_key=task.key, project=project, override_deps=True)
+    key = task.key  # read now: a refusal's rollback expires the row
+    body = RunStart(task_key=key, project=project, override_deps=True)
     author = await author_of(request, session)
     try:
         run = await start_task(
@@ -90,6 +91,6 @@ async def start_decision(
         )
     except Exception:  # a refusal, Temporal down or anything else: the new edit task got no run, so it goes
         await session.rollback()
-        await session_not_started(session, task.key)
+        await session_not_started(session, key)
         raise
-    return task.key, run
+    return key, run

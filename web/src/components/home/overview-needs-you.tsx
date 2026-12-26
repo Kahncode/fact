@@ -88,10 +88,18 @@ export function OverviewNeedsYou() {
     >
       {(list.isPending || chats.isPending) && count === 0 && <Loading label="Loading the inbox…" />}
       {list.isError && (
-        <ErrorState message="Could not load the inbox." onRetry={() => void list.refetch()} />
+        <ErrorState
+          message="Could not load the inbox"
+          error={list.error}
+          onRetry={() => void list.refetch()}
+        />
       )}
       {chats.isError && (
-        <ErrorState message="Could not load the chats." onRetry={() => void chats.refetch()} />
+        <ErrorState
+          message="Could not load the chats"
+          error={chats.error}
+          onRetry={() => void chats.refetch()}
+        />
       )}
       {loaded && count === 0 && (
         <Empty title="Nothing in your inbox" sketch="coffee" size="small" />

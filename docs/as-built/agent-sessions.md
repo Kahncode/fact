@@ -186,7 +186,7 @@ Answering in fact's Inbox wins over the issue: the wait is cancelled and no `ans
 
 An internal task has no issue, so it waits on the Inbox only. So does an issue fact cannot watch: no App, a permanent GitHub error, or 30 days without an answer.
 
-An `answer` session that fails or gives no usable answer changes nothing: the run waits for the next mention. A permission lookup that fails is retried, and never counts the author as a maintainer.
+An `answer` session that fails or gives no usable answer changes nothing: the run waits for the next mention. A permission lookup that fails is retried unless GitHub [refused it for good](workers.md#refused-calls), and never counts the author as a maintainer.
 
 A CI fix whose question was answered after the branch took its base is not resumed: its question was about a result on the old head. Its answer goes to the next session as an instruction.
 

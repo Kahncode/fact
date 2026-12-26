@@ -60,7 +60,7 @@ export function HumanTaskCard({
           />
         )
       }
-      error={release.error?.message}
+      error={release.error}
       more={
         !dropping && (
           <DropButton

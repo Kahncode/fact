@@ -31,7 +31,7 @@ export interface PaneProps {
   answering: Decision | undefined;
   /** The confirmation the answer asks for (`GateControls.confirm`). */
   confirm?: ReactNode;
-  error: string | undefined;
+  error: Error | null;
   /** Whether the gate's Stop form is open (`x`), and its setter. */
   stopping: boolean;
   onStopping: (open: boolean) => void;

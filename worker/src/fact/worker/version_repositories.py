@@ -13,6 +13,7 @@ version: the API makes each new one's scorer task and closes a deleted one's (`f
 from urllib.parse import quote
 
 import httpx
+from fact.core.api_paths import api_path
 from fact.core.refusals import RefusalClass
 from fact.core.scorers import ScorerSpec
 from fact.sdk.scorers import scorer_spec
@@ -23,7 +24,7 @@ from fact.worker.version_choices import version_choices
 
 async def admit(http: httpx.AsyncClient, api_url: str, version: ProjectWorkflows) -> None:
     """Have the API record the version's repositories; `WorkflowLoadError` when it cannot now."""
-    url = f"{api_url.rstrip('/')}/api/v1/runner/projects/{quote(version.project, safe='')}/repositories"
+    url = api_path(api_url, f"/runner/projects/{quote(version.project, safe='')}/repositories")
     base = version.base
     body = {
         "repositories": [r.model_dump(mode="json") for r in version.repositories],

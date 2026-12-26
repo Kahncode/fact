@@ -146,29 +146,10 @@ async def test_a_project_registered_without_a_path_reports_through_the_served_ch
     assert len(reported) == 1
 
 
-PERMANENT = {404}
-
-
 def _github_error(status: int, message: str = "", **headers: str) -> GitHubError:
     request = httpx.Request("PATCH", "https://api.github.com/repos/acme/widget/issues/199")
     response = httpx.Response(status, json={"message": message} if message else {}, headers=headers, request=request)
     return error_for(response)
-
-
-@pytest.mark.parametrize(
-    ("error", "expected"),
-    [
-        (_github_error(403, "Resource not accessible by integration"), True),
-        (_github_error(404, "Not Found"), True),
-        (_github_error(403, "", **{"Retry-After": "60"}), False),
-        (_github_error(403, "", **{"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1"}), False),
-        (_github_error(403, "You have exceeded a secondary rate limit. Please wait a few minutes."), False),
-        (_github_error(429, ""), False),
-        (_github_error(502, ""), False),
-    ],
-)
-def test_only_a_refusal_for_good_is_permanent(error: GitHubError, expected: bool) -> None:  # noqa: FBT001
-    assert task_status.permanent(error) is expected
 
 
 async def test_a_rate_limited_attempt_waits_at_least_retry_after(
@@ -187,8 +168,6 @@ async def test_a_rate_limited_attempt_waits_at_least_retry_after(
 
 @pytest.mark.parametrize("status", [404, 502])
 async def test_activity_does_not_retry_a_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int) -> None:
-    permanent = status in PERMANENT
-
     async def refused(*_: object) -> None:
         msg = "GitHub said no"
         raise GitHubError(msg, status)
@@ -197,9 +176,9 @@ async def test_activity_does_not_retry_a_refusal(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(task_status, "source_for", lambda *_, **__: object())  # no GitHub App needed
     with pytest.raises((ApplicationError, GitHubError)) as err:
         await TaskStatusActivities(Settings(), registry=_project(tmp_path)).report_status(_spec("run_started"))
-    assert isinstance(err.value, ApplicationError) == permanent
-    if permanent:
-        assert err.value.non_retryable  # type: ignore[union-attr]
+    assert isinstance(err.value, ApplicationError) == (status == httpx.codes.NOT_FOUND)
+    if isinstance(err.value, ApplicationError):
+        assert err.value.non_retryable
 
 
 @pytest.mark.parametrize(

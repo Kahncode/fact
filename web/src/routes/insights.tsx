@@ -88,7 +88,11 @@ function ProjectBody({ project, range }: { project: string; range: Range }) {
   if (insights.isPending) return <Loading label="Loading the insights…" size="page" />;
   if (insights.isError) {
     return (
-      <ErrorState message="Could not load the insights." onRetry={() => void insights.refetch()} />
+      <ErrorState
+        message="Could not load the insights"
+        error={insights.error}
+        onRetry={() => void insights.refetch()}
+      />
     );
   }
   // no run in the range: every chart would be at nothing, so the empty state takes their place
@@ -140,7 +144,8 @@ function WorkflowBody({
           <Loading label="Loading the insights…" size="page" />
         ) : (
           <ErrorState
-            message={`Could not load the insights of ${workflow}.`}
+            message={`Could not load the insights of ${workflow}`}
+            error={insights.error}
             onRetry={() => void insights.refetch()}
           />
         )}

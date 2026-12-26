@@ -226,17 +226,23 @@ On a narrow window the views are behind one button, and a stage opens full scree
 
 ## Improve
 
-Improve holds Benchmarks, Experiments and Scorers ([experiments and benchmarks](experiments-and-benchmarks.md)). Every reader sees it, with the actions off.
+Improve holds Benchmarks, Comparisons, Experiments and Scorers ([experiments and benchmarks](experiments-and-benchmarks.md)). Every reader sees it, with the actions off.
 
 A benchmark's history (`lib/benchmark-history.ts`) names everything that changed before each version: the config, fact, the harness's version and the served model.
 
 An experiment compares every variant with its default arm (`lib/arm-change.ts`). It shows "too few runs" while either arm has fewer than 5 exposed runs, and "no clear change" while their 90% intervals overlap, because the difference may be chance. The share of runs that succeeded has a Wilson interval, worked out in the browser.
 
+**New comparison** is a page of its own, `improve/new-comparison`, not under `improve/comparisons/`, whose next level is an id. `?experiment=` opens it with that experiment chosen (Compare on its page), and `?from=<id>` filled in as a comparison was (Compare again), less the variants no longer declared and the tasks deleted since. No task is ticked for the person. Its total and the number on Start are `comparison-preview`'s, asked again 300 ms after the last change, and Start is off until they answer what the form says. A past task picked in its search is added to the benchmarks at once, and stays there if the comparison is never started. One that is a benchmark already is only ticked.
+
+**A comparison's page** (`improve/comparison-*.tsx`) shows a change over every task only once the API says the runs tell it from chance (`clear`), and "too few runs" while the variant or the default has fewer than 5 ended runs. Its report's section says how many runs are left to score before the report, or that it is being written. One stopped or ended early has Analyze. Per task it marks no change as unclear, as the few runs of one task could never tell it from chance; "too few runs" still takes the place of all of them. Compare again is off once the experiment, a variant or one of its tasks is gone, and says which.
+
 **Add to benchmarks**, on a task's and a run's page, copies the task as Add task does and opens the benchmark task. It shows only when the task's or the run's read says `can_benchmark` ([which tasks](experiments-and-benchmarks.md#benchmarks)): never disabled, and the web holds no rule of its own.
 
 New experiment, New scorer, Ship and Drop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
 
-A benchmark task and an experiment give `Page` a `header` of their own instead of a title. On a narrow window they are detail pages, without the sidebar, with Back to their list in the header.
+A scorer's page keeps the score shown and the order of its runs in the URL (`lib/scorer-search.ts`), each left out at its default: the score named as the scorer, else the first by name, and the latest runs first. While the scorer is `held` it shows its task's own Needs you card, read from the task, since that task is in no list.
+
+A benchmark task, a comparison, New comparison, an experiment and a scorer give `Page` a `header` of their own instead of a title. On a narrow window they are detail pages, without the sidebar, with Back to their list in the header.
 
 ## Settings
 

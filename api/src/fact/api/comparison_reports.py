@@ -7,7 +7,7 @@ a page's next steps and lines alone, never a report's text.
 
 from collections.abc import Sequence
 
-from fact.api.comparison_schemas import ComparisonReportOut, ReportLine
+from fact.api.comparison_schemas import ComparisonReportOut, ComparisonVerdict
 from fact.core.comparison_data import ComparisonReport
 from fact.core.experiments import REPORT_KEY
 from fact.core.logging import get_logger
@@ -25,7 +25,9 @@ def _of(project: Project, comparison_ids: Sequence[int]) -> list[ColumnElement[b
     return [Run.project_id == project.id, func.lower(Run.task_key).in_(keys), RunOutputRow.key == REPORT_KEY]
 
 
-async def report_lines(session: AsyncSession, project: Project, comparison_ids: Sequence[int]) -> dict[int, ReportLine]:
+async def report_lines(
+    session: AsyncSession, project: Project, comparison_ids: Sequence[int]
+) -> dict[int, ComparisonVerdict]:
     """Return the next step and the line of each comparison's latest report, by comparison."""
     query = (
         select(Run.task_key, RunOutputRow.run_id, RunOutputRow.state, RunOutputRow.data["summary"].as_string())
@@ -33,11 +35,11 @@ async def report_lines(session: AsyncSession, project: Project, comparison_ids: 
         .where(*_of(project, comparison_ids))
         .order_by(RunOutputRow.updated_at, RunOutputRow.id)
     )
-    found: dict[int, ReportLine] = {}
+    found: dict[int, ComparisonVerdict] = {}
     for task_key, run_id, next_step, summary in await session.execute(query):
         comparison_id = analysed_comparison_id(task_key)
         try:
-            line = ReportLine.model_validate({"next_step": next_step, "summary": summary})
+            line = ComparisonVerdict.model_validate({"next_step": next_step, "summary": summary})
         except ValidationError:
             log.warning("comparison_report_unread", run_id=run_id)
             continue
