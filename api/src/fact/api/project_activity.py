@@ -131,7 +131,7 @@ async def _past_the_preview(
 async def _scheduler(settings: Settings, session: AsyncSession) -> tuple[dict[str, int], dict[str, int]]:
     """Per project name, its active runs and its ready tasks next up."""
     found = await members(settings, session)
-    planned = await preview(settings, session, found)
+    planned = await preview(settings, session, found, background=False)
     running = {load.project: load.active for load in planned.projects}
     next_up = Counter(await _past_the_preview(settings, session, found, planned))
     next_up.update(entry.task.project for entry in planned.tasks if entry.hold in WAITING_TURN)

@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from fact.core.api_paths import api_path
 from fact.core.artifacts import step_key
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ScrubbedField, scrubbed_posts
@@ -43,7 +44,6 @@ from fact.worker.step_api import StepApi, _now
 
 log = get_logger(__name__)
 
-API_PREFIX = "/api/v1"
 LOG_NAME = "output.log"
 TRANSCRIPT_NAME = "transcript.jsonl"  # the agent's raw output, as its harness printed it
 EVENTS_NAME = "events.jsonl"  # fact's transcript events of an agent step (`fact.core.harness_protocol`)
@@ -189,7 +189,7 @@ class StepReporter(StepApi):
         machine_id: str | None = None,
     ) -> None:
         """`held` gives the secrets the runner holds now (its settings', its runs' tokens), scrubbed from uploads."""
-        self._base = api_base_url.rstrip("/") + API_PREFIX
+        self._base = api_path(api_base_url)
         self._http = http_client
         self._log_dir = log_dir or DEFAULT_LOG_DIR
         self._policy, self._sleep, self._live_interval = policy, sleep, live_interval

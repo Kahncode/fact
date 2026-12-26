@@ -144,15 +144,17 @@ async def session_not_started(session: AsyncSession, key: str, reason: str = DRO
     """
     Undo a session task whose planning run did not start, and commit: no run at all, it goes; else it closes.
 
-    A session task no run references is deleted, so failed starts leave nothing new behind. One a run references, even
+    A task with a run going is left as it is: another start won, and the task is that run's. A session task no run references is deleted, so failed starts leave nothing new behind. One a run references, even
     a start that never reached Temporal, is closed with `reason` (as it was before Continue reopened it): the run is
     kept, never unlinked.
     """
     row = await find(session, key)
     if row is None:
         return
-    ran = await session.scalar(select(Run.id).where(func.lower(Run.task_key) == key.lower()).limit(1))
-    if ran is None:
+    runs = select(Run.id).where(func.lower(Run.task_key) == key.lower()).limit(1)
+    if await session.scalar(runs.where(Run.status != RunStatus.FINISHED)) is not None:
+        return
+    if await session.scalar(runs) is None:
         await delete(session, row)
         log.info("session_task_discarded", task_key=key)
     elif row.state == "open":

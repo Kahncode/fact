@@ -245,8 +245,14 @@ jobs:
     needs: paths
     if: needs.paths.outputs.python == 'true'
     # The core and API database tests again, on Postgres (the hosted factory DB, docs/spec/hosting.md); `test` runs
-    # them on SQLite. FACT_TEST_DATABASE_URL gives each test a fresh database of its own (conftest.py).
+    # them on SQLite. FACT_TEST_DATABASE_URL gives each test a fresh database of its own (conftest.py). Split in
+    # shards as `test` is, each with its own server: in one job they took 8 to 10 min, past its limit on a slow runner.
+    name: postgres (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false  # every shard reports its failures
+      matrix:
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:17
@@ -276,8 +282,8 @@ jobs:
       - uses: ./.github/actions/tools
         with:
           tools: betterleaks temporal-cli temporal-test-server
-      - run: uv run pytest core/tests api/tests
-        timeout-minutes: 10
+      - run: uv run pytest core/tests api/tests --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30
+        timeout-minutes: 6
 
   web:
     needs: paths

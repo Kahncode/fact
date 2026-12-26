@@ -106,6 +106,9 @@ test("a gate's chat with no run shows what the gate asks, is prepared once, and 
   const prepared: string[] = [];
   const started: string[] = [];
   server.use(
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json({ ...TASK, key: EMPTY_GATE.task_key, title: "Version the exports" }),
+    ),
     http.get("/api/v1/runs/{run_id}/gates/{gate_id}/chat", ({ response }) =>
       response(200).json(EMPTY_GATE),
     ),
@@ -120,6 +123,8 @@ test("a gate's chat with no run shows what the gate asks, is prepared once, and 
   );
   renderWithRouter(<GateChat project="acme" taskKey={GATE_KEY} />);
 
+  // named by the run's task, never by the gate's id
+  expect(await screen.findByRole("heading", { name: "Version the exports" })).toBeVisible();
   expect(
     (await screen.findAllByText("Should the export keep the old column names?")).length,
   ).toBeGreaterThan(0);

@@ -93,19 +93,23 @@ An ended run waits for a scorer when something asks for it, until that ask had i
 - the scorer's `sample` rate, by a stable hash of scorer and run, for the runs that ended since the scorer first appeared, until the scorer has scored them;
 - the project's `benchmarks.scorers`, for every benchmark run whose fill recorded them, as it ends, until the scorer has scored it;
 - a **Score past runs** range (`POST /api/v1/projects/{project}/scorers/{name}/score`, a member's, audited), for the runs that ended in it and that the scorer's version had not scored when the person asked, until they are scored after that. The range is stored with that moment and version. The last 50 are kept per scorer, and the same range asked again replaces the first;
-- an experiment's [analysis](#analysis) that waits for its scores, for the runs it covers that the scorer has never scored. An experiment that lists the scorer asks for nothing by itself.
+- an experiment's [analysis](#analysis) that waits for its scores, for the runs it covers that the scorer has never scored. An experiment that lists the scorer asks for nothing by itself. A comparison's [report](#comparisons) asks the same for the runs that count for it.
 
 A scoring run is never scored, and a run that never started never waits.
 
-Waiting runs are read from state at each call, oldest ended first. A `sample` is applied to at most 2,000 ended runs per call, read apart from the runs a benchmark, a range or an analysis asked for, so the runs it leaves out never hide those. Only the ranges and the analyses asked for are stored.
+Waiting runs are read from state at each call, oldest ended first. A `sample` is applied to at most 2,000 ended runs per call, read apart from the runs a benchmark, a range or an analysis asked for, so the runs it leaves out never hide those. Only the ranges and the analyses asked for are stored, and how far each scorer's sample got.
 
-A run the scorer leaves out keeps waiting and a later batch takes it again, until two scoring runs that ended `succeeded` or `nothing_to_do` were given it (`scoring_run_targets`), whatever their version. A range or an analysis counts those started since it was asked, so asking again tries again. Without that limit, a run the scorer always skips would keep starting scoring runs and hold back the runs after it. A failed scoring run spends no try.
+Before each scoring start, `advance_sample` moves that point (the end time and id of the last run passed, `scorers.sample_read_*`) past up to 2,000 runs the sample left out, that were scored or that are out of tries, never past a sampled run that still waits. Without it, the runs left out would pile up until they filled every read, and newer runs would get no score. The point holds for the `sample` rate it was reached with: another rate starts again from the scorer's creation.
+
+A run's end can be recorded late, with a time before that point. So the sampled runs still open are stored by id beside it, and each stays considered until it is scored or out of tries. The point also stays an hour behind the present, as the clock of the machine that ended a run may be behind.
+
+A run the scorer leaves out keeps waiting and a later batch takes it again, until two scoring runs that ended `succeeded` or `nothing_to_do` were given it (`scoring_run_targets`), whatever their version. A range or an experiment's analysis counts those started since it was asked, so asking again tries again. A comparison's report counts them all, because its benchmark runs had their tries as they ended. Without that limit, a run the scorer always skips would keep starting scoring runs and hold back the runs after it. A failed scoring run spends no try.
 
 ### Scoring runs
 
 A scoring run is a dry run of the scorer task (trigger `score`) on the scorer's oldest waiting runs, up to its `batch`. Being a run of its own task, its cost sits on its own row, and the scored task's run in progress, failure cap and handoff note are left alone.
 
-It is a background run: the scheduler starts one only when a pool can take it and its project has no ready task and no run asking for its slot back, one per call. A scorer task has one run at a time.
+It is a background run: the scheduler starts one when a pool can take it and its project has no ready task, or on the [start kept for one](scheduler.md#background-runs), and never while a run asks for its slot back. A scorer task has one run at a time.
 
 A scorer task is held as any task is, by the failure cap over its failed scoring runs and by `fact:needs-human` ([task holds](task-holds.md)).
 
@@ -113,7 +117,16 @@ The workspace is prepared at the scorer's first `checkout`, so a scorer that cal
 
 A live run's result is the head its PRs were last pushed at, compared with its fork point from the default branch. A dry run's result is its bundles on their bases. A result that cannot be reached is named `missing`, and the clone goes back to its branch.
 
-`GET /api/v1/projects/{project}/scorers` lists the scorers with the score names each wrote, what its last run ran as, what asks for it, how many runs it scored and its cost over 30 days.
+`GET /api/v1/projects/{project}/scorers` lists the scorers with the score names each wrote, what its last run ran as, what asks for it, how many runs it scored, its cost over 30 days, and whether its task is held (`held`, the `fact:needs-human` label). `/scorers/{name}` gives one of them, or 404.
+
+`file_url` links the scorer's file on GitHub only in a project that extends no base: with one, the file may be the base's, and the scorer's row does not say which.
+
+The scorer's page reads one of its scores at a time (`fact.api.scorer_scores`), and a run counts once, by its latest value of that score, as in a benchmark:
+
+- `/scorers/{name}/weeks?score=` gives each week of the last 90 days, the median, lowest and highest value and the count, over live runs only. A run counts in the week it ended, not the week it was scored: Score past runs would otherwise pile old runs on today. Weeks start on Monday, UTC, and one without a scored run has no spread.
+- `/scorers/{name}/runs?score=&order=` gives a page of the runs it scored, dry ones included, `latest`, `lowest` or `highest` first, with the whole count.
+
+SQL does the filters, the median, the order and the page.
 
 ## Experiments
 
@@ -121,7 +134,7 @@ An experiment sends a share of a project's live runs down an alternative path of
 
 A live run gets its variants once, at its start, by hashing the experiment's name with the run's id. The assignment is stable, and independent from one experiment to another.
 
-Variants take their shares in config order and the remaining runs get the default. `default` is reserved and never a variant's name, and the probabilities may not add up to more than 1. A variant at probability 0 is assigned to no run, and Compare can still force it. The run stores only the experiments that gave it a variant, and `RunInput.declared_experiments` the names its project declares.
+Variants take their shares in config order and the remaining runs get the default. `default` is reserved and never a variant's name, and the probabilities may not add up to more than 1. A variant at probability 0 is assigned to no run, and a comparison can still force it. The run stores only the experiments that gave it a variant, and `RunInput.declared_experiments` the names its project declares.
 
 Workflow code reads an experiment only with `await self.experiment(name)`, where it branches: the variant and its payload, or None for the default.
 
@@ -134,7 +147,7 @@ A run without a `coder` variant then reads one experiment on Sonnet writing the 
 | Experiment | Read by | `sonnet` | Scorers |
 | --- | --- | --- | --- |
 | `sonnet_coder` | Trivial and standard runs | 0.5 | `rework`, `code_quality` |
-| `sonnet_coder_complex` | Complex runs | 0, for Compare | None: its live runs all ran on Opus, so an analysis would pay to judge one arm |
+| `sonnet_coder_complex` | Complex runs | 0, for comparisons | None: its live runs all ran on Opus, so an analysis would pay to judge one arm |
 
 ### Exposure
 
@@ -150,7 +163,7 @@ Arms compare by medians, each with a 90% bootstrap interval, whole and split by 
 
 The agent also gets the last 12,000 bytes of a transcript from up to three runs per arm, marked as cut; one deleted since is left out. They come as untrusted data in its context, not as files in its workspace.
 
-Its answer is the run's `report` output: `continue`, `ship` or `stop`, a confidence of `directional`, `moderate` or `strong`, a summary and the report.
+Its answer is the run's `report` output: `continue`, `ship` or `drop`, a confidence of `directional`, `moderate` or `strong`, a summary and the report.
 
 **Its scorers run first** (`fact.api.analysis_requests`). Asking for an analysis stores the experiment, its scorers and the moment (`analysis_requests`). It covers the experiment's live runs that had ended by then, exposed in either arm or forced, that a scorer it lists has never scored: they are read from state, never stored run by run. They wait for their scorers in the usual batches, and the analysis run starts by itself once every one is scored or out of tries. With no scorer listed, or nothing left to score, it starts at once and nothing is stored.
 
@@ -162,7 +175,7 @@ The experiment's page reads how many runs are left (`runs_left_to_score`, null w
 
 **Analyze**, a member's, asks for one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while its pools are full. A paused project's is not tried until it is resumed. One analysis of an experiment is asked for at a time: Analyze answers 409 while its scoring or its run is going, and a partial unique index keeps one of two asked at the same moment.
 
-**Ship** and **Stop** are an admin's. Each starts the project's AI edit with an instruction and the latest report. Ship makes a variant the only path and removes the experiment; Stop removes the branch, the declaration, and a file that overrode the base's only for the experiment.
+**Ship** and **Drop** are an admin's. Each starts the project's AI edit with an instruction and the latest report. Ship makes a variant the only path and removes the experiment; Drop removes the branch, the declaration, and a file that overrode the base's only for the experiment.
 
 Both answer 409 while the project has an edit going, rather than queueing a second. Ship needs the variant named only when there are several.
 
@@ -174,7 +187,7 @@ An experiment that left the config keeps its history in its runs' exposures and 
 
 It takes any open task of the project, marked ready or not, and a person's start's refusals stand: a run going, an unfinished dependency, an ancestor not ready, text not trusted, a task for a person, a closed task. An experiment the project does not declare is 404, a variant it does not have 422. The UI's form shows the refusal; once started, the run opens.
 
-The run records the forced variant (`runs.forced_experiment`, `runs.forced_variant`), as Compare's runs do. Only fact's own restarts force it again (`RunStart.restart_of`, `fact.api.forced_starts`): a lost run, a breaking upgrade and the cloud upgrade's drain. A restart whose project no longer declares the variant is assigned as usual, never refused. Every other start of the task, the scheduler's after a failure included, is assigned afresh.
+The run records the forced variant (`runs.forced_experiment`, `runs.forced_variant`), as a comparison's runs do. Only fact's own restarts force it again (`RunStart.restart_of`, `fact.api.forced_starts`): a lost run, a breaking upgrade and the cloud upgrade's drain. A restart whose project no longer declares the variant is assigned as usual, never refused. Every other start of the task, the scheduler's after a failure included, is assigned afresh.
 
 Forced runs count in no arm and no analysis, but the experiment's scorers score them with the others, before an analysis. The experiment's page lists its newest 50 live forced runs apart from the arms, running ones included (`fact.api.forced_runs`): task, variant, status and outcome, cost, scores and whether the run reached the experiment's code (an exposure to it).
 
@@ -186,19 +199,23 @@ It is an internal task, `fact:<project>/bench-<n>`: never ready, never in the Ta
 
 **Add task** copies a task once (title, body, work type, complexity and labels, but fact's own `fact:*`) and never reads the original again. It also takes one written by hand, with a commit for every repository.
 
-A copy starts where its task's first run did: a dry run's recorded base, or the merge base of a live run's PR head with the default branch. Otherwise it starts at the default branch's head. A commit given with the copy replaces it, repository by repository.
+Only a past task is copied: a tracker's task that is done and that fact ran. A planning chat is no such run, and one of the other runs must have recorded a change set or a dry run's result: without either, the commit the work started from is not known, and the task is refused with a sentence asking to write it by hand. Done is the state the UI shows (closed as completed, or closed with no reason and a merged change set). fact's own tasks, human tasks, and open, dropped or otherwise closed ones are refused with a sentence saying which. Why: an open task has nothing to be judged against, and a done one fact never ran has its work on the default branch already.
+
+`fact.api.benchmark_eligibility` is that one rule, as SQL over the task mirror. The add route refuses by it, the task's and the run's reads answer `can_benchmark` with it (a run's only once the run ended), and `GET /search?benchmarkable=true`, Add task's picker, filters by it.
+
+A copy starts where its task's first work run with a result did, repository by repository: a dry run's recorded base, or the merge base of a live run's PR head with the default branch. A repository no run of the task left anything in starts at the default branch's head. A commit given with the copy replaces it, repository by repository.
 
 `benchmarks:` in `.fact/project.yaml` sets `repetitions` (3, at most 20), `scorers`, `on_change` (true) and `drift`, a UTC cron. fact's own sets only `scorers`, to `rework` and `code_quality`.
 
 A benchmark run is a dry run of a benchmark task (trigger `benchmark`), started as a background run after scoring runs, one per task at a time. It starts fresh: no handoff note, no instructions, no conversation. It is never restarted: `RunStart.restart_of` refuses a dry run, and a [lost](task-mirror.md#lost-and-orphan-runs) one is only recorded `stopped`.
 
-It takes the default of every experiment, whatever the probabilities, but for the variant its point forces (`FoundTask.benchmark`, set by `fact.api.forced_starts`).
+It takes the default of every experiment, whatever the probabilities, but for the variant its [comparison](#comparisons) forces (`FoundTask.benchmark`, set by `fact.api.forced_starts`).
 
 ### Points
 
-A point is a task's runs at one config version, one fact version and one forced variant, if any. It is full when its runs, those still going included, reach the `repetitions` it was made with, and a full point is never run again. A failed run counts: its outcome is a measure. A [lost](task-mirror.md#lost-and-orphan-runs) one does not, as it measured nothing, so the fill starts another.
+A point is a task's runs at one config version and one fact version. It is full when its runs, those still going included, reach the `repetitions` it was made with, and a full point is never run again. A failed run counts: its outcome is a measure. A [lost](task-mirror.md#lost-and-orphan-runs) one does not, as it measured nothing, nor does one a person stopped, whose numbers are partial, so the fill starts another.
 
-A run counts for a point only when the versions it recorded match the point's, or are not recorded yet. A run whose version moved while it waited belongs to no point, and the fill starts another. A comparison's point counts its runs whatever version they ran, and `run_list` gives each run's.
+A run counts for a point only when the versions it recorded match the point's, or are not recorded yet. A run whose version moved while it waited belongs to no point, and the fill starts another.
 
 A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key, and lists its runs, the ones still going included.
 
@@ -208,22 +225,61 @@ The list reads each task's newest points in one query, and a task's page its 200
 
 ### Fills
 
-A fill runs the missing repetitions of the points it names. A project has at most one open, and a trigger during it joins it. It ends once each of its points is full or no longer of the current key: a point left behind by a new version is never filled, but a comparison's, which goes on (`still_fills`).
+A fill runs the missing repetitions of the points it names. A project has at most one open, and a trigger during it joins it. It ends once each of its points is full or no longer of the current key: a point left behind by a new version is never filled (`still_fills`).
 
 The current key is the config and fact version a runner last made current. The API learns it from `POST .../route-holds/release`, the one call that already says "this version is now current" for a config change and a fact upgrade alike.
 
 A changed key asks for a fill while `on_change` is on. The `drift` cron, read at each task sync pass, makes a new point beside a full one, to measure what changed outside the code. A paused project gets no drift fill.
 
-Each task says where it stands against the current key, no variant forced (`fact.api.benchmark_progress`): `never_run`, `waiting`, `running`, `up_to_date` or `outdated`. `GET .../benchmarks/fill` says how far the open fill is and what asked for it, and answers null once its runs ended.
+Each task says where it stands against the current key (`fact.api.benchmark_progress`): `never_run`, `waiting`, `running`, `up_to_date` or `outdated`, and which comparisons going now use it (`comparisons`). `GET .../benchmarks/fill` says how far the open fill is and what asked for it, and answers null once its runs ended.
 
-**Run** fills one task or all of them. **Compare** fills one point per variant of an experiment, its default included. Both answer 409 when no version was made current yet.
+**Run** fills one task or all of them. It answers 409 when no version was made current yet.
 
-A comparison's missing runs start before the fill's others, the variant with the fewest runs next. Compare asked again while a task's comparison goes adds no point to it. When a version made current no longer declares a compared variant, its points leave the open fill (`drop_undeclared`): their starts would be refused for good.
+The fill's runs start in the order of its points, where those **Run** asked for come before the timeline's.
 
-Compare forces a variant on its runs, as [Run on a task](#run-on-a-task) does on a live run.
+A fill runs the timeline's runs alone. The runs a comparison makes with a variant forced are in no fill, no progress and no point the API shows.
+
+### Comparisons
+
+A comparison runs variants of one experiment beside the default, on at most 50 benchmark tasks a person chose, `runs_each` times each, the project's `repetitions` by default (tables `comparisons` and `comparison_tasks`, `fact.core.comparisons`).
+
+Its runs are never listed on it. They are found through what they ran (`fact.api.comparison_runs`): the task's benchmark runs with that variant forced, or with none for the default, made while it went, or before it started at the version current then. The oldest `runs_each` of each task and variant count, those still going included. So a finished run is not paid for twice, and two comparisons of the same task and variant share theirs. A run that ended `stopped` counts nowhere, and another takes its place.
+
+A run still needs a point (`benchmark_runs.point_id`). The default's is the task's ordinary one at the current key, so the timeline shows it too. A variant's names the variant, and only holds its runs. `benchmark_runs.comparison_id` says which comparison started a run.
+
+`fact.api.comparison_steps` moves comparisons on, from the database alone, at each benchmark run's end, before each background start and at each full sync pass:
+
+- **Next run.** On each task with no run going, the variant with the fewest runs is next, so they take turns. Comparisons go before the fill, the oldest first, each run at the version current when it starts.
+- **A task is left out**, with the reason, when a run of it succeeded without an exposure to the experiment, or when the benchmark task was deleted. The others go on.
+- **It ends** `finished` once every run ended, `stopped` by a person, or `ended_early` with the reason: a version made current, or the config read before a start, no longer declares its experiment or a variant, or every task was left out. It is never deleted but with its project.
+
+**Stop** ends it first, then cancels its runs in progress, a left-out task's included, but for those another comparison going counts, a fill started, or the open fill needs for a point (`fact.api.comparison_stop`). A run that was starting meanwhile is cancelled as soon as it started. Asked again, it asks again for the runs still going.
+
+| Route, under `/api/v1/projects/{project}` | What it does |
+| --- | --- |
+| `GET comparison-preview` | For what a start would take: how many runs, ended, going and left, and what those left would cost at each task's average, with how many ended on each task. Refused as a start is. |
+| `POST comparisons` | Starts one. 404 for an experiment not declared, 422 for a variant or a task that cannot be compared or none chosen, 409 with no version current yet. |
+| `GET comparisons`, `GET comparisons/{id}` | A page of them, or of one `experiment`'s, newest first, counted in SQL; one with its results, what its runs cost, whether the project still declares what it compares (`declared`), and why a waiting one waits (`fact.api.comparison_waits`): the project paused, how many ready tasks wait too (`more_ready` when that count stopped at the 10 the scheduler would try, so the page says "10 or more"), or background runs, with how many older comparisons go before it. |
+| `GET comparisons/{id}/runs` | A page of its runs, newest first, each saying when it was made before the comparison, or why it counts in no result. |
+| `POST comparisons/{id}/analyze` | Asks for the report of one that ended, written once its runs ended and were scored. 409 while it goes on, while a report is asked for or being written, or when none of its runs counts. |
+| `POST comparisons/{id}/stop` | Stops it. One that ended by itself keeps its own end. 502 when Temporal refuses to stop a run: the comparison is stopped, and asking again retries its runs. |
+
+The results (`fact.api.comparison_results`) give each variant's ended and succeeded runs, then the medians of cost, machine time and scores over the succeeded ones alone. A run with a step of unknown cost has no cost there. A change is read on each task, then combined over the tasks both have: a geometric mean for cost and time, a mean difference for scores. An arm with fewer than 5 ended runs makes `too_few_runs` true. A change over every task is `clear` when at most 5% of the ways to deal each task's runs to the two arms (every way, or 200 at random when there are more) change as much on the same side, by means, as many ways share a median. Drawing again from each task's own runs would not do: a task with one run per arm always draws the same, so chance would read as clear.
+
+**The report** (`fact.core.comparison_data.ComparisonReport`) names a next step (`ship`, `try_live`, `run_more` or `drop`), the best variant, one line, the ranking with a reason per variant, and the whole text. The built-in `analyze` workflow writes it, on the comparison's own analysis task, `fact:<project>/analyze-comparison.<id>`. Its agent reads each arm's results over every task and per task, the tasks left out with why, each run's figures, how many runs each scorer left without a score, and the end of a transcript from up to three runs per arm.
+
+What was compared is not in the answer's schema, so the workflow checks it: a report that does not rank every variant and the default once, whose best variant is not the first ranked, or that says `ship` or `try_live` with the default as the best is asked for once more, then the run fails.
+
+A comparison that finishes asks for its report itself, in the transaction that ends it (`comparison_steps.settle`, a row of `analysis_requests`), so one end never asks twice. The request waits as an experiment's does ([Analysis](#analysis)), for the comparison's runs still going and for those its scorers have left to score, a run done before it that no benchmark setting had scored included. The full sync pass makes up for a run's end the API missed as it restarted. The report's run is a start of fact's own: in a paused project it waits.
+
+One that was stopped or ended early asks for none, nor does one that finished before fact wrote reports. **Analyze** asks for it, on any comparison that ended.
+
+A comparison's read gives the latest `report`, `runs_left_to_score` while one waits (null otherwise) and `analysis_run_id` while one is being written. The list gives the latest report's next step and line alone (`verdict`).
+
+A comparison forces a variant on its runs, as [Run on a task](#run-on-a-task) does on a live run.
 
 ## Who reads and writes them
 
-Every reader of a project reads its benchmarks, experiments and scorers, an anonymous visitor of a public project included. Their other routes need write access, and Ship and Stop an admin.
+Every reader of a project reads its benchmarks, comparisons, experiments and scorers, an anonymous visitor of a public project included. A comparison's preview needs a signed-in reader. Their other routes need write access, a comparison's stop included, and an experiment's Ship and Drop an admin.
 
-`GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which work out every item's points, arms and costs.
+`GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, comparisons, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which work out every item's points, arms and costs.

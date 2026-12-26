@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import { answered } from "@/api/refusal";
 
 // Home's reads (docs/spec/ui-home.md, Home) beside the ones it shares with other pages. The keys start
 // with the sort of row they show, so the stream's hints refetch them (`@/lib/live-updates`). The finished
@@ -17,14 +18,14 @@ export function activeRunsQuery(project: string | undefined) {
     queryKey: ["runs", "active", project ?? null],
     queryFn: async () => {
       const query = { limit: ACTIVE_LIMIT };
-      const { data, error } = project
-        ? await api.GET("/api/v1/projects/{project}/runs", {
-            params: { path: { project }, query },
-          })
-        : await api.GET("/api/v1/runs", { params: { query } });
-      if (error) {
-        throw new Error("could not load the runs", { cause: error });
-      }
+      const data = await answered(
+        project
+          ? api.GET("/api/v1/projects/{project}/runs", {
+              params: { path: { project }, query },
+            })
+          : api.GET("/api/v1/runs", { params: { query } }),
+        "could not load the runs",
+      );
       return data.filter((run) => run.status !== "finished");
     },
   });

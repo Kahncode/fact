@@ -21,9 +21,9 @@ type Found = Schemas["SearchTask"];
 
 const SHOWN = 8;
 
-function useSuggestions(project: string, text: string, openOnly: boolean) {
+function useSuggestions(project: string, text: string, openOnly: boolean, benchmarkable: boolean) {
   const settled = useSettled(text);
-  const query = useQuery(taskSearchQuery(project, settled));
+  const query = useQuery(taskSearchQuery(project, settled, benchmarkable));
   // Only the results for the text as it is now: Enter must never pick from an earlier text's results.
   const current = settled === text ? query.data : undefined;
   const tasks = (current ?? [])
@@ -58,6 +58,13 @@ export function TaskPicker({
   value,
   max,
   openOnly = false,
+  benchmarkable = false,
+  hideLabel = false,
+  placeholder = "A number, or words of its title",
+  listLabel = "Tasks",
+  autoFocus = true,
+  disabled = false,
+  onPick,
   onChange,
 }: {
   project: string;
@@ -68,6 +75,16 @@ export function TaskPicker({
   max: number;
   /** Suggest open tasks alone. */
   openOnly?: boolean;
+  /** Suggest the tasks alone that can be added to the benchmarks. */
+  benchmarkable?: boolean;
+  hideLabel?: boolean;
+  placeholder?: string;
+  /** The found tasks' name, for assistive technology. */
+  listLabel?: string;
+  autoFocus?: boolean;
+  disabled?: boolean;
+  /** Takes the task picked instead of filling its key. */
+  onPick?: (taskKey: string) => void;
   onChange: (text: string) => void;
 }) {
   const listId = useId();
@@ -75,12 +92,16 @@ export function TaskPicker({
   const [active, setActive] = useState(0);
   const [picked, setPicked] = useState<Found>();
   const text = value.trim();
-  const { tasks, failed, searching } = useSuggestions(project, text, openOnly);
+  const { tasks, failed, searching } = useSuggestions(project, text, openOnly, benchmarkable);
   const listed = open && text !== "";
   const at = Math.min(active, tasks.length - 1);
   const pick = (task: Found) => {
-    setPicked(task);
     setOpen(false);
+    if (onPick) {
+      onPick(task.key);
+      return;
+    }
+    setPicked(task);
     onChange(task.key);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -101,10 +122,11 @@ export function TaskPicker({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="relative">
-        <Field label={label} limit={{ value, max }}>
+        <Field label={label} hideLabel={hideLabel} limit={{ value, max }}>
           <Input
-            mono
-            autoFocus
+            mono={!onPick}
+            autoFocus={autoFocus}
+            disabled={disabled}
             role="combobox"
             autoComplete="off"
             aria-expanded={listed}
@@ -112,7 +134,7 @@ export function TaskPicker({
             aria-autocomplete="list"
             aria-activedescendant={listed && tasks[at] ? `${listId}-${String(at)}` : undefined}
             value={value}
-            placeholder="A number, or words of its title"
+            placeholder={placeholder}
             onChange={(event) => {
               setPicked(undefined);
               setActive(0);
@@ -129,7 +151,7 @@ export function TaskPicker({
           <ul
             id={listId}
             role="listbox"
-            aria-label="Tasks"
+            aria-label={listLabel}
             className={cn(
               POPOVER_SURFACE,
               "absolute inset-x-0 top-full z-30 mt-1 flex max-h-80 flex-col gap-0.5 overflow-y-auto p-1 text-sm",

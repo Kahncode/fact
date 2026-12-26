@@ -52,6 +52,12 @@ def test_priority_orders_before_id() -> None:
     assert _ids(plan_starts(_ready(tasks, a=(0, 10)))) == ["39", "2", "1"]
 
 
+def test_a_due_scheduled_task_goes_first_among_its_priority_alone() -> None:
+    due = ReadyTask(project="a", task_key="fact:a/nightly", task_id="nightly", priority="high", due=True)
+    tasks = [due, _task("1", priority="high"), _task("2"), _task("39", priority="urgent")]
+    assert _ids(plan_starts(_ready(tasks, a=(0, 10)))) == ["39", "nightly", "1", "2"]
+
+
 def test_pool_cap_counts_runs_holding_a_slot() -> None:
     tasks = [_task("1"), _task("2"), _task("3")]
     assert _ids(plan_starts(_ready(tasks, a=(0, 2)))) == ["1", "2"]
@@ -105,10 +111,10 @@ def test_runs_asking_for_a_slot_take_the_free_slots_first_oldest_first() -> None
     newer = SlotRequest(run_id="r2", project="a", task_key="gh:acme/a#102", asked_at=asked + timedelta(minutes=1))
     older = SlotRequest(run_id="r1", project="a", task_key="gh:acme/a#101", asked_at=asked)
     # three runs hold nothing (waiting), one holds a slot of three: two are free
-    requests, tasks = queue(_ready([_task("1")], (newer, older), a=(1, 3)))
+    requests, tasks, _ = queue(_ready([_task("1")], (newer, older), a=(1, 3)))
     assert [(r.request.run_id, r.hold) for r in requests] == [("r1", None), ("r2", None)]
     assert [t.hold for t in tasks] == [Hold.CAP]
-    requests, _ = queue(_ready([], (newer, older), a=(2, 3)))
+    requests, _, _ = queue(_ready([], (newer, older), a=(2, 3)))
     assert [(r.request.run_id, r.hold) for r in requests] == [("r1", None), ("r2", Hold.CAP)]
 
 
@@ -117,7 +123,7 @@ def test_new_tasks_start_only_within_the_free_slots_the_runners_advertise() -> N
     ready = _ready(tasks, a=(0, 3))
     one_free = RunnerSeen(machine_id="m", slots=2, free=1, last_seen=SEEN)
     pools = [ready.pools[0].model_copy(update={"runners": [one_free]})]
-    _, planned = queue(ready.model_copy(update={"pools": pools}))
+    _, planned, _ = queue(ready.model_copy(update={"pools": pools}))
     assert [p.hold for p in planned] == [None, Hold.RUNNERS, Hold.RUNNERS]
     assert planned[1].detail == "the runners of pool a have no free slot"
 
@@ -137,7 +143,7 @@ def test_a_paused_pool_starts_no_task_but_grants_a_run_a_person_started_while_it
     ready = _ready([_task("1")], (asking, by_person), a=(0, 3))
     paused = ready.model_copy(update={"pools": [ready.pools[0].model_copy(update={"pause": pause})]})
 
-    requests, tasks = queue(paused)
+    requests, tasks, _ = queue(paused)
 
     assert [(r.request.run_id, r.hold) for r in requests] == [("r1", Hold.POOL_PAUSED), ("r2", None)]
     assert [(t.hold, t.detail) for t in tasks] == [(Hold.POOL_PAUSED, pause.detail())]

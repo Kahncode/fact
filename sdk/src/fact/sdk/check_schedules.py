@@ -3,7 +3,7 @@ Check a project's schedule files, `.fact/schedules/<name>.yaml` (`fact.core.sche
 
 Each must load (its cron 5 valid fields, exactly one of `prompt` and `body`), name a workflow the project's code defines
 (`@workflow(name)`) and, with `prompt`, name a prompt that exists under `.fact/prompts/`. Its `<name>` is its task's, so
-it is none fact gives its own tasks of the project (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`,
+it is none fact gives its own tasks of the project (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`, `analyze-comparison.<id>`,
 `gate-<run id>.<gate id>`): fact would take it for one of those and never start it.
 """
 

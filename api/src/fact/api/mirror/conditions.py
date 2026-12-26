@@ -19,8 +19,8 @@ from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask, TaskLinkType
 from fact.core.tasks import TaskState
+from fact.core.tasks.analysis_keys import ANALYZE_TASK_KEY
 from fact.core.tasks.base import (
-    ANALYZE_TASK_KEY,
     GATE_CHAT_TASK_KEY,
     GITHUB_PREFIX,
     INTERNAL_PREFIX,
@@ -129,11 +129,12 @@ def task_state() -> ColumnElement[str]:
 
 def start_order_sql() -> list[SQLColumnExpression[Any]]:
     """
-    `fact.core.start_queue.start_order` in SQL: priority, an internal task after every issue, then the key.
+    `fact.core.start_queue.start_order` in SQL: priority, a due scheduled task first, another internal task after every issue, then the key.
 
     Within a repository a key's length then its text is the issue number's order; across repositories it is close
     enough, as the candidates are put in `start_order` again once read.
     """
     rank = case({p: i for i, p in enumerate(PRIORITIES)}, value=MirroredTask.priority, else_=len(PRIORITIES))
+    due = case((MirroredTask.due_since.is_not(None), 0), else_=1)
     internal = case((is_internal(), 1), else_=0)
-    return [rank, internal, func.length(MirroredTask.key), MirroredTask.key]
+    return [rank, due, internal, func.length(MirroredTask.key), MirroredTask.key]

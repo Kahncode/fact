@@ -145,7 +145,7 @@ async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
     outputs = {"gate_id": GATE_ID, "stage": "needs_human", "details": details}
     await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", {"status": "waiting", "outputs": outputs})
     await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "waiting"})
-    title = f"{GATE_TASK} waits for you at gate {GATE_ID} (needs_human)"
+    title = f"{GATE_TASK} needs your answer"
     fields = {
         "notification_type": "gate_waiting",
         "title": title,
@@ -166,7 +166,7 @@ FILED = {
 
 
 async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -> None:
-    failed = {"notification_type": "run_failed", "title": "task:seed-failed failed", "body": "Checks failed."}
+    failed = {"notification_type": "run_failed", "title": "task:seed-failed: the run failed", "body": "Checks failed."}
     await _notify(client, runs["seed-failed"], "run_failed", failed)
     change_set = {
         "output_type": "change_set",
@@ -175,7 +175,11 @@ async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -
     }
     await _send(client, "PUT", f"/api/v1/runs/{runs['seed-passed']}/outputs/change_set", change_set)
     body = f"{PR_URL}\n\nWhy a review:\n- touches the API"
-    ready = {"notification_type": "prs_ready", "title": "task:seed-passed: 1 PR ready for review", "body": body}
+    ready = {
+        "notification_type": "prs_ready",
+        "title": "task:seed-passed: PR #7 is ready for your review",
+        "body": body,
+    }
     await _notify(client, runs["seed-passed"], "prs_ready", ready)
     await _notify(client, runs["seed-failed-again"], f"task_filed:{FILED_TASK}", FILED)
     await _open_gate(client, runs["seed-running"])

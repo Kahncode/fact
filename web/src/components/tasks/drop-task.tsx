@@ -5,6 +5,7 @@ import { useDropTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { DiscardPlan } from "@/components/needs-you/discard-plan";
 import { Writes } from "@/components/read-only";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { CARD } from "@/components/ui/surface";
@@ -90,11 +91,7 @@ export function DropForm({
           )}
         </Writes>
       </Field>
-      {drop.error && (
-        <p role="alert" className="text-sm text-status-failed">
-          {drop.error.message}
-        </p>
-      )}
+      <ActionError error={drop.error} />
       <div className="flex gap-2">
         <Button
           writes

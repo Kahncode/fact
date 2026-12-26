@@ -5,7 +5,7 @@ import { useRevokePoolToken } from "@/api/pool-queries";
 import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
-import { ErrorState } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -145,7 +145,7 @@ function RowAction({ project, pool, row }: { project: string; pool: string; row:
           {!revoke.isPending && <Icon name={row.token ? "close" : "delete"} />}
         </Button>
       </Tooltip>
-      {revoke.isError && <ErrorState message={`Could not do it: ${revoke.error.message}`} />}
+      <ActionError error={revoke.error} what="do it" />
     </div>
   );
 }

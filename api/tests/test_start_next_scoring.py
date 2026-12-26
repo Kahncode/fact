@@ -12,6 +12,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+from fact.api import scorer_waits
 from fact.api.mirror import store
 from fact.api.mirror.compute import is_marked_ready
 from fact.api.run_start import active_run_id
@@ -22,7 +23,7 @@ from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.enums import RunTrigger
 from fact.core.models import Project, Run
-from fact.core.scorers import ScorerRow, ScorerSpec
+from fact.core.scorers import ScorerRow, ScorerSpec, sampled
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
@@ -168,7 +169,15 @@ async def test_failing_scoring_runs_stop_starting_at_the_failure_cap(
     async with app.state.sessions() as session:
         task = await store.find(session, TASK)
         assert task is not None
-        assert "fact:needs-human" in task.labels  # held as every task: a person's Done releases it
+        assert "fact:needs-human" in task.labels  # held as every task: a person's Reschedule releases it
+    scorers = f"/api/v1/projects/{PROJECT}/scorers"
+    assert (await client.get(f"{scorers}/{SCORER}")).json()["held"] is True
+    assert [each["held"] for each in (await client.get(scorers)).json()] == [True]
+
+    released = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{TASK}/release", json={"instructions": ""})
+
+    assert released.status_code == HTTPStatus.OK, released.text
+    assert (await client.get(f"{scorers}/{SCORER}")).json()["held"] is False
 
 
 async def test_a_scoring_run_never_starts_while_a_ready_task_waits(app: FastAPI, temporal: FakeTemporal) -> None:
@@ -234,3 +243,25 @@ async def test_a_versions_scorers_reported_with_its_repositories_are_kept_with_t
     assert other is not None
     assert judge is not None
     assert (judge.state, judge.workflow, other.state) == ("open", f"scorer-{SCORER}", "closed")
+
+
+async def test_runs_a_sample_left_out_never_stop_a_newer_sampled_run_from_being_scored(
+    app: FastAPI, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(scorer_waits, "SCAN", 2)
+    await _hold_issues(app)
+    runs = await ended_runs(app, 40)
+    rate = 0.5
+    left = [run_id for run_id in runs if not sampled(SCORER, run_id, rate)][:7]
+    newer = next(run_id for run_id in runs if sampled(SCORER, run_id, rate))
+    scorer = await _scorer(app, sample=rate)
+    async with app.state.sessions() as session:
+        (await session.get(ScorerRow, scorer.id)).created_at = FIRST
+        for run in await session.scalars(select(Run).where(Run.id.in_(runs))):
+            considered = [*left, newer]
+            minutes = considered.index(run.id) if run.id in considered else -60
+            run.ended_at = FIRST + timedelta(minutes=minutes)
+        await session.commit()
+    for _ in left:
+        await start_next(app.state, PROJECT)
+    assert [run.scores_runs for run in _scoring(temporal)] == [[newer]]

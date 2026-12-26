@@ -1,32 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { scorersQuery, useScorePastRuns } from "@/api/improve-queries";
+import { scorersQuery } from "@/api/scorer-queries";
 import { DataTable } from "@/components/data-table";
-import { ActionError, ChoiceButton } from "@/components/improve/improve-actions";
 import { ImproveNav } from "@/components/improve/improve-nav";
+import { ScorePastRuns } from "@/components/improve/score-past-runs";
 import { Page } from "@/components/page";
 import { EditButton } from "@/components/settings/edit-button";
 import { Empty, LiveQuery } from "@/components/states";
-import { Tag } from "@/components/ui/chip";
+import { StatusChip, Tag } from "@/components/ui/chip";
 import { formatUsd } from "@/lib/format";
-import { NEW_SCORER_PROMPT, shortVersion } from "@/lib/improve";
+import { NEW_SCORER_PROMPT, scoreLabel, shortVersion } from "@/lib/improve";
 import type { Column } from "@/lib/table";
-import { now } from "@/lib/clock";
 
 // Improve's Scorers view (docs/spec/experiments.md, Scorers): the project's scorers (`.fact/scorers/`,
 // its own or its base's), each with the scores it writes, what its scoring runs run as, what asks for it (experiments,
 // the benchmarks), its sample rate, the runs it scored and its cost over 30 days; Score past runs asks it to score the
-// runs of a recent range, New scorer opens AI edit with the scorer's prompt.
+// runs of a recent range, and a scorer whose task is held says it needs you. A row opens the scorer. New scorer opens AI edit with the scorer's prompt.
 
 type Scorer = Schemas["ScorerOut"];
-
-const DAY_MS = 86_400_000;
-const RANGES = [
-  { id: "7", label: "The last 7 days" },
-  { id: "30", label: "The last 30 days" },
-  { id: "90", label: "The last 90 days" },
-];
 
 /** An executor as people read it: an agent session, or a script. */
 function runsAs(executors: readonly string[]): string {
@@ -36,30 +29,26 @@ function runsAs(executors: readonly string[]): string {
   return words.join(" and ") || "—";
 }
 
-function ScorePastRuns({ project, scorer }: { project: string; scorer: string }) {
-  const score = useScorePastRuns(project);
+function NameLink({ project, name }: { project: string; name: string }) {
   return (
-    <div className="flex flex-col items-end gap-1">
-      <ChoiceButton
-        label="Score past runs"
-        icon="scorer"
-        menu="Score the runs that ended in"
-        empty=""
-        size="sm"
-        choices={RANGES}
-        pending={score.isPending}
-        onPick={(days) => {
-          const end = now();
-          score.mutate({ scorer, start: new Date(end.getTime() - Number(days) * DAY_MS), end });
-        }}
-      />
-      {score.data && (
-        <span role="status" className="text-xs text-muted-foreground">
-          {score.data.waiting} runs wait for it
-        </span>
-      )}
-      <ActionError error={score.error} what="score past runs" />
-    </div>
+    <Link
+      data-row-link
+      to="/projects/$project/improve/scorers/$name"
+      params={{ project, name }}
+      className="font-mono font-medium hover:underline focus-visible:outline-none"
+    >
+      {name}
+    </Link>
+  );
+}
+
+/** Its scorer task is held for a person: it scores nothing until they reschedule it, on its page. */
+function Held({ scorer }: { scorer: Scorer }) {
+  if (!scorer.held) return null;
+  return (
+    <StatusChip status="waiting" size="sm">
+      Needs you
+    </StatusChip>
   );
 }
 
@@ -70,7 +59,10 @@ function columns(project: string): Column<Scorer>[] {
       header: "Scorer",
       cell: (scorer) => (
         <div className="flex flex-col gap-0.5">
-          <span className="font-mono font-medium">{scorer.name}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <NameLink project={project} name={scorer.name} />
+            <Held scorer={scorer} />
+          </span>
           <span className="text-xs text-muted-foreground">
             version <span className="font-mono">{shortVersion(scorer.version)}</span> ·{" "}
             {scorer.batch} runs a batch
@@ -78,6 +70,15 @@ function columns(project: string): Column<Scorer>[] {
         </div>
       ),
       sort: (scorer) => scorer.name,
+      item: "title",
+      itemCell: (scorer) => <NameLink project={project} name={scorer.name} />,
+    },
+    {
+      id: "held",
+      header: "Status",
+      cell: (scorer) => (scorer.held ? <Held scorer={scorer} /> : null),
+      item: 0,
+      itemOnly: true,
     },
     {
       id: "scores",
@@ -85,12 +86,21 @@ function columns(project: string): Column<Scorer>[] {
       cell: (scorer) => (
         <span className="flex flex-wrap gap-1">
           {scorer.scores.map((name) => (
-            <Tag key={name}>{name}</Tag>
+            <Tag key={name}>{scoreLabel(name)}</Tag>
           ))}
         </span>
       ),
+      item: 2,
+      itemCell: (scorer) =>
+        scorer.scores.length > 0 && `scores ${scorer.scores.map(scoreLabel).join(", ")}`,
     },
-    { id: "runs-as", header: "Runs as", cell: (scorer) => runsAs(scorer.runs_as) },
+    {
+      id: "runs-as",
+      header: "Runs as",
+      cell: (scorer) => runsAs(scorer.runs_as),
+      item: 1,
+      itemCell: (scorer) => scorer.runs_as.length > 0 && runsAs(scorer.runs_as),
+    },
     {
       id: "used-by",
       header: "Used by",
@@ -115,6 +125,8 @@ function columns(project: string): Column<Scorer>[] {
       align: "right",
       className: "font-mono",
       cell: (scorer) => `${String(Math.round(scorer.sample * 100))}%`,
+      item: 3,
+      itemCell: (scorer) => `sample ${String(Math.round(scorer.sample * 100))}%`,
     },
     {
       id: "scored",
@@ -122,6 +134,9 @@ function columns(project: string): Column<Scorer>[] {
       align: "right",
       className: "font-mono",
       cell: (scorer) => scorer.runs_scored,
+      item: 4,
+      itemCell: (scorer) =>
+        `${String(scorer.runs_scored)} ${scorer.runs_scored === 1 ? "run" : "runs"} scored`,
     },
     {
       id: "cost",
@@ -129,12 +144,14 @@ function columns(project: string): Column<Scorer>[] {
       align: "right",
       className: "font-mono",
       cell: (scorer) => formatUsd(scorer.cost_usd),
+      item: 5,
     },
     {
       id: "actions",
       header: "",
       align: "right",
-      cell: (scorer) => <ScorePastRuns project={project} scorer={scorer.name} />,
+      cell: (scorer) => <ScorePastRuns project={project} scorer={scorer.name} size="sm" />,
+      item: 6,
     },
   ];
 }
@@ -159,7 +176,7 @@ export function ScorersView({ project }: { project: string }) {
         query={scorers}
         source="the scorers"
         loading="Loading the scorers…"
-        failed="Could not load the scorers."
+        failed="Could not load the scorers"
         quiet
       >
         {(data) =>
@@ -173,6 +190,8 @@ export function ScorersView({ project }: { project: string }) {
               columns={columns(project)}
               rows={data}
               rowKey={(scorer) => scorer.name}
+              linked
+              rowKeys="Scorers"
               minWidth="min-w-[56rem]"
             />
           )

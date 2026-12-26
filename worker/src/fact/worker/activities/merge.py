@@ -24,6 +24,7 @@ from fact.core.github import GitHubAccess, GitHubError
 from fact.core.github.checks import list_checks
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
+from fact.worker.github_errors import raise_for_github
 from fact.worker.merge_rules import read_rules
 from fact.worker.pull_requests import OUT_OF_DATE_STATES, merge_state
 from temporalio import activity
@@ -32,7 +33,6 @@ from temporalio.exceptions import ApplicationError
 log = get_logger(__name__)
 
 REFUSED_STATUSES = frozenset({405, 409, 422})  # not mergeable or blocked, head SHA moved on, merge not allowed
-PERMANENT_STATUSES = frozenset({401, 404})  # bad credentials, PR or App not found
 BASE_MODIFIED = "base branch was modified"  # GitHub's refusal when the base moved during the merge
 
 
@@ -95,8 +95,8 @@ class MergeActivities:
                     base_moved = BASE_MODIFIED in exc.github_message.lower()
                     return "out_of_date" if base_moved or state in OUT_OF_DATE_STATES else "refused"
         except GitHubError as exc:
-            retryable = exc.status_code not in PERMANENT_STATUSES
-            raise ApplicationError(str(exc), non_retryable=not retryable) from exc
+            raise_for_github(exc)
+            raise ApplicationError(str(exc)) from exc
         except httpx.HTTPError as exc:
             msg = f"merging {pr.url} failed: {type(exc).__name__}: {exc}"
             raise ApplicationError(msg) from exc

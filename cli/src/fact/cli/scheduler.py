@@ -7,7 +7,8 @@ switch (`on`/`off` answer 404).
 `status` shows the switch and what `start_next` would do (`GET /scheduler/preview`, from the task mirror, no GitHub):
 each runner pool's priority, cap, slots held and active runs, its pause (until when, who set it, why), its connected runners
 (machine id, slots free of how many, last seen) or why none takes a new run, the runs asking for a slot (served first), each project's
-first ready tasks in start order, the pool each would get or why it waits, and how many more are ready.
+first ready tasks in start order, with the background run a kept start goes to, the pool each would get or why it waits,
+and how many more are ready.
 `run-next` calls `start_next` once per project, even while the switch is off (`POST /scheduler/run-next`).
 """
 
@@ -15,7 +16,8 @@ from typing import Any
 
 import httpx
 import typer
-from fact.cli.api_client import API, api_error, call_api
+from fact.cli.api_client import api_error, call_api
+from fact.core.api_paths import API_PREFIX
 from fact.core.run_links import run_link
 from fact.core.settings import get_settings
 
@@ -33,7 +35,7 @@ def _show(state: dict[str, Any]) -> None:
 
 def _call(method: str, path: str) -> Any:  # noqa: ANN401 - an object, or a list for run-next
     try:
-        return call_api(method, f"{API}/scheduler{path}")
+        return call_api(method, f"{API_PREFIX}/scheduler{path}")
     except httpx.HTTPStatusError as e:
         raise api_error(e) from e
 
@@ -71,19 +73,28 @@ def _show_preview(preview: dict[str, Any]) -> None:
         request, hold = planned["request"], planned.get("hold")
         why = f"waits ({hold}): {planned['detail']}" if hold else f"gets the next slot, on {planned['pool']}"
         typer.echo(f"  run {request['run_id']:<26} {request['task_key']:<28} {request['project']:<12} {why}")
-    _show_ready(preview.get("tasks", []))
+    _show_ready(preview.get("tasks", []), preview.get("background", []))
     for load in preview.get("projects", []):
         if more := load.get("more_ready"):
             typer.echo(f"  and {more} more ready in {load['project']}")
 
 
-def _show_ready(tasks: list[dict[str, Any]]) -> None:
+def _show_ready(tasks: list[dict[str, Any]], background: list[dict[str, Any]]) -> None:
     if not tasks:
         typer.echo("Ready:     nothing to start")
         return
     typer.echo("Ready, in start order:")
+    kept = {planned["before"]: planned for planned in background}
     for planned in tasks:
         task, hold = planned["task"], planned.get("hold")
+        if (first := kept.get(task["task_key"])) is not None:  # the start kept for a background run
+            run = first["run"]
+            why = (
+                f"waits ({first['hold']}): {first['detail']}"
+                if first.get("hold")
+                else f"starts next, on {first['pool']}"
+            )
+            typer.echo(f"  {run['task_key']:<28} {first['project']:<12} {run['trigger']:<8} {why}")
         why = f"waits ({hold}): {planned['detail']}" if hold else f"starts next, on {planned['pool']}"
         if not hold and planned.get("detail"):  # it keeps its turn: its route answer has not come yet
             why = planned["detail"]

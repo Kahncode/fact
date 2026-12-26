@@ -25,6 +25,7 @@ from typing import Any
 
 import httpx
 import sentry_sdk
+from fact.core.api_paths import API_PREFIX
 from fact.core.config_files import ConfigError
 from fact.core.error_reports import Event, Hint, close_error_reports, report_errors, reporting
 from fact.core.held_secrets import hold
@@ -41,7 +42,7 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 from temporalio.worker import ActivityInboundInterceptor, ExecuteActivityInput, Interceptor
 
-VERSION_PATH = "/api/v1/version"
+VERSION_PATH = f"{API_PREFIX}/version"
 # where Temporal logs a failed workflow task, and where a workflow logs (`temporalio.workflow.logger`)
 WORKFLOW_LOGGERS = ("temporalio.worker", "temporalio.workflow")
 OUTCOMES = (ApplicationError, asyncio.CancelledError)  # raised on purpose, or a stop: never a bug report

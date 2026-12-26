@@ -2,21 +2,23 @@
 The runs the scheduler counts: run histories, active runs, slots held and the runs asking for one.
 
 Each task's run history, the tasks with a run in progress, the active runs per project and per pool, the slots held of each pool against its
-cap, and the runs asking for a slot.
+cap, the runs asking for a slot, and whether the project's next start is a background run's.
 """
 
 from collections import defaultdict
 from collections.abc import Collection
+from itertools import takewhile
 
 from fact.api.run_start import counts_as_run
 from fact.core.enums import RunEndCause, RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.models import Project, Run
 from fact.core.run_history import RunRecord
-from fact.core.scheduler import SlotRequest
+from fact.core.scheduler import KEPT_EVERY, BackgroundTurn, SlotRequest
 from sqlalchemy import ColumnElement, NotNullable, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 ACTIVE = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
+BACKGROUND = (RunTrigger.SCORE, RunTrigger.BENCHMARK)  # the background runs' triggers
 
 
 def _record(run_id: str, status: str, outcome: str | None, trigger: str, cause: str | None) -> RunRecord:
@@ -86,6 +88,20 @@ async def held_by_pool(session: AsyncSession, pools: Collection[str]) -> dict[st
 async def _by_pool(session: AsyncSession, pools: Collection[str], counted: ColumnElement[bool]) -> dict[str, int]:
     query = select(Run.pool, func.count(Run.id)).where(counted, Run.pool.in_(sorted(pools))).group_by(Run.pool)
     return {str(pool): int(count) for pool, count in (await session.execute(query)).all()}
+
+
+async def background_turn(session: AsyncSession, project: str) -> BackgroundTurn:
+    """
+    Read from the project's latest starts whether the next is kept for a background run.
+
+    Only what `start_next` starts counts: never a person's start, a restart or a start that never reached Temporal.
+    """
+    runs = select(Run.trigger).join(Project, Project.id == Run.project_id).where(Project.name == project)
+    started = runs.where(Run.trigger.in_((RunTrigger.SCHEDULER, *BACKGROUND)), counts_as_run())
+    latest = await session.scalars(started.order_by(Run.created_at.desc(), Run.id.desc()).limit(KEPT_EVERY - 1))
+    tasks = list(takewhile(lambda trigger: trigger not in BACKGROUND, latest))
+    going = await session.scalar(runs.where(Run.trigger.in_(BACKGROUND), Run.status.in_(ACTIVE)).limit(1))
+    return BackgroundTurn(tasks_since=len(tasks), going=going is not None)
 
 
 async def slot_requests(session: AsyncSession, projects: list[str] | None = None) -> list[SlotRequest]:

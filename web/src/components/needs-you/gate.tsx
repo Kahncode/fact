@@ -185,7 +185,7 @@ export function OwnGate({
     },
     answering: answer.isPending || answer.isSuccess ? answer.variables.decision : asking,
     confirm,
-    error: answer.error?.message,
+    error: answer.error,
   };
   return (
     <GateCard

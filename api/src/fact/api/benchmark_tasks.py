@@ -3,24 +3,25 @@ A project's benchmark tasks (`fact.core.benchmarks`): copies of tasks, or writte
 
 `add_benchmark` makes `fact:<project>/bench-<n>`: an internal task whose mirror row holds the title, body, work type,
 complexity and labels (fact's own `fact:*` labels left out: they are a task's state, not what routing reads), and a
-`BenchmarkTask` row its base SHA per repository and `copied_from`. `copy_task` reads what a copy takes from a task as
-its source has it now (`find_task`, `find_internal`): nothing else of the original comes along, and the copy never
-reads it again. Its base SHAs are its first run's, else each default branch's head (`fact.api.benchmark_bases`).
+`BenchmarkTask` row its base SHA per repository and `copied_from`. `copy_task` refuses a task that is not a
+past one (`fact.api.benchmark_eligibility`), then reads what a copy takes from it as its source has it now
+(`find_task`): nothing else of the original comes along, and the copy never reads it again. Its base SHAs are its
+first work run's, repository by repository (`fact.api.benchmark_bases`).
 
 A deleted benchmark task's row is closed (`deleted`) and its `BenchmarkTask` marked: its runs and points stay history.
 """
 
 from dataclasses import dataclass, field
 
-from fact.api.benchmark_bases import first_run_results, task_bases
+from fact.api.benchmark_bases import first_results, task_bases
+from fact.api.benchmark_eligibility import refusal
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.derived import refresh
 from fact.api.mirror.store import find
 from fact.api.projects import registered
 from fact.api.run_start import StartError
-from fact.api.run_start_internal import find_internal
 from fact.api.run_start_search import find_task
-from fact.core.benchmarks import DELETED, BenchmarkTask, bench_task_name, is_benchmark_task
+from fact.core.benchmarks import DELETED, BenchmarkTask, bench_task_name
 from fact.core.dry_run import is_sha
 from fact.core.github.app import GitHubApp
 from fact.core.model_columns import utcnow
@@ -28,7 +29,7 @@ from fact.core.models import Project
 from fact.core.project_config import ProjectConfig
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import internal_key, is_internal, parse_key
+from fact.core.tasks import internal_key, parse_key
 from fact.core.types import Complexity, TaskType
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -53,21 +54,23 @@ class TaskCopy:
 async def copy_task(  # noqa: PLR0913 - where the task is read from, each a keyword
     settings: Settings, session: AsyncSession, project: Project, *, config: ProjectConfig, key: str, app: GitHubApp
 ) -> TaskCopy:
-    """Read task `key` of `project` as its source has it now, with its base SHAs; 404 when it has no such task."""
-    if is_benchmark_task(key):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} is a benchmark task already")
-    projects = await registered(session)
+    """
+    Read task `key` of `project` as its source has it now, with its base SHAs.
+
+    404 when it has no such task, 422 with the reason when it cannot be copied (`fact.api.benchmark_eligibility`).
+    """
     try:
-        if is_internal(key):
-            found = await find_internal(settings, session, projects, key, project.name)
-        else:
-            found = await find_task(settings, projects, key, project.name, trust=False)
+        refused = await refusal(session, project.name, key)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    if refused is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, refused)
+    try:
+        found = await find_task(settings, await registered(session), key, project.name, trust=False)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
-    if found.built_in:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} runs a built-in workflow: never benchmarked")
     task = found.check.task
-    results = await first_run_results(session, project.id, task.key)
+    results = await first_results(session, project.id, task.key)
     return TaskCopy(
         title=task.title,
         body=task.body,

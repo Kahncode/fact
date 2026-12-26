@@ -108,7 +108,7 @@ The prepare of a light workspace comes on the pool's past-cap queue, polled what
 
 Held slots are on disk, in `<data_dir>/run/slots/<generation>-<project>.<pool>.json`, so a restarted runner still counts the workspaces it holds.
 
-A run that ended without a teardown keeps its files but not its slot: the runner asks Temporal which held runs are closed and frees theirs, every 30 s while every slot is held, else every hour. Why also with slots free: the runner's cleanup keeps the sandbox of a run that holds a slot ([What a runner removes by itself](factory-cli.md#what-a-runner-removes-by-itself)).
+A run that ended without a teardown keeps its files but not its slot: the runner asks Temporal which held runs are closed and frees theirs, every 30 s. Why also with slots free: during an upgrade the slot counts as taken for the machine's other generations, and the runner's cleanup keeps the sandbox of a run that holds a slot ([What a runner removes by itself](factory-cli.md#what-a-runner-removes-by-itself)).
 
 Each generation's runner has the whole number of slots, so during an upgrade a machine may hold more workspaces than its slots.
 

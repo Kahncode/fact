@@ -1,5 +1,5 @@
 // Improve: an experiment's page (web/src/components/improve/experiment-page.tsx): Analyze and Run on a task in its header,
-// its description, its latest report with Ship and Stop, the By arm table and the forced runs.
+// its description, its latest report with Ship and Drop, the By arm table, its comparisons and the forced runs.
 (() => {
   const C = INSIGHT_CHARTS;
   const I = IMPROVE;
@@ -25,7 +25,7 @@
   const several = (state) => state === "Several variants" || state === "Ship: several variants";
 
   const who = (state) => ({ Member: "member", "Public visitor": "public" })[state] ?? "admin";
-  /** The header (`DetailHeader`): Analyze is the main action; Ship and Stop are beside the report. */
+  /** The header (`DetailHeader`): Analyze is the main action; Ship and Drop are beside the report. */
   function head(state, phone) {
     const w = who(state);
     const ended = state === "Ended";
@@ -38,17 +38,17 @@
       title: mono(NAME),
       facts: (ended ? chip("queued", "Ended", { sm: false }) : chip("running", "Active", { sm: false })) + exposed,
       main: I.chatAct("Analyze", w, { variant: "default", disabled: state === SCORING }),
-      more: I.act("Run on a task", w, { icon: "start", disabled: ended }),
+      more: I.chatAct("Chat", w, { to: ["chat", "Experiment's chat: Drop proposed"] }) + I.act("Compare", w, { icon: "compare", disabled: ended, to: ["improve-comparisons-new", "From an experiment"] }) + I.act("Run on a task", w, { icon: "start", disabled: ended }),
       below,
       phone,
     });
   }
 
-  /** The latest report (`ExperimentReport`): what it recommends, how sure, its summary, Ship and Stop; the rest on demand. */
+  /** The latest report (`ExperimentReport`): what it recommends, how sure, its summary, Ship and Drop; the rest on demand. */
   function report(state) {
     const w = who(state);
     const off = { admin: true, size: "sm", disabled: state === "Ended" };
-    const decide = I.chatAct("Ship", w, off) + I.chatAct("Stop", w, off);
+    const decide = I.chatAct("Ship", w, off) + I.chatAct("Drop", w, off);
     const title = sectionHead("Latest report");
     if (state === "Not analysed yet") return `<section class="stack">${title}<div class="stack" style="align-items:center">${empty("coffee", "Not analysed yet", "The jury is still out.")}<div class="row" style="gap:8px">${decide}</div></div></section>`;
     const open = state === "Report open";
@@ -66,7 +66,7 @@
     const delta = (name, text) => (text === UNSURE || text === FEW ? `<span class="cap">${text}</span>` : SCORES.some((s) => s[0] === name) ? I.plain(text) : C.change(text, name === "Succeeded"));
     /** [value, change] of each variant. */
     const variants = (r) => [["tool", r[2], few || r[4] ? FEW : r[3]], ...(several(state) ? [["tool_strict", ...(STRICT[r[0]] ?? [r[2], UNSURE])]] : [])];
-    const note = `<p class="cap">The median of each arm's exposed runs. A change shows once each arm has 5 runs and their 90% intervals no longer overlap. Compare the arms on fixed tasks under Benchmarks.</p>`;
+    const note = `<p class="cap">The median of each arm's exposed runs. A change shows once each arm has 5 runs and their 90% intervals no longer overlap.</p>`;
     const value = (name, [, v, text]) => `<div class="stack" style="gap:0;align-items:flex-end">${mono(v)}${delta(name, text)}</div>`;
     const row = (r) => [r[0], mono(r[1]), ...variants(r).map((v) => value(r[0], v))];
     if (phone) return title + list([...BUILT_IN, ...SCORES].map((r) => ({ title: r[0], facts: [`default ${mono(r[1])}`, ...variants(r).map(([arm, v, text]) => `${arm} ${mono(v)} ${delta(r[0], text)}`)] }))) + note;
@@ -75,6 +75,18 @@
       ? [{ group: "Built in" }, ...BUILT_IN.map(row), { group: "Scores" }, ...SCORES.map(row)]
       : [{ group: "feature" }, ...BUILT_IN.slice(1, 5).map(row), { group: "bug" }, ...BUILT_IN.slice(1, 5).map((r) => row([...r, true]))];
     return title + table(cols, rows) + note;
+  }
+
+  /** Its comparisons on benchmark tasks, newest first; the ones that ended stay. */
+  function comparisons(state, phone) {
+    const title = sectionHead("Comparisons", state === "Not analysed yet" ? 0 : 1);
+    if (state === "Not analysed yet") return `<section class="stack">${title}<p class="cap">Compare runs the variants on past tasks, with no effect outside the runs.</p></section>`;
+    const to = ["improve-comparison", "Finished"];
+    const said = "tool costs 14% less and succeeds as often.";
+    const body = phone
+      ? list([{ title: "tool against default", facts: [chip("passed", "Finished"), `${mono("24 of 24")} runs`, "4 tasks", "5 days ago"], to }])
+      : table(["Variants", ["Tasks", "num"], "State", ["Runs done", "num"], "Result", ["Started", "num"]], [{ cells: [`<span class="row" style="gap:4px">${tag("default", true)}${tag("tool", true)}</span>`, mono(4), chip("passed", "Finished"), mono("24 of 24"), said, muted("5 days ago")], to }]);
+    return `<section class="stack">${title}${body}</section>`;
   }
 
   /** Forced runs (`ForcedRuns`): the live runs Run on a task started, apart from the arms. */
@@ -91,14 +103,14 @@
   /** Run on a task's form, under the header: the task's key, the variant when there are several, and Start. */
   function runForm(state) {
     const refused = state === "Run on a task refused";
-    const error = refused ? `<p role="alert" style="margin:0;font-size:14px;color:var(--status-failed)">Could not start the run: gh:acme/atlas#231 has a run going.</p>` : "";
+    const error = refused ? actionError("Could not start the run: gh:acme/atlas#231 has a run going.") : "";
     return `<form class="fx-form" aria-label="Run on a task">${I.taskPicker({ label: "Task", text: refused ? "gh:acme/atlas#231" : "gh:acme/atlas#241", help: refused ? "Any open task of the project, ready or not." : "A weekly digest of what merged" })}<p class="cap" style="font-size:14px;line-height:20px">This is a live run: it opens a PR and can merge it.</p>${error}<div class="row" style="gap:8px">${btn("Start", { variant: "default", size: "sm", icon: "start" })}${btn("Cancel", { size: "sm" })}</div></form>`;
   }
 
   function body(state, phone) {
     if (state === "Loading") return loading("Loading the experiment…");
-    if (state === "Error") return errorBox(`Could not load experiment ${NAME}.`);
-    return `${head(state, phone)}<p style="margin:0;max-width:72ch">${DESCRIPTION}</p>${report(state)}<section class="stack">${arms(state, phone)}</section>${forced(phone)}`;
+    if (state === "Error") return errorBox(`Could not load experiment ${NAME}: the API did not answer.`);
+    return `${head(state, phone)}<p style="margin:0;max-width:72ch">${DESCRIPTION}</p>${report(state)}<section class="stack">${arms(state, phone)}</section>${comparisons(state, phone)}${forced(phone)}`;
   }
 
   const shipMenu = `<div class="mk-float" style="top:505px;left:339px">${menu([{ group: "Keep the variant" }, { row: ["done", mono("tool")] }, { row: ["done", mono("tool_strict")] }], 256)}</div>`;
@@ -109,7 +121,7 @@
     area: "Improve",
     name: "Improve: an experiment",
     tab: "Improve",
-    note: "One experiment: what the analysis recommends with the decision beside it, then every arm side by side, a change shown only once the runs tell the arms apart. Ship and Stop open AI edit; Run on a task starts one live run of a variant on a task a person picks.",
+    note: "One experiment: what the analysis recommends with the decision beside it, then every arm side by side, a change shown only once the runs tell the arms apart. Ship and Drop open a chat that changes .fact/; Compare tries the variants on past tasks first; Run on a task starts one live run of a variant on a task a person picks.",
     states: STATES,
     desktop: (state) =>
       I.desktop({ view: "Experiments", sub: NAME, subTo: ["improve-experiment"], body: body(state, false), who: who(state) }) +

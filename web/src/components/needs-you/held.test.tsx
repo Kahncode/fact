@@ -157,6 +157,7 @@ test("A human task's card offers Done, Drop and Chat, and Done sends no instruct
     body: "Turn on the setting.",
     acceptance_criteria: [],
     needs: null,
+    can_benchmark: false,
     runs: [],
   };
   server.use(
@@ -196,6 +197,7 @@ test("A held task whose chat started keeps its card, and Open chat opens the cha
     body: "Do it.",
     acceptance_criteria: [],
     needs: null,
+    can_benchmark: false,
     runs: [chat],
   };
   server.use(
@@ -244,6 +246,7 @@ test("Reschedule while the task's chat holds a plan asks to confirm that the pla
     body: "Do it.",
     acceptance_criteria: [],
     needs: null,
+    can_benchmark: false,
     runs: [chat],
   };
   server.use(

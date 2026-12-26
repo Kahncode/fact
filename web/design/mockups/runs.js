@@ -53,7 +53,7 @@
     "No match": () => filters({ status: "waiting", from: "01/12/2026" }) + noMatch("No runs match these filters."),
     Empty: () => filters() + empty("boat", "No runs yet", "Smooth sailing.", "page"),
     Loading: () => filters() + loading("Loading the runs…"),
-    Error: () => filters() + errorBox("Could not load the runs."),
+    Error: () => filters() + errorBox("Could not load the runs: the API did not answer."),
     "Many runs": () => filters() + showing(51, 59, "1,284") + runsTable([...RUNS, ...RUNS.slice(5, 6)]) + pager(2),
   };
   const desktop = (state) => page(pageHead("Runs") + `<div class="stack" style="gap:16px">${BODY[state]()}</div>`);
@@ -72,7 +72,7 @@
     "No match": () => `<span class="row">${chipOn("Status", "waiting")}${chipOn("From", "2026-12-01")}</span>` + noMatch("No runs match these filters."),
     Empty: () => empty("boat", "No runs yet", "Smooth sailing.", "page"),
     Loading: () => loading("Loading the runs…"),
-    Error: () => errorBox("Could not load the runs."),
+    Error: () => errorBox("Could not load the runs: the API did not answer."),
     "Many runs": () => showing(51, 59, "1,284") + list(RUNS.map(listRow)) + pager(2),
   };
   const phone = (state) => {

@@ -56,7 +56,13 @@ export function InboxList({
     return <Loading label="Loading the inbox…" />;
   }
   if (list.isError) {
-    return <ErrorState message="Could not load the inbox." onRetry={() => void list.refetch()} />;
+    return (
+      <ErrorState
+        message="Could not load the inbox"
+        error={list.error}
+        onRetry={() => void list.refetch()}
+      />
+    );
   }
   if (rows.length === 0) {
     // with everything open listed, only a filter (a notification type, then Resolved) can empty it: a quiet line

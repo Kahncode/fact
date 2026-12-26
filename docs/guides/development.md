@@ -102,14 +102,14 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `site/` | The public website `sofact.dev` |
 | `brand/pencil/` | Sources of the generated pencil images, in LFS and never shipped; `scripts/pencil_masks.py` makes the masks the UI and the site show |
 | `scripts/` | Development, CI and deploy scripts, all Python, with their tests in `scripts/tests/` |
-| `testing/` | Test helpers every package's tests import by name: the one way to start a Temporal environment, the pinned Temporal CLI and time-skipping test server, CI's test shards and their durations |
+| `testing/` | Test helpers every package's tests import by name: the one way to start a Temporal environment, the pinned Temporal CLI and time-skipping test server, CI's test shards and their durations, the report of a stuck test |
 | `docker/` | The images: `api`, `temporal`, `temporal-ui`, `cloudflared` and `demo` |
 | `deploy/temporal/` | The `temporal` image's config, entrypoint and server with fact's authorizer |
 | `deploy/supabase/emails/` | Supabase Auth's six sign-in emails, in the layout of fact's emails, with their subjects in `subjects.json`: every deploy sets them on Supabase (`scripts/supabase_deploy.py`) |
 | `.railway/railway.py` | The hosted factory as Infrastructure as Code |
 | `.github/workflows/` | CI (which deploys version bumps), the `Deploy` workflow (every hour the newest green commit of `main`, or a commit by hand), the `Railway plan` workflow, and the daily tare dashboard |
 | `.fact/` | fact's own project config, workflows, prompts, sandboxes and scheduled tasks |
-| `builtin/.fact/` | fact's built-in workflows (AI edit, an experiment's analysis, a gate's chat) and their prompts, which each project's runner serves |
+| `builtin/.fact/` | fact's built-in workflows (AI edit, an experiment's or a comparison's analysis, a gate's chat) and their prompts, which each project's runner serves |
 | `docs/` | The docs, indexed in [`docs/README.md`](../README.md) |
 | `.claude/` | Claude Code's settings |
 

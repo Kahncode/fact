@@ -3,33 +3,29 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
-import {
-  benchmarksQuery,
-  experimentsQuery,
-  useCompareBenchmarks,
-  useRunBenchmarks,
-} from "@/api/improve-queries";
+import { benchmarksQuery, useRunBenchmarks } from "@/api/improve-queries";
 import { DataTable } from "@/components/data-table";
 import { OutsideSheet } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
 import { AddBenchmarkForm } from "@/components/improve/add-benchmark";
 import { LatestMeasure, ProgressChip, RunDots } from "@/components/improve/benchmark-cells";
 import { BenchmarkFill } from "@/components/improve/benchmark-fill";
-import { ActionError, ChoiceButton } from "@/components/improve/improve-actions";
 import { ImproveNav } from "@/components/improve/improve-nav";
+import { InComparison } from "@/components/improve/in-comparison";
 import { COST, scoreMeasures, TIME, type Measure } from "@/components/improve/measures";
 import { TaskLink } from "@/components/links";
 import { Page } from "@/components/page";
 import { WhyOff } from "@/components/plan/session-actions";
 import { Empty, LiveQuery } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { whyNoRun } from "@/lib/benchmark-history";
 import type { Column } from "@/lib/table";
 
 // Improve's Benchmarks view (docs/spec/benchmarks.md, The Benchmarks view), the tab's default: the project's benchmark
 // tasks, each with where it stands, its latest runs, and its cost, machine time and first score with their change and
-// their line; what still runs over them; Run all, Compare (an experiment's variants) and Add task. A row opens the
-// task's page. It reads the list alone, never a task's whole history.
+// their line; what still runs over them; Run all and Add task. A row opens the task's page. It reads the list alone,
+// never a task's whole history.
 
 type Task = Schemas["BenchmarkTaskRow"];
 
@@ -66,8 +62,14 @@ function columns(project: string, score: Measure | undefined): Column<Task>[] {
       id: "state",
       header: "State",
       hint: "Up to date: every run it needs on today's workflow, fact version and harness has ended.",
-      cell: (task) => <ProgressChip progress={task.progress} size="sm" />,
+      cell: (task) => (
+        <span className="flex flex-col items-start gap-1">
+          <ProgressChip progress={task.progress} size="sm" />
+          <InComparison project={project} uses={task.comparisons ?? []} />
+        </span>
+      ),
       item: 0,
+      itemCell: (task) => <ProgressChip progress={task.progress} size="sm" />,
     },
     {
       id: "runs",
@@ -87,6 +89,13 @@ function columns(project: string, score: Measure | undefined): Column<Task>[] {
       header: "Copied from",
       cell: (task) => <Origin project={project} task={task} />,
       item: 4,
+      itemOnly: true,
+    },
+    {
+      id: "comparison",
+      header: "Comparison",
+      cell: (task) => <InComparison project={project} uses={task.comparisons ?? []} />,
+      item: 5,
       itemOnly: true,
     },
   ];
@@ -114,41 +123,6 @@ function Origin({ project, task }: { project: string; task: Task }) {
 /** The score the list shows: the first one of the tasks' newest runs. */
 function firstScore(tasks: readonly Task[]): Measure | undefined {
   return scoreMeasures(tasks.flatMap((task) => task.recent?.at(-1) ?? [])).at(0);
-}
-
-/** Compare, whose menu reads the experiments once it opens. */
-function Compare({ project }: { project: string }) {
-  const compare = useCompareBenchmarks(project);
-  const [asked, setAsked] = useState(false);
-  const experiments = useQuery({ ...experimentsQuery(project), enabled: asked });
-  const declared = (experiments.data ?? []).filter((experiment) => experiment.declared);
-  return (
-    <>
-      <ChoiceButton
-        label="Compare"
-        icon="compare"
-        menu="Compare the variants of"
-        empty={
-          experiments.data
-            ? "No experiment declared."
-            : experiments.isError
-              ? "Could not load the experiments."
-              : "Loading the experiments…"
-        }
-        onOpen={() => {
-          setAsked(true);
-        }}
-        choices={declared.map((experiment) => ({ id: experiment.name, label: experiment.name }))}
-        pending={compare.isPending}
-        onPick={(name) => {
-          compare.mutate(name);
-        }}
-      />
-      <OutsideSheet>
-        <ActionError error={compare.error} what="compare" />
-      </OutsideSheet>
-    </>
-  );
 }
 
 function RunAll({ project, tasks }: { project: string; tasks: readonly Task[] }) {
@@ -205,12 +179,7 @@ export function BenchmarksView({ project }: { project: string }) {
           Add task
         </Button>
       }
-      more={
-        <>
-          <RunAll project={project} tasks={tasks.data ?? []} />
-          <Compare project={project} />
-        </>
-      }
+      more={<RunAll project={project} tasks={tasks.data ?? []} />}
     >
       {adding && (
         <AddBenchmarkForm
@@ -231,7 +200,7 @@ export function BenchmarksView({ project }: { project: string }) {
         query={tasks}
         source="the benchmarks"
         loading="Loading the benchmarks…"
-        failed="Could not load the benchmarks."
+        failed="Could not load the benchmarks"
         quiet
       >
         {(data) =>

@@ -22,7 +22,7 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | The first heartbeat on a pool after its pause reached its end | that pool's project |
 | The first heartbeat on a project's pools after 00:00 UTC, which ends a [daily budget](runner-pools.md#daily-budget) hold | that project |
 | A scheduled task fires | its project |
-| Score past runs, a benchmark's Run or Compare, or an Analyze whose runs are scored first | its project |
+| Score past runs, a benchmark's Run, a comparison started, or an Analyze whose runs are scored first | its project |
 | A runner makes a version of a project current, and that released routing holds, a [start waits for a runner](run-start.md#a-start-in-a-quiet-project), or its runners had left the project out while it was [quiet](#a-quiet-project) | its project |
 | A person's start waits for a runner | its project |
 | A project is resumed | that project |
@@ -39,7 +39,7 @@ A hold that ends by itself has no event, so a heartbeat finds it (`api/src/fact/
 
 Why the last heartbeat of any runner and not of this one: with several machines on a pool, each would call `start_next` for the same end.
 
-A run's end first holds the task if it reached the [failure cap](task-holds.md#failure-cap), then starts the project's [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, before its slot is filled.
+A run's end first holds the task if it reached the [failure cap](task-holds.md#failure-cap), then, after a benchmark run, moves on the [comparisons](experiments-and-benchmarks.md#comparisons) it counts for, then starts the project's [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, before its slot is filled.
 
 ## One call
 
@@ -52,11 +52,29 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 5. The project is paused: no new task.
 6. [No pool takes a run](#choosing-the-pool): no new task, with each pool's reason.
 7. Read the candidates from the mirror.
-8. Re-read each in turn and start the first still valid, on the pool its start picks.
+8. When this start is [kept for a background run](#background-runs) and one waits, start it.
+9. Else re-read each candidate in turn and start the first still valid, on the pool its start picks.
 
 Runs already going come before new work, so step 3 comes before the switch and the project's pause. A slot asked back needs what a new task needs: a pool under its cap if it has one, not paused, with a free slot its runners advertise. While every connected pool is paused, only a run a person started during the pause gets one ([what a pause holds](runner-pools.md#what-a-pause-holds)). While the daily budget holds the project, only a run a person started once the budget was reached does. Once the hold ends, the runs it held are granted before any new task.
 
-With no candidate and no run asking for a slot, a background run takes the slot: a scoring run, else a benchmark run ([experiments and benchmarks](experiments-and-benchmarks.md)). Background runs therefore never delay real work.
+### Background runs
+
+With no candidate and no run asking for a slot, a background run takes the slot: a scoring run, else a benchmark run, a comparison's before the open fill's, and in the fill what a person asked for first ([experiments and benchmarks](experiments-and-benchmarks.md)).
+
+With candidates, every fourth start is kept for one (`fact.api.kept_starts`). `background_turn` reads the triggers of the project's latest 3 starts and whether a background run goes. The start is kept when all 3 were tasks (trigger `scheduler`), and `BackgroundTurn.kept_before` (`fact.core.scheduler`) refuses it while:
+
+- a background run goes, however it started;
+- a run asks for its slot back;
+- the first candidate is `urgent`;
+- a due scheduled task that nothing holds waits, whatever its priority (`due_waiting`).
+
+When no background run waits, or its start is refused or fails, the next candidate starts. The turn stays: a background run that comes later takes the next start.
+
+Only the starts `start_next` makes count, so a person's start, a restart and a start that never reached Temporal move nothing. The rule is read from the rows each time, so a restart of the API changes nothing.
+
+Why any background run going holds the next one back: nothing records whether a run took a kept start or a free slot, and one already going has its share of the pool.
+
+`fact.api.background_waiting` finds the run that waits, for the starts and the preview alike.
 
 ### Choosing the pool
 
@@ -105,7 +123,7 @@ A ready parent without a work type is not offered; the task sync closes it.
 
 ### Order
 
-Tasks are ordered by priority, then by issue number, then by id. Internal tasks come after every issue of the same priority. The priority is the task's own: one an urgent task waits on starts in its own turn ([why](../spec/scheduling.md#order)).
+Tasks are ordered by priority, then a due scheduled task before any other, then by issue number, then by id. Other internal tasks come after every issue of the same priority. The priority is the task's own: one an urgent task waits on starts in its own turn ([why](../spec/scheduling.md#order)).
 
 In SQL the issue number is the key's length, then its text (`start_order_sql`): the same order within a repository. Across a project's repositories the pages are close to start order, and the candidates read are put in start order again.
 
@@ -188,8 +206,11 @@ In a dev environment, `fact scheduler off` stops new tasks and `on` fills every 
 - For each pool: its priority, cap, active runs, slots held, pause, connected runners and why they take no new run.
 - The runs asking for a slot, oldest first, each with the pool it would get, or what holds it.
 - The first 50 ready tasks of each project in start order, held ones included, with the pool it would get, or what holds it. One whose [`route` call](run-start.md#a-kept-call) has not been read yet says it waits for that answer.
+- The background run each project's next kept start goes to (`background`), with the task it goes before.
 - How many more ready tasks each project has (`more_ready`).
 
 The pools are given out in turn (`core/src/fact/core/start_queue.py`): each planned run takes a slot of its pool before the next is planned, so the preview shows the spill to lower pools.
+
+The kept start is decided by the same `BackgroundTurn` as `start_next`. The preview shows at most one for each project, as no second one goes before a task while the first does. It looks for the waiting background run only where the turn comes among the tasks read, and not at all for the user home and the Projects page, which only count tasks. The UI's queue lists tasks alone; the slot a background run takes shows there as one fewer.
 
 The code is `api/src/fact/api/scheduler_preview.py`. The Tasks page, Home and the Projects page read the same preview, so no page computes the queue again. A project's next up count (`project_activity.py`) adds the startable tasks past the 50, counted in SQL, unless something holds the whole project. The preview does not show the factory's halt; the UI shows that in a banner.

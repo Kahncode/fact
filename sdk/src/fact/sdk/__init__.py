@@ -22,6 +22,8 @@ class Standard(Workflow):
 
 from fact.core.change_set_inputs import ChangeSetFacts, PRDescription
 from fact.core.classification import ClassifierAnswer, ClassifierInput, ClassifyRules
+from fact.core.comparison_context import comparison_context
+from fact.core.comparison_data import ComparisonData, ComparisonReport, ranking_problem
 from fact.core.enums import RunOutcome, StepExecutor
 from fact.core.experiment_context import analysis_context
 from fact.core.experiment_stats import ExperimentData
@@ -62,6 +64,8 @@ __all__ = [
     "ClassifierAnswer",
     "ClassifierInput",
     "ClassifyRules",
+    "ComparisonData",
+    "ComparisonReport",
     "ExperimentData",
     "ExperimentReport",
     "GateDecision",
@@ -92,8 +96,10 @@ __all__ = [
     "analysis_context",
     "claude_code",
     "codex",
+    "comparison_context",
     "harness",
     "pi",
+    "ranking_problem",
     "review_context",
     "route",
     "scorer",

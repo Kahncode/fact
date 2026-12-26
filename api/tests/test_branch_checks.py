@@ -127,6 +127,9 @@ async def test_a_red_branch_is_one_item_updated_while_red_kept_while_running_and
     assert "- check: https://ci.test/check" in problem["detail"]
     assert "- ci/other: https://other.test/1" in problem["detail"]
     assert "web" not in problem["detail"]
+    assert problem["headline"] == f"`main` is red in {REPO}"  # its line's parts, as data
+    assert problem["commit"] == {"text": RED[:7], "url": f"https://github.com/{REPO}/commit/{RED}"}
+    assert {"text": "check", "url": "https://ci.test/check"} in problem["checks"]
     [item] = await _items(client)
     assert item["body"] == problem["detail"]
 
