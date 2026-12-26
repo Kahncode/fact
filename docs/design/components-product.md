@@ -208,7 +208,7 @@ A transcript's opened edit call shows its diff in it too, whole, on `paper-sunke
 
 `chats/`. The list has a heading with New chat (`ai`, primary, `sm`: the list's main action, beside the open chat's own; on Home a `Menu` asking **Which project?** among those the person may write), then a `Segmented` All / Your turn with mono counts, the rows with the newest message first, and a `Kbd` footer (`j` `k` move, `c` new chat).
 
-A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone; the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan`, `AI edit` or `gate`), with the project's `Tag` beside it on Home.
+A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone; the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan`, `AI edit`, `gate` or `improve`), with the project's `Tag` beside it on Home.
 
 | State | Tone |
 | --- | --- |
@@ -222,7 +222,7 @@ Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window 
 
 ### Composer
 
-`plan/composer`. The session page's docked composer: what the person can do now. Planning, AI edit and a gate's chat are one page in variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). Nothing sits between it and the conversation: no callout, no hint. From the top:
+`plan/composer`. The session page's docked composer: what the person can do now. Planning, AI edit, a gate's chat and a chat on results are one page in variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). Nothing sits between it and the conversation: no callout, no hint. From the top:
 
 1. A top rule.
 2. While the agent asks, its question (`plan/question-card`, its rows `plan/question-options`, `fx-ask` in the mockup), the same in every chat: a `Surface` on `card`, the question in medium weight with its place in mono 12 and a ghost `back` when there are several, then a row per option: its number as a `Kbd`, its label in medium weight, "recommended" in `sage-ink`, its line in Small muted. Hover is a light sunken fill. A question that takes several options has a `Checkbox` in each row, and one without options shows its text alone. The card closes with its buttons (`sm`, at the right): **Skip** (tertiary) when there are several questions, off once this one has an answer; **Take every recommendation** (tertiary) when there are several and each has one; **Next**, or **Send** on the last (secondary), when several options can be chosen. Past 45% of the window's height it scrolls. The field then says "Or answer in your own words…", its Send answers the question shown, and the main button is off, with "The agent asked a question: answer it first".
@@ -248,6 +248,8 @@ In a planning chat, `/` at the start of the message opens the **command menu** (
 A chat opened on something shows it as its conversation's first row: a held task's reason as an `attention` `Callout`, what a run asks as a `Surface` headed "The run asks" (Small, medium, muted) with its text as `Markdown`. Until the agent's first reply the field says "Add anything it should know…".
 
 A chat that ends with an answer has a panel only once the agent proposes one: the answer as `Markdown` under its heading (**Your answer**, **Your note** for a choice, **Reason** for a stop, **Answer: Reschedule** on a held task), with **Edit** (secondary, `edit`), which turns it into a `Textarea` with its limit and **Use the agent's version** (secondary, `ai`). The button that sends it takes Commit plan's place, named as on the [card](#needsyoucard): **Answer** (`done`, as Send beside it has `send`), **Done**, **Try again**, a choice's two buttons, the recommended one primary, or **Stop the run** (destructive, `stop`). On a narrow window the Answer tab has it at its bottom edge too. A gate's chat has no Discard while it only has an answer. Once it has a plan, its panel and its actions are planning's (`gate-chat/gate-plan`), the answer above the tabs when the commit gives it.
+
+A chat on results has a panel only once the agent proposes an ending (`results-chat/ending-panel`): the ending's name as its heading over its text as `Markdown`, with no Edit. The button that takes it is in Commit plan's place, with the ending's icon and the runs it starts (**Run more: 12 runs**), primary, Drop's destructive. Once the person took one that changes `.fact/`, the panel and **Open PR** are AI edit's.
 
 Once a session ended, what takes the composer's place depends on how:
 
@@ -439,4 +441,4 @@ A report's `StatusChip` (Continue `running`, Ship `passed`, Drop `failed`) with 
 
 ### AdminOnly
 
-New experiment, New scorer, Ship and Drop need an admin. For anyone else they are disabled, with a tooltip saying so.
+New experiment, New scorer, Ship, Try on live runs and Drop need an admin. For anyone else they are disabled, with a tooltip saying so.

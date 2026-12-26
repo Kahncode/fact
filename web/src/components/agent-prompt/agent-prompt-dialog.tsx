@@ -3,11 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { projectQuery, runQuery, versionQuery } from "@/api/queries";
 import { taskQuery } from "@/api/task-queries";
 import { AgentPrompt } from "@/components/agent-prompt/agent-prompt";
-import {
-  chatPrompt,
-  type ChatSubject,
-  type PromptFacts,
-} from "@/components/agent-prompt/chat-prompts";
+import { chatPrompt, type ChatSubject } from "@/components/agent-prompt/chat-prompts";
+import type { PromptFacts } from "@/components/agent-prompt/prompt-parts";
 import { ErrorState, Loading } from "@/components/states";
 import { Callout } from "@/components/ui/callout";
 import { Dialog } from "@/components/ui/dialog";

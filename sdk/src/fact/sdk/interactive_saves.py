@@ -76,7 +76,9 @@ class InteractiveSaveSteps(InteractiveRecords):
             if step.writes:
                 await self._checkpoint_problem(session)
             unchanged = session.check_passed is not None and self._unchanged(step.writes, since)
-            if step.check is not None and not unchanged:  # a turn that changed nothing keeps the last result
+            if (
+                step.check is not None and not unchanged and not session.discussing
+            ):  # a turn that changed nothing keeps the last result
                 await self._check(session)
             if clock is not None and (step.writes or step.check is not None):  # a read-only turn has no checkpoint
                 clock.checkpointed(checkpoint_at)
@@ -132,6 +134,14 @@ class InteractiveSaveSteps(InteractiveRecords):
     async def _outside(self, session: Session, outside: dict[str, list[str]]) -> None:
         """Say a turn's changes outside the step's paths, restored and not pushed, to the person and the agent."""
         listed = "; ".join(f"{name}: {', '.join(paths)}" for name, paths in outside.items())
+        if session.discussing:
+            note = (
+                f"Your turn changed files, so its changes were undone and nothing was pushed: {listed}. This chat is still "
+                "a discussion: change nothing until fact tells you the person took an ending that does."
+            )
+            session.notes.append(note)
+            await self._message(session, AuthorType.FACT, "fact", note)
+            return
         allowed = ", ".join(session.step.paths)
         note = (
             f"Your turn changed paths outside {allowed}, so its changes were undone and nothing was pushed: {listed}. "

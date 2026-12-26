@@ -4,8 +4,8 @@ The filters, order and page of a project's task list (`GET /api/v1/projects/{pro
 `fact.api.task_list` writes them as SQL. The closed tasks (`scope` closed) come newest closed first unless `sort` says
 otherwise. A closed planning session task, the record of a session, is left out of them unless a state that closed tasks
 have is asked for; `scope` all lists everything but a scorer's task (`fact.core.scorers`), a benchmark task
-(`fact.core.benchmarks`), an experiment's analysis task (`fact.core.tasks.is_analyze_task`) and a gate's chat task
-(`fact.core.tasks.is_gate_chat_task`), which no list shows.
+(`fact.core.benchmarks`), an experiment's analysis task (`fact.core.tasks.is_analyze_task`), a gate's chat task
+(`fact.core.tasks.is_gate_chat_task`) and a results chat's (`is_results_chat_task`), which no list shows.
 """
 
 from datetime import datetime

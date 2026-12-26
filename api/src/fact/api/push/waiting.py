@@ -23,7 +23,7 @@ from fact.core.conversation_models import TaskMessage
 from fact.core.enums import NotificationSeverity, NotificationType, RunTrigger
 from fact.core.models import MirroredTask, Notification, Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
-from fact.core.tasks import is_gate_chat_task
+from fact.core.tasks import is_gate_chat_task, is_results_chat_task
 from sqlalchemy import case, exists, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -116,7 +116,9 @@ async def _chats(session: AsyncSession, names: Mapping[int, str], author: str) -
     )
     found = []
     for run_id, task_key, project_id, message_id, at, title, state in await session.execute(query):
-        if is_gate_chat_task(task_key) and state != "open":  # its gate was answered: settled
+        if (
+            is_gate_chat_task(task_key) or is_results_chat_task(task_key)
+        ) and state != "open":  # settled: its gate, or its runs
             continue
         project = names[project_id]
         url = f"/projects/{quote(project, safe='')}/chats/{quote(task_key, safe='')}"

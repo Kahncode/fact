@@ -43,6 +43,7 @@ export const WAITING: Schemas["SessionStatus"] = {
   can_commit: false,
   joins_turn: false,
   saving: false,
+  discussing: false,
   output: { title: "chore: raise the fact range", summary: "To 0.5." },
 };
 export const PR = {

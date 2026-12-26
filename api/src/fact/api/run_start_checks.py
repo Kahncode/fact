@@ -15,7 +15,7 @@ from fact.core.logging import get_logger
 from fact.core.models import Run
 from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.settings import Settings
-from fact.core.tasks import is_gate_chat_task, is_session_task
+from fact.core.tasks import is_gate_chat_task, is_results_chat_task, is_session_task
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -101,10 +101,10 @@ def _planning(found: FoundTask) -> FoundTask:
     Return the task to run with the project's planning workflow, on a branch of its own; 422 when the project names none.
 
     A session task naming its own workflow (an AI edit's, the built-in `edit`) runs that one, as a gate's chat task
-    runs the built-in `chat`.
+    runs the built-in `chat`, a results chat's the built-in `results`.
     """
     key = found.check.task.key
-    if found.workflow is not None and (is_session_task(key) or is_gate_chat_task(key)):
+    if found.workflow is not None and (is_session_task(key) or is_gate_chat_task(key) or is_results_chat_task(key)):
         return found
     workflow = found.config.workflows.plan
     if workflow is None:

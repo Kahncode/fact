@@ -1228,26 +1228,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{project}/experiments/{name}/drop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Drop Experiment
-         * @description Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.
-         */
-        post: operations["drop_experiment_api_v1_projects__project__experiments__name__drop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects/{project}/experiments/{name}/runs": {
         parameters: {
             query?: never;
@@ -1262,26 +1242,6 @@ export interface paths {
          * @description Start a live run of the variant on the task; the start's refusals are `POST /runs`'s.
          */
         post: operations["run_on_task_api_v1_projects__project__experiments__name__runs_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/experiments/{name}/ship": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ship Experiment
-         * @description Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report.
-         */
-        post: operations["ship_experiment_api_v1_projects__project__experiments__name__ship_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1588,6 +1548,50 @@ export interface paths {
         get: operations["get_repository_setup_api_v1_projects__project__repository_setup_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/results-chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Results Chat
+         * @description Read the subject's open chat (`subject`, `name`: `key` null when it has none), or the chat of task `key`.
+         */
+        get: operations["read_results_chat_api_v1_projects__project__results_chat_get"];
+        put?: never;
+        /**
+         * Message Results Chat
+         * @description Start the subject's chat on the message, or go on with its draft or its open PR (module docstring).
+         */
+        post: operations["message_results_chat_api_v1_projects__project__results_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/results-chat/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Results Chat
+         * @description End the chat without its draft: its run cancelled, its work branch deleted, its task closed; 409 with an open PR.
+         */
+        post: operations["discard_results_chat_api_v1_projects__project__results_chat_discard_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2549,6 +2553,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/runs/{run_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Results
+         * @description Return the runs the chat's agent reads: the newest ended ones of its subject.
+         */
+        get: operations["read_results_api_v1_runner_runs__run_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/results/transcripts/{step_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Results Transcript
+         * @description Return the end of the transcript of agent step `step_id`, of one of the chat's subject's runs.
+         */
+        get: operations["read_results_transcript_api_v1_runner_runs__run_id__results_transcripts__step_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/runs/{run_id}/run-token": {
         parameters: {
             query?: never;
@@ -2807,6 +2851,46 @@ export interface paths {
         get: operations["conversation_api_v1_runs__run_id__conversation_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/ending/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Ending
+         * @description Have the agent go on with the proposed ending that changes `.fact/`, in the same chat (module docstring).
+         */
+        post: operations["change_ending_api_v1_runs__run_id__ending_change_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/ending/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Ending
+         * @description Start the runs the proposed ending names, exactly `runs` of them, and end the chat (module docstring).
+         */
+        post: operations["start_ending_api_v1_runs__run_id__ending_start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4391,7 +4475,7 @@ export interface components {
              * Workflow
              * @enum {string}
              */
-            workflow: "plan" | "edit" | "gate";
+            workflow: "plan" | "edit" | "gate" | "improve";
         };
         /** ChatPrepareIn */
         ChatPrepareIn: {
@@ -5163,6 +5247,50 @@ export interface components {
             now: string;
             /** Runs */
             runs: components["schemas"]["EndedRun"][];
+        };
+        /** EndingChangeIn */
+        EndingChangeIn: {
+            name: components["schemas"]["EndingName"];
+        };
+        /** EndingChanged */
+        EndingChanged: {
+            /** Run Id */
+            run_id: string;
+        };
+        /**
+         * EndingName
+         * @enum {string}
+         */
+        EndingName: "ship" | "try_live" | "run_more" | "drop" | "compare" | "run";
+        /**
+         * EndingOffer
+         * @description The ending the agent proposes, worked out now: what its button says and does.
+         */
+        EndingOffer: {
+            /** Changes */
+            changes: boolean;
+            /** Label */
+            label: string;
+            name: components["schemas"]["EndingName"];
+            /** Refused */
+            refused?: string | null;
+            /** Runs */
+            runs?: number | null;
+            /** Text */
+            text: string;
+        };
+        /** EndingStartIn */
+        EndingStartIn: {
+            name: components["schemas"]["EndingName"];
+            /** Runs */
+            runs: number;
+        };
+        /** EndingStarted */
+        EndingStarted: {
+            /** Comparison */
+            comparison?: number | null;
+            /** Runs */
+            runs: number;
         };
         /**
          * Estimate
@@ -5944,7 +6072,7 @@ export interface components {
          * @description Where a message was given; the Inbox, the issue and approval notes join later.
          * @enum {string}
          */
-        MessageSource: "session" | "instructions" | "steering" | "command";
+        MessageSource: "session" | "instructions" | "steering" | "command" | "ending";
         /** MirroredTaskOut */
         MirroredTaskOut: {
             /** Blockers */
@@ -6286,7 +6414,7 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session" | "result" | "scores" | "action" | "report";
+        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session" | "result" | "scores" | "action" | "ending" | "report";
         /** PRRef */
         PRRef: {
             /** Head Sha */
@@ -7405,6 +7533,130 @@ export interface components {
          * @enum {string}
          */
         ResolvedFilter: "false" | "true" | "all";
+        /**
+         * ResultsChat
+         * @description The chat on a comparison, an experiment or a benchmark task: where it is, and the ending it proposes.
+         */
+        ResultsChat: {
+            /** Key */
+            key?: string | null;
+            /** Name */
+            name: string;
+            offer?: components["schemas"]["EndingOffer"] | null;
+            pr?: components["schemas"]["ResultsChatPR"] | null;
+            /** Project */
+            project: string;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * State
+             * @default none
+             * @enum {string}
+             */
+            state: "none" | "draft" | "open_pr" | "running" | "ended";
+            subject: components["schemas"]["ResultsSubject"];
+            taken?: components["schemas"]["TakenEnding"] | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ResultsChatIn
+         * @description The person's message to a subject's chat: it starts one, resumes its draft or goes on with its open PR.
+         */
+        ResultsChatIn: {
+            /** Answers */
+            answers?: components["schemas"]["QuestionAnswer"][];
+            /** Choice */
+            choice?: string | null;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Name */
+            name: string;
+            subject: components["schemas"]["ResultsSubject"];
+        };
+        /** ResultsChatPR */
+        ResultsChatPR: {
+            /** Number */
+            number: number;
+            /** Repo */
+            repo: string;
+            /** @default open */
+            state: components["schemas"]["ChangeSetState"];
+            /** Url */
+            url: string;
+        };
+        /** ResultsChatStarted */
+        ResultsChatStarted: {
+            /** Key */
+            key: string;
+            /** Project */
+            project: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /**
+         * ResultsRun
+         * @description One ended run of the chat's subject.
+         */
+        ResultsRun: {
+            /** Arm */
+            arm: string;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Id */
+            id: string;
+            /** Machine Seconds */
+            machine_seconds: number;
+            /** Outcome */
+            outcome?: string | null;
+            /** Scores */
+            scores?: {
+                [key: string]: number;
+            };
+            /** Steps */
+            steps?: components["schemas"]["ResultsStep"][];
+            /**
+             * Steps Left Out
+             * @default 0
+             */
+            steps_left_out: number;
+            /** Task Key */
+            task_key: string;
+        };
+        /**
+         * ResultsRuns
+         * @description The newest ended runs of a results chat's subject, the newest first.
+         */
+        ResultsRuns: {
+            /**
+             * More
+             * @default false
+             */
+            more: boolean;
+            /** Runs */
+            runs: components["schemas"]["ResultsRun"][];
+        };
+        /**
+         * ResultsStep
+         * @description An agent step of a run whose transcript the chat's agent may read.
+         */
+        ResultsStep: {
+            /** Attempt */
+            attempt: number;
+            /** Id */
+            id: string;
+            /** Stage */
+            stage: string;
+        };
+        /**
+         * ResultsSubject
+         * @description What a results chat is about.
+         * @enum {string}
+         */
+        ResultsSubject: "comparison" | "experiment" | "benchmark";
         /** RouteHoldsRelease */
         RouteHoldsRelease: {
             /** Build Id */
@@ -8417,6 +8669,11 @@ export interface components {
             /** Conflict */
             conflict?: string | null;
             /**
+             * Discussing
+             * @default false
+             */
+            discussing: boolean;
+            /**
              * Joins Turn
              * @default false
              */
@@ -8476,11 +8733,6 @@ export interface components {
          * @enum {string}
          */
         SetupStatus: "passed" | "advice" | "unknown";
-        /** ShipIn */
-        ShipIn: {
-            /** Variant */
-            variant?: string | null;
-        };
         /**
          * ShownState
          * @description A task's one state as the UI shows it (`ui-tasks.md`, Task state), decided from its runs too.
@@ -8952,6 +9204,29 @@ export interface components {
          * @enum {string}
          */
         SubjectFate: "stays" | "goes_on" | "waits" | "updated" | "replaced";
+        /**
+         * TakenEnding
+         * @description The ending a person took, recorded on the chat's run (`ENDING_KEY`).
+         */
+        TakenEnding: {
+            /**
+             * By
+             * @default
+             */
+            by: string;
+            /** Comparison */
+            comparison?: number | null;
+            name: components["schemas"]["EndingName"];
+            /** Runs */
+            runs?: number | null;
+            /**
+             * Unconfirmed
+             * @default false
+             */
+            unconfirmed: boolean;
+            /** Variants */
+            variants?: string[];
+        };
         /**
          * TargetResult
          * @description Where a scored run's result is in one repository.
@@ -12245,38 +12520,6 @@ export interface operations {
             };
         };
     };
-    drop_experiment_api_v1_projects__project__experiments__name__drop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EditStarted"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     run_on_task_api_v1_projects__project__experiments__name__runs_post: {
         parameters: {
             query?: never;
@@ -12300,42 +12543,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunStarted"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    ship_experiment_api_v1_projects__project__experiments__name__ship_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShipIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EditStarted"];
                 };
             };
             /** @description Validation Error */
@@ -12820,6 +13027,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectRepositorySetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_results_chat_api_v1_projects__project__results_chat_get: {
+        parameters: {
+            query?: {
+                subject?: components["schemas"]["ResultsSubject"] | null;
+                name?: string | null;
+                key?: string | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsChat"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    message_results_chat_api_v1_projects__project__results_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultsChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsChatStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_results_chat_api_v1_projects__project__results_chat_discard_post: {
+        parameters: {
+            query: {
+                key: string;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftDiscarded"];
                 };
             };
             /** @description Validation Error */
@@ -14385,6 +14695,69 @@ export interface operations {
             };
         };
     };
+    read_results_api_v1_runner_runs__run_id__results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsRuns"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_results_transcript_api_v1_runner_runs__run_id__results_transcripts__step_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     issue_run_token_api_v1_runner_runs__run_id__run_token_post: {
         parameters: {
             query?: never;
@@ -14823,6 +15196,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_ending_api_v1_runs__run_id__ending_change_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndingChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndingChanged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_ending_api_v1_runs__run_id__ending_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndingStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndingStarted"];
                 };
             };
             /** @description Validation Error */

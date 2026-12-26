@@ -59,7 +59,7 @@ export const NEW_SCORER_PROMPT = `Add a scorer to this project: <what it scores>
 Write it in .fact/scorers/<name>.py, marked @fact.sdk.scorer(name, sample=0, batch=10): a Script for static \
 analysis, an Agent judging with a rubric in .fact/prompts/, or both, returning the scores of each run it is given.`;
 
-/** What Ship asks of an agent, as the API's own seed does (`fact.api.experiment_edits`). */
+/** What Ship asks of the person's own agent. */
 export function shipMessage(name: string, variant: string): string {
   return `Ship experiment \`${name}\` of this project: keep its variant \`${variant}\` as the project's code. In \
 \`.fact/\`, make the code of the \`${variant}\` branch the only path wherever it calls \
@@ -67,7 +67,14 @@ export function shipMessage(name: string, variant: string): string {
 \`${name}\` from \`experiments\` in \`.fact/project.yaml\`.`;
 }
 
-/** What Drop asks of an agent, as the API's own seed does (`fact.api.experiment_edits`). */
+/** What Try on live runs asks of the person's own agent. */
+export function tryLiveMessage(name: string, variant: string): string {
+  return `Try variant \`${variant}\` of experiment \`${name}\` of this project on live runs: in \
+\`.fact/project.yaml\`, give it a share of the runs under \`experiments\`, and leave the rest to the default. Tell me \
+which share you propose, and how long it takes to tell them apart, before you change it.`;
+}
+
+/** What Drop asks of the person's own agent. */
 export function dropMessage(name: string): string {
   return `Drop experiment \`${name}\` of this project: remove every branch on \`self.experiment("${name}")\` from \
 \`.fact/\`, keeping the default's path as the code was before the experiment, and remove \`${name}\` from \

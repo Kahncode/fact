@@ -5,25 +5,34 @@ import { useRef } from "react";
 import { chatsQuery } from "@/api/chat-queries";
 import { editQuery, postEdit } from "@/api/edit-queries";
 import { gateChatQuery, keepGateChat, postGateChat } from "@/api/gate-chat-queries";
-import { postPlan, postSession } from "@/api/planning-queries";
+import { postMessage, postPlan, postSession } from "@/api/planning-queries";
+import {
+  openResultsChatQuery,
+  postResultsChat,
+  type ResultsAbout,
+} from "@/api/results-chat-queries";
 import { runQuery } from "@/api/run-queries";
 import { keepStart } from "@/api/started-chats";
 import { taskQuery, useRefetchTasks } from "@/api/task-queries";
-import { AI_EDIT, HELP_ANSWER, taskMessage } from "@/components/agent-prompt/default-messages";
+import {
+  AI_EDIT,
+  HELP_ANSWER,
+  HELP_DECIDE,
+  taskMessage,
+} from "@/components/agent-prompt/default-messages";
 import { chatStarted, isSettled } from "@/lib/planning-draft";
 
 // The one way a button starts a chat in fact (docs/spec/planning-sessions.md, Starting): the click sends its message as
 // the person's own and opens the chat's page. A second click does nothing while the first starts it, and a chat already
 // open on the same thing is only opened, nothing sent.
 
-type StartedKey = Promise<{ key: string; run: { run_id: string } }>;
-
 /** What a button's chat is about. */
 export type ChatAbout =
   | { chat: "task"; taskKey: string }
   | { chat: "gate"; runId: string; gateId: string }
-  /** `begin`: another start of an AI edit than its own (Ship and Drop, an experiment's). */
-  | { chat: "edit"; begin?: () => StartedKey }
+  | { chat: "edit" }
+  /** A chat on a comparison, an experiment or a benchmark task. */
+  | ({ chat: "results" } & ResultsAbout)
   /** A new planning chat about something with no task (a red default branch). */
   | { chat: "plan" };
 
@@ -90,12 +99,7 @@ async function onGate(client: QueryClient, runId: string, gateId: string, typed:
 }
 
 /** AI edit, one per project: one going, a draft or an open PR is opened, what the button asked in its field. */
-async function onEdit(
-  client: QueryClient,
-  project: string,
-  begin: (() => StartedKey) | undefined,
-  message: string,
-) {
+async function onEdit(client: QueryClient, project: string, message: string) {
   return openOrStart(
     async () => {
       const edit = await client.query({ ...editQuery(project), ...fresh });
@@ -103,11 +107,41 @@ async function onEdit(
       return { project, key: edit.key, ...(message !== AI_EDIT && { prefill: message }) };
     },
     async () => {
-      const { key, run } = await (begin ? begin() : postEdit(project, { message }));
+      const { key, run } = await postEdit(project, { message });
       keepStart(client, key, run.run_id, message);
       return { project, key };
     },
   );
+}
+
+/**
+ * A chat on results, one open at a time on each: Chat opens the open one, nothing sent; a next step (Run more, Ship)
+ * sends it what it asks, whether its run goes, waits as a draft or opened its PR.
+ */
+async function onResults(
+  client: QueryClient,
+  project: string,
+  { subject, name }: ResultsAbout,
+  typed: string,
+): Promise<Opened> {
+  const message = typed || HELP_DECIDE;
+  const goOn = async (): Promise<Opened | undefined> => {
+    const chat = await client.query({
+      ...openResultsChatQuery(project, { subject, name }),
+      ...fresh,
+    });
+    if (!chat.key) return undefined;
+    const opened = { project, key: chat.key };
+    if (message === HELP_DECIDE) return opened;
+    if (chat.state !== "running" || !chat.run_id) return undefined;
+    await postMessage(chat.run_id, { text: message });
+    return opened;
+  };
+  return openOrStart(goOn, async () => {
+    const { key, run_id: runId } = await postResultsChat(project, { subject, name, message });
+    keepStart(client, key, runId, message);
+    return { project, key };
+  });
 }
 
 /** A chat whose first message holds what it is about: one still open with the same message is the same chat. */
@@ -139,7 +173,9 @@ function open(
     case "gate":
       return onGate(client, about.runId, about.gateId, message);
     case "edit":
-      return onEdit(client, project, about.begin, message);
+      return onEdit(client, project, message);
+    case "results":
+      return onResults(client, project, about, message);
     case "plan":
       return onMessage(client, project, message);
   }

@@ -155,14 +155,14 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `stop` | CircleStop | Stop: on the run page, on a gate's card, and a gate's chat's Stop the run. |
 | `retry` | RotateCcw | Do it again: Reschedule, Try again. |
 | `delete` | Trash | Every discard or delete. |
-| `drop` | Ban | Drop: a task closed as not planned. |
-| `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Fix with AI, AI edit, Analyze, Ship and Drop on an experiment, New experiment, New scorer, New task; and Chats (its tabs, New chat). |
+| `drop` | Ban | Drop: a task closed as not planned, or an experiment removed, in a chat on results. |
+| `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Fix with AI, AI edit, Analyze, Ship and Drop on an experiment, a comparison report's next steps, New experiment, New scorer, New task; and Chats (its tabs, New chat). |
 | `yourAgent` | ClipboardCopy | With your agent: a chat's prompt, to copy into the person's own coding agent. |
 | `send` | SendHorizontal | Sends a message, and Answer on a question gate. |
 | `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice; `approve` is also a chat's Take every recommendation. |
 | `confirm` | UserCheck | Confirms a repository a project names. |
 | `add` | Plus | Creates something: New project, Add task, Connect a runner. |
-| `compare` | GitCompareArrows | Compares an experiment's variants. |
+| `compare` | GitCompareArrows | Compares an experiment's variants, a chat's on results included. |
 | `needsHuman` | Hand | **Needs human action**: a person does what is asked, then chooses Done. |
 | `question` | MessageCircleQuestionMark | **Needs instruction**: a person answers or says how to go on. |
 | `dangerZone` | OctagonAlert | Admin's Danger zone page, in its sidebar. |

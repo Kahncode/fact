@@ -38,6 +38,7 @@ const SESSION: Schemas["SessionStatus"] = {
   can_commit: false,
   joins_turn: false,
   saving: false,
+  discussing: false,
 };
 const TURN = { stage_id: "plan", started_at: "2026-11-29T08:00:01Z" };
 const RUN = runDetail({ status: "running", steps: [step({ ...TURN, status: "running" })] });

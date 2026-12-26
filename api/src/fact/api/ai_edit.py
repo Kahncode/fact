@@ -102,8 +102,11 @@ async def _last_run(session: AsyncSession, key: str) -> Run | None:
 async def current_edit(session: AsyncSession, project: str) -> Edit:
     """Read the project's current edit (module docstring): running, a draft, an open PR, or none."""
     task = await current_task(session, project)
-    if task is None:
-        return Edit("none")
+    return await open_edit(session, project, task) if task is not None else Edit("none")
+
+
+async def open_edit(session: AsyncSession, project: str, task: MirroredTask) -> Edit:
+    """Read where the open `task` of `project` is, an AI edit's or a results chat's: running, a draft, an open PR, or none."""
     run = await _last_run(session, task.key)
     owner = await session.scalar(select(Project).where(Project.name == project))
     prs = (await open_prs(session, owner, task.key))[0] if owner is not None else []
@@ -130,6 +133,11 @@ async def edit_of(session: AsyncSession, project: str, key: str) -> Edit | None:
     task = await session.scalar(query)
     if task is None or not is_edit_task(task.key):
         return None
+    return await ended_edit(session, task)
+
+
+async def ended_edit(session: AsyncSession, task: MirroredTask) -> Edit:
+    """Read a task that has ended, an AI edit's or a results chat's: its last run, and its PR, merged or closed."""
     run = await _last_run(session, task.key)
     found = await _last_pr(session, task.key)
     if found is None:
@@ -185,32 +193,38 @@ async def _create(session: AsyncSession, project: str, message: str, title: str,
 
 async def continuation(settings: Settings, session: AsyncSession, task: MirroredTask, pr: OpenPR) -> str:
     """
-    Return the first context of a new session on an edit whose PR is open: the conversation, the PR, its reviews.
+    Return the first context of a new session on an edit (or a results chat) whose PR is open: the conversation, the PR, its reviews.
 
     The conversation is the task's body (the person's first message, never rewritten) and its messages; the person's
     new message is the run's instruction, which the session gets after this context.
     """
-    query = (
-        select(TaskMessage)
-        .where(func.lower(TaskMessage.task_key) == task.key.lower())
-        .order_by(TaskMessage.at, TaskMessage.id)
-    )
-    messages = (await session.scalars(query)).all()
     opening = (
-        f"Continues this AI edit, whose PR is open: {pr.url} ({pr.repo}#{pr.number}). You are on its work branch:"
+        f"Continues this chat, whose PR is open: {pr.url} ({pr.repo}#{pr.number}). You are on its work branch:"
         " what you commit and push now updates that PR. Read its review comments below and answer them in `.fact/`."
     )
-    lines = [
-        opening,
-        "",
-        "## Its conversation so far",
-        "",
-        *([f"**person**: {task.body}", ""] if (task.body or "").strip() else []),
-    ]
-    for each in messages:
-        lines += [f"**{each.author_type}** ({each.author}): {said_in(each)}", ""]
-    lines += ["## The PR's review comments", "", await review_comments(settings, pr)]
-    return "\n".join(lines)
+    reviews = await review_comments(settings, pr)
+    return "\n".join(
+        [
+            opening,
+            "",
+            *await conversation(session, task.key, task.body or ""),
+            "## The PR's review comments",
+            "",
+            reviews,
+        ]
+    )
+
+
+async def conversation(session: AsyncSession, key: str, body: str = "") -> list[str]:
+    """Return the conversation of task `key` so far as markdown lines, its `body` (the person's first message) first."""
+    query = (
+        select(TaskMessage)
+        .where(func.lower(TaskMessage.task_key) == key.lower())
+        .order_by(TaskMessage.at, TaskMessage.id)
+    )
+    said = [f"**{each.author_type}** ({each.author}): {said_in(each)}" for each in await session.scalars(query)]
+    first = [f"**person**: {body}"] if body.strip() else []
+    return ["## Its conversation so far", "", *(line for each in [*first, *said] for line in (each, ""))]
 
 
 async def review_comments(settings: Settings, pr: OpenPR) -> str:

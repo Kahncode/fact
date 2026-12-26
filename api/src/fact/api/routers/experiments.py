@@ -12,9 +12,8 @@ A project's experiments for the Experiments view (`docs/spec/experiments.md`, Ex
   starts, at once when nothing is left to score; 409 while one is going. The detail says how many runs are left.
 - `POST .../experiments/{name}/runs` (`project(write)`, audited `experiment.run`): Run on a task, a live run of one of
   its variants on a task a person picks (`fact.api.routers.experiment_runs`); the detail lists those runs apart.
-- `POST .../experiments/{name}/ship` (`{variant?}`) and `.../drop` (`project(admin)`, as AI edit; audited
-  `experiment.ship`, `experiment.drop`): start the project's AI edit seeded with the latest report and the instruction
-  (`fact.api.experiment_edits`); 409 while the project has an edit going.
+
+Ship and Drop are a chat's on its results (`fact.api.routers.results_endings`).
 """
 
 from datetime import datetime
@@ -28,11 +27,9 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
-from fact.api.experiment_edits import DROP, SHIP, ship_variant, start_decision
 from fact.api.experiments import declared, experiment_data, exposed_names
 from fact.api.forced_runs import ForcedRun, forced_runs
 from fact.api.projects import ref_of
-from fact.api.routers.ai_edit import EditStarted
 from fact.api.routers.projects import find_project
 from fact.api.scheduler import start_ready
 from fact.core.experiment_stats import ArmRun, ArmSummary
@@ -79,10 +76,6 @@ class ExperimentDetail(ExperimentOut):
 class AnalysisAsked(BaseModel):
     run_id: str | None  # the analysis run; None: it starts by itself once its runs are scored
     runs_left_to_score: int = 0
-
-
-class ShipIn(BaseModel):
-    variant: str | None = None  # the variant to keep; None: the experiment's only one
 
 
 def _report(found: Report) -> ReportOut:
@@ -167,35 +160,3 @@ async def analyze_experiment(
     if asked.run_id is None:
         background.add_task(start_ready, state, row.name)
     return AnalysisAsked(run_id=asked.run_id, runs_left_to_score=asked.runs_left)
-
-
-@router.post(
-    "/projects/{project}/experiments/{name}/ship",
-    dependencies=[project_policy("admin", by_project())],
-    status_code=HTTPStatus.CREATED,
-)
-async def ship_experiment(project: str, name: Name, body: ShipIn, request: Request, session: Session) -> EditStarted:
-    """Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report."""
-    row = await experiment_project(session, project)
-    experiments = await declared(request.app.state.settings, ref_of(row))
-    variant = ship_variant(name, (experiments or {}).get(name), body.variant)
-    key, run = await start_decision(request, session, row.name, name, SHIP.format(name=name, variant=variant))
-    detail = {"run_id": run.run_id, "variant": variant}
-    await audit.record(session, request, "experiment.ship", name, project=row, detail=detail)
-    await session.commit()
-    return EditStarted(key=key, run=run, resumed=False)
-
-
-@router.post(
-    "/projects/{project}/experiments/{name}/drop",
-    dependencies=[project_policy("admin", by_project())],
-    status_code=HTTPStatus.CREATED,
-)
-async def drop_experiment(project: str, name: Name, request: Request, session: Session) -> EditStarted:
-    """Start AI edit to remove the experiment's branch and declaration, seeded with its latest report."""
-    row = await experiment_project(session, project)
-    await _found(request, session, row, name)
-    key, run = await start_decision(request, session, row.name, name, DROP.format(name=name))
-    await audit.record(session, request, "experiment.drop", name, project=row, detail={"run_id": run.run_id})
-    await session.commit()
-    return EditStarted(key=key, run=run, resumed=False)

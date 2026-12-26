@@ -2,7 +2,7 @@ import { useEffect, useMemo, type ReactNode } from "react";
 
 import { LIMITS } from "@/api/limits";
 import { Composer } from "@/components/plan/composer";
-import { Conversation } from "@/components/plan/conversation";
+import { Conversation, type TimedRow } from "@/components/plan/conversation";
 import { PlanHeader, type SessionState } from "@/components/plan/plan-header";
 import { PlanLayout } from "@/components/plan/plan-panel";
 import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
@@ -15,11 +15,12 @@ import { useSessionCopy } from "@/lib/session-variant";
 
 // The session page (docs/spec/ui-chats.md, Planning view; AI edit): a full-page conversation beside a
 // live side panel, every action docked beside Send (Discard, Pause, Send, then the commit), each with its icon, and the
-// header holding none. Planning, AI edit and a gate's chat are its variants (`SessionVariantContext`): each gives its panel, its
+// header holding none. Planning, AI edit, a gate's chat and a chat on results are its variants (`SessionVariantContext`): each gives its panel, its
 // commit and its words, the rest is this. Once the run ended, the variant's next actions take the composer's place.
 
 /** The field's words between a chat's start and the agent's first reply. */
 const EARLY = "Add anything it should know…";
+const NO_ROWS: readonly TimedRow[] = [];
 
 interface Frame {
   project: string;
@@ -56,6 +57,7 @@ export function SessionView({
   empty,
   onPaused,
   actions = {},
+  rows: more = NO_ROWS,
   tail,
 }: Frame & {
   model: SessionModel;
@@ -77,6 +79,8 @@ export function SessionView({
   empty?: ReactNode;
   onPaused?: () => void;
   actions?: ActionOptions;
+  /** Rows of the variant's own, at their time: the ending taken in a chat on results. */
+  rows?: readonly TimedRow[];
   /** What ends the conversation: an AI edit's PR. */
   tail?: ReactNode;
 }) {
@@ -120,7 +124,7 @@ export function SessionView({
           cancelling={model.cancel.isPending}
           onCancel={model.onCancel}
           empty={empty && <li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
-          rows={rows}
+          rows={[...rows, ...more]}
           tail={
             <>
               {refused}

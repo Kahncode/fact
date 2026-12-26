@@ -1,8 +1,15 @@
-import type { Schemas } from "@/api/client";
 import { gateSection } from "@/components/agent-prompt/gate-prompt";
 import type { ChoiceLabels } from "@/lib/answer-words";
 import { fixMessage, type Fix } from "@/components/needs-you/fix-message";
-import { agentDocUrl, type AgentPage } from "@/lib/agent-docs";
+import {
+  calling,
+  docs,
+  factoryUrl,
+  opening,
+  type PromptFacts,
+} from "@/components/agent-prompt/prompt-parts";
+import { resultsPrompt, type ResultsSubject } from "@/components/agent-prompt/results-prompt";
+import type { AgentPage } from "@/lib/agent-docs";
 import { homeBranch } from "@/lib/github";
 import { trackerUrl } from "@/lib/task-key";
 import { UNTRUSTED_NOTE, UNTRUSTED_OPEN, untrustedBlock } from "@/lib/untrusted";
@@ -35,42 +42,10 @@ export type ChatSubject =
       /** A choice's own button names. */
       labels?: ChoiceLabels | undefined;
     }
+  /** Chat, or Run more, on a comparison, an experiment or a benchmark task. */
+  | ({ chat: "results" } & ResultsSubject)
   | { chat: "analyze"; experiment: string; description: string; variants: string[] }
   | { chat: "analyze_comparison"; id: number; experiment: string; variants: string[] };
-
-/** What every prompt is written from: the project, and this factory's version, docs and check. */
-export interface PromptFacts {
-  project: Schemas["ProjectDetail"];
-  version: Pick<Schemas["VersionOut"], "fact_version" | "agents">;
-  /** The chat's task, or its gate's run's. */
-  task?: Pick<Schemas["TaskDetail"], "key" | "title" | "body" | "acceptance_criteria"> | undefined;
-  /** The gate's run. */
-  run?: Pick<Schemas["RunDetail"], "task_key" | "prs"> | undefined;
-}
-
-/** The factory's own address, which its docs are on. */
-export function factoryUrl(facts: PromptFacts): string {
-  return new URL(facts.version.agents.docs_url).origin;
-}
-
-function page(facts: PromptFacts, name: AgentPage): string {
-  return agentDocUrl(facts.version.agents.docs_url, name);
-}
-
-function docs(facts: PromptFacts, pages: [AgentPage, string][]): string {
-  const lines = pages.map(([name, use]) => `- ${use}: ${page(facts, name)}`);
-  return `Read these pages of fact's docs for agents first, at the version this factory runs (fact ${facts.version.fact_version}):\n\n${lines.join("\n")}`;
-}
-
-function opening(facts: PromptFacts, job: string): string {
-  const { name, home_repo } = facts.project;
-  return `You are in my checkout of \`${home_repo}\`, the home repository of the project \`${name}\` on fact (${factoryUrl(facts)}/projects/${encodeURIComponent(name)}). fact is a software factory: it turns a project's tasks into reviewed pull requests. ${job}`;
-}
-
-/** How to call the API as the person: never a token here, the docs say how the person makes one. */
-function calling(facts: PromptFacts, right: "Read" | "Read and write"): string {
-  return `Call fact's API as me, with the API token in the environment variable \`FACT_API_TOKEN\`. Never print it. If it is not set, ask me to make one with the right **${right}** and walk me through it, as ${page(facts, "api.md")} says.`;
-}
 
 function attached(found: Attached | undefined): string[] {
   return found ? [untrustedBlock(found.source, found.text)] : [];
@@ -276,6 +251,8 @@ function parts(facts: PromptFacts, chat: ChatSubject): string[] {
       return editPrompt(facts, chat);
     case "gate":
       return gatePrompt(facts, chat);
+    case "results":
+      return resultsPrompt(facts, chat);
     case "analyze":
       return analyzePrompt(facts, chat);
     case "analyze_comparison":

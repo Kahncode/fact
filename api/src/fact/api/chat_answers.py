@@ -10,7 +10,7 @@ plan is gone, the conversation stays: the chat leaves the Chats list and the sch
 its page still shows it, and the task's next run reads it as it reads every conversation of its task. The card asks
 the person to confirm first when the chat holds a plan, since it is discarded.
 
-A session task's chat is never settled so: Discard ends it, and Drop refuses it. A work branch with an open PR (its plan
+A session task's chat, or a results chat, is never settled so: Discard ends it, and Drop refuses it. A work branch with an open PR (its plan
 being committed) refuses the answer (409), before anything is written.
 """
 
@@ -20,7 +20,7 @@ from fact.api.routers.planning_drafts import end_draft, last_run
 from fact.core.enums import RunOutcome, RunTrigger
 from fact.core.models import Project
 from fact.core.run_output_keys import ANSWERED
-from fact.core.tasks import is_session_task
+from fact.core.tasks import is_results_chat_task, is_session_task
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 async def settle_chat(request: Request, session: AsyncSession, project: str, key: str) -> str | None:
     """Settle the task's open chat, not committed (module docstring); return its run, None when no chat is open."""
-    if is_session_task(key):
+    if is_session_task(key) or is_results_chat_task(key):
         return None
     row = await session.scalar(select(Project).where(Project.name == project))
     if row is None:

@@ -175,9 +175,7 @@ The experiment's page reads how many runs are left (`runs_left_to_score`, null w
 
 **Analyze**, a member's, asks for one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while its pools are full. A paused project's is not tried until it is resumed. One analysis of an experiment is asked for at a time: Analyze answers 409 while its scoring or its run is going, and a partial unique index keeps one of two asked at the same moment.
 
-**Ship** and **Drop** are an admin's. Each starts the project's AI edit with an instruction and the latest report, given as untrusted data. Ship makes a variant the only path and removes the experiment; Drop removes the branch, the declaration, and a file that overrode the base's only for the experiment.
-
-Both answer 409 while the project has an edit going, rather than queueing a second. Ship needs the variant named only when there are several.
+**Ship** and **Drop** are an admin's, taken in the experiment's [chat](builtin-workflows.md#a-chat-on-results). Ship makes a variant the only path and removes the experiment; Drop removes the branch, the declaration, and a file that overrode the base's only for the experiment. The buttons on its page open that chat with the request sent.
 
 An experiment that left the config keeps its history in its runs' exposures and shows as ended.
 
@@ -280,6 +278,6 @@ A comparison forces a variant on its runs, as [Run on a task](#run-on-a-task) do
 
 ## Who reads and writes them
 
-Every reader of a project reads its benchmarks, comparisons, experiments and scorers, an anonymous visitor of a public project included. A comparison's preview needs a signed-in reader. Their other routes need write access, a comparison's stop included, and an experiment's Ship and Drop an admin.
+Every reader of a project reads its benchmarks, comparisons, experiments and scorers, an anonymous visitor of a public project included. A comparison's preview needs a signed-in reader. Their other routes need write access, a comparison's stop included, and Ship, Try on live runs and Drop, in a [chat on results](builtin-workflows.md#a-chat-on-results), an admin.
 
 `GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, comparisons, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which work out every item's points, arms and costs.

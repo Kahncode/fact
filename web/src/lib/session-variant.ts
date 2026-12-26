@@ -4,11 +4,13 @@ import type { IconName } from "@/lib/icons";
 
 // The session page's variants (docs/spec/ui-chats.md, Planning view; AI edit; Chats): planning a task, AI edit of a
 // project's `.fact/`, and a gate's chat, whose answer the person sends to the gate (docs/spec/asking-a-person.md), or
-// whose plan they commit as planning's once it has one (`gate_plan`). One page, every component shared: the variant
+// whose plan they commit as planning's once it has one (`gate_plan`); and a chat on results (docs/spec/experiments.md),
+// which ends in an answer or, once the person took one that changes `.fact/`, goes on as AI edit's (`results_change`). One page, every component shared: the variant
 // decides only the panel, the main action and the words, which every component reads here (`useSessionCopy`) rather than
 // taking them as props.
 
-export type SessionVariant = "planning" | "edit" | "gate" | "gate_plan";
+export type SessionVariant =
+  "planning" | "edit" | "gate" | "gate_plan" | "results" | "results_change";
 
 export interface SessionCopy {
   /** Who answers in the conversation. */
@@ -49,6 +51,20 @@ const COMMIT_PLAN = {
   noChangeWords: "Blank pages, for now.",
 } as const;
 
+/** What Open PR says, in AI edit and in a chat on results that changes `.fact/`. */
+const OPEN_PR = {
+  commit: "Open PR",
+  commitIcon: "pr",
+  committing: "Opening the PR",
+  commitFailed: "The PR was not opened",
+  committed: "PR opened",
+  done: "In review",
+  panel: "Changes",
+  changes: ".fact/ changes",
+  noChange: "No change yet",
+  noChangeWords: "Talk first, edit later.",
+} as const;
+
 export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
   planning: {
     agent: "Planner",
@@ -60,16 +76,7 @@ export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
   edit: {
     agent: "Agent",
     composer: "Message the agent",
-    commit: "Open PR",
-    commitIcon: "pr",
-    committing: "Opening the PR",
-    commitFailed: "The PR was not opened",
-    committed: "PR opened",
-    done: "In review",
-    panel: "Changes",
-    changes: ".fact/ changes",
-    noChange: "No change yet",
-    noChangeWords: "Talk first, edit later.",
+    ...OPEN_PR,
     discardStays:
       "The conversation and the runs stay, as history. AI edit starts a new session afresh.",
   },
@@ -94,6 +101,20 @@ export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
     ...COMMIT_PLAN,
     discardStays:
       "The conversation and the runs stay, as history. The gate still waits for its answer.",
+  },
+  results: {
+    agent: "Agent",
+    composer: "Message the agent",
+    ...OPEN_PR,
+    done: "Answered",
+    panel: "Answer",
+    discardStays: "The conversation, the runs and the results stay.",
+  },
+  results_change: {
+    agent: "Agent",
+    composer: "Message the agent",
+    ...OPEN_PR,
+    discardStays: "The conversation, the runs and the results stay.",
   },
 };
 

@@ -42,7 +42,7 @@ What the task itself refuses is checked before Temporal is needed, so an unknown
 | The issue's text is [not trusted](task-holds.md#only-trusted-text-runs), but for a planning session | 409 |
 | An ancestor is not marked ready, unless overridden (`not_ready_ancestor`) | 409 |
 | A dependency is not done, unless overridden (`missing_deps`) | 409 |
-| A planning session's task, a gate's chat or a person's task, started as anything but Plan or Chat | 409 |
+| A planning session's task, a gate's chat, a chat on results or a person's task, started as anything but Plan or Chat | 409 |
 | A person's Run now on a task held, an idea or not marked ready ([Run now](task-holds.md#run-now)) | 409 |
 | `restart_of` names a [dry run](experiments-and-benchmarks.md#dry-runs), as a restart is a live run | 409 |
 | Plan, in a project that names no planning workflow | 422 |
@@ -67,7 +67,7 @@ A person's start and a restart ignore these, but for what [Run now](task-holds.m
 
 ## Choosing the workflow
 
-A task that names its workflow takes it: a scheduled task, planning, a new project's setup, and AI edit, an analysis and a gate's chat, whose workflows are [built in](builtin-workflows.md). A scheduled task's is always its project's own, even when it has a built-in one's name. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
+A task that names its workflow takes it: a scheduled task, planning, a new project's setup, and AI edit, an analysis, a gate's chat and a chat on results, whose workflows are [built in](builtin-workflows.md). A scheduled task's is always its project's own, even when it has a built-in one's name. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
 
 `route` is a pure function in the project's `.fact/hooks/route.py`. It takes a `TaskInfo` (`core/src/fact/core/hooks.py`) and answers a workflow class. A project that extends the stock uses the stock's hook unless it writes its own. Every project must have exactly one, and [the check](workflows.md) calls it over sample tasks.
 

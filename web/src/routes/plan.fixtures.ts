@@ -82,6 +82,7 @@ export const SESSION: Schemas["SessionStatus"] = {
   can_commit: false,
   joins_turn: false,
   saving: false,
+  discussing: false,
 };
 /** What the agent asks: a decision, a question that takes several options, and an open one. */
 export const QUESTIONS: Schemas["ChatQuestion"][] = [

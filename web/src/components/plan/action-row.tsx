@@ -29,7 +29,7 @@ function Seconds({ since }: { since: string }) {
   );
 }
 
-function StepRow({ step, detail }: { step: ActionStep; detail: ReactNode }) {
+function StepRow({ step, detail, said }: { step: ActionStep; detail: ReactNode; said: ReactNode }) {
   const words = step.result && step.state !== "running" ? sentence(step.result) : step.label;
   const text = step.url ? (
     <a href={step.url} target="_blank" rel="noreferrer" className="text-sage-ink hover:underline">
@@ -74,7 +74,7 @@ function StepRow({ step, detail }: { step: ActionStep; detail: ReactNode }) {
     >
       <Icon name="passed" className="mt-0.5 size-3.5 text-status-passed" />
       <span className="flex flex-col gap-0.5">
-        {text}
+        <span>{said ?? text}</span>
         {detail}
       </span>
     </li>
@@ -83,14 +83,20 @@ function StepRow({ step, detail }: { step: ActionStep; detail: ReactNode }) {
 
 export function ActionRow({
   outcome,
+  heading: named,
   steps,
+  words,
   error,
   onRetry,
   retrying = false,
   detail,
 }: {
   outcome: ActionOutcome;
+  /** Its name, when the variant's words do not say it: an ending of a chat on results. */
+  heading?: string | undefined;
   steps: readonly ActionStep[];
+  /** What its passed step says instead of its label: a line with a link within fact. */
+  words?: ReactNode;
   /** Why it failed, when no step says it (a refusal before its first step). */
   error?: string | undefined;
   /** Try again, while the session may retry it. */
@@ -100,11 +106,8 @@ export function ActionRow({
   detail?: Partial<Record<string, ReactNode>> | undefined;
 }) {
   const copy = useSessionCopy();
-  const heading = {
-    running: copy.committing,
-    failed: copy.commitFailed,
-    done: copy.committed,
-  }[outcome];
+  const heading =
+    named ?? { running: copy.committing, failed: copy.commitFailed, done: copy.committed }[outcome];
   const said = steps.some((step) => step.state === "failed");
   return (
     <li
@@ -133,7 +136,7 @@ export function ActionRow({
       {(steps.length > 0 || (outcome === "failed" && !said && error)) && (
         <ol className="flex flex-col gap-1">
           {steps.map((step) => (
-            <StepRow key={step.step_id} step={step} detail={detail?.[step.step_id]} />
+            <StepRow key={step.step_id} step={step} detail={detail?.[step.step_id]} said={words} />
           ))}
           {outcome === "failed" && !said && error && (
             <li role="alert" className="flex items-start gap-2">

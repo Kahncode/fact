@@ -7,7 +7,7 @@ import type { SessionState } from "@/components/plan/plan-header";
 type Edit = Schemas["CurrentEdit"];
 
 /** The header's state once no run goes and the edit opened its PR: in review, merged or closed. */
-export function prState(edit: Edit): SessionState | undefined {
+export function prState(edit: Pick<Edit, "pr">): SessionState | undefined {
   if (!edit.pr) return undefined;
   if (edit.pr.state === "merged") return { status: "passed", words: "Merged" };
   if (edit.pr.state === "closed") return { status: "queued", words: "Closed" };

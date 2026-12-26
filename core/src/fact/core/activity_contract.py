@@ -82,6 +82,7 @@ __all__ = [
     "WORKTREE_STATES",
     "WRITE_CI_LOGS",
     "WRITE_HANDOFF",
+    "WRITE_RESULTS",
     "github_runner_queue",
     "machine_of",
     "machine_queue",
@@ -145,6 +146,8 @@ OPEN_CHANGE_SET = "open_change_set"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
 # the failed jobs' whole logs, from the artifact store into the run's workspace, for the CI fix to read
 WRITE_CI_LOGS = "write_ci_logs"
+# the runs a results chat is about and their transcripts, into its workspace (`fact.core.results_files`)
+WRITE_RESULTS = "write_results"
 # the failed jobs of the head commit's Actions runs, re-run once for a cause outside the change (`fact.sdk.ci_reruns`)
 RERUN_CI = "rerun_ci"
 DESCRIBE_CHANGE_SET = "describe_change_set"

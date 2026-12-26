@@ -9,7 +9,8 @@ a gate answered), its draft was discarded or an answer on its task settled it (i
 it too. An AI edit whose run succeeded opened its PR: it stays, `in_review`, while its task is open, until the PR
 merges or closes and the task sync closes it. A chat whose task is closed is settled once its run ended, however it ended: nothing can resume it (an
 AI edit stopped after its PR merged, an abandoned setup). A gate's chat is settled as soon as its task closed: its gate
-was answered, or its run ended (`fact.api.gate_chats`).
+was answered, or its run ended (`fact.api.gate_chats`). So is a chat on results: the runs it asked for started, or its
+PR ended (`fact.api.results_chats`).
 
 Its state (`ChatState`) comes from that run and the task's conversation: `draft` once the run ended; while it is open,
 `answering` until the agent spoke last in it (no message of this run yet, or the person's), then `your_turn`, or
@@ -28,8 +29,9 @@ open runs, who spoke last in each and, as the list does, whether its session may
 
 import asyncio
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any
 
+from fact.api.chat_schemas import ChatCount, ChatOut, ChatState, ChatWorkflow
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.temporal import run_client
 from fact.core.conversation import AuthorType
@@ -40,10 +42,16 @@ from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
-from fact.core.tasks import EDIT_TASK_PREFIX, is_edit_task, is_gate_chat_task
+from fact.core.tasks import (
+    EDIT_TASK_PREFIX,
+    RESULTS_CHAT_PREFIX,
+    is_edit_task,
+    is_gate_chat_task,
+    is_results_chat_task,
+    opens_own_pr,
+)
 from fact.core.tasks.base import INTERNAL_PREFIX
 from fastapi import Request
-from pydantic import BaseModel
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
@@ -51,31 +59,8 @@ from temporalio.client import WorkflowHandle
 
 log = get_logger(__name__)
 
-ChatState = Literal["answering", "your_turn", "ready_to_commit", "ready_for_pr", "in_review", "draft"]
-ChatWorkflow = Literal["plan", "edit", "gate"]
 LINE_CHARS = 300  # of the last message a row shows: its first lines
 STATUS_TIMEOUT = 3.0  # seconds a chat's status query may take before it reads `your_turn`
-
-
-class ChatOut(BaseModel):
-    """One chat of the list: its task, project, workflow, state and last message, and whether the reader read it."""
-
-    key: str  # its task: a session task, an issue being planned, an AI edit's `fact:<project>/edit-<n>`
-    title: str
-    project: str  # the project it is about: its task's
-    workflow: ChatWorkflow  # `plan`, `edit` (an AI edit) or `gate` (a gate's chat)
-    state: ChatState
-    run_id: str  # its last run: the open one, or the draft's
-    last_message: str  # the last message's first characters (the task's body before any)
-    last_author_type: AuthorType
-    last_at: datetime  # when it was said
-    unread: bool  # the reader has not opened it since its last message
-
-
-class ChatCount(BaseModel):
-    """How many chats of the list are the person's turn (`your_turn`): the count of the Chats tabs."""
-
-    your_turn: int
 
 
 async def _last_runs(session: AsyncSession, projects: frozenset[int] | None, *, only_open: bool = False) -> list[Run]:
@@ -93,8 +78,11 @@ async def _last_runs(session: AsyncSession, projects: frozenset[int] | None, *, 
     discarded = exists().where(
         RunOutputRow.run_id == Run.id, RunOutputRow.key == PROPOSAL_KEY, RunOutputRow.state.in_(SETTLED_PROPOSALS)
     )
-    edits = Run.task_key.like(f"{INTERNAL_PREFIX}%/{EDIT_TASK_PREFIX}%")  # an AI edit's
-    unsettled = or_(Run.status.in_(ACTIVE_STATUSES), Run.outcome.is_(None), Run.outcome != RunOutcome.SUCCEEDED, edits)
+    # a chat that opens its own PR stays once its run succeeded: an AI edit's, a results chat's
+    own_prs = [Run.task_key.like(f"{INTERNAL_PREFIX}%/{start}%") for start in (EDIT_TASK_PREFIX, RESULTS_CHAT_PREFIX)]
+    unsettled = or_(
+        Run.status.in_(ACTIVE_STATUSES), Run.outcome.is_(None), Run.outcome != RunOutcome.SUCCEEDED, *own_prs
+    )
     query = (
         select(Run)
         .join(latest, and_(latest.c.id == Run.id, latest.c.rank == 1))
@@ -177,18 +165,25 @@ def _agent_spoke(run: Run, last: TaskMessage | None) -> bool:
 def _workflow(key: str) -> ChatWorkflow:
     if is_edit_task(key):
         return "edit"
+    if is_results_chat_task(key):
+        return "improve"
     return "gate" if is_gate_chat_task(key) else "plan"
 
 
+def _ends_with_task(key: str) -> bool:
+    """Whether the chat is settled as soon as its task closes: its gate was answered, or the runs it asked for started."""
+    return is_gate_chat_task(key) or is_results_chat_task(key)
+
+
 def _in_review(run: Run) -> bool:
-    """Whether the run is an AI edit's that opened its PR."""
-    return is_edit_task(run.task_key) and run.status == RunStatus.FINISHED and run.outcome == RunOutcome.SUCCEEDED
+    """Whether the run opened its chat's PR: an AI edit's, a results chat's."""
+    return opens_own_pr(run.task_key) and run.status == RunStatus.FINISHED and run.outcome == RunOutcome.SUCCEEDED
 
 
 def _task_closed(run: Run, tasks: dict[str, MirroredTask]) -> bool:
-    """Whether the chat is settled by its task: closed (a gate's chat, an edit in review: open, else once its run ended)."""
+    """Whether the chat is settled by its task: closed (a gate's or results' chat, a PR in review: open, else once its run ended)."""
     task = tasks.get(run.task_key.lower())
-    if is_gate_chat_task(run.task_key) or _in_review(run):
+    if _ends_with_task(run.task_key) or _in_review(run):
         return task is None or task.state != "open"
     return run.status == RunStatus.FINISHED and task is not None and task.state != "open"
 
@@ -201,7 +196,7 @@ def _state(run: Run, last: TaskMessage | None, ready: set[str]) -> ChatState:
     if not _agent_spoke(run, last):
         return "answering"
     if run.id in ready:
-        return "ready_for_pr" if is_edit_task(run.task_key) else "ready_to_commit"
+        return "ready_for_pr" if opens_own_pr(run.task_key) else "ready_to_commit"
     return "your_turn"
 
 
@@ -266,9 +261,9 @@ async def _agent_spoke_last(session: AsyncSession, runs: list[Run]) -> list[Run]
     return [run for run in runs if run.id in spoke]
 
 
-async def _open_gate_chats(session: AsyncSession, runs: list[Run]) -> list[Run]:
-    """Return `runs` less the gates' chats whose task closed (`_task_closed`: an open run settles no other chat)."""
-    keys = {run.task_key.lower() for run in runs if is_gate_chat_task(run.task_key)}
+async def _open_chats(session: AsyncSession, runs: list[Run]) -> list[Run]:
+    """Return `runs` less the gates' and results' chats whose task closed (`_task_closed`: an open run settles no other chat)."""
+    keys = {run.task_key.lower() for run in runs if _ends_with_task(run.task_key)}
     if not keys:
         return runs
     query = select(func.lower(MirroredTask.key)).where(
@@ -280,7 +275,7 @@ async def _open_gate_chats(session: AsyncSession, runs: list[Run]) -> list[Run]:
 
 async def count_your_turn(request: Request, session: AsyncSession, projects: frozenset[int] | None) -> ChatCount:
     """Count the chats `list_chats` gives as `your_turn`, reading only what tells them."""
-    runs = await _open_gate_chats(session, await _last_runs(session, projects, only_open=True))
+    runs = await _open_chats(session, await _last_runs(session, projects, only_open=True))
     waiting = await _agent_spoke_last(session, runs)
     return ChatCount(your_turn=len(waiting) - len(await _ready(request, session, waiting)))
 

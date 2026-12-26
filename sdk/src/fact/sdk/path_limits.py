@@ -32,6 +32,7 @@ class _Limit:
     paths: tuple[str, ...]
     since: dict[str, str]
     read_only: bool = False
+    planning: bool = False  # read-only: a planning checkpoint keeps it too, a chat that discusses first
     trees: dict[str, str] = field(default_factory=dict)  # read-only: each clone's files at its start
     outer: _Limit | None = None  # the limit this one runs within (a limited step's question answered by `converse`)
     outside: dict[str, list[str]] = field(default_factory=dict)
@@ -42,13 +43,14 @@ class PathLimitSteps(Component):
 
     limit: _Limit | None = None  # the running step's paths (`Agent(paths=...)`, `converse`); None: any path
 
-    async def limit_to(self, paths: tuple[str, ...], *, read_only: bool = False) -> None:
+    async def limit_to(self, paths: tuple[str, ...], *, read_only: bool = False, planning: bool = False) -> None:
         """
         Limit every checkpoint until `unlimit` to `paths`, restoring the clones' heads of now when one is outside.
 
         With `read_only` no path is allowed (`paths` must be empty): any change at all is refused. It also reads each
         clone's files as they are (`worktree_states`), so changes another step left uncommitted before it are neither
-        counted nor undone. Limits nest: one
+        counted nor undone. A planning checkpoint keeps a read-only limit only with `planning` (a chat that discusses
+        first, `Interactive(discusses_first=True)`). Limits nest: one
         set while another runs (a `converse` answering a limited step's question) replaces it until its `unlimit`.
         """
         if read_only and paths:
@@ -65,6 +67,7 @@ class PathLimitSteps(Component):
             paths=paths,
             since={str(k): str(v) for k, v in since.items()},
             read_only=read_only,
+            planning=planning,
             trees={str(k): str(v) for k, v in trees.items()},
             outer=self.limit,
         )

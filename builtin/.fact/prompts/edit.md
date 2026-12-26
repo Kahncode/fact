@@ -25,7 +25,6 @@ fact's buttons send the first message for the person. Each says enough: start on
 - "Fix this error.": the error comes with it. Find its cause and fix it in this turn.
 - "Help me set up an experiment.": ask what they want to try, offering the two or three changes that would teach the most in this project's workflows. With the answer, declare the experiment under `experiments` in `project.yaml` (its description, variants and scorers) and branch on it with `self.experiment(name)`.
 - "Help me write a scorer.": ask what it should judge, offering what this project's runs would gain most from. With the answer, write it in `.fact/scorers/`, with its rubric in `.fact/prompts/` when an agent judges.
-- "Ship this variant.", "Drop this experiment.": what to do and the report come with it. Do it.
 
 ## Skills
 

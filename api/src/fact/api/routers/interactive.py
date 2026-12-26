@@ -23,7 +23,7 @@ from fact.api.events import ChangeType, changed
 from fact.api.notification_resolve import message_recorded
 from fact.api.push.delivery import deliver_soon
 from fact.api.question_answers import Answers, message_text
-from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
+from fact.api.routers.human import WORKER_TIMEOUT, Touched, no_worker, rpc_error, run_handle, touch
 from fact.api.session_phase import with_agent_phase
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
@@ -44,7 +44,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from temporalio.client import WorkflowQueryFailedError, WorkflowUpdateFailedError
+from temporalio.client import (
+    WorkflowQueryFailedError,
+    WorkflowUpdateFailedError,
+    WorkflowUpdateRPCTimeoutOrCancelledError,
+)
 from temporalio.exceptions import FailureError
 from temporalio.service import RPCError
 
@@ -101,7 +105,7 @@ class Sent(Touched):
     replaced: bool = False
 
 
-async def _act(request: Request, session: AsyncSession, run_id: str, action: SessionAction) -> tuple[Run, SessionAck]:
+async def act(request: Request, session: AsyncSession, run_id: str, action: SessionAction) -> tuple[Run, SessionAck]:
     """
     Take `action` on the run's session; return the run and what the workflow said. The caller records it, then counts.
 
@@ -114,6 +118,8 @@ async def _act(request: Request, session: AsyncSession, run_id: str, action: Ses
     except WorkflowUpdateFailedError as exc:
         message = exc.cause.message if isinstance(exc.cause, FailureError) else str(exc)
         raise HTTPException(status.HTTP_409_CONFLICT, message) from exc
+    except WorkflowUpdateRPCTimeoutOrCancelledError as exc:  # no `RPCError`: how the client says an update timed out
+        raise no_worker(run) from exc
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("session_action", run_id=run.id, action=action.action, chars=len(action.text))
@@ -136,7 +142,7 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     action = SessionAction(
         action=SessionActionType.SEND, text=text, author=author, choice=body.choice, answers=body.answers
     )
-    run, ack = await _act(request, session, run_id, action)
+    run, ack = await act(request, session, run_id, action)
     await audit.record(session, request, "session.message", run.id, detail={"text": text, "queued": ack.queued})
     await analytics_tasks.chat_message_sent(session, run, request.state.viewer.user_id)
     touched = await touch(session, run)
@@ -147,7 +153,7 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
 async def cancel_queued(run_id: str, request: Request, session: Session) -> Touched:
     """Drop the message queued behind the running turn: it never runs. 409 when none is queued."""
     action = SessionAction(action=SessionActionType.CANCEL, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.cancel", run.id)
     return await touch(session, run)
 
@@ -161,7 +167,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
     reason when the step cannot take it now (it is thinking) or the output does not match its model.
     """
     action = SessionAction(action=SessionActionType.EDIT, output=body.output, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.edit", run.id)
     return await touch(session, run)
 
@@ -170,7 +176,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
 async def apply(run_id: str, request: Request, session: Session) -> Touched:
     """Apply the session's current output (the workflow's apply callable); 409 when there is none to apply."""
     action = SessionAction(action=SessionActionType.APPLY, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.apply", run.id)
     return await touch(session, run)
 
@@ -184,7 +190,7 @@ async def commit(run_id: str, request: Request, session: Session) -> Touched:
     with the workflow's reason while a turn runs, or when the planner's last answer did not say the plan is complete.
     """
     action = SessionAction(action=SessionActionType.COMMIT, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.commit", run.id)
     await analytics_tasks.plan_committed(session, run, request.state.viewer.user_id)
     return await touch(session, run)
@@ -199,7 +205,7 @@ async def pause(run_id: str, request: Request, session: Session) -> Touched:
     turn runs.
     """
     action = SessionAction(action=SessionActionType.PAUSE, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.pause", run.id)
     return await touch(session, run)
 
@@ -208,7 +214,7 @@ async def pause(run_id: str, request: Request, session: Session) -> Touched:
 async def finish(run_id: str, request: Request, session: Session) -> Touched:
     """End the interactive step: it returns its last output and the run goes on."""
     action = SessionAction(action=SessionActionType.FINISH, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.finish", run.id)
     return await touch(session, run)
 

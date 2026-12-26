@@ -80,6 +80,7 @@ Some of its routes reach a little wider, never outside the run's project:
 - the task writes (`POST /api/v1/tasks/{key}/labels`, `/close`, `/hydrate`) take the project's internal tasks and the issues of its task repository;
 - `POST /api/v1/projects/{project}/tasks/{key}/plan-ending` takes the task the token's own planning run is about. For a gate's chat that is the gated run's task, and the route may answer that run's gate or stop the run ([planning](planning.md#what-becomes-of-the-sessions-task));
 - `GET /api/v1/projects/{project}/open-tasks` and `/started-tasks` take its own project;
+- `GET /api/v1/runner/runs/{run_id}/results` and `/results/transcripts/{step_id}` give a [chat on results](builtin-workflows.md#a-chat-on-results) its subject's newest runs and the end of their agent transcripts; 404 for any other run;
 - `PUT /api/v1/runs/{run_id}/scores` takes any run of its project, ended or not, since a scoring run scores others. The token's run is recorded as the scoring run.
 
 A dry run's token writes no task. No run token passes `POST /api/v1/tasks/{key}/fire`, which takes a pool token.

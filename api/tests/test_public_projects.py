@@ -149,7 +149,7 @@ def _routes(app: FastAPI) -> list[tuple[str, str, bool]]:
 
 
 def _url(path: str, name: str) -> str:
-    """Fill the path with project `name`'s run, task, stage and attempt, and ask for the score a scorer's reads need."""
+    """Fill the path with project `name`'s run, task, stage and attempt, and add the query some reads need."""
     values = {
         "project": name,
         "run_id": f"r-{name}",
@@ -163,7 +163,8 @@ def _url(path: str, name: str) -> str:
         "notification_id": str(NOTIFICATION_IDS.get(name, 0)),
         "comparison_id": str(COMPARISON_IDS.get(name, 0)),
     }
-    return re.sub(r"{([^}]+)}", lambda m: values.get(m.group(1), "x"), path) + "?score=quality"
+    query = "?score=quality&subject=experiment&name=log"  # a scorer's score, and what a results chat is about
+    return re.sub(r"{([^}]+)}", lambda m: values.get(m.group(1), "x"), path) + query
 
 
 def _reads(app: FastAPI) -> list[str]:

@@ -53,7 +53,7 @@ Each enabled file becomes one row. The file gives every field but the labels and
 | is gone, renamed or `enabled: false` | is removed, its hold resolved; kept closed when a run references it |
 | does not parse | stays as it was, hold included: a typo must not drop a task that has runs |
 | has a name no key can hold | is not made, with a warning |
-| has a name fact gives its own tasks (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`, `analyze-comparison.<id>`, `gate-<run id>.<gate id>`) | is refused by `fact-check` (`fact.sdk.check_schedules`), so the version never serves: fact would take the task for its own and never start it |
+| has a name fact gives its own tasks (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`, `analyze-comparison.<id>`, `gate-<run id>.<gate id>`, `results-<subject>.<name>.<n>`) | is refused by `fact-check` (`fact.sdk.check_schedules`), so the version never serves: fact would take the task for its own and never start it |
 | has the name of a task fact created | is not made (`task_sync_schedule_name_taken`) until the file is renamed, since the created task's body is in no file |
 
 A folder that cannot be read changes nothing. Nor does a home without a checkout while the App is not configured or its rate budget is low.
@@ -136,13 +136,14 @@ Four sorts are never offered to the scheduler as ready tasks, however open they 
 
 - a planning session's task (`plan-<n>`, or `edit-<n>` for AI edit), which runs only its session ([interactive sessions](interactive-sessions.md));
 - a scorer's task and a benchmark task, which start only as background runs ([experiments and benchmarks](experiments-and-benchmarks.md));
-- an experiment's analysis task, which starts from its page or its own cron, and a comparison's, which starts once its runs are scored or from its page.
+- an experiment's analysis task, which starts from its page or its own cron, and a comparison's, which starts once its runs are scored or from its page;
+- a gate's chat and a [chat on results](builtin-workflows.md#a-chat-on-results), which only a person's message starts.
 
 ### A workspace of its own
 
 Some internal tasks have a workspace of their own (`fact.api.run_start_internal`):
 
-- an AI edit's and an analysis's is the project's home alone, from its registered row, as its `.fact/` may be refused. When the branch is unknown, it is `main`;
+- an AI edit's, an analysis's and a chat's on results is the project's home alone, from its registered row, as its `.fact/` may be refused. When the branch is unknown, it is `main`;
 - a gate's chat gets the project's repositories on a work branch of its own, and reads the gated run's branch.
 
-The workspace and the run's GitHub tokens hold only the repositories the API admitted. AI edit, an analysis and a gate's chat are [built-in workflows](builtin-workflows.md): the project's own runs on its pools but a `github` one (refused, 409, when it has no other), since a GitHub job loads the project's own version alone.
+The workspace and the run's GitHub tokens hold only the repositories the API admitted. AI edit, an analysis, a gate's chat and a chat on results are [built-in workflows](builtin-workflows.md): the project's own runs on its pools but a `github` one (refused, 409, when it has no other), since a GitHub job loads the project's own version alone.

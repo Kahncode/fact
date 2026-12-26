@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
+import { NextSteps } from "@/components/improve/next-steps";
 import { Markdown } from "@/components/markdown";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty } from "@/components/states";
@@ -12,11 +13,19 @@ import { Surface } from "@/components/ui/surface";
 import { counted, isHalted, NEXT_STEPS } from "@/lib/comparisons";
 
 // A comparison's report (docs/spec/benchmarks.md, Results: The report): the next step an agent recommends, its line, the
-// variants ranked, and the whole of it on demand; before it, what it waits for. One that ended before its last run has none by itself.
+// variants ranked, the next steps as buttons, and the whole of it on demand; before it, what it waits for. One that ended before its last run has none by itself.
 
 type Report = Schemas["ComparisonReportOut"];
 
-function ReportCard({ project, report }: { project: string; report: Report }) {
+function ReportCard({
+  project,
+  comparison,
+  report,
+}: {
+  project: string;
+  comparison: Schemas["ComparisonOut"];
+  report: Report;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Surface className="flex flex-col gap-3">
@@ -43,17 +52,20 @@ function ReportCard({ project, report }: { project: string; report: Report }) {
           </li>
         ))}
       </ol>
-      <Button
-        variant="link"
-        size="sm"
-        className="self-start px-0"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        {open ? "Hide the report" : "Read the report"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <NextSteps project={project} comparison={comparison} report={report} />
+        <Button
+          variant="link"
+          size="sm"
+          className="px-0"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          {open ? "Hide the report" : "Read the report"}
+        </Button>
+      </div>
       {open && (
         <div className="border-t pt-3">
           <Markdown text={report.report} project={project} />
@@ -92,7 +104,7 @@ export function ComparisonReport({
           {coming}
         </Callout>
       )}
-      {report && <ReportCard project={project} report={report} />}
+      {report && <ReportCard project={project} comparison={comparison} report={report} />}
       {none && (
         <div className="flex flex-col items-center">
           <Empty title="No report" sketch="coffee" size="section">

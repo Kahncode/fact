@@ -61,7 +61,7 @@ export function PrLink({ pr }: { pr: NonNullable<Edit["pr"]> }) {
 }
 
 /** The PR's card ending the conversation, once a run opened it: its title is the agent's. */
-export function EditPrCard({ edit, run }: { edit: Edit; run: Run | undefined }) {
+export function EditPrCard({ edit, run }: { edit: Pick<Edit, "pr">; run: Run | undefined }) {
   if (!edit.pr) return null;
   const described = outputData(run, "proposal");
   const title =

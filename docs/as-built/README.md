@@ -80,7 +80,7 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | Web UI | `web/` | The React app; the API serves its build. |
 | Site | `site/` | The public website `sofact.dev`; see `site/README.md`. |
 | fact's project config | `.fact/` | fact's own workflows, prompts, hooks, schedules, scorers and sandbox, and the stock base projects extend. |
-| Built-in workflows | `builtin/.fact/` | AI edit, the analysis of an experiment or a comparison, and a gate's chat, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
+| Built-in workflows | `builtin/.fact/` | AI edit, the analysis of an experiment or a comparison, a gate's chat and a chat on results, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
 | Factory settings | `fact.yaml`, `fact.production.yaml` | The `fact dev` settings and the hosted factory's overlay. |
 | Scripts | `scripts/` | Development, snapshot, seeding, demo and deploy scripts, all Python. |
 | Test helpers | `testing/`, `conftest.py` | Shards, the shared test Temporal server and stand-ins every package's tests share. |
@@ -234,4 +234,4 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Web app](web-app.md): stack, routing, live updates, session, tests.
 - [Web pages](web-pages.md): what each page shows and reads.
 - [Demo and seeded data](demo-and-seeded-data.md): the public demo and the seeded API.
-- [Built-in workflows](builtin-workflows.md): `edit`, `analyze` and `chat`, the project's own runs on its runner.
+- [Built-in workflows](builtin-workflows.md): `edit`, `analyze`, `chat` and `results`, the project's own runs on its runner.
