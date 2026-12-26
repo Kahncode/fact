@@ -70,7 +70,7 @@ Below `lg` (1024 px) the shell takes the [narrow layout](../design/patterns.md#t
 
 The Inbox and Chats tabs carry their counts in the inbox icon's `CountBadge`, at every width: a project's Inbox tab the switcher's count (`useNeedsYouCount`), Home's the inbox icon's (`useInboxCount`), and the Chats tabs Your turn (`useYourTurnCount`), all in `shell/tabs.ts`. A signed-out visitor sees none, and neither header icon.
 
-While the kill switch holds, a banner tops every page for anyone signed in. So does one while a breaking upgrade holds the factory (`UpgradeBanner`, read from the session's `upgrade`, [upgrades](upgrades.md#a-breaking-hosted-deploy)): nothing new starts, and work resumes by itself. A project's most severe problem tops each of its pages ([project problems](project-problems.md)).
+While the kill switch holds, a banner tops every page for anyone signed in. So does one while a breaking upgrade holds the factory (`UpgradeBanner`, read from the session's `upgrade`, [upgrades](upgrades.md#a-breaking-hosted-deploy)): nothing new starts, and work resumes by itself. A project's most severe problem tops each of its pages, and opens to the others ([project problems](project-problems.md#the-banner)).
 
 ## Command box
 
@@ -181,7 +181,7 @@ The API says what a viewer may do on a project (`read`, `write` or `admin`). The
 
 Until the API answers, the viewer may only read, so nothing is offered that they may not do.
 
-`read` shows every page but Settings, AI edit and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read. `write` enables the actions and the setup page. `admin` adds Settings, the Danger zone, AI edit and the actions on a project's problems.
+`read` shows every page but Settings, AI edit and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read. `write` enables the actions and the setup page. `admin` adds Settings, the Danger zone, AI edit and the actions on a project's problems, except a red default branch's Plan, which `write` enables.
 
 Signed out, the switcher, the inbox and chats icons, the tabs' counts and Notify this device are gone too.
 
