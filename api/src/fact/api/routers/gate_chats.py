@@ -121,11 +121,11 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     gate = await find_gate(session, run_id, gate_id)
     if not gate.is_open:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Gate {gate_id} of run {run_id} is closed: it has no chat now")
+        raise HTTPException(status.HTTP_409_CONFLICT, "The gate is closed: it has no chat now")
     task = await chat_task(session, gate)
     run = await last_run(session, task.key)
     if run is not None and run.status in ACTIVE_STATUSES:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"The chat of gate {gate_id} is open: send it the message")
+        raise HTTPException(status.HTTP_409_CONFLICT, "The gate's chat is open: send it the message")
     if task.state != "open":  # a start that failed closed it: the gate is still open
         await reopen_session_task(session, task)
         await session.commit()

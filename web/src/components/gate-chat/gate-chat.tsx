@@ -4,10 +4,12 @@ import { Link } from "@tanstack/react-router";
 import type { Schemas } from "@/api/client";
 import { gateChatQuery } from "@/api/gate-chat-queries";
 import { useAnswerGate } from "@/api/run-actions";
+import { useTask } from "@/api/task-queries";
 import { AnswerPanel, type AnswerGate } from "@/components/gate-chat/answer-panel";
 import { GateEnded, GateFirstMessage } from "@/components/gate-chat/gate-chat-start";
 import { Planned } from "@/components/gate-chat/gate-plan";
 import { ActionRow } from "@/components/plan/action-row";
+import { TaskCrumbs } from "@/components/plan/plan-header";
 import { SessionView } from "@/components/plan/session-view";
 import { useSession } from "@/components/plan/use-session";
 import { ErrorState, Loading } from "@/components/states";
@@ -35,13 +37,17 @@ const PLACEHOLDER = "Message the agent…";
 
 function Crumbs({ chat }: { chat: GateChatOut }) {
   return (
-    <Link
-      to="/projects/$project/runs/$runId"
-      params={{ project: chat.gate_project, runId: chat.gate_run_id }}
-      className="text-sage-ink hover:underline"
-    >
-      Gate {chat.gate_id} of its run
-    </Link>
+    <>
+      <TaskCrumbs project={chat.gate_project} taskKey={chat.task_key} />
+      {" / "}
+      <Link
+        to="/projects/$project/runs/$runId"
+        params={{ project: chat.gate_project, runId: chat.gate_run_id }}
+        className="text-sage-ink hover:underline"
+      >
+        The run&apos;s question
+      </Link>
+    </>
   );
 }
 
@@ -71,7 +77,9 @@ function AnswerRow({ answer }: { answer: AnswerGate }) {
 
 function Talking({ project, chat }: { project: string; chat: GateChatOut }) {
   const answer = useAnswerGate(chat.gate_run_id);
-  const title = `Talk through gate ${chat.gate_id}`;
+  // the task the gate is about names its chat
+  const task = useTask(chat.gate_project, chat.task_key).data;
+  const title = [task?.title, chat.task_key].find(Boolean) ?? "";
   if (chat.run_id == null) {
     const panel = (
       <AnswerPanel

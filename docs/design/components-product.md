@@ -432,8 +432,8 @@ A `Button` opening a `Menu` of choices, `secondary` unless it is its page's prim
 
 ### Recommendation
 
-A report's `StatusChip` (Continue `running`, Ship `passed`, Stop `failed`) with its confidence.
+A report's `StatusChip` (Continue `running`, Ship `passed`, Drop `failed`) with its confidence.
 
 ### AdminOnly
 
-New experiment, New scorer, Ship and Stop need an admin. For anyone else they are disabled, with a tooltip saying so.
+New experiment, New scorer, Ship and Drop need an admin. For anyone else they are disabled, with a tooltip saying so.

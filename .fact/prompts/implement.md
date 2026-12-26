@@ -70,6 +70,8 @@ $shared_human_actions
 
 $shared_human_task_body
 
+$shared_removing
+
 $shared_testing
 
 ## Final answer

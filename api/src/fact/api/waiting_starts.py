@@ -20,11 +20,12 @@ from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, 
 from fact.core.experiments import dump
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
-from fact.core.models import Notification, Project, Run
+from fact.core.models import MirroredTask, Notification, Project, Run
+from fact.core.notification_titles import task_name
 from fact.core.settings import Settings
 from fastapi import HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import null, select, update
+from sqlalchemy import func, null, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -140,6 +141,8 @@ async def give_up(session: AsyncSession, run_id: str, why: str) -> None:
     if run is None or run.status != RunStatus.QUEUED or run.waiting_start is None:
         return
     run.status, run.outcome = RunStatus.FINISHED, RunOutcome.FAILED
+    same_task = func.lower(MirroredTask.key) == func.lower(run.task_key)
+    title = await session.scalar(select(MirroredTask.title).where(same_task).limit(1))
     session.add(
         Notification(
             run_id=run.id,
@@ -147,7 +150,7 @@ async def give_up(session: AsyncSession, run_id: str, why: str) -> None:
             task_key=run.task_key,
             notification_type=NotificationType.RUN_FAILED,
             severity=NotificationSeverity.ERROR,
-            title=f"{run.task_key} did not start"[:300],
+            title=f"{task_name(run.task_key, title)} did not start",
             body=why,
             dedupe_key=f"{NotificationType.RUN_FAILED}:{run.id}",
         )

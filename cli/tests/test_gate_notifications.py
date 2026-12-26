@@ -103,7 +103,7 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered
 
             (waiting,) = (await client.get("/api/v1/notifications")).json()["items"]  # the inbox
             assert waiting["notification_type"] == "gate_waiting"
-            assert waiting["title"] == "gh:acme/widget#902 waits for you at gate needs_human-1 (needs_human)"
+            assert waiting["title"] == "Gate it needs your decision"
             assert waiting["link"] == "http://ui.test/run"
 
             answer = {"decision": "reject", "note": ""}

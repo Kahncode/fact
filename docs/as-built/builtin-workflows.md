@@ -1,6 +1,6 @@
 # Built-in workflows
 
-fact's built-in workflows are the ones every project has, whatever its `.fact/` says: `edit` (AI edit), `analyze` (an experiment's analysis) and `chat` (a gate's chat). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [ui-chats](../spec/ui-chats.md) (AI edit), [experiments](../spec/experiments.md) and [asking a person](../spec/asking-a-person.md) (a gate's chat). Onboarding is not one: fact runs nothing for a project before it has a runner ([onboarding](onboarding.md)).
+fact's built-in workflows are the ones every project has, whatever its `.fact/` says: `edit` (AI edit), `analyze` (an experiment's analysis, a comparison's report) and `chat` (a gate's chat). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [ui-chats](../spec/ui-chats.md) (AI edit), [experiments](../spec/experiments.md) and [asking a person](../spec/asking-a-person.md) (a gate's chat). Onboarding is not one: fact runs nothing for a project before it has a runner ([onboarding](onboarding.md)).
 
 ## Serving
 
@@ -74,9 +74,9 @@ The authoring rules, what fact requires of a `.fact/`, are one text per domain, 
 
 ## Analysis
 
-Each experiment has one analysis task of its project, `fact:<project>/analyze-<experiment>`, made at its first analysis, never ready and hidden from the Tasks list.
+Each experiment has one analysis task of its project, `fact:<project>/analyze-<experiment>`, made at its first analysis, never ready and hidden from the Tasks list. Each comparison has one too, `fact:<project>/analyze-comparison.<id>`: no experiment's name holds a `.`, so the two never meet (`fact.core.tasks.analysis_keys`).
 
-Its run gives one read-only session the experiment's numbers and sampled transcripts, and records the answer as the run's `report` output. What the agent reads, and what starts an analysis, are in [experiments and benchmarks](experiments-and-benchmarks.md).
+Its run gives one read-only session the experiment's numbers and sampled transcripts, and records the answer as the run's `report` output. The task's key says which it is: an experiment is read by `read_experiment` and analysed on the prompt `analyze`, a comparison by `read_comparison` on `analyze_comparison`. What the agent reads, and what starts an analysis, are in [experiments and benchmarks](experiments-and-benchmarks.md).
 
 ## A gate's chat
 

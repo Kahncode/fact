@@ -6,14 +6,15 @@ import { Markdown } from "@/components/markdown";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Section } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
-import { isGoing, NEXT_STEPS } from "@/lib/comparisons";
+import { counted, isHalted, NEXT_STEPS } from "@/lib/comparisons";
 
 // A comparison's report (docs/spec/benchmarks.md, Results: The report): the next step an agent recommends, its line, the
-// variants ranked, and the whole of it on demand. One that ended before its last run has none by itself.
+// variants ranked, and the whole of it on demand; before it, what it waits for. One that ended before its last run has none by itself.
 
-type Report = Schemas["ComparisonReport"];
+type Report = Schemas["ComparisonReportOut"];
 
 function ReportCard({ project, report }: { project: string; report: Report }) {
   const [open, setOpen] = useState(false);
@@ -62,6 +63,17 @@ function ReportCard({ project, report }: { project: string; report: Report }) {
   );
 }
 
+/** What the next report waits for; undefined when none is coming. */
+function comingText({
+  runs_left_to_score: left,
+  analysis_run_id: run,
+}: Schemas["ComparisonOut"]): string | undefined {
+  if (left)
+    return `${counted(left, "run")} left to score. The report is written by itself after that.`;
+  if (left === 0) return "Every run is scored. The report is written by itself.";
+  return run ? "An agent is writing the report." : undefined;
+}
+
 export function ComparisonReport({
   project,
   comparison,
@@ -70,12 +82,18 @@ export function ComparisonReport({
   comparison: Schemas["ComparisonOut"];
 }) {
   const { report } = comparison;
-  if (!report && (isGoing(comparison) || comparison.state === "finished")) return null;
+  const coming = comingText(comparison);
+  const none = !report && !coming;
+  if (none && !isHalted(comparison)) return null;
   return (
     <Section id="report" title="Report">
-      {report ? (
-        <ReportCard project={project} report={report} />
-      ) : (
+      {coming && (
+        <Callout icon="time" role="status">
+          {coming}
+        </Callout>
+      )}
+      {report && <ReportCard project={project} report={report} />}
+      {none && (
         <div className="flex flex-col items-center">
           <Empty title="No report" sketch="coffee" size="section">
             Half a race still has a leader.
