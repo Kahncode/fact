@@ -184,6 +184,13 @@ test("a running turn folds its calls, counts the failed ones, and lists what it 
           event: "notice",
           notice_type: "background_task",
           text: "Background task started: the suite (task b1)",
+          background_task: {
+            task_id: "b1",
+            task_type: "command",
+            task_status: "started",
+            description: "the suite",
+            tool_call_id: "t2",
+          },
         }) +
         line({ event: "tool_result", id: "t2", output: "running in background with ID: b1" }) +
         line({ event: "notice", notice_type: "compaction", text: "Context compacted" }) +

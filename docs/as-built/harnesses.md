@@ -44,6 +44,8 @@ The harness itself always runs in the workspace root and keeps its session files
 
 A native line a harness neither translates nor drops as noise gives one `unknown` notice per native name and session, and a `harness_unknown_message` warning in the step's log. What the transcript does not cover therefore shows.
 
+A `background_task` notice's `background_task` field holds the task (`BackgroundTask` in `fact.core.harness_notices`). Only Claude Code fills it, from its `task_started` and `task_notification` lines; an end takes what its line leaves out from its start. A `Monitor` call's command is a `local_bash` task natively, so the call's name makes it a `monitor`. The web reads it in `web/src/lib/background-work.ts`, tying a task to its call by `tool_call_id`.
+
 `parent_id` places a subagent's messages and calls under the tool call it runs for. Only Claude Code sets it.
 
 ### Result

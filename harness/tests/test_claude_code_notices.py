@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fact.core.harness_protocol import NoticeEvent, ProgressEvent
 from fact.harness.claude_code.collector import Collector, parse_line
 from fact.harness.claude_code.events import EventTranslator
@@ -39,6 +40,41 @@ def test_the_cli_s_session_lines_become_notices_and_its_noise_none() -> None:
         ("background_task", "info", "Background task completed: pnpm e2e (task b33ru3lu0)"),
         ("rate_limit", "error", "Usage limit reached (five-hour) · resets 2026-11-25 05:30 UTC"),
     ]
+
+
+def test_a_background_task_s_start_and_end_carry_it_as_fields() -> None:
+    tasks = [e.background_task for e in _events(_stream()) if isinstance(e, NoticeEvent) and e.background_task]
+
+    command = {"task_id": "b33ru3lu0", "task_type": "command", "description": "pnpm e2e", "tool_call_id": "toolu_bg1"}
+    assert [t.model_dump() for t in tasks] == [
+        command | {"task_status": "started"},
+        command | {"task_status": "completed"},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("tool", "native_type", "native_status", "task_type", "task_status"),
+    [
+        ("Agent", "local_agent", "failed", "agent", "failed"),
+        ("Monitor", "local_bash", "stopped", "monitor", "stopped"),
+        ("Workflow", "local_workflow", "killed", "other", "stopped"),
+    ],
+)
+def test_a_task_s_type_comes_from_its_line_and_call_and_its_end_from_its_status(
+    tool: str, native_type: str, native_status: str, task_type: str, task_status: str
+) -> None:
+    call = {"type": "tool_use", "id": "toolu_1", "name": tool, "input": {}}
+    task = {"type": "system", "task_id": "a1"}
+    lines = [
+        {"type": "assistant", "message": {"content": [call]}},
+        task | {"subtype": "task_started", "task_type": native_type, "tool_use_id": "toolu_1", "description": "watch"},
+        task | {"subtype": "task_notification", "status": native_status},
+    ]
+
+    ended = [e.background_task for e in _events(lines) if isinstance(e, NoticeEvent)][-1]
+
+    assert ended is not None
+    assert (ended.task_type, ended.task_status, ended.tool_call_id) == (task_type, task_status, "toolu_1")
 
 
 def test_an_unknown_native_type_is_one_notice_and_one_log_warning_however_often_it_comes() -> None:
