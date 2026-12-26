@@ -8,8 +8,7 @@ Benchmarks' routes (`docs/spec/benchmarks.md`, Benchmarks; `fact.core.benchmarks
   where it stands (`fact.api.benchmark_progress`) and its newest points;
   `GET .../benchmarks/tasks/{key}` one; `DELETE` deletes it (`project(write)`, audited `benchmark.delete`), its runs
   and points kept as history.
-- `GET .../benchmarks/tasks/{key}/points`: its newest points, oldest first (`fact.api.benchmark_points`);
-  `GET .../benchmarks/points` each task's latest point.
+- `GET .../benchmarks/tasks/{key}/points`: its newest points, oldest first (`fact.api.benchmark_points`).
 - `GET .../benchmarks/fill`: how far the project's fill going is, null without one.
 - `POST .../benchmarks/run` (**Run**, audited `benchmark.run`): fill the current key's point of one task or every one;
   it answers the project's open fill (`fact.api.benchmark_fills`), 409 without a current key or a benchmark task, and
@@ -138,15 +137,6 @@ async def read_benchmark_fill(project: str, session: Session) -> FillProgress | 
     """Return how far the project's fill still going is; null without one."""
     row = await find_project(session, project)
     return await fill_progress(session, row.id)
-
-
-@router.get("/projects/{project}/benchmarks/points", dependencies=READ)
-async def latest_benchmark_points(project: str, session: Session) -> list[PointOut]:
-    """Return each benchmark task's latest point, in task order; a task with none is left out."""
-    row = await find_project(session, project)
-    keys = [bench.task_key for bench, _ in await benchmark_tasks(session, row)]
-    recent = await recent_points(session, row.id, keys, limit=1)
-    return [point for key in keys for point in recent.get(key, [])]
 
 
 @router.get("/projects/{project}/benchmarks/tasks/{key:path}/points", dependencies=TASK_READ)

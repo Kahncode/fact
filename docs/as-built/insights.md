@@ -4,7 +4,7 @@ What each number on the Insights pages counts, how a workflow's versions are num
 
 ## Windows
 
-`GET /projects/{project}/insights?from&to` counts a project's runs created in the window: the 30 days to now by default, at most 366. `GET /insights` counts every project's together, for a factory admin. Days are UTC, and empty ones are listed.
+`GET /projects/{project}/insights?from&to` counts a project's runs created in the window: the 30 days to now by default, at most 366. Days are UTC, and empty ones are listed.
 
 The numbers are computed in Python over the window's runs, steps and outputs. A window is a few hundred runs, so loading them is cheap, and each definition stays one readable function. Python also keeps SQLite and Postgres identical, without percentile functions of their own.
 

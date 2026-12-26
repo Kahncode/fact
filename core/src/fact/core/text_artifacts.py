@@ -94,17 +94,6 @@ def text_from(store: ArtifactStore, key: str, offset: int = 0) -> tuple[int, Ite
     return start, _plain(store, key, head, start)
 
 
-def text_size(store: ArtifactStore, key: str) -> int | None:
-    """Bytes of the artifact's text; None when it does not exist. A compressed one is read whole to count them."""
-    stat = store.stat(key)
-    if stat is None or not stat.size:
-        return None if stat is None else 0
-    head = _part(store, key, 0, len(GZIP_MAGIC))
-    if (packed := _packed(store, key, head)) is None:
-        return head.size
-    return sum(len(piece) for piece in iter(partial(packed.read, PIECE), b""))
-
-
 def text_tail(store: ArtifactStore, key: str, length: int) -> tuple[bytes, int]:
     """Return the last `length` bytes of the artifact's text and its whole size; nothing when it does not exist."""
     stat = store.stat(key)

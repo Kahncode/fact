@@ -42,7 +42,7 @@ Every reader takes both, through `core/src/fact/core/text_artifacts.py`:
 - Offsets and sizes count the text's bytes, never the stored ones.
 - A reader that takes a compressed file in pieces fetches it once, keeps it compressed in memory while it reads, and decompresses each piece when it is sent.
 
-`ArtifactStore.open`, `stat` and `read` give the stored bytes, and so does a presigned `GET`, on both stores: the runner's `download` decompresses. `GET /api/v1/artifacts/{key}` answers with the text, and `HEAD` with the text's size, which takes reading a compressed file whole.
+`ArtifactStore.open`, `stat` and `read` give the stored bytes, and so does a presigned `GET`, on both stores: the runner's `download` decompresses. `GET /api/v1/artifacts/{key}` answers with the text.
 
 ### Retention
 
@@ -103,13 +103,11 @@ An interactive turn is faster, because a person is reading it. Its runner reads 
 
 What is uploaded is a scrubbed copy ([secrets](secrets.md)); the files the agent and the commands wrote stay on the runner's disk.
 
-`PATCH /api/v1/artifacts/{key}?offset=N` appends on the local store only, and answers 501 on S3. Bytes already written are skipped, and an offset past the end is 409 with the current size. Runners do not use it.
-
 Steps never depend on the API being up: a report that still fails after its retries is logged and dropped, and the step's log stays on disk.
 
 ## Following a step's output
 
-`GET /api/v1/runs/{run}/stages/{stage}/attempts/{attempt}/output/{log|transcript|raw_transcript}/stream?offset=N` sends the file from a byte offset, then what is added to it. It is the one path the UI reads output through. `GET /api/v1/steps/{id}/output/{name}/stream` is the same by step id, for signed-in people only.
+`GET /api/v1/runs/{run}/stages/{stage}/attempts/{attempt}/output/{log|transcript|raw_transcript}/stream?offset=N` sends the file from a byte offset, then what is added to it. It is the one path the UI reads output through.
 
 | Event | Meaning |
 | --- | --- |

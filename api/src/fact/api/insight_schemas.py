@@ -125,9 +125,10 @@ class InsightsWindow(BaseModel):
     to: datetime
 
 
-class Insights(InsightsWindow):
-    """The numbers of every project's runs together (Home at `/`)."""
+class ProjectInsights(InsightsWindow):
+    """The numbers of a project's runs together."""
 
+    project: str
     runs: int
     days: list[DayRuns]
     merged_days: list[DayMerges]  # change sets by the day they merged, whenever their run was created
@@ -142,10 +143,6 @@ class Insights(InsightsWindow):
     stages: list[StageInsight]
     tokens: TokenTotals  # the finished steps' tokens
     models: list[ModelUsage]  # per harness and served model, the most known cost first
-
-
-class ProjectInsights(Insights):
-    project: str
 
 
 class Figures(BaseModel):

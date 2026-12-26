@@ -13,7 +13,7 @@ type ProjectInsights = Schemas["ProjectInsights"];
 // merged per day and runs per day by outcome, then cost per day and human actions per day, then the tokens per harness
 // and model. Per-stage numbers are a workflow's (`WorkflowInsightsView`).
 
-function tiles(insights: Schemas["Insights"], scope: DrillScope | undefined): Tile[] {
+function tiles(insights: ProjectInsights, scope: DrillScope | undefined): Tile[] {
   const unknown = insights.cost_unknown_steps;
   return [
     {
@@ -62,7 +62,7 @@ export function InsightTiles({
   insights,
   scope,
 }: {
-  insights: Schemas["Insights"];
+  insights: ProjectInsights;
   scope?: DrillScope;
 }) {
   return <StatTiles tiles={tiles(insights, scope)} />;

@@ -30,9 +30,9 @@ if TYPE_CHECKING:
 
 
 async def merged_days(
-    session: AsyncSession, window: Window, *, project_id: int | None, workflow_type: str | None
+    session: AsyncSession, window: Window, *, project_id: int, workflow_type: str | None
 ) -> list[DayMerges]:
-    """Count the change sets merged on each of `days`, of one project (or every one) and one workflow (or every one)."""
+    """Count the change sets merged on each of `days`, of one project, and of one workflow (or every one)."""
     query = (
         select(RunOutputRow.updated_at, acted_before_merge())
         .select_from(RunOutputRow)
@@ -44,10 +44,10 @@ async def merged_days(
             RunOutputRow.updated_at < window.end,
         )
     )
-    if project_id is not None:
-        query = query.where(Run.project_id == project_id if workflow_type is not None else counts_for(project_id))
-    if workflow_type is not None:
-        query = query.where(Run.workflow_type == workflow_type)
+    if workflow_type is None:
+        query = query.where(counts_for(project_id))
+    else:
+        query = query.where(Run.project_id == project_id, Run.workflow_type == workflow_type)
     counts: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for merged_at, acted in (await session.execute(query)).all():
         bucket = "needed_person" if acted else "no_person"

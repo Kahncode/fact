@@ -137,7 +137,7 @@ In a PATCH body, an explicit `null` is ignored for a column that cannot be null.
 
 A `change_set` whose PRs name a repository that is none of the project's (its home and its [confirmed](projects.md#a-repository-is-confirmed-once) ones) is refused, 403: a run gets no token to open a PR there.
 
-`GET /runs/{id}/outputs` lists them, oldest first. `GET /runs/{id}/outputs/{key}` reads one, 404 when the run has none under that key.
+`GET /runs/{id}` gives them with the run, oldest first.
 
 Scores about a run have routes of their own ([experiments and benchmarks](experiments-and-benchmarks.md)).
 

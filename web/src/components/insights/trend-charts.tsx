@@ -11,7 +11,7 @@ export function TrendCharts({
   insights,
   scope,
 }: {
-  insights: Schemas["Insights"];
+  insights: Schemas["ProjectInsights"];
   /** Where cost per day links; human actions are notifications, not runs, and never link. */
   scope?: DrillScope;
 }) {

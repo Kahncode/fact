@@ -81,7 +81,7 @@ async def test_record_output_stores_the_change_set_and_its_new_state(client: Asy
     merged = change_set_output([pr], ChangeSetState.MERGED)
     await activities.record_output(RecordOutputInput(run_id=run_id, output=merged))
 
-    (output,) = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()
+    (output,) = (await client.get(f"/api/v1/runs/{run_id}")).json()["outputs"]
     assert (output["key"], output["state"], output["url"]) == ("change_set", "merged", pr.url)
     assert [PRRef.model_validate(p) for p in output["data"]["prs"]] == [pr]
 

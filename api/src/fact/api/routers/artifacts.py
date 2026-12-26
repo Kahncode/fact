@@ -5,9 +5,9 @@ A runner asks for presigned URLs of its own runs' artifacts (`POST /artifact-url
 them, straight to the store: Supabase Storage hosted, the API's own `/presigned` routes on the local folder
 (`fact.api.routers.presigned`). After each live upload it says so (`POST /artifact-writes`), which wakes the output
 streams reading that file at once, whatever the store, and is told whether anyone follows the step. The UI reads
-through `GET /artifacts/{key}`. The `PUT`, `PATCH` and `HEAD` routes go through the API: `PUT` stores a text scrubbed
-(`fact.core.artifacts`), a run's handoff note with its run token, while a runner's presigned upload and live append
-hold what it scrubbed itself.
+through `GET /artifacts/{key}`. `PUT /artifacts/{key}` goes through the API and stores a text scrubbed
+(`fact.core.artifacts`), a run's handoff note with its run token, while a runner's presigned upload holds what it
+scrubbed itself.
 """
 
 import asyncio
@@ -23,15 +23,14 @@ from fact.api.auth.scope import require_artifact_pool
 from fact.api.deps import get_artifacts, get_session
 from fact.api.events import Broker
 from fact.core.artifacts import (
-    AppendOffsetError,
     ArtifactStore,
     InvalidArtifactKeyError,
     LocalArtifactStore,
     validate_key,
 )
-from fact.core.text_artifacts import GZIP_MAGIC, decompressed, is_text, text_size
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fact.core.text_artifacts import GZIP_MAGIC, decompressed, is_text
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,14 +40,7 @@ Store = Annotated[ArtifactStore, Depends(get_artifacts)]
 Session = Annotated[AsyncSession, Depends(get_session)]
 TEXT_SUFFIXES = (".log", ".jsonl")
 LIVE_NAMES = ("output.log", "transcript.jsonl", "events.jsonl")  # the files a running step appends to
-MAX_CHUNK = 4 * 1024 * 1024
 READ_CHUNK = 64 * 1024
-
-
-class ArtifactSize(BaseModel):
-    """Bytes an artifact holds: where the next append starts, or a reader resumes (`Range: bytes=<size>-`)."""
-
-    size: int
 
 
 class ArtifactUrlRequest(BaseModel):
@@ -188,45 +180,3 @@ async def put_artifact(key: str, request: Request, store: Store, session: Sessio
 @router.get("/artifacts/{key:path}", dependencies=[USER, project("read", by_artifact())])
 async def get_artifact(key: str, store: Store) -> Response:
     return await asyncio.to_thread(file_response, store, _key(key))
-
-
-@router.patch(
-    "/artifacts/{key:path}",
-    dependencies=[RUNNER, runner()],
-    response_model=ArtifactSize,
-    responses={status.HTTP_409_CONFLICT: {"model": ArtifactSize, "description": "The offset is past the end"}},
-)
-async def append_artifact(
-    key: str, request: Request, store: Store, session: Session, offset: Annotated[int, Query(ge=0)]
-) -> ArtifactSize | JSONResponse:
-    """
-    Append the body to a running step's `output.log`, `transcript.jsonl` or `events.jsonl` at `offset`; return the size.
-
-    Bytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused
-    (409, with the current size to resend from).
-    """
-    _live_key(key)
-    await require_artifact_pool(request, session, key)
-    if not isinstance(store, LocalArtifactStore):  # S3 has no append: a runner uploads whole files, presigned
-        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Appends need the local store: upload a presigned PUT")
-    data = bytearray()
-    async for chunk in request.stream():
-        data += chunk
-        if len(data) > MAX_CHUNK:
-            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, f"A chunk is at most {MAX_CHUNK} bytes")
-    try:
-        size = await asyncio.to_thread(store.append, key, offset, bytes(data))
-    except AppendOffsetError as exc:
-        return JSONResponse({"detail": str(exc), "size": exc.size}, status_code=status.HTTP_409_CONFLICT)
-    request.app.state.broker.touch(key)
-    return ArtifactSize(size=size)
-
-
-@router.head("/artifacts/{key:path}", dependencies=[RUNNER, runner()])
-async def artifact_size(key: str, request: Request, store: Store, session: Session) -> Response:
-    """Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist."""
-    _key(key)
-    await require_artifact_pool(request, session, key)
-    if (size := await asyncio.to_thread(text_size, store, key)) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found")
-    return Response(headers={"Content-Length": str(size)})

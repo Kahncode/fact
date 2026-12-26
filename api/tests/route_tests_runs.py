@@ -35,13 +35,11 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream", "GET"): [
         "test_public_projects.test_an_anonymous_output_read_is_the_stored_bytes_as_a_member_s",
+        "test_stream.test_output_replays_from_offset_follows_uploads_and_ends_with_the_step",
+        "test_stream.test_output_of_an_unknown_step_is_404",
     ],
     ("/api/v1/projects/{project}/runs", "GET"): [
         "test_run_list.test_a_project_s_runs_are_its_own_with_the_same_filters"
-    ],
-    ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [
-        "test_stream.test_output_replays_from_offset_follows_uploads_and_ends_with_the_step",
-        "test_stream.test_output_of_an_unknown_step_is_404",
     ],
     ("/api/v1/run-records", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
     ("/api/v1/runs", "GET"): [
@@ -53,12 +51,6 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
         "test_run_outputs.test_an_output_of_an_unknown_run_or_output_type_is_refused",
-    ],
-    ("/api/v1/runs/{run_id}/outputs/{key}", "GET"): [
-        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
-    ],
-    ("/api/v1/runs/{run_id}/outputs", "GET"): [
-        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
     ],
     ("/api/v1/runs/{run_id}/moves", "GET"): [
         "test_stage_moves.test_each_run_counts_once_on_its_first_way_out_and_every_move_of_the_version_is_drawn"
@@ -212,8 +204,4 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/artifacts/{key:path}", "PUT"): ["test_artifacts.test_upload_download"],
     ("/api/v1/artifacts/{key:path}", "GET"): ["test_artifacts.test_upload_download"],
-    ("/api/v1/artifacts/{key:path}", "PATCH"): [
-        "test_artifacts.test_appended_chunks_make_the_uploaded_file",
-        "test_artifacts.test_append_past_the_end_is_refused",
-    ],
 }

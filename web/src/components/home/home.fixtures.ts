@@ -23,7 +23,8 @@ function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] 
   };
 }
 
-const WEEK: Schemas["Insights"] = {
+const WEEK: Schemas["ProjectInsights"] = {
+  project: "demo",
   from: "2026-11-23T00:00:00Z",
   to: "2026-11-29T12:00:00Z",
   runs: 7,

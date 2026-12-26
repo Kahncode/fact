@@ -23,9 +23,7 @@ REQUESTS: dict[tuple[str, str], tuple[str, str]] = {
     ("GET", "/api/v1/stream"): ("topic=project:{project}", ""),
     ("GET", "/api/v1/projects/{project}/started-tasks"): ("key=gh:o/{project}%231", ""),
     ("POST", "/api/v1/runs"): ("", '{"project": "{project}"}'),  # no task: an allowed start is refused (422)
-    ("HEAD", "/api/v1/artifacts/{key:path}"): ("", ""),
     ("PUT", "/api/v1/artifacts/{key:path}"): ("", "log"),
-    ("PATCH", "/api/v1/artifacts/{key:path}"): ("offset=0", "log"),
     ("POST", "/api/v1/runs/{run_id}/steps"): ("", STEP),
     ("PATCH", "/api/v1/steps/{step_id}"): ("", '{"status": "running"}'),
     ("POST", "/api/v1/runner/runs/{run_id}/github-token"): ("", '{"access": "read", "repositories": ["o/{project}"]}'),

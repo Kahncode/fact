@@ -5,7 +5,6 @@ The scheduler: `start_next` by hand, what it would do, and (dev only) its on/off
 - `GET /scheduler`: whether this API has the switch (dev) and whether it is on.
 - `GET /scheduler/preview`: the first candidates in start order, why each waits and how many more there are, from the task mirror (no GitHub), with
   each runner pool's cap, active runs and connected runners.
-- `GET /scheduler/active`: runs queued, running or waiting, for the worker's keep-awake.
 - `POST /scheduler/on|off` (`dev_router`, mounted only in dev): flip the switch, kept in the database
   (`fact.api.scheduler_switch`, on when never set); `on` then fills every pool (`start_all`, after the response).
 """
@@ -13,11 +12,10 @@ The scheduler: `start_next` by hand, what it would do, and (dev only) its on/off
 from typing import Annotated
 
 from fact.api import audit
-from fact.api.auth import SERVICE, USER
-from fact.api.auth.policy import factory_admin, service
+from fact.api.auth import USER
+from fact.api.auth.policy import factory_admin
 from fact.api.deps import get_session
 from fact.api.projects import registered
-from fact.api.run_counts import active_by_project
 from fact.api.scheduler import NextStart, start_all, start_next
 from fact.api.scheduler_preview import SchedulerPreview, preview
 from fact.api.scheduler_switch import is_on, set_on
@@ -35,10 +33,6 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 class SchedulerState(BaseModel):
     switch: bool  # dev: `fact scheduler on|off` switches `start_next`; elsewhere it is always on
     on: bool | None = None  # dev only: the switch; None where there is none
-
-
-class ActiveRuns(BaseModel):
-    active: int
 
 
 async def _state(request: Request, session: AsyncSession) -> SchedulerState:
@@ -60,11 +54,6 @@ async def scheduler_run_next(request: Request, session: Session) -> list[NextSta
 async def scheduler_preview(request: Request, session: Session) -> SchedulerPreview:
     """List each project's first ready tasks in start order, why each waits if it does, and how many more there are."""
     return await preview(request.app.state.settings, session)
-
-
-@router.get("/scheduler/active", dependencies=[SERVICE, service()])
-async def active_runs(session: Session) -> ActiveRuns:
-    return ActiveRuns(active=sum((await active_by_project(session)).values()))
 
 
 @router.get("/scheduler", dependencies=[USER, factory_admin()])

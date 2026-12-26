@@ -1,18 +1,10 @@
-import { type APIRequestContext } from "@playwright/test";
-
 import { expect, test } from "./fixtures";
+import { appendArtifact } from "./run-steps";
 
 // A live step's output against the seeded API (`scripts/seeded_live.py`): `task:seed-live` is running its agent
-// step. The scenario appends to its transcript (fact's events) and log as the worker does, and the open panel shows
-// the new output without a reload, with the workers' credential (appending is a runner route, never the session
-// cookie's).
-
-async function append(request: APIRequestContext, key: string, text: string) {
-  const url = `/api/v1/artifacts/${key}`;
-  const size = Number((await request.head(url)).headers()["content-length"]);
-  const response = await request.patch(`${url}?offset=${String(size)}`, { data: text });
-  expect(response.ok()).toBe(true);
-}
+// step. The scenario writes its transcript (fact's events) and log again, longer, as the worker does, and the open
+// panel shows the new output without a reload, with the workers' credential (writing is a runner route, never the
+// session cookie's).
 
 test("a running step's transcript and log show appended output without a reload", async ({
   page,
@@ -36,12 +28,12 @@ test("a running step's transcript and log show appended output without a reload"
   const runId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
   const folder = `runs/${runId}/implement/1`;
   const message = { event: "message", role: "assistant", text: "The widget is fixed." };
-  await append(request, `${folder}/events.jsonl`, JSON.stringify(message) + "\n");
+  await appendArtifact(request, `${folder}/events.jsonl`, JSON.stringify(message) + "\n");
   await expect(output).toContainText("The widget is fixed.");
 
   await output.getByRole("tab", { name: "log" }).click();
   await expect(output).toContainText("session started");
-  await append(request, `${folder}/output.log`, "\u001b[32mall tests passed\u001b[0m\n");
+  await appendArtifact(request, `${folder}/output.log`, "\u001b[32mall tests passed\u001b[0m\n");
   await expect(output.getByText("all tests passed")).toBeVisible();
   await request.dispose();
 });

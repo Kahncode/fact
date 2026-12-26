@@ -31,9 +31,7 @@ _QUIET_PREFIXES = (
     "/api/v1/runner/",
     "/api/v1/account/views/",  # each open tab says what it shows, twice a minute
 )
-_QUIET_PATH = re.compile(
-    r"/api/v1/steps/[^/]+/output/[^/]+/stream|/api/v1/runs/[^/]+/stages/[^/]+/attempts/[^/]+/output/[^/]+/stream"
-)
+_QUIET_PATH = re.compile(r"/api/v1/runs/[^/]+/stages/[^/]+/attempts/[^/]+/output/[^/]+/stream")
 
 
 def is_quiet(path: str) -> bool:

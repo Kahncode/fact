@@ -68,7 +68,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_scheduler.test_the_failure_cap_holds_the_issue_by_its_label",
         "test_start_next_issues.test_status_answers_from_the_mirror_without_calling_github",
     ],
-    ("/api/v1/scheduler/active", "GET"): ["test_scheduler.test_active_runs"],
     ("/api/v1/admin/halt", "GET"): [
         "test_factory_halt.test_the_halt_is_stored_with_who_and_why_and_a_second_halt_keeps_it"
     ],

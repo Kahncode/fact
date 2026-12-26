@@ -69,7 +69,7 @@ async def test_a_stream_on_s3_reads_the_store_only_when_woken_or_at_the_slow_pol
         for _ in range(3):
             assert (await client.get("/api/v1/notifications")).status_code == HTTPStatus.OK
 
-    async with open_stream(app, f"/api/v1/steps/{step}/output/log/stream") as stream:
+    async with open_stream(app, f"/api/v1/runs/{run}/stages/implement/attempts/1/output/log/stream") as stream:
         assert json.loads((await stream.next()).data) == {"offset": 4, "text": "one\n"}
 
         await settle()
@@ -100,6 +100,11 @@ async def _step(client: AsyncClient) -> tuple[str, str]:
     return step, f"runs/{run}/implement/1/output.log"
 
 
+def _stream_path(run_key: str) -> str:
+    """Return the stream of the log stored at `run_key`."""
+    return f"/api/v1/runs/{run_key.split('/')[1]}/stages/implement/attempts/1/output/log/stream"
+
+
 async def test_a_stream_of_the_live_file_goes_on_in_its_compressed_final_version(
     app: FastAPI, client: AsyncClient
 ) -> None:
@@ -109,7 +114,7 @@ async def test_a_stream_of_the_live_file_goes_on_in_its_compressed_final_version
     store.objects[key] = live[:2]  # half a character
     final = live + b"the end\n"
 
-    async with open_stream(app, f"/api/v1/steps/{step}/output/log/stream") as stream:
+    async with open_stream(app, _stream_path(key)) as stream:
         assert json.loads((await stream.next()).data) == {"offset": 1, "text": "h"}
         store.objects[key] = gzip.compress(final)
         await client.post("/api/v1/artifact-writes", json={"key": key})
@@ -127,7 +132,7 @@ async def test_a_finished_compressed_file_of_several_pieces_is_fetched_once(app:
     assert (await client.patch(f"/api/v1/steps/{step}", json=FINISHED)).status_code == HTTPStatus.OK
 
     sent = []
-    async with open_stream(app, f"/api/v1/steps/{step}/output/log/stream") as stream:
+    async with open_stream(app, _stream_path(key)) as stream:
         while (event := await stream.next()).event != "end":
             sent.append(json.loads(event.data)["text"])
     assert len(sent) > 1

@@ -96,18 +96,6 @@
     "policy": "project(read, by_artifact(key))"
   },
   {
-    "method": "HEAD",
-    "path": "/api/v1/artifacts/{key:path}",
-    "class": "runner",
-    "policy": "runner"
-  },
-  {
-    "method": "PATCH",
-    "path": "/api/v1/artifacts/{key:path}",
-    "class": "runner",
-    "policy": "runner"
-  },
-  {
     "method": "PUT",
     "path": "/api/v1/artifacts/{key:path}",
     "class": "runner",
@@ -166,12 +154,6 @@
     "path": "/api/v1/github/webhook",
     "class": "webhook",
     "policy": "webhook"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/insights",
-    "class": "user",
-    "policy": "factory_admin"
   },
   {
     "method": "POST",
@@ -308,12 +290,6 @@
   {
     "method": "GET",
     "path": "/api/v1/projects/{project}/benchmarks/fill",
-    "class": "user",
-    "policy": "project(read, by_project(project), anonymous)"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/projects/{project}/benchmarks/points",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"
   },
@@ -1020,18 +996,6 @@
     "policy": "project(read, by_run(run_id), anonymous)"
   },
   {
-    "method": "GET",
-    "path": "/api/v1/runs/{run_id}/outputs",
-    "class": "user",
-    "policy": "project(read, by_run(run_id), anonymous)"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/runs/{run_id}/outputs/{key}",
-    "class": "user",
-    "policy": "project(read, by_run(run_id), anonymous)"
-  },
-  {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/outputs/{key}",
     "class": "runner",
@@ -1152,12 +1116,6 @@
     "policy": "factory_admin"
   },
   {
-    "method": "GET",
-    "path": "/api/v1/scheduler/active",
-    "class": "service",
-    "policy": "service"
-  },
-  {
     "method": "POST",
     "path": "/api/v1/scheduler/off",
     "class": "user",
@@ -1192,12 +1150,6 @@
     "path": "/api/v1/steps/{step_id}",
     "class": "runner",
     "policy": "runner(run)"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/steps/{step_id}/output/{name}/stream",
-    "class": "user",
-    "policy": "project(read, by_step(step_id))"
   },
   {
     "method": "GET",
