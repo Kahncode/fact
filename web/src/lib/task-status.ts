@@ -109,14 +109,14 @@ function needsYouDetail(task: Task): StatusDetail {
     return text(`failed ${String(task.failed_runs)} times in a row`);
   }
   const prClosed = run.prs?.some((pr) => pr.state === "closed");
-  const ended: Record<string, string> = {
+  const ended: Record<Schemas["RunOutcome"], string> = {
     stopped: "run stopped",
     needs_human: "run needs you",
     failed: "run failed",
     nothing_to_do: "nothing to do",
     succeeded: prClosed ? "PR closed" : "PR not merged",
   };
-  return text(ended[run.outcome ?? ""] ?? "run ended");
+  return text(run.outcome ? ended[run.outcome] : "run ended");
 }
 
 /** The words of a hold that is not a person's: a ready task's detail line. */

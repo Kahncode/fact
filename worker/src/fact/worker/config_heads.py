@@ -48,32 +48,29 @@ class ConfigHeads:
 
     def __init__(
         self,
-        ask: Callable[[str], Awaitable[str]],
+        ask: Callable[[str, str], Awaitable[str]],
         bases: Bases,
         fallback_s: float,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._ask, self._bases, self._fallback_s, self._clock = ask, bases, fallback_s, clock
-        self._projects: dict[str, str] = {}  # home (lowercase) to its project, as the registry last listed it
         self._pushes: Mapping[str, RecordedPushes] = {}  # by project: none while webhooks are off
         self._homes: dict[str, _Head] = {}  # by project
         self._bases_known: dict[str, _Head] = {}  # by project
 
     def read(self, homes: Mapping[str, str], pushes: Mapping[str, RecordedPushes]) -> None:
         """Take the registry as this round read it: each project's home, and the pushes recorded for it."""
-        self._projects = {home.lower(): project for project, home in homes.items()}
         self._pushes = pushes
         for known in (self._homes, self._bases_known):
             for project in set(known) - homes.keys():  # dropped: one registered again later is asked first
                 del known[project]
 
-    async def head(self, home: str) -> str:
-        """Return the home's default-branch SHA: the recorded push, or `git ls-remote` when due (or webhooks off)."""
-        project = self._projects.get(home.lower(), "")
+    async def head(self, project: str, home: str) -> str:
+        """Return the SHA of the home's default branch: the recorded push, or `git ls-remote` when due (or webhooks off)."""
         recorded = self._pushes.get(project)
         if recorded is None:
-            return await self._ask(home)
-        return await self._take(self._homes, project, recorded.home_sha, lambda: self._ask(home))
+            return await self._ask(project, home)
+        return await self._take(self._homes, project, recorded.home_sha, lambda: self._ask(project, home))
 
     async def base(self, project: str) -> str | None:
         """Return the SHA its repository base's ref is at, None without one: the recorded push, or asked when due."""

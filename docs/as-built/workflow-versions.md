@@ -29,6 +29,12 @@ A runner loads the projects of its pools (`worker/src/fact/worker/loader.py`). A
 
 Each process clones into a folder of its own (`.<sha>.<pid>.clone`) and renames it into place, so a clone cut short is never taken for a checkout. A process that finds the checkout already in place uses that one.
 
+git reads the home with the machine's own git login first. When GitHub refuses it, the runner asks the API for a read token of the home, from the same route as a base's ([runner access](runner-access.md)), and runs the command again with it (`worker/src/fact/worker/remote_git.py`). This holds for the three commands that reach the home: `ls-remote`, `clone` and the `fetch` of a later commit, at the runner's start and in every config round.
+
+The token is in that one command's environment, never in its arguments or the clone's `.git/config`, and it is redacted from git's output. When the API gives none, or GitHub refuses it too, the project is refused for `access`, naming the repository.
+
+Why the machine's login first: a runner on a person's machine reads what that person can, and a public home needs no token.
+
 git runs with `core.longpaths` on, because under a deep `data_dir` a clone's own files pass Windows' 260-character limit.
 
 A runner serves the version on every pool of its project it has a token for (`worker/src/fact/worker/version_pools.py`), `local` when the home has no `.fact/project.yaml`. The sandboxes and secrets are checked for each. A version one of them could not run is refused on that runner, and the refusal names the pool. Why: a run may be given a slot on any of them.
@@ -134,7 +140,7 @@ Each refusal is classed where it is raised, by where its fix is made (`core/src/
 | Class | Examples | Tried again |
 | --- | --- | --- |
 | `project` | The check fails, `project.yaml` is invalid, a workflow's refused `sandbox_args`, no `.fact/`, a named sandbox without its folder, a failed build, an image lacking what fact needs in a sandbox, a `fact` range below this version | At the next commit or restart |
-| `access` | GitHub refuses the home or its base | Every round |
+| `access` | GitHub refuses the home or its base, with the API's read token too | Every round |
 | `factory` | A `fact` range above this version, two projects sharing a home | At the next commit or restart |
 | `machine` | Docker down, a git, network or file failure | Every round |
 

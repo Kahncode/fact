@@ -36,7 +36,7 @@ from fact.worker.config_heads import ConfigHeads, RecordedPushes
 from fact.worker.deployments import set_current_version, version_drained
 from fact.worker.generation import Refused, Served
 from fact.worker.generation_records import record_drained, record_dropped, record_replaced
-from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project
+from fact.worker.loader import Home, ProjectWorkflows, config_tree, default_branch_sha, load_project
 from fact.worker.project_pins import pinned_projects, remove_project_pins
 from fact.worker.refusals import (
     Who,
@@ -180,7 +180,8 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
 
     `before_round` checks the machine each round (`docker info`). `settings_now`: the settings a version loads with, as
     last read (the runner reads its pools again: `runner_pools.RunnerPools.reread`). `bases`: what
-    resolves its projects' bases (`fact.worker.bases`, with the runner's token route), each ref asked once a round.
+    resolves its projects' bases (`fact.worker.bases`), each ref asked once a round; its `read_token` reads a private
+    home too.
     `pushes`: the heads the API recorded from GitHub's `push` webhook, as the registry last read them
     (`ApiRegistry.pushes`), taken instead of `git ls-remote` but every `worker.config_fallback_seconds`
     (`fact.worker.config_heads`); without them every home and base is asked each round.
@@ -188,15 +189,18 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
     settings, local = workers.settings, workers.local
     bases = bases or Bases.of(settings, local.remote_url)
 
-    async def ask(home: str) -> str:
+    def source(project: str, home: str) -> Home:
+        return Home(project, home, local.remote_url(home), bases.read_token)
+
+    async def ask(project: str, home: str) -> str:
         # the first project this machine watches is asked before any load made the folder git runs in
         settings.pinned_dir.mkdir(parents=True, exist_ok=True)
-        return await default_branch_sha(local.remote_url(home), settings.pinned_dir)
+        return await default_branch_sha(source(project, home), settings.pinned_dir)
 
     heads = ConfigHeads(ask, bases, settings.worker.config_fallback_seconds)
 
     async def tree(current: ProjectWorkflows, sha: str) -> str:
-        return await config_tree(local.remote_url(current.home), current.home_clone, sha)
+        return await config_tree(source(current.project, current.home), current.home_clone, sha)
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
         version = await load_project(

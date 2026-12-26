@@ -68,7 +68,7 @@ def _ops(
                 await stack.enter_async_context(worker)
             yield
 
-    async def get_head(_home: str) -> str:
+    async def get_head(_project: str, _home: str) -> str:
         return head[0]
 
     async def tree(_v: ProjectWorkflows, sha: str) -> str:

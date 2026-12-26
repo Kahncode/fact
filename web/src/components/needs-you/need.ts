@@ -1,30 +1,42 @@
 import { createContext } from "react";
 
 import type { Schemas } from "@/api/client";
-import { gateOf, needOfItem, type Notification } from "@/components/inbox/model";
+import {
+  gateOf,
+  needOfItem,
+  type Notification,
+  type NotificationType,
+} from "@/components/inbox/model";
 
 // What a task or run needs from a person (`TaskNeeds`: its newest open inbox item asking for something), the one input
 // of the Needs you card wherever it shows.
 
-export type Need = Schemas["TaskNeeds"] & {
+export type Need = Omit<Schemas["TaskNeeds"], "notification_type"> & {
+  /** Any text: an inbox item's may be one fact no longer has. */
+  notification_type: string;
   /** A refused version's: whose problem it is (an inbox item's `refusal`). */
   refusal?: Schemas["Refusal"] | null;
   /** Its notification's key: a factory problem's cause and subject. */
   dedupe_key?: string;
 };
 
-/** The notification types of a project problem with a card of their own (a refusal's is `RefusalCard`). */
-export const PROBLEM_TYPES: ReadonlySet<string> = new Set([
+const PROBLEMS: readonly NotificationType[] = [
   "no_runner",
   "runner_problem",
   "pool_paused",
   "project_paused",
   "budget_reached",
   "default_branch_red",
-]);
+];
+
+/** The notification types of a project problem with a card of their own (a refusal's is `RefusalCard`). */
+export const PROBLEM_TYPES: ReadonlySet<string> = new Set(PROBLEMS);
 
 /** The notification types whose message their Needs you card shows as it was sent (the others write their own). */
-export const MESSAGE_IN_CARD: ReadonlySet<string> = new Set(["error", ...PROBLEM_TYPES]);
+export const MESSAGE_IN_CARD: ReadonlySet<string> = new Set<NotificationType>([
+  "error",
+  ...PROBLEMS,
+]);
 
 /** The need a Needs you card is about, for its message, its icon and its line's first words (`NeedsYou` provides it). */
 export const NeedContext = createContext<

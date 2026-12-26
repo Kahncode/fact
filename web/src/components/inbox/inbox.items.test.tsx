@@ -18,8 +18,8 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
   serve([failed]);
   const steps = [
     runDetail({}).steps,
-    { ...STEP, id: "s1", outcome: "passed" },
-    { ...STEP, id: "s2", outcome: "failed_checks" },
+    { ...STEP, id: "s1", outcome: "passed" as const },
+    { ...STEP, id: "s2", outcome: "failed_checks" as const },
   ].flat();
   const read: number[] = [];
   server.use(

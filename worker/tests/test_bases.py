@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fact.core.project_extends import ExtendsConfig
 from fact.core.refusals import RefusalClass
-from fact.worker import bases as bases_module
+from fact.worker import remote_git
 from fact.worker.bases import Bases
 from fact.worker.load_errors import WorkflowLoadError
 from home_repo import HomeRepo
@@ -56,14 +56,14 @@ async def test_a_private_base_is_read_with_the_apis_token_and_refused_without_on
         authorized = any("Authorization" in v for v in (env or {}).values())
         return (0, [f"{'a' * 40}\trefs/heads/main"]) if authorized else (128, [DENIED])
 
-    monkeypatch.setattr(bases_module, "run_git", git)
+    monkeypatch.setattr(remote_git, "run_git", git)
     asked: list[tuple[str, str]] = []
 
     async def token(project: str, repo: str) -> str | None:
         asked.append((project, repo))
         return "ghs_read" if project == "own" else None
 
-    bases = Bases(tmp_path / "store", lambda repo: f"https://github.com/{repo}.git", token=token)
+    bases = Bases(tmp_path / "store", lambda repo: f"https://github.com/{repo}.git", read_token=token)
 
     assert await bases.head("own", BASE) == "a" * 40
     bases.new_round()

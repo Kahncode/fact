@@ -2627,8 +2627,7 @@
             "type": "string"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/StepStatus"
           }
         },
         "required": [
@@ -5947,8 +5946,7 @@
             "type": "string"
           },
           "output_type": {
-            "title": "Output Type",
-            "type": "string"
+            "$ref": "#/components/schemas/OutputType"
           },
           "pushed": {
             "title": "Pushed",
@@ -7107,6 +7105,7 @@
         "enum": [
           "config_refused",
           "factory_held",
+          "access_refused",
           "repository_to_confirm",
           "no_runner",
           "runner_problem",
@@ -9146,13 +9145,12 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RunOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "outputs": {
             "items": {
@@ -9195,12 +9193,10 @@
             "title": "Started At"
           },
           "started_by": {
-            "title": "Started By",
-            "type": "string"
+            "$ref": "#/components/schemas/StartedBy"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "steps": {
             "items": {
@@ -9249,8 +9245,7 @@
             "type": "integer"
           },
           "trigger": {
-            "title": "Trigger",
-            "type": "string"
+            "$ref": "#/components/schemas/RunTrigger"
           },
           "worker_version": {
             "anyOf": [
@@ -9507,13 +9502,12 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RunOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "outputs": {
             "items": {
@@ -9539,12 +9533,10 @@
             "title": "Started At"
           },
           "started_by": {
-            "title": "Started By",
-            "type": "string"
+            "$ref": "#/components/schemas/StartedBy"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "task_key": {
             "title": "Task Key",
@@ -9559,8 +9551,7 @@
             "type": "integer"
           },
           "trigger": {
-            "title": "Trigger",
-            "type": "string"
+            "$ref": "#/components/schemas/RunTrigger"
           },
           "worker_version": {
             "anyOf": [
@@ -9649,13 +9640,12 @@
           "state": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/ChangeSetState"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "State"
+            ]
           },
           "url": {
             "title": "Url",
@@ -9793,13 +9783,12 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RunOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "outputs": {
             "items": {
@@ -9842,12 +9831,10 @@
             "title": "Started At"
           },
           "started_by": {
-            "title": "Started By",
-            "type": "string"
+            "$ref": "#/components/schemas/StartedBy"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "task_key": {
             "title": "Task Key",
@@ -9884,8 +9871,7 @@
             "type": "integer"
           },
           "trigger": {
-            "title": "Trigger",
-            "type": "string"
+            "$ref": "#/components/schemas/RunTrigger"
           },
           "worker_version": {
             "anyOf": [
@@ -11539,21 +11525,19 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RunOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "project": {
             "title": "Project",
             "type": "string"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "task_key": {
             "title": "Task Key",
@@ -12912,13 +12896,12 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/StepOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "outputs": {
             "anyOf": [
@@ -12987,8 +12970,7 @@
             "title": "Started At"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/StepStatus"
           },
           "tokens_in": {
             "title": "Tokens In",
@@ -14102,8 +14084,7 @@
             "type": "integer"
           },
           "notification_type": {
-            "title": "Notification Type",
-            "type": "string"
+            "$ref": "#/components/schemas/NotificationType"
           },
           "options": {
             "anyOf": [
@@ -14584,13 +14565,12 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RunOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "prs": {
             "items": {
@@ -14610,8 +14590,7 @@
             ]
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "trigger": {
             "anyOf": [
@@ -22952,7 +22931,7 @@
     },
     "/api/v1/runner/projects/{project}/base-token": {
       "post": {
-        "description": "Mint a read token of a project's base, through its home's own account's installation only.",
+        "description": "Mint a read token of a project's home or base, through its home's own account's installation only.",
         "operationId": "base_token_api_v1_runner_projects__project__base_token_post",
         "parameters": [
           {

@@ -25,6 +25,11 @@
       title: "Newest <code>.fact/</code> refused, runs use the previous version: <a href=\"#\">.fact/workflows/standard.py, line 42</a>: NameError: name 'review_gate' is not defined",
       actions: aiFix,
     },
+    accessRefused: {
+      tone: "error", icon: "error",
+      title: `GitHub refuses fact a repository of ${DATA.project}: nothing in this project runs until fact can read it. <a href="#"${go("inbox")}>See the refusal</a>: project ${DATA.project}: cannot read its home acme/atlas: it is private, or does not exist`,
+      actions: () => "",
+    },
     noRunner: {
       tone: "error", icon: "error",
       title: "No runner connected: nothing in this project runs until a machine joins its pool.",
@@ -69,6 +74,7 @@
   const SEVERAL = ["misconfigured", "redBranch", "budget"];
   H.PROBLEM_STATES = {
     "No runner connected": { html: H.BANNERS.noRunner, q: "noRunner", quiet: true },
+    "Repository refused by GitHub": { html: H.BANNERS.accessRefused, q: "noRunner", quiet: true },
     "Machine not set up": { html: H.BANNERS.misconfigured, q: "paused" },
     "Machine not set up, whole": { html: H.problems(["misconfigured"], { whole: true }), q: "paused" },
     "Several problems": { html: H.problems(SEVERAL), q: "paused" },

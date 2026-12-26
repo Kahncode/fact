@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { formatUsd } from "@/lib/format";
-import { runState, runStatus, stageOrOutcome } from "@/lib/run-status";
+import { runState, runStatus, stageOrOutcome, type RunStanding } from "@/lib/run-status";
 import { holdText } from "@/lib/run-wait";
 import { Tooltip } from "@/components/ui/tooltip";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -12,7 +12,7 @@ type Run = Schemas["RunRow"];
 // Pieces the Runs page, the run page and a task's page share: the status badge (where the run stands, or how it
 // ended), a row's cost, its link, and what holds it (its pool's pause).
 
-export function StatusBadge({ run }: { run: { status: string; outcome: string | null } }) {
+export function StatusBadge({ run }: { run: RunStanding }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-sm">
       <StatusDot status={runStatus(run)} />
@@ -22,7 +22,7 @@ export function StatusBadge({ run }: { run: { status: string; outcome: string | 
 }
 
 /** The run's status dot alone, its state (queued, running, waiting, or how it ended) in its tooltip. */
-export function RunDot({ run }: { run: { status: string; outcome: string | null } }) {
+export function RunDot({ run }: { run: RunStanding }) {
   return (
     <Tooltip content={runState(run)}>
       <span role="img" aria-label={runState(run)} className="inline-flex shrink-0">

@@ -5,10 +5,13 @@ from decimal import Decimal
 from typing import Any
 
 from fact.api.run_predicates import Merge
+from fact.api.stored_outcomes import StoredStepOutcome
 from fact.core.chat_questions import ChatQuestionOption
 from fact.core.conversation import StepInstruction
 from fact.core.enums import (
+    ChangeSetState,
     HumanNeed,
+    NotificationType,
     OutputType,
     RunOutcome,
     RunStatus,
@@ -115,8 +118,8 @@ class StepOut(BaseModel):
     name: str | None
     executor: StepExecutor
     attempt: int
-    status: str
-    outcome: str | None
+    status: StepStatus
+    outcome: StoredStepOutcome | None
     harness: str | None
     model: str | None
     harness_version: str | None = None  # agent steps: the harness CLI's version, when it reported one
@@ -156,7 +159,8 @@ class OutputOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     key: str
-    output_type: str
+    output_type: OutputType
+    # each output type's own words, a project's script's included: a change set's `ChangeSetState`, a proposal's `discarded`
     state: str | None
     pushed: bool
     url: str | None
@@ -196,11 +200,11 @@ class RunOut(BaseModel):
     project_id: int
     task_key: str
     workflow_type: str
-    status: str
-    outcome: str | None
+    status: RunStatus
+    outcome: RunOutcome | None
     complexity: str | None
-    trigger: str
-    started_by: str  # `person` or `scheduler`
+    trigger: RunTrigger
+    started_by: StartedBy
     worker_version: str | None
     home_sha: str | None
     fact_version: str | None  # the fact version of the worker that ran it
@@ -227,7 +231,7 @@ class CurrentStage(BaseModel):
 
     id: str
     label: str  # the manifest's label, else the stage id
-    status: str  # the step's `StepStatus`
+    status: StepStatus  # the step's
 
 
 class RunPR(BaseModel):
@@ -236,7 +240,7 @@ class RunPR(BaseModel):
     repo: str
     number: int
     url: str
-    state: str | None  # the change set's `ChangeSetState`: `open`, `merged` or `closed`
+    state: ChangeSetState | None  # the change set's; None when its output recorded none, or no state of a change set
     # how the change set merged (`MergeReview`: `auto_merged` or `human_review`, from its output); None unless merged
     merge_review: Merge | None
 
@@ -262,7 +266,7 @@ class TaskNeeds(BaseModel):
 
     notification_id: int  # the inbox item it is
     run_id: str | None
-    notification_type: str  # `gate_waiting`, `prs_ready`, `task_held`, `run_failed` or `error`
+    notification_type: NotificationType  # never an informational one
     title: str
     body: str
     task_key: str | None = None
