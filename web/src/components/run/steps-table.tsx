@@ -4,7 +4,7 @@ import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty } from "@/components/states";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
-import { stepExecutorIcon } from "@/lib/icons";
+import { STEP_EXECUTOR_ICONS } from "@/lib/icons";
 import { stepState, stepStatus } from "@/lib/run-status";
 import { inOrder, stageLabels, startedAt, stepLabel } from "@/lib/step-order";
 import type { Column } from "@/lib/table";
@@ -57,7 +57,7 @@ function columns(
         >
           <Tooltip content={`${EXECUTOR_NAMES[step.executor]} step`}>
             <span className="inline-flex">
-              <Icon name={stepExecutorIcon(step.executor)} className="text-ink-muted" />
+              <Icon name={STEP_EXECUTOR_ICONS[step.executor]} className="text-ink-muted" />
             </span>
           </Tooltip>
           {label(step)}

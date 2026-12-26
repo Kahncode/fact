@@ -22,7 +22,7 @@ Only types both databases have are used: strings, text, integers, floats, `Numer
 
 Timestamps are aware UTC. The models' shared `UTCDateTime` column reads them back so, because SQLite drops the zone.
 
-Enums are stored as plain strings with no database check (`core/src/fact/core/enums.py`), so a value the code retires stays readable on old rows.
+Enums are stored as plain strings with no database check (`core/src/fact/core/enums.py`), so a value the code retires stays on old rows. The API's answers give most of them as enums, and fail on a stored value outside its enum: before retiring a value, read [The published API](api.md#the-published-api).
 
 Runs and steps have random hex ids; most other tables have integer ids. Constraints follow a naming convention, which keeps migrations predictable on both databases.
 

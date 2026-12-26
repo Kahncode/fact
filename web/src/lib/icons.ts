@@ -77,6 +77,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import type { Schemas } from "@/api/client";
+
 // fact's icon vocabulary: one icon per concept, so a concept always looks the same wherever it appears. Icons come
 // from lucide-react (Lucide has no brand icons: the GitHub mark and the harnesses' are in `@/components/icons`). Draw them
 // with `<Icon name=... />`, 16px beside a label.
@@ -167,10 +169,11 @@ export const Icons = {
 
 export type IconName = keyof typeof Icons;
 
-/** The icon of a step executor (`agent`, `shell`, `gate`, `github`, ...). */
-export function stepExecutorIcon(executor: string): IconName {
-  if (executor === "agent") return "agent";
-  if (executor === "gate") return "gate";
-  if (executor === "github") return "pr";
-  return "script";
-}
+/** The icon of what runs a step. */
+export const STEP_EXECUTOR_ICONS: Record<Schemas["StepExecutor"], IconName> = {
+  agent: "agent",
+  shell: "script",
+  github: "pr",
+  gate: "gate",
+  notify: "script",
+};

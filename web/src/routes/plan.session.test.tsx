@@ -46,8 +46,8 @@ test("Discard asks first, naming what it deletes; Pause pauses and goes back to 
 test("a stopped session's draft keeps its composer: Send resumes it with the message, Discard draft beside it", async () => {
   const stopped = {
     ...RUN,
-    status: "finished",
-    outcome: "stopped",
+    status: "finished" as const,
+    outcome: "stopped" as const,
     started_at: "2026-11-29T08:00:01Z",
     outputs: [output("proposal", PROPOSAL)],
   };
@@ -85,7 +85,7 @@ test("a stopped session's draft keeps its composer: Send resumes it with the mes
 });
 
 test("a message to a draft shows the run it started before the task is read again", async () => {
-  const stopped = { ...RUN, status: "finished", outcome: "stopped" };
+  const stopped = { ...RUN, status: "finished" as const, outcome: "stopped" as const };
   serve(SESSION, stopped);
   let resumed = false;
   server.use(
@@ -115,8 +115,8 @@ test("a message to a draft shows the run it started before the task is read agai
 test("a discarded session task keeps its composer, where a message continues it, with no Discard draft", async () => {
   const discarded = {
     ...RUN,
-    status: "finished",
-    outcome: "stopped",
+    status: "finished" as const,
+    outcome: "stopped" as const,
     started_at: "2026-11-29T08:00:01Z",
     outputs: [{ ...output("proposal", PROPOSAL), state: "discarded" }],
   };
@@ -132,8 +132,8 @@ test("a discarded session task keeps its composer, where a message continues it,
 test("a committed session links the tasks it created, and a follow-up opens the new session", async () => {
   const committed = {
     ...RUN,
-    status: "finished",
-    outcome: "succeeded",
+    status: "finished" as const,
+    outcome: "succeeded" as const,
     outputs: [
       output("proposal", PROPOSAL),
       output("tasks", {
@@ -236,7 +236,7 @@ test.each([
   ["a new chat's first message", <NewPlanningChat key="new" project="acme" />],
   ["a committed plan's follow-up", <PlanningChat key="ended" project="acme" taskKey={KEY} />],
 ])("%s opens nothing once the person left the page", async (_case, page) => {
-  serve(SESSION, { ...RUN, status: "finished", outcome: "succeeded" });
+  serve(SESSION, { ...RUN, status: "finished" as const, outcome: "succeeded" as const });
   let answer: () => void = () => undefined;
   const left = new Promise<void>((resolve) => {
     answer = resolve;
