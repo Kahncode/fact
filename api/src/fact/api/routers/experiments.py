@@ -12,8 +12,8 @@ A project's experiments for the Experiments view (`docs/spec/experiments.md`, Ex
   starts, at once when nothing is left to score; 409 while one is going. The detail says how many runs are left.
 - `POST .../experiments/{name}/runs` (`project(write)`, audited `experiment.run`): Run on a task, a live run of one of
   its variants on a task a person picks (`fact.api.routers.experiment_runs`); the detail lists those runs apart.
-- `POST .../experiments/{name}/ship` (`{variant?}`) and `.../stop` (`project(admin)`, as AI edit; audited
-  `experiment.ship`, `experiment.stop`): start the project's AI edit seeded with the latest report and the instruction
+- `POST .../experiments/{name}/ship` (`{variant?}`) and `.../drop` (`project(admin)`, as AI edit; audited
+  `experiment.ship`, `experiment.drop`): start the project's AI edit seeded with the latest report and the instruction
   (`fact.api.experiment_edits`); 409 while the project has an edit going.
 """
 
@@ -28,7 +28,7 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
-from fact.api.experiment_edits import SHIP, STOP, ship_variant, start_decision
+from fact.api.experiment_edits import DROP, SHIP, ship_variant, start_decision
 from fact.api.experiments import declared, experiment_data, exposed_names
 from fact.api.forced_runs import ForcedRun, forced_runs
 from fact.api.projects import ref_of
@@ -144,7 +144,7 @@ async def read_experiment(project: str, name: Name, request: Request, session: S
     """Read one experiment, with its exposed runs, its forced runs and every report."""
     row = await experiment_project(session, project)
     found = await _found(request, session, row, name)
-    left = await runs_left(request.app.state, session, row, name)
+    left = await runs_left(request.app.state.settings, session, row, name)
     return found.model_copy(update={"forced_runs": await forced_runs(session, row, name), "runs_left_to_score": left})
 
 
@@ -187,15 +187,15 @@ async def ship_experiment(project: str, name: Name, body: ShipIn, request: Reque
 
 
 @router.post(
-    "/projects/{project}/experiments/{name}/stop",
+    "/projects/{project}/experiments/{name}/drop",
     dependencies=[project_policy("admin", by_project())],
     status_code=HTTPStatus.CREATED,
 )
-async def stop_experiment(project: str, name: Name, request: Request, session: Session) -> EditStarted:
+async def drop_experiment(project: str, name: Name, request: Request, session: Session) -> EditStarted:
     """Start AI edit to remove the experiment's branch and declaration, seeded with its latest report."""
     row = await experiment_project(session, project)
     await _found(request, session, row, name)
-    key, run = await start_decision(request, session, row.name, name, STOP.format(name=name))
-    await audit.record(session, request, "experiment.stop", name, project=row, detail={"run_id": run.run_id})
+    key, run = await start_decision(request, session, row.name, name, DROP.format(name=name))
+    await audit.record(session, request, "experiment.drop", name, project=row, detail={"run_id": run.run_id})
     await session.commit()
     return EditStarted(key=key, run=run, resumed=False)

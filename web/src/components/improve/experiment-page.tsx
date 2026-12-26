@@ -19,7 +19,7 @@ import { useNarrowFrame } from "@/lib/narrow";
 
 // An experiment's page (docs/spec/experiments.md, Experiments), `improve/experiments/<name>`, laid out as a task's: its
 // name, whether it is active and its exposed runs per arm, Analyze and Run on a task (a live run of a variant on a task
-// a person picks, its form under the header), then its description, its latest report with Ship and Stop, the By arm
+// a person picks, its form under the header), then its description, its latest report with Ship and Drop, the By arm
 // table, its comparisons and the forced runs.
 
 type Detail = Schemas["ExperimentDetail"];

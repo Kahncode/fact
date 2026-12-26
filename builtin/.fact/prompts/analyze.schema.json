@@ -2,8 +2,8 @@
   "properties": {
     "recommendation": {
       "type": "string",
-      "enum": ["continue", "ship", "stop"],
-      "description": "continue: keep the experiment running; ship: keep the variant as the project's code; stop: remove the variant."
+      "enum": ["continue", "ship", "drop"],
+      "description": "continue: keep the experiment running; ship: keep the variant as the project's code; drop: remove the variant."
     },
     "confidence": {
       "type": "string",

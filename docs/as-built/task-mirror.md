@@ -140,7 +140,7 @@ A GitHub failure, an error or the rate floor leaves the request and sets when it
 7. **Access**: people's roles older than their limit ([auth](auth.md)).
 8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold, old webhook deliveries.
 9. **Runs**: the database and Temporal brought in step, both ways.
-10. **Starts**: due benchmark fills and experiment analyses of the projects not paused, the [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, then `start_next` for every project that is not quiet.
+10. **Starts**: due benchmark fills, the comparisons whose runs are all done, due experiment analyses of the projects not paused, the [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, then `start_next` for every project that is not quiet.
 11. **Old files**: on the hosted factory, the files of runs that ended over 30 days ago, every project's ([retention](artifacts-and-streams.md#retention)).
 
 ### Quiet projects
@@ -258,7 +258,7 @@ A held task shows its own hold even when its whole project is paused or held.
 
 Each task carries its newest run: its trigger (so an open planning run shows as planning), its PRs, and, while it goes, its stage and what it waits for.
 
-Closed planning session tasks are left out of the closed list unless it is filtered to a state only closed tasks have. The tasks of scorers, benchmarks, experiment analyses and gates' chats are in no list.
+Closed planning session tasks are left out of the closed list unless it is filtered to a state only closed tasks have. The tasks of scorers, benchmarks, analyses of experiments and comparisons, and gates' chats are in no list.
 
 `GET /projects/{project}/tracker` links the tracker's own task list and its search for the page's text and filters.
 

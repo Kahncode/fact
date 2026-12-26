@@ -1794,6 +1794,124 @@
         "title": "ComparisonAsked",
         "type": "object"
       },
+      "ComparisonData": {
+        "description": "Everything a comparison's analysis reads.",
+        "properties": {
+          "comparison": {
+            "title": "Comparison",
+            "type": "integer"
+          },
+          "declared": {
+            "default": true,
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "ending": {
+            "title": "Ending",
+            "type": "string"
+          },
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "payloads": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Payloads",
+            "type": "object"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ArmResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ArmRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "runs_each": {
+            "title": "Runs Each",
+            "type": "integer"
+          },
+          "scorers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scorers",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskResults"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "too_few_runs": {
+            "default": false,
+            "title": "Too Few Runs",
+            "type": "boolean"
+          },
+          "transcripts": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptSample"
+            },
+            "title": "Transcripts",
+            "type": "array"
+          },
+          "unscored": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Unscored",
+            "type": "object"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project",
+          "comparison",
+          "experiment",
+          "variants",
+          "ending",
+          "runs_each"
+        ],
+        "title": "ComparisonData",
+        "type": "object"
+      },
       "ComparisonOut": {
         "description": "One comparison with what it measured: each variant's line, then the default's, over every task and per task.",
         "properties": {
@@ -1801,6 +1919,17 @@
             "default": 0,
             "title": "Ahead",
             "type": "integer"
+          },
+          "analysis_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Run Id"
           },
           "cost_usd": {
             "title": "Cost Usd",
@@ -1854,7 +1983,7 @@
           "report": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ComparisonReport"
+                "$ref": "#/components/schemas/ComparisonReportOut"
               },
               {
                 "type": "null"
@@ -1879,6 +2008,17 @@
           "runs_ended": {
             "title": "Runs Ended",
             "type": "integer"
+          },
+          "runs_left_to_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs Left To Score"
           },
           "score_names": {
             "items": {
@@ -2041,16 +2181,28 @@
         "title": "ComparisonPreview",
         "type": "object"
       },
-      "ComparisonReport": {
-        "description": "An agent's report on a comparison: nothing writes one yet.",
+      "ComparisonReportOut": {
+        "description": "A comparison's latest report, whole.",
         "properties": {
+          "best_variant": {
+            "title": "Best Variant",
+            "type": "string"
+          },
           "next_step": {
-            "$ref": "#/components/schemas/NextStep"
+            "enum": [
+              "ship",
+              "try_live",
+              "run_more",
+              "drop"
+            ],
+            "title": "Next Step",
+            "type": "string"
           },
           "ranking": {
             "items": {
               "$ref": "#/components/schemas/RankedVariant"
             },
+            "minItems": 1,
             "title": "Ranking",
             "type": "array"
           },
@@ -2060,6 +2212,7 @@
             "type": "string"
           },
           "report": {
+            "minLength": 1,
             "title": "Report",
             "type": "string"
           },
@@ -2068,19 +2221,21 @@
             "type": "string"
           },
           "summary": {
+            "minLength": 1,
             "title": "Summary",
             "type": "string"
           }
         },
         "required": [
           "next_step",
+          "best_variant",
           "summary",
-          "run_id",
-          "recorded_at",
           "ranking",
-          "report"
+          "report",
+          "run_id",
+          "recorded_at"
         ],
-        "title": "ComparisonReport",
+        "title": "ComparisonReportOut",
         "type": "object"
       },
       "ComparisonRow": {
@@ -2229,10 +2384,17 @@
         "type": "object"
       },
       "ComparisonVerdict": {
-        "description": "What a comparison's report concludes, in the list.",
+        "description": "What a comparison's latest report concludes, in the list.",
         "properties": {
           "next_step": {
-            "$ref": "#/components/schemas/NextStep"
+            "enum": [
+              "ship",
+              "try_live",
+              "run_more",
+              "drop"
+            ],
+            "title": "Next Step",
+            "type": "string"
           },
           "summary": {
             "title": "Summary",
@@ -5159,17 +5321,6 @@
         "title": "NextStart",
         "type": "object"
       },
-      "NextStep": {
-        "description": "What a comparison's report recommends.",
-        "enum": [
-          "ship",
-          "try_on_live_runs",
-          "run_more",
-          "drop"
-        ],
-        "title": "NextStep",
-        "type": "string"
-      },
       "NotCounted": {
         "description": "Why a run of a comparison counts in no result.",
         "enum": [
@@ -8026,6 +8177,7 @@
       "RankedVariant": {
         "properties": {
           "reason": {
+            "minLength": 1,
             "title": "Reason",
             "type": "string"
           },
@@ -8468,7 +8620,7 @@
             "enum": [
               "continue",
               "ship",
-              "stop"
+              "drop"
             ],
             "title": "Recommendation",
             "type": "string"
@@ -14318,6 +14470,49 @@
         "title": "TaskQueue",
         "type": "string"
       },
+      "TaskResults": {
+        "description": "A benchmark task of the comparison with each arm's results on it; none when it was left out.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "left_out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Out"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ArmResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "TaskResults",
+        "type": "object"
+      },
       "TaskRun": {
         "description": "The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).",
         "properties": {
@@ -18793,6 +18988,55 @@
         "summary": "Read Comparison"
       }
     },
+    "/api/v1/projects/{project}/comparisons/{comparison_id}/analyze": {
+      "post": {
+        "description": "Have an agent report on a comparison that ended, once its runs ended and were scored; 409 while one is going.",
+        "operationId": "analyze_comparison_api_v1_projects__project__comparisons__comparison_id__analyze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comparison_id",
+            "required": true,
+            "schema": {
+              "title": "Comparison Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisAsked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Comparison"
+      }
+    },
     "/api/v1/projects/{project}/comparisons/{comparison_id}/runs": {
       "get": {
         "description": "Return the comparison's runs, newest first: a page of at most `limit` after `offset`.",
@@ -19254,6 +19498,56 @@
         "summary": "Analyze Experiment"
       }
     },
+    "/api/v1/projects/{project}/experiments/{name}/drop": {
+      "post": {
+        "description": "Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.",
+        "operationId": "drop_experiment_api_v1_projects__project__experiments__name__drop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Experiment"
+      }
+    },
     "/api/v1/projects/{project}/experiments/{name}/runs": {
       "post": {
         "description": "Start a live run of the variant on the task; the start's refusals are `POST /runs`'s.",
@@ -19372,56 +19666,6 @@
           }
         },
         "summary": "Ship Experiment"
-      }
-    },
-    "/api/v1/projects/{project}/experiments/{name}/stop": {
-      "post": {
-        "description": "Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.",
-        "operationId": "stop_experiment_api_v1_projects__project__experiments__name__stop_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EditStarted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Stop Experiment"
       }
     },
     "/api/v1/projects/{project}/github/check": {
@@ -22841,6 +23085,46 @@
           }
         },
         "summary": "Runner Resolve Refusals"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/comparison": {
+      "get": {
+        "description": "Return what the analysis run reports on: its task's comparison of its project.",
+        "operationId": "read_comparison_api_v1_runner_runs__run_id__comparison_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonData"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Comparison"
       }
     },
     "/api/v1/runner/runs/{run_id}/experiment": {

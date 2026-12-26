@@ -109,7 +109,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `.railway/railway.py` | The hosted factory as Infrastructure as Code |
 | `.github/workflows/` | CI (which deploys version bumps), the `Deploy` workflow (every hour the newest green commit of `main`, or a commit by hand), the `Railway plan` workflow, and the daily tare dashboard |
 | `.fact/` | fact's own project config, workflows, prompts, sandboxes and scheduled tasks |
-| `builtin/.fact/` | fact's built-in workflows (AI edit, an experiment's analysis, a gate's chat) and their prompts, which each project's runner serves |
+| `builtin/.fact/` | fact's built-in workflows (AI edit, an experiment's or a comparison's analysis, a gate's chat) and their prompts, which each project's runner serves |
 | `docs/` | The docs, indexed in [`docs/README.md`](../README.md) |
 | `.claude/` | Claude Code's settings |
 

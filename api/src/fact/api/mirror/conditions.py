@@ -17,8 +17,8 @@ from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask, TaskLinkType
 from fact.core.tasks import TaskState
+from fact.core.tasks.analysis_keys import ANALYZE_TASK_KEY
 from fact.core.tasks.base import (
-    ANALYZE_TASK_KEY,
     GATE_CHAT_TASK_KEY,
     GITHUB_PREFIX,
     INTERNAL_PREFIX,
