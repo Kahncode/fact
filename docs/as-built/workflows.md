@@ -229,7 +229,7 @@ A person's own coding agent runs it with only `uv`, at the factory's commit: `GE
 
 ### Types
 
-`fact.sdk.check_types` runs ty on a `.fact/`'s workflows, scorers and hooks, and each finding is a problem with its file, line and rule. It adds about 0.1 s.
+`fact.sdk.check_types` runs ty on a `.fact/`'s workflows, scorers and hooks, and each finding is a problem with its file, line and rule. It takes a fraction of a second on fact's own `.fact/`.
 
 - **ty comes with `fact-sdk`**, a dependency at an exact version, which `uv run ty check` uses on fact's own code too. Where it is missing or fails, `fact-check` fails saying so, and a worker refuses the version as its machine's failure, which is tried again, not the project's.
 - **fact chooses the rules**, `RULES` there: every other rule of ty's is off. A project's or a person's own ty settings are not read.
