@@ -97,7 +97,11 @@ An ended run waits for a scorer when something asks for it, until that ask had i
 
 A scoring run is never scored, and a run that never started never waits.
 
-Waiting runs are read from state at each call, oldest ended first. A `sample` is applied to at most 2,000 ended runs per call, read apart from the runs a benchmark, a range or an analysis asked for, so the runs it leaves out never hide those. Only the ranges and the analyses asked for are stored.
+Waiting runs are read from state at each call, oldest ended first. A `sample` is applied to at most 2,000 ended runs per call, read apart from the runs a benchmark, a range or an analysis asked for, so the runs it leaves out never hide those. Only the ranges and the analyses asked for are stored, and how far each scorer's sample got.
+
+Before each scoring start, `advance_sample` moves that point (the end time and id of the last run passed, `scorers.sample_read_*`) past up to 2,000 runs the sample left out, that were scored or that are out of tries, never past a sampled run that still waits. Without it, the runs left out would pile up until they filled every read, and newer runs would get no score. The point holds for the `sample` rate it was reached with: another rate starts again from the scorer's creation.
+
+A run's end can be recorded late, with a time before that point. So the sampled runs still open are stored by id beside it, and each stays considered until it is scored or out of tries. The point also stays an hour behind the present, as the clock of the machine that ended a run may be behind.
 
 A run the scorer leaves out keeps waiting and a later batch takes it again, until two scoring runs that ended `succeeded` or `nothing_to_do` were given it (`scoring_run_targets`), whatever their version. A range or an analysis counts those started since it was asked, so asking again tries again. Without that limit, a run the scorer always skips would keep starting scoring runs and hold back the runs after it. A failed scoring run spends no try.
 
