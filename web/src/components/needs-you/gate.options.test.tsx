@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import { NeedsYou } from "@/components/needs-you/needs-you";
 import { needOf } from "@/components/needs-you/need";
+import { GATE_NOTE_MAX } from "@/lib/gate-note";
 import { notification } from "@/test/fixtures";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
@@ -55,6 +56,23 @@ test("the option's number answers too, with what the field holds", async () => {
     .toEqual([
       { decision: "approve", note: "GitLab first: Two teams asked.\nKeep one session code." },
     ]);
+});
+
+test("an option that is past the limit with what the field holds is off and says why; a shorter one answers", async () => {
+  const sent = open();
+  // room for "GitLab first: Two teams asked.\n" (31), not for "Google first: Most sign-ups use it.\n" (36)
+  const words = "x".repeat(GATE_NOTE_MAX - 31);
+  fireEvent.change(await screen.findByLabelText("Your answer"), { target: { value: words } });
+
+  const asks = within(screen.getByRole("group", { name: "The agent asks" }));
+  expect(asks.getByRole("button", { name: /Google first/ })).toBeDisabled();
+  expect(asks.getByText(/shorten your answer/)).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: "1" });
+  fireEvent.keyDown(document, { key: "2" });
+
+  await expect
+    .poll(() => sent)
+    .toEqual([{ decision: "approve", note: `GitLab first: Two teams asked.\n${words}` }]);
 });
 
 test("an answer in the person's own words is sent as written", async () => {

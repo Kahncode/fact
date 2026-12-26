@@ -103,6 +103,7 @@ export function QuestionOptions({
   several = false,
   chosen = NONE,
   disabled,
+  blocked = () => false,
   onPick,
 }: {
   /** What the `?` sheet lists the number keys under. */
@@ -113,6 +114,8 @@ export function QuestionOptions({
   /** The labels picked. */
   chosen?: readonly string[];
   disabled: boolean;
+  /** Whether this option alone cannot be picked now. */
+  blocked?: (option: QuestionOption) => boolean;
   onPick: (option: QuestionOption) => void;
 }) {
   useShortcuts(
@@ -121,7 +124,7 @@ export function QuestionOptions({
       keys: [String(index + 1)],
       label: `Pick option ${String(index + 1)} of the agent's question`,
       run: (event: KeyboardEvent) => {
-        if (!event.repeat) onPick(option); // a key held down never answers the next question too
+        if (!event.repeat && !blocked(option)) onPick(option); // a key held down never answers the next question too
       },
     })),
     !disabled,
@@ -133,7 +136,7 @@ export function QuestionOptions({
       number={index + 1}
       several={several}
       chosen={chosen.includes(option.label)}
-      disabled={disabled}
+      disabled={disabled || blocked(option)}
       onPick={() => {
         onPick(option);
       }}

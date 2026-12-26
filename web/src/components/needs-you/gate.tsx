@@ -14,9 +14,10 @@ import { useGateStop } from "@/components/needs-you/use-gate-stop";
 import { usePlanConfirm } from "@/components/needs-you/use-plan-confirm";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
+import { FieldHelp } from "@/components/ui/input";
 import { useReadOnly } from "@/lib/access";
 import { askedText, optionText, type QuestionOption } from "@/lib/chat-questions";
-import { noteTooLong } from "@/lib/gate-note";
+import { GATE_NOTE_MAX, noteTooLong } from "@/lib/gate-note";
 
 // A gate's card, by what it needs (docs/spec/ui-inbox.md, Needs you card): an action gate shows the
 // steps, Done (with optional instructions) and Stop; an instruction gate the question, Answer (the answer) and Stop. A
@@ -59,7 +60,10 @@ const FIELDS: Record<
   },
 };
 
-/** The options of a question: one click answers with it, and with what the field holds. */
+/**
+ * The options of a question: one click answers with it, and with what the field holds. One whose whole answer is past
+ * the API's limit is off until the field is shortened.
+ */
 function Options({
   options,
   controls,
@@ -69,16 +73,26 @@ function Options({
 }) {
   const { note, answering, onDecide } = controls;
   const readOnly = useReadOnly();
+  const answerOf = (option: QuestionOption) =>
+    [optionText(option), note.trim()].filter(Boolean).join("\n");
+  const tooLong = (option: QuestionOption) => noteTooLong(answerOf(option));
   return (
     <AskSurface>
       <QuestionOptions
         scope="Needs you"
         options={options}
-        disabled={readOnly || answering !== undefined || noteTooLong(note)}
+        disabled={readOnly || answering !== undefined}
+        blocked={tooLong}
         onPick={(option) => {
-          onDecide("approve", [optionText(option), note.trim()].filter(Boolean).join("\n"));
+          onDecide("approve", answerOf(option));
         }}
       />
+      {/* past the limit by itself, the field says so */}
+      {!noteTooLong(note) && options.some(tooLong) && (
+        <FieldHelp>
+          {`With your answer, an option is over ${GATE_NOTE_MAX.toLocaleString("en-US")} characters: shorten your answer to pick it.`}
+        </FieldHelp>
+      )}
     </AskSurface>
   );
 }
