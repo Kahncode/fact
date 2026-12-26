@@ -159,9 +159,8 @@ async def record_notification(
         task_key=body.task_key or task_key,
     )
     session.add(notification)
-    await notification_created(session, notification)
     try:
-        await session.commit()
+        await session.flush()  # before any other query; no savepoint: its release would publish the hints early
     except IntegrityError:  # another request with the same key got there first
         await session.rollback()
         existing = await _by_key(session, body.dedupe_key)
@@ -171,4 +170,6 @@ async def record_notification(
             require_run_notification(request, existing.run_id)
         response.status_code = status.HTTP_200_OK
         return (await _out(session, existing))[0]
+    await notification_created(session, notification)
+    await session.commit()
     return (await _out(session, notification))[0]
