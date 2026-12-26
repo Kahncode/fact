@@ -234,7 +234,7 @@ A run still needs a point (`benchmark_runs.point_id`). The default's is the task
 - **A task is left out**, with the reason, when a run of it succeeded without an exposure to the experiment, or when the benchmark task was deleted. The others go on.
 - **It ends** `finished` once every run ended, `stopped` by a person, or `ended_early` with the reason: a version made current, or the config read before a start, no longer declares its experiment or a variant, or every task was left out. It is never deleted but with its project.
 
-**Stop** ends it first, then cancels its runs in progress, but for those another comparison going counts, a fill started, or the open fill needs for a point (`fact.api.comparison_stop`). A run that was starting meanwhile is cancelled as soon as it started. Asked again, it asks again for the runs still going.
+**Stop** ends it first, then cancels its runs in progress, a left-out task's included, but for those another comparison going counts, a fill started, or the open fill needs for a point (`fact.api.comparison_stop`). A run that was starting meanwhile is cancelled as soon as it started. Asked again, it asks again for the runs still going.
 
 | Route, under `/api/v1/projects/{project}` | What it does |
 | --- | --- |
