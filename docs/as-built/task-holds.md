@@ -78,11 +78,11 @@ No run end removes a hold but `merged`, `completed` and `nothing_to_do`, which c
 
 A human task is an issue labeled `type:human`, with `fact:needs-human`: a step only a person can take ([planning](../spec/planning.md#human-tasks)). `HUMAN_TYPE` is in `fact.core.types`, `HUMAN_LABEL` and `is_human_task` in `fact.core.tasks.github_fields`, and Sync labels creates the label.
 
-It is never ready, whatever else it carries, `fact:ready` included: `fact.api.mirror.compute.is_marked_ready` says no, so the scheduler never offers it. Mark ready and the sidebar's Ready field refuse it (409), and so does every start but Chat's (`fact.api.run_start_find.task_to_start`, 409). The Type field leaves `type:human` alone, as it does `type:epic`.
+It is never ready, whatever else it carries, `fact:ready` included: `fact.api.mirror.compute.is_marked_ready` says no, so the scheduler never offers it. Mark ready and the sidebar's Ready field refuse it (409), and so does every start but Chat's (`fact.api.run_start_find.task_to_start`, 409). The sidebar shows its Ready switch off and disabled, with the reason. The Type field leaves `type:human` alone, as it does `type:epic`.
 
 It is due once everything it depends on is closed and every ancestor is ready (`compute.human_waits_on`). A dependency closed without completing counts too, so the person decides whether the task still makes sense. Until then its state is `planned`, with what it waits on in `blocked_by` (`fact.core.tasks.views.open_state`'s `human_waits`), and it has no `task_held`.
 
-`fact.api.human_tasks.notify_due` sends its one `task_held` once it is due. It runs after each hydrate (`fact.api.mirror.hydrate`) over the rows its [save](task-mirror.md#saving-issues) read, every one the change can move with the ancestors and dependencies its rules read, so a write-through closing its last blocker brings it in at once, and in each sync pass's sweep, which reads the held tasks, their ancestors and their dependencies, never the whole mirror. `held_notifications.notify_held` sends none for a human task unless `notify_due` asks. A dependency closed without completing is named in the body.
+`fact.api.human_tasks.notify_due` sends its one `task_held` once it is due. It runs after each hydrate (`fact.api.mirror.hydrate`) and each batch of the to-read list, over the rows its [save](task-mirror.md#saving-issues) read, every one the change can move with the ancestors and dependencies its rules read, so a write-through closing its last blocker brings it in at once, and in each sync pass's sweep, which reads the held tasks, their ancestors and their dependencies, never the whole mirror. `held_notifications.notify_held` sends none for a human task unless `notify_due` asks. A dependency closed without completing is named in the body.
 
 Why only once due: asking earlier asks for something the person cannot do yet.
 
@@ -116,7 +116,7 @@ The rules are in `core/src/fact/core/tasks/issue_trust.py`.
 
 ### When it is judged
 
-Hydrating an open `fact:ready` issue judges it and stores the outcome on its row. An untrusted issue is never offered, and shows as ready but held, with who and how.
+Every read of an open `fact:ready` issue into the mirror (a hydrate, the [to-read list](task-mirror.md#the-to-read-list), the comparison) judges it and stores the outcome on its row. An untrusted issue is never offered, and shows as ready but held, with who and how.
 
 Every start but a planning session's reads the history again from GitHub and refuses an untrusted issue (409). A planning session is exempt because a member reviews what it does.
 

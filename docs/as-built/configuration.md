@@ -56,7 +56,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `ui` | `url`, the UI's public origin. Every run link fact writes outside itself is `<url>/projects/<project>/runs/<run>`; without it there is no link. |
 | `api` | `host`, `port`, `url`, `anonymous_stream_limit` 100. |
 | `concurrency` | `max_failed_runs` 3: failed runs in a row before the scheduler stops retrying a task. |
-| `task_sync` | a pass over each project every `interval_seconds` 3600, give or take a share `interval_jitter` 0.08 of it, of at most `max_seconds` 600, `passes_at_once` 3, what is due looked for every `look_seconds` 5, a first sync retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500, `hydrate_max_age_seconds` 600, `hydrate_closed_max_age_seconds` one day, `crawl_interval_seconds` one day, `crawl_pages_per_pass` 5; under `fact dev`, a pass every `dev_interval_seconds` 600 of at most `dev_max_seconds` 60. |
+| `task_sync` | a pass over each project every `interval_seconds` 3600, give or take a share `interval_jitter` 0.08 of it, of at most `max_seconds` 600, `passes_at_once` 3, what is due looked for every `look_seconds` 5, a first sync retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500; under `fact dev`, a pass every `dev_interval_seconds` 600 of at most `dev_max_seconds` 60. |
 | `interactive` | `idle_stop` 30 min: a planning session without a message that long ends, keeping its draft. |
 | `access` | `ttl` 15 min and `max_age` 6 h of a stored project role ([auth](auth.md)). |
 | `worker` | `keep_awake` true, `config_poll_seconds` 30, `config_fallback_seconds` 300. |
@@ -113,6 +113,7 @@ Commands are argument lists, never shell strings.
 | `step_defaults` | Overrides of the step limits, per executor. |
 | `classify` | `always_review_paths` and `review_before_merge_paths`, globs added to every change set's own rules, each once ([change sets](change-sets.md)). |
 | `planning.direct_paths` | The globs of the paths a planning run may land ([planning](planning.md)). |
+| `reviewers` | GitHub logins asked for a review of the PRs of a task assigned to nobody, instead of the repository's owner ([CI and review](ci-and-review.md#who-is-asked)). Empty by default. |
 | `experiments`, `benchmarks` | [Experiments and benchmarks](experiments-and-benchmarks.md). |
 | `extends` | The base the `.fact/` is laid over, below. |
 | `budget_usd_per_day` | The project's daily budget, below. |

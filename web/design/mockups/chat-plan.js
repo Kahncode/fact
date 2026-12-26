@@ -1,6 +1,6 @@
 // Chats: the session page's side panel (web/src/components/plan/plan-panel.tsx, planning-panel, spec-changes,
 // proposal-cards, proposal-tasks, edit-parts; gate-chat/answer-panel.tsx, gate-plan.tsx): planning's Spec and Tasks,
-// an AI edit's `.fact/` changes, a gate's answer; and the narrow layout's Plan tab.
+// an AI edit's `.fact/` changes, the answer a gate's or a held task's chat proposes; and the narrow layout's Plan tab.
 (() => {
   const { small } = MK_CHATS;
 
@@ -70,44 +70,48 @@
   }
 
   const EDIT_FILE = ["@@ -18,3 +18,6 @@ def standard(task):", "     yield implement(task)", "     yield review(task)", "     yield merge(task)", "+    yield deploy(task, environment=\"staging\")", "+", "+# a merge to main deploys to staging"];
-  /** An AI edit's panel: what its work branch changes in `.fact/`. */
-  function edit({ live, none = false } = {}) {
-    const head = `<span class="row" style="gap:8px"><h2>.fact/ changes</h2>${tag(none ? 0 : 1, true)}</span>`;
-    const body = none ? empty("folder", "No change yet", "Talk first, edit later.") : diffCard(".fact/workflows/standard.py", "+3 −0", EDIT_FILE);
+  /** An AI edit's panel: what its work branch changes in `.fact/`: one file, its stat and its diff. */
+  function edit({ live, path = ".fact/workflows/standard.py", stat = "+3 −0", lines = EDIT_FILE } = {}) {
+    const head = `<span class="row" style="gap:8px"><h2>.fact/ changes</h2>${tag(1, true)}</span>`;
+    const body = diffCard(path, stat, lines);
     return panel("Changes", head, live, body);
   }
 
-  const QUESTION = "The retry budget is per hook in the spec and per delivery in the code. Which one should the PR keep?";
-  const gateFields = (text, rows) =>
-    `${seg(["Go on", "Decline"], "Go on")}<div class="stack" style="gap:4px"><label class="fx-label">Instructions for the run</label>${textarea("What the run's next session should do", { rows, value: text })}</div>`;
-  /** A gate's chat's plan that goes on: the gate's answer above planning's tabs' body, then what the commit does. */
-  const gatePlan = () =>
+  /**
+   * The answer the agent proposes, as the run gets it: its text, with Edit, which turns it into a field; the button that
+   * sends it is the composer's. o: { text (paragraphs), label (the field's, when its heading does not name it), editing, sent, fixed (nothing to edit) }.
+   */
+  function answerText({ text, label = "", editing = false, sent = false, fixed = false }) {
+    if (editing) {
+      const field = `<div class="stack" style="gap:4px">${label ? `<label class="fx-label">${label}</label>` : ""}${textarea("", { rows: 9, value: text.join("\n\n").replace(/<[^>]+>/g, "`") })}</div>`;
+      return `${field}<div class="row">${btn("Use the agent's version", { size: "sm", icon: "ai" })}</div>`;
+    }
+    const edit = sent || fixed ? "" : `<div class="row">${btn("Edit", { size: "sm", icon: "edit" })}</div>`;
+    return `<div class="fx-prose">${text.map((t) => `<p>${t}</p>`).join("")}</div>${edit}`;
+  }
+  /** The panel of a chat that ends with an answer, a gate's or a held task's: there only once the agent proposes one. */
+  const answer = ({ head = "Your answer", ...o }) => panel("Answer", `<h2>${head}</h2>`, o.sent ? undefined : "done", answerText(o));
+  /** The same as the narrow layout's Answer tab, the buttons that send it at the bottom edge there too. */
+  const phoneAnswer = ({ head = "Your answer", ...o }, send = "") =>
+    `<div class="panel"><h3>${head}</h3>${answerText(o)}</div><div class="bar"><div class="row" style="justify-content:flex-end">${send}</div></div>`;
+
+  /** A gate's chat's plan that goes on: the answer above planning's tabs' body, then what the commit does. */
+  const gatePlan = (text) =>
     plan({
       tab: "Tasks",
       live: "done",
       editable: true,
       agent: "agent",
-      answer: `<h2>The gate's answer</h2>${gateFields("Keep the budget per delivery. The queue's words change in a task of their own.", 4)}`,
-      after: `<p class="cap" style="font-size:12px">The commit also answers the gate ${taskRef("#226")} waits at: Go on, with the instructions above.</p>`,
+      answer: `<h2>Your answer</h2>${answerText({ text })}`,
+      after: `<p class="cap" style="font-size:12px">Commit plan also sends your answer, and the run of ${taskRef("#228")} goes on.</p>`,
     });
-  /** A gate's panel: what it asks, then the answer the agent proposes, which the person edits and sends. */
-  function gate({ live = "done", answered = false, proposed = true } = {}) {
-    const head = `<h2>The gate's answer</h2>`;
-    const asked = `<p class="fx-prose">${QUESTION}</p>`;
-    if (answered) return panel("Answer", head, undefined, asked + callout("neutral", "info", "This gate is answered: the run goes on, and this chat is over."));
-    const hint = proposed ? "" : `<p class="cap" style="font-size:14px">The agent proposes an answer here once it has one. You can write your own.</p>`;
-    const form = `${hint}${gateFields(proposed ? "Keep the budget per delivery, as the code has it, and fix the spec's sentence in the same PR." : "", 6)}<div class="row">${btn("Send answer", { size: "sm", variant: "default", icon: "send" })}</div>`;
-    return panel("Answer", head, live, asked + form);
-  }
 
-  const INSTRUCTIONS = "Raise test_login's timeout to 30 s: the checks' runner is slower than a laptop. Then run the checks again.";
-  /** A chat on a held task's panel: the answer the planner proposes, Reschedule with instructions the person edits. */
-  function taskAnswer({ answered = false } = {}) {
-    const head = `<h2>Answer: Reschedule</h2>`;
-    if (answered) return panel("Answer", head, undefined, `<p class="fx-prose">${INSTRUCTIONS}</p>` + callout("neutral", "info", "The task is rescheduled: its next run gets these instructions, and this chat is over."));
-    const form = `<div class="stack" style="gap:4px"><label class="fx-label">Instructions for the next run</label>${textarea("What the task's next run should do", { rows: 6, value: INSTRUCTIONS })}</div>`;
-    return panel("Answer", head, "done", form);
-  }
+  const INSTRUCTIONS = ["Raise <code>test_login</code>'s timeout to 30 s: the checks' runner is slower than a laptop.", "Then run the checks again."];
+  /** A chat on a held task's panel: Reschedule, with the instructions the planner proposes. */
+  const taskAnswer = ({ answered = false } = {}) => answer({ head: "Answer: Reschedule", text: INSTRUCTIONS, label: "Instructions for the next run", sent: answered });
+
+  /** The same proposing Drop, which takes no instructions: what it does, nothing to edit. */
+  const taskDrop = () => answer({ head: "Answer: Drop", text: ["fact closes the task as not planned."], fixed: true });
 
   /** The narrow layout's Plan: the tasks' cards, then the spec files, each folded to its path and stat. */
   function phonePlan() {
@@ -116,5 +120,5 @@
     return `<div class="panel"><h3>Tasks ${mono("3")}</h3>${tasks}<h3>Spec ${mono("2")}</h3>${spec}</div>`;
   }
 
-  Object.assign(MK_CHATS, { plan, updatePlan, edit, gate, gatePlan, taskAnswer, phonePlan, QUESTION });
+  Object.assign(MK_CHATS, { plan, updatePlan, edit, answer, phoneAnswer, gatePlan, taskAnswer, taskDrop, phonePlan });
 })();

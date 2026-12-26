@@ -138,11 +138,12 @@ Every step attempt has a log, and an agent step also has its transcript. The out
 | **Transcript** | An agent step's, the tab shown first |
 | **Log** | The step's log |
 | **Files edited** | One row per file the step changed in git, with the lines added and removed, opening to its diff |
+| **Tasks** | The tasks the step filed, **Created** and **Edited** apart |
 | **Answer** | The agent's final answer, or another step's outputs |
 
 Files edited is read from git at the step's checkpoint, whatever tool or command made the change, so every harness shows it alike.
 
-A step that filed tasks lists them in a **Tasks** section above its output, **Created** and **Edited** apart: the task's title linking to its page, its key and its tracker link. A key the mirror no longer has shows alone.
+A row of Tasks is the task's title linking to its page, its key and its tracker link. Any step that filed tasks has the tab, whatever its workflow: a report, a planning run, a run's follow-ups. A key the mirror no longer has shows alone.
 
 ### Reading a transcript
 

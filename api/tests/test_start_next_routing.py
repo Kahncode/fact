@@ -21,6 +21,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from mirror_rows import changed_since
 from pass_env import sync_pass
 from routing_env import BUILD_ID, route_raises
 from runner_github_env import runner_headers
@@ -90,6 +91,7 @@ async def test_a_scheduled_start_whose_route_raises_holds_the_task_once_and_star
     assert await _held(client) == [("Issue 1 is held: routing failed", ERROR, True)]
 
     github.issues[1].labels.remove(NEEDS_HUMAN)  # a person releases it, the error still there
+    await changed_since(app)
     await _sync(app, github)
     again = await start_next(app.state, PROJECT)
 

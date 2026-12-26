@@ -1,56 +1,58 @@
 """
 Read a project's tasks for its first sync (`fact.api.sync.first_sync`), in place of a pass's own GitHub phases.
 
-It runs the same phases (changes, crawl, hydrate) over the project's task repository again and again, until it was read
-whole or the pass's time box is up, then clears the request. Closed rows are read as often as the others, so the
-repository is read whole.
+It is a comparison of the project's task repository's open tasks (`fact.api.sync.compare`), then a read of what changed
+since that comparison started and of what is on the to-read list; it then clears the request. Closed tasks are not
+imported. A comparison that ended after the request counts, so the repository is not listed twice.
 
-Each phase saves its place (the cursor, the crawl's page, each row's last read), so after a restart, a GitHub failure,
-the rate floor or the time box, the request stays and the project's next pass goes on from there. A failure or the rate
-floor counts as a failed attempt (`first_sync.failed`), which waits; the time box and a stop of the service do not.
+The comparison and the changes save their place, so after a restart, a GitHub failure, the rate floor or the time box,
+the request stays and the project's next pass goes on from there. A failure or the rate floor counts as a failed attempt
+(`first_sync.failed`), which waits; the time box and a stop of the service do not.
 """
 
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 import httpx
+from fact.api.mirror import to_read
 from fact.api.sync import first_sync
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.changes import read_changes
-from fact.api.sync.crawl import crawl_repo
-from fact.api.sync.hydrate import hydrate_due
+from fact.api.sync.compare import compare_repo
+from fact.api.sync.read_list import ListRead, ListReader, read_repo
 from fact.core.github import GitHubError
 from fact.core.logging import get_logger
-from fact.core.settings import Settings
-from fact.core.task_mirror_models import TaskCursor
 from sqlalchemy.exc import DBAPIError
 
 log = get_logger(__name__)
 
 
 class _FailedError(Exception):
-    """The attempt fails, and waits: the config unread, or the repository's installation under the rate floor."""
+    """The attempt failed, for a reason that is no exception of its own: the rate floor, a config that cannot be read."""
 
 
 @dataclass(frozen=True)
 class FirstSync:
     whole: bool = False  # its request is cleared
     retry_at: datetime | None = None  # it failed, and is tried again then; None: it did not
+    listed: ListRead = field(default_factory=ListRead)  # what it read of the to-read list
 
 
-async def read_first(ctx: SyncContext, settings: Settings) -> FirstSync:
-    """Read the project's task repository until it was read whole or the time box is up."""
+async def read_first(ctx: SyncContext, reader: ListReader, asked_at: datetime) -> FirstSync:
+    """Read the project's task repository, its first sync asked for at `asked_at`, whole or until the time box is up."""
     log.info("task_sync_first_sync_started", project=ctx.project, repos=ctx.repos)
+    listed, task_sync = ListRead(), reader.settings.task_sync
     try:
         for repo in _repos(ctx):
-            if not await _read(ctx, repo, settings):
-                return FirstSync()
+            if not await _read(ctx, reader, repo, asked_at, listed):
+                log.info("task_sync_first_sync_box", project=ctx.project, repo=repo)
+                return FirstSync(listed=listed)
     except (_FailedError, GitHubError, httpx.HTTPError, DBAPIError) as exc:
         await ctx.session.rollback()
-        now = datetime.now(UTC)
-        return FirstSync(retry_at=await first_sync.failed(ctx.session, ctx.project, settings.task_sync, now, repr(exc)))
+        retry_at = await first_sync.failed(ctx.session, ctx.project, task_sync, datetime.now(UTC), repr(exc))
+        return FirstSync(retry_at=retry_at, listed=listed)
     await first_sync.done(ctx.session, ctx.project)
-    return FirstSync(whole=True)
+    return FirstSync(whole=True, listed=listed)
 
 
 def _repos(ctx: SyncContext) -> tuple[str, ...]:
@@ -61,21 +63,22 @@ def _repos(ctx: SyncContext) -> tuple[str, ...]:
     return ctx.repos
 
 
-async def _read(ctx: SyncContext, repo: str, settings: Settings) -> bool:
-    """Read the repository, phases after phases, until it was read whole (True) or the time box is up (False)."""
-    task_sync = settings.task_sync
-    interval = timedelta(seconds=task_sync.crawl_interval_seconds)
-    max_age = timedelta(seconds=task_sync.hydrate_max_age_seconds)
-    crawl_on = task_sync.crawl_pages_per_pass > 0
+async def _read(ctx: SyncContext, reader: ListReader, repo: str, asked_at: datetime, listed: ListRead) -> bool:
+    """Compare the repository's open tasks, then read what changed meanwhile; False when the time box is up first."""
     while True:
-        changes = await read_changes(ctx, repo)
-        crawled = await crawl_repo(ctx, repo, interval, task_sync.crawl_pages_per_pass)
-        hydrated = await hydrate_due(ctx, max_age, max_age)
-        cursor = await ctx.session.get(TaskCursor, repo)
-        if first_sync.read_whole(repo, changes, crawled, hydrated, cursor, crawl_on=crawl_on):
-            return True
-        if changes.skipped or crawled.skipped or repo.lower() in {r.lower() for r in hydrated.skipped}:
-            msg = f"{repo}: under the rate floor, or GitHub refused the hydrate's reads"
+        compared = await compare_repo(ctx, repo, asked_at)
+        changes = await read_changes(ctx, repo) if compared.finished else None
+        if compared.skipped or (changes is not None and changes.skipped):
+            msg = f"{repo}: under the rate floor"
             raise _FailedError(msg)
+        if changes is not None and changes.finished:
+            break
         if ctx.deadline.passed():
             return False
+    listed.add(await read_repo(reader, repo))
+    if listed.failed:  # what it could not read stays on the list
+        msg = f"{repo}: issues left on the to-read list"
+        raise _FailedError(msg)
+    left = ctx.deadline.passed() and await to_read.is_due(ctx.session, repo, datetime.now(UTC))
+    await ctx.session.commit()
+    return not left

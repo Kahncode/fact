@@ -37,7 +37,7 @@ async def test_the_run_page_gets_its_links_its_prs_and_the_handoff_note(
     assert detail["handoff_ref"] is None  # not ended: no note yet
     assert detail["prs"] == []
 
-    pr = {"repo": "o/r", "number": 7, "url": "https://github.com/o/r/pull/7"}
+    pr = {"repo": "Kahncode/fact", "number": 7, "url": "https://github.com/Kahncode/fact/pull/7"}
     output = {"output_type": "change_set", "state": "open", "url": pr["url"], "data": {"prs": [pr]}}
     await client.put(f"/api/v1/runs/{run['id']}/outputs/change_set", json=output)
     note = f"runs/{run['id']}/handoff.md"

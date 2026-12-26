@@ -28,5 +28,6 @@ End with the structured answer:
 - `risk`: `high` or `low`; `risk_reason`: why, in one or two sentences.
 - `door`: `one_way` or `two_way`; `door_reason`: why, in one or two sentences.
 - `security_findings`: every security problem as `{file, line, message}`, the message saying what is wrong and why it matters; an empty list when there are none.
+- `risk_confidence`, `door_confidence`, `security_confidence`: how sure you are of each answer, from 0 to 1: of `risk`, of `door`, and that there is a security problem or that there is none. 0.5 is a coin toss, 1 is certain. State what you believe after reading the change, not a high number by habit: people compare it with a classifier model's, and it changes no decision.
 - `blocker`: when blocked, what stopped you and what would unblock it.
 - `retryable`: when blocked, `true` only if the cause was temporary and outside your control (network, rate limit, a flaky service) and trying again later, with nothing changed by a person, would likely succeed. Permissions, a missing tool, an unclear or too large task are never retryable.

@@ -16,6 +16,10 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
   auto-merge (the same path, a refusal included), and the merged PR gets a comment mentioning the repository owner with
   the reasons, so they review it after the fact. A change set touching one of the rules' `review_before_merge_paths`
   (its `review_before_merge` signal) is the exception: it waits for review as under `merge`.
+- **Described again once CI is green** (`redescribe`): before classify, and each time CI is green again after a fix, a
+  resolved conflict or a rework changed the code, the step's `redescribe` session answers the PRs' text and criteria
+  from the final diff. An unmet criterion is a reason for review, and like a `review_before_merge` signal it holds the
+  change set under `merge_all` too. Without a usable answer the text stays and a person's review is asked for.
 - **A deployment approval is a person's**: CI settles without a job waiting for a person to approve its deployment
   (a GitHub environment's required reviewers; `outputs.awaiting_approval` of the CI wait), and the change set goes to
   `human_review` under any `on_green` (`hold_for_approval`), its reasons, its `prs_ready` and its PRs' `## Review`
@@ -52,6 +56,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.classification import approval_reasons
     from fact.sdk.converse import Conversation
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
+    from fact.sdk.redescribe import describe_again, keep, unmet_reasons
     from fact.sdk.review_contexts import rework_context
     from fact.sdk.review_wait import REVIEW_REPLY_STAGE
 
@@ -75,23 +80,59 @@ class ChangeSetFlow(ChangeSetCI):
         prs = await self.push()
         await run.tasks.report("prs_opened", prs=prs)
         await self.ci_loop(prs)
+        await self.redescribe()
         if self.step.on_green != "wait":
-            await self.merge_or_review(
-                await run.classifier.classify(
-                    run.prs, self.review, rules=self.step.classify_on(run), harness=self.harness
-                )
-            )
+            await self.merge_or_review(await self.classify())
         else:
             reasons = approval_reasons(run.pull_requests.approvals(run.prs))
             self.held = [*self.held, *reasons]  # told again only while a job still waits (`ask_review`)
-            await self.until_closed(list(run.prs), reasons=reasons)
+            await self.until_closed(list(run.prs), reasons=[*self.concerns, *reasons])
         return run.outputs[CHANGE_SET_KEY]
+
+    async def redescribe(self) -> None:
+        """
+        Describe a change that moved since the last time again, from its final diff, and update its open PRs.
+
+        The reasons it gave for a review before (`concerns`) are replaced wherever they were told: a later ask, and the
+        PRs' `## Review`, which a rework never classifies again.
+        """
+        step, run = self.step, self.run
+        if step.redescribe is None or not self.undescribed:
+            return
+        self.undescribed = False
+        before, answer = self.concerns, await describe_again(run, step.redescribe, self.harness)
+        if isinstance(answer, str):
+            workflow.logger.warning("%s", answer)
+            self.concerns, self.unmet = [answer], False
+        else:
+            self.review = keep(run, answer, self.review)
+            self.concerns = unmet_reasons(answer.criteria)
+            self.unmet = bool(self.concerns)
+        self.reasons = [*self.concerns, *(r for r in self.reasons if r not in before)]
+        if run.change_set is not None and (rated := run.change_set.classification) is not None:
+            reasons = [*self.concerns, *(r for r in rated.reasons if r not in before)]
+            rated = rated.model_copy(update={"reasons": reasons})
+            run.change_set = run.change_set.model_copy(update={"classification": rated})
+        await run.pull_requests.update(await step.describe_slot(step, run))
+
+    async def classify(self) -> Classification:
+        """Classify the PRs at their heads, by the step's rules and beside its classifier."""
+        step, run = self.step, self.run
+        return await run.classifier.classify(
+            run.prs,
+            self.review,
+            rules=step.classify_on(run),
+            harness=self.harness,
+            classifier=step.classifier,
+            concerns=self.concerns,
+        )
 
     async def merge_or_review(self, classification: Classification) -> None:
         """
         CI is green: merge a change set routed `auto_merge`, else relabel it, tell a person and wait for the PRs.
 
-        Under `merge_all` a change set routed `human_review` merges too, unless it touches a review-before-merge path.
+        Under `merge_all` a change set routed `human_review` merges too, unless it touches a review-before-merge path or
+        has an unmet criterion.
 
         A merge GitHub refuses as out of date takes the base and CI again, at most `max_base_syncs` times, and
         classifies again if that moved a PR's head; any other refusal goes to a person.
@@ -114,9 +155,8 @@ class ChangeSetFlow(ChangeSetCI):
             await self.take_base()
             await self.ci_loop(list(run.prs))
             if heads(run.prs) != heads(prs):  # the merge, a resolution or a CI fix changed what would merge
-                classification = await run.classifier.classify(
-                    run.prs, self.review, rules=self.step.classify_on(run), harness=self.harness
-                )
+                await self.redescribe()
+                classification = await self.classify()
             prs = list(run.prs)
             after, classification = await self.route_on_green(prs, classification, after)
         await self.until_closed(prs, reasons=classification.reasons)
@@ -128,11 +168,13 @@ class ChangeSetFlow(ChangeSetCI):
         Hold for a deployment approval, then under `merge_all` route a `human_review` change set `auto_merge`.
 
         Returns the reasons to tell once the PRs merged (`after`, those given before kept) and the classification.
-        A change set touching a review-before-merge path, or waiting on a deployment approval, stays `human_review`.
+        A change set touching a review-before-merge path, with an unmet criterion, or waiting on a deployment approval
+        stays `human_review`.
         """
         waiting = bool(self.run.pull_requests.approvals(prs))  # a deployment approval is a person's, `merge_all` or not
         classification = await self.hold_for_approval(prs, classification)
-        merge_all = self.step.on_green == "merge_all" and not reviewed_before_merge(classification) and not waiting
+        held = waiting or self.unmet or reviewed_before_merge(classification)
+        merge_all = self.step.on_green == "merge_all" and not held
         if classification.route != "human_review" or not merge_all:
             return after, classification
         reasons = [*(after or []), *(r for r in classification.reasons if r not in (after or []))]
@@ -191,6 +233,7 @@ class ChangeSetFlow(ChangeSetCI):
         left = self.step.max_approved_syncs  # every base merge after the approval counts, a conflict CI saw too
         while True:
             left -= await self.ci_loop([pr for pr in self.run.prs if (pr.repo, pr.number) == key], max_syncs=left)
+            await self.redescribe()
             current = next(pr for pr in self.run.prs if (pr.repo, pr.number) == key)
             if waits := self.run.pull_requests.approvals([current]):  # the approved job's result is not known yet
                 self.approved[key] = event
@@ -222,6 +265,7 @@ class ChangeSetFlow(ChangeSetCI):
             await self.merge_approved(approved)
         else:
             await self.ci_loop([pr for pr in self.run.prs if (pr.repo, pr.number) == key])
+            await self.redescribe()
 
     async def comment_round(self, event: ReviewEvent) -> None:
         """Answer a Comment review with replies only: nothing changes, no review is asked again, the PR waits again."""
@@ -247,7 +291,9 @@ class ChangeSetFlow(ChangeSetCI):
             self.review = await run.workflow.rework(rework_context(event, reply)) or self.review
             if self.review is not None:
                 run.criteria = list(self.review.criteria)
-            await self.push()
+            before = heads(run.prs)
+            self.undescribed = heads(await self.push()) != before or self.undescribed
             await self.ci_loop(list(run.prs))
+            await self.redescribe()
         await run.reviews.request_review(event.pr, [event.reviewer])
         await self.ask_review(run.prs)

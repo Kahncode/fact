@@ -26,8 +26,7 @@ if TYPE_CHECKING:
     from fact.worker.slots import Slots
 
 HEAD_START_S = 1.0  # how long a pool's poll is out before a less fair pool polls for the same slot
-RECONCILE_S = 30.0  # how often, while full, the runner asks Temporal which held runs are closed
-RECONCILE_OPEN_S = 3600.0  # and while a slot is free: a run kept as held keeps its sandbox (`fact.cli.kept_sandboxes`)
+RECONCILE_S = 30.0  # how often the runner asks Temporal which held runs are closed
 
 
 class Poll(SlotPermit):
@@ -90,9 +89,13 @@ class MachineSlots:
         return not any(other.turn() < turn and other.has_turn(now) for other in self.pools if other is not pool)
 
     async def reconcile_when_due(self) -> None:
-        """Free the slots of the runs whose workflow is closed: every `RECONCILE_S` while full, else `RECONCILE_OPEN_S`."""
-        every = RECONCILE_S if self.held() >= self.size else RECONCILE_OPEN_S
-        if self.clock() < self._reconciled + every:
+        """
+        Free the slots of the runs whose workflow is closed, every `RECONCILE_S`.
+
+        Also while slots are free here: a closed run's slot counts as taken for the machine's other generations
+        (`machine_generations.held_elsewhere`), and keeps its sandbox (`fact.cli.kept_sandboxes`).
+        """
+        if self.clock() < self._reconciled + RECONCILE_S:
             return
         self._reconciled = self.clock()
         for pool in self.pools:

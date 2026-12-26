@@ -25,6 +25,10 @@ export default defineConfig({
   // limited to fewer, and a worker is a browser, an API and their share of the preview server.
   workers: availableParallelism(),
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  // Only to catch a hang, as in `vite.config.ts`: a page's first load right after a reset takes 4 to 5 s when every
+  // worker loads one at once, so the default 5 s measured the machine's load. A wait fails before its test does.
+  expect: { timeout: 15_000 },
+  timeout: 60_000,
   use: { ...devices["Desktop Chrome"], baseURL: WEB_URL, trace: "retain-on-failure" },
   projects: [{ name: "chromium" }],
   webServer: {

@@ -23,29 +23,15 @@ from datetime import datetime
 from typing import Any
 
 import httpx
+from fact.core.github.pages import pages
 from fact.core.github.permissions import is_maintainer
 from fact.core.review_inputs import Comment, CommentType, ReviewEvent
 from fact.core.types import PRRef
 
-PAGE_SIZE = 100
-MAX_PAGES = 20  # 2,000 reviews or comments on one PR is far more than any real review
 APPROVED = "APPROVED"
 CHANGES_REQUESTED = "CHANGES_REQUESTED"
 COMMENTED = "COMMENTED"
 BOT = "Bot"
-
-
-async def paged(client: httpx.AsyncClient, path: str, params: dict[str, str] | None = None) -> list[dict[str, Any]]:
-    """Every item of a GitHub list endpoint, oldest first, page by page."""
-    items: list[dict[str, Any]] = []
-    for page in range(1, MAX_PAGES + 1):
-        batch = (
-            await client.get(path, params={**(params or {}), "per_page": str(PAGE_SIZE), "page": str(page)})
-        ).json()
-        items.extend(batch)
-        if len(batch) < PAGE_SIZE:
-            break
-    return items
 
 
 def mentions(body: str, slug: str) -> bool:
@@ -151,7 +137,7 @@ def review_event(  # noqa: PLR0913 - the PR as read, what the run handled, who c
 
 
 async def pr_reviews(client: httpx.AsyncClient, pr: PRRef) -> list[dict[str, Any]]:
-    return await paged(client, f"/repos/{pr.repo}/pulls/{pr.number}/reviews")
+    return await pages(client, f"/repos/{pr.repo}/pulls/{pr.number}/reviews")
 
 
 def _time(value: object) -> datetime:
@@ -197,11 +183,11 @@ async def collect(  # noqa: PLR0913 - where to read, and from when
     """
     found: list[Comment] = []
     if pull_request:
-        reviews = await paged(client, f"/repos/{repo}/pulls/{number}/reviews")
+        reviews = await pages(client, f"/repos/{repo}/pulls/{number}/reviews")
         found += [_comment(r, "review", "submitted_at") for r in reviews if by_person(r) and r.get("submitted_at")]
-        inline = await paged(client, f"/repos/{repo}/pulls/{number}/comments")
+        inline = await pages(client, f"/repos/{repo}/pulls/{number}/comments")
         found += [_comment(c, "review_comment") for c in inline if by_person(c)]
-    conversation = await paged(client, f"/repos/{repo}/issues/{number}/comments")
+    conversation = await pages(client, f"/repos/{repo}/issues/{number}/comments")
     found += [_comment(c, "comment") for c in conversation if by_person(c)]
     wanted = [c for c in found if c.body.strip() and _wanted(c, since, review_id)]
     if mention is not None:

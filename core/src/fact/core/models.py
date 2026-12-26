@@ -18,6 +18,7 @@ from decimal import Decimal
 from typing import Any
 
 from fact.core.access_models import ProjectAccess, User  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.analysis_models import AnalysisRequest  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.audit_models import AuditEntry, PoolAuditEntry  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.auth_models import ApiToken, PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.benchmarks import BenchmarkTask  # noqa: F401 (registers the benchmark tables on Base.metadata)
@@ -35,12 +36,12 @@ from fact.core.enums import (
     StepStatus,
 )
 from fact.core.exposures import RunExposure  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.mixin_columns import DeletedFiles, QuietTimes, WaitingStart
 from fact.core.model_columns import USD, _ts, new_id
 from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.project_sync_models import ProjectSync
 from fact.core.push_models import OpenView, PushCheck, PushDevice  # noqa: F401 (registers their tables on Base.metadata)
-from fact.core.quiet_models import QuietTimes, WaitingStart
 from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
     GitHubDispatch,
@@ -56,9 +57,10 @@ from fact.core.scheduler_models import (  # noqa: F401 (registers their tables o
     SchedulerSwitch,
     UsageGateAnswer,
 )
-from fact.core.score_models import RunScore  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.score_models import RunScore  # noqa: F401 (registers its tables on Base.metadata)
 from fact.core.scorers import ScorerRow  # noqa: F401 (registers its table on Base.metadata)
-from fact.core.task_mirror_models import MirroredTask, SyncLease, TaskCursor, TaskLink  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.stage_manifest_models import StageManifest
+from fact.core.task_mirror_models import MirroredTask, SyncLease, TaskCursor, TaskLink, TaskToRead  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.version_models import BreakingUpgrade, FactoryVersion  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (
@@ -123,11 +125,6 @@ class Project(QuietTimes, ProjectSync, Base):
     # secret names of theirs its runner last reported lacking; None: not reported yet
     chat_choices: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     choices_missing: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
-    # its first sync (`fact.api.sync.first_sync`): when going live asked for it, None once it was read whole (or never
-    # asked: fact's own tasks), and the failures since. `first_sync_retry_at` is unused: `sync_due_at` says when
-    first_sync_requested_at: Mapped[datetime | None] = _ts()
-    first_sync_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    first_sync_retry_at: Mapped[datetime | None] = _ts()
     # New project's choices (`OnboardingChoices`), which onboarding's starter `project.yaml` is written from
     onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
@@ -148,8 +145,10 @@ class Repository(Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class Run(WaitingStart, Base):
+class Run(WaitingStart, DeletedFiles, StageManifest, Base):
     __tablename__ = "runs"
+    # both mixins' indexes: SQLAlchemy would take the first mixin's alone
+    __table_args__ = (*DeletedFiles.__table_args__, *StageManifest.__table_args__)
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     workflow_id: Mapped[str] = mapped_column(String(200), unique=True)
@@ -188,9 +187,6 @@ class Run(WaitingStart, Base):
     # the variant forced on it (`fact.core.benchmarks.Forced`: Compare, Run on a task); None: every one assigned
     forced_experiment: Mapped[str | None] = mapped_column(String(100))
     forced_variant: Mapped[str | None] = mapped_column(String(100))
-    # the workflow's stage manifest at its start (`Workflow.manifest()`): the graph the UI draws; None before that. Most of
-    # a row's bytes, so a query that uses it asks (`undefer`) and any other read raises
-    manifest: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, deferred=True, deferred_raiseload=True)
     # why a `needs_human` run ended, when a framework loop said (`fact.core.run_end.RunEnd`): the held card's reason
     end: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     # its task's mirror row, once mirrored: a row a run references is never deleted, it stays closed

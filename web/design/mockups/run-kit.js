@@ -22,11 +22,13 @@ const RUNS_KIT = (() => {
     const how = run.merged ? `<li class="cap" style="font-size:14px" aria-label="How it merged">${run.merged}</li>` : "";
     return `<ul class="fx-prs" aria-label="Pull requests">${run.prs.map(item).join("")}${how}</ul>`;
   }
-  /** Add instruction and Stop while the run goes; off, with why in their tooltip, for a viewer who may not act. */
+  /** Add instruction and Stop while the run goes, Add to benchmarks once it succeeded and its task is done (a
+   * tracker's task, never fact's own); off, with why in their tooltip, for a viewer who may not act. */
   function actions(run, off) {
-    if (run.status === "passed" || run.status === "failed" || run.ended) return "";
     const why = off ? { disabled: true } : {};
     const wrap = (html) => (off ? `<span title="${off}">${html}</span>` : html);
+    const bench = run.key?.startsWith("#") && run.ended && run.status === "passed" ? wrap(btn("Add to benchmarks", { icon: "benchmark", to: ["improve-benchmark", "Never run"], ...why })) : "";
+    if (run.status === "passed" || run.status === "failed" || run.ended) return bench;
     return wrap(btn("Add instruction", { icon: "instruct", ...why })) + wrap(btn("Stop", { variant: "destructive", icon: "stop", ...why }));
   }
   function header(run, { off, below = "" } = {}) {
@@ -40,11 +42,12 @@ const RUNS_KIT = (() => {
   // ---- the graph (run-graph.js): the standard workflow's alternative paths and its box for asking a person ----
   /** `run.alts`: each alternative's [status, seconds, attempts] by label, and which edges it took; `run.asked`: the
    * main index of the stage that asked, with the box's nodes' statuses. Untouched ones are not started, or not needed
-   * once the run ended. */
+   * once the run ended or the stage they leave from passed and the run went on. */
   function shapeOf(run) {
     const idle = run.ended ? "not_needed" : "not_started";
     const alt = (from, label, executor, more) => {
-      const [status = idle, seconds = null, attempts = 1, taken = []] = run.alts?.[label] ?? [];
+      const passed = run.nodes[from][2] === "passed" && ran(run.nodes[from + 1]?.[2] ?? "not_started");
+      const [status = passed ? "not_needed" : idle, seconds = null, attempts = 1, taken = []] = run.alts?.[label] ?? [];
       return { from, node: [label, executor, status, seconds, attempts], taken, ...more };
     };
     const asked = run.asked;
@@ -58,8 +61,8 @@ const RUNS_KIT = (() => {
   const graph = (run, opts = {}) => RUN_GRAPH.graph(run.nodes, { loops: run.loops ?? [], ...shapeOf(run), ...opts });
   /** The narrow layout's Graph: the nodes one under the other. */
   function vgraph(nodes, to) {
-    const one = ([label, executor, status, seconds, attempts = 1, , limit]) =>
-      `<button class="fx-node ${status === "not_started" ? "todo" : status}"${go(...to)}><span class="n">${ran(status) ? dot(DOT[status]) : ""}${icon(EXEC[executor])}<span class="l">${label}</span>${attempts > 1 ? `<span class="x">×${attempts}</span>` : ""}</span>${ran(status) ? `<span class="m"><span>${WORD[status]}</span><span>${dur(seconds)}</span></span>` : ""}${RUN_GRAPH.limitLine(limit)}</button>`;
+    const one = ([label, executor, status, seconds, attempts = 1, , limit, warning]) =>
+      `<button class="fx-node ${status === "not_started" ? "todo" : status}"${go(...to)}><span class="n">${ran(status) ? dot(DOT[status]) : ""}${icon(EXEC[executor])}<span class="l">${label}</span>${RUN_GRAPH.warnMark(warning)}${attempts > 1 ? `<span class="x">×${attempts}</span>` : ""}</span>${ran(status) ? `<span class="m"><span>${WORD[status]}</span><span>${dur(seconds)}</span></span>` : ""}${RUN_GRAPH.limitLine(limit)}</button>`;
     return `<div class="fx-vgraph">${nodes.map((n, i) => (i ? `<i class="e ${ran(n[2]) ? "" : "u"}"></i>` : "") + one(n)).join("")}</div>`;
   }
 

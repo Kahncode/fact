@@ -1,7 +1,7 @@
 """
 The product events of tasks and the Inbox at their places (`fact.api.analytics_tasks`), through a stub PostHog client.
 
-Each carries the signed-in person, the project as its group, and the time since the task was created in GitHub.
+Each carries the signed-in person, the project's id, and the time since the task was created in GitHub.
 """
 
 from collections.abc import Iterator
@@ -91,15 +91,16 @@ async def test_a_task_action_sends_its_event_with_the_time_since_the_task_was_cr
 
     assert response.status_code == HTTPStatus.OK, response.text
     sent = posthog.one(analytics_event)
-    assert (sent.person, sent.groups) == (str(user_id), {"project": str(project_id)})
+    assert (sent.person, sent.project) == (str(user_id), project_id)
     assert list(sent.properties) == ["seconds_since_created"]
     assert _since_created(sent.properties["seconds_since_created"])
 
 
 async def test_a_refused_action_sends_nothing(app: FastAPI, github: MirrorGitHub, posthog: StubPostHog) -> None:
+    github.add(9, "type:human")
     ada, _, _ = await _member(app, github)
     async with ada:
-        response = await ada.post(f"{TASKS}/gh:acme/app%231/ready")  # an idea is never marked ready
+        response = await ada.post(f"{TASKS}/gh:acme/app%239/ready")  # a human task is never marked ready
 
     assert response.status_code == HTTPStatus.CONFLICT
     assert posthog.of(AnalyticsEvent.TASK_MARKED_READY) == []
@@ -131,7 +132,7 @@ async def test_reading_an_item_that_only_informs_resolves_it_read_by_its_reader(
 
     assert response.status_code == HTTPStatus.OK, response.text
     sent = posthog.one(AnalyticsEvent.INBOX_ITEM_RESOLVED)
-    assert (sent.person, sent.groups) == (str(user_id), {"project": str(project_id)})
+    assert (sent.person, sent.project) == (str(user_id), project_id)
     assert sent.properties["notification_type"] == "run_finished"
     assert sent.properties["how"] == "read"
     assert isinstance(sent.properties["seconds_open"], int)
@@ -147,5 +148,5 @@ async def test_an_item_whose_hold_is_released_resolves_by_itself_with_no_person(
         await ada.post(f"{TASKS}/gh:acme/app%235/release")
 
     sent = posthog.one(AnalyticsEvent.INBOX_ITEM_RESOLVED)
-    assert (sent.person, sent.groups) == (None, {"project": str(project_id)})
+    assert (sent.person, sent.project) == (None, project_id)
     assert (sent.properties["notification_type"], sent.properties["how"]) == ("task_held", "by_itself")

@@ -12,10 +12,12 @@ from fact.api.task_sources import key_source
 from fact.core.config_files import ConfigError
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.logging import get_logger
+from fact.core.models import Run
 from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.settings import Settings
 from fact.core.tasks import is_gate_chat_task, is_session_task
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -30,6 +32,13 @@ async def refuse_start(
     active = await active_run_id(session, found.ref.name, found.check.task.key)
     if active is not None and active != waiting:
         detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+
+
+async def refuse_dry_restart(session: AsyncSession, restart_of: str | None) -> None:
+    """Refuse (409) to start a dry run again: a restart is a live run, which may push and open a PR."""
+    if restart_of is not None and await session.scalar(select(Run.dry).where(Run.id == restart_of)):
+        detail = f"{restart_of} is a dry run: it is never started again"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
 
 

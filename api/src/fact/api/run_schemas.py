@@ -12,6 +12,7 @@ from fact.core.enums import (
     RunOutcome,
     RunStatus,
     RunTrigger,
+    StagePlace,
     StartedBy,
     StepExecutor,
     StepOutcome,
@@ -23,12 +24,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ManifestStage(BaseModel):
-    """One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back."""
+    """
+    One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.
+
+    `place` says where it stands in the graph. A stage on an alternative path `leaves_from` a stage of the main path and
+    `returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere.
+    """
 
     id: str
     label: str
     executor: StepExecutor
     loops_to: str | None = None
+    place: StagePlace = StagePlace.MAIN_PATH
+    leaves_from: str | None = None
+    returns_to: str | None = None
 
 
 class RunCreate(BaseModel):
@@ -103,7 +112,7 @@ class StepOut(BaseModel):
     run_id: str
     stage_id: str
     name: str | None
-    executor: str
+    executor: StepExecutor
     attempt: int
     status: str
     outcome: str | None
@@ -207,6 +216,8 @@ class RunOut(BaseModel):
     cost_usd: Decimal
     cost_unknown_steps: int
     human_touches: int
+    # when fact deleted its files (logs, transcripts, diffs), 30 days after it ended; None: they are still there
+    files_deleted_at: datetime | None = None
     outputs: list[OutputOut] = Field(default_factory=list)  # what the run produced, as its steps recorded it
 
 

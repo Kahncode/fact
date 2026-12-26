@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import { ANSWER_FIRST } from "@/lib/chat-questions";
 
 // What the session page reads of its run, by variant (docs/spec/ui-chats.md, Planning view; AI edit):
 // an output's data, and why AI edit's Open PR is off.
@@ -18,6 +19,7 @@ export function openPrWhy(live: Session | undefined, stale: boolean): string | u
   if (!live) return "The agent has not started yet";
   if (live.state === "committing") return "The PR is being opened";
   if (live.state !== "waiting" || stale) return "The agent is working: wait for its answer";
+  if (live.questions?.length) return ANSWER_FIRST;
   if (live.saving) return SAVING;
   if (live.commit_error != null)
     return "The PR was not opened: Try again, or ask the agent for a change";

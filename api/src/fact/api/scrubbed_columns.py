@@ -26,6 +26,8 @@ SCRUBBED = frozenset({
     "steps.instructions",  # a person's instructions an agent step received
     "steps.outputs",  # summaries, answers, a gate's note
     "task_messages.body",  # the conversation
+    "task_messages.questions",  # what the agent asks in it
+    "task_messages.answers",  # a person's, in their own words too
     "tasks.title",  # the tracker's text, a person's
     "tasks.body",
     "tasks.route_held_for",  # a routing error, from the project's code
@@ -126,6 +128,11 @@ EXEMPT: dict[str, str] = {
     "run_scores.scorer": _NAME,
     "run_scores.scorer_version": "a git tree hash",
     "run_scores.scoring_run_id": _ID,
+    "scoring_run_targets.scoring_run_id": _ID,
+    "scoring_run_targets.run_id": _ID,
+    "analysis_requests.experiment": "an experiment's name, from the project's config",
+    "analysis_requests.scorers": "scorers' names, from the project's config",
+    "analysis_requests.run_id": _ID,
     "runs.scores_runs": "the ids of the runs a scoring run scores",
     "runs.waiting_start": "two switches of a start (`WaitingStart`): its instructions are `pending_instructions`",
     "scorers.name": _NAME,
@@ -178,6 +185,7 @@ EXEMPT: dict[str, str] = {
     "runs.forced_experiment": "the experiment a person forced, from the project's config",
     "runs.forced_variant": "the variant a person forced, from the project's config",
     "runs.manifest": "the workflow's stage graph, from its code",
+    "runs.manifest_shape": _HASH,
     "sign_in_codes.code_hash": _HASH,
     "runs.pool": _NAME,
     "steps.id": _ID,
@@ -197,12 +205,16 @@ EXEMPT: dict[str, str] = {
     "steps.transcript_ref": "an artifact key",
     "steps.changes_ref": "an artifact key",
     "sync_leases.name": _ENUM,
-    "sync_leases.holder": "unused",
-    "sync_leases.subject": "unused",
+    "sync_leases.holder": "a process id fact makes",
+    "sync_leases.subject": _NAME,
     "sync_leases.check_in_id": "unused",
     "task_cursors.repo": _NAME,
     "task_cursors.etag": "GitHub's ETag",
+    "task_cursors.compare_after": "GitHub's page cursor",
     "task_cursors.budgets": "GitHub's rate limit numbers",
+    "tasks_to_read.key": _ID,
+    "tasks_to_read.repo": _NAME,
+    "tasks_to_read.mark": "a random id",
     "task_messages.task_key": _ID,
     "task_messages.run_id": _ID,
     "task_messages.key": _ID,

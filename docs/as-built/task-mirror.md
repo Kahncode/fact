@@ -10,7 +10,9 @@ For an issue the mirror is a cache that GitHub always overrides. For an [interna
 
 A full row keeps the body, so a task's page never waits on the tracker. It also stores what fact computes: `waiting_on`, `gated_by` (its nearest ancestor not marked ready), `waits_on_open` and `waits_on_sub_issues` (what a query cannot read of the `waiting_on` list), the issue's trust, and why it was last held.
 
-`task_cursors` holds one row per task repository: how far its changes are read, the ETag of that read, the crawl's next page and the rate budgets last seen.
+`task_cursors` holds one row per task repository: how far its changes are read, the ETag of that read, the place of its [comparison](#comparison) and when the last one ended, and the rate budgets last seen.
+
+`tasks_to_read` is the [to-read list](#the-to-read-list), one row per issue to read again.
 
 `runs.task_id` points a run at its task's row. It is set at the start when the row exists, and by every save of the row for runs not linked yet.
 
@@ -46,22 +48,48 @@ The scheduler and the Tasks page read only the rows they need too ([scheduler](s
 
 ## Saving issues
 
-`save_issues` (`api/src/fact/api/mirror/save.py`) writes issues read from GitHub, one or a batch: the webhook, a hydrate, a write-through and the sync's three phases all use it.
+`save_issues` (`api/src/fact/api/mirror/save.py`) writes issues read from GitHub, one or a batch: a hydrate, a write-through, the to-read list and the comparison all use it.
 
 - It reads the batch's rows, the rows they name and the batch's links in a few queries, however large the batch, and writes only the rows and links that differ.
-- It marks the batch as read (`synced_at`, `relations_synced_at`) in one statement. A batch where nothing changed writes nothing else to `tasks`.
-- It reads no body. A body is written when the issue's `updated_at` moved, or when the row was last read within 2 seconds of it: GitHub's time counts whole seconds, so an edit later in the same second shows no new time.
-- It settles what the change moves. The caller commits once, so a failure leaves neither the change nor half of its effects.
+- What it wrote is marked as read (`synced_at`) in one statement. A hydrate marks an unchanged row too, so a task's page knows how fresh it is; the list and the comparison write nothing for one.
+- It reads no body. A body is written when the issue's `updated_at` moved. GitHub's time counts whole seconds, so a row last read within 2 seconds of it may miss an edit: its body is compared in the database, and written if it differs.
+- A row read from GitHub after the batch was asked for is left as it is. Two reads may be saved in the other order than they were made, and a page of the comparison takes seconds to judge.
+- An issue named for the first time in a `Depends on` goes on the to-read list, as nothing told its state.
+- It settles what the change moves, and returns the fields that differed and the projects where something the scheduler reads changed. The caller commits once, so a failure leaves neither the change nor half of its effects.
 
 ## Hydrating one task
 
 `POST /tasks/{key}/hydrate` re-reads one issue with its parent, sub-issues and blocked-by links in one GraphQL query and [saves](#saving-issues) it. An issue GitHub no longer has leaves the mirror.
 
-Hydrating is also what the [webhook](#github-webhooks), the scheduler's re-read of a candidate and a person's actions on a task do. When it changes what the scheduler reads (project, state, labels, `waiting_on`, `gated_by`, priority, trust), it fills the project's pools: a merged run frees its dependents at once.
+Hydrating is also what the scheduler's re-read of a candidate and a person's actions on a task do. When it changes what the scheduler reads (project, state, labels, `waiting_on`, `gated_by`, priority, trust), it fills the project's pools: a merged run frees its dependents at once.
 
 A hydrate that meets another writer of the same rows reads the issue again and writes it over theirs, at most 3 times in all, then fails. That writer is the sync inserting the same new row (an `IntegrityError`) or, on Postgres, writing the same rows in another order (a deadlock, SQLSTATE `40P01`, which Postgres ends one of the two transactions on). Both are *write conflicts* (`fact.api.mirror.conflicts`); any other database error, a lost connection included, is raised at once.
 
 The worker never touches the database. It calls this route after its write-backs.
+
+## The to-read list
+
+Whatever learns that an issue may have changed puts its key on `tasks_to_read` (`fact.api.mirror.to_read`), in the transaction that records how it learnt it: an issue webhook with its delivery, the changes phase with its cursor, the comparison with its place. `read_repo` (`fact.api.sync.read_list`) reads it, for all of these:
+
+- the API, after it answered an issue webhook, for the repositories the event names;
+- the sync service, every 5 seconds, whatever is due: what a restart or a failure left;
+- a pass, before its actions, and a first sync, before it ends.
+
+It reads up to 100 issues of one repository in one GraphQL query, with no transaction open while GitHub answers, then saves them and takes them off the list in one transaction. After each batch the pools of the projects it changed are filled; a pass leaves that to its last phase.
+
+**Added again.** A row carries a `mark`, new at each addition. An issue is taken off only while its mark is the one the reader took, so one added again meanwhile stays, and is read once more.
+
+**One batch per repository at a time.** A reader holds the repository's row of `sync_leases`, `to_read:<hash of its name>`, for one batch. Whoever finds it held leaves. Its holder looks at the list again after releasing it, so an issue added meanwhile waits for nobody. A burst of webhooks is thus read in a few batches.
+
+**Failures.** A failed read puts its issues off by 30 seconds, doubled at each failure, at most an hour, and ends the reading of that repository until the next look. Adding the issue again makes it due at once. An issue that failed 3 times is read alone, so it holds no other back.
+
+**Rate budget.** The sync service leaves a repository whose GraphQL budget is under `task_sync.rate_floor`. The API reads after a webhook whatever is left of it.
+
+**Gone.** An issue a batch did not return is read again alone, and leaves the mirror only when GitHub confirms it is gone or moved to another key. A repository the token cannot see is a failed read, not its issues gone.
+
+**Not followed.** An issue in no project's task repository that no task names is taken off unread. The webhook does not check it, as that reads the projects' configs. A pass does not read them: it knows who syncs a repository from `projects.task_repo`.
+
+**Conflicts.** A batch that meets a write conflict is saved again, 3 times in all, then issue by issue, each 3 times. An issue that conflicts even so is logged as `tasks_to_read_conflict` and put off.
 
 ## The task sync
 
@@ -85,19 +113,19 @@ How a pass ends decides when the project is due next:
 
 A failing or slow project therefore takes one place and delays no other.
 
-Every 5 seconds (`task_sync.look_seconds`), and as soon as a pass ends, the service looks for work in one query (`fact.api.sync.due.look`): whether a project is due, or a check on people's devices, which it has the API do ([On a device](gates-and-notifications.md#on-a-device)). Finding nothing, it locks and writes nothing. Each pass that ends asks for a check of its project's people.
+Every 5 seconds (`task_sync.look_seconds`), and as soon as a pass ends, the service looks for work in one query (`fact.api.sync.due.look`): whether a project is due, an issue is left on the [to-read list](#the-to-read-list), which it then reads beside the passes, or a check on people's devices, which it has the API do ([On a device](gates-and-notifications.md#on-a-device)). Finding nothing, it locks and writes nothing. Each pass that ends asks for a check of its project's people.
 
 On SIGTERM, SIGINT, Windows' SIGBREAK or `fact dev`'s stop file, the time boxes pass at once, so each phase ends at its next check; what is still running 10 seconds later is cancelled.
 
 `fact dev` runs the same service with a pass every 10 minutes and a box of 60 seconds (`task_sync.dev_interval_seconds`, `task_sync.dev_max_seconds`, passed as `--interval-seconds` and `--max-seconds`). `--once` gives every project that is not quiet one pass now, due or not, and exits, with 1 when another process was passing over one.
 
-Work about no project runs once a day on its own (`fact.api.sync.daily`): the old webhook deliveries are deleted. The `daily` row of `sync_leases` keeps when it last ran, so of two instances one does it. The table's other columns, and `projects.first_sync_retry_at`, are unused.
+Work about no project runs once a day on its own (`fact.api.sync.daily`): the old webhook deliveries are deleted, then, on the hosted factory, the files of runs that ended over 30 days ago, every project's, a quiet one's too ([retention](artifacts-and-streams.md#retention)). The `daily` row of `sync_leases` keeps when it last ran, so of two instances one does it. The table's other rows are the to-read list's leases; its `ended_at` and `check_in_id`, and `projects.first_sync_retry_at`, are unused.
 
-The time box is checked between pages and batches, so a pass may overrun it by one request. What it did not reach, the project's next pass reads first. A failing step is logged and the pass goes on.
+The time box is checked between pages and batches, so a pass may overrun it by one request. The project's next pass goes on from what it did not reach. A failing step is logged and the pass goes on.
 
 The pass commits before it waits on GitHub and after each action, so it never holds SQLite's write lock, or Postgres's row locks, over a network call.
 
-A write conflict with the webhook or a hydrate never ends the pass. A project's schedule files, a changes or crawl page, or the sweep, that meets one is rolled back and left for the next pass. What an action wrote on GitHub and cannot save is read by the next pass, as its issue changed. Any other database error ends the pass.
+A write conflict with the webhook or a hydrate never ends the pass. A project's schedule files, a changes or comparison page, or the sweep, that meets one is rolled back and left for the next pass. What an action wrote on GitHub and cannot save is read by the next pass, as its issue changed. Any other database error ends the pass.
 
 A repository whose last seen rate budget is under `task_sync.rate_floor` (500) is skipped until that budget resets. Budgets are kept on the cursor, so the next pass knows them.
 
@@ -111,9 +139,11 @@ Until a project's own pass or catch-up first reads its config, `task_repo` is NU
 
 Going live records `first_sync_requested_at` on a project whose tasks are GitHub issues, in the transaction that makes it active (`fact.api.onboarding_activation.activate`). A project with fact's own tasks gets none.
 
-The project is due at once, ahead of all others, and its first sync is its first pass (`fact.api.sync.first_sync_run`). In place of the pass's changes, crawl and hydrate phases, it runs those three over and over until the repository was read whole: its changes to the end, its crawl lap done and every row of it hydrated. It then clears the request and, as any pass, fills the project's pools. One the time box cut goes on at once in the next pass.
+The project is due at once, ahead of all others, and its first sync is its first pass (`fact.api.sync.first_sync_run`). In place of the pass's changes, comparison and to-read phases, it is a [comparison](#comparison) of the repository's open tasks, then its changes since the comparison started, then what is on the to-read list for it. It then clears the request and, as any pass, fills the project's pools. Closed tasks are not imported: the cursor of the changes starts when the first comparison did. One the time box cut goes on at once in the next pass.
 
-A GitHub failure, an error or the rate floor leaves the request and makes the project due again after 30 seconds, doubled at each failure, at most 30 minutes (`first_sync_failures` on the project counts them). The phases keep their place (the cursor, the crawl's page, each row's last read), so the next attempt, after a restart too, goes on from there.
+A comparison that ended after the request counts, so the repository is not listed twice.
+
+A GitHub failure, an error or the rate floor leaves the request and makes the project due again after 30 seconds, doubled at each failure, at most 30 minutes (`first_sync_failures` on the project counts them). The comparison and the changes keep their place on the cursor, so the next attempt, after a restart too, goes on from there.
 
 `ProjectOut.first_sync_requested` says whether the request is still there. Until it is cleared, the Tasks tab says "Reading tasks from GitHub…" in every view, in place of its empty state or above the tasks already read. The hints of the tasks read and of the project refresh the tab within 30 seconds, and the task lists are read once more when the request goes, so it updates without a reload (`web/src/lib/reading-tasks.ts`).
 
@@ -123,14 +153,14 @@ A pass runs these over its project:
 
 1. **Schedules**: its `.fact/schedules/`, then Temporal's Schedules ([internal tasks](internal-tasks.md)).
 2. **Changes**: the issues updated since the cursor.
-3. **Crawl**: a slow listing of the whole repository.
-4. **Hydrate**: rows not read for a while, and undecided trust.
+3. **Comparison**: each repository's open tasks, once a day.
+4. **To-read list**: what the phases before put on it, with the issues [no event tells about](#what-no-event-tells).
 5. **Actions**: finished parents closed; tasks held.
 6. **Pull requests**: the change sets finished runs left open, the backstop of the `pull_request` `closed` webhook.
 7. **Access**: people's roles older than their limit ([auth](auth.md)).
 8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold.
 9. **Runs**: the database and Temporal brought in step, both ways.
-10. **Starts**: its due benchmark fill and experiment analyses unless it is paused, then `start_next` for its pools.
+10. **Starts**: its due benchmark fill and experiment analyses unless it is paused, the [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, then `start_next` for its pools and those of any other project whose tasks an issue it read moved.
 
 An onboarding project has no tasks to read; its pass makes it live once its `.fact/` is valid ([onboarding](onboarding.md)).
 
@@ -148,27 +178,32 @@ The listing is read from `since` in REST, oldest update first, and the cursor is
 
 The cursor is inclusive: the issue at the boundary is read once more after a change. An exclusive one could miss an issue updated later in the same second.
 
-A REST listing carries no relations. An issue that changed has its relations and trust marked unread, and the hydrate phase reads it first.
+Nothing is taken from the listing but the keys. An issue that is a task, or that the mirror follows (a PR a task depends on too), goes on the to-read list in the transaction that moves the cursor. A closed task reopened without its webhook comes back this way.
 
-### Crawl
+A repository without a cursor is left to its first comparison, which sets it: read from the beginning, the changes would import its whole history.
 
-Every 24 hours (`task_sync.crawl_interval_seconds`) a lap lists each repository whole, at most 5 pages of 100 a pass, and reads each `fact:*` issue that has no full row. A repository never crawled starts at once.
+### Comparison
 
-The other phases see only what changed and what is already mirrored, so a row lost to a restored backup or a bug would never come back without it. The crawl only adds and updates, so it cannot cause the loss it repairs.
+Once a day (`COMPARE_EVERY` in `api/src/fact/api/sync/compare.py`), a repository's open `fact:*` issues are listed with their relations in GraphQL, 100 a page, the oldest first, and [saved](#saving-issues) where they differ. The query names the repository's `fact:*` labels, read first, so its other issues cost nothing.
 
-The missing issues are read in one GraphQL batch with their relations, not taken from the REST listing. Each is then read once, and the hydrate phase has nothing left to do for it.
+It exists because GitHub does not change an issue's `updated_at` when a sub-issue or a blocked-by link is added, a deleted issue leaves no trace, and a row lost to a restored backup or a bug would never come back.
 
-A lap after the first that had to add a row logs `task_sync_crawl_drift` at error level, which is the mirror's only drift monitor. An admin starts a lap with `POST /projects/{project}/task-crawl`.
+A task open in the mirror, created in the span a page covers, that the page does not hold goes on the to-read list, whose reader finds it closed, unlabeled, moved or gone. The comparison itself removes nothing.
 
-### Hydrate
+Each page is saved with the comparison's place on the cursor (GitHub's page cursor and the creation of the last issue listed). A time box or a restart in the middle leaves the next pass where it stopped, and one going on for a day starts again. The repository compared the longest ago goes first. A comparison that finds nothing writes its cursor and no task.
 
-Rows not read within 10 minutes (`task_sync.hydrate_max_age_seconds`) are read again, the oldest first, in GraphQL batches of 100. A closed row is read again only after a day (`task_sync.hydrate_closed_max_age_seconds`). This phase exists because GitHub does not change an issue's `updated_at` when a sub-issue or a blocked-by link is added.
+Each correction is logged as `task_sync_corrected` with the task and the fields that differed (`missing` for a task the mirror lacked, `deleted` or `transferred` for one gone). It is the mirror's drift monitor. A repository's first comparison logs none, as everything is new. `task_sync_compared` sums each one up.
 
-The mirror keeps every closed task, so with one age for all, each hourly pass re-read and rewrote the whole history. A closed issue that changed has its relations marked unread, so it is still read at the next pass. A first sync keeps the 10 minutes for closed rows too, so it reads its whole repository before it completes.
+An admin asks for one at the next pass with `POST /projects/{project}/task-comparison`.
 
-A row a batch did not return is read again alone, and leaves the mirror only when GitHub confirms it is gone or moved to another key. Every ready issue whose trust is undecided is read each pass, whatever its age.
+### What no event tells
 
-A batch is read whole from GitHub first (the batch, the single reads, the trust lookups), with no transaction open, and then saved in one short transaction. Calling GitHub between its writes once held their locks long enough to deadlock with a webhook, which ended the pass. A batch that meets a write conflict is saved again, 3 times in all, then issue by issue, each 3 times; an issue that conflicts even so is logged as `task_sync_hydrate_conflict`, left for the next pass and not taken again this pass, so the phase cannot spin on it.
+Each pass puts on the to-read list, from the mirror alone and never a closed task (`fact.api.sync.unannounced`):
+
+- every open ready issue whose trust is undecided;
+- an issue whose state was never read;
+- an open issue that one of its project's tasks names in a repository no awake project syncs, as the task waits on its state;
+- a task of its project left open in a repository the project's config no longer names, which then stops being one.
 
 ### Actions
 
@@ -180,7 +215,7 @@ Each action reads its candidates alone, by a query on what their rows store, wit
 
 ### Pull requests
 
-Once a run's workflow has closed, nothing records its change set again. Each pass reads the PRs of every finished run whose change set is open, whatever the run's outcome, and records it `merged` or `closed` once none is open.
+Once a run's workflow has closed, nothing records its change set again. Each pass reads the PRs of every finished run whose change set is open, whatever the run's outcome, and records it `merged` or `closed` once none is open. One naming a repository that is none of the project's [confirmed](projects.md#a-repository-is-confirmed-once) ones is skipped.
 
 ### Runs that ended without saying so
 
@@ -190,7 +225,7 @@ Each run open in the database and created over 5 minutes ago is looked up in Tem
 
 | Temporal says | The run is recorded |
 | --- | --- |
-| completed | `finished`, with its result's outcome and outputs, at its close time |
+| completed | `finished`, with its result's outcome and outputs, at its close time. A change set the API would [refuse](api.md#outputs) is left out |
 | failed, terminated, timed out or canceled | `stopped`, its task held as after a forced stop |
 | not found | `stopped`, reason `lost` |
 | anything else | unchanged |
@@ -203,7 +238,7 @@ The database is the record and Temporal is derived from it. The two disagree aft
 
 A lost run's task is not held. It is started again once, as a [restart](scheduler.md#slots) with dependencies overridden, which a pool's pause and the project's budget hold, and the new run gets a handoff note naming the lost one and saying its pushed work is on the branch.
 
-Three are not started again: a planning run, whose draft is kept in Chats; a task that was closed or dropped; and a run that was itself a lost run's restart, whose task is held so that nothing loops.
+Four are not started again: a planning run, whose draft is kept in Chats; a dry run (a benchmark's or a scoring run), as a restart is a live run that may push and open a PR; a task that was closed or dropped; and a run that was itself a lost run's restart, whose task is held so that nothing loops.
 
 The reverse is an open workflow over 5 minutes old that no run row holds. It is terminated with the reason `orphan: no run in the factory database`. The `fire_schedule` workflows have no run row and are never terminated.
 
@@ -211,12 +246,12 @@ The reverse is an open workflow over 5 minutes old that no run row holds. It is 
 
 `POST /github/webhook` takes the App's deliveries when `github_webhooks` is on. A delivery must carry a valid HMAC signature of `github_webhook_secret`.
 
-A delivery about a repository only [quiet projects](scheduler.md#a-quiet-project) use is answered and dropped, with nothing stored ([GitHub](github.md#webhooks)). For any other, the delivery's id is committed first, then the answer is sent and the delivery handled. GitHub waits 10 seconds at most, and handling can take longer. A repeated id does nothing; a delivery whose handling failed is forgotten, so its redelivery is handled. Ids older than 30 days are deleted once a day.
+A delivery about a repository only [quiet projects](scheduler.md#a-quiet-project) use is answered and dropped, with nothing stored ([GitHub](github.md#webhooks)). For any other, the delivery's id is committed first, with the issues an issue event names on the [to-read list](#the-to-read-list), then the answer is sent and the delivery handled. A restart after the answer therefore loses no issue. GitHub waits 10 seconds at most, and handling can take longer. A repeated id does nothing; a delivery whose handling failed is forgotten, so its redelivery is handled. Ids older than 30 days are deleted once a day.
 
 | Event | Effect |
 | --- | --- |
-| An issue, its sub-issues or its dependencies | the issues named are hydrated, one delivery at a time, and their pools filled |
-| A label renamed or deleted | the mirrored issues carrying it are hydrated |
+| An issue, its sub-issues or its dependencies | the issues named go on the to-read list, which is read at once, and their pools are filled; one transferred leaves under its old key |
+| A label renamed or deleted | the mirrored issues carrying it go on the to-read list |
 | A review, a comment, a completed check suite, a PR pushed to or closed | `github_event` is signaled to each open run of that PR or issue |
 | A PR closed (merged or not) | the open change sets of finished runs holding it are read and their end recorded, as the pull requests phase does (`fact.api.webhooks.change_set_ends`) |
 | A push to a home's default branch or a base's ref | its head is recorded for the worker ([workflow versions](workflow-versions.md)); an onboarding project it moved goes live if its `.fact/` is valid now ([onboarding](onboarding.md)), and an active one whose home's `.fact/` it may have changed reads its schedule files again ([internal tasks](internal-tasks.md#reading-the-files)) |
@@ -224,8 +259,6 @@ A delivery about a repository only [quiet projects](scheduler.md#a-quiet-project
 | Members and teams | roles are read again ([auth](auth.md)) |
 
 Nothing acts on a payload: it only says what to read again from GitHub. A lost delivery therefore only delays work.
-
-Issue deliveries take turns (`fact.api.webhooks.issues`), and one waiting holds no database connection. A bulk edit sends a hundred at once; handled together, each held a connection while it read GitHub and they deadlocked on the same rows, which left none for the UI's requests.
 
 In the workflow, the signal raises a counter for that PR or issue, and a wait compares it with the value at its own start. A counter needs no reset, and an old event never wakes a later wait.
 

@@ -87,7 +87,7 @@ Why: an idea, a draft and a planned task are one flow to the person who follows 
 
 | State | Means |
 | --- | --- |
-| `Idea` | Needs a planning session before it can be ready |
+| `Idea` | Not planned yet; may be planned, or marked ready as it is |
 | `Planning` | A planning run is open on it, and it is not held |
 | `Planned` | Planned and agreed; may be planned again or marked ready |
 | `Ready` | The scheduler may start it |
@@ -105,7 +105,7 @@ A session task shows `Planning`, then `Done` or `Dropped`. A scheduled task show
 What holds a `Ready` task is its detail line, never a state of its own:
 
 - its place in the queue (#n in queue), or after the tasks it waits on;
-- waiting on tasks, each a short link (`#12`, or `repo#12` in another repository) with a dot for its own status;
+- waiting on tasks, each a short link (`#12`, or `repo#12` in another repository) with a dot for its own status: the first few, then how many more, so a row stays as tall as the others;
 - a parent not ready;
 - [a chat open on it](planning-sessions.md#the-scheduler-leaves-the-task-alone);
 - the project paused, its pool full or without a runner;
@@ -123,14 +123,14 @@ The Tasks tab has one Status filter, on these states.
 
 | State | Actions |
 | --- | --- |
-| `Idea` | Plan, Drop |
+| `Idea` | Plan, Mark ready, Drop |
 | `Planning` | **Open chat**, with **Open the run** beside it |
 | `Planned` | Plan, Mark ready, Drop |
 | `Ready` | Run now, Chat, Drop |
 | `Running` | Open the run |
 | `Needs you` | Those of its [Needs you card](ui-inbox.md) |
 
-An idea is never marked ready, nor is a human task, which has no Run now either.
+Mark ready on an idea makes it a ready task: it is an idea no more. A human task is never marked ready, and has no Run now either.
 
 The button that opens a session with the agent has one name per situation, on every page and card: **Plan** up to `Planned`, when there is work to plan; **Chat** once the task is past it, gates and held tasks included; **Open chat** once its chat has started, whether its run is open or it holds a draft.
 
@@ -147,7 +147,7 @@ The description is shown in full, as the tracker has it. fact never extracts sec
 - state and place in the queue;
 - every run of the task added up: run count, machine time, cost, with the unknown costs counted apart;
 - priority, type and complexity, then the other labels;
-- relations: its parent and sub-issues, what it depends on and what it blocks.
+- relations: its parent and sub-issues, what it depends on and what it blocks, a long list folded to its first few until opened.
 
 On an open issue the sidebar edits fact's labels: a Ready switch, and Priority, Type and Complexity, each a choice that replaces the label of the same prefix (`type:epic` stays). A human task's type reads `human` and is not editable. The change goes through the task source. Other labels are listed under them, read-only. A scheduled task's are read-only, as its file holds them.
 
@@ -159,7 +159,7 @@ Opening a task shows the mirror's copy at once, body included, and reads it agai
 
 ### Run now
 
-Run now is on for a ready task with no open dependency, no run going and no hold.
+Run now is on for a ready task with no open dependency, no run going and no hold. Otherwise it is off and says why. The API decides, refuses the same starts with the same words, and the UI shows its answer.
 
 It opens a small form under the header, wherever it shows: an optional **Instructions for the next run** field and **Start**. Enter starts. The instructions reach every agent session of the run that starts, and no later run.
 

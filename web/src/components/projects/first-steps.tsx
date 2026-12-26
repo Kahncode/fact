@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons";
 import { Step } from "@/components/runners/setup-parts";
 import { Button } from "@/components/ui/button";
 import { installUrlFrom, useHere } from "@/lib/github-install";
@@ -17,7 +18,10 @@ export function FirstSteps({ installUrl }: { installUrl: string | null | undefin
         </p>
         {installUrl && (
           <Button className="self-start" asChild>
-            <a href={installUrlFrom(installUrl, here)}>Install the GitHub App</a>
+            <a href={installUrlFrom(installUrl, here)}>
+              Install the GitHub App
+              <Icon name="external" />
+            </a>
           </Button>
         )}
       </Step>

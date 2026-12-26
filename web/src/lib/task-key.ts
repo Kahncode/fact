@@ -15,6 +15,11 @@ export function isInternalKey(taskKey: string): boolean {
   return taskKey.startsWith("fact:");
 }
 
+/** Whether `text` is a whole task key, an issue's or an internal task's. */
+export function isTaskKey(text: string): boolean {
+  return GITHUB_KEY.test(text) || /^fact:[^/]+\/.+$/.test(text);
+}
+
 /** The repository of an issue's key (`owner/repo`); none for an internal task. */
 export function taskRepo(taskKey: string | null | undefined): string | undefined {
   return taskKey ? GITHUB_KEY.exec(taskKey)?.[1] : undefined;

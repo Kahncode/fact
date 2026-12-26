@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from fact.api import analytics_runs
 from fact.api.notification_resolve import run_changed
 from fact.api.planning_sessions import session_run_ended
-from fact.api.routers.run_outputs import save_output
+from fact.api.routers.run_outputs import outside_repositories, save_output
 from fact.api.run_schemas import OutputIn
 from fact.api.run_totals import close_running_steps, lock_run
 from fact.api.scheduler import run_ended
@@ -105,7 +105,7 @@ async def _reconcile(state: State, run_id: str, now: datetime) -> _Ended | None:
         if run is None or run.status not in OPEN:
             return None
         client = await run_client(state.temporal, session, run)  # its project's namespace
-        handle = client.get_workflow_handle(run.workflow_id)
+        handle = client.get_workflow_handle(run.workflow_id, result_type=RunResult)
         try:
             described = await handle.describe()
         except RPCError as exc:
@@ -127,7 +127,7 @@ async def _record_closed(
     """Record the end of a run whose workflow closed; False while it is still open, or if it ended meanwhile."""
     status = described.status
     if status == WorkflowExecutionStatus.COMPLETED:
-        result = await handle.result(result_type=RunResult)
+        result = await handle.result()
         if not await _record_finished(session, run, result, _closed_at(described)):
             return False
         log.info(
@@ -158,7 +158,11 @@ async def _record_closed(
 async def _record_finished(session: AsyncSession, run: Run, result: RunResult, ended_at: datetime) -> bool:
     """Record the outputs, then the run `finished` with the result's outcome; False if it ended meanwhile."""
     for output in result.outputs:
-        await save_output(session, run.id, output.key, OutputIn(**output.model_dump(exclude={"key"})))
+        body = OutputIn(**output.model_dump(exclude={"key"}))
+        if outside := await outside_repositories(session, run, body):  # refused, as the run's own record of it is
+            log.warning("change_set_outside_project", run_id=run.id, repos=outside)
+            continue
+        await save_output(session, run.id, output.key, body)
     await lock_run(session, run.id)
     await session.refresh(run)
     if run.status not in OPEN:  # its own `record_run_finished` got through meanwhile

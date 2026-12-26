@@ -31,7 +31,7 @@ fact runs nothing of a project on its own machines. Every run is on a *runner* t
   one.
 - **Task key**: a task's name: `gh:<owner>/<repo>#<n>` for a GitHub issue, `fact:<project>/<name>` for an internal
   task.
-- **Idea**: a task that still needs planning. fact never runs it.
+- **Idea**: a task not planned yet. fact never runs it until it is planned or marked ready.
 - **Human task**: a task only a person can do. fact never runs it.
 - **Workflow**: the code a run follows, a Python class made of steps.
 - **Stage**: a named place in a workflow, such as `implement`.

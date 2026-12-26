@@ -7,6 +7,8 @@
   /** A person's message; `note` marks one not taken yet (Sending, Queued), `act` its Cancel. */
   const user = (text, { who = "You", note, act } = {}) =>
     `<li class="fx-msg-user${note ? " pending" : ""}"><span class="who">${who}${note ? ` <span>· ${note}</span>` : ""}</span><div class="text">${text}</div>${act ? `<div class="act">${act}</div>` : ""}</li>`;
+  /** The person's answers to what the agent asked, as one message: each question with its answer. */
+  const answers = (pairs, o) => user(pairs.map(([q, a]) => `<span class="q">${q}</span>${a}`).join("\n"), o);
   const queued = (text) => user(text, { note: "Queued", act: btn("Cancel", { size: "sm", icon: "close" }) });
 
   /** What a checkpoint edited: `edited([["design/queue.md", "+6 −4"]])`. */
@@ -41,10 +43,6 @@
   /** A command the agent ran by itself, or one run in a chat: a notice without a glyph. */
   const notice = (text) => `<li><div class="fx-notice">${text}</div></li>`;
 
-  /** The planner's numbered questions, each answered with its recommendation in one click. */
-  const choices = (ids, disabled = false) =>
-    `<li class="fx-choices" role="group" aria-label="Answer the questions">${btn("Take every recommendation", { size: "sm", disabled })}${ids.map((id) => btn(`${id} yes`, { size: "sm", disabled })).join("")}</li>`;
-
   /** One step of an action row: ["ok" | "now" | "next" | "bad", text, extra]. */
   function actStep([state, text, extra = ""]) {
     if (state === "ok") return `<li class="ok">${icon("passed")}<span>${text}${extra}</span></li>`;
@@ -71,5 +69,5 @@
   /** The conversation: its rows, oldest first; `empty` what it says before its first message. */
   const convo = (rows) => `<ol class="fx-convo" aria-label="Conversation">${rows.join("")}</ol>`;
 
-  Object.assign(MK_CHATS, { small, user, queued, edited, fold, turn, failedTurn, live, waitOn, background, notice, choices, action, made, prCard, convo });
+  Object.assign(MK_CHATS, { small, user, answers, queued, edited, fold, turn, failedTurn, live, waitOn, background, notice, action, made, prCard, convo });
 })();

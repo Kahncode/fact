@@ -52,6 +52,12 @@ A 403 or 429 is a rate limit when it has `Retry-After`, `X-RateLimit-Remaining: 
 
 A polling loop opens its clients with one `ETagCache`, which makes a repeated `GET` conditional. GitHub answers an unchanged resource with 304, which costs no rate limit, and the cache hands back the body it kept.
 
+A REST list that is judged as a whole (checks, rules, reviews, comments, labels, issues) is read with `pages` (`core/src/fact/core/github/pages.py`): every page, or `GitHubListTooLongError`, naming the list, past 10,000 items or the caller's `most`. Part of a list is never returned, since a failing check or a required one could be in the rest.
+
+It follows the `Link` header, and asks for the next page by number after a full page without one: a 304's headers come from the `ETagCache` and may be from before the list grew.
+
+The [task mirror](task-mirror.md)'s sync pages its own listing, because it saves its cursor after each page.
+
 ## Reading repositories
 
 `is_public` reads a repository's visibility from GitHub every time (not private, and `visibility` is `public`) and caches nothing, because making a project public depends on it.
@@ -86,7 +92,7 @@ Judging a pull request's checks is in [CI and review](ci-and-review.md).
 
 ### The default branch's checks
 
-The API records whether each registered repository's default branch is red, so showing it never calls GitHub. It feeds the `default_branch_red` project problem ([project problems](project-problems.md)).
+The API records whether the default branch of each repository an active project has [confirmed](projects.md#a-repository-is-confirmed-once) is red, so showing it never calls GitHub. It feeds the `default_branch_red` project problem ([project problems](project-problems.md)).
 
 A head whose checks still run changes nothing: red stays red and green stays green until they finish. A commit with no checks counts as green once it is 2 minutes old, since a fresh push may not list its checks yet.
 
@@ -98,7 +104,7 @@ With `github_webhooks` on, GitHub posts to `POST /api/v1/github/webhook`. A deli
 
 One about a repository that only [quiet projects](scheduler.md#a-quiet-project) use is answered then, with no database query and nothing stored. Each API process keeps those repositories in memory and reads them again at most once a minute (`fact.api.quiet.QuietRepositories`). A delivery naming no repository is handled as usual.
 
-Each delivery is stored by its id before it is handled, answered at once and handled after the response, since GitHub waits 10 seconds at most. A repeated id does nothing.
+Each delivery is stored by its id before it is handled, in one transaction with the issues an issue event puts on the [to-read list](task-mirror.md#the-to-read-list). It is answered at once and handled after the response, since GitHub waits 10 seconds at most. A repeated id does nothing.
 
 A delivery whose handling failed is forgotten, so GitHub's redelivery is handled again. Once a day the task sync deletes the ids older than 30 days.
 
@@ -106,7 +112,7 @@ A webhook only makes things sooner. Nothing is taken from a payload but what to 
 
 | Event | What happens |
 | --- | --- |
-| Issues, labels, sub-issues, dependencies | The issues it names are read again into the [task mirror](task-mirror.md), and their projects' pools are filled. |
+| Issues, labels, sub-issues, dependencies | The issues it names, or the mirrored ones carrying the label, are read again into the [task mirror](task-mirror.md) in batches, and their projects' pools are filled. |
 | Reviews, comments, a check suite completed, a pull request pushed to or closed | Each open run whose change set holds the pull request, whose session action opened it (a planning commit waiting for its PR to merge: the `action` output's `prs`), or whose task is the issue, gets the `github_event` signal, and its wait reads GitHub at once. |
 | Push to a home's default branch or to a base's ref | The new head is recorded on the project. An onboarding project goes live if its `.fact/` is valid now, and an active one reads its schedule files again when the push may have changed its home's `.fact/` ([internal tasks](internal-tasks.md#reading-the-files)). |
 | Checks, statuses and pushes on a default branch | The repository's checks are read again and its projects' Inbox is updated. |

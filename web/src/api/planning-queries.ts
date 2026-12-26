@@ -1,10 +1,12 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/api/client";
+import { api, type Schemas } from "@/api/client";
 import { refusal } from "@/api/refusal";
 import { useRefetchTasks } from "@/api/task-queries";
 import type { Proposal } from "@/lib/proposal";
 import { SESSION_POLL_MS } from "@/lib/refresh-times";
+import type { QuestionAnswer } from "@/lib/chat-questions";
+import { useWhileMounted } from "@/lib/while-mounted";
 
 // The planning view's reads and actions (docs/spec/planning-sessions.md, The planner): the interactive step's state and
 // the task's conversation, New task and Plan (Continue), and the person's actions in the session (Send, edit the
@@ -49,9 +51,16 @@ function useRefetchRuns() {
   return () => client.invalidateQueries({ queryKey: ["runs"] });
 }
 
-/** New task: start a planning session, its session task's body the first message, and its run. */
-export function useNewTask(project: string) {
+/**
+ * New task: start a planning session, its session task's body the first message, and its run. `onStarted` hears of it at
+ * once, before what the page shows is read again, unless the person has left the page.
+ */
+export function useNewTask(
+  project: string,
+  onStarted: (started: Schemas["PlanningStarted"]) => void,
+) {
   const refetch = useRefetchTasks();
+  const show = useWhileMounted(onStarted);
   return useMutation({
     /** `choice`: the model picker's pick, else the step's default. */
     mutationFn: async ({ message, choice }: { message: string; choice?: string | undefined }) => {
@@ -65,36 +74,53 @@ export function useNewTask(project: string) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    onSuccess: refetch,
+    onSuccess: (started) => {
+      show(started);
+      return refetch();
+    },
   });
 }
 
 /**
  * Plan: start the project's planning workflow on the task. A draft resumes, `message` (a message sent to it) its first
  * turn's prompt. On a closed session task it is Continue: an uncommitted session resumes on the same task, a committed
- * one starts a new session task; the answer's `key` names it.
+ * one starts a new session task; the answer's `key` names it. `onStarted` hears of the run at once, before the task is read
+ * again, unless the person has left the page.
  */
-export function usePlanTask(project: string) {
+export function usePlanTask(
+  project: string,
+  onStarted?: (started: Schemas["PlanningStarted"]) => void,
+) {
   const refetch = useRefetchTasks();
+  const show = useWhileMounted(onStarted);
   return useMutation({
     mutationFn: async ({
       key,
       message = "",
+      answers,
       choice,
     }: {
       key: string;
       message?: string;
+      /** Instead of a message, the answers to what the draft's agent asked. */
+      answers?: QuestionAnswer[];
       /** The model picker's pick, else the draft's own. */
       choice?: string | undefined;
     }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/projects/{project}/tasks/{key}/plan",
-        { params: { path: { project, key } }, body: { message, choice: choice ?? null } },
+        {
+          params: { path: { project, key } },
+          body: { message, answers: answers ?? [], choice: choice ?? null },
+        },
       );
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    onSuccess: refetch,
+    onSuccess: (started) => {
+      show(started);
+      return refetch();
+    },
   });
 }
 
@@ -106,10 +132,19 @@ export function useSendMessage(runId: string) {
   const refetch = useRefetchRuns();
   return useMutation({
     /** `choice`: the model picker's pick, from this message's turn on; undefined: the chat's own. */
-    mutationFn: async ({ text, choice }: { text: string; choice?: string | undefined }) => {
+    mutationFn: async ({
+      text,
+      answers = [],
+      choice,
+    }: {
+      text: string;
+      /** Instead of a text, the answers to what the agent asked. */
+      answers?: QuestionAnswer[];
+      choice?: string | undefined;
+    }) => {
       const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/messages", {
         params: { path: { run_id: runId } },
-        body: { text, choice: choice ?? null },
+        body: { text, answers, choice: choice ?? null },
       });
       if (!response.ok || !data) throw refusal(error, response);
       return data;

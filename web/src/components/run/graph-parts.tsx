@@ -10,15 +10,15 @@ import {
 } from "@xyflow/react";
 
 import { Icon } from "@/components/icons";
+import { labelPoint } from "@/lib/edge-labels";
 import { formatDuration } from "@/lib/format";
 import { stepExecutorIcon } from "@/lib/icons";
 import { StatusDot } from "@/components/ui/status-dot";
 import { NODE_DOTS, NODE_STATUS_LABELS, NODE_STYLES, type GraphNode } from "@/lib/run-graph";
 import { cn } from "@/lib/utils";
 
-// The run graph's nodes and edges. Lines stay clean (Look and feel: no hand-drawn strokes on the graph): every edge
-// follows the path the layout drew for it (a forward edge a smooth curve, or through the gutter to the next row; a
-// loop an arc above the stages it spans).
+// The run graph's nodes and edges, the "From any agent step" box and an alternative path's note. Lines stay clean (Look
+// and feel: no hand-drawn strokes on the graph): every edge follows the path the layout drew for it.
 
 /** Every graph canvas's background: soft dots on raised paper (`--graph-dot` on `--paper-raised`). */
 export function GraphBackground() {
@@ -46,6 +46,22 @@ export interface StageData extends Record<string, unknown> {
 }
 
 export type StageNode = Node<StageData, "stage">;
+export type BoxNode = Node<Record<string, never>, "box">;
+export type NoteNode = Node<{ text: string }, "note">;
+
+/** Around the stages any agent step can lead to. */
+export function BoxNodeView() {
+  return (
+    <div className="h-full w-full rounded-md border border-dashed border-(--graph-untaken) px-3 py-1.5 text-xs text-muted-foreground">
+      From any agent step
+    </div>
+  );
+}
+
+/** Where an alternative path goes when it returns further back than an edge is drawn. */
+export function NoteNodeView({ data }: NodeProps<NoteNode>) {
+  return <p className="text-xs whitespace-nowrap text-muted-foreground">{data.text}</p>;
+}
 
 function describe(node: GraphNode, lines: readonly string[]): string {
   const parts = [node.label];
@@ -53,7 +69,7 @@ function describe(node: GraphNode, lines: readonly string[]): string {
   if (node.attempts.length > 1) parts.push(`${String(node.attempts.length)} attempts`);
   if (node.seconds !== null) parts.push(formatDuration(node.seconds));
   if (node.limitNote) parts.push(node.limitNote);
-  parts.push(...lines);
+  parts.push(...node.warnings, ...lines);
   return parts.join(", ");
 }
 
@@ -64,11 +80,19 @@ function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] 
         {node.status && <StatusDot status={NODE_DOTS[node.status]} />}
         <Icon name={stepExecutorIcon(node.executor)} className="size-3.5 text-ink-muted" />
         <span className="truncate text-sm font-medium">{node.label}</span>
+        {node.warnings.length > 0 && (
+          <span className="ml-auto inline-flex" title={node.warnings.join("\n")}>
+            <Icon name="error" className="size-3.5 text-status-waiting" />
+          </span>
+        )}
         {node.attempts.length > 1 && (
           <span
             aria-hidden="true"
             data-badge="attempts"
-            className="ml-auto rounded-sm bg-paper-sunken px-1 font-mono text-xs font-bold"
+            className={cn(
+              "rounded-sm bg-paper-sunken px-1 font-mono text-xs font-bold",
+              node.warnings.length === 0 && "ml-auto",
+            )}
           >
             ×{node.attempts.length}
           </span>
@@ -154,6 +178,26 @@ export function StageNodeView({ data }: NodeProps<StageNode>) {
 
 /** An edge along the path the layout drew for it (`@/lib/graph-layout`), between its nodes' handles. */
 export function PathEdge({ data, markerEnd, style }: EdgeProps) {
-  const path = (data as { path?: string } | undefined)?.path ?? "";
-  return <BaseEdge path={path} {...(markerEnd && { markerEnd })} {...(style && { style })} />;
+  const { path = "", share } = (data as { path?: string; share?: string } | undefined) ?? {};
+  const at = share ? labelPoint(path) : undefined;
+  return (
+    <BaseEdge
+      path={path}
+      {...(markerEnd && { markerEnd })}
+      {...(style && { style })}
+      {...(at && {
+        label: share,
+        labelX: at.x,
+        labelY: at.y,
+        labelShowBg: true,
+        labelStyle: {
+          fill: "var(--ink)",
+          fontFamily: "var(--font-mono)",
+          fontSize: 12,
+          fontWeight: 600,
+        },
+        labelBgStyle: { fill: "var(--paper-raised)" },
+      })}
+    />
+  );
 }

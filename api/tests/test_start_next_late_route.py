@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from mirror_rows import changed_since
 from pass_env import sync_pass
 from routing_env import BUILD_ID, route_raises
 from scheduler_env import Closed, FakeTemporal, connect_runner
@@ -99,6 +100,7 @@ async def test_a_call_that_failed_holds_the_task_and_is_not_read_again(
     assert temporal.started == []
 
     github.issues[1].labels.remove("fact:needs-human")  # a person releases it: the hook is called again
+    await changed_since(app)
     await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
     await start_next(app.state, PROJECT)
     assert (len(temporal.calls), temporal.started) == (2, [RUN])

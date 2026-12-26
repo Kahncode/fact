@@ -55,21 +55,31 @@ async def synced_repos(
     in the mirror) and is listed in `unreadable`: a failed read is not a project that stopped syncing, so nothing is
     demoted or dropped for it.
     """
+    # every config is read before the session is used: no transaction of a caller that opened none waits on GitHub
+    sources = {ref.name: await _task_repo(settings, ref, app) for ref in refs}
     github: dict[str, tuple[str, str]] = {}
     unreadable: list[str] = []
     for ref in refs:
-        try:
-            source = (await project_settings(settings, ref, app)).task_source
-        except HomeError as exc:
+        source = sources[ref.name]
+        if isinstance(source, HomeError):
             repos = await known_repos(session, ref.name)
-            log.warning("task_sync_project_unreadable", project=ref.name, error=str(exc), kept=sorted(repos))
+            log.warning("task_sync_project_unreadable", project=ref.name, error=str(source), kept=sorted(repos))
             unreadable.append(ref.name)
             for repo in repos:
                 github.setdefault(repo.lower(), (repo, ref.name))
             continue
         if source is not None:
-            github.setdefault(source.repo.lower(), (source.repo, ref.name))
+            github.setdefault(source.lower(), (source, ref.name))
     return SyncedRepos(github, tuple(unreadable))
+
+
+async def _task_repo(settings: Settings, ref: ProjectRef, app: GitHubApp | None) -> str | HomeError | None:
+    """Return the project's task repository, None without one, or why its config cannot be read."""
+    try:
+        source = (await project_settings(settings, ref, app)).task_source
+    except HomeError as exc:
+        return exc
+    return source.repo if source is not None else None
 
 
 async def project_repos(
@@ -82,14 +92,13 @@ async def project_repos(
     quiet one's is not (`fact.api.quiet`), so the next awake one's does.
     """
     unreadable: tuple[str, ...] = ()
-    try:
-        source = (await project_settings(settings, ref, app)).task_source
-    except HomeError as exc:
+    source = await _task_repo(settings, ref, app)
+    if isinstance(source, HomeError):
         repos, unreadable = await known_repos(session, ref.name), (ref.name,)
-        log.warning("task_sync_project_unreadable", project=ref.name, error=str(exc), kept=sorted(repos))
+        log.warning("task_sync_project_unreadable", project=ref.name, error=str(source), kept=sorted(repos))
     else:
-        repos = {source.repo} if source is not None else set()
-        named = source.repo if source is not None else ""
+        repos = {source} if source is not None else set()
+        named = source or ""
         await session.execute(
             update(Project)
             .where(Project.name == ref.name, Project.task_repo.is_distinct_from(named))

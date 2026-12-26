@@ -19,6 +19,7 @@ import {
   ChevronRight,
   ChevronUp,
   DiagramFlowHorizontal,
+  DoorOpen,
   ExternalLink,
   FlaskConical,
   Gauge,
@@ -94,7 +95,7 @@ export const Icons = {
   settings: Settings,
   workflow: DiagramFlowHorizontal,
   queue: ListOrdered,
-  scheduled: CalendarClock, // a scheduled task (a cron in `.fact/schedules/`): the Tasks tab's Scheduled view
+  scheduled: CalendarClock, // a scheduled task (a cron in `.fact/schedules/`): the Tasks tab's Scheduled view; Connect later
   finished: ListChecks, // the closed tasks, newest closed first: the Tasks tab's Finished view
   cost: Coins,
   time: Timer,
@@ -112,11 +113,12 @@ export const Icons = {
   done: CircleCheck, // finishes something (Done on a held task, Commit plan), and a finished run
   external: ExternalLink,
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
+  enter: DoorOpen, // enters a project once its setup is over (onboarding's Open <project>)
   back: ArrowLeft, // a detail page's Back to its list, in the narrow layout's header
   menu: Menu, // the narrow layout's More: the project's other tabs, in a sheet
   actions: Ellipsis, // `⋯`: a page's other actions, in a sheet (the narrow layout)
   navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
-  filters: ListFilter, // opens a list's filters and order in a sheet
+  filters: ListFilter, // opens a list's filters and order in a sheet, and its Show results
   picker: ChevronDown, // a button opening a list to pick from (the composer's model picker)
   edit: Pencil,
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Chat, Open chat, Continue)
@@ -137,7 +139,7 @@ export const Icons = {
   notify: Bell, // the user menu's Notify this device
   admin: ShieldUser, // the factory's admin pages (`/admin`), the user menu's Admin
   dangerZone: OctagonAlert, // the factory's halt and Stop all: Admin's Danger zone
-  // actions: a button that does something gets its verb's icon before its label (navigation and Cancel get none)
+  // actions: a button that does something gets its verb's icon before its label (Cancel gets none)
   start: Play, // starts work now: Run now, Resume project
   ready: ListPlus, // Mark ready: the task joins the scheduler's queue
   stop: CircleStop,
@@ -155,7 +157,7 @@ export const Icons = {
   makePublic: Globe, // Make public: anyone reads the project
   makePrivate: Lock, // Make private
   download: Download,
-  mail: Mail, // sends an email: Invite beta-tester, Send invitation, a factory admin's sign-in link (`/admin/login`)
+  mail: Mail, // email: Keep me posted, Invite beta-tester, Send invitation, a factory admin's sign-in link (`/admin/login`)
   latest: ArrowDown, // brings a log or a transcript back to its last row, and follows it again (`VirtualList`)
   // the user menu's theme choice
   themeLight: Sun,
@@ -170,6 +172,5 @@ export function stepExecutorIcon(executor: string): IconName {
   if (executor === "agent") return "agent";
   if (executor === "gate") return "gate";
   if (executor === "github") return "pr";
-  if (executor === "checks") return "checks";
   return "script";
 }

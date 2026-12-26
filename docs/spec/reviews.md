@@ -6,6 +6,26 @@ A change set routed `human_review` ([change sets](change-sets.md)) waits for a m
 
 Reviews are read every 60 s, and sooner when a webhook wakes the wait. A wait for review is a long wait, so the run holds no compute ([runs](runs.md)). All of a run's waits for review share 30 days.
 
+## Who is asked for a review
+
+When a run first says its PRs are ready for a person (`prs_ready`), fact also requests a review on GitHub, on each of those PRs, from the first of these that names someone:
+
+- the people the task is assigned to in its tracker, all of them;
+- the logins in `reviewers` of the project's [`project.yaml`](project-config.md#what-projectyaml-sets);
+- the repository's owner, when that is a person's account;
+
+With none of them nobody is asked: an organization cannot review.
+
+The task's assignees are read when the review is requested, so assigning it while its run goes still counts. Why they come first: whoever took the task is closer to it than the project's default.
+
+Why a request at all: on a phone, GitHub's app lets a person submit a review only when it was requested from them. Without the request they have to ask themselves first.
+
+It is asked once per run and PR. A PR fact merges itself asks nobody, and neither does a push fact makes later. After changes were requested, only that review's author is [asked again](#changes-requested).
+
+The request changes nothing else. Any maintainer's approval counts, asked or not, and one is enough.
+
+It is best effort: a login GitHub refuses, such as one without access to the repository, is logged, the others are still asked, and the run goes on.
+
 ## Only maintainers count
 
 fact acts on a review or a comment only when its author has `write`, `maintain` or `admin` permission on the repository. Anyone else's, and any bot's, is ignored: never handled and never shown to a session. The same holds for every comment fact reads, on a PR or an issue.
@@ -44,7 +64,7 @@ Each review that requests changes is handled once, as a whole:
 
 1. A `review_reply` session reads the review's body and comments, and every other maintainer's comment on the PR since fact last pushed, whether it mentions the App or not.
 2. It replies to each: it acknowledges, pushes back with reasons, or asks for more. fact posts the replies in their threads, since the session holds no GitHub token. It never resolves a thread, which is the reviewer's call.
-3. It decides. `implement` sends the run back through the whole chain with the review as its steering: implement, checks, review, learn, push, CI. `reply` changes nothing.
+3. It decides. `implement` sends the run back through the whole chain with the review as its steering: implement, checks, review, learn, push, CI. Once CI is green the change is [described again](change-sets.md#described-again-from-the-final-diff). `reply` changes nothing.
 4. fact asks the reviewer for another review, and the PR waits again.
 
 A reviewer who accepts the push-back approves.

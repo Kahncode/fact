@@ -92,6 +92,8 @@ class ProjectConfig(_Model):
     planning: PlanningConfig = PlanningConfig()  # the paths a planning run pushes to the default branch
     # the project's classify paths, added to every `ChangeSet`'s own `ClassifyRules` paths (`RunInput.classify`)
     classify: ClassifyPaths = ClassifyPaths()
+    # GitHub logins asked to review the PRs of a task assigned to nobody, instead of the repository's owner
+    reviewers: list[str] = []
     # the base its `.fact/` is laid over: `stock` (fact's own `.fact/` at the factory SHA) or a repository at a ref;
     # None: its `.fact/` is the whole of it (`docs/spec/project-config.md`, Shared workflows)
     extends: Extends | None = None

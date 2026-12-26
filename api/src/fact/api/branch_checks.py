@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import httpx
+from fact.api.repository_confirmations import usable
 from fact.core.branch_check_models import BranchChecks
 from fact.core.enums import ProjectStatus
 from fact.core.github import GitHubApp, GitHubError
@@ -96,21 +97,26 @@ async def read_branch(session: AsyncSession, app: GitHubApp, full_name: str) -> 
 
 
 async def registering(session: AsyncSession, full_name: str) -> list[str]:
-    """Return the active projects registering the repository."""
+    """Return the active projects registering the repository, one that waits for its confirmation left out."""
     query = (
         select(Project.name)
         .join(Repository, Repository.project_id == Project.id)
         .where(func.lower(Repository.full_name) == full_name.lower(), Project.status != ProjectStatus.ONBOARDING)
+        .where(usable())
     )
     return sorted(set(await session.scalars(query)))
 
 
 async def stale(session: AsyncSession, now: datetime, project: str) -> list[str]:
-    """Return each repository of the (active) project whose record is missing, older than its head or than `READ_AGAIN`."""
+    """
+    Return each repository whose record is missing, older than its head or than `READ_AGAIN`.
+
+    Those the (active) project may use (`usable`).
+    """
     rows = await session.execute(
         select(Repository.full_name, Project.home_repo, Project.home_pushed_sha)
         .join(Project, Project.id == Repository.project_id)
-        .where(Project.status != ProjectStatus.ONBOARDING, Project.name == project)
+        .where(Project.status != ProjectStatus.ONBOARDING, Project.name == project, usable())
     )
     repos = rows.all()
     names = [full_name.lower() for full_name, _, _ in repos]

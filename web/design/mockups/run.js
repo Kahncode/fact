@@ -21,6 +21,7 @@
     Running: RUNNING,
     "Resumed past its limit": { ...RUNNING, time: "1h 22m", cost: "$3.10", ago: "1 h ago", nodes: K.nodesOf([["Implement", "agent", "running", 4920, 2, "$3.10", "reached its 60 min limit, resumed (2 of 4)"]]) },
     "Stopped at its limit": { ...RUNNING, status: "failed", state: "Failed", time: "2h 00m", cost: "$4.02", ago: "2 h ago", ended: true, nodes: K.nodesOf([["Implement", "agent", "failed", 7200, 2, "$4.02", "the last 60 min changed nothing"]]) },
+    "A checkpoint that warned": { ...RUNNING, time: "24m 10s", cost: "$0.81", ago: "24 min ago", nodes: K.nodesOf([["Implement", "agent", "passed", 1260, 1, "$0.81", undefined, "warning: the checkpoint of acme/atlas failed, the run goes on"], P("running", 190)(1)]) },
     "Waiting at a gate: a choice": { ...GATE, reason: "Waiting for you: Review the retry budget", nodes: gateNodes("Review") },
     "Waiting at a gate: an action": { ...GATE, reason: "Waiting for you: Add the signing key", nodes: gateNodes("Add the signing key") },
     "Waiting at a gate: a question": { ...GATE, reason: "Waiting for you: Implement asks a question", asked: [0, "waiting", "not_started", 760], nodes: K.nodesOf([["Implement", "agent", "waiting", 940, 1, "$0.88"]]) },
@@ -78,16 +79,17 @@
   };
 
   // ---- what only some runs have: scores (scores.tsx) and the task's earlier runs (run-history.tsx) ----
-  const SCORES = { "Succeeded with a merged PR": [["code_quality", "0.86", "Small, well tested; one name repeats its module's."], ["diff_size", "30", ""]] };
+  const SCORES = { "Succeeded with a merged PR": [["Code quality", "0.86", "Small, well tested; one name repeats its module's."], ["Diff size", "30", ""]] };
+  const scorer = (name) => name.toLowerCase().replace(" ", "_"); // the scorer keeps its name in .fact/scorers/
   const PREVIOUS = { Failed: [["failed", "Failed", "yesterday", "44m 02s", "$1.72"]], "Succeeded with a merged PR": [["failed", "Failed", "2 days ago", "31m 40s", "$1.12"], ["queued", "Stopped", "3 days ago", "6m 05s", "$0.18"]] };
   const scores = (state) => {
     const rows = SCORES[state];
     if (!rows) return "";
-    return `<div class="stack">${sectionHead("Scores")}${table(["Name", ["Value", "num"], "Scorer", "Scoring run"], rows.map(([name, value]) => [name, mono(value), `${name} @ 4c1d9e2`, mono("run_01JF3S7C")]))}</div>`;
+    return `<div class="stack">${sectionHead("Scores")}${table(["Name", ["Value", "num"], "Scorer", "Scoring run"], rows.map(([name, value]) => [name, mono(value), `${scorer(name)} @ 4c1d9e2`, mono("run_01JF3S7C")]))}</div>`;
   };
   const scoresCard = (state) => {
     const rows = SCORES[state];
-    const row = ([name, value, note]) => `<li><span class="x"><b>${name}</b>${note ? `<br>${note}` : ""}<br><span class="cap">${name} @ 4c1d9e2</span></span>${mono(value)}</li>`;
+    const row = ([name, value, note]) => `<li><span class="x"><b>${name}</b>${note ? `<br>${note}` : ""}<br><span class="cap">${scorer(name)} @ 4c1d9e2</span></span>${mono(value)}</li>`;
     return rows ? fold("Scores", rows.length, `<ul class="fx-foldrows">${rows.map(row).join("")}</ul>`) : "";
   };
   const previous = (state) => {
@@ -147,7 +149,8 @@
   function phoneHead(run, state) {
     const off = offFor(state);
     const active = !run.ended && run.status !== "passed" && run.status !== "failed";
-    const acts = active ? `<div class="row" style="gap:8px">${btn("Add instruction", { icon: "instruct", disabled: Boolean(off) })}${btn("", { size: "icon", icon: "actions", aria: "More actions" })}</div>` : "";
+    const others = active || run.key?.startsWith("#") ? btn("", { size: "icon", icon: "actions", aria: "More actions" }) : ""; // Add to benchmarks, Stop
+    const acts = others ? `<div class="row" style="gap:8px">${active ? btn("Add instruction", { icon: "instruct", disabled: Boolean(off) }) : ""}${others}</div>` : "";
     const facts = `<div class="row" style="gap:6px 16px">${chip(run.status, run.state)}${K.fig("time", "Duration", run.time)}${K.fig("cost", "Total cost", run.cost)}</div>`;
     return `${run.above ?? `<span>${taskRef(run.key)}</span>`}<h2 style="font-size:24px;line-height:32px">${run.title}</h2>${acts}${facts}${run.reason ? callout("attention", "info", run.reason) : ""}${K.prList(run)}${below(state)}`;
   }
@@ -157,7 +160,7 @@
     if (state === "Not found") return empty("signpost", "There is no page here", "Wrong turn?", "section");
     const run = runOf(state);
     const needs = GATES[state] ? K.needsCard(GATES[state], offFor(state)) : "";
-    const graph = ["Several PRs", "Resumed past its limit", "Stopped at its limit"].includes(state);
+    const graph = ["Several PRs", "Resumed past its limit", "Stopped at its limit", "A checkpoint that warned"].includes(state);
     const body = graph ? K.vgraph(run.nodes, ["run-step"]) : K.stepsList(run.nodes);
     const tail = handoff(state, true) + usageCard(run) + scoresCard(state) + previousCard(state) + fold("Details", "standard", details(run, state));
     return banner(state) + phoneHead(run, state) + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.switcher(graph ? "Graph" : "Steps") + body + tail;

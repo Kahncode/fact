@@ -37,16 +37,12 @@ claude:
     weekly: 0.05 # seven_day, seven_day_opus and seven_day_sonnet
   usage_source: stream # stream | login
 # The task sync service (`python -m fact.api.sync`) keeps the task mirror current; under `fact dev` each project gets
-# a pass every dev_interval_seconds with a time box of dev_max_seconds, a new one within seconds. An installation with fewer than rate_floor requests left is
-# skipped until its reset; a mirrored task is hydrated again (its relations, state and existence) once older than hydrate_max_age_seconds (a closed one: hydrate_closed_max_age_seconds), and each task repository is crawled whole every crawl_interval_seconds.
+# a pass every dev_interval_seconds with a time box of dev_max_seconds, a new one within seconds. An installation with
+# fewer than rate_floor requests left is skipped until its reset.
 task_sync:
   dev_interval_seconds: 600
   dev_max_seconds: 60
   rate_floor: 500
-  hydrate_max_age_seconds: 600
-  hydrate_closed_max_age_seconds: 86400
-  crawl_interval_seconds: 86400 # a task repository is listed whole this often, finding what the mirror lacks
-  crawl_pages_per_pass: 5 # 0 turns the crawl off
 # Interactive sessions: a planning run with no message for idle_stop (seconds, or ISO 8601 such as PT30M) after its
 # last reply ends stopped, and the session lives on as its draft (Resume planning picks it up).
 interactive:

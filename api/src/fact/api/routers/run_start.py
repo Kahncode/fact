@@ -15,6 +15,8 @@ Every start takes the task's pending instructions for its next run (`fact.api.ru
 `instructions` stored first: the run gets them in `RunInput.instructions`, and they are taken only once Temporal took it.
 """
 
+from collections.abc import Sequence
+
 from fact.api import analytics_runs, capacity, run_instructions
 from fact.api.chat_choices import start_pick
 from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input
@@ -28,7 +30,7 @@ from fact.api.run_start import (
     run_number,
     workflow_type,
 )
-from fact.api.run_start_checks import _release
+from fact.api.run_start_checks import _release, refuse_dry_restart
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.start_pools import Prepared, start_pools
@@ -41,6 +43,7 @@ from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
 from fact.core.benchmarks import Forced
 from fact.core.builtin_workflows import builtin_queue
+from fact.core.chat_questions import QuestionAnswer
 from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
 from fact.core.logging import get_logger
@@ -99,6 +102,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     opening_context: str = "",
     workflow: str | None = None,
     message: str = "",
+    answers: Sequence[QuestionAnswer] = (),
     dry: DryStart | None = None,
     scores_runs: list[str] | None = None,
     benchmark: BenchmarkStart | None = None,
@@ -114,13 +118,13 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     starts it (`runs.started_by_user`), None for the scheduler or the factory itself; `author` names them on
     `body.instructions`. The run gets every instruction pending for the task (`fact.api.run_instructions`), and
     `opening_context` as `RunInput.opening_context` (AI edit's continuation of an open PR), and `message`, said by
-    `author`, as `RunInput.resume_message` (a chat's message that resumes its draft: its first turn's prompt), and
+    `author`, as `RunInput.resume_message` (a chat's message that resumes its draft: its first turn's prompt; `answers`, what it answers), and
     `choice`, the chat's pick among its step's choices (`fact.api.chat_choices.start_pick`, which refuses a bad one).
     A planning start leaves a hold as it is: `fact:needs-human` stays, and so does its `task_held` (`run_created`).
 
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
     instead, an onboarding restart's), its trigger `restart` with `body.restart_of`, and its run started pinned to the version that routed it. `dry`: a dry run from its base SHAs (`fact.api.dry_start`), which
-    releases no hold and gets no handoff note; `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
+    releases no hold, gets no handoff note and is never restarted (`restart_of` refuses it); `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
     `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
     (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
     gets the variant its point forces. `prepared`: the session prepared while its person typed, whose id and pool the
@@ -134,6 +138,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
     await refuse_if_held(session)  # the kill switch or a breaking upgrade: nothing starts, a person's start included
+    await refuse_dry_restart(session, body.restart_of)
     by_hand = waiting is None and not body.scheduled and body.restart_of is None and dry is None
     if by_hand and body.project is not None:
         await before_start(state, session, body.project)
@@ -199,6 +204,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
         link, started_by = run_link(settings, found.ref.name, run.id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
+        said = RunInstruction(author=author, at=utcnow(), text=message, answers=list(answers)) if message else None
         spec = run_input(
             found,
             run.id,
@@ -215,7 +221,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
             update={
                 "instructions": [each.instruction for each in given],
                 "opening_context": opening_context,
-                "resume_message": RunInstruction(author=author, at=utcnow(), text=message) if message else None,
+                "resume_message": said,
                 "scores_runs": list(scores_runs or []),
                 "starts_without_slot": restart,
                 **picked,

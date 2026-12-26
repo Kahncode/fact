@@ -10,7 +10,7 @@ from fact.api.analytics import TEXT_PROPERTIES, AnalyticsEvent
 class Sent:
     event: str
     person: str | None  # the `distinct_id`: fact's user id, None for no one
-    groups: dict[str, str]
+    project: int | None  # the property `project`, taken out of `properties`
     properties: dict[str, Any]
 
 
@@ -22,12 +22,13 @@ class StubPostHog:
     shutdowns: int = 0
 
     def capture(self, event: str, **kwargs: Any) -> None:  # noqa: ANN401 - PostHog's keyword arguments
-        properties = kwargs.get("properties") or {}
+        properties = dict(kwargs.get("properties") or {})
         assert event in set(AnalyticsEvent), f"{event} is not in the catalog"
+        assert "groups" not in kwargs, f"{event} has a group, PostHog's paid add-on"
         for name, value in properties.items():  # ids, enums, counts and durations only
             assert not isinstance(value, str) or name in TEXT_PROPERTIES, f"{event}.{name} is free text: {value!r}"
             assert value is None or isinstance(value, (str, int, float, bool)), f"{event}.{name}: {value!r}"
-        self.sent.append(Sent(event, kwargs.get("distinct_id"), kwargs.get("groups") or {}, dict(properties)))
+        self.sent.append(Sent(event, kwargs.get("distinct_id"), properties.pop("project", None), properties))
 
     def shutdown(self) -> None:
         self.shutdowns += 1

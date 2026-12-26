@@ -21,7 +21,8 @@ from dataclasses import dataclass
 
 import httpx
 from fact.core.github import GitHubError, GitHubNotFoundError
-from fact.core.github.checks import ACTIONS_APP, PAGE_SIZE, CICheck
+from fact.core.github.checks import ACTIONS_APP, CICheck
+from fact.core.github.pages import pages
 from fact.core.github.setup_reads import WORKFLOW_SUFFIXES, WORKFLOWS_DIR
 
 EXPECTED = "expected"  # the status of a required check not reported yet, as GitHub shows it
@@ -74,8 +75,7 @@ async def required_checks(client: httpx.AsyncClient, full_name: str) -> list[Req
     """Every check or status the default branch's rulesets and classic protection require."""
     repo = (await client.get(f"/repos/{full_name}")).json()
     branch = str(repo.get("default_branch") or "main")
-    params = {"per_page": str(PAGE_SIZE)}
-    rules = (await client.get(f"/repos/{full_name}/rules/branches/{branch}", params=params)).json()
+    rules = await pages(client, f"/repos/{full_name}/rules/branches/{branch}")
     protection = (await client.get(f"/repos/{full_name}/branches/{branch}")).json()
     return [r for r in [*_ruleset_checks(rules), *_protection_checks(protection)] if r.context]
 

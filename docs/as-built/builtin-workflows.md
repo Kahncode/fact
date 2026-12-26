@@ -86,7 +86,7 @@ A gate has one chat, a task of the gated run's project, `fact:<project>/gate-<ru
 
 | Route | What it does |
 | --- | --- |
-| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | The person's first message, `{message, choice}`, for those who may answer the gate: creates the task the first time and starts a new run, the message its first turn's prompt (`RunInput.resume_message`). 409 once the gate is closed, and while the chat's run is open (a message to it goes to its session). Audited. |
+| `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | The person's message, `{message, choice}`, or `answers` in place of `message` to what the chat's last run [asked](interactive-sessions.md#questions), for those who may answer the gate: creates the task the first time and starts a new run, the message its first turn's prompt (`RunInput.resume_message`). 409 once the gate is closed, and while the chat's run is open (a message to it goes to its session). Audited. |
 | `GET` on the same path | Reads the chat: its task, project, last run (none before its first message) and gate. Chat opens the page on it. |
 | `POST .../chat/prepare` | Prepares the chat's session as its page opens ([Interactive sessions](interactive-sessions.md#prepared-sessions)), creating its task (listed nowhere before a run) when it has none. |
 

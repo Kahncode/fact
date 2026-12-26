@@ -18,7 +18,7 @@ Everything a project varies is its workflow code: a harness, a model, a prompt o
 | Question | Is this change better than what we have? | How does the same work go now, and how did it go before? |
 | Runs | Live runs of real tasks, a share taking the variant, at the same time as the default | Dry runs of fixed benchmark tasks, repeated |
 | Measures | Everything, the PR, CI, review and merge included | Up to a change ready to open as a PR: cost, time, outcome, scores of the result |
-| Ends | With a decision: ship the variant or stop it | Never: a timeline that grows as the config, fact and the harness change |
+| Ends | With a decision: ship the variant or drop it | Never: a timeline that grows as the config, fact and the harness change |
 
 They combine. A benchmark can compare an experiment's variants on its tasks, a cheap and controlled first read before or beside the live experiment.
 
@@ -100,7 +100,7 @@ Built-in measures need no scorer.
 
 ### Background runs and slots
 
-Scoring runs and benchmark runs are *background runs*. They take a slot of their pool like any run, since fact never preempts one, but one starts only when no ready task and no run asking for its slot back waits in the pool. They never delay real work from starting.
+Scoring runs and benchmark runs are *background runs*. They take a slot of their pool like any run, and get [their turn](scheduling.md#background-runs) even while ready tasks wait.
 
 A scorer task or a benchmark task has one run at a time, as every task. Parallelism comes from several tasks: scorers run side by side, and a benchmark fill runs its tasks side by side and each task's repetitions in turn.
 
@@ -137,7 +137,7 @@ A run is assigned once, when it starts, by hashing the experiment's name with th
 
 Assignment is therefore random across runs, independent between experiments, and the same when the start is retried.
 
-Every live run of the project takes part, scheduled or manual. A benchmark run is assigned none: it takes [the default of every experiment](benchmarks.md#benchmark-runs), but for a variant forced on it. A variant is forced only by a [benchmark comparison](benchmarks.md#benchmarks) and by [Run on a task](#run-on-a-task).
+Every live run of the project takes part, scheduled or manual. A benchmark run is assigned none: it takes [the default of every experiment](benchmarks.md#benchmark-runs), but for a variant forced on it. A variant is forced only by a [benchmark comparison](benchmarks.md#comparisons) and by [Run on a task](#run-on-a-task).
 
 The assignments are fixed for the run's whole life, restarts and resumes included. A later run of the same task is assigned afresh, unless fact restarts a [forced](#run-on-a-task) one.
 
@@ -167,7 +167,7 @@ A variant does nothing by itself. One that no code reads changes nothing, so a p
 
 **Run on a task**, on an experiment's page, runs one of its variants once, on a task the person picks. With the variant at probability 0, it tries a change on real work while every other run keeps the default.
 
-It is a live run like any other: it opens a PR, waits for CI and merges as its workflow does. The button and its form say so, and never "try" or "test", because the run changes the project. Like Run now, it needs write access. The way to run a variant with no effect outside the run is [Compare](benchmarks.md#triggers), on benchmark tasks.
+It is a live run like any other: it opens a PR, waits for CI and merges as its workflow does. The button and its form say so, and never "try" or "test", because the run changes the project. Like Run now, it needs write access. The way to run a variant with no effect outside the run is a [comparison](benchmarks.md#comparisons), on benchmark tasks.
 
 **Which tasks.** Any open task, marked ready or not. It refuses one with a run going, with an unfinished dependency or a parent not ready, whose text is not trusted, or that is for a person. Why not only ready ones: the scheduler never picks up a task that is not ready, so such a task is a place to experiment that the factory leaves alone before and after the run.
 
@@ -209,25 +209,45 @@ It then writes a report:
 
 - what changed;
 - how sure it is. fact's volume is small, so it says *directional* until the counts allow more, compares medians with bootstrap intervals, and splits by work type and complexity;
-- a recommendation: **continue**, **ship** or **stop**.
+- a recommendation: **continue**, **ship** or **drop**.
 
 The report is the run's `report` output. The experiment's page shows the latest.
 
 ### Decided by a person
 
-**Ship** opens AI edit seeded with the report, to make the variant the code's only path and remove the experiment. When the file overrides a base's, the variant stays as the project's own code.
+**Ship** makes the variant the code's only path and removes the experiment. When the file overrides a base's, the variant stays as the project's own code.
 
-**Stop** opens it to remove the branch and the experiment, and the override when nothing else in it differs from the base.
+**Drop** removes the branch and the experiment, and the override when nothing else in it differs from the base.
 
-Both end in a PR. Each runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent).
+Both change `.fact/`, so both are an [AI edit](ui-chats.md#ai-edit) and end in a PR. Each opens the [chat](#a-chat-on-the-results) with its request sent, [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent).
+
+Why "Drop" and not "Stop": Stop always means that something running ends, a run or a comparison.
+
+### A chat on the results
+
+**Chat**, on an experiment's, a comparison's or a benchmark task's page, opens a chat with an agent that reads its results, its report, its runs and their transcripts. A person asks what the page does not say, such as why a variant failed on one task, and decides there.
+
+It works as a [chat on a task](planning-sessions.md#how-a-chat-on-a-task-ends) does: it starts as a discussion, the agent may propose an ending, and only the person's click does it. It may also end with none.
+
+| Chat on | Its endings |
+| --- | --- |
+| A comparison | Ship, Try on live runs, Run more, Drop |
+| An experiment | Ship, Drop, Compare |
+| A benchmark task | Run, Compare |
+
+- An ending that starts runs says how many on its button.
+- Ship, Try on live runs and Drop go on in the same chat: the agent changes `.fact/`, the panel shows the diff and the main button becomes **Open PR**. The page's own buttons open this chat, so there is one way to do each.
+- Anyone who can write to the project can chat, compare and run more. Ship, Try on live runs and Drop are an admin's, as every AI edit is.
+- The report stays apart: it is written once, on the page, for everyone. The chat starts from it.
 
 ## The Improve tab
 
-A project's **Improve** tab, at `/projects/<project>/improve` after Insights, holds the three things a person acts on to improve the workflow. Its sidebar picks one:
+A project's **Improve** tab, at `/projects/<project>/improve` after Insights, holds the four things a person acts on to improve the workflow. Its sidebar picks one:
 
 | View | Path | Shows |
 | --- | --- | --- |
-| **Benchmarks**, the default | `improve/benchmarks`, `improve/benchmarks/<key>` | The [benchmark tasks](benchmarks.md#the-benchmarks-view) and each one's timeline |
+| **Benchmarks**, the default | `improve/benchmarks`, `improve/benchmarks/<key>` | The [benchmark tasks](benchmarks.md#the-benchmarks-view) and each one's results |
+| **Comparisons** | `improve/comparisons`, `improve/comparisons/<id>` | The [comparisons](benchmarks.md#comparisons) of variants on benchmark tasks, each with its result and report |
 | **Experiments** | `improve/experiments`, `improve/experiments/<name>` | Active and ended experiments, each with its arms, the exposed runs, built-in measures and scores per arm, and the latest report |
 | **Scorers** | `improve/scorers`, `improve/scorers/<name>` | The project's scorers, with Score past runs |
 
@@ -235,11 +255,11 @@ Benchmarks come first because a few repeated runs give a reading, where an exper
 
 An experiment's history stays in its runs.
 
-Why one tab: the three point at each other. They are not views of Insights, which stays passive: its charts split by variant.
+Why one tab: the four point at each other. They are not views of Insights, which stays passive: its charts split by variant.
 
-Every change Improve makes to code goes through AI edit, or the person's agent, and a PR: New experiment, Ship, Stop and New scorer. Only benchmark tasks, which are data, and Analyze write without one.
+Every change Improve makes to code goes through AI edit, or the person's agent, and a PR: New experiment, Ship, Try on live runs, Drop and New scorer. Only benchmark tasks and comparisons, which are data, and Analyze write without one.
 
-On a public project the tab is public and read only: a visitor reads its three views and their pages, every action disabled.
+On a public project the tab is public and read only: a visitor reads its four views and their pages, every action disabled.
 
 ## Later
 

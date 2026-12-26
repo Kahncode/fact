@@ -68,12 +68,12 @@ An empty state's sketch is a `Sketch` (`web/src/components/sketches.tsx`): a `Pe
 | `coffee` | A steaming cup of coffee | Nothing needs you (an empty inbox); an experiment not analysed. |
 | `seedling` | A seedling in its pot | No project yet; no experiment; no proposal yet; no finished task yet. |
 | `ticked` | A list, every line ticked | No open task; no task ready. |
-| `clock` | An alarm clock, asleep | No scheduled task; a benchmark task with no points; no usage yet. |
-| `folder` | An empty folder | No file; no scorer; no change yet in a session's panel. |
+| `clock` | An alarm clock, asleep | No scheduled task; a benchmark task that never ran; no usage yet. |
+| `folder` | An empty folder | No file, or a run's files deleted; no scorer; no change yet in a session's panel. |
 | `boat` | A paper boat on calm water | No run yet; no benchmark; no stage, step or version ran. |
 | `signpost` | A signpost pointing both ways | A page or project that is not there. |
 | `factory` | A small factory, nothing running | No runner connected. |
-| `cups` | Two cups of coffee on a table | No chat open, or a chat before its first message (a new one, a task's, a gate's). |
+| `cups` | Two cups of coffee on a table | No chat open, a new chat before its first message, or a task's chat not started. |
 
 Every sketch covers the same area at a size, in a box of its own aspect, so a tall drawing and a wide one weigh the same. The area is that of a 256 px square at `page` (176 px below 640 px), of a 128 px square at `section` and of a 64 px square at `small`.
 

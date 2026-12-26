@@ -88,7 +88,7 @@ A viewer who may only read gets no action, and Settings is listed only to those 
 
 Every shortcut is declared in one registry by the component that owns it, while that component is mounted. One listener dispatches the keys, and the `?` sheet lists what is registered, so the sheet always shows exactly the keys that work on the page.
 
-A page's shortcuts come before the global ones. No plain key acts while typing in a field or while a dialog is open; a Ctrl or ⌘ combination still works in a field. There is no remapping, and the only sequences start with `g`, whose second key counts for 1.5 seconds.
+A page's shortcuts come before the global ones. No plain key acts while typing in a field (a focused checkbox is not one) or while a dialog is open; a Ctrl or ⌘ combination still works in a field. There is no remapping, and the only sequences start with `g`, whose second key counts for 1.5 seconds.
 
 | Keys | Where | What |
 | --- | --- | --- |
@@ -100,6 +100,7 @@ A page's shortcuts come before the global ones. No plain key acts while typing i
 | `j`, `k`, Enter | Lists | Move between rows, open one |
 | `c` | Tasks, Chats | New task, New chat |
 | `a`, `x` | Inbox | The open card's main action, its Stop (or a choice's second button) |
+| `1` to `4` | A chat whose agent asks | Pick that option of the question shown |
 
 A shortcut that did not act lets the key keep its default, so Enter on a focused button in the Inbox is the button's.
 
@@ -130,6 +131,10 @@ Hints are narrowed too (`isStaleBy`). A step hint concerns only its run's own re
 The list of projects also refetches on a run's or a notification's hint, since either may change which projects are [starved](projects.md#a-starved-project). The inbox shows those as a row, so the list is as fresh as the inbox. One project's own reads refetch only on a project's hint.
 
 What the person does (a message, an answer, a reschedule) refetches at once: the mutation invalidates the queries itself, outside the windows. So does opening a page or changing a filter.
+
+A query invalidated during its first read is read once more when that read ends (`FreshQueryClient`, `web/src/lib/query-client.ts`), for hints and actions alike. TanStack Query starts any later read again, but lets a first one go on, and its answer clears the invalidation: a page still loading when a message was sent kept the state from before it until a reload. The first read is not cancelled, since a slow one under steady hints would never end.
+
+In a planning chat, a new chat's first message, one that resumes a draft and a follow-up to a committed plan open what they started as soon as the start answers, not once the task or the lists were read again (`onStarted` in `web/src/api/planning-queries.ts`). A person who left the page before the answer stays where they went (`useWhileMounted`). A task's first message (`TaskFirstMessage`) and AI edit show their run once the page's own read names it.
 
 ### Hidden tabs and lost streams
 

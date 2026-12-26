@@ -1,11 +1,10 @@
 /* The Tasks area of the master mockup: the Tasks tab's tables and a task's page, translated from web/src/components/tasks/ (and the page banner of ui/callout.tsx). Tokens only. */
 .fx-callout.banner { border-width: 0 0 1px; border-radius: 0; padding: 8px 24px; }
-.fx-callout.banner > span { flex: 1 1 14rem; }
 .fx-grouph { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 28px; } .fx-grouph .fx-icon { color: var(--ink-muted); } .fx-grouph b { font: 700 16px var(--font-mono); } .fx-grouph .plus { font: 14px var(--font-mono); color: var(--muted-foreground); }
 .fx-tgroup { display: flex; flex-direction: column; gap: 8px; }
 .fx-tcell { display: flex; flex-direction: column; min-width: 0; max-width: 28rem; } .fx-tcell .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fx-tcell ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
 .fx-tstat { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 14px; } .fx-tstat .w { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--ink); text-decoration: none; } .fx-tstat a.w:hover { text-decoration: underline; }
-.fx-tstat .fx-dot, .fx-tstate .fx-dot { width: 10px; height: 10px; } .fx-tstat .d { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding-left: 16px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); white-space: nowrap; } .fx-tstat .d .fx-dot { width: 8px; height: 8px; }
+.fx-tstat .fx-dot, .fx-tstate .fx-dot { width: 10px; height: 10px; } .fx-tstat .d { display: flex; align-items: center; gap: 0 8px; padding-left: 16px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); white-space: nowrap; } .fx-tstat .d .fx-dot { width: 8px; height: 8px; }
 .fx-tstat .d .fx-link-mono, .fx-tstat .d .fx-pr { font-size: 12px; } .fx-wait { display: inline-flex; align-items: center; gap: 4px; }
 .fx-truns { display: inline-flex; gap: 8px; white-space: nowrap; } .fx-truns .m { font-family: var(--font-mono); color: var(--muted-foreground); }
 .fx-table tr.optimistic td { color: var(--muted-foreground); }

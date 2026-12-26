@@ -27,4 +27,4 @@ async def put_presigned(key: str, request: Request, store: Store) -> Response:
 @router.get("/presigned/{key:path}")
 async def get_presigned(key: str, store: Store) -> Response:
     """Return the artifact the URL names; 404 when it does not exist."""
-    return await asyncio.to_thread(file_response, store, key)
+    return await asyncio.to_thread(file_response, store, key, as_stored=True)  # as S3 does: the runner decompresses

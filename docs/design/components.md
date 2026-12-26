@@ -77,7 +77,7 @@ In the task page's header the state is a `default` chip. In the Tasks tables it 
 
 ### CountBadge
 
-`ui/count-badge`. How many things wait on the person, wherever it is counted (the header's inbox and chats icons, the Inbox tabs, the Chats tabs' Your turn, the narrow layout's bottom bar): the hand-drawn amber blob in `badge-fill` with a mono bold 12 px number. It is 24 px high and as wide as its digits need (`3`, `12`, `99+`). There is no other count mark.
+`ui/count-badge`. How many things wait on the person, wherever it is counted (the header's inbox and chats icons, the Inbox tabs, the Chats tabs' Your turn, the narrow layout's bottom bar): the hand-drawn amber blob in `badge-fill` with a mono bold 12 px number. It is 24 px high and as wide as its digits need (`3`, `12`, `99+`). There is no other count mark. On a tab it overhangs the label's line, so a count never makes the header taller than its 96 px.
 
 ### Segmented
 
@@ -169,7 +169,7 @@ A table whose columns say nothing stays a table there, scrolling sideways in its
 | `error` | `status-failed` at 10% | at 40% | `failed` |
 | `success` | `status-passed` at 10% | at 40% | `done` |
 
-With `banner` it is page-level: full width, no radius, only a bottom border ([Page banners](components-product.md#page-banners)).
+With `banner` it is page-level: one line, full width, no radius, only a bottom border ([Page banners](components-product.md#page-banners)).
 
 ### FoldedCard
 

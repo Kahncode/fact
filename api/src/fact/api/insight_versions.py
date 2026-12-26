@@ -11,22 +11,14 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
 
 from fact.api.insight_figures import attempts_per_stage, median_total, success_rate
 from fact.api.insight_schemas import VersionInsight, VersionStage
 from fact.api.insight_stages import utc
 from fact.core.models import Run, Step
+from fact.core.stage_manifest_models import Manifest, Shape, shape
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-type Manifest = list[dict[str, Any]]
-type Shape = tuple[tuple[Any, Any, Any], ...]
-
-
-def shape(manifest: Manifest) -> Shape:
-    """Return the stage graph's shape: each stage's id, executor and `loops_to`, in order, labels aside."""
-    return tuple((stage.get("id"), stage.get("executor"), stage.get("loops_to")) for stage in manifest)
 
 
 @dataclass
@@ -44,6 +36,7 @@ class History:
     versions: list[Version] = field(default_factory=list)
     of_run: dict[str, int] = field(default_factory=dict)
     latest_manifest: Manifest | None = None  # the newest run's, whatever its version
+    latest: int | None = None  # the newest run's version
 
     def get(self, number: int) -> Version | None:
         return self.versions[number - 1] if 1 <= number <= len(self.versions) else None
@@ -75,7 +68,7 @@ async def read_history(session: AsyncSession, project_id: int, workflow_type: st
         version = history.versions[numbers[key] - 1]
         version.last_run_at, version.manifest = at, manifest
         history.of_run[run_id] = version.number
-        history.latest_manifest = manifest
+        history.latest_manifest, history.latest = manifest, version.number
     return history
 
 

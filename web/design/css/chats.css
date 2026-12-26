@@ -28,11 +28,23 @@
 .fx-turn .reply p { margin: 0; } .fx-turn .reply p + p { margin-top: 8px; } .fx-turn .reply code { padding: 0 4px; border-radius: 4px; background: var(--paper-sunken); font: 12px var(--font-mono); }
 .fx-did { margin: 0 0 4px 24px; padding: 2px 8px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); } .fx-did .say { font: 14px/20px var(--font-sans); color: var(--ink-muted); }
 .fx-waiton { padding-left: 28px; font: 12px/18px var(--font-mono); color: var(--muted-foreground); }
-.fx-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* what the run asks, a gate's chat's first row */
+.fx-asked { display: flex; flex-direction: column; gap: 8px; max-width: 72ch; } .fx-asked .who { font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.fx-asked .fx-prose { font-size: 14px; } .fx-asked p { margin: 0; } .fx-asked p + p { margin-top: 8px; } .fx-asked ol { margin: 8px 0 0; padding-left: 20px; } .fx-asked li + li { margin-top: 4px; }
+
+/* what the agent asks, on top of the message field in every chat: its options, one click each */
+.fx-ask { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-ask .h { display: flex; align-items: center; gap: 8px; padding: 0 4px 4px; font-size: 14px; } .fx-ask .h b { flex: 1; font-weight: 500; } .fx-ask .n { font: 12px var(--font-mono); color: var(--muted-foreground); white-space: nowrap; }
+.fx-ask .opt { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: var(--radius); background: none; color: inherit; font: 14px/20px var(--font-sans); text-align: left; cursor: pointer; } .fx-ask .opt:hover { background: var(--paper-sunken); }
+.fx-ask .opt b { font-weight: 500; } .fx-ask .opt small { display: block; font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-ask .pick { font-size: 12px; color: var(--sage-ink); }
+.mk-phone .fx-ask .fx-kbd { display: none; }
+.fx-msg-user .q { display: block; font-size: 12px; color: var(--muted-foreground); }
 
 /* the composer's own: its field's height handle, Send and the commit; a viewer's tooltip over it */
 .fx-composer .msg { font-size: 12px; color: var(--muted-foreground); } .fx-composer .err { font-size: 14px; color: var(--status-failed); }
 .fx-composer .fx-sized textarea:disabled { cursor: not-allowed; }
+.fx-composer .bar .acts { margin-left: auto; display: flex; gap: 8px; } /* they wrap together, at the right */
 .fx-composer.ended { align-items: flex-end; }
 
 /* a proposed task opened: its body, its acceptance criteria, its actions (Opened) */

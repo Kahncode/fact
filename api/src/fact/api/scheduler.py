@@ -28,7 +28,7 @@ has one, counts the runs holding one of its slots, on every machine of the pool.
    heartbeat.
 
 It grants or starts at most one; `start_ready` calls it until it does neither. Callers (`start_ready`): a run ending
-(`run_ended`, which first holds an issue that reached the failure cap), a hydrate that changed a task, a runner whose
+(`run_ended`, which first holds an issue that reached the failure cap, then starts the analyses whose runs are all scored), a hydrate that changed a task, a runner whose
 heartbeat brought a pool's capacity back or is the first after a pause's end or 00:00 UTC, which ends a budget's hold
 (`PUT /runner/heartbeat`), a person clearing a pool's pause (`DELETE
 /pools/{project}/{pool}/pause`), the end of each task sync pass of its project,
@@ -39,6 +39,7 @@ What it would start next, without starting anything, is `fact.api.scheduler_prev
 
 import httpx
 from fact.api import upgrade_hold
+from fact.api.analysis_requests import start_scored
 from fact.api.benchmark_starts import start_background
 from fact.api.candidates import candidates, still_ready
 from fact.api.failure_cap import hold_failure_capped
@@ -274,10 +275,18 @@ async def start_all(state: State) -> list[NextStart]:
 
 
 async def run_ended(state: State, project: str, task_key: str) -> None:
-    """Handle a run's end: hold its issue if it reached the failure cap, then fill the slot it freed."""
+    """
+    Handle a run's end, then fill the slot it freed.
+
+    It holds the run's issue if it reached the failure cap, and starts the analyses that waited for its scores.
+    """
     try:
         async with state.sessions() as session:
             await hold_failure_capped(state.settings, session, project, task_key)
     except Exception:
         log.exception("task_hold_failed", task_key=task_key)
+    try:
+        await start_scored(state, project)
+    except Exception:
+        log.exception("scored_analyses_failed", project=project)
     await start_ready(state, project)

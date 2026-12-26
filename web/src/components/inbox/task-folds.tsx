@@ -1,7 +1,7 @@
 import { useTask } from "@/api/task-queries";
 import { LiveQuery } from "@/components/states";
 import { RunRows } from "@/components/tasks/run-rows";
-import { Description } from "@/components/tasks/task-detail";
+import { Description } from "@/components/tasks/description";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
 import { FoldedCard } from "@/components/ui/folded-card";
 
@@ -22,7 +22,7 @@ export function TaskFolds({ project, taskKey }: { project: string; taskKey: stri
         {(detail, { placeholder, note }) => (
           <>
             {note}
-            <Description task={detail} placeholder={placeholder} />
+            <Description body={detail.body} placeholder={placeholder} />
             <FoldedCard title="Runs" value={placeholder ? "–" : detail.runs.length}>
               <RunRows project={project} runs={detail.runs} />
             </FoldedCard>

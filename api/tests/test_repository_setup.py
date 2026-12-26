@@ -7,6 +7,7 @@ import httpx
 import pytest
 from fact.core.github import app as github_app
 from fact.core.github.app_models import GitHubAppConfigError
+from fact.core.model_columns import utcnow
 from fact.core.models import Project, Repository
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -51,7 +52,9 @@ def github(monkeypatch: pytest.MonkeyPatch) -> SetupGitHub:
 async def _add_repository(app: FastAPI, full_name: str) -> None:
     async with app.state.sessions() as session:
         project = await session.scalar(select(Project).where(Project.name == "remote"))
-        session.add(Repository(project_id=project.id, full_name=full_name, default_branch="main"))
+        session.add(
+            Repository(project_id=project.id, full_name=full_name, default_branch="main", confirmed_at=utcnow())
+        )
         await session.commit()
 
 

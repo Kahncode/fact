@@ -16,7 +16,7 @@ computed from a state another transaction is changing.
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from fact.api.mirror.compute import Rows
+from fact.api.mirror.compute import Rows, seen
 from fact.api.mirror.links import MAX_ANCESTORS, descendants, load_links, lowered, namers
 from fact.core.task_mirror_models import MirroredTask, TaskLinkType
 from sqlalchemy import false, func, select, update
@@ -30,11 +30,13 @@ class Reader:
     session: AsyncSession
     found: Rows = field(default_factory=dict)
     asked: set[str] = field(default_factory=set)
+    before: dict[str, tuple[object, ...] | None] = field(default_factory=dict)  # `compute.seen` of each as read
     bodiless: set[str] = field(default_factory=set)  # those whose body is null: known without reading any body
 
     def keep(self, row: MirroredTask) -> None:
         """Take in a row this save adds."""
         self.found[row.key.lower()] = row
+        self.before[row.key.lower()] = None
         self.asked.add(row.key.lower())
 
     async def rows(self, keys: Iterable[str | None]) -> list[MirroredTask]:
@@ -53,9 +55,16 @@ class Reader:
             )
             for row, bodiless in await self.session.execute(query):
                 self.found[row.key.lower()] = row
+                self.before[row.key.lower()] = seen(row)
                 if bodiless:
                     self.bodiless.add(row.key.lower())
         return [self.found[k] for k in sorted(wanted) if k in self.found]
+
+    def woken(self) -> set[str]:
+        """Return the projects where something `start_next` reads of a task changed since the rows were read."""
+        states = ((was, seen(self.found.get(key))) for key, was in self.before.items())
+        projects = {state[0] for was, now in states if was != now for state in (was, now) if state is not None}
+        return {str(project) for project in projects if project is not None}
 
     async def _take_turn(self) -> None:
         """Take SQLite's one write lock before reading: it has no row locks, and leaves out the `FOR UPDATE`."""

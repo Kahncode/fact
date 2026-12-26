@@ -29,6 +29,7 @@ from fact.api.events import ChangeType, changed
 from fact.api.mirror.store import find
 from fact.api.notification_resolve import draft_resolved
 from fact.api.planning_sessions import DROPPED, close_session_task, proposal_settled
+from fact.api.repository_confirmations import project_repositories
 from fact.api.routers.human import rpc_error
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.temporal import run_client
@@ -37,7 +38,7 @@ from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
-from fact.core.models import Project, Repository, Run, RunOutputRow
+from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
 from fact.core.tasks import draft_branch, is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -185,12 +186,6 @@ async def end_draft(request: Request, session: AsyncSession, run: Run, repos: li
     return DraftDiscarded(run_id=run.id, cancelled=cancelled, deleted_branches=deleted)
 
 
-async def project_repos(session: AsyncSession, row: Project) -> list[str]:
-    """Return the project's repositories, its home first: where a work branch may be."""
-    repos = list(await session.scalars(select(Repository.full_name).where(Repository.project_id == row.id)))
-    return list(dict.fromkeys([row.home_repo, *repos]))
-
-
 @router.post("/projects/{project}/tasks/{key:path}/draft/discard", dependencies=[project("write", by_task())])
 async def discard_draft(project: str, key: str, request: Request, session: Session) -> DraftDiscarded:
     """Discard the task's planning draft (module docstring); 409 when it has none or its work branch has an open PR."""
@@ -201,7 +196,7 @@ async def discard_draft(project: str, key: str, request: Request, session: Sessi
     row = await session.scalar(select(Project).where(Project.name == project))
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
-    discarded = await discard(request, session, row.id, key, await project_repos(session, row))
+    discarded = await discard(request, session, row.id, key, await project_repositories(session, row))
     detail = {"run_id": discarded.run_id, "deleted": discarded.deleted_branches}
     await audit.record(session, request, "task.discard", key, detail=detail)
     await session.commit()

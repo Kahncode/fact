@@ -90,7 +90,7 @@ An event is captured in the transaction that records its fact, and sent by the s
 
 A caller whose transaction already committed passes `analytics.COMMITTED` and sends at once. Sending is best effort: a failure is logged and never fails the request.
 
-The person is fact's user id, never an email, and none for the scheduler's and the factory's work. The group is the project's id.
+The person is fact's user id, never an email, and none for the scheduler's and the factory's work. The project's id is the plain property `project`, never a PostHog group, which is a paid add-on.
 
 Properties are ids, enum values, counts and durations. A string in any property outside a fixed allowlist is dropped with an `error` log, so free text never leaves and no request fails over it. The tests' stand-in refuses it instead, so the mistake fails there. A cost goes out only as a bucket.
 

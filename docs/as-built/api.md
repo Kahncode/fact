@@ -100,7 +100,7 @@ A PR in a row carries its change set's state and, once merged, whether a review 
 
 `GET /runs/{id}` returns the run with its steps (ordered by queued time, start, stage and attempt), its outputs, its PRs and what it needs from a person.
 
-Its `manifest` is the workflow's stages as recorded at the run's start, null before it starts.
+Its `manifest` is the workflow's stages as recorded at the run's start, null before it starts. `GET /runs/{id}/moves` gives the moves between stages that any run of the same workflow version made ([insights](insights.md#edge-shares-and-moves)).
 
 Its `task_url` is the issue's page, null for an internal task. Its `handoff_ref` is the key of the note the run left, once the note exists.
 
@@ -127,6 +127,8 @@ In a PATCH body, an explicit `null` is ignored for a column that cannot be null.
 ## Outputs
 
 `PUT /runs/{id}/outputs/{key}` creates or replaces what the run produced under `key`: an output type such as `change_set` or `proposal`, a state, a URL and its data. Replacing makes the activity that records it safe to retry.
+
+A `change_set` whose PRs name a repository that is none of the project's (its home and its [confirmed](projects.md#a-repository-is-confirmed-once) ones) is refused, 403: a run gets no token to open a PR there.
 
 `GET /runs/{id}/outputs` lists them, oldest first. `GET /runs/{id}/outputs/{key}` reads one, 404 when the run has none under that key.
 

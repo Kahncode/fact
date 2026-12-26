@@ -50,6 +50,8 @@ Activation and each new config version record every repository the config lists,
 
 An unconfirmed repository gets no run token and no workspace clone, and no GitHub runners job runs from it. The config version that names it is still served.
 
+What the API does itself with the App holds to the same list (`fact.api.repository_confirmations.project_repositories`): closing a replaced task's PRs, deleting a draft's branch, reading a change set's PRs, a default branch's checks, the setup checklist and the GitHub check. The App reaches every project's repositories, and a repository's name in a run's output or a config version is only what a runner said.
+
 `GET /api/v1/projects/{project}/repository-confirmations` lists the ones waiting, for the project's admins, each with whether the viewer may confirm it and why not.
 
 `POST /api/v1/projects/{project}/repositories/{owner}/{name}/confirm` records who confirmed it and when, once GitHub says they are `admin` on it now. Otherwise, or when GitHub does not answer, it is 403. A factory admin needs to be `admin` on it too.
@@ -60,7 +62,7 @@ Recording a config version's repositories is `PUT /api/v1/runner/projects/{proje
 
 ## Pausing a project
 
-While a project is paused, fact starts nothing in it by itself. The scheduler starts none of its tasks, scoring or benchmark runs, the sync pass writes no benchmark drift fill and tries no due analysis, and its Temporal Schedules are paused ([internal tasks](internal-tasks.md#a-paused-project)). Runs already going continue, and Run now still starts one.
+While a project is paused, fact starts nothing in it by itself. The scheduler starts none of its tasks, scoring or benchmark runs, the sync pass writes no benchmark drift fill and tries no due analysis, and its Temporal Schedules are paused ([internal tasks](internal-tasks.md#a-paused-project)). Runs already going continue, and Run now still starts one. An [analysis](experiments-and-benchmarks.md#analysis) a person asked for still starts too, once no run is left to score before it.
 
 Resuming makes the scheduled tasks that missed a fire due, in the same commit, then fills the free slots of its pools right after the response. It also makes the project's [sync pass](task-mirror.md#the-task-sync) due at once, which starts a drift fill or an analysis whose cron fired meanwhile. The project's `held` list says it is paused, for the banner.
 
@@ -94,13 +96,13 @@ What a public project shows is in [Auth](auth.md#public-projects).
 
 ## Checks on GitHub
 
-`POST /api/v1/projects/{project}/github/check` mints a token for the home and each repository and returns what the App reached: installation, account and expiry, or the error, never the token. On a `github` pool it also says whether the App may dispatch the runner workflow and whether that file is on the default branch.
+`POST /api/v1/projects/{project}/github/check` mints a token for the home and each confirmed repository and returns what the App reached: installation, account and expiry, or the error, never the token. On a `github` pool it also says whether the App may dispatch the runner workflow and whether that file is on the default branch.
 
 `POST /api/v1/projects/{project}/labels/sync` creates fact's labels on the task repository and fixes the colour and description of those that exist. It never deletes a label. It is 409 when the project has no GitHub issues, and 502 when GitHub fails.
 
 ### Repository setup
 
-`GET /api/v1/projects/{project}/repository-setup` returns a checklist per repository: the home first, the task repository last when it is none of them. It is advice only: it blocks no run and changes nothing on GitHub.
+`GET /api/v1/projects/{project}/repository-setup` returns a checklist per confirmed repository: the home first, the task repository last when it is none of them. It is advice only: it blocks no run and changes nothing on GitHub.
 
 Each repository has the same checks: the App's permissions, the merge settings fact's workflows need, deleting merged branches, fact's labels, a CI job that checks `.fact/`, the default branch's rules, and secret scanning. A check that does not apply to a repository passes and says so.
 

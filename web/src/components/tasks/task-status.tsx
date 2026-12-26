@@ -2,25 +2,30 @@ import { Link } from "@tanstack/react-router";
 
 import type { Task } from "@/api/task-queries";
 import { PullRequestLink, TaskLink } from "@/components/links";
+import { MoreKeys } from "@/components/tasks/more-keys";
 import { Tooltip } from "@/components/ui/tooltip";
 import { STATUS_LABELS, STATUS_TONES } from "@/lib/task-states";
 import { taskStatus, type StatusDetail, type TaskStatus } from "@/lib/task-status";
-import { waitKeyLabel } from "@/lib/task-waits";
+import { foldKeys, KEYS_ON_LINE, waitKeyLabel } from "@/lib/task-waits";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 import { StatusDot } from "@/components/ui/status-dot";
 
 // The Status cell of the Tasks page's tables (`@/lib/task-status` writes it): the task's state as a dot and its words,
 // no border, linking to the run while one goes, over a detail line of a few words, links or a number. The tasks it waits on are
-// short task links, each with a dot for that task's own status.
+// short task links, each with a dot for that task's own status: the first few, the rest in the tooltip of "+9 more".
 
 function Dot({ tone, small = false }: { tone: Status; small?: boolean }) {
   return <StatusDot status={tone} size={small ? 8 : 10} />;
 }
 
-function WaitedOn({ project, taskKey, own }: { project: string; taskKey: string; own: Task }) {
+function relatedState(taskKey: string, own: Task) {
   const wanted = taskKey.toLowerCase();
-  const state = own.related?.find((other) => other.key.toLowerCase() === wanted)?.shown_state;
+  return own.related?.find((other) => other.key.toLowerCase() === wanted)?.shown_state;
+}
+
+function WaitedOn({ project, taskKey, own }: { project: string; taskKey: string; own: Task }) {
+  const state = relatedState(taskKey, own);
   const words = state ? STATUS_LABELS[state] : "Not among the tasks fact knows";
   return (
     <span data-waits-on={taskKey} className="inline-flex items-center gap-1">
@@ -31,6 +36,39 @@ function WaitedOn({ project, taskKey, own }: { project: string; taskKey: string;
       </Tooltip>
       <TaskLink project={project} taskKey={taskKey} label={waitKeyLabel(taskKey, own.key)} />
     </span>
+  );
+}
+
+/** The tasks a line names, short however many they are: a row never grows with them, and the task's page lists them. */
+function WaitedOnKeys({
+  project,
+  keys,
+  own,
+}: {
+  project: string;
+  keys: readonly string[];
+  own: Task;
+}) {
+  const { shown, rest } = foldKeys(keys, KEYS_ON_LINE);
+  return (
+    <>
+      {shown.map((key) => (
+        <WaitedOn key={key} project={project} taskKey={key} own={own} />
+      ))}
+      <MoreKeys
+        keys={rest}
+        renderKey={(key) => {
+          const state = relatedState(key, own);
+          return (
+            <span className="inline-flex items-center gap-1">
+              <Dot tone={state ? STATUS_TONES[state] : "queued"} small />
+              {waitKeyLabel(key, own.key)}
+              {state && <span className="sr-only"> {STATUS_LABELS[state]}</span>}
+            </span>
+          );
+        }}
+      />
+    </>
   );
 }
 
@@ -56,12 +94,11 @@ function Detail({ detail, project, own }: { detail: StatusDetail; project: strin
     case "blocks":
     case "keys":
       return (
-        <span className="flex flex-wrap items-center gap-x-2">
+        // one line in a table, however narrow its column would get; a narrow window's item wraps
+        <span className="flex flex-wrap items-center gap-x-2 lg:flex-nowrap lg:whitespace-nowrap">
           {detail.lineType === "after" && "after"}
           {detail.lineType === "blocks" && "blocks"}
-          {detail.keys.map((key) => (
-            <WaitedOn key={key} project={project} taskKey={key} own={own} />
-          ))}
+          <WaitedOnKeys project={project} keys={detail.keys} own={own} />
         </span>
       );
   }

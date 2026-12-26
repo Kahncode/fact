@@ -48,8 +48,8 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/stream", "GET"): ["test_stream.test_each_change_is_one_event"],
     ("/api/v1/github/webhook", "POST"): [
         "test_github_webhook.test_a_bad_signature_is_refused_and_a_repeated_delivery_does_nothing",
-        "test_github_webhook.test_labelling_an_issue_ready_mirrors_it_and_starts_it_without_a_sync_pass",
-        "test_github_webhook.test_a_sub_issues_delivery_updates_both_issues_relations",
+        "test_issue_webhooks.test_labelling_an_issue_ready_mirrors_it_and_starts_it_without_a_sync_pass",
+        "test_issue_webhooks.test_a_sub_issues_delivery_updates_both_issues_relations",
         "test_github_webhook.test_a_review_wakes_the_open_run_whose_change_set_holds_the_pr",
         "test_github_webhook.test_a_redelivery_of_a_delivery_whose_handling_failed_is_handled",
     ],

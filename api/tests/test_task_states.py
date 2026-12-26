@@ -27,7 +27,9 @@ CASES: dict[str, Case] = {
     "6": ({"labels": [READY], "state": "closed", "close_reason": "not_planned"}, "closed", "dropped", None),
     "7": ({"labels": [READY, HELD], "blockers": ["2"]}, "needs_human", "needs_you", "needs_you"),
     "8": ({"labels": [PLANNED, HELD]}, "needs_human", "needs_you", None),
-    "9": ({"labels": [IDEA, READY]}, "idea", "idea", None),
+    "9": ({"labels": [IDEA, READY]}, "ready", "ready", "next"),  # ready wins
+    "23": ({"labels": [PLANNED, IDEA]}, "idea", "idea", None),  # then idea
+    "24": ({"labels": [HUMAN, IDEA, READY]}, "idea", "idea", None),  # a human task is never ready
     "10": ({"labels": [HUMAN, HELD, READY], "blockers": ["2"]}, "planned", "planned", None),  # not due yet
     "11": ({"labels": [HUMAN, HELD], "blockers": ["6"]}, "needs_human", "needs_you", None),  # due: its blocker closed
     "12": ({"labels": [HUMAN, HELD], "parent": "2"}, "planned", "planned", None),
@@ -53,7 +55,7 @@ RUNS: dict[str, tuple[list[tuple[str, str, str | None]], tuple[str, str] | None]
     "17": ([("plan", "running", None)], None),
     "18": ([("plan", "running", None)], None),
     "19": ([("manual", "waiting", None)], ("approve", "gate")),
-    "20": ([("manual", "waiting", None)], ("wait_for_review", "github")),
+    "20": ([("manual", "waiting", None)], ("wait_for_review", "gate")),
     "21": ([("scheduler", "finished", "failed")] * 3, None),
 }
 

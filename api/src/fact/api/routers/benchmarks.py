@@ -4,11 +4,13 @@ Benchmarks' routes (`docs/spec/benchmarks.md`, Benchmarks; `fact.core.benchmarks
 - `POST /api/v1/projects/{project}/benchmarks` (**Add to benchmarks**, `project(write)`, audited `benchmark.add`):
   a new benchmark task, a copy of a task (`task_key`: its text, labels and base SHAs, `fact.api.benchmark_tasks`) or
   written by hand (`title`, `body`, `base_sha` for every repository of the project).
-- `GET .../benchmarks` (as each read here, anyone's on a public project): the benchmark tasks not deleted, each with its latest point with no variant forced;
+- `GET .../benchmarks` (as each read here, anyone's on a public project): the benchmark tasks not deleted, each with
+  where it stands (`fact.api.benchmark_progress`) and its newest points with no variant forced;
   `GET .../benchmarks/tasks/{key}` one; `DELETE` deletes it (`project(write)`, audited `benchmark.delete`), its runs
   and points kept as history.
-- `GET .../benchmarks/tasks/{key}/points`: its points, oldest first (`fact.api.benchmark_points`);
+- `GET .../benchmarks/tasks/{key}/points`: its newest points, oldest first (`fact.api.benchmark_points`);
   `GET .../benchmarks/points` each task's latest point with no variant forced.
+- `GET .../benchmarks/fill`: how far the project's fill going is, null without one.
 - `POST .../benchmarks/run` (**Run**, audited `benchmark.run`): fill the current key's point of one task or every one;
   `POST .../benchmarks/compare` (**Compare**, audited `benchmark.compare`): one point per variant of an experiment, its
   default included, each with its variant forced. Both answer the project's open fill (`fact.api.benchmark_fills`),
@@ -22,8 +24,16 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project, by_task
 from fact.api.benchmark_fills import COMPARE, RUN, NoKeyError, fill
-from fact.api.benchmark_points import PointOut, task_points
-from fact.api.benchmark_schemas import BenchmarkAdd, BenchmarkCompareAsk, BenchmarkRunAsk, BenchmarkTaskOut, FillOut
+from fact.api.benchmark_points import MAX_POINTS, PointOut, recent_points, task_points
+from fact.api.benchmark_progress import FillProgress, fill_progress, tasks_progress
+from fact.api.benchmark_schemas import (
+    BenchmarkAdd,
+    BenchmarkCompareAsk,
+    BenchmarkRunAsk,
+    BenchmarkTaskOut,
+    BenchmarkTaskRow,
+    FillOut,
+)
 from fact.api.benchmark_tasks import (
     TaskCopy,
     add_benchmark,
@@ -46,10 +56,11 @@ from fact.core.github import app as github_app
 from fact.core.models import Project
 from fact.core.project_config import ProjectConfig
 from fact.core.settings import Settings
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
+RECENT_POINTS = 12  # of each task of the list: its latest, and the line of each measure
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 READ = [USER, project_policy("read", by_project(), anonymous=True)]
@@ -103,44 +114,54 @@ async def add_benchmark_task(project: str, body: BenchmarkAdd, request: Request,
     return BenchmarkTaskOut.of(*await benchmark_task(session, row, bench.task_key))
 
 
-def _latest(points: list[PointOut]) -> PointOut | None:
-    return next((point for point in reversed(points) if point.experiment is None), None)
-
-
 @router.get("/projects/{project}/benchmarks", dependencies=READ)
-async def list_benchmark_tasks(project: str, session: Session) -> list[BenchmarkTaskOut]:
-    """Return the project's benchmark tasks, oldest first, each with its latest point with no variant forced."""
+async def list_benchmark_tasks(project: str, session: Session) -> list[BenchmarkTaskRow]:
+    """Return the project's benchmark tasks, oldest first, each with where it stands and its newest points."""
     row = await find_project(session, project)
+    tasks = await benchmark_tasks(session, row)
+    keys = [bench.task_key for bench, _ in tasks]
+    recent = await recent_points(session, row.id, keys, limit=RECENT_POINTS)
+    progress = await tasks_progress(session, row.id, recent, keys)
     return [
-        BenchmarkTaskOut.of(bench, task, _latest(await task_points(session, row.id, bench.task_key)))
-        for bench, task in await benchmark_tasks(session, row)
+        BenchmarkTaskRow.row_of(bench, task, progress[bench.task_key], recent.get(bench.task_key, []))
+        for bench, task in tasks
     ]
+
+
+@router.get("/projects/{project}/benchmarks/fill", dependencies=READ)
+async def read_benchmark_fill(project: str, session: Session) -> FillProgress | None:
+    """Return how far the project's fill still going is; null without one."""
+    row = await find_project(session, project)
+    return await fill_progress(session, row.id)
 
 
 @router.get("/projects/{project}/benchmarks/points", dependencies=READ)
 async def latest_benchmark_points(project: str, session: Session) -> list[PointOut]:
     """Return each benchmark task's latest point with no variant forced, in task order; a task with none is left out."""
     row = await find_project(session, project)
-    found = [
-        _latest(await task_points(session, row.id, bench.task_key)) for bench, _ in await benchmark_tasks(session, row)
-    ]
-    return [point for point in found if point is not None]
+    keys = [bench.task_key for bench, _ in await benchmark_tasks(session, row)]
+    recent = await recent_points(session, row.id, keys, limit=1)
+    return [point for key in keys for point in recent.get(key, [])]
 
 
 @router.get("/projects/{project}/benchmarks/tasks/{key:path}/points", dependencies=TASK_READ)
-async def benchmark_task_points(project: str, key: str, session: Session) -> list[PointOut]:
-    """Return the benchmark task's points, oldest first: its timeline, comparisons included."""
+async def benchmark_task_points(
+    project: str, key: str, session: Session, limit: Annotated[int, Query(ge=1, le=MAX_POINTS)] = MAX_POINTS
+) -> list[PointOut]:
+    """Return the benchmark task's `limit` newest points, oldest first: its timeline, comparisons included."""
     row = await find_project(session, project)
     await benchmark_task(session, row, key)
-    return await task_points(session, row.id, key)
+    return await task_points(session, row.id, key, limit=limit)
 
 
 @router.get("/projects/{project}/benchmarks/tasks/{key:path}", dependencies=TASK_READ)
 async def read_benchmark_task(project: str, key: str, session: Session) -> BenchmarkTaskOut:
-    """Return the benchmark task with its latest point with no variant forced; 404 for none or a deleted one."""
+    """Return the benchmark task with where it stands; 404 for none or a deleted one."""
     row = await find_project(session, project)
     bench, task = await benchmark_task(session, row, key)
-    return BenchmarkTaskOut.of(bench, task, _latest(await task_points(session, row.id, key)))
+    recent = await recent_points(session, row.id, [bench.task_key], limit=RECENT_POINTS)
+    progress = await tasks_progress(session, row.id, recent, [bench.task_key])
+    return BenchmarkTaskOut.of(bench, task, progress[bench.task_key])
 
 
 @router.delete("/projects/{project}/benchmarks/tasks/{key:path}", dependencies=TASK_WRITE)

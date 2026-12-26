@@ -2,8 +2,9 @@
 The task sync service: a pass over each project when it is due, a few at once, until asked to stop.
 
 Every `task_sync.look_seconds` one query says whether there is anything to do (`fact.api.sync.due.look`): a project due,
-or a check on people's devices (`fact.api.push`; the API has no timers, so it is looked for here, and the API sends).
-Finding nothing, it locks and writes nothing. It takes the projects due (`fact.api.sync.hold`), those going live first,
+an issue left on the to-read list (what the API answered a webhook for and did not read before a restart, and failed
+reads due again: `fact.api.sync.read_list`), or a check on people's devices (`fact.api.push`; the API has no timers, so it
+is looked for here, and the API sends). Finding nothing, it locks and writes nothing. It takes the projects due (`fact.api.sync.hold`), those going live first,
 then the ones due the longest, `task_sync.passes_at_once` at a time; the projects going live have as many places of
 their own, so a first sync never waits for the others' passes. A pass that ends makes it look again at once.
 
@@ -35,6 +36,8 @@ from fact.api.sync.due import DueProject, awake_projects, due_projects, is_due, 
 from fact.api.sync.first_sync import failed
 from fact.api.sync.hold import Hold, LostHoldError
 from fact.api.sync.project_pass import pass_project
+from fact.api.sync.read_and_start import read_left
+from fact.api.sync.read_list import ListReader
 from fact.api.sync.run import SyncReport
 from fact.api.sync.temporal_monitor import check_temporal
 from fact.core.error_monitors import TEMPORAL_CHECK_IN_SECONDS
@@ -71,6 +74,7 @@ class Service:
     api: httpx.AsyncClient | None = None  # who sends what is due on people's devices; None: nobody
     passes: dict[asyncio.Task[None], DueProject] = field(default_factory=dict)  # those this process runs now
     sending: asyncio.Task[None] | None = None  # the call to the API going
+    reading: asyncio.Task[None] | None = None  # the read of what is left on the to-read list going
 
     def next_due(self) -> datetime:
         """Return when a project whose pass starts now is due again."""
@@ -156,12 +160,24 @@ async def deliver_due(svc: Service) -> None:
         log.exception("push_deliveries_failed")
 
 
+async def read_listed(svc: Service, app: GitHubApp) -> None:
+    """Read the issues left on the to-read list, beside the passes."""
+    settings = svc.state.settings
+    reader = ListReader(settings, svc.state.sessions, app, settings.task_sync.rate_floor, svc.stop.is_set)
+    try:
+        await read_left(svc.state, reader)
+    except Exception:  # the database cannot be reached, say: what is left stays on the list
+        log.exception("tasks_to_read_look_failed")
+
+
 async def look_once(svc: Service) -> None:
     """Look for what is due and start it: one query when nothing is."""
     async with svc.state.sessions() as session:
         found = await look(session, svc.clock())
     if found.push and (svc.sending is None or svc.sending.done()):
         svc.sending = asyncio.create_task(deliver_due(svc))
+    if found.listed and svc.app is not None and (svc.reading is None or svc.reading.done()):
+        svc.reading = asyncio.create_task(read_listed(svc, svc.app))
     if found.project:
         await start_due(svc)
 
@@ -188,7 +204,7 @@ async def _look_until_stopped(svc: Service) -> None:
 
 
 def _started(svc: Service) -> set[asyncio.Task[None]]:
-    return {*svc.passes, *([svc.sending] if svc.sending is not None else [])}
+    return {*svc.passes, *(task for task in (svc.sending, svc.reading) if task is not None)}
 
 
 async def _ended(svc: Service) -> None:
@@ -205,7 +221,7 @@ async def daily_work(svc: Service) -> None:
     """Do the work that is about no project once a day, until the service stops."""
     while not svc.stop.is_set():
         try:
-            wait = (await run_daily(svc.state.sessions, svc.clock())).total_seconds()
+            wait = (await run_daily(svc.state, svc.clock(), svc.stop.is_set)).total_seconds()
         except Exception:
             log.exception("task_sync_daily_failed")
             wait = DAILY_RETRY_S
@@ -260,9 +276,9 @@ def _log_report(project: str, report: SyncReport) -> None:
         project=project,
         finished=report.finished,
         repos=[(c.repo, c.issues, c.not_modified) for c in report.changes],
-        crawled=[(c.repo, c.pages, c.added) for c in report.crawled],
-        hydrated=report.hydrated.read if report.hydrated else 0,
-        gone=report.hydrated.gone if report.hydrated else [],
+        compared=[(c.repo, c.tasks, c.differed, c.unlisted) for c in report.compared if c.pages],
+        read=report.listed.read,
+        gone=report.listed.gone,
         closed_parents=report.closed_parents,
         held=report.held,
         resolved=report.resolved,

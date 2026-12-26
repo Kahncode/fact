@@ -21,7 +21,7 @@ class Standard(Workflow):
 """
 
 from fact.core.change_set_inputs import ChangeSetFacts, PRDescription
-from fact.core.classification import ClassifyRules
+from fact.core.classification import ClassifierAnswer, ClassifierInput, ClassifyRules
 from fact.core.enums import RunOutcome, StepExecutor
 from fact.core.experiment_context import analysis_context
 from fact.core.experiment_stats import ExperimentData
@@ -29,6 +29,7 @@ from fact.core.experiments import Assignment, ExperimentReport
 from fact.core.gates import GateDecision, ProposedAnswer
 from fact.core.harness_spec import Harness, Secret
 from fact.core.hooks import TaskInfo
+from fact.core.payload_text import untrusted_block
 from fact.core.proposal import ApplyResult, Proposal
 from fact.core.types import RunResult
 from fact.sdk.base import FactWorkflow as Workflow
@@ -39,6 +40,7 @@ from fact.sdk.harnesses import claude_code, codex, harness, pi, secret
 from fact.sdk.hooks import route
 from fact.sdk.interactive import Interactive
 from fact.sdk.pending_gate import PendingGate
+from fact.sdk.redescribe import ChangeDescription
 from fact.sdk.review import Review, review_context
 from fact.sdk.run_machine import HarnessChooser, RunMachine
 from fact.sdk.runner_configuration import MissingSecretError, RefusedCredentialError, RunnerConfigurationError
@@ -52,9 +54,12 @@ __all__ = [
     "AgentResult",
     "ApplyResult",
     "Assignment",
+    "ChangeDescription",
     "ChangeSet",
     "ChangeSetFacts",
     "Checks",
+    "ClassifierAnswer",
+    "ClassifierInput",
     "ClassifyRules",
     "ExperimentData",
     "ExperimentReport",
@@ -92,5 +97,6 @@ __all__ = [
     "route",
     "scorer",
     "secret",
+    "untrusted_block",
     "workflow",
 ]

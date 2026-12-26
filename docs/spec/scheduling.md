@@ -60,9 +60,9 @@ Why: the API runs as several instances, so each would fire, and long-lived tasks
 
 ## Order
 
-Each project's ready tasks are ordered by priority, then issue number (an internal task after every issue), then id.
+Each project's ready tasks are ordered by priority, then a due [scheduled task](scheduled-tasks.md) before any other, then issue number (any other internal task after every issue), then id. One start in four may go to a [background run](#background-runs).
 
-A task's priority is `urgent`, `high`, `medium` or `low`. One without a priority is `medium`, and no work type has a default of its own.
+A task's priority is `urgent`, `high`, `medium` or `low`. One without a priority is `medium`, but a scheduled task's is `high`, and no work type has a default of its own.
 
 A task's priority is its own: an urgent task does not pull forward what it waits on. The [planner](planning.md#triage) offers to raise the blockers instead, and nothing is raised unless a person agrees. A blocker nobody raised runs in its own turn, and the urgent task waits for it. That is accepted.
 
@@ -117,7 +117,7 @@ An issue the scheduler will not start for a reason only a person can lift always
 
 Why: a hold kept only in fact's tables tells no one. The issue still reads ready while nothing will ever start it.
 
-Only a person clears the hold: by answering the gate or the held task, on its card or at the [end of its chat](planning-sessions.md#how-a-chat-on-a-task-ends), removing the label by hand, or starting the task with Run now, which removes it first. A run's end never releases a held task. It removes the label only when it closes the task.
+Only a person clears the hold: by answering the gate or the held task, on its card or at the [end of its chat](planning-sessions.md#how-a-chat-on-a-task-ends), or removing the label by hand. A run's end never releases a held task. It removes the label only when it closes the task.
 
 A run end that the scheduler does not retry adds the label, keeps `fact:ready`, comments why and how to release it, and sends `task_held`.
 
@@ -136,7 +136,7 @@ A run end that the scheduler does not retry adds the label, keeps `fact:ready`, 
 
 Failures in a row are counted back to the latest run a person started. Run history counts nothing else.
 
-A person restarts a held task with Run now, which starts it at once whatever the mirror says.
+Run now is refused on a held task, in the UI and the API alike, with the reason. Why: a hold asks the person something, and starting the task by hand does not answer it; the card's own buttons do, and the task starts from there.
 
 An internal task carries the label on its mirror row and is held the same way.
 
@@ -188,7 +188,17 @@ A run a person waits on (planning, AI edit: a light workspace) also resumes past
 
 ### Background runs
 
-Scoring and benchmark runs take a slot like any run, but start only when no ready task and no run asking for its slot back waits in the pool ([Experiments](experiments.md#background-runs-and-slots)).
+Scoring and benchmark runs are *background runs*. They take a slot like any run ([Experiments](experiments.md#background-runs-and-slots)). While no ready task waits, they use the free slots.
+
+**While ready tasks wait, every fourth start is kept for a background run.** When none waits, the start goes to the next ready task.
+
+- Only one run started this way goes at a time.
+- It never goes before an `urgent` task, a due scheduled task or a run asking for its slot back.
+- Which one goes: a scoring run first, since results wait for it, then a benchmark run a person asked for, then the benchmarks' own timeline.
+
+It is a fixed rule with no setting, worked out from the project's latest starts, so a restart changes nothing.
+
+Why: a factory is meant to be busy. Behind every ready task, this work would wait for a moment that never comes.
 
 ### Usage limits
 

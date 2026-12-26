@@ -49,7 +49,8 @@ test("a chat opens beside the list, its conversation and composer there", async 
   await expect(page).toHaveURL(/\/projects\/demo\/chats\/fact%3Ademo%2Fplan-\d+$/);
   const chat = page.getByRole("region", { name: "Chat" });
   const conversation = chat.getByRole("region", { name: "Conversation" });
-  await expect(conversation.getByText("Should Blocked become Waiting?")).toBeVisible();
+  await expect(conversation.getByText(/read the same in the queue/)).toBeVisible();
+  await expect(chat.getByText("Should Blocked become Waiting?")).toBeVisible();
   await expect(chat.getByRole("textbox", { name: "Message" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Chats" })).toBeVisible();
 });
@@ -208,6 +209,15 @@ test.describe("on a phone", () => {
       Object.assign(visual, { scale: 1, offsetTop: 0, height: window.innerHeight });
       Object.defineProperty(window, "visualViewport", { value: visual });
     });
+    // the project's problem banner, held until the keyboard is open, then moves the chat down
+    let release: () => void = () => undefined;
+    const opened = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/projects\/demo\/problems$/, async (route) => {
+      await opened;
+      await route.continue();
+    });
     await page.goto("/projects/demo/chats/new");
     const send = page.getByRole("button", { name: "Send", exact: true });
     const bottom = async () => {
@@ -221,6 +231,12 @@ test.describe("on a phone", () => {
     });
     await expect.poll(bottom).toBeLessThanOrEqual(500);
     await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+
+    const problem = page.getByText("demo is paused");
+    await expect(problem).toHaveCount(0);
+    release();
+    await expect(problem).toBeVisible();
+    await expect.poll(bottom).toBeLessThanOrEqual(500);
   });
 
   test("the plan and back keeps the typed message and the conversation's place", async ({
@@ -233,6 +249,8 @@ test.describe("on a phone", () => {
     await field.fill("One more thing");
     const pane = page.locator("[data-scroll=conversation]");
     const place = () => pane.evaluate((element) => element.scrollTop);
+    // the messages load after the composer shows, and the pane scrolls no further than what it holds
+    await expect(pane.getByText("The plan is complete: one task, ready to commit.")).toBeVisible();
     await pane.evaluate((element) => {
       element.scrollTop = 40;
     });

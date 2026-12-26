@@ -79,13 +79,13 @@ def import_workflows(fact_dir: Path) -> tuple[list[type[FactWorkflow]], list[Pro
 
 
 def _agents(cls: type[FactWorkflow]) -> list[Agent[Any] | Interactive[Any]]:
-    """Every agent session the workflow runs: an `Agent` or `Interactive` declared, a `ChangeSet`'s `ci_fix`, a `Checks` fix."""
+    """Every agent session the workflow runs: an `Agent` or `Interactive` declared, a `ChangeSet`'s, a `Checks` fix."""
     agents: list[Agent[Any] | Interactive[Any]] = []
     for declaration in declarations(cls):
         if isinstance(declaration, (Agent, Interactive)):
             agents.append(declaration)
-        elif isinstance(declaration, ChangeSet) and isinstance(declaration.ci_fix, Agent):
-            agents.append(declaration.ci_fix)
+        elif isinstance(declaration, ChangeSet):
+            agents += [a for a in (declaration.ci_fix, declaration.redescribe) if isinstance(a, Agent)]
         elif isinstance(declaration, Checks) and isinstance(declaration.fix, Agent):
             agents.append(declaration.fix)
     return agents
@@ -112,8 +112,8 @@ def workflow_scripts(cls: type[FactWorkflow]) -> list[Script[Any, Any]]:
     for declaration in declarations(cls):
         if isinstance(declaration, Script):
             scripts.append(declaration)
-        elif isinstance(declaration, ChangeSet) and declaration.describe_script is not None:
-            scripts.append(declaration.describe_script)
+        elif isinstance(declaration, ChangeSet):
+            scripts += [s for s in (declaration.describe_script, declaration.classifier) if s is not None]
         elif isinstance(declaration, Checks) and declaration.script is not None:
             scripts.append(declaration.script)
     return scripts

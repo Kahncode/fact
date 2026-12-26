@@ -19,13 +19,14 @@ from pydantic import BaseModel
 # The native types `EventTranslator` reads for the conversation, the session or the result
 TRANSLATED = frozenset({"assistant", "user", "result", "stream_event", "system/init"})
 # The native types dropped without a notice: thinking-token counts, status ticks (`requesting`, `compacting`, which the
-# `compact_boundary` follows), tool progress, command lifecycle, keep-alives, and the background task list's changes,
-# which repeat what `task_started` and `task_notification` say
+# `compact_boundary` follows), tool and subagent progress, command lifecycle, keep-alives, and the background task
+# list's changes, which repeat what `task_started` and `task_notification` say
 NOISE = frozenset(
     {
         "system/thinking_tokens",
         "system/status",
         "tool_progress",
+        "system/task_progress",
         "command_lifecycle",
         "system/command_lifecycle",
         "keep_alive",

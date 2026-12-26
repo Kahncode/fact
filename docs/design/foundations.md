@@ -145,11 +145,11 @@ Control heights are 32 px (`h-8`: filters, toolbars, dense forms), 36 px (`h-9`:
 
 Icons are Lucide, one per concept, named in `web/src/lib/icons.ts` and drawn with `Icon`. Brand marks Lucide does not draw are components of `web/src/components/icons.tsx`: `GitHubMark`, and the harnesses' (`ClaudeMark`, `OpenAIMark`, from T3 Code, MIT) through `HarnessMark`, with the `agent` icon for a harness without one. They sit next to labels across the UI. An icon is 16 px (`size-4`) beside a label, 20 px (`size-5`) as a row's notification type icon.
 
-Every call to action has its icon, one per meaning, before its label; Cancel has none.
+Every call to action has its icon, one per meaning, before its label; `external` comes after it, on a link that leaves fact. Cancel has none, nor do Skip and Next on the agent's question, which only move through the card.
 
 | Name | Lucide icon | Meaning |
 | --- | --- | --- |
-| `done` | CircleCheck | Every action that finishes something (Done on a held task, Commit plan), and a finished run's status. |
+| `done` | CircleCheck | Every action that finishes something (Done on a held task, Commit plan, Save on a proposed task), and a finished run's status. |
 | `held` | Pause | Every pause, and Halt. |
 | `start` | Play | Starts work now: Run, a pool's Resume, the kill switch's Release. |
 | `stop` | CircleStop | Stop: on the run page, on a gate's card. |
@@ -159,21 +159,22 @@ Every call to action has its icon, one per meaning, before its label; Cancel has
 | `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Fix with AI, AI edit, Analyze, Ship and Stop on an experiment, New experiment, New scorer, New task; and Chats (its tabs, New chat). |
 | `yourAgent` | ClipboardCopy | With your agent: a chat's prompt, to copy into the person's own coding agent. |
 | `send` | SendHorizontal | Sends a message, and Answer on a question gate. |
-| `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice. |
+| `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice; `approve` is also a chat's Take every recommendation. |
 | `confirm` | UserCheck | Confirms a repository a project names. |
-| `add` | Plus | Creates something: Add task, Connect a runner. |
+| `add` | Plus | Creates something: New project, Add task, Connect a runner. |
 | `compare` | GitCompareArrows | Compares an experiment's variants. |
 | `needsHuman` | Hand | **Needs human action**: a person does what is asked, then chooses Done. |
 | `question` | MessageCircleQuestionMark | **Needs instruction**: a person answers or says how to go on. |
 | `dangerZone` | OctagonAlert | Admin's Danger zone page, in its sidebar. |
-| `queue`, `scheduled`, `tasks`, `finished` | ListOrdered, CalendarClock, SquareCheck, ListChecks | The Tasks tab's views: Queue, Scheduled, All tasks, Finished. |
+| `queue`, `scheduled`, `tasks`, `finished` | ListOrdered, CalendarClock, SquareCheck, ListChecks | The Tasks tab's views: Queue, Scheduled, All tasks, Finished. `scheduled` is also onboarding's Connect later. |
 | `improve`, `benchmark`, `scorer` | FlaskConical, Gauge, Star | The Improve tab and its Experiments; Benchmarks; Scorers. |
 | `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker, a sidebar's views, a step's tabs and its attempts on a narrow window, where a chat runs (`AgentSplitButton`). |
 | `previous`, `next` | ChevronUp, ChevronDown | Moves to the one before or after in what is stepped through: an error, a search match (the narrow layout). |
+| `enter` | DoorOpen | Enters a project once its setup is over: onboarding's Open. |
 | `back` | ArrowLeft | Back to the list a detail page came from, in the narrow layout's header. |
 | `menu` | Menu | More in the narrow layout's bottom bar: the project's other tabs. |
 | `actions` | Ellipsis | `⋯`: a page's other actions, in a sheet (the narrow layout). |
-| `filters` | ListFilter | Opens a list's filters and order in a sheet (the narrow layout). |
+| `filters` | ListFilter | Opens a list's filters and order in a sheet (the narrow layout), and that sheet's Show results. |
 
 `needsHuman` and `question` are the two needs' icons, on the inbox row, its chip and the Needs you card; never on a button.
 

@@ -40,10 +40,11 @@ async def test_every_new_session_of_the_run_gets_its_instructions() -> None:
         ("implement", True),  # resumed: its history already holds them
         ("review", False),
         ("learn", False),
+        ("describe_change", False),
         ("classify", False),
     ]
-    assert [SECTION in s.context for s in sessions] == [True, False, True, True, True]
-    assert [s.instructions for s in sessions] == [[RECEIVED], [], [RECEIVED], [RECEIVED], [RECEIVED]]  # its row's
+    assert [SECTION in s.context for s in sessions] == [True, False, True, True, True, True]
+    assert [s.instructions for s in sessions] == [[RECEIVED], [], *[[RECEIVED]] * 4]  # its row's
     assert "## Additional instructions" not in sessions[0].context  # Add instruction's section stays its own
 
 

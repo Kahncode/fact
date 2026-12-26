@@ -96,7 +96,8 @@ class InteractiveSteps(InteractiveActionSteps):
         context = await self._opening(session, context)
         try:
             if message is not None:
-                await self._message(session, AuthorType.PERSON, message.author or "person", message.text)
+                author = message.author or "person"
+                await self._message(session, AuthorType.PERSON, author, message.text, answers=message.answers)
             await self._turn(session, context, opening)
             while True:
                 action = await self._next(session)
@@ -136,9 +137,11 @@ class InteractiveSteps(InteractiveActionSteps):
         session.phase = SessionPhase.CHECKPOINTING if session.saving else SessionPhase.STARTING_AGENT
         # a new message: the agent says again whether the plan is complete (a command turn puts it back)
         session.complete_before, session.plan_complete = session.plan_complete, False
+        session.questions_before, session.questions = session.questions, []  # its answer, whatever it says
         session.choice = action.choice or session.choice  # its pick runs from its own turn on
         clock = TurnClock(workflow.now())  # the turn is timed from here (`fact.sdk.turn_clock`)
-        recorded = self._record_soon(session, AuthorType.PERSON, action.author or "person", action.text)
+        author = action.author or "person"
+        recorded = self._record_soon(session, AuthorType.PERSON, author, action.text, answers=action.answers)
         try:
             await self._settle(clock)
             session.fixes, session.fix_due = 0, False  # a failed check goes with the message: its fixes start over
@@ -209,7 +212,11 @@ class InteractiveSteps(InteractiveActionSteps):
         queued, session.queued = session.queued, None
         if queued is not None:
             return SessionAction(
-                action=SessionActionType.SEND, text=queued.text, author=queued.author, choice=queued.choice
+                action=SessionActionType.SEND,
+                text=queued.text,
+                author=queued.author,
+                choice=queued.choice,
+                answers=queued.answers,
             )
         session.state = SessionState.WAITING
         if (saving := self._saving) is not None:

@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.31.1: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.31.7: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -18,7 +18,7 @@ Members:
 
 - `asks`: `attribute: bool`
 - `call`: `async def (self, run: Run, *args: Any, **kwargs: Any) -> Any`. Run the step; a runner configuration error a slot of it raises waits for a person's fix, then it runs again.
-- `entries`: `def (self) -> list[ManifestStage]`. Return the manifest entries this declaration adds.
+- `entries`: `def (self) -> list[ManifestStage]`. Return its stage: with `then`, an alternative path returning there.
 - `entry_id`: `property -> str`
 - `id`: `property -> str`
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
@@ -26,6 +26,7 @@ Members:
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
 - `parse`: `def (self, step: StepResult) -> AgentResult[A]`. Parse a passed step's answer; one that does not parse makes the step `failed_error`. A superseded one has none.
+- `place`: `attribute: StagePlace`
 - `prompt`: `property -> str`
 - `run_on`: `async def (self, run: Run, context: str = '', *, required: bool | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]`. Run the step: one session, then `then` if it passed. `required` overrides the declaration's.
 - `session`: `async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False, hand_back: HandBack | None = None, harness: Harness | HarnessChooser | None = None) -> AgentResult[A]`. Run one session at this stage (with `prompt` instead of the step's, for a fix) and parse its answer.
@@ -71,10 +72,18 @@ class Assignment(*, variant: <class 'str'>, payload: dict[str, typing.Any] = {})
 
 The variant of an experiment a run got, with its payload.
 
+## `ChangeDescription`
+
+```python
+class ChangeDescription(*, title: typing.Annotated[str, StringConstraints(strip_whitespace=True, to_upper=None, to_lower=None, strict=None, min_length=1, max_length=None, pattern=None, ascii_only=None), StringConstraints(strip_whitespace=None, to_upper=None, to_lower=None, strict=None, min_length=None, max_length=256, pattern=None, ascii_only=None)], summary: typing.Annotated[str, StringConstraints(strip_whitespace=True, to_upper=None, to_lower=None, strict=None, min_length=1, max_length=None, pattern=None, ascii_only=None)], assumptions: list[str], criteria: list[fact.core.activity_inputs.CriterionResult]) -> None
+```
+
+What a `ChangeSet`'s `redescribe` session answers about the final change; it replaces what the PR said.
+
 ## `ChangeSet`
 
 ```python
-class ChangeSet(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None) -> None
+class ChangeSet(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None, classifier: Script[Any, Any] | None = None, redescribe: Agent[Any] | None = None) -> None
 ```
 
 The change set's whole path, from its PRs to the merge; its stages are the framework's.
@@ -91,6 +100,7 @@ Members:
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
+- `place`: `attribute: StagePlace`
 - `run_on`: `async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None, harness: Harness | HarnessChooser | None = None) -> RunOutput | None`. Open the change set and take it to its end; return its output.
 - `shares_stages`: `attribute: bool`
 
@@ -123,8 +133,27 @@ Members:
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
+- `place`: `attribute: StagePlace`
 - `run_on`: `async def (self, run: Run, *, harness: Harness | HarnessChooser | None = None) -> list[CheckResult]`. Loop until every check passes, and return their results; a person who ends the loop ends the run.
 - `shares_stages`: `attribute: bool`
+
+## `ClassifierAnswer`
+
+```python
+class ClassifierAnswer(*, model: <class 'str'> = '', risk: typing.Literal['high', 'low'] | None = None, risk_confidence: typing.Annotated[float, FieldInfo(annotation=NoneType, required=True, metadata=[Ge(ge=0), Le(le=1), AllowInfNan(allow_inf_nan=False)])] | None = None, door: typing.Literal['one_way', 'two_way'] | None = None, door_confidence: typing.Annotated[float, FieldInfo(annotation=NoneType, required=True, metadata=[Ge(ge=0), Le(le=1), AllowInfNan(allow_inf_nan=False)])] | None = None, security_concern: bool | None = None, security_confidence: typing.Annotated[float, FieldInfo(annotation=NoneType, required=True, metadata=[Ge(ge=0), Le(le=1), AllowInfNan(allow_inf_nan=False)])] | None = None, no_answer: <class 'str'> = '') -> None
+```
+
+What a classifier model answered about a change set, or why it gave no answer.
+
+Either `no_answer` says why there is none, or every question has its answer and that answer's probability.
+
+## `ClassifierInput`
+
+```python
+class ClassifierInput(*, repos: list[fact.core.classification.ClassifierRepo]) -> None
+```
+
+What a `ChangeSet`'s classifier gets as its input; the task is in its run context (`FACT_CONTEXT`).
 
 ## `ClassifyRules`
 
@@ -141,7 +170,7 @@ it, whatever the step's `on_green`.
 ## `ExperimentData`
 
 ```python
-class ExperimentData(*, project: <class 'str'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: dict[str, float] = <factory>, scorers: list[str] = <factory>, arms: list[fact.core.experiment_stats.ArmSummary] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None
+class ExperimentData(*, project: <class 'str'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: dict[str, float] = <factory>, scorers: list[str] = <factory>, arms: list[fact.core.experiment_stats.ArmSummary] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>, unscored: dict[str, int] = <factory>) -> None
 ```
 
 Everything an analysis reads: the experiment's declaration, its arms, its exposed runs and sampled transcripts.
@@ -221,6 +250,7 @@ Members:
 - `needs_resume`: `attribute: bool`
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
+- `place`: `attribute: StagePlace`
 - `prompt`: `property -> str`
 - `run_on`: `async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None`. Converse until Finish (or `commit`, a planning session's); return the last output. Apply runs `apply`.
 - `shares_stages`: `attribute: bool`
@@ -453,6 +483,7 @@ Members:
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
 - `parse`: `def (self, step: StepResult) -> tuple[O | None, StepResult]`. Validate a passed step's result against `output`; one that does not match makes the step `failed_error`.
+- `place`: `attribute: StagePlace`
 - `run_on`: `async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None`. Run the script on `value` (the `input` model) and return its result as the `output` model.
 - `shares_stages`: `attribute: bool`
 - `step`: `async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]`. Run one attempt on `data` (the input as JSON data) and return its result, validated, with the step.
@@ -486,6 +517,7 @@ Members:
 - `name_if_unnamed`: `def (self, stage_id: str) -> bool`. Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it.
 - `needs_runner`: `attribute: bool`
 - `needs_workspace`: `attribute: bool`
+- `place`: `attribute: StagePlace`
 - `shares_stages`: `attribute: bool`
 
 ## `StageGroup`
@@ -660,6 +692,18 @@ def secret(name: str) -> Secret
 ```
 
 Return a reference to the secret `name` of the runner pool's environment, for a harness's or a `Script`'s `env`.
+
+## `untrusted_block`
+
+```python
+def untrusted_block(source: str, text: str, max_bytes: int | None = None, *, tail: bool = False) -> str
+```
+
+Wrap untrusted `text` in the untrusted-data block, after a line saying where it came from (`source`).
+
+The text cannot end the block early: every delimiter in it, and in `source` (which may carry a CI job's name), is
+escaped. With `max_bytes`, the text is cut (`cut_text`, `tail`: keep its end) so the whole block fits; never cut
+the block itself afterwards, which would drop its closing delimiter.
 
 ## `workflow`
 

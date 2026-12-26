@@ -1,6 +1,6 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minimum alone).
-fact: ">=0.31"
+fact: ">=0.31.7"
 repositories:
   - full_name: Kahncode/fact
     role: factory
@@ -54,7 +54,8 @@ classify:
     - "scripts/deploy_schedule.py"
 # Experiments (docs/spec/experiments.md): `coder` writes the code on another harness than Claude Code, its variants'
 # harnesses in .fact/workflows/standard.py (CODERS). At probability 0 no run is assigned one: a person forces a variant
-# (Compare, or Run on a task) once the runner holds its key (CODEX_API_KEY, OPENROUTER_API_KEY).
+# (Compare, or Run on a task) once the runner holds its key (CODEX_API_KEY, OPENROUTER_API_KEY). A run without a `coder`
+# variant reads the Sonnet experiment of its complexity: `sonnet_coder` (trivial, standard) or `sonnet_coder_complex`.
 experiments:
   coder:
     description: >
@@ -63,6 +64,30 @@ experiments:
     variants:
       codex: {probability: 0}
       pi: {probability: 0}
+  sonnet_coder:
+    description: >
+      Write the code of trivial and standard runs with Sonnet instead of Opus: implement, the checks' fixes and address.
+      Review, learn, classify and the CI fixes stay on Opus. Quality and speed decide, cost comes second. Sonnet wins
+      when its quality is no worse and it codes faster: no clear rise in review_high, review_medium, criteria_unmet,
+      address_rounds, checks_fixes or unsuccessful runs, no clear fall in code_quality, and lower coding_minutes.
+      Aim for about 40 runs per arm before deciding.
+    scorers: [rework, code_quality]
+    variants:
+      sonnet: {probability: 0.5}
+  # For Compare alone, whose runs `benchmarks` below has scored. It lists no scorers, so analysing it never judges the
+  # live complex runs, which all ran on Opus.
+  sonnet_coder_complex:
+    description: >
+      Write the code of complex runs with Sonnet instead of Opus: implement, the checks' fixes and address. Review,
+      learn, classify and the CI fixes stay on Opus. No live run is assigned it: Compare tries it on benchmark tasks.
+      Quality and speed decide, cost comes second. Sonnet wins when its quality is no worse and it codes faster: no
+      clear rise in review_high, review_medium, criteria_unmet, address_rounds, checks_fixes or unsuccessful runs, no
+      clear fall in code_quality, and lower coding_minutes. Aim for about 40 runs per arm before deciding.
+    variants:
+      sonnet: {probability: 0}
+# Benchmark tasks (docs/spec/benchmarks.md): 3 repetitions, replayed at every new config or fact version, the defaults.
+benchmarks:
+  scorers: [rework, code_quality]
 # Each agent step's harness and model are in its workflow's code (`harness = claude_code(...)`, fact.sdk).
 # Step limits (timeout_minutes, max_turns, permission_mode per step executor) keep the SDK's defaults
 # (fact.sdk.step_defaults) but one: a shell step gets 30 min, as the whole suite, which a change to

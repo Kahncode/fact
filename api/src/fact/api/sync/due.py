@@ -9,10 +9,12 @@ live, and one no pass ever read, goes ahead of the others; among those, the one 
 from dataclasses import dataclass
 from datetime import datetime
 
+from fact.api.mirror import to_read
 from fact.api.quiet import is_quiet
 from fact.api.sync.hold import is_free
 from fact.core.models import Project
 from fact.core.push_models import PushCheck
+from fact.core.task_mirror_models import TaskToRead
 from sqlalchemy import ColumnElement, and_, case, exists, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +34,7 @@ class Found:
     """What one look found to do."""
 
     project: bool  # a project is due
+    listed: bool  # an issue on the to-read list is (`fact.api.mirror.to_read`)
     push: bool  # a check on people's devices is (`fact.api.push.checks`)
 
 
@@ -39,8 +42,9 @@ async def look(session: AsyncSession, now: datetime) -> Found:
     """Say in one query whether there is anything to do; it locks and writes nothing."""
     push = exists().where(PushCheck.due_at <= now)
     project = exists(select(Project.id).where(is_due(now)))
-    row = (await session.execute(select(project, push))).one()
-    return Found(project=bool(row[0]), push=bool(row[1]))
+    listed = exists(select(TaskToRead.key).where(to_read.due(now)))
+    row = (await session.execute(select(project, listed, push))).one()
+    return Found(project=bool(row[0]), listed=bool(row[1]), push=bool(row[2]))
 
 
 @dataclass(frozen=True)

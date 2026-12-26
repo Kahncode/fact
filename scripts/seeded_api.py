@@ -42,6 +42,7 @@ from contextlib import AbstractAsyncContextManager
 from http import HTTPStatus
 from pathlib import Path
 
+import httpx
 import seeded_edit
 import seeded_github
 import seeded_improve
@@ -100,6 +101,18 @@ def write_template(template: Path, *, bare: bool = False) -> None:
     config.unlink()
 
 
+async def _build_routes(app: FastAPI) -> None:
+    """
+    Build `app`'s routes before it serves, as a running API has.
+
+    FastAPI builds a router's routes at the first request that reaches it, the event loop held meanwhile: about 0.2 s of
+    CPU for the whole API. A factory pays it once, but each reset makes a new app, so every scenario's first page paid it
+    while its requests waited. A path no route takes reaches every router.
+    """
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://seed") as client:
+        await client.get("/seeded/no-route")
+
+
 class SeededServer:
     """
     The ASGI app the seeded API serves: the API on a copy of the template's data folder.
@@ -140,6 +153,7 @@ class SeededServer:
         app = serving_app(settings)
         lifespan = app.router.lifespan_context(app)
         await lifespan.__aenter__()
+        await _build_routes(app)
         self._app, self._lifespan = app, lifespan
         self._ready.set()
 

@@ -60,6 +60,9 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/outputs", "GET"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
     ],
+    ("/api/v1/runs/{run_id}/moves", "GET"): [
+        "test_stage_moves.test_each_run_counts_once_on_its_first_way_out_and_every_move_of_the_version_is_drawn"
+    ],
     ("/api/v1/runs/{run_id}/scores", "PUT"): [
         "test_run_scores.test_scores_written_again_replace_those_of_the_same_name_scorer_and_version",
         "test_run_scores.test_a_run_token_scores_its_projects_runs_and_none_of_another_project",
@@ -69,6 +72,7 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runner/runs/{run_id}/score-targets", "GET"): [
         "test_score_targets.test_score_targets_say_where_each_runs_result_is_and_scores_name_the_scoring_run",
+        "test_score_targets.test_a_target_has_its_tasks_text_and_its_agent_steps_answers",
         "test_score_targets.test_score_targets_are_empty_for_a_run_that_scores_nothing",
     ],
     ("/api/v1/projects/{project}/scorers", "GET"): [

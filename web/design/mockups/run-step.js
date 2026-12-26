@@ -23,12 +23,14 @@
     Log: { ...IMPLEMENT, tab: "Log" },
     Answer: { ...IMPLEMENT, tab: "Answer" },
     "Files edited": { ...IMPLEMENT, tab: "Files edited" },
-    "Tasks it filed": { ...IMPLEMENT, tab: "Answer", filed: true },
+    "Tasks it filed": { ...IMPLEMENT, tabs: [...AGENT_TABS.slice(0, -1), "Tasks", "Answer"], tab: "Tasks" },
     "Tabs sheet": { ...IMPLEMENT, tab: "Transcript" },
     "Attempts sheet": { ...IMPLEMENT, tab: "Transcript" },
     "A running agent step": { run: RUNNING, node: 0, row: 0, title: "Implement", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "running", state: "Running", time: "6m 02s", cost: "$0.42", ended: "—" }, tabs: ["Prompt", "Inputs", "Transcript", "Log"], tab: "Transcript" },
     "Log following live": { run: RUNNING, node: 0, row: 0, title: "Implement", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "running", state: "Running", time: "6m 02s", cost: "$0.42", ended: "—" }, tabs: ["Prompt", "Inputs", "Transcript", "Log"], tab: "Log" },
     "A failed step": { run: FAILED, node: 2, row: 2, title: "Review", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "failed", state: "Failed", time: "20m 20s", cost: "$0.77" }, tabs: ["Prompt", "Inputs", "Transcript", "Log", "Answer"], tab: "Transcript" },
+    "Its checkpoint": { ...IMPLEMENT, attempts: ["Attempt 1", "Checkpoint 1", "Attempt 2", "Checkpoint 2"], attempt: "Checkpoint 1", details: { status: "failed", state: "Failed", time: "4s", executor: "shell", harness: false }, tabs: ["Log"], tab: "Log" },
+    "Files deleted": { ...IMPLEMENT, run: { ...MERGED, ago: "Nov 20" }, tabs: ["Inputs", "Instructions", "Transcript", "Answer"], tab: "Transcript", gone: true },
     "A gate waiting": { run: GATE, node: 2, row: 2, title: "Review", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "waiting", state: "Waiting", time: "12m 40s", executor: "gate", harness: false, wait: "12m 40s", ended: "—", open: true } },
   };
 
@@ -103,28 +105,33 @@
     Log: () => K.logView({ label: "Latest", lines: K.LONG }),
     Answer: () => `<div style="flex:1;overflow:auto">${ANSWER}</div>`,
     "Files edited": files,
-    "Tasks it filed": () => `<div style="flex:1;overflow:auto">${ANSWER}</div>`,
+    "Tasks it filed": K.filed,
     "Tabs sheet": () => K.transcript({}, ROWS()),
     "Attempts sheet": () => K.transcript({}, ROWS()),
     "A running agent step": running,
     "Log following live": () => K.logView({ live: true, label: "6 new", lines: K.LOG.slice(0, 7), first: 1 }),
     "A failed step": failedStep,
+    "Its checkpoint": () => K.logView({ label: "Latest", lines: K.LOG.slice(0, 3) }),
+    "Files deleted": () => empty("folder", "Files deleted", "fact deletes a run's logs and transcripts 30 days after it ends."),
     "A gate waiting": () => "",
   };
   const GATE_CARD = { lead: "Needs you.", icon: "gate", reason: "Review asks for a decision.", asked: "The retry budget: 5 attempts over 24 hours, then the delivery is dropped and logged. Approve to open the PR.", label: "Note (optional)", placeholder: "Why, or what the run should know", buttons: [["Approve", "approve", "default"], ["Decline", "decline", "secondary"]] };
+
+  // what stands above the output: the gate's card, or what the checkpoint warned of (step-details.tsx)
+  const above = (state) => ({ "A gate waiting": () => K.needsCard(GATE_CARD), "Its checkpoint": () => callout("attention", "error", "<b>Its checkpoint warned</b><br>warning: the checkpoint of acme/atlas failed, the run goes on: the remote closed the connection") })[state]?.() ?? "";
 
   function desktop(state) {
     const s = STEPS[state];
     const run = { title: title(s.run.key), ...s.run };
     const left = page(K.header(run) + K.graph({ ...run, loops: run.key === "#214" ? [[1, 0, true]] : [] }, { cols: 2, selected: s.node, to: ["run-step"] }) + `<div class="stack">${sectionHead("Steps")}${K.stepsTable(run.nodes, { selected: s.row, ago: run.ago })}</div>`);
-    const before = state === "A gate waiting" ? K.needsCard(GATE_CARD) : "";
+    const before = above(state);
     const panel = K.stepPanel({ ...s, back: run.back, before, body: BODY[state]() });
     return `<div class="fx-rsplit"><div class="left">${left}</div>${panel}</div>`;
   }
 
   // ---- the narrow layout: the step as its own page, its tabs one button opening a sheet, its details
   // under its state, time and cost, the error stepper docked under the thumb ----
-  const TAB_ICON = { Prompt: "instruct", Inputs: "queue", Instructions: "user", Transcript: "agent", Log: "script", "Files edited": "edit", Answer: "done" };
+  const TAB_ICON = { Prompt: "instruct", Inputs: "queue", Instructions: "user", Transcript: "agent", Log: "script", "Files edited": "edit", Tasks: "tasks", Answer: "done" };
   const SHEETS = {
     "Tabs sheet": { label: "Output", rows: (s) => s.tabs.map((tab) => ({ row: [TAB_ICON[tab], tab, { Instructions: 2, "Files edited": 3 }[tab]], current: tab === s.tab })) },
     "Attempts sheet": { label: "Attempts", rows: (s) => s.attempts.map((attempt) => ({ row: ["runs", attempt, attempt === s.attempt ? "Passed, 11m 12s" : "Passed, 14m 00s"], current: attempt === s.attempt })) },
@@ -132,17 +139,18 @@
   function phone(state) {
     const s = STEPS[state];
     const d = s.details;
-    const attempt = `Attempt ${s.attempt.split(" ")[1]} of ${s.attempts.length}`;
+    const own = s.attempts.filter((name) => name.startsWith("Attempt")).length;
+    const attempt = s.attempt.startsWith("Attempt") ? `${s.attempt} of ${own}` : s.attempt;
     const status = `<div class="row" style="gap:6px 14px;min-height:44px"><span class="row" style="gap:8px"${s.tabs ? ' role="button" aria-expanded="false"' : ""}>${dot(d.status)}${d.state}<span class="fx-mono-muted">${d.time}${d.cost ? ` · ${d.cost}` : ""}</span>${s.tabs ? icon("more") : ""}</span><span class="cap row" style="gap:4px;margin-left:auto">${attempt}${s.attempts.length > 1 ? icon("picker") : ""}</span></div>`;
-    const tabs = s.tabs ? `<div class="row" style="gap:8px">${btn(s.tab, { icon: TAB_ICON[s.tab], after: "picker", size: "lg" })}<span style="flex:1"></span>${btn("", { size: "icon", icon: "search", aria: "Search" })}${btn("", { size: "icon", icon: "actions", aria: "More" })}</div>` : "";
+    const tabs = s.tabs ? `<div class="row" style="gap:8px">${btn(s.tab, { icon: TAB_ICON[s.tab], after: "picker", size: "lg" })}<span style="flex:1"></span>${s.gone ? "" : btn("", { size: "icon", icon: "search", aria: "Search" }) + btn("", { size: "icon", icon: "actions", aria: "More" })}</div>` : "";
     const errors = (BODY[state]().match(/(\d+) errors?</) ?? [])[1];
     const dock = errors ? `<div class="dock"><span class="bad">${errors} ${errors === "1" ? "error" : "errors"}</span><span class="sp"></span>${btn("", { size: "icon", icon: "chevronUp", aria: "Previous error" })}${btn("", { size: "icon", icon: "navGroup", aria: "Next error" })}</div>` : "";
-    const before = state === "A gate waiting" ? K.needsCard(GATE_CARD) : "";
+    const before = above(state);
     // the bar's errors are docked and its search and download are beside the tabs: only an open search keeps a row
     const body = BODY[state]().replace(/<span class="fx-errors"[\s\S]*?<\/span><\/span>/, "").replace(/<div class="fx-otbar">[\s\S]*?<\/div>(?=<div class="fx-(trans|ofill))/, (bar) => (bar.includes("fx-tpos") ? bar.replace(/<button[\s\S]*?<\/button>/, "") : ""));
     const open = SHEETS[state] ? sheet(SHEETS[state].rows(s), SHEETS[state].label) : "";
     const about = s.tabs ? "" : `<div class="stack" style="gap:0">${K.stepDetails({ ...d, open: true })}</div>`;
-    return `<div class="mk-fill fx-npage"><div class="hd">${status}${tabs}</div><div class="bd">${before}${s.filed ? K.filed() : ""}${body}${about}</div>${dock}</div>${open}`;
+    return `<div class="mk-fill fx-npage"><div class="hd">${status}${tabs}</div><div class="bd">${before}${body}${about}</div>${dock}</div>${open}`;
   }
   const narrow = (state) => ({ back: true, title: STEPS[state].title, line: `${DATA.project} · ${STEPS[state].run.key}`, bottomBar: false });
 

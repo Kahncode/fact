@@ -105,7 +105,16 @@ function Editing({
           }}
         />
       }
-      ended={<EditEnded project={project} edit={edit} message={message} onStarted={onStarted} />}
+      ended={
+        <EditEnded
+          project={project}
+          edit={edit}
+          message={message}
+          asked={model.asked}
+          reading={model.reading}
+          onStarted={onStarted}
+        />
+      }
       panelCount={changes.length}
       panel={
         <EditChanges

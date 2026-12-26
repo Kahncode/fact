@@ -1,11 +1,11 @@
 import type { Schemas } from "@/api/client";
+import { sentence } from "@/lib/format";
 
 // What the Improve tab's views compute from the API's numbers (docs/spec/experiments.md): a change
-// between two medians, the marks of a benchmark timeline, and the first messages of the AI edits it opens.
+// between two medians, a score's name in words, an experiment's arms, and the first messages of the AI edits it opens. A
+// benchmark task's history is in `benchmark-history.ts`, what tells two arms apart in `arm-change.ts`.
 
-type Point = Schemas["PointOut"];
 type Experiment = Schemas["ExperimentOut"];
-type Arm = Schemas["ArmSummary"];
 
 /** The relative change from `before` to `after`, as a fraction; undefined when either is unknown or `before` is 0. */
 export function change(
@@ -26,65 +26,24 @@ export function formatChange(fraction: number): string {
   return percent > 0 ? `+${String(percent)}%` : `−${String(-percent)}%`;
 }
 
+const ACRONYMS: Record<string, string> = { ci: "CI", pr: "PR", prs: "PRs", ui: "UI", api: "API" };
+
+/** A score's name in words, as every other measure reads: `code_quality` is "Code quality", `ci_fixes` "CI fixes". */
+export function scoreLabel(name: string): string {
+  const words = name.split("_").filter(Boolean);
+  return sentence(words.map((word) => ACRONYMS[word] ?? word).join(" "));
+}
+
+const score = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/** A score's value, at most two decimals: `0.79`, `120`. */
+export function formatScore(value: number): string {
+  return score.format(value);
+}
+
 /** A short SHA or config version: its first 7 characters. */
 export function shortVersion(version: string): string {
   return version.slice(0, 7);
-}
-
-/** A point's runtime versions, each as one tag's words: `claude-code 2.4.1 · opus-5-5`. */
-export function runtimeLabels(point: Point): string[] {
-  return (point.runtime_versions ?? []).map((runtime) =>
-    [runtime.harness, runtime.harness_version, runtime.served_model].filter(Boolean).join(" "),
-  );
-}
-
-/** A mark on a benchmark timeline: before point `index`, something changed (`label` says what). */
-export interface TimelineMark {
-  index: number;
-  label: string;
-}
-
-/** What changed behind the harness from `before` to `point`: the harness version, else the served model. */
-function runtimeChange(before: Point, point: Point): string {
-  const was = before.runtime_versions?.[0];
-  const now = point.runtime_versions?.[0];
-  if (!now) return "runtime";
-  if (now.harness_version !== was?.harness_version) {
-    return [now.harness, now.harness_version].filter(Boolean).join(" ");
-  }
-  return now.served_model ?? "runtime";
-}
-
-function runtimeKey(point: Point): string {
-  return runtimeLabels(point).sort().join(", ");
-}
-
-/**
- * Where a benchmark task's points changed what they ran: a config version, a fact version, a harness version or a
- * served model, one mark per point that differs from the one before it, naming the first change it sees.
- */
-export function timelineMarks(points: readonly Point[]): TimelineMark[] {
-  const marks: TimelineMark[] = [];
-  points.forEach((point, index) => {
-    const before = points[index - 1];
-    if (!before) return;
-    if (point.config_version !== before.config_version) {
-      marks.push({ index, label: `config ${shortVersion(point.config_version)}` });
-    } else if (point.fact_version !== before.fact_version) {
-      marks.push({ index, label: `fact ${point.fact_version}` });
-    } else if (
-      (point.runtime_versions ?? []).length > 0 &&
-      runtimeKey(point) !== runtimeKey(before)
-    ) {
-      marks.push({ index, label: runtimeChange(before, point) });
-    }
-  });
-  return marks;
-}
-
-/** A benchmark task's comparisons: each experiment some point forced a variant of, in the order first met. */
-export function comparisons(points: readonly Point[]): string[] {
-  return [...new Set(points.flatMap((point) => (point.experiment ? [point.experiment] : [])))];
 }
 
 /** The first message of New experiment's AI edit: what the agent writes, the person filling in the change. */
@@ -118,9 +77,6 @@ longer differs from the base's once the branch is gone is removed, so the projec
 
 export const DEFAULT_ARM = "default";
 
-/** Fewer exposed runs than this in an arm, and its medians say nothing yet. */
-export const TOO_FEW = 5;
-
 /** Each arm's share of the runs: the default takes what the variants leave. */
 export function armShares(experiment: Experiment): { arm: string; share: number }[] {
   const variants = Object.entries(experiment.variants);
@@ -129,14 +85,4 @@ export function armShares(experiment: Experiment): { arm: string; share: number 
     { arm: DEFAULT_ARM, share: Math.max(0, 1 - taken) },
     ...variants.map(([arm, share]) => ({ arm, share })),
   ];
-}
-
-/** The default arm and the first variant's, as the analysis compares them. */
-export function comparedArms(experiment: Experiment): {
-  base: Arm | undefined;
-  variant: Arm | undefined;
-} {
-  const base = experiment.arms.find((arm) => arm.variant === DEFAULT_ARM);
-  const variant = experiment.arms.find((arm) => arm.variant !== DEFAULT_ARM);
-  return { base, variant };
 }

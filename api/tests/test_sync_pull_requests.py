@@ -16,7 +16,7 @@ from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.store import find
 from fact.api.sync.budget import Deadline
 from fact.core.github import app as github_app
-from fact.core.models import Notification
+from fact.core.models import Notification, RunOutputRow
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -106,6 +106,23 @@ async def test_prs_ready_resolves_once_every_pr_ended_on_github(
     assert await _state(client, run_id) == (ended, 0)
     merge_review = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()[0]["data"].get("merge_review")
     assert merge_review == ("human_review" if ended == "merged" else None)  # a person merged it, outside the run
+
+
+@pytest.mark.parametrize("via", ["sync", "webhook"])
+async def test_a_change_set_naming_another_projects_repository_is_never_read(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, *, via: str
+) -> None:
+    run_id = await _ended_with_prs_open(client, 5)
+    foreign = {"prs": [{"repo": REPO, "number": 5}, {"repo": "other/app", "number": 6}]}
+    async with app.state.sessions() as session:  # as a row stored before the API refused it
+        await session.execute(update(RunOutputRow).where(RunOutputRow.run_id == run_id).values(data=foreign))
+        await session.commit()
+    github.pulls = {5: "merged", 6: "merged"}
+
+    await (_closed_webhook(app, 5) if via == "webhook" else _sync(app, github))
+
+    assert await _state(client, run_id) == ("open", 1)
+    assert not [path for _, path, _ in github.requests if "/pulls/" in path]
 
 
 async def _merge_review(client: AsyncClient, run_id: str) -> tuple[str, str | None]:

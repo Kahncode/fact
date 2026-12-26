@@ -16,7 +16,9 @@ Recording the end resolves the run's `prs_ready` if it sent one (`fact.api.notif
 closes an AI edit's session task, `completed` once its PR merged and `dropped` once it was closed unmerged
 (`fact.api.planning_sessions.edit_change_set_ended`). A change set recorded ended is not read again, so an Undo stays,
 and the second path to see a PR changes nothing. A repository under the rate floor, or a PR the token cannot read, is
-left for a later pass.
+left for a later pass. A change set naming a repository that is none of its run's project's
+(`fact.api.repository_confirmations.project_repositories`) is never read: its runner recorded it, and the App would
+answer for another project's repository.
 """
 
 from dataclasses import dataclass, field
@@ -26,6 +28,7 @@ import httpx
 from fact.api import analytics_runs
 from fact.api.notification_resolve import output_recorded
 from fact.api.planning_sessions import edit_change_set_ended
+from fact.api.repository_confirmations import outside_project
 from fact.api.sync.budget import Budgets, SyncContext
 from fact.api.sync.github import repo_client
 from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunStatus
@@ -35,9 +38,9 @@ from fact.core.github.app_models import split_full_name
 from fact.core.github.authorship import by_app
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
-from fact.core.models import Run, RunOutputRow
+from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import CHANGE_SET_KEY, MERGE_REVIEW_FIELD
-from sqlalchemy import Select, select
+from sqlalchemy import Select, and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -95,12 +98,12 @@ def _pr_state(pr: dict[str, Any]) -> str:
 
 async def _recorded_merged(ctx: PrReads, row: RunOutputRow) -> dict[tuple[str, int], MergeReview]:
     """Return how each PR another run of the same task recorded merged merged, by (repo, number)."""
-    task_key = select(Run.task_key).where(Run.id == row.run_id).scalar_subquery()
+    this = select(Run.project_id, Run.task_key).where(Run.id == row.run_id).subquery()
     query = (
         select(RunOutputRow)
         .join(Run, Run.id == RunOutputRow.run_id)
+        .join(this, and_(this.c.project_id == Run.project_id, this.c.task_key == Run.task_key))
         .where(
-            Run.task_key == task_key,
             RunOutputRow.run_id != row.run_id,
             RunOutputRow.output_type == OutputType.CHANGE_SET,
             RunOutputRow.state == ChangeSetState.MERGED,
@@ -153,13 +156,23 @@ async def _ended(ctx: PrReads, row: RunOutputRow) -> _Ended | None:
     return None if review is None else _Ended(ChangeSetState.MERGED, review)
 
 
+async def _names_outside(session: AsyncSession, row: RunOutputRow) -> bool:
+    """Whether the change set names a repository that is none of its run's project's."""
+    project = await session.scalar(select(Project).join(Run, Run.project_id == Project.id).where(Run.id == row.run_id))
+    repos = [str(ref.get("repo", "")) for ref in row.data.get("prs", [])]
+    outside = await outside_project(session, project, repos) if project is not None else repos
+    if outside:
+        log.debug("change_set_outside_project", run_id=row.run_id, repos=outside)
+    return bool(outside)
+
+
 async def record_if_ended(ctx: PrReads, row: RunOutputRow) -> bool:
     """
     Record the end of an open change set whose PRs all merged or closed; return whether it did. The caller commits.
 
     A change set recorded ended already (`row.state` no longer `open`) is left as it is. Raises the GitHub errors.
     """
-    if row.state != ChangeSetState.OPEN:
+    if row.state != ChangeSetState.OPEN or await _names_outside(ctx.session, row):
         return False
     ended = await _ended(ctx, row)
     if ended is None:

@@ -20,7 +20,7 @@ from fact.worker.harness_session import HarnessRun
 from fact.worker.reporting import EVENTS_NAME, OUTPUT_NAMES
 from temporalio.testing import ActivityEnvironment
 
-DELTAS = ["**Round 1**", "\n\n1.1 Which", " storage?"]
+DELTAS = ["**Round 1**", "\n\nThe", " storage."]
 REPLY = "".join(DELTAS)
 EVENTS = [
     event_line(SessionEvent(session_id="s-1")),

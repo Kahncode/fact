@@ -63,10 +63,10 @@ function WideHeader({
     <header className="flex min-h-24 items-stretch border-b bg-paper-raised">
       {/* The logomark spans both rows: the breadcrumb, search and notifications, then a project's tabs. The header is
         as tall on every page (96 px, `min-h-24`), the tab row left empty where there is no project, so the page
-        below never moves; the logomark sits in its square cell with a 12 px margin. It is drawn from its masks in `ink` and
+        below never moves; the logomark sits in its square cell with a 4 px margin. It is drawn from its masks in `ink` and
         `sage` (`PencilImage`), so it sits on the header's own paper with no cell of its own. */}
       <div className="relative w-24 shrink-0">
-        <Link to="/" className="absolute inset-0 p-3" aria-label="fact home">
+        <Link to="/" className="absolute inset-0 p-1" aria-label="fact home">
           <PencilImage name="logomark" className="size-full" />
         </Link>
       </div>

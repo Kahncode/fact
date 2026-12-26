@@ -60,7 +60,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `push_devices` | The browsers people are notified on: each one's push subscription, and what it was last sent ([On a device](gates-and-notifications.md#on-a-device)). |
 | `push_checks` | When to look again at what waits on whom. A check done is deleted. |
 | `open_views` | What each open tab shows, by its last word. |
-| `lost_runs` | Runs open here whose workflow is gone from Temporal, and the run started instead. A lost run is restarted once. |
+| `lost_runs` | Runs open here whose workflow is gone from Temporal, the run started instead, if any, and why none was. A lost run is restarted at most once. |
 | `github_dispatches` | The GitHub Actions run fact dispatched for a run. |
 
 ### Tasks
@@ -69,8 +69,11 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | --- | --- |
 | `tasks` | The task mirror: a cache of the tracker, and the truth for internal tasks ([task mirror](task-mirror.md)). |
 | `task_links` | What each mirrored task names: its parent, sub-issues, blockers and `Depends on`, indexed both ways. |
-| `task_cursors` | The sync's place in each task repository. |
+| `tasks_to_read` | The [to-read list](task-mirror.md#the-to-read-list): the issues to read again from the tracker, one row each. |
+| `task_cursors` | The sync's place in each task repository: its changes and its daily comparison. |
 | `scorers` | A project's scorers as its runner last reported them, with their version and Score past runs ranges. |
+| `scoring_run_targets` | The runs each scoring run was given, a row each (`runs.scores_runs` holds the same list): how often a scorer was given a run is counted from them. |
+| `analysis_requests` | The analyses of experiments asked for whose runs are scored first: the scorers, who asked and when, and the analysis run once it started. An experiment has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
 | `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](experiments-and-benchmarks.md). |
 
 ### The factory's own state
@@ -90,7 +93,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `prepared_sessions` | A chat's session prepared before its first message, one per person and project: its reserved run id, taken by that message's run ([Interactive sessions](interactive-sessions.md#prepared-sessions)). |
 | `reported_commands` | The commands (skills, `/compact`) each repository's sessions last reported, per harness: a chat's command menu. |
 | `webhook_deliveries` | The ids of the webhook deliveries received. |
-| `sync_leases` | When the task sync's daily work last ran, in one row ([task mirror](task-mirror.md#the-task-sync)). |
+| `sync_leases` | The to-read list's leases, one row per repository read ([task mirror](task-mirror.md#the-to-read-list)), and when the task sync's [daily work](task-mirror.md#the-task-sync) last ran. |
 | `usage_gate` | Retired: nothing reads or writes it, and it stays until a breaking migration drops it. |
 
 The factory stores no usage window and no harness credential: both belong to the runner that holds the account.
@@ -129,6 +132,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `started_by`, `started_by_user`: `person` or `scheduler` (the factory itself, a restart included), and which person.
 - `worker_version`, `home_sha`, `fact_version`, `config_version`: the version that ran it, down to the tree hash of its `.fact/`.
 - `manifest`: the stage graph of that version, so an old run still draws its own graph.
+- `manifest_shape`: the hash of the manifest's shape, set with it, so SQL can pick one workflow version's runs ([insights](insights.md#edge-shares-and-moves)). Null without a manifest, and for a run recorded before the column existed, whose moves are therefore not counted among its version's.
 - `end`: why a `needs_human` run ended, when one of the framework's loops said so: the stage, the attempt, the limit and the cause.
 - `pool`: the pool of the slot it holds, or held last; NULL until a restart's first grant.
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).
@@ -137,6 +141,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the agent steps that reported no cost.
 - `dry`, `scores_runs`: a dry run, and the runs a scoring run scores.
 - `waiting_start`: what a person's start asked while no runner serves its project yet; null once it started ([run start](run-start.md#a-start-in-a-quiet-project)).
+- `files_deleted_at`: when the hosted factory deleted its files; null while they are there. `handoff_kept`: its handoff note alone was left, for its task's next run ([retention](artifacts-and-streams.md#retention)).
 - `task_id`: its task's mirror row. The foreign key keeps that row for as long as the run exists.
 
 ### Step

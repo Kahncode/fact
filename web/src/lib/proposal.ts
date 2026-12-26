@@ -255,11 +255,3 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   while (j < b.length) lines.push({ change: "added", text: b[j++] ?? "" });
   return lines;
 }
-
-/** The numbered questions of a planner's reply (`1.1`, `2.3`, ...), each answerable with its recommendation. */
-export function questionIds(reply: string): string[] {
-  const ids = [...reply.matchAll(/^[\s>*_-]*(?:\*\*)?(\d+\.\d+)\b/gm)].map(
-    (match) => match[1] ?? "",
-  );
-  return [...new Set(ids.filter(Boolean))];
-}

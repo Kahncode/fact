@@ -12,6 +12,22 @@ type Point = Schemas["PointOut"];
 
 const spread = (median: number, low = median, high = median) => ({ median, low, high, count: 3 });
 
+export function benchRun(
+  id: string,
+  day: number,
+  fields: Partial<Schemas["PointRun"]> = {},
+): Schemas["PointRun"] {
+  return {
+    id,
+    status: "finished",
+    outcome: "succeeded",
+    cost_usd: 3,
+    machine_seconds: 600,
+    created_at: `2026-12-0${String(day)}T10:00:00Z`,
+    ...fields,
+  };
+}
+
 export function point(id: number, fields: Partial<Point>): Point {
   return {
     id,
@@ -24,10 +40,11 @@ export function point(id: number, fields: Partial<Point>): Point {
     runs: 3,
     running: 0,
     succeeded: 3,
-    run_ids: [`r${String(id)}a`, `r${String(id)}b`, `r${String(id)}c`],
+    run_list: ["a", "b", "c"].map((letter) => benchRun(`r${String(id)}${letter}`, id)),
     cost_usd: spread(3, 2.5, 3.5),
     machine_seconds: spread(600, 500, 700),
-    scores: { code_quality: spread(0.8) },
+    scores: { code_quality: spread(0.8), ci_fixes: spread(1) },
+    score_names: ["code_quality", "ci_fixes"],
     runtime_versions: [{ harness: "claude-code", harness_version: "2.4.0", served_model: "opus" }],
     ...fields,
   };
@@ -44,7 +61,7 @@ export const POINTS: Point[] = [
   point(5, { experiment: "verify_tool", variant: "default", cost_usd: spread(3) }),
 ];
 
-const TASK: Schemas["BenchmarkTaskOut"] = {
+export const TASK: Schemas["BenchmarkTaskOut"] = {
   key: BENCH,
   title: "Retire the running label",
   body: "Drop `fact:running` everywhere.",
@@ -54,26 +71,38 @@ const TASK: Schemas["BenchmarkTaskOut"] = {
   base_sha: { "example/demo": "a41e0c7aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
   copied_from: "gh:example/demo#1",
   created_at: "2026-12-01T09:00:00Z",
-  latest: POINTS[2] ?? null,
+  progress: { state: "up_to_date", runs_ended: 3, repetitions: 3 },
 };
 
-export const TASKS: Schemas["BenchmarkTaskOut"][] = [
-  TASK,
+export const TASKS: Schemas["BenchmarkTaskRow"][] = [
+  {
+    key: TASK.key,
+    title: TASK.title,
+    work_type: "chore",
+    complexity: "standard",
+    copied_from: "gh:example/demo#1",
+    created_at: TASK.created_at,
+    progress: { state: "up_to_date", runs_ended: 3, repetitions: 3 },
+    recent: POINTS.slice(0, 3),
+  },
   {
     key: "fact:demo/bench-2",
     title: "Rename the seeded runs",
-    body: "",
     work_type: "feature",
     complexity: "standard",
-    labels: [],
-    base_sha: {},
     copied_from: null,
     created_at: "2026-12-02T09:00:00Z",
-    latest: null,
+    progress: { state: "never_run", runs_ended: 0, repetitions: null },
+    recent: [],
   },
 ];
 
-const estimate = (median: number, n = 6) => ({ n, median, low: median * 0.8, high: median * 1.2 });
+const estimate = (median: number, n = 6) => ({
+  n,
+  median,
+  low: median * 0.95,
+  high: median * 1.05,
+});
 
 function arm(variant: string, runs: number, cost: number, score: number): Schemas["ArmSummary"] {
   return {
@@ -103,7 +132,7 @@ export const EXPERIMENT: Schemas["ExperimentDetail"] = {
   variants: { tool: 0.5 },
   scorers: ["code_quality"],
   analyze: null,
-  arms: [arm("default", 10, 3, 0.8), arm("tool", 8, 2.4, 0.84)],
+  arms: [arm("default", 10, 3, 0.8), arm("tool", 8, 2.4, 0.92)],
   latest_report: REPORT,
   runs: [],
   forced_runs: [],
@@ -178,6 +207,9 @@ export function serveImprove() {
       }),
     ),
     http.get("/api/v1/projects/{project}/benchmarks", ({ response }) => response(200).json(TASKS)),
+    http.get("/api/v1/projects/{project}/benchmarks/fill", ({ response }) =>
+      response(200).json(null),
+    ),
     http.get("/api/v1/projects/{project}/benchmarks/tasks/{key}", ({ response }) =>
       response(200).json(TASK),
     ),

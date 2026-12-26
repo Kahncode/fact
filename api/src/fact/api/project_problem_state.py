@@ -7,6 +7,7 @@ from fact.api.project_problem_model import RedBranch
 from fact.api.project_problems import ProblemState, ProjectProblem, is_kept, problems_of
 from fact.api.projects import ref_of
 from fact.api.quiet import OpenWork, open_work, project_is_quiet
+from fact.api.repository_confirmations import usable
 from fact.core.branch_check_models import BranchChecks
 from fact.core.enums import NotificationType, ProjectStatus
 from fact.core.models import Notification, Project, Repository
@@ -35,7 +36,8 @@ async def _red_branches(session: AsyncSession, project: Project) -> list[RedBran
     rows = await session.execute(
         select(Repository.full_name, BranchChecks)
         .join(BranchChecks, BranchChecks.full_name == func.lower(Repository.full_name))
-        .where(Repository.project_id == project.id, BranchChecks.red.is_(True))
+        .join(Project, Project.id == Repository.project_id)
+        .where(Repository.project_id == project.id, usable(), BranchChecks.red.is_(True))
         .order_by(Repository.full_name)
     )
     return [RedBranch(repo, row.branch, row.sha, list(row.failed or [])) for repo, row in rows.all()]

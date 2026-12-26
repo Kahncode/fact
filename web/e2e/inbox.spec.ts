@@ -127,7 +127,11 @@ test.describe("at 390 px", () => {
   test("the list comes back where it was, an item opens at its top", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 420 });
     await page.goto("/inbox");
-    const row = page.getByRole("region", { name: "Inbox items" }).getByRole("button").last();
+    const items = page.getByRole("region", { name: "Inbox items" });
+    // the list whole: the starved project above it, and the tasks' titles and priorities, which order it
+    await expect(items.getByRole("link", { name: /Nothing is running/ })).toBeVisible();
+    await expect(items.getByRole("button").first()).toContainText("Wire the settings form");
+    const row = items.getByRole("button").last();
     await row.scrollIntoViewIfNeeded();
     const at = await page.evaluate(() => window.scrollY);
     expect(at).toBeGreaterThan(0);

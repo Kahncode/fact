@@ -3,8 +3,8 @@ Hydrate: re-read one task and its relations from GitHub in one GraphQL query and
 
 A task GitHub no longer has (deleted, or out of the App's reach) leaves the mirror, or stays closed when a run
 references it (`store.remove`). Called through `fact.api.mirror.refresh` after each of fact's write-backs
-(`report_status`, through `POST /api/v1/tasks/{key}/hydrate`) and on a GitHub webhook delivery, and by `start_next`
-before it starts an issue (`fact.api.scheduler`).
+(`report_status`, through `POST /api/v1/tasks/{key}/hydrate`) and by `start_next` before it starts an issue
+(`fact.api.scheduler`). What webhooks and the sync find is read in batches instead (`fact.api.sync.read_list`).
 """
 
 from datetime import UTC, datetime
@@ -41,10 +41,10 @@ async def hydrate(
         if issue is not None:
             issue = await judge(client, app, issue)
     if issue is None:
-        row = (await save_issues(session, [], synced, now, gone={key: "deleted"})).get(key.lower())
+        row = (await save_issues(session, [], synced, now, gone={key: "deleted"})).rows.get(key.lower())
         log.info("task_hydrated_gone", task_key=key, kept=row is not None)  # one a run references stays, closed
         return row
-    rows = await save_issues(session, [issue], synced, now)
+    rows = (await save_issues(session, [issue], synced, now)).rows
     await notify_due(session, now, rows)  # a human task this issue held, or itself, may be due now: it is in `rows`
     log.info("task_hydrated", task_key=issue.key)
     return rows.get(issue.key.lower())

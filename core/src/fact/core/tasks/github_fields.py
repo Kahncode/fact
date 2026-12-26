@@ -5,14 +5,18 @@ Used by `GitHubIssuesSource`; pure functions on the issue JSON as the REST API r
 """
 
 import re
-from typing import Any, get_args
+from collections.abc import Iterable
+from typing import Any, Literal, get_args
 
 from fact.core.tasks.base import GITHUB_PREFIX
 from fact.core.types import COMPLEXITIES, HUMAN_TYPE, PRIORITIES, Complexity, Priority, TaskType
 
 READY_LABEL = "fact:ready"
 PLANNED_LABEL = "fact:planned"  # replaced by READY_LABEL when a person marks the task ready
-IDEA_LABEL = "fact:idea"  # an idea outside the backlog: mirrored and listed, never run (`docs/spec/planning.md`, Ideas)
+IDEA_LABEL = "fact:idea"  # not planned yet: never run until planned or marked ready (`docs/spec/planning.md`, Ideas)
+LabelState = Literal["ready", "idea", "planned"]
+# the steps of one state (`docs/spec/task-tracker.md`, Labels), first the one that wins on an issue carrying several
+STATE_LABELS: dict[LabelState, str] = {"ready": READY_LABEL, "idea": IDEA_LABEL, "planned": PLANNED_LABEL}
 HUMAN_LABEL = f"type:{HUMAN_TYPE}"  # a human task: never ready, whatever else it carries; Done closes it
 TYPE_ALIASES: dict[str, TaskType] = {"incident": "bug"}  # an incident runs the bug workflow
 _HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
@@ -53,6 +57,17 @@ def _label_value(labels: list[str], group: str) -> str | None:
 
 def has_label(issue: dict[str, Any], name: str) -> bool:
     return name.lower() in (n.lower() for n in label_names(issue))
+
+
+def state_labels(state: LabelState) -> tuple[list[str], list[str]]:
+    """Return the labels to add and to remove so an issue carries `state`'s alone of the three."""
+    return [STATE_LABELS[state]], [label for name, label in STATE_LABELS.items() if name != state]
+
+
+def label_state(labels: Iterable[str]) -> LabelState | None:
+    """Return the state the labels say, `fact:ready` before `fact:idea` before `fact:planned`; None without one."""
+    have = {n.strip().lower() for n in labels}
+    return next((state for state, label in STATE_LABELS.items() if label in have), None)
 
 
 def is_human_task(labels: list[str] | tuple[str, ...]) -> bool:

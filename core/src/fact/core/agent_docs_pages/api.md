@@ -76,9 +76,10 @@ project.
 | `GET /api/v1/projects` | read | List Projects |
 | `DELETE /api/v1/projects/{project}` | admin | Delete the project and everything fact holds of it at once; its files and namespace go after, best effort. |
 | `GET /api/v1/projects/{project}` | read | Get Project |
-| `GET /api/v1/projects/{project}/benchmarks` | read | Return the project's benchmark tasks, oldest first, each with its latest point with no variant forced. |
+| `GET /api/v1/projects/{project}/benchmarks` | read | Return the project's benchmark tasks, oldest first, each with where it stands and its newest points. |
 | `POST /api/v1/projects/{project}/benchmarks` | write | Add a benchmark task: a copy of a task of the project, or written by hand. |
 | `POST /api/v1/projects/{project}/benchmarks/compare` | write | Fill one point per variant of the experiment, its default included, each with its variant forced. |
+| `GET /api/v1/projects/{project}/benchmarks/fill` | read | Return how far the project's fill still going is; null without one. |
 | `GET /api/v1/projects/{project}/benchmarks/points` | read | Return each benchmark task's latest point with no variant forced, in task order; a task with none is left out. |
 | `POST /api/v1/projects/{project}/benchmarks/run` | write | Fill the current key's point of one benchmark task, or of every one; a full point is never run again. |
 | `POST /api/v1/projects/{project}/budget/lift` | admin | Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response. |
@@ -94,11 +95,11 @@ project.
 | `POST /api/v1/projects/{project}/edit/prepare` | admin | Prepare the person's session of the project's AI edit, when its task exists (a draft, an open PR). |
 | `GET /api/v1/projects/{project}/experiments` | read | List the project's experiments, declared ones first in config order, then ended ones by name. |
 | `GET /api/v1/projects/{project}/experiments/{name}` | read | Read one experiment, with its exposed runs, its forced runs and every report. |
-| `POST /api/v1/projects/{project}/experiments/{name}/analyze` | write | Start the experiment's analysis: a run of fact's built-in `analyze`; 409 while one runs. |
+| `POST /api/v1/projects/{project}/experiments/{name}/analyze` | write | Have the experiment's scorers score the ended runs they never did, then analyse it; 409 while one is going. |
 | `POST /api/v1/projects/{project}/experiments/{name}/runs` | write | Start a live run of the variant on the task; the start's refusals are `POST /runs`'s. |
 | `POST /api/v1/projects/{project}/experiments/{name}/ship` | admin | Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report. |
 | `POST /api/v1/projects/{project}/experiments/{name}/stop` | admin | Start AI edit to remove the experiment's branch and declaration, seeded with its latest report. |
-| `POST /api/v1/projects/{project}/github/check` | admin | Mint a token for the home and each repository of the project; say what the App reached (never the token). |
+| `POST /api/v1/projects/{project}/github/check` | admin | Mint a token for the home and each confirmed repository of the project; say what the App reached (never the token). |
 | `GET /api/v1/projects/{project}/improve-counts` | read | Count what each view of the project's Improve tab lists. |
 | `GET /api/v1/projects/{project}/insights` | read | Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage. |
 | `POST /api/v1/projects/{project}/labels/sync` | admin | Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues). |
@@ -116,7 +117,7 @@ project.
 | `GET /api/v1/projects/{project}/runs` | read | Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project. |
 | `GET /api/v1/projects/{project}/scorers` | read | List the project's scorers still defined, by name. |
 | `POST /api/v1/projects/{project}/scorers/{name}/score` | write | Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer. |
-| `POST /api/v1/projects/{project}/task-crawl` | admin | List the project's task repository whole at the next sync pass, reading every task the mirror lacks. |
+| `POST /api/v1/projects/{project}/task-comparison` | admin | Compare the project's open tasks at GitHub with the mirror's at the next sync pass, correcting what differs. |
 | `GET /api/v1/projects/{project}/task-labels` | read | List every label the project's tasks carry, open and closed ones, sorted. |
 | `GET /api/v1/projects/{project}/task-queue` | read | Count the tasks of each group of the project's queue, and say what holds the whole project. |
 | `GET /api/v1/projects/{project}/tasks` | read | List a page of the project's tasks from the task mirror, each with its place in the queue and its latest run. |
@@ -135,6 +136,7 @@ project.
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat` | write | Start the gate's chat on the person's first message (module docstring); 409 once closed or while its run is open. |
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare` | write | Prepare the person's session of the gate's chat, kept under its task's project; none once it closed. |
 | `POST /api/v1/runs/{run_id}/instructions` | write | Send instructions to the run: its running agent session takes them where it can, else its next one. |
+| `GET /api/v1/runs/{run_id}/moves` | read | Every move a run of this run's workflow version ever made: what its graph draws beside its declarations. |
 | `GET /api/v1/runs/{run_id}/outputs` | read | List Outputs |
 | `GET /api/v1/runs/{run_id}/outputs/{key}` | read | Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none. |
 | `GET /api/v1/runs/{run_id}/scores` | read | Read the run's scores, by name then scorer. |

@@ -43,6 +43,7 @@ What the task itself refuses is checked before Temporal is needed, so an unknown
 | An ancestor is not marked ready, unless overridden (`not_ready_ancestor`) | 409 |
 | A dependency is not done, unless overridden (`missing_deps`) | 409 |
 | A planning session's task, started as anything else | 409 |
+| `restart_of` names a [dry run](experiments-and-benchmarks.md#dry-runs), as a restart is a live run | 409 |
 | Plan, in a project that names no planning workflow | 422 |
 | The task already has a run queued, running or waiting; the answer names it | 409 |
 | Temporal is out of reach | 503 |
@@ -159,6 +160,6 @@ A run gets the note its task's last run left, whatever that run's outcome: what 
 
 Only the latest finished run counts, skipping starts that never reached Temporal. An older note is never used, because it describes an older state of the branch.
 
-There is none when that run left none: writing it failed, or no workflow code ran at its end (a forced stop, or an end recorded from Temporal). There is none either after a planning run whose draft was discarded or settled by an answer on its task, since Plan then starts afresh.
+There is none when that run left none: writing it failed, or no workflow code ran at its end (a forced stop, or an end recorded from Temporal). A task reopened after its last run's files were deleted has none ([retention](artifacts-and-streams.md#retention)). There is none either after a planning run whose draft was discarded or settled by an answer on its task, since Plan then starts afresh.
 
 A scheduled task's run never gets one: each is new work on a fresh branch.

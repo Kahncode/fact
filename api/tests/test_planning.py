@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from fact.api.mirror import store
 from fact.api.mirror.compute import is_ready
+from fact.core.chat_questions import QuestionAnswer
 from fact.core.conversation_models import TaskMessage
 from fact.core.models import Run
 from fact.core.settings import Settings, reset_settings
@@ -118,6 +119,23 @@ async def test_a_message_sent_to_a_draft_starts_a_new_run_from_it_whose_first_pr
     assert spec.instructions == []  # the message is no instruction: the turn says it
 
 
+async def test_answers_to_what_a_draft_asked_resume_it(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    stopped = await new_task(client)
+    await add_output(app, stopped["run"]["run_id"], "proposal", PROPOSAL)
+    await finish(client, stopped["run"]["run_id"], "stopped")
+    answer = QuestionAnswer(question="Archived items too?", chosen=["No"])
+    path = f"/api/v1/projects/{PROJECT}/tasks/{stopped['key']}/plan"
+
+    resumed = await client.post(path, json={"answers": [answer.model_dump()]})
+
+    assert resumed.status_code == HTTPStatus.CREATED, resumed.text
+    message = temporal.started[-1][1].resume_message
+    assert message is not None
+    assert (message.text, message.answers) == ("Question: Archived items too?\nAnswer: No", [answer])
+
+
 async def test_continue_on_a_committed_session_starts_a_new_one_with_its_conversation_and_keys(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
@@ -131,7 +149,15 @@ async def test_continue_on_a_committed_session_starts_a_new_one_with_its_convers
         message = {"project_id": run.project_id, "task_key": run.task_key, "run_id": run_id, "source": "session"}
         at = datetime.now(UTC)
         session.add(
-            TaskMessage(key="m1", author_type="agent", author="Plan", body="One task: export.", at=at, **message)
+            TaskMessage(
+                key="m1",
+                author_type="agent",
+                author="Plan",
+                body="One task: export.",
+                questions=[{"text": "Archived items too?"}],
+                at=at,
+                **message,
+            )
         )
         await session.commit()
     await finish(client, run_id, "succeeded")
@@ -146,7 +172,10 @@ async def test_continue_on_a_committed_session_starts_a_new_one_with_its_convers
     state, _, body = await task_row(app, key)
     assert state == "open"
     assert body is not None
-    assert all(part in body for part in (committed["key"], f"gh:{TASK_REPO}#40", MESSAGE, "One task: export."))
+    assert all(
+        part in body
+        for part in (committed["key"], f"gh:{TASK_REPO}#40", MESSAGE, "One task: export.", "Archived items too?")
+    )
     spec = temporal.started[-1][1]
     assert (spec.task.key, spec.proposal) == (key, None)  # a committed proposal is not carried over
 

@@ -4,6 +4,7 @@ import type { useAnswerGate } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
 import { Asked } from "@/components/needs-you/gate-fields";
 import { PlanPanel } from "@/components/plan/plan-panel";
+import { WhyOff } from "@/components/plan/session-actions";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Heading } from "@/components/ui/heading";
@@ -78,6 +79,7 @@ export function AnswerPanel({
   open,
   proposal,
   live,
+  why,
 }: {
   answer: AnswerGate;
   gateId: string;
@@ -87,6 +89,8 @@ export function AnswerPanel({
   proposal: GateAnswer | undefined;
   /** Thinking: the proposal may change; false: up to date; undefined: the session ended. */
   live: boolean | undefined;
+  /** Why the answer cannot be sent from here now: the agent waits for one itself. */
+  why?: string | undefined;
 }) {
   const form = useId();
   // the person's own once they edit it; until then the agent's latest
@@ -99,7 +103,7 @@ export function AnswerPanel({
     edited !== undefined &&
     proposal !== undefined &&
     (proposal.decision !== draft.decision || proposal.instructions !== draft.instructions);
-  const blocked = !open || answer.isSuccess || noteTooLong(draft.instructions);
+  const blocked = why !== undefined || !open || answer.isSuccess || noteTooLong(draft.instructions);
   return (
     <PlanPanel
       label="Answer"
@@ -137,10 +141,12 @@ export function AnswerPanel({
             }}
           />
           <div className="flex flex-wrap gap-2">
-            <Button writes type="submit" size="sm" disabled={blocked} pending={answer.isPending}>
-              <Icon name="send" />
-              Send answer
-            </Button>
+            <WhyOff why={why}>
+              <Button writes type="submit" size="sm" disabled={blocked} pending={answer.isPending}>
+                <Icon name="send" />
+                Send answer
+              </Button>
+            </WhyOff>
             {newer && (
               <Button
                 type="button"

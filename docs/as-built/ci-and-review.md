@@ -34,7 +34,7 @@ Rules the App may not read (403, 404) leave GitHub Actions alone to decide, and 
 
 The merge reads the same rules before it merges (`not_green`, in `worker/src/fact/worker/activities/merge.py`): a check that does not count never stops it. A planning session's commit (`merge_plan_pr`) waits instead for GitHub's `mergeable_state`, and reads these rules only to name the required checks it waits on or that failed ([Planning](planning.md#when-it-merges)).
 
-`success`, `neutral` and `skipped` pass; any other conclusion fails. Only the latest run of each check counts, and at most 1,000 check runs of a commit are read.
+`success`, `neutral` and `skipped` pass; any other conclusion fails. Only the latest run of each check counts. Every check run and commit status of the commit is read: a list of more than 10,000 fails the read instead of being cut (`fact.core.github.pages`).
 
 ### When the wait ends
 
@@ -63,6 +63,8 @@ On a failure, `ChangeSet` runs the `ci_fix` slot, describes and pushes again, an
 A fix session is never started after a timeout: it cannot make a stuck CI finish.
 
 Before a fix, the failed jobs' whole logs are written in the workspace at `.fact-ci/job-<id>.log`, outside every clone so that nothing commits them, and the session's context names the paths. A log that cannot be written leaves the excerpt.
+
+`write_ci_logs` reads each log from the runner's step logs (`<data_dir>/step-logs/<run_id>/...`, the path its artifact key names) when `wait_for_ci` wrote it on the same machine, and downloads the artifact only when it is not there: a run's job logs can be tens of MB, and each download counts against the store's egress quota. The file on disk is raw, so it is scrubbed with the secrets the runner holds before it goes into the workspace ([files a runner uploads](secrets.md#files-a-runner-uploads)). When it cannot be read or scanned, the stored copy, scrubbed on upload, is used instead.
 
 CI logs and check output come from code the agent can edit. Each goes into the prompt in its own `<untrusted-data>` block, which the fix prompts call data to diagnose, never instructions. At most 20 failures are shown, within 32 KB.
 
@@ -116,7 +118,7 @@ A failed fetch is retried. A merge that fails another way is not: it needs a per
 
 A change set that needs a person sends `prs_ready` with the reasons, then waits until every PR is merged or closed.
 
-The wait is a gate-like step in stage `wait_for_review`, so the run shows `waiting` and the time counts as human wait. `answer_gate` cannot answer it, only GitHub can: a person who approved it in fact would end the run while the PR is still open.
+The wait is a step with executor `gate` in stage `wait_for_review`, so the run shows `waiting` and the time counts as human wait. Only the stage tells it from a gate a person answers, so code that sorts waits reads the stage before the executor (`api/src/fact/api/task_run_waits.py`). `answer_gate` cannot answer it, only GitHub can: a person who approved it in fact would end the run while the PR is still open.
 
 It is a long wait, so the run holds no slot ([Run lifecycle](run-lifecycle.md)). All of a run's review waits share 30 days. When they pass, or GitHub refuses the reads for good, the step ends `needs_human` and the run fails.
 
@@ -132,6 +134,20 @@ A round returns at most one event per PR, the first of:
 Handled review ids live in workflow state, so a replay after a restart never acts on a review twice, with no extra store. Reviews submitted before the run started are ignored: on a PR an earlier run opened, that run answered them.
 
 An approval marks the older approvals and Comment reviews before it as handled, so a refused merge is not tried once for each and no round starts after the merge.
+
+### Who is asked
+
+`prs_ready` also requests a review on GitHub, the first time it names a PR (`fact.sdk.review_requests`, called by `notify_prs_ready`, so both the wait and a run that ends `succeeded` with its change set open ask). The PRs asked are in workflow state: once per run and PR, and never for one fact merged.
+
+The `request_review` activity picks who, the first of these that names someone:
+
+1. the task's assignees, read from GitHub then, not from the task the run started with, so assigning it while the run goes counts. An internal task has none, and assignees that cannot be read count as none;
+2. `reviewers` of `project.yaml` (`RunInput.reviewers`);
+3. the repository's owner, when GitHub says it is a user account.
+
+It asks nobody on a PR already merged, which covers a change set fact merged partly before a refusal.
+
+Each login is requested on its own, since GitHub refuses a whole request over one login. A refusal is logged; any other failure is raised after every login was tried, so the activity is retried, and once its retries are spent the run logs it and goes on.
 
 ### Who counts
 
@@ -153,7 +169,7 @@ Every base merge after the approval counts against `max_approved_syncs` (5), one
 
 A read-only `review_reply` session reads the review and every maintainer comment since fact last pushed or last replied, and decides.
 
-- `implement`: the workflow's `rework(context)` runs with the session's instructions, then the same PR is pushed and CI looped. It is not classified again.
+- `implement`: the workflow's `rework(context)` runs with the session's instructions, then the same PR is pushed and CI looped. It is described again once CI is green, never classified again.
 - `reply`: nothing changes.
 
 fact posts the session's replies, asks the reviewer for another review, and sends a new `prs_ready`. A session that does not pass ends the run.
@@ -169,7 +185,7 @@ All post as `fact[bot]`. Each post carries a hidden marker, looked for in the Ap
 - `collect_comments` reads maintainers' comments on a PR (review bodies, inline comments, conversation) or an issue (conversation only), oldest first, since a point in time, plus all of one review. Bots are left out.
 - `post_replies` answers an inline review comment in its thread, and any other with a comment that quotes it. A reply to a comment the session never read is dropped. Threads are never resolved: that is the reviewer's call.
 - `post_comment` posts one comment, such as what fact pushed after an approval.
-- `request_review` asks for a review again. A refusal by GitHub is logged.
+- `request_review` requests a review: the run's first on a PR ([Who is asked](#who-is-asked)), or again from the author of a review that requested changes.
 
 The session that writes replies holds no GitHub token, and it is read-only ([Pushes](pushes.md)). Its context holds each comment whole; only the context as a whole is cut, at 32 KiB, with `cut_text`'s notice, which the agent reads and its step records as a warning.
 

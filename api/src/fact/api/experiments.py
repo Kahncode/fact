@@ -27,6 +27,7 @@ from fact.core.payload_text import cut_text
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
+from fact.core.text_artifacts import text_tail
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -131,6 +132,17 @@ async def latest_scores(session: AsyncSession, run_ids: Sequence[str]) -> dict[s
     return found
 
 
+async def unscored_runs(session: AsyncSession, scorers: Sequence[str], run_ids: Sequence[str]) -> dict[str, int]:
+    """How many of the runs each scorer never scored."""
+    query = (
+        select(RunScore.scorer, func.count(RunScore.run_id.distinct()))
+        .where(RunScore.run_id.in_(run_ids), RunScore.scorer.in_(scorers))
+        .group_by(RunScore.scorer)
+    )
+    scored = dict((await session.execute(query)).all())
+    return {name: len(run_ids) - scored.get(name, 0) for name in scorers}
+
+
 async def experiment_data(  # noqa: PLR0913 - the experiment and where to read it
     session: AsyncSession,
     project: Project,
@@ -140,17 +152,20 @@ async def experiment_data(  # noqa: PLR0913 - the experiment and where to read i
     store: ArtifactStore | None = None,
     declared_now: bool = True,
 ) -> ExperimentData:
-    """Return what the experiment's analysis reads; with `store`, the sampled transcripts too."""
+    """Return what the experiment's analysis reads; with `store`, the sampled transcripts and the runs without a score too."""
     runs = await exposed_runs(session, project, name)
     variants = {variant: each.probability for variant, each in (config.variants.items() if config else ())}
     transcripts = await sampled_transcripts(session, store, runs) if store is not None else []
+    scorers = list(config.scorers) if config else []
+    unscored = await unscored_runs(session, scorers, [run.run_id for run in runs]) if store is not None else {}
     return ExperimentData(
         project=project.name,
         experiment=name,
         description=config.description if config else "",
         declared=config is not None and declared_now,
         variants=variants,
-        scorers=list(config.scorers) if config else [],
+        scorers=scorers,
+        unscored=unscored,
         arms=arms(variants, runs),
         runs=runs,
         transcripts=transcripts,
@@ -183,16 +198,12 @@ async def sampled_transcripts(
 
 
 async def _tail(store: ArtifactStore, key: str) -> str | None:
-    """Return the end of artifact `key`, cut to `TRANSCRIPT_MAX_BYTES` with a notice naming it; None when unreadable."""
-
-    def read() -> tuple[bytes, int]:
-        size = store.size(key)
-        start = max(0, size - TRANSCRIPT_MAX_BYTES)
-        return store.read(key, start, size - start), size
-
+    """Return the end of artifact `key`, cut to `TRANSCRIPT_MAX_BYTES` with a notice naming it; None when unreadable or gone."""
     try:
-        data, size = await asyncio.to_thread(read)
+        data, size = await asyncio.to_thread(text_tail, store, key, TRANSCRIPT_MAX_BYTES)
     except (OSError, KeyError, ValueError) as exc:
         log.info("experiment_transcript_unread", key=key, error=str(exc))
+        return None
+    if size == 0:  # deleted with its run's files (`fact.api.sync.run_files`): a missing file has no bytes
         return None
     return cut_text(data.decode("utf-8", errors="replace"), TRANSCRIPT_MAX_BYTES, tail=True, whole=key, total=size)

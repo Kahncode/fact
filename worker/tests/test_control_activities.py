@@ -51,7 +51,8 @@ async def test_record_run_started_stores_the_manifest_in_run_detail(client: Asyn
 
     manifest = (await client.get(f"/api/v1/runs/{run_id}")).json()["manifest"]
     assert manifest == STANDARD.manifest()
-    assert {"id": "lint", "label": "Lint", "executor": "shell", "loops_to": "implement"} in manifest
+    address = next(stage for stage in manifest if stage["id"] == "address")
+    assert (address["place"], address["leaves_from"], address["returns_to"]) == ("alternative_path", "review", "lint")
 
 
 async def test_record_run_started_records_the_pinned_version(client: AsyncClient, run_id: str) -> None:
@@ -69,7 +70,7 @@ async def test_record_run_started_records_the_pinned_version(client: AsyncClient
 
 async def test_record_output_stores_the_change_set_and_its_new_state(client: AsyncClient, run_id: str) -> None:
     activities = ControlActivities(BASE, client)
-    pr = PRRef(repo="o/r", number=3, url="https://github.com/o/r/pull/3", head_sha="abc")
+    pr = PRRef(repo="Kahncode/fact", number=3, url="https://github.com/Kahncode/fact/pull/3", head_sha="abc")
 
     await activities.record_output(
         RecordOutputInput(run_id=run_id, output=change_set_output([pr], ChangeSetState.OPEN))

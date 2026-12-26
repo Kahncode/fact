@@ -78,9 +78,12 @@ const TASK_PAGE_PARTS = (() => {
 
   const section = (term, value) => `<div><dt>${term}</dt><dd>${value}</dd></div>`;
   const NONE = muted("None");
-  const keys = (list, state = "Ready") => (list?.length ? `<ul>${list.map((k) => `<li>${Array.isArray(k) ? `${taskRef(k[0], ["task", state])} <span class="n">${k[1]}</span>` : taskRef(k, ["task", state])}</li>`).join("")}</ul>` : NONE);
+  /** A section's tasks: past six, the first five and a button showing them all. */
+  const keys = (list, state = "Ready") => (list?.length > 6 ? keyRows(list.slice(0, 5), state) + btn(`Show all ${list.length}`, { variant: "link", size: "sm" }) : keyRows(list, state));
+  const keyRows = (list, state) => (list?.length ? `<ul>${list.map((k) => `<li>${Array.isArray(k) ? `${taskRef(k[0], ["task", state])} <span class="n">${k[1]}</span>` : taskRef(k, ["task", state])}</li>`).join("")}</ul>` : NONE);
   const choice = (value, danger = false) => select(value, { size: "" }).replace('class="fx-field "', `class="fx-field sm${danger ? " danger" : ""}"`);
   const readySwitch = (on, hints) => `<div class="fx-switch ${on ? "on" : ""}"><span>${on ? "Ready" : "Planned"}<span class="cap"> · ${on ? hints[0] : hints[1]}</span></span><span class="track"></span></div>`;
+  const humanSwitch = `<div class="fx-switch" aria-disabled="true" style="opacity:.6"><span>Never ready<span class="cap"> · only a person does it</span></span><span class="track"></span></div>`;
   const totals = (t) => {
     if (!t.figures) return muted("Never run");
     const rows = [["Runs", t.runs.length], ["Run time", t.figures[0] + (t.state === "Needs you" && t.runs.length ? ` <span class="cap">· human wait 12m</span>` : "")], ["Cost", t.figures[1]]];
@@ -97,7 +100,7 @@ const TASK_PAGE_PARTS = (() => {
     }
     const urgent = t.priority === "urgent" || t.priority === "high";
     const type = t.type === "human" ? "human" : choice(t.type);
-    return section("Ready", readySwitch(t.ready, ["the scheduler may start it", "not approved yet"])) + section("Priority", choice(t.priority, urgent)) + section("Type", type) + section("Complexity", choice(t.complexity)) + otherLabels(t);
+    return section("Ready", t.type === "human" ? humanSwitch : readySwitch(t.ready, ["the scheduler may start it", "not approved yet"])) + section("Priority", choice(t.priority, urgent)) + section("Type", type) + section("Complexity", choice(t.complexity)) + otherLabels(t);
   }
   function relations(t) {
     if (t.internal) return "";

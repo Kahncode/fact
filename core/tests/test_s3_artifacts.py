@@ -21,17 +21,18 @@ async def test_a_streamed_put_reads_back_by_range_and_past_the_end_is_empty(stor
         yield b"line2\n"
 
     await store.put_stream(KEY, chunks())
-    assert store.size(KEY) == len(b"line1\nline2\n")
-    assert store.read(KEY, 6, 100) == b"line2\n"
-    assert store.read(KEY, 12, 100) == b""
+    stat, part = store.stat(KEY), store.read(KEY, 6, 100)
+    assert stat is not None
+    assert (stat.size, part.data, part.size) == (12, b"line2\n", 12)
+    assert store.read(KEY, 12, 100).data == b""
     with store.open(KEY) as body:
         assert body.read() == b"line1\nline2\n"
     store.put_bytes(KEY, b"")  # emptied, as a retried step's live output starts over
-    assert (store.exists(KEY), store.read(KEY, 0, 10)) == (True, b"")
+    assert (store.exists(KEY), store.read(KEY, 0, 10).data) == (True, b"")
 
 
 def test_a_missing_artifact_has_no_size_nor_bytes_and_cannot_be_opened(store: S3ArtifactStore) -> None:
-    assert (store.exists(KEY), store.size(KEY), store.read(KEY, 0, 10)) == (False, 0, b"")
+    assert (store.exists(KEY), store.stat(KEY), store.read(KEY, 0, 10).data) == (False, None, b"")
     with pytest.raises(FileNotFoundError):
         store.open(KEY)
 
@@ -49,3 +50,23 @@ def test_deleting_a_runs_prefix_deletes_its_objects_only(store: S3ArtifactStore)
     store.delete_prefix("runs/r2")  # nothing there
 
     assert (store.exists(KEY), store.exists("runs/r10/implement/1/output.log")) == (False, True)
+
+
+def test_deleting_a_prefix_leaves_the_keys_to_keep(store: S3ArtifactStore) -> None:
+    store.put_bytes(KEY, b"x")
+    store.put_bytes("runs/r1/handoff.md", b"note")
+
+    store.delete_prefix("runs/r1", keep=["runs/r1/handoff.md"])
+
+    assert (store.exists(KEY), store.exists("runs/r1/handoff.md")) == (False, True)
+
+
+def test_an_object_s3_answers_it_could_not_delete_fails_the_delete(
+    store: S3ArtifactStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store.put_bytes(KEY, b"x")
+    refused = {"Errors": [{"Key": KEY, "Code": "InternalError"}]}  # beside a 200, so boto raises nothing
+    monkeypatch.setattr(store.client, "delete_objects", lambda **_: refused)
+
+    with pytest.raises(OSError, match="InternalError"):
+        store.delete_prefix("runs/r1")

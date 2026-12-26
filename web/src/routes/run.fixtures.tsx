@@ -73,8 +73,8 @@ export const RUN: Schemas["RunDetail"] = {
   prs: [],
   handoff_ref: null,
   manifest: [
-    { id: "implement", label: "Implement", executor: "agent" },
-    { id: "checks", label: "Checks", executor: "shell", loops_to: "implement" },
+    { id: "implement", label: "Implement", executor: "agent", place: "main_path" },
+    { id: "checks", label: "Checks", executor: "shell", place: "main_path", loops_to: "implement" },
   ],
   steps: [
     step({ id: "s1" }),
@@ -107,6 +107,7 @@ export function serve(queued: string[] = [], steering: Schemas["SteeringStatus"]
   const posts: { path: string; body: unknown }[] = [];
   server.use(
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(RUN)),
+    http.get("/api/v1/runs/{run_id}/moves", ({ response }) => response(200).json([])),
     http.get("/api/v1/runs/{run_id}/status", ({ response }) =>
       response(200).json({ stage: "implement", attempt: 2, instructions: [...queued], steering }),
     ),

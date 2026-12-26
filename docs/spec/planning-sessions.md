@@ -14,16 +14,31 @@ The person talks to the planner in the web UI, never through a comment on the is
 
 ### Starting
 
-**The person speaks first.** Every button that opens a chat opens its page at once, ready to type in, and starts nothing. The first message starts the run and is its first turn's prompt. Leaving before it changes nothing and leaves nothing in the history. This holds for **New task** and for Plan and Chat on a task or a gate alike.
+**Every button that opens a chat has a default message, and the click sends it.** It shows in the conversation as the person's own, so they see what the agent was asked, and it is the first turn's prompt. There is one way to start, for every chat:
 
-Why: an agent started by the button spends its first turn guessing what the person wants, while the person's own question waits behind it.
+| Button | Its default message |
+| --- | --- |
+| **Chat** on a gate | "Help me answer this." |
+| **Chat** on a held task | "Why is this held, and what should I do?" |
+| **Plan** on a task or an idea | "Plan this task." |
+| **Plan** on a [red default branch](project-problems.md) | "Plan a fix for these failed checks.", with the checks |
+| **Fix with AI** | "Fix this error.", with [the error](project-problems.md#workflow-code-errors) |
+| **AI edit** | "What is out of date in `.fact/`?" |
+| **New experiment**, **New scorer** | "Help me set up an experiment.", "Help me write a scorer.": the agent asks what it should try or judge |
+| **Ship**, **Drop** on an [experiment](experiments.md#decided-by-a-person), and **Try on live runs** on a [comparison](benchmarks.md#comparisons) | "Ship this variant.", "Drop this experiment." or "Try this variant on live runs.", with its report |
+| **New chat** | None |
 
-The agent speaks first in one place only, where it has something to say before the person does: [AI edit](ui-chats.md#ai-edit) opened from Settings.
+Text the person had typed in the card's answer field is sent in place of the default.
 
-**The workspace is prepared before the first message**: the shared container, the folder with its clone, and the agent process. The first message then takes the prepared session. When that starts depends on how sure it is that a message follows:
+**A new chat waits for the person**, since it is about nothing yet. Leaving it before a message changes nothing and leaves nothing in the history.
 
-- a chat opened from a button on a task or a gate: as its page opens, since the click shows the intent;
-- a new chat, or a draft: at the first keystroke, since the Chats tab opens a draft by itself.
+**Only the click sends.** A page opened by its link or reached after a discard starts nothing: its default message is in the field, editable, and the person presses Send.
+
+**A message sent before the agent's first reply goes into its first turn**, after the default one. While the session gets ready, both are that turn's prompt. Once the turn is running, it starts over with both. The person gets one reply, to all they wrote, never a general one first.
+
+Why send with the click and not only fill the field: a person who clicks Chat on a question wants help with that question, and had to type "what should I do here?" to get it. Filling the field would still ask for a second click each time. A click made only to look costs one turn, which is cheap beside that. The start with the click was dropped once because the person's own message waited behind a first turn that guessed; joining the message to that turn removes the wait.
+
+**The workspace is prepared before it is needed**: the shared container, the folder with its clone, and the agent process. In a new chat, or a draft, that starts at the first keystroke, since the Chats tab opens a draft by itself. The first message then takes the prepared session.
 
 - It is best effort. With no free runner, or on a pool that cannot prepare ahead (`github`), the first message prepares the session itself.
 - It takes no slot and no model call, and records nothing.
@@ -33,9 +48,9 @@ Why: preparing took 14 s and starting the agent 8 s more in the first hosted ses
 
 In a new chat, the first message creates the session's internal task, `fact:<project>/plan-<n>`, never in the tracker and with the message as its body, and starts its planning run.
 
-On a task (an issue, an idea, a planned or held task), the first message starts a planning run on that task. That run is the task's planning session, and the task shows `planning` while it is open, unless it is held.
+On a task (an issue, an idea, a planned or held task), the start is a planning run on that task. That run is the task's planning session, and the task shows `planning` while it is open, unless it is held.
 
-**A chat never releases a hold**, neither by opening nor by a message. A held task stays held, and in the Inbox, until the person answers it or the chat's outcome settles it.
+**A chat never releases a hold**, neither by starting nor by a message. A held task stays held, and in the Inbox, until the person answers it or the chat's outcome settles it.
 
 Why: talking about a task does not do what it asks. A hold released by the chat left nothing in the Inbox when the person walked away from it, and let the scheduler start a task nobody had answered for.
 
@@ -57,13 +72,28 @@ A message sent while a turn or its checkpoint runs is queued, not refused. It is
 
 At most one message is queued: a second replaces it, and the person is told. It is held as workflow state, so it survives a worker restart.
 
-Commit plan and Pause are refused while a turn or its checkpoint runs. Interrupting a running turn is not offered.
+Commit plan and Pause are refused while a turn or its checkpoint runs. Interrupting a running turn is not offered; only a first turn that has not replied yet [starts over](#starting) with the person's message.
 
 ### What the agent does with a message
 
-The agent answers what the person asked. It goes through its planning routine (reading up, numbered questions, a proposal) when they want a plan, and changes no file and proposes no task before that.
+The agent answers what the person asked. It goes through its planning routine (reading up, [questions](#what-the-agent-asks), a proposal) when they want a plan, as Plan's default message says, and changes no file and proposes no task before that.
 
 Why: a person who opens a chat on a task often has one question about it, and a plan they did not ask for buries the answer.
+
+### What the agent asks
+
+In every chat (planning, AI edit, a gate's or a held task's), the agent asks its questions as a part of its structured answer, beside its reply, never as text in it. A question has:
+
+- its text;
+- 2 to 4 options, each a short label with a line on what it means; none for an open question;
+- the option the agent recommends, when it is a decision; none when it asks for a fact;
+- whether several options can be chosen.
+
+A turn may ask several. The person answers them [on the composer](ui-chats.md#questions), and the answers go back as one message, each beside its question. An answer in their own words is always possible, and a question they skip stays open.
+
+A turn asks or proposes, never both: with a question open, the agent does not say its plan is complete and proposes no answer.
+
+Why in the answer and not with the harness's own question tool: it works the same on every harness and survives a restart, and the turn ends, so no session waits for the person. Why not as text: the page guessed the questions from their numbers, and could only offer "yes".
 
 ### Skills
 
@@ -117,6 +147,8 @@ Nothing of a session stays on disk once its run ends, whatever ended it: an idle
 The shared container stops once no session used it for `interactive.idle_stop`. A runner that starts removes the folders of runs that already ended, and `fact cleanup` removes anything left.
 
 A session left alone for any time is revived from what lives off the machine: its work branch, its `proposal` output, its conversation and its saved session file.
+
+The saved session file is deleted 30 days after the run that saved it ended ([retention](observability.md#retention)). A session revived later opens a new agent session from the rest.
 
 ## Spec and backlog edits stay in the session until its commit
 
@@ -204,7 +236,7 @@ The usual ending, on a task that is held or whose run waits at a gate. It is one
 - on a held task, **Reschedule** with the instructions the person and the agent agreed on, **Done** or **Drop**;
 - on a gate, [the gate's answer](asking-a-person.md#talking-it-through).
 
-With the first message, the agent gets why the task is held or what the gate asks. On a task a run already worked on, it also reads that run's branch and handoff note, and never writes to that branch. A spec change that belongs to the task goes into the instructions, and the next run makes it with its code.
+From its first turn, the agent has why the task is held or what the gate asks. On a task a run already worked on, it also reads that run's branch and handoff note, and never writes to that branch. A spec change that belongs to the task goes into the instructions, and the next run makes it with its code.
 
 An answer given on the card while the chat is open wins, and the chat is settled. The next run reads the conversation, as it does every conversation of its task. When the chat holds an uncommitted plan, the card asks to confirm first, since the plan is discarded.
 
@@ -228,7 +260,7 @@ On a planned or ready task no run has started, a plan often only updates the tas
 
 ### The scheduler leaves the task alone
 
-Once a ready task's chat has a message, the scheduler does not start the task until the chat is settled or discarded, also while the chat is paused. The task's detail line says that a chat is open on it and links it. A person can still use Run now.
+Once a ready task's chat has started, the scheduler does not start the task until the chat is settled or discarded, also while the chat is paused. The task's detail line says that a chat is open on it and links it. A person can still use Run now.
 
 Why: it could otherwise start between two messages, on the text the person is changing. A draft never expires, so after 24 hours without a message the chat also [goes to the Inbox](ui-inbox.md#needs-you-card). fact never drops the chat and starts the task by itself, because that text may be the one the person was changing.
 

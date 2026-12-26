@@ -12,15 +12,20 @@ Only what is confirmed reaches a run (`admitted`): a run's workspace and its Git
 `.fact/project.yaml` lists that are its home or a confirmed row. `waiting` lists the others, which the project's
 Settings show with Confirm. A project on a local checkout (`path`) is the machine owner's: it is not filtered and
 nothing of it waits.
+
+Where the API itself acts on GitHub with the App, whose reach is every installation, it takes a project's repositories
+from `project_repositories` (`usable` in a query), never from what a runner recorded: a run's change set names whatever
+repository its runner says, and so does a config version's repository list until someone confirms it.
 """
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from fact.core.models import Project, Repository
 from fact.core.project_config import RepositoryConfig
 from fact.core.settings import project_path
 from fact.core.settings_sections import ProjectRef
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -49,6 +54,32 @@ async def confirmed_names(session: AsyncSession, ref: ProjectRef) -> set[str] | 
         )
         known |= {name.lower() for name in await session.scalars(query)}
     return known
+
+
+def usable() -> ColumnElement[bool]:
+    """Match, in a query joining `Repository` and `Project`, the rows the App may act on for that project."""
+    return or_(
+        Repository.confirmed_at.is_not(None),
+        func.lower(Repository.full_name) == func.lower(Project.home_repo),
+        func.coalesce(Project.path, "") != "",  # a local checkout: the machine owner's, nothing waits
+    )
+
+
+async def project_repositories(session: AsyncSession, project: Project) -> list[str]:
+    """Return the repositories the App may act on for the project (`usable`), its home first."""
+    query = (
+        select(Repository.full_name)
+        .join(Project, Project.id == Repository.project_id)
+        .where(Repository.project_id == project.id, usable())
+    )
+    others = [name for name in await session.scalars(query) if name.lower() != project.home_repo.lower()]
+    return [project.home_repo, *others]
+
+
+async def outside_project(session: AsyncSession, project: Project, repos: Iterable[str]) -> list[str]:
+    """Return those of `repos` that are none of the project's (`project_repositories`), each once, sorted."""
+    own = {name.lower() for name in await project_repositories(session, project)}
+    return sorted({repo for repo in repos if repo.lower() not in own})
 
 
 async def waiting(session: AsyncSession, project: Project) -> list[Repository]:

@@ -222,7 +222,6 @@ export function useDropTask(project: string) {
 }
 
 const READY_LABEL = "fact:ready";
-const IDEA_LABEL = "fact:idea";
 const HUMAN_LABEL = "type:human";
 
 type RunNowFields = Pick<Task, "state" | "labels" | "blocked_by" | "schedule">;
@@ -242,11 +241,6 @@ export function canRunNow(task: RunNowFields): boolean {
   return task.state === "ready" && marked(task);
 }
 
-/** Whether the task is an idea (`fact:idea`): it needs a planning session, and is never marked ready nor run. */
-export function isIdea(task: Pick<Task, "labels">): boolean {
-  return task.labels.some((label) => label.toLowerCase() === IDEA_LABEL);
-}
-
 /**
  * Whether the task is a human task (`type:human`, docs/spec/planning.md, Human tasks): only a person does it, fact
  * never runs it nor marks it ready, and Done on its card closes it.
@@ -256,12 +250,12 @@ export function isHuman(task: Pick<Task, "labels">): boolean {
 }
 
 /**
- * Whether Mark ready has something to do: an open task not yet marked ready, or a scheduled task switched off; never
- * an idea, which needs planning first, nor a human task (the API refuses both, 409).
+ * Whether Mark ready has something to do: an open task not yet marked ready, an idea included, or a scheduled task
+ * switched off; never a human task (the API refuses it, 409).
  */
 export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">): boolean {
   if (task.schedule) return isScheduleOff(task);
-  return task.state !== "closed" && !marked(task) && !isIdea(task) && !isHuman(task);
+  return task.state !== "closed" && !marked(task) && !isHuman(task);
 }
 
 /** The states Drop is offered in (docs/spec/ui-tasks.md, Drop): a hold is a ready task's detail. */

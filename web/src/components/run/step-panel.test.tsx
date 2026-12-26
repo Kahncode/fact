@@ -1,11 +1,18 @@
-import { screen, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 
+import { StepPage } from "@/components/run/step-page";
 import { StepPanel } from "@/components/run/step-panel";
+import { NARROW_QUERY } from "@/lib/narrow";
 import { runDetail, step } from "@/test/fixtures";
 import { renderWithQuery } from "@/test/render";
+import { STANDARD, stepsOf } from "@/test/run-graph";
 
 // The step panel's details: the harness and model asked for, and beside them what ran, as the harness reported it.
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const NOW = new Date("2026-11-01T10:20:00Z");
 
@@ -41,3 +48,35 @@ test("leaves out what the harness did not report", () => {
   expect(rows.some((row) => row.startsWith("Harness version"))).toBe(false);
   expect(rows.some((row) => row.startsWith("Served model"))).toBe(false);
 });
+
+test.each([StepPanel, StepPage])(
+  "a step's checkpoints show with it, and what one warned of",
+  (View) => {
+    // the page is the narrow window's
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: View === StepPage && query === NARROW_QUERY,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const steps = stepsOf("implement", "checkpoint", "lint", "checkpoint").map((one) =>
+      one.id === "checkpoint-1" ? { ...one, outputs: { warning: "the push failed" } } : one,
+    );
+    const run = runDetail({ steps, manifest: STANDARD });
+    const [implement, checkpoint] = steps;
+    if (!implement || !checkpoint) throw new Error("no steps");
+    const props = { run, now: NOW, onSelect: vi.fn(), onClose: () => undefined };
+
+    const { unmount } = renderWithQuery(<View {...props} step={implement} />);
+    expect(screen.getByRole("region", { name: "Checkpoint warnings" })).toHaveTextContent(
+      "the push failed",
+    );
+    if (View === StepPage) fireEvent.click(screen.getByRole("button", { name: "Attempt 1 of 1" }));
+    fireEvent.click(screen.getByText("Checkpoint 1"));
+    expect(props.onSelect).toHaveBeenCalledWith(checkpoint); // not lint's, "Checkpoint 2"
+    expect(screen.queryByText("Checkpoint 2")).toBeNull();
+    unmount();
+
+    renderWithQuery(<View {...props} step={checkpoint} />); // opened from its row: the same panel
+    expect(screen.getByLabelText("Step Implement")).toHaveTextContent("Checkpoint 1");
+  },
+);

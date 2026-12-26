@@ -2,14 +2,15 @@
 Scorers' routes (`docs/spec/experiments.md`, Scorers; `fact.core.scorers`).
 
 - `POST /api/v1/projects/{project}/scorers/{name}/score` (**Score past runs**, `project(write)`, audited
-  `scorer.score`): stores a date range, so the scorer's current version scores the runs that ended in it and it has
-  not scored yet; then the project's pool is filled, which starts a scoring run when nothing else waits
-  (`fact.api.scoring_starts`). Answers how many runs wait for the scorer now (at most `WAITING_SHOWN`).
+  `scorer.score`): stores a date range with the scorer's version, so the scorer scores once the runs that ended in
+  it and that this version has not scored; then the project's pool is filled, which starts a scoring run when
+  nothing else waits (`fact.api.scoring_starts`). Answers how many runs wait for the scorer now (at most `WAITING_SHOWN`).
 - `GET /api/v1/projects/{project}/scorers` (`project(read)`, anyone on a public project): the project's scorers still defined, by name, each with
   its scores, what it runs as, what asks for it, the runs it scored and its cost (`fact.api.scorer_list`), for Improve's
   Scorers view.
 - `GET /api/v1/runner/runs/{run_id}/score-targets` (`runner(run=True)`): what a scoring run scores, each of its scored
-  runs' facts (`fact.api.score_targets`), for its `read_score_targets` activity, with its own run token.
+  runs' facts (`fact.api.score_targets`), or those of `scored` alone, for its `read_score_targets` activity, with its
+  own run token.
 """
 
 from datetime import UTC, datetime
@@ -28,6 +29,7 @@ from fact.api.scheduler import start_ready
 from fact.api.score_targets import score_targets
 from fact.api.scorer_list import ScorerOut, project_scorers
 from fact.api.scorer_waits import waiting_runs
+from fact.core.model_columns import utcnow
 from fact.core.models import Run
 from fact.core.scorers import ScorerRow, ScoreTarget
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -85,8 +87,11 @@ async def score_past_runs(  # noqa: PLR0913, PLR0917 - the route's parameters
     scorer = await session.scalar(query)
     if scorer is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Project {project} has no scorer {name}")
-    stored = {"start": _utc(body.start).isoformat(), "end": _utc(body.end).isoformat()}
-    scorer.ranges = [*[r for r in scorer.ranges or [] if r != stored], stored][-MAX_RANGES:]
+    window = {"start": _utc(body.start).isoformat(), "end": _utc(body.end).isoformat()}
+    # the same range asked again takes the place of the first
+    others = [r for r in scorer.ranges or [] if (r.get("start"), r.get("end")) != (window["start"], window["end"])]
+    asked = {**window, "asked_at": utcnow().isoformat(), "version": scorer.version}
+    scorer.ranges = [*others, asked][-MAX_RANGES:]
     await audit.record(session, request, "scorer.score", name, project=row)
     await session.commit()
     waiting = len(await waiting_runs(session, scorer, limit=WAITING_SHOWN))
@@ -95,10 +100,17 @@ async def score_past_runs(  # noqa: PLR0913, PLR0917 - the route's parameters
 
 
 @router.get("/runner/runs/{run_id}/score-targets", dependencies=[RUNNER, runner(run=True)])
-async def read_score_targets(run_id: str, request: Request, session: Session) -> list[ScoreTarget]:
-    """Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run."""
+async def read_score_targets(
+    run_id: str, request: Request, session: Session, scored: str | None = None
+) -> list[ScoreTarget]:
+    """
+    Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run.
+
+    With `scored`, of that one alone; [] when the scoring run does not score it.
+    """
     run = await session.get(Run, run_id)
     if run is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
     await require_run_pool(request, session, run)
-    return await score_targets(session, run.scores_runs or [])
+    runs = [each for each in run.scores_runs or [] if scored is None or each == scored]
+    return await score_targets(request.app.state.settings, session, runs)

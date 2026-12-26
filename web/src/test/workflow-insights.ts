@@ -86,6 +86,9 @@ export const WORKFLOW: Schemas["WorkflowInsights"] = {
   project: "acme",
   workflow_type: "standard",
   runs: 5,
+  version_runs: 0,
+  edges: [],
+  moves: [],
   days: DAYS.map((day) => ({
     day,
     auto_merged: 1,
@@ -127,8 +130,8 @@ export const WORKFLOW: Schemas["WorkflowInsights"] = {
   })),
   versions: VERSIONS,
   manifest: [
-    { id: "implement", label: "Implement", executor: "agent" },
-    { id: "checks", label: "Checks", executor: "shell", loops_to: "implement" },
+    { id: "implement", label: "Implement", executor: "agent", place: "main_path" },
+    { id: "checks", label: "Checks", executor: "shell", place: "main_path", loops_to: "implement" },
   ],
 };
 

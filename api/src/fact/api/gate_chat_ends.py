@@ -16,7 +16,8 @@ from fact.api.draft_branches import delete_branches
 from fact.api.gate_chats import chat_key, last_run
 from fact.api.mirror.store import find
 from fact.api.planning_sessions import COMPLETED, close_session_task, proposal_settled
-from fact.api.routers.planning_drafts import cancel_run, mark_proposal, project_repos
+from fact.api.repository_confirmations import project_repositories
+from fact.api.routers.planning_drafts import cancel_run, mark_proposal
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.action_steps import ACTION_KEY, ActionProgress, ActionStepState
 from fact.core.enums import RunOutcome, StepExecutor, StepStatus
@@ -125,6 +126,6 @@ async def _settle(state: State, session: AsyncSession, run_id: str) -> None:
     await session.commit()  # first: its run's own end then finds it settled (`closing_chats`)
     if chat.status in ACTIVE_STATUSES:  # and ended, before the branch goes, so no checkpoint pushes after it
         await cancel_run(state, session, chat, ANSWERED)
-    repos = await project_repos(session, project)
+    repos = await project_repositories(session, project)
     deleted = await delete_branches(github_app.shared_app(state.settings), repos, draft_branch(chat.task_key))
     log.info("gate_chat_settled", run_id=run_id, task_key=chat.task_key, deleted=deleted)

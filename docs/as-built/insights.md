@@ -85,6 +85,16 @@ The versions with a run in the window are listed, the newest first, each with it
 
 `version=<n>` limits the headline and the stages to that version's runs, compared with the previous version's in the same window, not with the previous window. The days stay over every run. An unknown version is 404.
 
+### Edge shares and moves
+
+`fact.api.stage_moves` gives one workflow's answer three fields about the drawn version (`version`, else the newest run's): `version_runs` (its runs created in the window), `edges` (how many of them went along each edge) and `moves` (every move any run of the version ever made). A move goes from one step's stage to the next one's, by start time. Folded stages are passed over, and none leaves the "From any agent step" stages for another stage.
+
+`edges` counts each run once per stage, on its first move out of it, and is computed from the steps the page already reads. The UI's share is that count over those of the stage's drawn edges, so a stage's shares add up to 100%. A run that ended at the stage took no edge and is left out. No label shows on an edge every one of them took, or below 10 `version_runs`. A way out almost every run took reads ">99%", never "100%".
+
+Why the first move: a run that loops takes several edges out of one stage (back to Implement, then on to Review), and counting every one would not add up to 100%. The first one says what usually happens after the stage, a loop included. The cost: an edge only ever taken on a later pass has no label.
+
+`moves` is one query over all the version's runs that returns the pairs of stages alone. `runs.manifest_shape`, a hash of the version's shape set with the manifest, is what picks them in SQL. The run page reads them from `GET /runs/{id}/moves`. Both pages keep the moves they first read, so a live refresh never changes a graph's layout, and the run page draws its graph once they are read.
+
 ## Project activity
 
 `GET /project-activity` answers, in one read, what Home's project cards, the Projects page and the open project switcher show: runs going, tasks next up (the [scheduler's](scheduler.md#preview) own answer), PRs merged on each of the last 7 UTC days, the latest merge, and the failed runs and known cost of those days. Here each PR counts, not each change set.

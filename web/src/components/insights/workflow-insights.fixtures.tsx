@@ -29,10 +29,7 @@ export function serve(insights: Schemas["WorkflowInsights"] = WORKFLOW): (string
   return asked;
 }
 
-/**
- * Resolves once the dashboard's numbers have arrived: the query's own event, however long the first render before it
- * takes. A file's first render loads and draws everything cold, which on a busy machine outlasts `findBy`'s second.
- */
+/** Resolves once the dashboard's numbers have arrived: the query's own event. */
 function answered(client: QueryClient): Promise<void> {
   const cache = client.getQueryCache();
   const arrived = () =>

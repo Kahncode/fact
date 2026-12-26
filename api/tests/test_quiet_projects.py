@@ -19,12 +19,13 @@ from fact.core.github import app as github_app
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.webhook_models import WebhookDelivery
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from issues_env import PROJECT, write_issues_config
 from mirror_github import REPO, FakeApp, MirrorGitHub
-from mirror_rows import load
+from mirror_rows import ask_comparison, changed_since, load
 from pass_env import pass_projects, sync_pass
 from scheduler_env import FakeTemporal, add_run
 from sqlalchemy import event, func, select, update
@@ -56,11 +57,8 @@ async def _pause(app: FastAPI) -> None:
         await session.commit()
 
 
-async def _pass(app: FastAPI, github: MirrorGitHub, max_age: float = 0) -> None:
-    """One sync pass reading every open row again."""
-    task_sync = app.state.settings.task_sync.model_copy(update={"hydrate_max_age_seconds": max_age})
-    settings = app.state.settings.model_copy(update={"task_sync": task_sync})
-    await sync_pass(settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+async def _pass(app: FastAPI, github: MirrorGitHub) -> None:
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
 
 
 async def _state(app: FastAPI) -> str | None:
@@ -91,6 +89,7 @@ async def test_a_paused_project_with_a_run_open_is_still_synced(
     await _pause(app)
     await add_run(client, 1, KEY, project=PROJECT, status="running")
     github.issues[1].state = "closed"
+    await ask_comparison(app)
 
     await _pass(app, github)
 
@@ -186,6 +185,7 @@ async def test_opening_a_quiet_project_catches_it_up_once_in_a_few_minutes(
     await _pause(app)
     github.issues[1].state = "closed"
     github._touch(1)  # noqa: SLF001 - GitHub's own `updated_at`
+    await changed_since(app)
 
     assert (await client.post(CATCH_UP)).json() == {"started": True}
     assert await _state(app) == "closed"
@@ -199,3 +199,22 @@ async def test_opening_a_quiet_project_catches_it_up_once_in_a_few_minutes(
         project.caught_up_at -= timedelta(minutes=5)
         await session.commit()
     assert (await client.post(CATCH_UP)).json() == {"started": True}
+
+
+async def test_an_issue_of_a_quiet_projects_repository_another_projects_task_waits_on_is_still_read(
+    app: FastAPI, github: MirrorGitHub
+) -> None:
+    github.add(1, "fact:ready", "type:bug")
+    await _pass(app, github)
+    await _pause(app)
+    async with app.state.sessions() as session:
+        session.add(Project(name="other", home_repo="acme/other", task_repo="acme/other"))  # its pass reads the issue
+        waiting = MirroredTask(key="gh:acme/other#9", repo="acme/other", project="other", state="open", labels=[])
+        waiting.links, waiting.depends_on = [], [KEY]
+        session.add(waiting)
+        await session.commit()
+    github.issues[1].state = "closed"
+
+    await _pass(app, github)
+
+    assert await _state(app) == "closed"

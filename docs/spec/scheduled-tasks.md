@@ -14,10 +14,12 @@ Each is one file, `.fact/schedules/<name>.yaml`, in the project's home repositor
 | `cron` | 5 fields, always UTC |
 | `workflow` | The workflow it runs, named explicitly: the `route` hook is never called |
 | `prompt` or `body` | The task's body, from a file in `.fact/prompts/` or written inline |
-| `priority` | Default `low`, so maintenance yields to tracker work in the pool |
+| `priority` | Default `high`. At equal priority a due scheduled task goes before every other task ([order](scheduling.md#order)) |
 | `type` | The work type, default `chore` |
 | `complexity` | Default `standard` |
 | `enabled` | Default true; false removes the task, as code |
+
+Why `high`: people rely on a scheduled task coming at its time, and a busy project never reaches its low tasks. They cannot pile up, as each has one run at a time.
 
 It runs on the project's runner pool. `fact.sdk.check` validates each file: the cron parses, and the workflow and the prompt exist.
 

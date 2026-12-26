@@ -4,12 +4,12 @@ import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { StepOutput } from "@/components/output/step-output";
 import { GateStep } from "@/components/run/gate-answer";
-import { StepDetails, Warnings } from "@/components/run/step-details";
+import { CheckpointWarnings, StepDetails, Warnings } from "@/components/run/step-details";
 import { hasOutput, stepCost, stepDuration } from "@/components/run/step-facts";
-import { StepTasks } from "@/components/run/step-tasks";
 import { Sheet, SheetItem } from "@/components/ui/sheet";
 import { StatusDot } from "@/components/ui/status-dot";
 import { stepState, stepStatus } from "@/lib/run-status";
+import { ownerOf, panelStepLabel, panelSteps } from "@/lib/folded-steps";
 import { attemptsOf, stageLabels, stepLabel } from "@/lib/step-order";
 import { useFillHeight } from "@/lib/use-fill-height";
 import { cn } from "@/lib/utils";
@@ -25,20 +25,23 @@ type Step = Schemas["StepOut"];
 const HEAD_BUTTON =
   "inline-flex min-h-11 items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
-/** `Attempt 1 of 2`, opening the stage's attempts in a sheet when there are others. */
+/** `Attempt 1 of 2`, opening the stage's attempts and their checkpoints in a sheet when there are others. */
 function AttemptPicker({
+  run,
   step,
-  attempts,
   now,
   onSelect,
 }: {
+  run: Run;
   step: Step;
-  attempts: readonly Step[];
   now: Date;
   onSelect: (step: Step) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const text = `Attempt ${String(step.attempt)} of ${String(attempts.length)}`;
+  const attempts = panelSteps(run, step);
+  const own = attemptsOf(run, step).length;
+  const name = panelStepLabel(run, step);
+  const text = ownerOf(run, step) === step ? `${name} of ${String(own)}` : name;
   if (attempts.length === 1) return <span className="text-xs text-ink-muted">{text}</span>;
   const close = () => {
     setOpen(false);
@@ -74,7 +77,7 @@ function AttemptPicker({
               onSelect(attempt);
             }}
           >
-            Attempt {attempt.attempt}
+            {panelStepLabel(run, attempt)}
           </SheetItem>
         ))}
       </Sheet>
@@ -119,13 +122,13 @@ function Summary({
   );
 }
 
-/** What the page shows over its output, or alone: a gate's card, what was cut, the tasks it filed. */
+/** What the page shows over its output, or alone: a gate's card, what was cut. */
 function Above({ run, step, project }: { run: Run; step: Step; project: string | undefined }) {
   return (
     <>
       {step.executor === "gate" && <GateStep run={run} step={step} project={project} />}
       <Warnings step={step} />
-      <StepTasks step={step} project={project} />
+      <CheckpointWarnings run={run} step={step} />
     </>
   );
 }
@@ -152,7 +155,7 @@ export function StepPage({
   }, []);
   const [ref, height] = useFillHeight<HTMLElement>(0);
   const [open, setOpen] = useState(false);
-  const label = stepLabel(step, stageLabels(run));
+  const label = stepLabel(ownerOf(run, step), stageLabels(run));
   const output = hasOutput(step);
   const above: ReactNode = <Above run={run} step={step} project={project} />;
   return (
@@ -170,7 +173,7 @@ export function StepPage({
               : undefined
           }
         />
-        <AttemptPicker step={step} attempts={attemptsOf(run, step)} now={now} onSelect={onSelect} />
+        <AttemptPicker run={run} step={step} now={now} onSelect={onSelect} />
       </div>
       {output && open && (
         <section
@@ -181,7 +184,14 @@ export function StepPage({
         </section>
       )}
       {output ? (
-        <StepOutput key={step.id} step={step} steering={steering} above={above} />
+        <StepOutput
+          key={step.id}
+          step={step}
+          project={project}
+          steering={steering}
+          above={above}
+          filesDeleted={Boolean(run.files_deleted_at)}
+        />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
           {above}

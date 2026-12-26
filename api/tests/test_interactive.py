@@ -127,7 +127,10 @@ async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
         blank = await client.post(f"{base}/messages", json={"text": "  "})
         assert blank.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
 
-        sent = await client.post(f"{base}/messages", json={"text": "plan the widget"})
+        answers = [{"question": "Which one?", "chosen": ["The widget"]}]
+        both = await client.post(f"{base}/messages", json={"text": "plan the widget", "answers": answers})
+        assert both.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+        sent = await client.post(f"{base}/messages", json={"answers": answers})
         assert sent.json() == {"run_id": run_id, "human_touches": 1, "queued": False, "replaced": False}
         queued = await client.post(f"{base}/messages", json={"text": "and the gadget"})
         assert (queued.json()["queued"], queued.json()["replaced"]) == (True, False)
@@ -142,7 +145,7 @@ async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
         assert (await client.post(f"{base}/finish")).status_code == HTTPStatus.OK
 
         assert await handle.result() == [
-            "send:you:plan the widget",
+            "send:you:Question: Which one?\nAnswer: The widget",  # the answers are its text
             "send:you:and the gadget",
             "cancel:you:",
             "edit:you:{'create': []}",
@@ -193,6 +196,23 @@ async def test_messages_join_the_tasks_conversation_once_across_its_runs(client:
         (second, "person", "Ada", "session", "and the gadget"),
     ]
     assert datetime.fromisoformat(said[0]["at"]) == at
+
+
+async def test_a_turns_questions_and_the_answers_to_them_are_read_back_with_the_conversation(
+    client: AsyncClient,
+) -> None:
+    run_id = await _run(client, "run-questions-1")
+    option = {"label": "Yes", "meaning": "Rename it.", "recommended": True}
+    asked = {"text": "Rename it?", "options": [option, {**option, "label": "No", "recommended": False}]}
+    answer = {"question": "Rename it?", "chosen": ["Yes"], "words": ""}
+    said = {"author": "Ada", "source": "session", "body": "One thing.", "at": "2026-12-03T12:00:00Z"}
+    base = f"/api/v1/runs/{run_id}/messages"
+    await client.put(f"{base}/m1", json={**said, "author_type": "agent", "questions": [asked]})
+    await client.put(f"{base}/m2", json={**said, "author_type": "person", "answers": [answer]})
+
+    agent, person = (await client.get(f"/api/v1/runs/{run_id}/conversation")).json()
+    assert (agent["questions"], agent["answers"]) == ([{**asked, "several": False}], [])
+    assert (person["questions"], person["answers"]) == ([], [answer])
 
 
 async def _signed_in(app: FastAPI, supabase_id: str, identity: Identity, **user: object) -> AsyncClient:
@@ -268,5 +288,5 @@ async def test_messages_and_a_commit_send_their_events_with_turns_and_tasks_crea
     assert [s.properties["turns"] for s in sent] == [1, 2]  # never the message's text
     committed = posthog.one(AnalyticsEvent.PLAN_COMMITTED)
     assert committed.person == sent[0].person is not None
-    assert committed.groups == sent[0].groups
+    assert committed.project == sent[0].project is not None
     assert committed.properties == {"run_id": run_id, "workflow": "one_session", "turns": 2, "tasks_created": 2}

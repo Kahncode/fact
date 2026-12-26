@@ -7,7 +7,9 @@ and security, `fact.sdk.classification.decide` combines them, and `label_change_
 classification. Signals that cannot be read, or a session with no valid answer, route to `human_review`.
 `route_to_review` relabels a change set `fact:needs-review` when fact does not merge it after all (auto-merge off for
 the step, GitHub refused the merge, or a CI job waits for a person to approve its deployment), adding why to its
-reasons. The rules (`ClassifyRules`, the `ChangeSet` step's
+reasons, and keeping everything else the change set was classified with. A `ChangeSet`'s `classifier` is asked the same
+questions just before the session (`fact.sdk.classifier`): its answer is kept in the classification, once the route is
+decided. The rules (`ClassifyRules`, the `ChangeSet` step's
 `classify`) give `classify_signals` its globs and say whether an ambiguous spec forces a review.
 
 `ClassifySteps` uses the run's `input`, `assumptions`, `spec_ambiguous`, `change_set`, `agents.session`,
@@ -15,6 +17,7 @@ reasons. The rules (`ClassifyRules`, the `ChangeSet` step's
 """
 
 from collections.abc import Sequence
+from typing import Any
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
@@ -27,9 +30,11 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import Harness
     from fact.core.types import PRRef
     from fact.sdk.classification import ClassifyAnswer, classify_context, decide, parse_classify
+    from fact.sdk.classifier import ask_classifier
     from fact.sdk.component import Component
     from fact.sdk.review import Review
     from fact.sdk.run_machine import HarnessChooser
+    from fact.sdk.script import Script
 
 CLASSIFY_STAGE = "classify"
 LABEL_STAGE = "label_prs"
@@ -45,16 +50,21 @@ class ClassifySteps(Component):
         prompt: str = "classify",
         stage_id: str = CLASSIFY_STAGE,
         harness: Harness | HarnessChooser | None = None,
+        classifier: Script[Any, Any] | None = None,
+        concerns: Sequence[str] = (),
     ) -> Classification:
         """
         Classify the open change set from the rules' signals and one read-only session, then label its PRs.
 
-        `harness` is the session's (a `ChangeSet` call's); None, the workflow's.
+        `harness` is the session's (a `ChangeSet` call's); None, the workflow's. `classifier` is asked the same
+        questions, and its answer only kept beside the session's. `concerns` are reasons for a person's review found
+        before (an unmet criterion): whatever the session answers, they are among the classification's.
         """
         rules = rules or ClassifyRules()
         signals, problems = await self._classify_signals(prs, rules)
         run = self.run
         context = classify_context(review, signals, run.assumptions, spec_ambiguous=run.spec_ambiguous)
+        compared = await ask_classifier(run, classifier, prs) if classifier is not None else None
         answer: ClassifyAnswer | str
         try:
             step = await run.agents.session(
@@ -64,7 +74,8 @@ class ClassifySteps(Component):
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             answer = f"the classify session failed: {exc.cause or exc}"
         forced = run.spec_ambiguous and rules.review_spec_ambiguous  # else only the session weighs it
-        classification = decide(signals, answer, spec_ambiguous=forced, problems=problems)
+        classification = decide(signals, answer, spec_ambiguous=forced, problems=[*concerns, *problems])
+        classification = classification.model_copy(update={"classifier": compared})  # the route is decided without it
         workflow.logger.info("classified %s: %s", classification.route, "; ".join(classification.reasons))
         await self.label_change_set(prs, classification)
         return classification

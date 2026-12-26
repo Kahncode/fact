@@ -81,6 +81,27 @@ export const SESSION: Schemas["SessionStatus"] = {
   can_commit: false,
   saving: false,
 };
+/** What the agent asks: a decision, a question that takes several options, and an open one. */
+export const QUESTIONS: Schemas["ChatQuestion"][] = [
+  {
+    text: "Export archived items too?",
+    several: false,
+    options: [
+      { label: "No", meaning: "They are rarely needed.", recommended: true },
+      { label: "Yes", meaning: "The file holds everything.", recommended: false },
+    ],
+  },
+  {
+    text: "Which columns?",
+    several: true,
+    options: [
+      { label: "Name", meaning: "What people search by.", recommended: true },
+      { label: "Owner", meaning: "Who to ask.", recommended: true },
+      { label: "Size", meaning: "In bytes.", recommended: false },
+    ],
+  },
+  { text: "Who reads the file?", several: false, options: [] },
+];
 export const COMPLETE: Schemas["SessionStatus"] = {
   ...SESSION,
   plan_complete: true,
@@ -124,7 +145,9 @@ const MESSAGES: Schemas["MessageOut"][] = [
     author_type: "agent",
     author: "Plan",
     source: "session",
-    body: "**Round 1**\n\n1.1 Archived items too? Recommended: no.\n1.2 Priority? Recommended: medium.",
+    questions: [],
+    answers: [],
+    body: "Archived items too: the spec does not say.",
     at: "2026-11-29T08:01:00Z",
   },
 ];
@@ -153,7 +176,7 @@ export function output(output_type: string, data: Record<string, unknown>): Sche
 
 /**
  * Serve the session task and its planning run (`run`), waiting for the person with `session`; record each action the
- * page posts (`commit`, `pause`, `discard` of the draft, `messages` with its text) and each edit of the proposal.
+ * page posts (`commit`, `pause`, `discard` of the draft, `messages` with its text or its answers) and each edit of the proposal.
  */
 export function serve(
   session: Schemas["SessionStatus"] = SESSION,
@@ -162,6 +185,7 @@ export function serve(
   const calls: string[] = [];
   const edits: unknown[] = [];
   const sent: string[] = [];
+  const answered: unknown[] = [];
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json(taskPage([])),
@@ -180,7 +204,9 @@ export function serve(
       return response(200).json(OK);
     }),
     http.post("/api/v1/runs/{run_id}/session/messages", async ({ request, response }) => {
-      sent.push((await request.json()).text);
+      const { text, answers = [] } = await request.json();
+      if (answers.length > 0) answered.push(answers);
+      else sent.push(text);
       return response(200).json(SENT);
     }),
     ...(["commit", "pause"] as const).map((action) =>
@@ -194,7 +220,7 @@ export function serve(
       return response(200).json({ run_id: run.id, cancelled: true, deleted_branches: [] });
     }),
   );
-  return { calls, edits, sent };
+  return { calls, edits, sent, answered };
 }
 
 export function card(title: string) {

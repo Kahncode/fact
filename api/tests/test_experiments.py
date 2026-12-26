@@ -12,26 +12,26 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api.analyses import analysis_key, experiment_of, reports, start_due_analyses
+from experiments_env import BASE, experiment_settings, exposed_runs, project_id
+from fact.api import experiments
+from fact.api.analyses import analysis_key, experiment_of, reports
+from fact.api.analysis_requests import start_due_analyses
 from fact.api.scorer_tasks import keep_scorers
-from fact.api.scorer_waits import waiting_runs
-from fact.api.scoring_starts import listing
+from fact.core.artifacts import step_key
 from fact.core.enums import OutputType, RunOutcome, RunStatus
 from fact.core.experiments import REPORT_KEY
 from fact.core.exposures import RunExposure
-from fact.core.models import Project, Run, RunOutputRow
-from fact.core.scorers import ScorerRow, ScorerSpec
+from fact.core.models import Project, Run, RunOutputRow, Step
+from fact.core.scorers import ScorerSpec
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
-from planning_env import FakeTemporal, planner_settings, planning_app
+from planning_env import FakeTemporal, planning_app
 from run_start_env import finish
 from scheduler_env import connect_runner
 from sqlalchemy import select, update
 from task_repo import PROJECT
 
-BASE = f"/api/v1/projects/{PROJECT}/experiments"
-ENDED = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 REPORT = {
     "recommendation": "ship",
     "confidence": "directional",
@@ -42,11 +42,7 @@ REPORT = {
 
 @pytest.fixture
 def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    configured = planner_settings(tmp_path, checkout, monkeypatch)
-    yaml = checkout / ".fact" / "project.yaml"
-    described = "  always:\n    description: Try the on path.\n    scorers: [judge]\n"
-    yaml.write_text(yaml.read_text(encoding="utf-8").replace("  always:\n", described, 1), encoding="utf-8")
-    yield configured
+    yield experiment_settings(tmp_path, checkout, monkeypatch)
     reset_settings()
 
 
@@ -62,41 +58,6 @@ async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastA
         yield application
 
 
-async def _project_id(app: FastAPI, name: str = PROJECT) -> int:
-    async with app.state.sessions() as session:
-        found = await session.scalar(select(Project.id).where(Project.name == name))
-        assert found is not None
-        return found
-
-
-async def _runs(app: FastAPI) -> dict[str, str | None]:
-    """Write acme's ended runs; return each one's arm of `always` (None: never exposed)."""
-    arms = {"r-on-1": "on", "r-on-2": "on", "r-default": "default", "r-unexposed": None}
-    project_id = await _project_id(app)
-    async with app.state.sessions() as session:
-        for n, (run_id, arm) in enumerate(arms.items()):
-            session.add(
-                Run(
-                    id=run_id,
-                    workflow_id=f"wf-{run_id}",
-                    project_id=project_id,
-                    task_key="gh:acme/app#4",
-                    workflow_type="standard",
-                    status=RunStatus.FINISHED,
-                    outcome=RunOutcome.SUCCEEDED,
-                    complexity="standard",
-                    started_at=ENDED + timedelta(minutes=n),
-                    ended_at=ENDED + timedelta(minutes=n + 10),
-                    holds_slot=False,
-                )
-            )
-            await session.flush()
-            if arm is not None:
-                session.add(RunExposure(run_id=run_id, experiment="always", variant=arm, stage="implement"))
-        await session.commit()
-    return arms
-
-
 async def _report(app: FastAPI, run_id: str = "r-analysis", *, project: str = PROJECT) -> str:
     """Write a finished analysis run of `always`, a built-in run of `project`, with its report; return its id."""
     async with app.state.sessions() as session:
@@ -104,7 +65,7 @@ async def _report(app: FastAPI, run_id: str = "r-analysis", *, project: str = PR
             Run(
                 id=run_id,
                 workflow_id=f"wf-{run_id}",
-                project_id=await _project_id(app, project),
+                project_id=await project_id(app, project),
                 built_in=True,
                 task_key=analysis_key(PROJECT, "always"),
                 workflow_type="analyze",
@@ -139,7 +100,7 @@ def test_an_analysis_task_names_the_experiment_of_its_own_project_only() -> None
 async def test_a_runs_first_exposure_is_kept_and_recording_it_again_changes_nothing(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    await _runs(app)
+    await exposed_runs(app)
     url = "/api/v1/runs/r-unexposed/exposures/rare"
     first = await client.put(url, json={"variant": "default", "stage": "plan"})
     again = await client.put(url, json={"variant": "on", "stage": "implement"})
@@ -154,7 +115,7 @@ async def test_a_runs_first_exposure_is_kept_and_recording_it_again_changes_noth
 async def test_the_list_and_detail_count_exposed_runs_per_arm_with_their_measures_and_latest_report(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    await _runs(app)
+    await exposed_runs(app)
     analysis = await _report(app)
 
     listed = await client.get(BASE)
@@ -176,7 +137,7 @@ async def test_an_analysis_its_cron_starts_is_the_schedulers_start_not_a_persons
     yaml = checkout / ".fact" / "project.yaml"
     with_cron = "  always:\n    analyze: '0 6 * * *'\n"
     yaml.write_text(yaml.read_text(encoding="utf-8").replace("  always:\n", with_cron, 1), encoding="utf-8")
-    await _runs(app)
+    await exposed_runs(app)
 
     due = datetime.now(UTC) + timedelta(days=2)
     async with app.state.sessions() as session:
@@ -198,7 +159,7 @@ async def test_an_analysis_its_cron_starts_is_the_schedulers_start_not_a_persons
 async def test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_reads_its_experiment(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
-    await _runs(app)
+    await exposed_runs(app)
 
     started = await client.post(f"{BASE}/always/analyze")
 
@@ -212,7 +173,7 @@ async def test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_read
     async with app.state.sessions() as session:
         run = await session.get(Run, run_id)
         assert run is not None
-        assert (run.project_id, run.built_in) == (await _project_id(app), True)  # its cost is acme's
+        assert (run.project_id, run.built_in) == (await project_id(app), True)  # its cost is acme's
     assert (await client.post(f"{BASE}/always/analyze")).status_code == HTTPStatus.CONFLICT  # one at a time
 
     read = await client.get(f"/api/v1/runner/runs/{run_id}/experiment")
@@ -226,7 +187,7 @@ async def test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_read
 async def test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal, decision: str, said: str
 ) -> None:
-    await _runs(app)
+    await exposed_runs(app)
     await _report(app)
 
     started = await client.post(f"{BASE}/always/{decision}", json={} if decision == "ship" else None)
@@ -242,27 +203,10 @@ async def test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_t
     await finish(client, started.json()["run"]["run_id"], "stopped")
 
 
-async def test_an_experiments_scorer_waits_for_its_exposed_runs_only(app: FastAPI) -> None:
-    await _runs(app)
-    async with app.state.sessions() as session:
-        project = await session.scalar(select(Project).where(Project.name == PROJECT))
-        assert project is not None
-        await keep_scorers(session, project, [ScorerSpec(name="judge", sample=0.0)], "cfg-1")
-        scorer = await session.scalar(select(ScorerRow).where(ScorerRow.name == "judge"))
-        assert scorer is not None
-        experiments = await listing(app.state, session, scorer, PROJECT)
-        waiting = await waiting_runs(session, scorer, experiments=experiments)
-        alone = await waiting_runs(session, scorer)
-
-    assert experiments == ["always"]
-    assert waiting == ["r-on-1", "r-on-2", "r-default"]  # both arms, oldest ended first; never the unexposed run
-    assert alone == []  # sample 0 and no range: nothing else asks for it
-
-
 async def test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_it_cost(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    await _runs(app)
+    await exposed_runs(app)
     async with app.state.sessions() as session:
         project = await session.scalar(select(Project).where(Project.name == PROJECT))
         assert project is not None
@@ -284,3 +228,19 @@ async def test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_
     assert (judge["name"], judge["version"], judge["scores"]) == ("judge", "cfg-2", ["quality", "scope"])
     assert (judge["runs_scored"], judge["used_by"], judge["runs_as"]) == (2, ["always"], [])
     assert (lines["name"], lines["sample"], lines["runs_scored"], lines["used_by"]) == ("lines", 1.0, 0, [])
+
+
+async def test_an_analysis_leaves_out_a_sampled_transcript_that_was_deleted(app: FastAPI) -> None:
+    await exposed_runs(app)
+    async with app.state.sessions() as session:
+        for run_id in ("r-on-1", "r-on-2"):
+            key = step_key(run_id, "implement", 1, "transcript.jsonl")
+            session.add(Step(run_id=run_id, stage_id="implement", executor="agent", transcript_ref=key))
+        await session.commit()
+        app.state.artifacts.put_bytes(step_key("r-on-2", "implement", 1, "transcript.jsonl"), b"Good morning.")
+        project = await session.get(Project, await project_id(app))
+        runs = await experiments.exposed_runs(session, project, "always")
+
+        samples = await experiments.sampled_transcripts(session, app.state.artifacts, runs)
+
+    assert [(sample.run_id, sample.text) for sample in samples] == [("r-on-2", "Good morning.")]

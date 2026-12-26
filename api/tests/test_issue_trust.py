@@ -20,7 +20,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import BOT, MAINTAINER, PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
-from mirror_rows import load
+from mirror_rows import changed_since, load
 from pass_env import pass_projects
 from scheduler_env import FakeTemporal, connect_runner
 from sqlalchemy import select
@@ -52,7 +52,8 @@ async def temporal(app: FastAPI) -> FakeTemporal:
 
 
 async def _pass(app: FastAPI, github: MirrorGitHub) -> list[str]:
-    """One sync pass and the starts it made."""
+    """One sync pass, everything GitHub did among its changes, and the starts it made."""
+    await changed_since(app)
     report = await pass_projects(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
     return report.started
 

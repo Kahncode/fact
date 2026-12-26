@@ -17,17 +17,19 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | A run ends: recorded finished, stopped by force, or found closed by the task sync | its project |
 | A run gives its slot back or asks for one | its project |
 | A hydrate changed what the scheduler reads of a task | its project |
+| A batch of the [to-read list](task-mirror.md#the-to-read-list) did (a webhook, or what the sync service found left) | each project whose tasks it changed |
 | A heartbeat brought a pool's capacity back from none | that pool's project |
 | The first heartbeat on a pool after its pause reached its end | that pool's project |
 | The first heartbeat on a project's pools after 00:00 UTC, which ends a [daily budget](runner-pools.md#daily-budget) hold | that project |
 | A scheduled task fires | its project |
+| Score past runs, a benchmark's Run or Compare, or an Analyze whose runs are scored first | its project |
 | A runner makes a version of a project current, and that released routing holds, a [start waits for a runner](run-start.md#a-start-in-a-quiet-project), or its runners had left the project out while it was [quiet](#a-quiet-project) | its project |
 | A person's start waits for a runner | its project |
 | A project is resumed | that project |
 | A person clears a pool's pause | that pool's project |
 | A factory admin releases the halt | every project |
 | A breaking upgrade's tasks started again | every project |
-| A task sync pass ends | the pass's project |
+| A task sync pass ends | the pass's project, and any other whose tasks an issue it read moved |
 | `fact scheduler on` (dev) | every project |
 | `fact scheduler run-next` | one call for each project |
 
@@ -37,7 +39,7 @@ A hold that ends by itself has no event, so a heartbeat finds it (`api/src/fact/
 
 Why the last heartbeat of any runner and not of this one: with several machines on a pool, each would call `start_next` for the same end.
 
-A run's end first holds the task if it reached the [failure cap](task-holds.md#failure-cap).
+A run's end first holds the task if it reached the [failure cap](task-holds.md#failure-cap), then starts the project's [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, before its slot is filled.
 
 ## One call
 
@@ -95,7 +97,7 @@ Why: with bodies loaded, the mirror's recomputes were most of the hosted databas
 
 A task is offered when it is ready and has no run in progress. Ready means one of these:
 
-- an open `fact:ready` issue, not an idea, whose text is [trusted](task-holds.md#only-trusted-text-runs);
+- an open `fact:ready` issue, even one still labelled `fact:idea`, whose text is [trusted](task-holds.md#only-trusted-text-runs);
 - a scheduled task that is due;
 - an open task fact created, but for those that [never queue](internal-tasks.md#tasks-that-never-queue).
 

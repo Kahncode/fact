@@ -3,12 +3,12 @@
 from datetime import datetime
 
 from fact.core.model_columns import UTCDateTime, _ts, utcnow
-from sqlalchemy import String
+from sqlalchemy import Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 
 class ProjectSync:
-    """When the project's next sync pass is due, who holds the one going, and the task repository it last read."""
+    """When the project's next sync pass is due, who holds the one going, its task repository and its first sync."""
 
     # indexed, so one narrow query tells whether a project is due, or late; None: never set, due at once. A pass sets the
     # next one as it starts; one that did not end (`sync_holder` still set, expired) leaves the project due all the same
@@ -19,3 +19,8 @@ class ProjectSync:
     # its task repository as its config last named it, so another project's pass knows who syncs a repository without
     # reading this one's config or tasks: "" when its tasks are fact's own; None: its config was never read
     task_repo: Mapped[str | None] = mapped_column(String(300))
+    # its first sync (`fact.api.sync.first_sync`): when going live asked for it, None once it was read whole (or never
+    # asked: fact's own tasks), and the failures since. `first_sync_retry_at` is unused: `sync_due_at` says when
+    first_sync_requested_at: Mapped[datetime | None] = _ts()
+    first_sync_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    first_sync_retry_at: Mapped[datetime | None] = _ts()

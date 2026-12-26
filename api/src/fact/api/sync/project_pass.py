@@ -5,8 +5,9 @@ A project's whole pass, as the sync service runs it (`fact.api.sync.service`): o
 holds a valid `.fact/` (`fact.api.onboarding_activation`), then records the end of each of its open runs whose Temporal
 workflow already closed or is gone (`fact.api.sync.closed_runs`, a lost run's restart in `fact.api.sync.lost_runs`),
 terminates each open workflow of its namespace no run row holds (`fact.api.sync.orphans`), starts its drift fill and the
-analyses of its experiments whose cron fired (`fact.api.benchmark_triggers`, `fact.api.analyses`; none for a paused
-project), then fills its pools (`start_ready`), so a slot that frees is used in the same pass: the safety net for
+analyses of its experiments whose cron fired, none for a paused project, and those whose runs are all scored
+(`fact.api.benchmark_triggers`, `fact.api.analysis_requests`), then fills its pools (`start_ready`), and those of the
+projects whose tasks an issue it read moved, so a slot that frees is used in the same pass: the safety net for
 anything time-based (a usage window's reset) and for whatever the pass found ready.
 
 It is a module apart from the pass, which a start by hand runs too (`fact.api.sync.catch_up`) and which therefore
@@ -15,7 +16,7 @@ imports none of what starts a run.
 
 from datetime import UTC, datetime
 
-from fact.api.analyses import start_due_analyses
+from fact.api.analysis_requests import start_due_analyses, start_scored
 from fact.api.benchmark_triggers import drift_due
 from fact.api.onboarding_activation import activate_waiting
 from fact.api.projects import lookup
@@ -42,6 +43,7 @@ async def pass_project(state: State, app: GitHubApp | None, deadline: Deadline, 
     if await lookup(state.sessions, project) is None:  # onboarding: nothing of it starts
         return report
     report.drifted = await drift_due(state, project, datetime.now(UTC))
-    report.analyses = await start_due_analyses(state, project)
-    report.started = [run.workflow_id for result in await start_ready(state, project) for run in result.started]
+    report.analyses = [*await start_due_analyses(state, project), *await start_scored(state, project)]
+    for name in [project, *sorted(report.listed.woken - {project})]:
+        report.started += [run.workflow_id for result in await start_ready(state, name) for run in result.started]
     return report

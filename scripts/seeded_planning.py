@@ -2,7 +2,7 @@
 The seeded API's planning runs, for the Playwright scenario of the planning page (New task, Commit plan, Discard).
 
 There is no worker: a planning start (`workflows.plan: plan` in the demo project) is recorded running at its `plan`
-step, with the planner's opening reply in the task's conversation, and its interactive step is kept here, in memory, as
+step, with the planner's opening reply and its two questions in the task's conversation, and its interactive step is kept here, in memory, as
 the `plan` workflow would keep it. A message gets a reply carrying a proposal (a parent and one sub-issue) that says the
 plan is complete, stored as the run's `proposal` output, and a planning checkpoint that changed one spec file
 (`outputs.changes`); an edit replaces the proposal; Pause ends the run `stopped`, keeping its draft; Commit plan says
@@ -12,13 +12,14 @@ run that takes the stored proposal, the message recorded before its reply. The s
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Any, Protocol
 
 import httpx
+from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.types import RunInput
 from fastapi import HTTPException
@@ -26,11 +27,27 @@ from fastapi import HTTPException
 WORKFLOW = "plan"
 STAGE = "plan"
 MANIFEST = [{"id": STAGE, "label": "Plan", "executor": "agent"}]
-OPENING = (
-    "I read the task against the code.\n\n**Round 1**\n\n"
-    "1.1 Should the export cover archived items too? Recommended: no, they are rarely needed.\n"
-    "1.2 Which priority? Recommended: medium."
-)
+OPENING = "I read the task against the code. The spec says nothing of archived items."
+QUESTIONS = [
+    ChatQuestion.model_validate(
+        {
+            "text": "Should the export cover archived items too?",
+            "options": [
+                {"label": "No", "meaning": "They are rarely needed.", "recommended": True},
+                {"label": "Yes", "meaning": "The file then holds everything."},
+            ],
+        }
+    ),
+    ChatQuestion.model_validate(
+        {
+            "text": "Which priority?",
+            "options": [
+                {"label": "Medium", "meaning": "In its turn.", "recommended": True},
+                {"label": "High", "meaning": "Before the others."},
+            ],
+        }
+    ),
+]
 REPLY = "Here is a first breakdown: a parent holding the plan and one sub-issue that builds the export."
 PROPOSAL: dict[str, Any] = {
     "commit_title": "docs(spec): items export as CSV, archived ones left out",
@@ -78,6 +95,7 @@ class _Session:
     output: dict[str, Any] | None = None
     plan_complete: bool = False
     messages: int = 0
+    questions: list[ChatQuestion] = field(default_factory=lambda: list(QUESTIONS))  # until a message
     issues: dict[str, str] = field(default_factory=dict)
 
     def status(self) -> SessionStatus:
@@ -90,6 +108,7 @@ class _Session:
             session_id="seeded-session",
             plan_complete=self.plan_complete,
             can_commit=self.plan_complete and self.output is not None,
+            questions=self.questions,
         )
 
 
@@ -113,8 +132,8 @@ def record_start(client: Callable[[], httpx.AsyncClient], workflow: str, workflo
 
     async def opening(api: httpx.AsyncClient) -> None:
         if message is not None:
-            await say(api, session, "person", message.author, message.text)
-        await say(api, session, "agent", "Plan", OPENING)
+            await say(api, session, "person", message.author, message.text, answers=message.answers)
+        await say(api, session, "agent", "Plan", OPENING, questions=QUESTIONS)
 
     keep(started(client, session.run_id, opening, MANIFEST))
 
@@ -148,7 +167,15 @@ async def started(
 
 
 async def say(  # noqa: PLR0913 - a message's fields
-    api: httpx.AsyncClient, session: Conversing, author_type: str, author: str, body: str, *, stage: str = STAGE
+    api: httpx.AsyncClient,
+    session: Conversing,
+    author_type: str,
+    author: str,
+    body: str,
+    *,
+    stage: str = STAGE,
+    questions: Sequence[ChatQuestion] = (),
+    answers: Sequence[QuestionAnswer] = (),
 ) -> None:
     """Record a message in the task's conversation, as the workflow's `record_message` would."""
     session.messages += 1
@@ -158,6 +185,8 @@ async def say(  # noqa: PLR0913 - a message's fields
         "source": "session",
         "body": body,
         "stage_id": stage,
+        "questions": [each.model_dump() for each in questions],
+        "answers": [each.model_dump() for each in answers],
         "at": datetime.now(UTC).isoformat(),
     }
     ok(await api.put(f"/api/v1/runs/{session.run_id}/messages/m{session.messages}", json=message))
@@ -174,7 +203,8 @@ async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -
     if session is None:
         raise HTTPException(HTTPStatus.CONFLICT, "no interactive step is waiting for you")
     if action.action == SessionActionType.SEND:
-        await say(api, session, "person", action.author or "you", action.text)
+        await say(api, session, "person", action.author or "you", action.text, answers=action.answers)
+        session.questions = []
         session.turns, session.reply, session.output = session.turns + 1, REPLY, session.output or PROPOSAL
         session.plan_complete = True
         await _store_proposal(api, session)

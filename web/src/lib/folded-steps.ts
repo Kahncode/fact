@@ -1,0 +1,62 @@
+import type { Schemas } from "@/api/client";
+import { attemptsOf, inOrder } from "@/lib/step-order";
+
+// The steps of a folded stage (docs/spec/ui-runs.md, Run graph): the framework's push after a writing step, its
+// checkpoint, is no node of the graph. It belongs to the step it follows, the last one begun before it: its steps show
+// in that step's panel and its warnings on that step's node.
+
+type Run = Pick<Schemas["RunDetail"], "steps" | "manifest">;
+type Step = Schemas["StepOut"];
+
+/** The ids of a manifest's folded stages. */
+export function foldedStages(manifest: Run["manifest"] | undefined): ReadonlySet<string> {
+  return new Set(
+    (manifest ?? []).filter((stage) => stage.place === "folded").map((stage) => stage.id),
+  );
+}
+
+/** Each folded step's id, with the step it follows; one that follows none is left out. */
+export function foldedInto(run: Run): ReadonlyMap<string, Step> {
+  const folded = foldedStages(run.manifest);
+  const owners = new Map<string, Step>();
+  if (folded.size === 0) return owners;
+  let owner: Step | undefined;
+  for (const step of inOrder(run.steps)) {
+    if (!folded.has(step.stage_id)) owner = step;
+    else if (owner) owners.set(step.id, owner);
+  }
+  return owners;
+}
+
+/** The step whose node and panel show `step`: the one a folded step follows, else itself. */
+export function ownerOf(run: Run, step: Step): Step {
+  return foldedInto(run).get(step.id) ?? step;
+}
+
+/** A panel's steps: the attempts of the step's stage, first to last, each followed by the steps folded into it. */
+export function panelSteps(run: Run, step: Step): Step[] {
+  const owners = foldedInto(run);
+  const owner = owners.get(step.id) ?? step;
+  const folded = inOrder(run.steps).filter((other) => owners.has(other.id));
+  return attemptsOf(run, owner).flatMap((attempt) => [
+    attempt,
+    ...folded.filter((other) => owners.get(other.id)?.id === attempt.id),
+  ]);
+}
+
+/** What the steps folded into `step` warned of (`outputs.warning`: a push that failed while the run went on). */
+export function foldedWarnings(run: Run, step: Step, owners = foldedInto(run)): string[] {
+  return inOrder(run.steps).flatMap((other) => {
+    const warning = other.outputs?.warning;
+    const shown = other.id === step.id ? owners.has(step.id) : owners.get(other.id)?.id === step.id;
+    return shown && typeof warning === "string" ? [warning] : [];
+  });
+}
+
+/** What a panel calls one of its steps: "Attempt 2", or a folded step's own stage and attempt, "Checkpoint 3". */
+export function panelStepLabel(run: Run, step: Step): string {
+  const { label } = (run.manifest ?? []).find(
+    (stage) => stage.id === step.stage_id && stage.place === "folded",
+  ) ?? { label: "Attempt" };
+  return `${label} ${String(step.attempt)}`;
+}

@@ -94,6 +94,7 @@ export function FiltersSheet({
             </Button>
           )}
           <Button className="h-11" onClick={close}>
+            <Icon name="filters" />
             Show results
           </Button>
         </div>

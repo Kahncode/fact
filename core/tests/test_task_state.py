@@ -9,7 +9,7 @@ OPEN = {"closed": False, "needs_human": False, "running": False, "ready": True, 
 @pytest.mark.parametrize(
     ("fields", "state"),
     [
-        ({"idea": True}, TaskState.idea),  # an idea, even one carrying `fact:ready`
+        ({"idea": True}, TaskState.ready),  # `fact:ready` wins over `fact:idea`
         ({"idea": True, "ready": False}, TaskState.idea),
         ({"idea": True, "running": True}, TaskState.running),
         ({"idea": True, "needs_human": True}, TaskState.needs_human),

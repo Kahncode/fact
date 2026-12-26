@@ -4,9 +4,9 @@ import type { Schemas } from "@/api/client";
 import { DetailHeader, Figure } from "@/components/detail-header";
 import { Icon } from "@/components/icons";
 import { PullRequestLink, TaskOriginKey } from "@/components/links";
-import { Markdown } from "@/components/markdown";
 import { TaskNeedsYou } from "@/components/needs-you/task-needs";
 import { Loading } from "@/components/states";
+import { Description } from "@/components/tasks/description";
 import { DropForm } from "@/components/tasks/drop-task";
 import { RunNowForm } from "@/components/tasks/run-now-form";
 import { useTaskPageActions } from "@/components/tasks/use-task-page-actions";
@@ -14,7 +14,6 @@ import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
 import { useRunNow } from "@/components/tasks/use-run-now";
 import { StatusChip } from "@/components/ui/chip";
-import { CopyButton } from "@/components/ui/copy-button";
 import { Heading, HeadingCount } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
 import { formatDuration, formatUsd, taskRunSeconds } from "@/lib/format";
@@ -124,43 +123,6 @@ function OpenPullRequests({ task }: { task: Detail }) {
   );
 }
 
-/** Only the task tracker holds it: shown while fact's copy of the task is, before the live read arrives. */
-function FromTracker({ what }: { what: string }) {
-  return <Loading label={`Reading ${what}…`} />;
-}
-
-/**
- * The description, whole, in a box filling the main column, as a pull request's body. `placeholder`: the page shows
- * fact's copy of the task, which has no description.
- */
-export function Description({
-  task,
-  placeholder = false,
-}: {
-  task: Detail;
-  placeholder?: boolean;
-}) {
-  return (
-    <section aria-label="Description" className={cn(CARD, "overflow-hidden")}>
-      <div className="flex items-center justify-between gap-2 border-b bg-paper-sunken/50 px-4 py-1.5">
-        <Heading level="label" as="h2">
-          Description
-        </Heading>
-        {!placeholder && task.body.trim() && (
-          <CopyButton text={task.body} label="Copy the description" />
-        )}
-      </div>
-      {placeholder ? (
-        <FromTracker what="the description from the task tracker" />
-      ) : task.body.trim() ? (
-        <Markdown text={task.body} reading={false} className="p-4" />
-      ) : (
-        <p className="p-4 text-sm text-muted-foreground">No description.</p>
-      )}
-    </section>
-  );
-}
-
 /**
  * `placeholder`: `task` is fact's copy (the mirror's row) while the live read is on its way, so what only the tracker
  * holds says it is being read; `note` is the live read's status (`LiveQuery`).
@@ -185,7 +147,7 @@ export function TaskDetail({
         <div className="flex min-w-0 flex-col gap-6">
           {!placeholder && <TaskNeedsYou project={project} task={task} />}
           <OpenPullRequests task={task} />
-          <Description task={task} placeholder={placeholder} />
+          <Description body={task.body} placeholder={placeholder} />
           <section aria-label="Runs" className="flex flex-col gap-2">
             <Heading level="section" className="flex items-center gap-2">
               <Icon name="runs" className="text-ink-muted" />

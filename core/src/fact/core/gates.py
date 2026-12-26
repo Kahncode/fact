@@ -15,6 +15,7 @@ from enum import StrEnum
 from typing import Any
 
 from fact.core.action_steps import ActionProgress
+from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS
 from fact.core.enums import StepOutcome
 from pydantic import BaseModel, ConfigDict, Field
@@ -139,6 +140,7 @@ class SessionAction(_Model):
     output: dict[str, Any] | None = None  # an `edit`'s whole new output, as JSON data
     # a `send`'s pick among the step's choices (`fact.core.chat_choices`), from its turn on; None: the chat's current one
     choice: str | None = Field(default=None, max_length=100)
+    answers: list[QuestionAnswer] = Field(default_factory=list)  # a `send`'s to the open questions, which `text` says
 
 
 class SessionState(StrEnum):
@@ -184,6 +186,7 @@ class QueuedMessage(_Model):
     author: str = ""
     at: datetime  # when the workflow took it
     choice: str | None = None  # its own pick (`SessionAction.choice`), applied when its turn starts
+    answers: list[QuestionAnswer] = Field(default_factory=list)  # to the questions open when it was sent
 
 
 class SessionAck(_Model):
@@ -222,6 +225,8 @@ class SessionStatus(_Model):
     # the last turn's checkpoint and check run in the background after its reply: a message is taken, and goes once
     # they ended; Commit (Open PR), Pause, Apply and Finish wait for them
     saving: bool = False
+    # what the agent asked and the person has not answered: open until their next message; Commit (Open PR) waits for it
+    questions: list[ChatQuestion] = Field(default_factory=list)
 
 
 class WorkflowStatus(_Model):

@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { TaskLink } from "@/components/links";
+import { MoreKeys } from "@/components/tasks/more-keys";
 import { None, Section } from "@/components/tasks/sidebar-section";
 import { TaskStateBadge } from "@/components/tasks/task-bits";
 import { TaskFields } from "@/components/tasks/task-fields";
@@ -10,7 +12,9 @@ import { TotalCost } from "@/components/tasks/task-totals";
 import { formatDuration, taskRunSeconds } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
-import { isInternalKey } from "@/lib/task-key";
+import { isInternalKey, shortKey } from "@/lib/task-key";
+import { foldKeys, KEYS_IN_SECTION, KEYS_ON_LINE } from "@/lib/task-waits";
+import { Button } from "@/components/ui/button";
 import { KeyValue } from "@/components/ui/key-value";
 import { Tooltip } from "@/components/ui/tooltip";
 
@@ -24,6 +28,7 @@ function same(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }
 
+/** A section's tasks, one per line: the first few, then a button showing them all in place. */
 function KeyList({
   project,
   keys,
@@ -33,16 +38,33 @@ function KeyList({
   keys: readonly string[];
   note?: (key: string) => string | undefined;
 }) {
+  const [open, setOpen] = useState(false);
   if (keys.length === 0) return <None />;
+  const { shown, rest } = foldKeys(keys, KEYS_IN_SECTION);
   return (
-    <ul className="flex flex-col gap-0.5">
-      {keys.map((key) => (
-        <li key={key} className="flex flex-wrap items-center gap-x-2">
-          <TaskLink project={project} taskKey={key} />
-          {note?.(key) && <span className="text-xs text-muted-foreground">{note(key)}</span>}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col items-start gap-0.5">
+      <ul className="flex max-w-full flex-col gap-0.5">
+        {(open ? keys : shown).map((key) => (
+          <li key={key} className="flex flex-wrap items-center gap-x-2">
+            <TaskLink project={project} taskKey={key} />
+            {note?.(key) && <span className="text-xs text-muted-foreground">{note(key)}</span>}
+          </li>
+        ))}
+      </ul>
+      {rest.length > 0 && (
+        <Button
+          variant="link"
+          size="sm"
+          className="px-0"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          {open ? "Show fewer" : `Show all ${String(keys.length)}`}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -54,12 +76,14 @@ function Joins({
   project: string;
   place: { position: number; after: readonly string[] };
 }) {
+  const { shown, rest } = foldKeys(place.after, KEYS_ON_LINE);
   return (
     <span className="flex flex-wrap items-center gap-x-1 text-muted-foreground">
       Would be <span className="font-mono">#{place.position}</span> after
-      {place.after.map((key) => (
+      {shown.map((key) => (
         <TaskLink key={key} project={project} taskKey={key} short />
       ))}
+      <MoreKeys keys={rest} renderKey={shortKey} />
     </span>
   );
 }

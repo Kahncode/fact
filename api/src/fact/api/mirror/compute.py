@@ -23,10 +23,18 @@ from fact.core.benchmarks import is_benchmark_task
 from fact.core.scorers import is_scorer_task
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_analyze_task, is_gate_chat_task, is_internal, is_issue, is_session_task
-from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task, unique_keys
+from fact.core.tasks.github_fields import READY_LABEL, is_human_task, unique_keys
 from sqlalchemy import ColumnElement, String, cast, func, or_
 
 Rows = dict[str, MirroredTask]  # by lower-cased key
+
+
+def seen(row: MirroredTask | None) -> tuple[object, ...] | None:
+    """Return what `start_next` reads of a row, its project first: a change to it may start work."""
+    if row is None:
+        return None
+    labels = sorted(row.labels or [])
+    return row.project, row.state, labels, list(row.waiting_on or []), row.gated_by, row.priority, row.trust
 
 
 def has_label(row: MirroredTask, name: str) -> bool:
@@ -39,8 +47,8 @@ def is_marked_ready(row: MirroredTask) -> bool:
 
     A `fact:ready` issue, a due scheduled task (its fire no run consumed yet), or an open internal task fact created (no
     cron: ready from its creation until it is closed), but a planning session task, which only runs its planning and
-    never queues. An issue labeled `fact:idea` never is, whatever else it carries: fact never runs an idea. Nor is a
-    human task (`type:human`), which only a person does.
+    never queues. An issue carrying `fact:idea` beside `fact:ready` is one: ready wins. A human task (`type:human`),
+    which only a person does, never is.
     """
     if row.minimal or row.state != "open":
         return False
@@ -52,7 +60,7 @@ def is_marked_ready(row: MirroredTask) -> bool:
         if is_gate_chat_task(row.key):  # started by Chat on its gate's card alone (`fact.api.gate_chats`)
             return False
         return (row.cron is None and not is_session_task(row.key)) or row.due_since is not None
-    return is_issue(row.key) and not is_human(row) and has_label(row, READY_LABEL) and not has_label(row, IDEA_LABEL)
+    return is_issue(row.key) and not is_human(row) and has_label(row, READY_LABEL)
 
 
 def is_human(row: MirroredTask) -> bool:

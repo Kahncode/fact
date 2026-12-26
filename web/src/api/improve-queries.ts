@@ -34,6 +34,21 @@ export function benchmarksQuery(project: string) {
   });
 }
 
+/** How far the runs the benchmarks still have going are; null without any. */
+export function benchmarkFillQuery(project: string) {
+  return queryOptions({
+    queryKey: ["runs", "improve", project, "benchmarks", "fill"],
+    queryFn: async () => {
+      const { data, error, response } = await api.GET(
+        "/api/v1/projects/{project}/benchmarks/fill",
+        { params: { path: { project } } },
+      );
+      if (!response.ok || data === undefined) throw refusal(error, response);
+      return data;
+    },
+  });
+}
+
 export function benchmarkTaskQuery(project: string, key: string) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "benchmarks", key],
@@ -48,13 +63,14 @@ export function benchmarkTaskQuery(project: string, key: string) {
   });
 }
 
-export function benchmarkPointsQuery(project: string, key: string) {
+/** The task's `limit` newest points, oldest first, comparisons included. */
+export function benchmarkPointsQuery(project: string, key: string, limit: number) {
   return queryOptions({
-    queryKey: ["runs", "improve", project, "benchmarks", key, "points"],
+    queryKey: ["runs", "improve", project, "benchmarks", key, "points", limit],
     queryFn: async () => {
       const { data, error, response } = await api.GET(
         "/api/v1/projects/{project}/benchmarks/tasks/{key}/points",
-        { params: { path: { project, key } } },
+        { params: { path: { project, key }, query: { limit } } },
       );
       if (!response.ok || !data) throw refusal(error, response);
       return data;
@@ -127,6 +143,22 @@ export function useAddBenchmark(project: string) {
   });
 }
 
+/** Delete: the task runs no more and leaves the list; its runs and results stay. */
+export function useDeleteBenchmark(project: string, key: string) {
+  const refetch = useRefetchImprove(project);
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await api.DELETE(
+        "/api/v1/projects/{project}/benchmarks/tasks/{key}",
+        { params: { path: { project, key } } },
+      );
+      if (!response.ok || !data) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: refetch,
+  });
+}
+
 /** Run: fill the current key's point of one benchmark task (`taskKey`), or of every one. */
 export function useRunBenchmarks(project: string) {
   const refetch = useRefetchImprove(project);
@@ -159,7 +191,7 @@ export function useCompareBenchmarks(project: string) {
   });
 }
 
-/** Analyze: start the experiment's analysis, whose report its page shows once recorded. */
+/** Analyze: score the experiment's runs left to score, then analyse it; its page shows the report once recorded. */
 export function useAnalyzeExperiment(project: string, name: string) {
   const refetch = useRefetchImprove(project);
   return useMutation({

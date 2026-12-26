@@ -1,8 +1,8 @@
 """
 Mark ready and Release on a task's page: the label writes that let the scheduler start it.
 
-Mark ready adds `fact:ready` (dropping `fact:planned`) and Release removes `fact:needs-human` (the hold) through the
-task source, then each hydrates the issue into the mirror (best effort), as every write-back does. An internal task is
+Mark ready adds `fact:ready` (dropping `fact:planned` and `fact:idea`) and Release removes `fact:needs-human` (the
+hold) through the task source, then each hydrates the issue into the mirror (best effort), as every write-back does. An internal task is
 released on its mirror row, and Mark ready turns a scheduled task on (`fact.api.schedule_switch`).
 
 A human task (`type:human`, `docs/spec/planning.md`, Human tasks) is never marked ready (409), and Release, its Done,
@@ -31,7 +31,7 @@ from fact.api.task_schemas import TaskOut
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal
-from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL, is_human_task
+from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task, state_labels
 from fact.core.tasks.views import is_running, open_state
 from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -44,9 +44,9 @@ router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 
 def _marked_ready(view: TaskView, running: set[str]) -> TaskView:
-    """Return the view once `fact:ready` replaced `fact:planned`, without reading the task's graph again."""
-    gone = {PLANNED_LABEL.lower(), READY_LABEL.lower()}
-    labels = (*(n for n in view.labels if n.lower() not in gone), READY_LABEL)
+    """Return the view once `fact:ready` replaced its other state labels, without reading the task's graph again."""
+    add, remove = state_labels("ready")
+    labels = (*(n for n in view.labels if n.lower() not in {*add, *remove}), *add)
     state = open_state(
         closed=False,
         needs_human=view.task.needs_human,
@@ -76,11 +76,10 @@ async def mark_ready(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskOut:
     """
-    Add `fact:ready` to the issue (and drop `fact:planned`) through the task source; turn a scheduled task on.
+    Add `fact:ready` to the issue, dropping `fact:planned` and `fact:idea`; turn a scheduled task on.
 
-    One task source reads the task and writes the labels. An idea (`fact:idea`) is refused (409): it needs a planning
-    session first, and fact never runs it. A scheduled task drops `fact:planned` from its row, which makes nothing
-    due: its next fire does. Another internal task is 422.
+    One task source reads the task and writes the labels. A human task is refused (409). A scheduled
+    task drops `fact:planned` from its row, which makes nothing due: its next fire does. Another internal task is 422.
     """
     _check_key(key)
     running = await _running(session, project)
@@ -92,12 +91,10 @@ async def mark_ready(
         return TaskOut.of(await read_internal(session, project, row.key, running))
     async with _source(request.app.state.settings, session, project) as source:
         view = await _open_issue(source, project, key, running)
-        if any(n.lower() == IDEA_LABEL.lower() for n in view.labels):
-            detail = f"{view.task.key} is an idea: plan it first, an idea is never marked ready"
-            raise HTTPException(status.HTTP_409_CONFLICT, detail)
         if is_human_task(view.labels):
             raise HTTPException(status.HTTP_409_CONFLICT, human_refusal(view.task.key, "is never marked ready"))
-        await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])
+        add, remove = state_labels("ready")
+        await source.set_labels(view.task.key, add=add, remove=remove)
     await _write_through(request, session, background, view.task.key)
     await audit.record(session, request, "task.ready", view.task.key)
     await _captured(session, request, AnalyticsEvent.TASK_MARKED_READY, project, view.task.key)

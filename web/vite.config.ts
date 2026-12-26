@@ -109,5 +109,9 @@ export default defineConfig(({ mode }) => ({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["./src/test/setup.ts"],
+    // Only to catch a hang: well above the waits' limit (`src/test/setup.ts`), so a wait fails first, with its own message
+    testTimeout: 30_000,
+    // `expect.poll` has a limit of its own, raised as `findBy`'s is
+    expect: { poll: { timeout: 10_000 } },
   },
 }));

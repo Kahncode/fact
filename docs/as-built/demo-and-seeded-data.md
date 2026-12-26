@@ -17,7 +17,7 @@ A demo bundle is a data folder: `fact.db`, `artifacts/`, the project's `home/.fa
 
 Old task labels were never recorded, so the queue at that moment is rebuilt: a task whose first run started after it is ready. Each run's totals are summed again over the steps that are left.
 
-The scrub replaces the names of the machine, its user, its folders and every email address with neutral text, and secrets with `[scrubbed]`, by fact's own rules and the factory's `.env` values ([secrets](secrets.md)). A file that is not text, or in which betterleaks finds something, is left out whole.
+The scrub replaces the names of the machine, its user, its folders and every email address with neutral text, and secrets with `[scrubbed]`, by fact's own rules and the factory's `.env` values ([secrets](secrets.md)). A file that is not text, or in which betterleaks finds something, is left out whole. A text a runner stored [compressed](artifacts-and-streams.md#compression) is scrubbed decompressed and stored plain in the bundle.
 
 Agent sessions, handoff notes and dry-run bundles are never copied. The report counts findings per rule and place and never prints a value.
 
@@ -56,7 +56,7 @@ The seeded history ends before the last 7 days, and the Improve tab's runs are d
 
 ### Reset between scenarios
 
-The seeder writes a template once and serves a copy of it. `POST /seeded/reset` swaps in a fresh copy and starts the stand-ins again.
+The seeder writes a template once and serves a copy of it. `POST /seeded/reset` swaps in a fresh copy and starts the stand-ins again. Each reset makes a new app, whose routes are built before it serves: FastAPI would build them at the first request, holding up every scenario's first page.
 
 Each Playwright worker runs its own API from the same template, on a free port, and resets it before every scenario. A scenario then never sees what another wrote, whatever their order. The test setup is in [web app](web-app.md).
 

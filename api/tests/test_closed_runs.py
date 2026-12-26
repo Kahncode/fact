@@ -9,27 +9,33 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import temporal_server
 from analytics_stub import StubPostHog
 from fact.api.analytics import AnalyticsEvent
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
+from fact.api.sync.closed_runs import record_closed_runs
 from fact.core.enums import ChangeSetState, MergeReview, RunOutcome, RunStatus
 from fact.core.models import Notification, Run, RunOutputRow
 from fact.core.run_output_keys import change_set_output
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import PRRef, RunResult
 from fastapi import FastAPI
+from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
 from pass_env import pass_projects, sync_pass
 from scheduler_env import Closed, FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
 from task_repo import PROJECT
-from temporalio.client import WorkflowExecutionStatus
+from temporalio import workflow
+from temporalio.client import Client, WorkflowExecutionStatus
+from temporalio.contrib.pydantic import pydantic_data_converter
+from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
 POOL = "acme/local"  # acme's own pool
 FIRST, NEXT = "run-gh-acme-app-4-1", "run-gh-acme-app-5-1"  # the first two in start order
 CLOSED_AT = datetime(2026, 11, 29, 3, 0, tzinfo=UTC)
-PR = PRRef(repo="acme/app", number=7, url="https://github.com/acme/app/pull/7", head_sha="abc")
+PR = PRRef(repo="acme/home", number=7, url="https://github.com/acme/home/pull/7", head_sha="abc")
 
 
 @pytest.fixture
@@ -46,6 +52,27 @@ async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
     app.state.temporal = FakeTemporal()
     await connect_runner(app.state)
     return app.state.temporal
+
+
+@workflow.defn(name="ended_unreported")
+class EndedUnreported:
+    """Completes with a result, and never records its end."""
+
+    @workflow.run
+    async def run(self) -> RunResult:
+        return RunResult(outcome=RunOutcome.SUCCEEDED, summary="done")
+
+
+class OneClient:
+    """`app.state.temporal` on a real server: its one client for every namespace."""
+
+    address = "test"
+
+    def __init__(self, client: Client) -> None:
+        self._client = client
+
+    async def client(self, _namespace: str | None = None) -> Client:
+        return self._client
 
 
 async def _running(app: FastAPI, age: timedelta = timedelta(minutes=30)) -> str:
@@ -86,6 +113,27 @@ async def test_a_run_whose_workflow_succeeded_is_recorded_finished_and_its_slot_
     assert report.reconciled == [FIRST]
     assert temporal.described == [("fact-acme", FIRST)]  # read in its project's namespace
     assert temporal.started == [FIRST, NEXT]  # the freed slot went to the next task within the pass
+
+
+@pytest.mark.usefixtures("temporal")
+async def test_a_completed_workflow_whose_end_was_never_reported_is_recorded_from_a_real_server(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    run_id = await _running(app)
+    assert (await client.post("/api/v1/scheduler/off")).is_success  # the freed slot starts nothing on the server
+    async with await temporal_server.start_time_skipping(data_converter=pydantic_data_converter) as env:
+        worker = Worker(
+            env.client, task_queue="ends", workflows=[EndedUnreported], workflow_runner=UnsandboxedWorkflowRunner()
+        )
+        async with worker:
+            await env.client.execute_workflow(EndedUnreported.run, id=FIRST, task_queue="ends")
+        app.state.temporal = OneClient(env.client)
+
+        recorded = await record_closed_runs(app.state, PROJECT)
+
+    run = await _run(app, run_id)
+    assert recorded == [FIRST]
+    assert (run.status, run.outcome, run.holds_slot) == (RunStatus.FINISHED, RunOutcome.SUCCEEDED, False)
 
 
 async def test_a_run_whose_workflow_was_terminated_is_recorded_as_a_forced_stop(
@@ -141,11 +189,10 @@ async def test_the_scheduler_s_run_recorded_ended_by_the_sync_sends_its_events_w
     await pass_projects(app.state, None, Deadline(60))
 
     run = await _run(app, run_id)
-    group = {"project": str(run.project_id)}
     started = posthog.of(AnalyticsEvent.RUN_STARTED)[0]
-    assert (started.person, started.groups, started.properties["trigger"]) == (None, group, "scheduler")
+    assert (started.person, started.project, started.properties["trigger"]) == (None, run.project_id, "scheduler")
     ended = posthog.one(AnalyticsEvent.RUN_ENDED)
-    assert (ended.person, ended.groups) == (None, group)
+    assert (ended.person, ended.project) == (None, run.project_id)
     assert {k: ended.properties[k] for k in ("run_id", "outcome", "trigger", "merge_review", "cost_bucket")} == {
         "run_id": run_id,
         "outcome": "succeeded",
@@ -155,4 +202,4 @@ async def test_the_scheduler_s_run_recorded_ended_by_the_sync_sends_its_events_w
     }
     assert isinstance(ended.properties["wall_seconds"], int)
     merged = posthog.one(AnalyticsEvent.CHANGE_SET_MERGED)
-    assert (merged.person, merged.groups, merged.properties["merge_review"]) == (None, group, "auto_merged")
+    assert (merged.person, merged.project, merged.properties["merge_review"]) == (None, run.project_id, "auto_merged")

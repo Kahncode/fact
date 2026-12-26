@@ -15,17 +15,6 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     undefined,
   ],
   [
-    "idea that also carries fact:ready",
-    task({
-      state: "idea",
-      queue: "not_ready",
-      position: null,
-      labels: ["fact:idea", "fact:ready"],
-    }),
-    "Idea",
-    undefined,
-  ],
-  [
     "a human task waiting to be due names what it waits on",
     task({
       state: "planned",

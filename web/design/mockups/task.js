@@ -9,7 +9,10 @@
   const CHAT = split("Chat", { to: ["chat"] });
   /** Chat in a sheet of actions: a row per choice, as a menu has no room to open there. */
   const CHAT_ROWS = [["ai", "Chat"], ["yourAgent", "Chat with your agent"]];
+  const MANY = Array.from({ length: 12 }, (_, n) => `#${246 + n}`);
   const DROP = B("Drop", "drop", "destructive");
+  /** Copies a past task, done and run by fact, into a benchmark task and opens it. */
+  const BENCH = B("Add to benchmarks", "benchmark", "secondary", { to: ["improve-benchmark", "Never run"] });
   const OPEN_RUN = B("Open the run", "runs", "default", { to: ["run"] });
   const desc = (...parts) => parts.map((p) => (p.startsWith("<") ? p : `<p>${p}</p>`)).join("");
 
@@ -25,13 +28,13 @@
     },
     planned: {
       key: "gh:acme/atlas#241", title: "A weekly digest of what merged", tone: "queued", state: "Planned",
-      main: split("Plan", { variant: "default", to: ["chat"] }), more: [B("Mark ready", "ready"), DROP], sheet: [["ready", "Mark ready"], ["drop", "Drop", true]],
+      main: split("Plan", { variant: "default", to: ["chat", "Plan on a task: starting"] }), more: [B("Mark ready", "ready"), DROP], sheet: [["ready", "Mark ready"], ["drop", "Drop", true]],
       body: desc("Every Monday, send each member a short digest of the PRs that merged in their projects last week, with their tasks' keys and the time each took."),
       runs: [], place: "Not marked ready", ready: false, priority: "low", type: "feature", complexity: "standard", plannedIn: "fact:atlas/plan-10",
     },
     idea: {
       key: "gh:acme/atlas#242", title: "Export runs to CSV", tone: "queued", state: "Idea",
-      main: split("Plan", { variant: "default", to: ["chat"] }), more: [DROP], sheet: [["drop", "Drop", true]],
+      main: split("Plan", { variant: "default", to: ["chat", "Plan on a task: starting"] }), more: [B("Mark ready", "ready"), DROP], sheet: [["ready", "Mark ready"], ["drop", "Drop", true]],
       body: desc("Filed by the weekly performance report: people copy the Runs table into a spreadsheet by hand to share costs. A CSV of the filtered runs would save it."),
       runs: [], place: "Not marked ready", ready: false, priority: "low", type: "feature", complexity: "standard", labels: ["fact:idea"],
     },
@@ -58,7 +61,7 @@
       runs: [], place: "Held: Needs you", ready: true, priority: "high", type: "chore", complexity: "standard", labels: ["area:webhooks", "fact:needs-human"],
     },
     heldRun: {
-      key: "gh:acme/atlas#224", title: "Fix the flaky login test", tone: "waiting", state: "Needs you", main: RUN_NOW_OFF, more: [CHAT], sheet: CHAT_ROWS, needs: "reschedule",
+      key: "gh:acme/atlas#224", title: "Fix the flaky login test", tone: "waiting", state: "Needs you", main: RUN_NOW_OFF, more: [CHAT], sheet: [...CHAT_ROWS], needs: "reschedule",
       body: desc("`test_login_redirect` fails about one run in ten on CI, never locally. Find why and make it pass every time."),
       figures: ["51m", "$2.08"], runs: [["waiting", "Needs you", "standard", "2 hours ago", "51m", "$2.08", ""]], place: "Held: Needs you", ready: true, priority: "urgent", type: "bug", complexity: "trivial", labels: ["fact:needs-human"],
     },
@@ -73,14 +76,20 @@
       runs: [], place: `<span>Held: Waiting on other tasks</span><span class="cap" style="font-size:14px">Would be ${mono("#2")} after ${taskRef("#228", ["task", "Waiting at a gate"])}</span>`, ready: true, priority: "low", type: "feature", complexity: "standard",
       relations: { waiting: ["#228"], depends: [["#228", "not done"]] },
     },
+    blockedByMany: {
+      key: "gh:acme/atlas#245", title: "Move the settings to the new layout", tone: "passed", state: "Ready", main: RUN_NOW_OFF, tip: "Waiting on other tasks", more: [CHAT, DROP], sheet: [...CHAT_ROWS, ["drop", "Drop", true]],
+      body: desc("Every settings page moves to the new layout, one task per page."),
+      runs: [], place: `<span>Held: Waiting on other tasks</span>`, ready: true, priority: "low", type: "feature", complexity: "complex", labels: ["type:epic"],
+      relations: { waiting: MANY, depends: MANY.map((k) => [k, "not done"]) },
+    },
     scheduled: {
-      key: "fact:atlas/dependency-review", title: "Review dependencies", tone: "passed", state: "Ready", main: RUN_NOW, more: [CHAT], sheet: CHAT_ROWS,
+      key: "fact:atlas/dependency-review", title: "Review dependencies", tone: "passed", state: "Ready", main: RUN_NOW, more: [CHAT], sheet: [...CHAT_ROWS],
       body: desc("List the dependencies of every repository of the project that have a newer version, with what changed, and file one task per upgrade worth making."),
       figures: ["1h 44m", "$4.34"], runs: [["passed", "Succeeded", "explore", "22 days ago", "41m", "$2.10", ""], ["passed", "Succeeded", "explore", "2 months ago", "1h 3m", "$2.24", ""]],
-      place: "Waiting for its next fire", schedule: true, priority: "medium", type: "chore", complexity: "standard", internal: true,
+      place: "Waiting for its next fire", schedule: true, priority: "high", type: "chore", complexity: "standard", internal: true,
     },
     done: {
-      key: "gh:acme/atlas#214", title: "Retry flaky checks once", tone: "passed", state: "Done", main: RUN_NOW_OFF, tip: "The task is closed",
+      key: "gh:acme/atlas#214", title: "Retry flaky checks once", tone: "passed", state: "Done", main: RUN_NOW_OFF, tip: "The task is closed", more: [BENCH], sheet: [["benchmark", "Add to benchmarks"]],
       body: desc("A check marked flaky that fails runs again, once. The step fails only when both attempts fail."),
       figures: ["38m", "$2.83"], runs: [["passed", "Succeeded", "standard", "yesterday", "38m", "$2.83", prRef(412, "merged")]], place: `<span class="cap" style="font-size:14px">Not in fact's queue</span>`, closed: true, priority: "medium", type: "feature", complexity: "standard",
     },
@@ -105,6 +114,7 @@
     "Held by a run's end": ["heldRun"],
     "Human task": ["human"],
     "Blocked by another task": ["blocked", { tipOpen: true }],
+    "Blocked by many tasks": ["blockedByMany"],
     Scheduled: ["scheduled"],
     Done: ["done"],
     Dropped: ["dropped"],

@@ -134,7 +134,7 @@ async def test_changes_requested_get_one_reply_round_then_a_new_review_request()
     assert LONG.body in session.context  # a long comment is never cut
     (posted,) = fakes.of(POST_REPLIES)
     assert ([r.model_dump() for r in posted.replies], posted.comments) == (REPLIES, [LONG])
-    (requested,) = fakes.of(REQUEST_REVIEW)
+    _, requested = fakes.of(REQUEST_REVIEW)  # after the run's first request
     assert (requested.pr, requested.reviewers) == (PR, ["octo"])
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1  # `reply` pushes nothing
     first, second = fakes.of(WAIT_FOR_REVIEW)
@@ -153,10 +153,10 @@ async def test_implement_runs_the_chain_again_on_the_same_pr_without_classifying
     names = _names(fakes)
     after = names[names.index(POST_REPLIES) :]
     assert CLASSIFY_SIGNALS not in after
-    assert after.index(OPEN_CHANGE_SET) < after.index(WAIT_FOR_CI) < after.index(REQUEST_REVIEW)
+    assert after.index(OPEN_CHANGE_SET) < after.index(WAIT_FOR_CI) < after.index(REQUEST_REVIEW)  # asked again
     reply_at = next(i for i, s in enumerate(fakes.of(AGENT_STEP)) if s.prompt_name == "review_reply")
     rework = [s.prompt_name for s in fakes.of(AGENT_STEP)[reply_at + 1 :]]
-    assert rework == ["implement", "review", "learn"]
+    assert rework == ["implement", "review", "learn", "describe_change"]
     implement = fakes.of(AGENT_STEP)[reply_at + 1]
     assert implement.context.startswith("## Review round")
     assert "Rename `widget` to `gadget`." in implement.context
@@ -176,13 +176,13 @@ async def test_a_blocked_review_reply_ends_the_run_needs_human_with_its_pr() -> 
 
     assert (result.outcome, result.prs) == (RunOutcome.NEEDS_HUMAN, [PR])
     assert not fakes.of(POST_REPLIES)
-    assert not fakes.of(REQUEST_REVIEW)
+    assert len(fakes.of(REQUEST_REVIEW)) == 1  # the run's first request alone
 
 
 async def test_a_review_reply_that_changed_the_workspace_is_refused_posts_nothing_and_ends_the_run() -> None:
     outside = {REPO: ["src/widget.py"]}
     reply = _reply("implement", "Rename `widget` to `gadget`.")
-    fakes = FakeActivities(review_script=["changes_requested"], comments=[COMMENT], changed_read_only=[outside])
+    fakes = FakeActivities(review_script=["changes_requested"], comments=[COMMENT], changed_read_only=[{}, outside])
     fakes.review_reply = [reply.model_copy(update={"outputs": {**reply.outputs, "step_id": "step-reply"}})]
     result, _ = await run_standard(fakes, "run-reply-refused", workflow_cls=Reviewed)
 
@@ -192,7 +192,7 @@ async def test_a_review_reply_that_changed_the_workspace_is_refused_posts_nothin
     assert corrected.outputs["outside_paths"] == outside
     assert [s for _, _, s in agent_sessions(fakes)].count("implement") == 1  # no rework
     assert not fakes.of(POST_REPLIES)
-    assert not fakes.of(REQUEST_REVIEW)
+    assert len(fakes.of(REQUEST_REVIEW)) == 1
     assert fakes.of(CHECKPOINT)[-1].read_only
 
 
@@ -224,7 +224,7 @@ async def test_a_comment_review_gets_a_reply_only_round_and_the_pr_waits_again()
     assert POST_REPLIES in between
     assert OPEN_CHANGE_SET not in between  # the Comment round pushes nothing
     assert REQUEST_REVIEW not in between
-    (requested,) = fakes.of(REQUEST_REVIEW)  # only after the review requesting changes
+    _, requested = fakes.of(REQUEST_REVIEW)  # again only after the review requesting changes
     assert requested.reviewers == ["octo"]
     asks = [n.dedupe_key for n in fakes.of(NOTIFY) if n.notification_type == "prs_ready"]
     assert asks == ["run-1:prs_ready", "run-1:prs_ready:2"]  # none for the Comment round

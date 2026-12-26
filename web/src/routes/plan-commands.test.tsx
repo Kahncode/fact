@@ -1,5 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, test } from "vitest";
 
 import { Conversation } from "@/components/plan/conversation";
 import { PlanningChat } from "@/routes/plan";
@@ -74,7 +74,7 @@ test("/ opens the menu of the repository's commands, filtered as typed, driven f
   expect(screen.queryByRole("listbox", { name: "Commands" })).not.toBeInTheDocument();
   expect(sent).toEqual([]); // nothing sent while the menu took Enter
   fireEvent.keyDown(field, { key: "Enter" });
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(sent).toEqual(["/f"]);
   });
 });
@@ -93,13 +93,12 @@ test("a command the agent ran by itself is a notice in the conversation, never a
           author_type: "fact",
           author: "fact",
           source: "command",
+          questions: [],
+          answers: [],
           body: "Context compacted · 182K → 2.7K tokens",
           at: "2026-11-29T08:03:00Z",
         },
       ]}
-      sending={false}
-      onPick={() => undefined}
-      onSend={() => undefined}
     />,
   );
   const notice = await screen.findByText("Context compacted · 182K → 2.7K tokens");

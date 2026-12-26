@@ -2,7 +2,7 @@
 Scoring runs' starts (`docs/spec/experiments.md`, Scorers; Background runs and slots).
 
 Whenever a scorer has waiting runs (`fact.api.scorer_waits`) and its task has no run going, a scoring run starts on the
-oldest, up to its `batch` (the exposed runs of the experiments its project declares that list it among them): a dry run of its scorer task through `start_task`, the scored runs in `RunInput.scores_runs`
+oldest, up to its `batch`: a dry run of its scorer task through `start_task`, the scored runs in `RunInput.scores_runs`
 and on its row, trigger `score`. Its workspace starts where its scored runs' results are (`scoring_dry`): each
 repository at the first result one of them left there (else its default branch's head), its clone holding every one
 of their commits, so `checkout_result` moves between them.
@@ -18,21 +18,19 @@ scorer that keeps failing never starts again and again.
 from collections.abc import Sequence
 
 from fact.api.dry_start import DryStart
-from fact.api.experiments import declared
 from fact.api.failure_cap import held_runs
 from fact.api.mirror.store import find
-from fact.api.projects import registered_ref
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import run_histories
 from fact.api.run_start import active_run_id
-from fact.api.score_targets import score_targets
+from fact.api.score_targets import results_of_runs
 from fact.api.scorer_waits import waiting_runs
 from fact.core.dry_run import is_sha
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import Project
 from fact.core.run_history import newest_counted, run_history_hold
-from fact.core.scorers import ScorerRow, ScoreTarget
+from fact.core.scorers import ScorerRow, TargetResult
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,18 +38,19 @@ from starlette.datastructures import State
 
 log = get_logger(__name__)
 
+GOING = "a run in progress"  # `scoring_hold`: the scorer's task has a run, which holds nothing back for good
 
-def scoring_dry(targets: Sequence[ScoreTarget]) -> DryStart:
-    """Return a scoring run's start: each repository's first result as its base, and every result's commits."""
+
+def scoring_dry(found: Sequence[TargetResult]) -> DryStart:
+    """Return a scoring run's start: each repository's first result of `found` as its base, and every one's commits."""
     bases: dict[str, str] = {}
     results: dict[str, list[str]] = {}
-    for target in targets:
-        for result in target.results:
-            shas = [sha for sha in (result.head, result.base) if sha and is_sha(sha)]
-            if shas:
-                bases.setdefault(result.full_name, shas[0])
-            held = results.setdefault(result.full_name, [])
-            held += [sha for sha in shas if sha not in held]
+    for result in found:
+        shas = [sha for sha in (result.head, result.base) if sha and is_sha(sha)]
+        if shas:
+            bases.setdefault(result.full_name, shas[0])
+        held = results.setdefault(result.full_name, [])
+        held += [sha for sha in shas if sha not in held]
     return DryStart(base_sha=bases, results=results)
 
 
@@ -75,11 +74,11 @@ async def start_scoring(state: State, projects: Sequence[str]) -> RunStarted | N
 async def scoring_hold(session: AsyncSession, scorer: ScorerRow, project: str, max_failed: int) -> str:
     """Why the scorer's task takes no scoring run now, as `scheduler_refusal` holds every task; "" if it takes one."""
     if await active_run_id(session, project, scorer.task_key) is not None:
-        return "a run in progress"
+        return GOING
     history = (await run_histories(session, project, scorer.task_key)).get((project, scorer.task_key), [])
     offered, failed, hold = run_history_hold(history, max_failed)
     if not offered:
-        return "a run in progress"
+        return GOING
     last = newest_counted(history)
     if hold and last and last.run_id not in await held_runs(session, [last.run_id]):
         return f"failed {failed} runs in a row"
@@ -89,21 +88,14 @@ async def scoring_hold(session: AsyncSession, scorer: ScorerRow, project: str, m
     return ""
 
 
-async def listing(state: State, session: AsyncSession, scorer: ScorerRow, project: str) -> list[str]:
-    """Return the experiments the project declares that list the scorer: their exposed runs wait for it."""
-    ref = await registered_ref(session, project)
-    experiments = await declared(state.settings, ref) if ref is not None else None
-    return [name for name, config in (experiments or {}).items() if scorer.name in config.scorers]
-
-
 async def _start_one(state: State, scorer: ScorerRow, project: str) -> RunStarted | None:
     async with state.sessions() as session:
         if await scoring_hold(session, scorer, project, state.settings.concurrency.max_failed_runs):
             return None
-        runs = await waiting_runs(session, scorer, experiments=await listing(state, session, scorer, project))
+        runs = await waiting_runs(session, scorer)
         if not runs:
             return None
-        dry = scoring_dry(await score_targets(session, runs))
+        dry = scoring_dry(await results_of_runs(session, runs))
     body = RunStart(task_key=scorer.task_key, project=project)
     try:
         async with state.sessions() as session:

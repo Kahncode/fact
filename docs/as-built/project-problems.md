@@ -56,7 +56,7 @@ The same pass sends the daily budget's warning: once a project's spend of the da
 
 ## A red default branch
 
-The `branch_checks` record keeps, per repository, the default branch's head, whether it is red, and the failed checks with their links. The problem is read from that record, never from GitHub.
+The `branch_checks` record keeps, per repository an active project has [confirmed](projects.md#a-repository-is-confirmed-once) (its home included), the default branch's head, whether it is red, and the failed checks with their links. The problem is read from that record, never from GitHub.
 
 A head is red when a check run concluded `failure`, `timed_out`, `action_required` or `startup_failure`, or a commit status is `failure` or `error`.
 

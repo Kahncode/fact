@@ -1,15 +1,13 @@
 """
 A fake GitHub for the task mirror tests: the REST listing and reads, the GraphQL reads and the write-backs.
 
-PRs are read one at a time (`GET /repos/{repo}/pulls/{n}`, from `pulls`: number -> `open`, `merged` or `closed`), and
-a PATCH closes one; a branch's list of open PRs is always empty.
-
 Each issue's GraphQL node carries its history (author, the `fact:ready` label event, edits) for its trust: by default
 written and labeled by `MAINTAINER`; `GET /repos/{repo}/collaborators/{login}/permission` answers `write` for
 `maintainers` (`permission_status` fails it), `read` for anyone else.
 
 The listing takes `since` (or `state=open`, the Tasks page's), pages and ETags; the REST reads are what a start reads of one issue (it, its parent,
-sub-issues and blockers); GraphQL serves `nodes`, aliased `issueOrPullRequest` and one issue; the write-backs are
+sub-issues and blockers); GraphQL serves `nodes`, aliased `issueOrPullRequest`, one issue, and the comparison's listing
+of the repository's labels and its open tasks by page; the write-backs are
 labels, comments and closing; the repository's labels list none and create any.
 
 Each write bumps the issue's `updated_at`, as GitHub does; adding a blocked-by link or a sub-issue does not.
@@ -25,14 +23,21 @@ from typing import Any
 import httpx
 from fact.core.github import github_client
 from issues_env import BOT, MAINTAINER, AppInfo, history
+from mirror_github_pulls import FakePulls
 
 REPO = "acme/app"
 _ALIAS = re.compile(r'(n\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\) \{ issueOrPullRequest\(number: (\d+)\)')
-_START = datetime(2026, 11, 1, tzinfo=UTC)
+_LAST = {"hasNextPage": False, "endCursor": None}
+START = datetime(2026, 11, 1, tzinfo=UTC)
+
+
+def _created(n: int) -> str:
+    """Return when issue `n` was opened: in the order of the numbers, all before `START`."""
+    return (START - timedelta(days=1) + timedelta(seconds=n)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _iso(minutes: int) -> str:
-    return (_START + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return (START + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @dataclass
@@ -42,8 +47,8 @@ class Fake:
     state: str = "open"
     reason: str | None = None
     body: str = ""
-    updated: int = 0  # minutes after `_START`
-    closed: int | None = None  # when it was closed, in minutes after `_START`
+    updated: int = 0  # minutes after `START`
+    closed: int | None = None  # when it was closed, in minutes after `START`
     parent: int | None = None
     blocked_by: list[int] = field(default_factory=list)
     author: str = MAINTAINER
@@ -55,7 +60,7 @@ class Fake:
 
 
 @dataclass
-class MirrorGitHub:
+class MirrorGitHub(FakePulls):
     issues: dict[int, Fake] = field(default_factory=dict)
     page_size: int = 100
     remaining: int = 4000  # the rate budget every answer reports
@@ -63,10 +68,9 @@ class MirrorGitHub:
     requests: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
     comments: list[tuple[int, str]] = field(default_factory=list)
     clock: int = 100  # the minute the next write happens at
-    pulls: dict[int, str] = field(default_factory=dict)  # PR number -> `open`, `merged` or `closed`
-    merged_by: dict[int, dict[str, str]] = field(default_factory=dict)  # PR number -> who merged it, else a person
     maintainers: set[str] = field(default_factory=lambda: {MAINTAINER})
     permission_status: int = 200
+    compared: list[int] = field(default_factory=list)  # each issue a listing of the open tasks answered
 
     def add(self, n: int, *labels: str, **kw: Any) -> Fake:  # noqa: ANN401
         self.issues[n] = Fake(title=f"Issue {n}", labels=list(labels), **kw)
@@ -87,7 +91,7 @@ class MirrorGitHub:
             "state": f.state,
             "state_reason": f.reason,
             "labels": [{"name": name} for name in f.labels],
-            "created_at": _iso(0),
+            "created_at": _created(n),
             "updated_at": _iso(f.updated),
             "closed_at": None if f.closed is None else _iso(f.closed),
             "repository_url": f"https://gh.test/repos/{f.repo}",
@@ -101,12 +105,8 @@ class MirrorGitHub:
             found = [self._rest(n, f) for n, f in sorted(issues.items(), reverse=True) if f.state == "open"]
         else:
             assert params["state"] == "all"
-            assert (params["sort"], params["direction"]) in {("updated", "asc"), ("created", "asc")}
-            by_created = params["sort"] == "created"  # the crawl: oldest first, as numbers grow
-            found = sorted(
-                (self._rest(n, f) for n, f in issues.items()),
-                key=lambda i: (i["number"],) if by_created else (i["updated_at"], i["number"]),
-            )
+            assert (params["sort"], params["direction"]) == ("updated", "asc")
+            found = sorted((self._rest(n, f) for n, f in issues.items()), key=lambda i: (i["updated_at"], i["number"]))
         since = datetime.fromisoformat(params["since"]) if "since" in params else None
         found = [i for i in found if since is None or datetime.fromisoformat(i["updated_at"]) >= since]
         page = int(params.get("page", "1"))
@@ -140,23 +140,6 @@ class MirrorGitHub:
         return httpx.Response(
             200, json={**self._rest(n, self.issues[n]), "sub_issues_summary": {"total": len(children)}}
         )
-
-    def _pulls(self, request: httpx.Request, parts: list[str]) -> httpx.Response:
-        """Answer a branch's open PRs (none listed), or one PR, which a PATCH closes."""
-        if len(parts) == 4:  # noqa: PLR2004 - `/repos/{owner}/{repo}/pulls`
-            return httpx.Response(200, json=[])
-        n = int(parts[4])
-        if request.method == "PATCH" and n in self.pulls:
-            self.pulls[n] = json.loads(request.content).get("state", self.pulls[n])
-        return self._pull(n)
-
-    def _pull(self, n: int) -> httpx.Response:
-        if n not in self.pulls:
-            return httpx.Response(404, json={"message": "Not Found"})
-        merged = self.pulls[n] == "merged"
-        state = "open" if self.pulls[n] == "open" else "closed"
-        merged_by = self.merged_by.get(n, {"login": MAINTAINER, "type": "User"}) if merged else None
-        return httpx.Response(200, json={"number": n, "state": state, "merged": merged, "merged_by": merged_by})
 
     def _found(self, n: int | None) -> httpx.Response:
         if n is None or n not in self.issues:
@@ -206,7 +189,7 @@ class MirrorGitHub:
             **(self._ref(n) or {}),
             "title": f.title,
             "body": f.body,
-            "createdAt": _iso(0),
+            "createdAt": _created(n),
             "updatedAt": _iso(f.updated),
             "closedAt": None if f.closed is None else _iso(f.closed),
             "labels": {"nodes": [{"name": name} for name in f.labels]},
@@ -216,11 +199,25 @@ class MirrorGitHub:
             **history(f.author, f.labeled_by, f.edits, f.bots, f.labeled_at),
         }
 
+    def _open_page(self, labels: list[str], after: str | None) -> dict[str, Any]:
+        """Return a page of the open issues with one of `labels`, the oldest first; its cursor is the last number."""
+        numbers = [n for n, f in sorted(self.issues.items()) if f.state == "open" and set(labels) & set(f.labels)]
+        numbers = [n for n in numbers if n > int(after or 0)]
+        page = numbers[: self.page_size]
+        more = {"hasNextPage": True, "endCursor": str(page[-1])} if len(numbers) > len(page) else _LAST
+        self.compared += page
+        return {"nodes": [self.node(n) for n in page], "pageInfo": more}
+
     def _graphql(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         query, variables = body["query"], body["variables"]
         data: dict[str, Any] = {}
-        if "issue(number: $number)" in query:  # a start's read of one issue's history
+        if "labels(first: 100, after: $after)" in query:
+            names = sorted({name for f in self.issues.values() for name in f.labels})
+            data["repository"] = {"labels": {"nodes": [{"name": name} for name in names], "pageInfo": _LAST}}
+        elif "states: OPEN" in query:
+            data["repository"] = {"issues": self._open_page(variables["labels"], variables["after"])}
+        elif "issue(number: $number)" in query:  # a start's read of one issue's history
             data["repository"] = {"issue": self.node(variables["number"])}
         elif "$number" in query:
             data["repository"] = {"issueOrPullRequest": self.node(variables["number"])}

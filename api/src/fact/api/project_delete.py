@@ -21,6 +21,7 @@ from fact.api.mirror.derived import refresh
 from fact.api.mirror.links import load_links, references
 from fact.api.run_counts import ACTIVE
 from fact.core.access_models import ProjectAccess
+from fact.core.analysis_models import AnalysisRequest
 from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
 from fact.core.audit_models import AuditEntry, PoolAuditEntry
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
@@ -32,10 +33,10 @@ from fact.core.models import Notification, Project, Repository, Run, RunOutputRo
 from fact.core.push_models import PushCheck
 from fact.core.recovery_models import LostRun
 from fact.core.runner_models import GitHubDispatch, RunToken
-from fact.core.score_models import RunScore
+from fact.core.score_models import RunScore, ScoringRunTarget
 from fact.core.scorers import ScorerRow
 from fact.core.settings import Settings
-from fact.core.task_mirror_models import MirroredTask, TaskCursor
+from fact.core.task_mirror_models import MirroredTask, TaskCursor, TaskToRead
 from fact.core.version_models import UpgradeRestart
 from sqlalchemy import Delete, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -85,8 +86,11 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     ):
         await _bulk(session, delete(model).where(model.run_id.in_(runs)))
     await _bulk(session, delete(RunScore).where(RunScore.run_id.in_(runs) | RunScore.scoring_run_id.in_(runs)))
+    given = ScoringRunTarget.run_id.in_(runs) | ScoringRunTarget.scoring_run_id.in_(runs)
+    await _bulk(session, delete(ScoringRunTarget).where(given))
     await _bulk(session, delete(LostRun).where(LostRun.run_id.in_(runs) | LostRun.restart_run_id.in_(runs)))
     await _bulk(session, delete(PendingInstruction).where(PendingInstruction.project_id == project.id))
+    await _bulk(session, delete(AnalysisRequest).where(AnalysisRequest.project_id == project.id))
     await _bulk(session, delete(ScorerRow).where(ScorerRow.project_id == project.id))
     await _bulk(session, delete(BenchmarkRun).where(BenchmarkRun.run_id.in_(runs)))
     for model in (BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask):
@@ -123,6 +127,7 @@ async def _delete_mirror(session: AsyncSession, name: str, unused: set[str]) -> 
     others = await _repos_of(session, None, besides=name)
     if gone := mine - others:
         await _bulk(session, delete(TaskCursor).where(func.lower(TaskCursor.repo).in_(gone)))
+        await _bulk(session, delete(TaskToRead).where(TaskToRead.repo.in_(gone)))
 
 
 async def _repos_of(session: AsyncSession, name: str | None, besides: str | None = None) -> set[str]:

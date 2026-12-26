@@ -16,6 +16,7 @@ from fact.core.github.app import GitHubApp
 from fact.core.github.app_models import split_full_name
 from fact.core.github.client import GitHubError, GitHubNotFoundError
 from fact.core.github.labels import existing_labels
+from fact.core.github.pages import GitHubListTooLongError, pages
 from fact.core.repository_setup import checklist
 from fact.core.repository_setup_models import MergePolicy, Read, RepositoryReads, RepositorySetup
 
@@ -37,7 +38,14 @@ async def _get(client: httpx.AsyncClient, path: str, params: dict[str, str] | No
 async def _labels(client: httpx.AsyncClient, owner: str, repo: str) -> Read:
     try:
         return Read(value=await existing_labels(client, owner, repo))
-    except (GitHubError, httpx.HTTPError) as exc:
+    except (GitHubError, GitHubListTooLongError, httpx.HTTPError) as exc:
+        return _failed(exc)
+
+
+async def _rules(client: httpx.AsyncClient, path: str) -> Read:
+    try:
+        return Read(value=await pages(client, path))
+    except (GitHubError, GitHubListTooLongError, httpx.HTTPError) as exc:
         return _failed(exc)
 
 
@@ -71,7 +79,7 @@ async def _branch_reads(client: httpx.AsyncClient, base: RepositoryReads, repo: 
     labels, workflows, rules, protection = await asyncio.gather(
         _labels(client, owner, name) if base.task_repository else _skipped(),
         _workflows(client, owner, name, branch) if base.home else _skipped(),
-        _get(client, f"/repos/{owner}/{name}/rules/branches/{branch}"),
+        _rules(client, f"/repos/{owner}/{name}/rules/branches/{branch}"),
         _get(client, f"/repos/{owner}/{name}/branches/{branch}"),
     )
     return replace(base, repo=repo, labels=labels, workflows=workflows, rules=rules, branch=protection)

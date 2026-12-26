@@ -21,6 +21,7 @@ A start of an edit whose task exists takes the session prepared while the person
 /projects/{project}/edit/prepare`, `fact.api.routers.chat_prepare`), when there is one: its run id and pool.
 """
 
+from collections.abc import Sequence
 from typing import Annotated
 
 from fact.api import audit, prepared_sessions
@@ -40,10 +41,12 @@ from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.planning_sessions import session_not_started
 from fact.api.projects import is_onboarding
+from fact.api.question_answers import Answers, message_text
 from fact.api.routers.planning_drafts import DraftDiscarded, discard
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_instructions import INSTRUCTIONS_MAX_CHARS
 from fact.api.start_pools import Prepared
+from fact.core.chat_questions import QuestionAnswer
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import ChangeSetState
 from fact.core.logging import get_logger
@@ -62,6 +65,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 class EditIn(BaseModel):
     message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # the first message; empty: the agent speaks first
+    answers: Answers  # instead of a message, to what a draft's agent asked
 
 
 class EditPR(BaseModel):
@@ -113,6 +117,7 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
     instructions: str = "",
     opening_context: str = "",
     message: str = "",
+    answers: Sequence[QuestionAnswer] = (),
     prepared: Prepared | None = None,
 ) -> RunStarted:
     if len(instructions) > INSTRUCTIONS_MAX_CHARS:  # a message continuing an edit is the run's instruction
@@ -129,6 +134,7 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
         author=author,
         opening_context=opening_context,
         message=message,
+        answers=answers,
         prepared=prepared,
     )
 
@@ -140,6 +146,7 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
 )
 async def start_edit(project: str, body: EditIn, request: Request, session: Session) -> EditStarted:
     """Start or continue the project's AI edit (module docstring); 409 while it runs."""
+    message = message_text(body.message, body.answers)
     row = await _project(session, project)
     if is_onboarding(row):
         detail = f"{row.name} is onboarding: its first .fact/ is written by your own agent, from its onboarding page"
@@ -152,19 +159,21 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
     user, key = request.state.viewer.user_id, edit.task.key if edit.task is not None else None
     prepared = await prepared_sessions.take(session, row.name, user, "edit", key) if key is not None else None
     if edit.state == "draft" and edit.task is not None:  # Resume: its saved session picks up the new message
-        run = await start_session(request, session, edit.task.key, message=body.message.strip(), prepared=prepared)
+        run = await start_session(
+            request, session, edit.task.key, message=message.strip(), answers=body.answers, prepared=prepared
+        )
         started = EditStarted(key=edit.task.key, run=run, resumed=True)
     elif edit.state == "open_pr" and edit.task is not None and edit.pr is not None:
         # the task's body stays the person's first message; the new message joins the conversation as an instruction
         context = await continuation(request.app.state.settings, session, edit.task, edit.pr)
         run = await start_session(
-            request, session, edit.task.key, instructions=body.message, opening_context=context, prepared=prepared
+            request, session, edit.task.key, instructions=message, opening_context=context, prepared=prepared
         )
         started = EditStarted(key=edit.task.key, run=run, resumed=True)
     else:
-        task = edit.task or await create_task(session, row.name, body.message)
+        task = edit.task or await create_task(session, row.name, message)
         if edit.task is not None:  # an open edit task that never ran: it takes this message
-            task.body = body.message
+            task.body = message
             await session.commit()
         key = task.key  # read now: a refusal's rollback expires the row
         try:

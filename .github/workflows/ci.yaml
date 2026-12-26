@@ -172,7 +172,7 @@ jobs:
     strategy:
       fail-fast: false  # every shard reports its failures
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       # the assets are in git LFS (.gitattributes): check their files out, not their pointers
       - uses: actions/checkout@v4
@@ -196,8 +196,8 @@ jobs:
       # pytest-timeout fails a single deadlocked test after 60 s (pyproject.toml), but only once the test's thread is
       # back in Python: a test stuck past 120 s (in native code, say) gets every thread's stack dumped to the log by
       # pytest's faulthandler, so the hang has a cause. `timeout-minutes` caps anything still stuck, which otherwise
-      # runs until GitHub's 6 h job limit. A shard's pytest takes about 2.5 min: the cap is under twice that, so a
-      # hang still ends the run within 10 min.
+      # runs until GitHub's 6 h job limit. With 2 shards the slower one took up to 6 min on a slow runner; a hang
+      # still ends the run within 10 min.
       - run: uv run pytest -n 4 --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30 -o faulthandler_timeout=120
         timeout-minutes: 6
 

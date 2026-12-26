@@ -173,7 +173,7 @@ function PageActions({ task }: { task: Schemas["TaskDetail"] }) {
 
 /** The run page's actions: its buttons over what they open. */
 function RunActions({ run }: { run: Parameters<typeof useRunActions>[0] }) {
-  const { actions, more, panel } = useRunActions(run);
+  const { actions, more, panel } = useRunActions(run, "demo");
   return (
     <>
       {actions}

@@ -12,7 +12,7 @@ Why: many sessions run at once, and following and settling them all from one lis
 
 ### The list
 
-Rows are ordered by their latest message, newest first, so a chat moves up whenever either side writes. A row shows its title, its state, the last message's first lines, its age, and a `plan`, `AI edit` or `gate` tag.
+Rows are ordered by their latest message, newest first, so a chat moves up whenever either side writes. A row shows its title, its state, the last message's first lines, its age, and a `plan`, `AI edit`, `gate` or `improve` tag, the last for a [chat on results](experiments.md#a-chat-on-the-results).
 
 | State | Means |
 | --- | --- |
@@ -45,21 +45,19 @@ Why: stacked, the conversation starts a screen down and the plan is below all of
 
 ### New chat
 
-**New chat**, a secondary button so that the open chat keeps the page's one main action, opens an empty chat in the project, at once and ready to type in. No task or run exists before its first message; the first keystroke only [prepares a workspace](planning-sessions.md#starting). On Home it first asks which project, among those the person may write. **New task** on the Tasks tab opens the same page.
+**New chat**, the list's primary button, opens an empty chat in the project, at once and ready to type in. No task or run exists before its first message; the first keystroke only [prepares a workspace](planning-sessions.md#starting). On Home it first asks which project, among those the person may write. **New task** on the Tasks tab opens the same page.
 
 ### A chat on a task or a gate
 
-**Plan** and **Chat** open the chat's page at once, with its composer focused. While the workspace [gets ready in the background](planning-sessions.md#starting), the person types and sends as in any chat. Nothing starts before Send, and a chat with no message is not in the list.
+**Plan** and **Chat** open the chat's page and send their [default message](planning-sessions.md#starting) with the same click. While the agent gets ready, the composer is focused and its field says "Add anything it should know…": what the person sends before the first reply goes into the agent's first turn.
 
-On a held task or a gate, the empty chat shows at its top why the task is held or what the gate asks, so the person knows what they reply to.
+What the chat is about shows once, as the first row of the conversation: why the task is held, or what the run asks, formatted. The title is the task's.
 
-Where the person may have nothing to add, on an idea or a planned task, the empty chat offers one first message to send in one click: **Plan this task**.
-
-Where fact knows what the chat is about, such as a [red default branch](project-problems.md), the message is prefilled and editable.
+Opened by its link before anyone started it, or after a discard, the page starts nothing: the default message is in the field, editable, for the person to send.
 
 ## In fact or with your agent
 
-Every button that starts a chat is one split button: New chat, a task's or a gate's Chat, AI edit and its entry points (Settings' header, Fix with AI, New experiment, Ship, updating deprecated uses) and Analyze. Its main part does the person's choice; its arrow opens a menu of two rows, **In fact** and **With your agent**, the choice ticked. Picking a row does it and remembers it, in the browser, for every chat, as the app's other remembered choices are. A browser that remembers nothing starts In fact.
+Every button that starts a chat is one split button: New chat, a task's or a gate's Chat, AI edit and its entry points (Settings' header, Fix with AI, New experiment, Ship, Try on live runs, Drop, updating deprecated uses), an experiment's, a comparison's or a benchmark task's [Chat](experiments.md#a-chat-on-the-results), and Analyze. Its main part does the person's choice; its arrow opens a menu of two rows, **In fact** and **With your agent**, the choice ticked. Picking a row does it and remembers it, in the browser, for every chat, as the app's other remembered choices are. A browser that remembers nothing starts In fact.
 
 - **In fact** starts the chat as a run of the project, with the `ai` icon. The label is the button's own: "New chat", "Fix with AI".
 - **With your agent**, with the clipboard icon (Lucide `ClipboardCopy`, `yourAgent`), opens a dialog in place with a prompt to copy, for [your agent](glossary.md) in the person's own checkout. The label adds "with your agent". fact runs nothing and records nothing for it: no run, no transcript, no cost, only what it produced, a PR, a gate's answer or tasks. The dialog says so in one line.
@@ -91,10 +89,10 @@ Every chat (planning, AI edit, a gate's chat) has four parts, and each thing sho
 | --- | --- |
 | **Header** | The title, the session's state and its cost |
 | **Conversation** | Everything that happens: messages, the agent's turns, and the actions a person asked for, with their progress, result and error |
-| **Panel** | What the session changed or proposes |
+| **Panel** | What the session changed or proposes; there only once it holds something |
 | **Composer** | What the person can do now: the message field and the actions |
 
-Nothing sits between the conversation and the composer: no banner, no callout, no hint on how fact works. An error that stops a message from being sent shows on the composer itself.
+Nothing sits between the conversation and the composer: no banner, no callout, no hint on how fact works. The agent's [questions](#questions) are the composer's own, as they are what the person can do now. An error that stops a message from being sent shows on the composer itself.
 
 Why: the same status used to show in the header, in a banner and in the conversation, and nobody could tell which part said what.
 
@@ -102,7 +100,7 @@ Why: the same status used to show in the header, in a banner and in the conversa
 
 ### Actions in the conversation
 
-Commit plan, Open PR and an answer to the task show as a row of the conversation the moment they are clicked. The row lists their steps as they happen, each with its result and a link where there is one. A step still running counts its seconds, and the steps to come show in grey.
+Commit plan, Open PR and an answer show as a row of the conversation the moment they are clicked. The row lists their steps as they happen, each with its result and a link where there is one. A step still running counts its seconds, and the steps to come show in grey.
 
 While an action runs, the composer stays in place with its field and buttons off. They come back when it ends or fails.
 
@@ -110,6 +108,7 @@ While an action runs, the composer stays in place with its field and buttons off
 | --- | --- |
 | **Commit plan** | Saved 4 spec files · Opened PR #12 · Waiting for checks · Merged · Created 3 tasks, each linked |
 | **Open PR** | Saved the changes · Opened the PR, which becomes the [PR's card](#once-the-pr-is-open) |
+| An answer to a gate | Sent your answer · The run goes on, linked |
 
 A step that fails says why in the row, in plain words, with **Try again**. After a failed commit the chat is Your turn again, and Commit plan stays off until the planner says the plan is complete once more: Try again is the one way to commit the same plan. A conflict with the default branch says that the agent resolves it on its next turn.
 
@@ -119,11 +118,11 @@ Why steps: one line saying "Committing" for a minute looks like nothing is happe
 
 A chat's page is `/projects/<project>/chats/<key>`: a full-page conversation with the plan in a panel that changes live while the planner works.
 
-Plan or Chat on a task opens the same page. The panel shows once the chat has a plan or an answer to propose, never before.
+Plan or Chat on a task opens the same page. The panel shows once the chat has a plan or an answer to propose, never before, as in every chat. On a narrow window the switch to it appears with it.
 
 **The header** holds the title and key, the session's state (thinking, waiting for you, draft saved, committed, discarded), its cost and its turns. It has no action.
 
-**The conversation** shows the planner's questions with one-click choices, a note of what it edited, and the person's messages.
+**The conversation** shows the planner's replies, a note of what it edited, and the person's messages. Answered questions show as the person's message, each question with its answer.
 
 **The panel** has two tabs:
 
@@ -142,13 +141,48 @@ The composer is docked at the bottom of the conversation, with every action in i
 | **Pause** | Ends the run and keeps the draft |
 | **Send** | Sends the message |
 | **Commit plan** | Writes the plan, once the planner says it is complete. It reads **Update task** when the plan only updates the chat's own task |
-| **Reschedule**, **Done**, **Drop**, or a gate's **Send answer** | [Answers the task](planning-sessions.md#an-answer), once the agent proposes it. The panel shows the instructions, which the person can edit |
+| **Reschedule**, **Done**, **Drop**, or a gate's [own button](#an-answer) | [Answers the task](planning-sessions.md#an-answer), once the agent proposes it |
 
 Commit plan is disabled, with a tooltip, until the planner says the plan is complete, and any new message disables it again. Once it is on, it is the main action instead of Send.
 
 **Commit plan** commits on one click, with no dialog. What it will write is in the panel: the commit's subject and the spec files on Spec, the tasks to create or edit on Tasks, with [what becomes of the chat's own task](planning-sessions.md#a-plan), its run and its PRs.
 
 Why no dialog: it covered the plan being committed and repeated what the page already shows, and the button is off until the planner says the plan is complete.
+
+### Questions
+
+What the agent [asks](planning-sessions.md#what-the-agent-asks) shows on top of the message field, the same in every chat.
+
+- One question at a time, with its place ("1 of 2") and a way back when there are several.
+- Its options are numbered rows, the recommended one marked. A click, or its number while the message field is not focused, chooses it and shows the next question. The last answer sends them all. A question that takes several options has **Next**, or **Send** on the last.
+- The message field stays under it, saying "Or answer in your own words…". Send answers the question shown.
+- **Take every recommendation** answers them all in one click, when there are several and each has one.
+
+The main button stays apart: a question is answered to the agent and the chat goes on, while Commit plan, Open PR or an answer act outside the chat. While a question is open, the main button is off, or absent when there is no answer to send.
+
+Why: clicking through questions is much faster than typing answers to a numbered list, and an agent that plans well asks many.
+
+### An answer
+
+When the chat ends with an answer, the panel shows it as text, as the run will get it, with **Edit**, which turns it into a field. **Use the agent's version** goes back.
+
+The composer's main button sends it, with the word the [card](ui-inbox.md#needs-you-card) has for it:
+
+| The chat is on | Its main button |
+| --- | --- |
+| A question | **Answer** |
+| An action | **Done** |
+| Checks out of fixes | **Try again** |
+| A choice | Its two buttons, by the names the workflow gave them; the one the agent recommends is the main one |
+| A held task | **Reschedule**, **Done** or **Drop** |
+
+When the person and the agent agree to give up a run, the button is **Stop the run** and the panel holds the reason. A "yes" in the conversation never sends an answer: only the button does.
+
+On a narrow window the Answer tab has the button too, so the answer is read and sent in one place.
+
+Why one word for the card and the chat: a person who saw Go on, Decline and Send answer side by side could not tell which of them used the text.
+
+### More of the composer
 
 **The model picker.** Beside Discard and Pause, a button shows the chat's model with its harness's icon, when the step offers [choices](harnesses.md#a-person-picks-among-the-choices-a-chat-offers). It opens a menu of them, grouped by harness, each row with its icon, the default marked and the chosen one ticked.
 
@@ -170,7 +204,7 @@ A command that the agent runs by itself shows as a notice and never as a failed 
 
 - A draft keeps the composer. Send resumes it, with **Discard draft** beside it.
 - After a commit, the composer stays, its field saying "Ask for a follow-up…", with **New chat** beside it. Send starts [a new session from this one](planning-sessions.md#after-a-commit).
-- After a discard, a tracker task's page is its empty chat again.
+- After a discard, a tracker task's page is its chat [not started](#a-chat-on-a-task-or-a-gate) again.
 
 ### What a person always knows
 
@@ -234,8 +268,8 @@ There is no Continue button. Why: it looked like the next step, when the next st
 
 **Where it starts.** Settings' header has **AI edit**, for the project's admins. A member sees it disabled, with a tooltip.
 
-- From the header, the session starts at once and the agent speaks first: what is out of date, and what would you like to change.
-- **Fix with AI** on a refusal, and updating deprecated uses, open it with the first message prefilled and editable. Nothing starts before Send.
+- From the header, its [default message](planning-sessions.md#starting) asks what is out of date, and the agent's reply also asks what the person would like to change.
+- **Fix with AI** on a refusal sends the error, and updating deprecated uses sends their list.
 
 **One edit at a time per project.** While a draft or an edit's PR is open, the header shows **Draft edit** or **Edit in review: PR #n** beside the button, and AI edit continues it. A draft resumes. An open PR gets a new session on its work branch, with its conversation, the PR's link and its review comments as context.
 

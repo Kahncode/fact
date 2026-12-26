@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT
 from mirror_github import MirrorGitHub
+from mirror_rows import changed_since
 from project_tasks_env import NEEDS_HUMAN, PLANNED, READY, T0, TASKS, _add_run, _mirror, github, settings  # noqa: F401 - fixtures
 from scheduler_env import connect_runner
 
@@ -91,6 +92,8 @@ async def test_closed_since_lists_the_tasks_closed_in_the_window(
     github.issues[2].closed = 60  # closed 2026-11-01T01:00Z, as completed
     github.add(8, READY, state="closed", reason="not_planned", closed=600)
     await _mirror(app, github)
+    await changed_since(app)  # closed since the project joined
+    await _mirror(app, github)
 
     async def closed(since: str) -> list[tuple[str, str, str]]:
         found = (await client.get(TASKS, params={"scope": "closed", "closed_since": since})).json()["tasks"]
@@ -107,6 +110,8 @@ async def test_closed_tasks_come_newest_closed_first_in_pages(
     github.issues[2].closed = 60
     github.add(8, READY, "area:ui", state="closed", reason="completed", closed=600)
     github.add(9, "type:human", "fact:needs-human", state="closed", reason="completed", closed=300)
+    await _mirror(app, github)
+    await changed_since(app)  # closed since the project joined
     await _mirror(app, github)
 
     async def ids(**params: str | int) -> list[str]:
@@ -185,7 +190,7 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
         1: ("running", [("implement", "agent", "running", None, None)]),
         3: (
             "waiting",
-            [("implement", "agent", "finished", "passed", None), ("wait_for_review", "github", "waiting", None, None)],
+            [("implement", "agent", "finished", "passed", None), ("wait_for_review", "gate", "waiting", None, None)],
         ),
         5: ("waiting", [("needs_human", "gate", "waiting", None, None)]),
         6: ("waiting", [("implement", "agent", "finished", "failed_error", None)]),  # between steps: no wait

@@ -51,6 +51,37 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
   expect(screen.getByRole("complementary", { name: "Inbox item" })).toBeInTheDocument();
 });
 
+test("a row keeps its task's title while the tasks of a changed list are read", async () => {
+  const failed = notification({
+    id: 2,
+    notification_type: "run_failed",
+    task_key: "gh:Kahncode/fact#31",
+    title: "gh:Kahncode/fact#31 failed",
+    dedupe_key: "r2:run_failed",
+    created_at: new Date().toISOString(),
+  });
+  serve([notification({ id: 1, created_at: new Date().toISOString() }), failed]);
+  let asked = 0;
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ request }) => {
+      // both rows' tasks are answered; those of the list without the failed run never are
+      if (new URL(request.url).searchParams.getAll("key").length > 1) return undefined;
+      asked += 1;
+      return new Promise<never>(() => undefined);
+    }),
+    http.post("/api/v1/notifications/{notification_id}/read", ({ response }) => {
+      Object.assign(failed, { resolved_at: "2026-11-29T10:00:00Z" }); // the API resolves it as it is read
+      return response(200).json({ ...failed });
+    }),
+  );
+  renderWithRouter(<OpenInbox item={2} />);
+
+  const list = await unresolvedList();
+  await expect.poll(() => within(list).getAllByRole("button").length).toBe(1);
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  expect(within(list).getByRole("button")).toHaveTextContent("Plan the login");
+});
+
 test("a scrubbed secret only informs: its type and where, no answer, and read it leaves", async () => {
   const scrubbed = notification({
     id: 3,
