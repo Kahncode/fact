@@ -17,6 +17,7 @@ import pytest
 from fact.core.harness_protocol import HarnessRequest, HarnessResult, SessionEvent
 from fact.core.live_sessions import (
     LiveRecord,
+    _wait_gone,
     end_all,
     end_process,
     live_dir,
@@ -115,9 +116,10 @@ async def _wait_end(relay: psutil.Process) -> None:
     Wait for the relay's process to end, never sampling its port.
 
     The relay removes its records and closes its listener, then kills itself: the asking side sees its connection
-    close, and Windows releases the process a little later.
+    close, and Windows releases the process a little later. Not `psutil.wait_procs`: on a loaded Linux its
+    `pidfd_open` failed with `EINVAL` on a relay that was ending.
     """
-    await asyncio.to_thread(psutil.wait_procs, [relay], timeout=EXIT_TIMEOUT_S)
+    await asyncio.to_thread(_wait_gone, relay)
 
 
 async def _ended(live: Live, relay: psutil.Process) -> bool:
@@ -161,8 +163,8 @@ async def test_once_the_live_claude_is_gone_the_next_turn_resumes_the_saved_sess
             write_record(session_record(live.cwd, SESSION), stale)
             write_record(relay_record(live.cwd, bystander.pid), stale.model_copy(update={"session_id": None}))
         else:  # a workspace without it: another runner, a restored draft
-            relay_record(live.cwd, record.pid).unlink()
             session_record(live.cwd, SESSION).unlink()
+            relay_record(live.cwd, record.pid).unlink()  # last: the relay sees it gone, and removes its session's too
 
         result = await live.turn("split it")
 
