@@ -107,7 +107,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
   // an answered or discarded chat's answer is history; a draft's may still be edited and sent
   const answerEditable =
     (model.going ? waiting && !stale : !isSettled(run)) && !answer.request.isSuccess;
-  // a held task's chat shows its panel once it has a plan or an answer to propose
+  // a held task's chat shows its panel and Commit plan once it has a plan or an answer to propose
   const bare =
     task.state === "needs_human" &&
     !proposal?.answer &&
@@ -123,7 +123,8 @@ function Planning({ project, task }: { project: string; task: Task }) {
       opening={isSessionTaskKey(task.key) ? task.body : undefined}
       placeholder={placeholder(live, ready || failed)}
       sendPrimary={
-        (!ready || answer.commitWhy !== undefined) && !(answer.alone && answerWhy === undefined)
+        bare ||
+        ((!ready || answer.commitWhy !== undefined) && !(answer.alone && answerWhy === undefined))
       }
       discardKey={task.key}
       onPaused={() => {
@@ -143,7 +144,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
       commit={
         answer.alone ? (
           answerButton()
-        ) : (
+        ) : bare ? undefined : (
           <CommitButton
             why={commitWhy(live, { ready, agent: "planner" }) ?? answer.commitWhy}
             count={`${String(changes.length)} + ${String(taskCount)}`}
