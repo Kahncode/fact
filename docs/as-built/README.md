@@ -194,7 +194,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Task sources](task-sources.md): reading tasks from GitHub Issues and writing back.
 - [Task mirror](task-mirror.md): the cached tasks, hydration, the to-read list, the sync pass and its daily comparison, lost runs.
 - [Internal tasks](internal-tasks.md): scheduled tasks and the ones fact creates.
-- [Task lists](task-lists.md): the Tasks page's pages, groups and counts, in SQL.
+- [Task lists](task-lists.md): the Tasks page's pages, groups and counts, in SQL, one task's page, and search.
 - [Scheduler](scheduler.md): `start_next`, its triggers, slots and the preview.
 - [Task holds](task-holds.md): why a ready task does not start, and what releases it.
 
