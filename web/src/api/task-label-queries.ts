@@ -32,7 +32,10 @@ export function changedLabels(labels: readonly string[], change: LabelsChange): 
   return next;
 }
 
-/** Set the task's labels; its page shows the change at once and takes it back if the API refuses it. */
+/**
+ * Set the task's labels; its page shows the change at once and takes it back if the API refuses it. What the save
+ * returned replaces what a read started before it brought meanwhile, and such a read still under way is dropped.
+ */
 export function useSetTaskLabels(project: string, key: string) {
   const client = useQueryClient();
   const refetch = useRefetchTasks();
@@ -59,6 +62,13 @@ export function useSetTaskLabels(project: string, key: string) {
         });
       }
       return { before };
+    },
+    onSuccess: async ({ labels, priority, type, complexity }) => {
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<TaskDetail>(
+        queryKey,
+        (task) => task && { ...task, labels, priority, type, complexity },
+      );
     },
     onError: (_error, _change, context) => {
       if (context?.before) client.setQueryData(queryKey, context.before);
