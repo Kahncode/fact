@@ -44,7 +44,7 @@ The item's heading is the task's title, with the task's key, its run and its PRs
 
 The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel. On a narrow window it keeps its first action and Chat in view, and its other actions are behind `⋯`; a choice keeps both its buttons.
 
-A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats. While that chat holds a plan, an answer asks to confirm first, as it discards the plan (`usePlanConfirm`; the inbox's keys too).
+A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. A question with options lists them in the rows the chats use (`QuestionOptions`, `plan/question-options`), and a click sends the option's label and line, then what the field holds, as the answer. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats. While that chat holds a plan, an answer asks to confirm first, as it discards the plan (`usePlanConfirm`; the inbox's keys too).
 
 The gate to answer is read from the notification's key, `<run id>:gate:<gate id>`. That key is fact's own contract, already used to resolve the notification, so the API needs no field for it.
 

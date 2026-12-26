@@ -101,6 +101,7 @@ A page's shortcuts come before the global ones. No plain key acts while typing i
 | `c` | Tasks, Chats | New task, New chat |
 | `a`, `x` | Inbox | The open card's main action, its Stop (or a choice's second button) |
 | `1` to `4` | A chat whose agent asks | Pick that option of the question shown |
+| `1` to `4` | A run's question with options, wherever its card shows | Answer the gate with that option |
 
 A shortcut that did not act lets the key keep its default, so Enter on a focused button in the Inbox is the button's.
 

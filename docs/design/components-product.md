@@ -67,7 +67,7 @@ In the [narrow layout](patterns.md#the-narrow-layout) the leading action and Cha
 
 Chat and Plan are `AgentSplitButton`s ([AgentPrompt](#agentprompt)); **Open chat**, in Chat's place once a held task's chat started, is a plain `Button`.
 
-A question's options are the chats' own rows (`plan/question-options`, `fx-ask` in the mockup) in their `Surface`, between the question and its field. One click, or the option's number, answers with it and with what the field holds. The field then says "Or answer in your own words…".
+A question's options are the chats' own rows (`plan/question-options`, `fx-ask` in the mockup) in their `Surface`, between the question and its field. One click, or the option's number, answers with it and with what the field holds. The field then says "Or answer in your own words…". An option that would take the answer past its limit is off, and a help line under the rows says to shorten the answer.
 
 Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats, or gives its prompt.
 
