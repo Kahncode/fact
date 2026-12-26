@@ -47,7 +47,7 @@ Opening a gate reports `gate_opened` to the task's source, and answering the las
 The gate's `details` say what it needs, and the API reads it back from the gate's step. It is never stored on the notification.
 
 - `human_need: action`: work only a person can do, then Done.
-- `human_need: instruction`: a decision or information, as the answer to a question.
+- `human_need: instruction`: a decision or information, as the answer to a question. The question may offer `options`, 2 to 4 of the chats' own (`fact.core.chat_questions.ChatQuestionOption`). The API returns them beside the `human_need`, the card lists them, and the issue's comment and the gate's chat number them. Options the card could not show (a single one, two with one label, two recommended) are written into the question's text instead, so what the agent wrote is never lost.
 - `human_need: retry`: checks out of fixes. The buttons are Try again, with optional instructions, and Stop, which is the run page's Stop, so the run ends `stopped`.
 - No `human_need`: a choice. The buttons are Approve and Decline, or the names the workflow gives with `self.gate(..., approve="Deploy", decline="Don't deploy")`.
 

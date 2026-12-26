@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { useTask } from "@/api/task-queries";
-import type { Decision } from "@/components/needs-you/gate-fields";
+import type { Decision, GateControls } from "@/components/needs-you/gate-fields";
 import { ItemLinks } from "@/components/inbox/item-links";
 import { stageOf } from "@/components/inbox/item-stage";
 import { INFORMS, lookOf, type Notification, type RunDetail } from "@/components/inbox/model";
@@ -27,7 +27,7 @@ export interface PaneProps {
   project: string | undefined;
   note: string;
   onNote: (note: string) => void;
-  onDecide: (decision: Decision) => void;
+  onDecide: GateControls["onDecide"];
   answering: Decision | undefined;
   /** The confirmation the answer asks for (`GateControls.confirm`). */
   confirm?: ReactNode;

@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, field
+from typing import Any
 
 from fact.core.activity_contract import APP_SLUG, WAIT_FOR_ANSWER
 from fact.core.enums import StepOutcome
@@ -13,9 +14,13 @@ SLUG = "sofact-dev"
 HEARTBEAT_S = 0.05
 
 
-def blocked(question: str = "", session: str = "s-1", blocker: str = "", action: str = "") -> StepResult:
+def blocked(
+    question: str = "", session: str = "s-1", blocker: str = "", action: str = "", options: list[dict] | None = None
+) -> StepResult:
     """Return a blocked implement session, asking `question`, the `action` steps, and giving `blocker` (none if empty)."""
-    outputs = {"status": "blocked", "summary": "stuck"}
+    outputs: dict[str, Any] = {"status": "blocked", "summary": "stuck"}
+    if options:
+        outputs["options"] = options
     if question:
         outputs["question"] = question
     if action:

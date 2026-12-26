@@ -58,9 +58,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.payload_text import limit_text
     from fact.core.types import SUMMARY_MAX_BYTES, RunResult, StepResult
     from fact.sdk.agent_results import AgentResult, session_failed
-    from fact.sdk.asking import is_superseded
     from fact.sdk.changes import skips_without_change
     from fact.sdk.checkpoints import wip_message
+    from fact.sdk.needs import is_superseded
     from fact.sdk.outcomes import RunEnded, step_ended
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.runner_configuration import RunnerConfigurationError

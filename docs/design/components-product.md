@@ -57,7 +57,7 @@ In the [narrow layout](patterns.md#the-narrow-layout) the leading action and Cha
 | Card | Buttons |
 | --- | --- |
 | An action gate | **Done** (primary, `done`), **Stop** (destructive, `stop`), **Chat** (secondary, `ai`) |
-| A question gate | **Answer** (primary, `send`, off until the answer has text), **Stop**, **Chat** |
+| A question gate | **Answer** (primary, `send`, off until the answer has text), **Stop**, **Chat**; with options, their rows above the field |
 | Checks out of fixes | **Try again** (primary, `retry`), **Stop**, **Chat** |
 | A gate that is a choice | **Approve** (primary, `approve`), **Decline** (secondary, `decline`), or the names its workflow gave them, **Chat** |
 | A task held with no run | **Done** (primary, `done`), **Chat** (secondary, `ai`) |
@@ -66,6 +66,8 @@ In the [narrow layout](patterns.md#the-narrow-layout) the leading action and Cha
 | A refused project version | **Fix with AI**, an `AgentSplitButton` (destructive); **Open** the file (secondary, `external`) |
 
 Chat and Plan are `AgentSplitButton`s ([AgentPrompt](#agentprompt)); **Open chat**, in Chat's place once a held task's chat started, is a plain `Button`.
+
+A question's options are the chats' own rows (`plan/question-options`, `fx-ask` in the mockup) in their `Surface`, between the question and its field. One click, or the option's number, answers with it and with what the field holds. The field then says "Or answer in your own words…".
 
 Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats, or gives its prompt.
 
@@ -222,7 +224,7 @@ Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window 
 `plan/composer`. The session page's docked composer: what the person can do now. Planning, AI edit and a gate's chat are one page in variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). Nothing sits between it and the conversation: no callout, no hint. From the top:
 
 1. A top rule.
-2. While the agent asks, its question (`plan/question-card`, `fx-ask` in the mockup), the same in every chat: a `Surface` on `card`, the question in medium weight with its place in mono 12 and a ghost `back` when there are several, then a row per option: its number as a `Kbd`, its label in medium weight, "recommended" in `sage-ink`, its line in Small muted. Hover is a light sunken fill. A question that takes several options has a `Checkbox` in each row, and one without options shows its text alone. The card closes with its buttons (`sm`, at the right): **Skip** (tertiary) when there are several questions, off once this one has an answer; **Take every recommendation** (tertiary) when there are several and each has one; **Next**, or **Send** on the last (secondary), when several options can be chosen. Past 45% of the window's height it scrolls. The field then says "Or answer in your own words…", its Send answers the question shown, and the main button is off, with "The agent asked a question: answer it first".
+2. While the agent asks, its question (`plan/question-card`, its rows `plan/question-options`, `fx-ask` in the mockup), the same in every chat: a `Surface` on `card`, the question in medium weight with its place in mono 12 and a ghost `back` when there are several, then a row per option: its number as a `Kbd`, its label in medium weight, "recommended" in `sage-ink`, its line in Small muted. Hover is a light sunken fill. A question that takes several options has a `Checkbox` in each row, and one without options shows its text alone. The card closes with its buttons (`sm`, at the right): **Skip** (tertiary) when there are several questions, off once this one has an answer; **Take every recommendation** (tertiary) when there are several and each has one; **Next**, or **Send** on the last (secondary), when several options can be chosen. Past 45% of the window's height it scrolls. The field then says "Or answer in your own words…", its Send answers the question shown, and the main button is off, with "The agent asked a question: answer it first".
 3. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line; no hint says so.
 4. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the model picker when the chat's step offers choices, then at its right Send (`send`) and Commit plan (`done`), which wrap together and stay at the right.
 5. Under the bar, only an error that stopped a message (Small, `status-failed`), or that the message sent replaced the one queued.

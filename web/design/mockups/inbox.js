@@ -81,14 +81,16 @@ const INBOX = (() => {
 
   /**
    * A gate's card (`GateCard`): what it asks, its field, then its primary action, Stop and Chat. o: { keys (the inbox's
-   * `a`/`x` on the buttons), phone (Stop behind ⋯), note: { value, count, over }, readOnly, stopping, choices }.
+   * `a`/`x` on the buttons), phone (Stop behind ⋯), note: { value, count, over }, readOnly, stopping,
+   * options (a question's: [label, why, recommended]) }.
    */
   function gateCard(need, question, o = {}) {
     const f = FIELDS[need];
     const note = o.note ?? {};
     const off = o.readOnly || note.over || (need === "instruction" && !note.value);
-    const choices = o.choices ? `<div class="row" style="gap:8px">${o.choices.map((c) => btn(c, { size: "sm", disabled: o.readOnly })).join("")}</div>` : "";
-    const body = `<p class="fx-reading">${code(question)}</p>${choices}${noteField(f.label, f.placeholder, { ...note, disabled: o.readOnly })}${o.stopping ? stopForm() : ""}`;
+    const options = o.options ? `<div class="fx-ask" role="group" aria-label="The agent asks">${o.options.map((each, i) => askOption(each, i, o.readOnly || note.over)).join("")}</div>` : "";
+    const placeholder = o.options ? "Or answer in your own words…" : f.placeholder;
+    const body = `<p class="fx-reading">${code(question)}</p>${options}${noteField(f.label, placeholder, { ...note, disabled: o.readOnly })}${o.stopping ? stopForm() : ""}`;
     const primary = btn(`${f.submit}${o.keys ? ` ${kbd("a")}` : ""}`, { variant: "default", size: "sm", icon: f.icon, disabled: off });
     const stop = btn(`Stop${o.keys ? ` ${kbd("x")}` : ""}`, { variant: "destructive", size: "sm", icon: "stop", disabled: o.readOnly || o.stopping });
     const chat = split("Chat", { size: "sm", disabled: o.readOnly, to: o.readOnly ? undefined : ["chat", "Gate's chat: starting"] });

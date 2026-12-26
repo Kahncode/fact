@@ -86,6 +86,31 @@ async def test_continue_answers_the_gate_and_resumes_the_session_with_the_thread
     assert fakes.of(POST_REPLIES) == []
 
 
+async def test_a_number_on_the_issue_answers_with_the_option_of_that_number() -> None:
+    thread = [_mention(41, "2")]
+    options = [
+        {"label": "v1", "meaning": "What clients call today."},
+        {"label": "v2", "meaning": "The new one.", "recommended": True},
+    ]
+    fakes = FakeActivities(
+        implement_script=[blocked(QUESTION, options=options)],
+        issue_answers=[thread],
+        comments=thread,
+        answers=[answer("continue", instructions="2")],
+        gate_decisions=None,
+    )
+    result, _ = await run_standard(fakes, "run-ask-options", issue_run_input())
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    opened = next(r for r in fakes.of(REPORT_STATUS) if r.event == "gate_opened")
+    assert "> 1. v1: What clients call today.\n> 2. v2 (recommended): The new one." in opened.detail
+    assert "`@sofact-dev 2`" in opened.detail
+    (session,) = _sessions(fakes, "answer")
+    assert "2. v2 (recommended): The new one." in session.context
+    _, resumed = _sessions(fakes, "implement")
+    assert "### Instructions\n\nv2: The new one." in resumed.context
+
+
 async def test_a_question_holds_no_workspace_and_the_answer_resumes_the_session_restored_from_the_store() -> None:
     thread = [_mention(41, "v2, please")]
     fakes = FakeActivities(

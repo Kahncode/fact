@@ -11,7 +11,7 @@ $context
 1. Read the question and every comment above, oldest first. The latest comments are the newest answer; earlier ones are the conversation so far, your own earlier replies not included.
 2. Read what you need in the workspace (`WORKSPACE.md`, the repositories' instructions, the design docs and the code) to understand the question and the answer.
 3. Decide:
-   - `continue` when the comments answer the question well enough for the blocked session to go on. Write `instructions` for it: the answer in your own words, self-contained, with every decision the people made and anything they asked for (it also gets the comments, but not your reasoning).
+   - `continue` when the comments answer the question well enough for the blocked session to go on. Write `instructions` for it: the answer in your own words, self-contained, with every decision the people made and anything they asked for (it also gets the comments, but not your reasoning). When the question lists numbered options, a comment that says only a number ("2") picks the option of that number, and one may also name it or answer something else. Write the option picked into the instructions by its label and its line, never as a number.
    - `ask` when the comments do not answer the question yet: they are unclear, contradict each other, or raise a new point the session cannot settle alone. Write `reply`: what is still missing, as a short question addressed to the people who commented.
    - `stop` when the people ask fact to stop working on the task, or say it should not be done.
 4. A `reply` is optional with `continue` and `stop` (a short acknowledgement); it is required with `ask`.

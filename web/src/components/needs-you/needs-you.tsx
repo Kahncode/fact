@@ -106,6 +106,7 @@ function Gate({ need, project, gate }: Pick<NeedsYouProps, "need" | "project" | 
       <GateCard
         question={question}
         need={need.human_need}
+        options={need.options ?? undefined}
         details={need}
         project={project}
         runId={need.run_id}
@@ -120,6 +121,7 @@ function Gate({ need, project, gate }: Pick<NeedsYouProps, "need" | "project" | 
       gateId={need.gate_id}
       question={question}
       need={need.human_need}
+      options={need.options ?? undefined}
       details={need}
     />
   ) : null;

@@ -61,6 +61,21 @@ async def test_a_gate_needs_what_its_agent_asked(client: AsyncClient) -> None:
     assert {i["approve_label"] for i in items} == {None, "Deploy"}
 
 
+async def test_a_questions_options_come_with_its_need(client: AsyncClient) -> None:
+    asks, choice = await _run(client, "wf-1"), await _run(client, "wf-2")
+    options = [
+        {"label": "v1", "meaning": "What clients call today.", "recommended": False},
+        {"label": "v2", "meaning": "The new one.", "recommended": True},
+    ]
+    question = {"human_need": "instruction", "question": "Which one?", "options": options}
+    await _gate(client, asks, "needs_human-1", question)
+    await _gate(client, choice, "review-1", {"summary": "Deploy?", "options": ["its own", "data"]})  # a project's gate
+
+    assert (await client.get(f"/api/v1/runs/{asks}")).json()["needs"]["options"] == options
+    items = (await client.get("/api/v1/notifications", params={"project": "fact"})).json()["items"]
+    assert {i["run_id"]: i["options"] for i in items} == {asks: options, choice: None}
+
+
 async def test_a_held_task_needs_an_action_unless_a_run_held_it(client: AsyncClient) -> None:
     run_id = await _run(client)
     await _notify(client, run_id=run_id, notification_type="task_held", dedupe_key=f"{run_id}:held")

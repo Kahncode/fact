@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 from fact.api.run_predicates import Merge
+from fact.core.chat_questions import ChatQuestionOption
 from fact.core.conversation import StepInstruction
 from fact.core.enums import (
     HumanNeed,
@@ -272,6 +273,7 @@ class TaskNeeds(BaseModel):
     human_need: HumanNeed | None = None
     approve_label: str | None = None  # a gate's own names for its two buttons, where its workflow gave them
     decline_label: str | None = None
+    options: list[ChatQuestionOption] | None = None  # the answers a gate's question offers; None when it is open
 
 
 class RunDetail(RunOut):
