@@ -177,3 +177,12 @@ export function taskPage(
 ): Schemas["TaskPage"] {
   return { tasks, total, open: total, closed: 0 };
 }
+
+type Problem = Schemas["ProjectProblem"];
+
+/** A project's problem as the API lists it: what a test does not set is empty, its line's headline the title. */
+export function projectProblem(
+  problem: Pick<Problem, "case" | "severity" | "title"> & Partial<Problem>,
+): Problem {
+  return { headline: problem.title, detail: "", reason: "", error: "", checks: [], ...problem };
+}

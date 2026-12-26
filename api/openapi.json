@@ -6743,6 +6743,31 @@
         "title": "ProblemCase",
         "type": "string"
       },
+      "ProblemLink": {
+        "description": "Something a problem's line names, and its page on GitHub when known.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ProblemLink",
+        "type": "object"
+      },
       "ProjectActivity": {
         "properties": {
           "cost_unknown_steps": {
@@ -7293,10 +7318,28 @@
         "type": "object"
       },
       "ProjectProblem": {
-        "description": "One problem of a project: the banner's line and its Inbox item.",
+        "description": "One problem of a project: its banner's line and its Inbox item.\n\nThe line is `headline`, then what the case has of `file`, `error`, `checks` and `commit`, each as data so the UI\nparses nothing out of a sentence.",
         "properties": {
           "case": {
             "$ref": "#/components/schemas/ProblemCase"
+          },
+          "checks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProblemLink"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProblemLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "dedupe_key": {
             "anyOf": [
@@ -7312,6 +7355,26 @@
           "detail": {
             "default": "",
             "title": "Detail",
+            "type": "string"
+          },
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProblemLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "headline": {
+            "default": "",
+            "title": "Headline",
             "type": "string"
           },
           "machine_id": {

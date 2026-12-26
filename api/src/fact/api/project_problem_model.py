@@ -11,7 +11,7 @@ from fact.core.models import Notification
 from fact.core.pools import KEY_SEPARATOR
 from fact.core.refusals import Refusal
 from fact.core.scheduler import PoolLoad
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, model_validator
 
 
 class ProblemCase(StrEnum):
@@ -31,12 +31,29 @@ class ProblemCase(StrEnum):
     DEFAULT_BRANCH_RED = "default_branch_red"  # a warning, so after `pool_reserve` among the warnings
 
 
+class ProblemLink(BaseModel):
+    """Something a problem's line names, and its page on GitHub when known."""
+
+    text: str
+    url: str | None = None
+
+
 class ProjectProblem(BaseModel):
-    """One problem of a project: the banner's line and its Inbox item."""
+    """
+    One problem of a project: its banner's line and its Inbox item.
+
+    The line is `headline`, then what the case has of `file`, `error`, `checks` and `commit`, each as data so the UI
+    parses nothing out of a sentence.
+    """
 
     case: ProblemCase
     severity: NotificationSeverity
-    title: str  # the banner's line
+    title: str  # its Inbox item's title
+    headline: str = ""  # what is wrong, first on the line; the title when not set
+    file: ProblemLink | None = None  # the file to fix, at the refused commit
+    error: str = ""  # the whole error, as it was sent
+    checks: list[ProblemLink] = []  # a red default branch's failed checks
+    commit: ProblemLink | None = None  # and the commit they failed on
     detail: str = ""  # what it says whole: a refusal's error (what Fix with AI is prefilled with)
     dedupe_key: str | None = None  # its Inbox item's key
     notification_id: int | None = None  # its Inbox item in the project's Inbox, once there is one
@@ -49,6 +66,12 @@ class ProjectProblem(BaseModel):
     # a paused project's: its runs still open, and its chats; None for any other problem
     open_runs: int | None = None
     open_chats: int | None = None
+
+    @model_validator(mode="after")
+    def _headline_is_the_title(self) -> ProjectProblem:
+        if not self.headline:
+            self.headline = self.title
+        return self
 
 
 @dataclass(frozen=True)
@@ -66,6 +89,8 @@ class ProblemState:
     """What a project's problems are read from."""
 
     project: str
+    home_repo: str = ""  # `owner/repo` of its home, where its `.fact/` is
+    home_branch: str = "main"  # the home's default branch: where a file is linked when no commit is known
     paused: bool = False
     quiet: bool = False  # paused with nothing open (`fact.api.quiet`): its runners do not serve it, as they should
     open_work: OpenWork = field(default_factory=OpenWork)  # a paused project's runs and chats still open
@@ -99,6 +124,8 @@ def problem_of(  # noqa: PLR0913 - what a problem from a notification is made of
     refusal: Refusal | None = None,
     linked: bool = True,
     machine_id: str | None = None,
+    headline: str = "",
+    file: ProblemLink | None = None,
 ) -> ProjectProblem:
     return ProjectProblem(
         case=case,
@@ -109,4 +136,19 @@ def problem_of(  # noqa: PLR0913 - what a problem from a notification is made of
         notification_id=item.id if linked else None,
         refusal=refusal,
         machine_id=machine_id,
+        headline=headline,
+        file=file,
+        error=item.body,
     )
+
+
+def file_link(state: ProblemState, path: str | None, line: int | None, sha: str | None = None) -> ProblemLink | None:
+    """Link a file of the project's home on GitHub at `sha` (its default branch when unknown), at `line`."""
+    if not path or not state.home_repo:
+        return None
+    ref = sha or state.home_branch
+    if path.endswith("/"):
+        return ProblemLink(text=path, url=f"https://github.com/{state.home_repo}/tree/{ref}/{path.rstrip('/')}")
+    text = f"{path}, line {line}" if line else path
+    anchor = f"#L{line}" if line else ""
+    return ProblemLink(text=text, url=f"https://github.com/{state.home_repo}/blob/{ref}/{path}{anchor}")

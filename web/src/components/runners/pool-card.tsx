@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { LIMITS } from "@/api/limits";
 import { usePausePool, useResumePool } from "@/api/pool-queries";
-import { CodeSpans } from "@/components/home/banners";
+import { CodeSpans } from "@/components/code-spans";
 import { Icon } from "@/components/icons";
 import { OpenPanel, type Panel } from "@/components/runners/open-panel";
 import { RunnerTable, type OpenRunner } from "@/components/runners/runner-table";

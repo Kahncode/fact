@@ -6431,6 +6431,16 @@ export interface components {
          * @enum {string}
          */
         ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
+        /**
+         * ProblemLink
+         * @description Something a problem's line names, and its page on GitHub when known.
+         */
+        ProblemLink: {
+            /** Text */
+            text: string;
+            /** Url */
+            url?: string | null;
+        };
         /** ProjectActivity */
         ProjectActivity: {
             /**
@@ -6678,10 +6688,19 @@ export interface components {
         };
         /**
          * ProjectProblem
-         * @description One problem of a project: the banner's line and its Inbox item.
+         * @description One problem of a project: its banner's line and its Inbox item.
+         *
+         *     The line is `headline`, then what the case has of `file`, `error`, `checks` and `commit`, each as data so the UI
+         *     parses nothing out of a sentence.
          */
         ProjectProblem: {
             case: components["schemas"]["ProblemCase"];
+            /**
+             * Checks
+             * @default []
+             */
+            checks: components["schemas"]["ProblemLink"][];
+            commit?: components["schemas"]["ProblemLink"] | null;
             /** Dedupe Key */
             dedupe_key?: string | null;
             /**
@@ -6689,6 +6708,17 @@ export interface components {
              * @default
              */
             detail: string;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            file?: components["schemas"]["ProblemLink"] | null;
+            /**
+             * Headline
+             * @default
+             */
+            headline: string;
             /** Machine Id */
             machine_id?: string | null;
             /** Notification Id */
