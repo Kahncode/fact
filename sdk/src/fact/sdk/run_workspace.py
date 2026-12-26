@@ -127,7 +127,6 @@ class RunWorkspace:
             # takes the stock image (`fact.core.sandboxes.chosen_sandbox`)
             sandbox=cls.sandbox or (STOCK_SANDBOX if cls.light_workspace else None),
             sandbox_args=list(cls.sandbox_args),
-            shallow=cls.shallow_clone,
             light=cls.light_workspace,
             chat=is_chat(cls) and not self.input.dry,
             dry=self.input.dry,  # each repository cut at its `base_sha`, no remote, no token (`fact.core.dry_run`)

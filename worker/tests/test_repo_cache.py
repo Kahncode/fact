@@ -42,7 +42,7 @@ def remote(tmp_path: Path) -> Path:
 
 def _spec(run_id: str) -> WorkspaceSpec:
     repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch=BRANCH)
-    return WorkspaceSpec(run_id=run_id, task_key="fact:acme/plan-1", repos=[repo], light=True, shallow=True)
+    return WorkspaceSpec(run_id=run_id, task_key="fact:acme/plan-1", repos=[repo], light=True)
 
 
 async def test_a_light_workspace_shares_the_cache_s_objects_and_the_next_one_fetches_what_was_pushed(
@@ -80,7 +80,7 @@ async def _host_git(args: Sequence[str], cwd: PurePath, *, network: bool = False
 
 def _checkout(remote: Path, cache: Path, path: Path, branch: str) -> CachedCheckout:
     repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch=branch)
-    return CachedCheckout(repo, cache, path, remote.as_uri(), blobless=True)
+    return CachedCheckout(repo, cache, path, remote.as_uri())
 
 
 async def test_runs_sharing_a_cache_and_a_path_in_their_own_containers_keep_their_own_branches(
@@ -193,10 +193,10 @@ async def test_a_clone_of_a_read_only_cache_commits_and_pushes_its_work_branch(r
     cache.parent.mkdir()
     clone_path.parent.mkdir()
     checkout = _checkout(remote, cache, clone_path, BRANCH)
-    blobless = await refresh(HostCache(_host_git), checkout)
+    await refresh(HostCache(_host_git), checkout)
     _writable(cache, writable=False)  # as the sandbox's read-only mount
     try:
-        await clone(_host_git, checkout, ("fact", "fact@example.com"), blobless=blobless)
+        await clone(_host_git, checkout, ("fact", "fact@example.com"))
         _commit(clone_path, "spec.md", BRANCH)
     finally:
         _writable(cache, writable=True)
@@ -204,35 +204,47 @@ async def test_a_clone_of_a_read_only_cache_commits_and_pushes_its_work_branch(r
     assert _git("ls-tree", "--name-only", BRANCH, cwd=remote).splitlines() == ["README.md", "spec.md"]
 
 
-def _full(checkout: CachedCheckout, path: Path) -> CachedCheckout:
-    return CachedCheckout(checkout.repo, checkout.cache, path, checkout.url, blobless=False)  # planning's
+def _fill_blobless(remote: Path, cache: Path) -> None:
+    """Fill the cache as a fact before 0.35 did for a shallow workspace: no file contents, `origin` a promisor."""
+    _git("config", "uploadpack.allowFilter", "true", cwd=remote)
+    _git("init", "--quiet", "--bare", str(cache), cwd=cache.parent)
+    for key, value in (
+        ("url", remote.as_uri()),
+        ("fetch", REFSPEC),
+        ("promisor", "true"),
+        ("partialclonefilter", "blob:none"),
+    ):
+        _git("config", f"remote.origin.{key}", value, cwd=cache)
+    _git("fetch", "--quiet", "--filter=blob:none", "origin", cwd=cache)
+    assert _missing(cache)
 
 
-async def test_refreshes_of_a_blobless_cache_at_once_keep_it_blobless(remote: Path, tmp_path: Path) -> None:
-    cache = tmp_path / "cache" / "acme.widget.git"
+def _missing(cache: Path) -> list[str]:
+    listed = _git("rev-list", "--objects", "--all", "--missing=print", cwd=cache).splitlines()
+    return [line for line in listed if line.startswith("?")]
+
+
+@pytest.mark.parametrize("cut_short", [False, True])
+async def test_a_cache_an_older_fact_filled_without_file_contents_prepares_a_full_workspace(
+    remote: Path, tmp_path: Path, *, cut_short: bool
+) -> None:
+    cache, path = tmp_path / "cache" / "acme.widget.git", tmp_path / "workspace" / "widget"
     cache.parent.mkdir()
-    (tmp_path / "workspace").mkdir()
-    onboarding = _checkout(remote, cache, tmp_path / "unused", BRANCH)
-    assert await refresh(HostCache(_host_git), onboarding)  # the first fill, blobless
+    path.parent.mkdir()
+    _fill_blobless(remote, cache)
+    checkout = _checkout(remote, cache, path, BRANCH)
+    if cut_short:  # a refresh whose fetch fails, its reset done: the next one still knows
+        gone = _checkout(tmp_path / "gone.git", cache, path, BRANCH)
+        with pytest.raises(RunnerError):
+            await refresh(HostCache(_host_git), gone)
 
-    paths = [tmp_path / "workspace" / name for name in ("a", "b", "c")]
-    identity = ("fact", "fact@example.com")
-    await asyncio.gather(*(check_out(_host_git, _full(onboarding, path), identity) for path in paths))
+    await check_out(_host_git, checkout, ("fact", "fact@example.com"))
 
-    assert _git("config", "--file", str(cache / "config"), "remote.origin.partialclonefilter", cwd=tmp_path) == (
-        "blob:none"
-    )
-
-
-async def test_a_refresh_cut_short_after_its_reset_leaves_the_cache_blobless(remote: Path, tmp_path: Path) -> None:
-    cache = tmp_path / "cache" / "acme.widget.git"
-    cache.parent.mkdir()
-    onboarding = _checkout(remote, cache, tmp_path / "unused", BRANCH)
-    await refresh(HostCache(_host_git), onboarding)
-    (cache / "config").unlink()  # a refresh stopped between its reset and its config
-
-    assert await refresh(HostCache(_host_git), _full(onboarding, tmp_path / "unused"))
-    assert _git("config", "--file", str(cache / "config"), "remote.origin.promisor", cwd=tmp_path) == "true"
+    assert (path / "README.md").read_text(encoding="utf-8") == "README.md\n"
+    assert _missing(cache) == []
+    calls: list[tuple[str, ...]] = []
+    await refresh(_Recorded(calls), checkout)
+    assert not any("--refetch" in call for call in calls)  # once: the next refresh is a plain fetch
 
 
 async def test_the_clone_runs_holding_the_cache_s_lock(remote: Path, tmp_path: Path) -> None:

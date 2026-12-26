@@ -17,7 +17,7 @@ from fact.core.activity_contract import (
     WAIT_FOR_ANSWER,
 )
 from fact.core.enums import RunOutcome, StepOutcome
-from fact.core.gates import STATUS, STEER, GateDecision, WorkflowStatus
+from fact.core.gates import INSTRUCT, STATUS, GateDecision, SteeringInstruction, WorkflowStatus
 from fact.core.types import RunResult
 from fact.sdk.steering import STEERING_HEADING
 from fact.worker.loader import sandbox_runner
@@ -147,7 +147,7 @@ async def test_steering_reaches_the_next_agent_session_only() -> None:
     async with started_standard(fakes, "run-gate-steer") as (_, handle):
         gate = await open_gate(handle)
         sessions_before = len(fakes.of(AGENT_STEP))
-        await handle.signal(STEER, "  use the widget fixture  ")
+        await handle.signal(INSTRUCT, SteeringInstruction(text="  use the widget fixture  ", author="octo"))
         await answer(handle, gate.gate_id, GateDecision.APPROVE, "v2")
         result: RunResult = await handle.result()
 

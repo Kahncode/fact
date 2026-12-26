@@ -4291,7 +4291,7 @@ export interface components {
              * @default feature
              * @enum {string}
              */
-            work_type: "feature" | "chore" | "bug" | "onboard";
+            work_type: "feature" | "chore" | "bug";
         };
         /**
          * BenchmarkRunAsk
@@ -6245,7 +6245,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
+        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
          * @description Where a project's onboarding stands, and what the prompt for the person's agent is written from.
@@ -8959,7 +8959,7 @@ export interface components {
         SteeringState: "queued" | "delivered";
         /**
          * SteeringStatus
-         * @description One instruction a person sent the run (`instruct`, `steer`) and where it is: queued, or delivered to which session.
+         * @description One instruction a person sent the run (`instruct`) and where it is: queued, or delivered to which session.
          */
         SteeringStatus: {
             /**
@@ -9407,7 +9407,7 @@ export interface components {
             /** Ready */
             ready?: boolean | null;
             /** Type */
-            type?: ("feature" | "chore" | "bug" | "onboard") | null;
+            type?: ("feature" | "chore" | "bug") | null;
         };
         /**
          * TaskNeeds
@@ -10084,8 +10084,6 @@ export interface components {
             /** Attempt */
             attempt?: number | null;
             gate?: components["schemas"]["OpenGate"] | null;
-            /** Instructions */
-            instructions?: string[];
             /** Outcomes */
             outcomes?: components["schemas"]["StageOutcome"][];
             session?: components["schemas"]["SessionStatus"] | null;

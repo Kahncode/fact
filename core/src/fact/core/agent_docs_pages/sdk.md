@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.34.4: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.35.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -301,23 +301,6 @@ class PRDescription(*, title: <class 'str'>, body: <class 'str'>) -> None
 
 A PR's title and body, as the `describe` slot wrote them; the framework adds its footer to the body.
 
-## `PendingGate`
-
-```python
-class PendingGate(human: HumanSteps, gate: OpenGate, step_id: str | None) -> None
-```
-
-A gate opened beside the run's other stages (`HumanSteps.open_beside`, `FactWorkflow.open_gate`).
-
-Its answer is recorded as soon as it comes, so its step ends then, while the run goes on. `wait` returns the
-answer, and when it has not come yet waits for it as `gate` does: the run `waiting`, its slot and workspace given
-back (a long wait).
-
-Members:
-
-- `answered`: `property -> bool`
-- `wait`: `async def (self) -> GateAnswer`. Return the gate's answer, waiting for it (a long wait, the run `waiting`) if it has not come yet.
-
 ## `Proposal`
 
 ```python
@@ -467,7 +450,6 @@ Members:
 - `light_workspace`: `attribute: ClassVar[bool]`
 - `manifest`: `classmethod () -> list[dict[str, Any]]`. Return the stage manifest as plain data.
 - `notify_end`: `attribute: ClassVar[bool]`
-- `open_gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate`. Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
 - `record_report`: `async def (self, report: ExperimentReport | ComparisonReport) -> None`. Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`).
@@ -476,11 +458,9 @@ Members:
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
 - `scorer_spec`: `attribute: ClassVar[ScorerSpec | None]`
 - `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
-- `shallow_clone`: `attribute: ClassVar[bool]`
 - `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: tuple`
 - `status`: `def (self) -> WorkflowStatus`
-- `steer`: `def (self, text: str) -> None`. Take a person's instruction without its author, as an older API sends it.
 - `steps`: `async def (self) -> dict[str, Scores]`. Score `self.targets`: return the scores of each run scored, by run id.
 - `targets`: `property -> list[ScoreTarget]`
 - `write_results`: `async def (self) -> None`. Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`).
@@ -581,7 +561,7 @@ Enum where members are also (and must be) strings
 ## `TaskInfo`
 
 ```python
-class TaskInfo(*, key: <class 'str'>, source: typing.Literal['github', 'internal'], title: <class 'str'>, body: <class 'str'> = '', labels: tuple[str, ...] = (), type: typing.Literal['feature', 'chore', 'bug', 'onboard'] = 'feature', complexity: typing.Literal['trivial', 'standard', 'complex'] = 'standard', priority: typing.Literal['urgent', 'high', 'medium', 'low'] = 'medium', state: typing.Literal['needs_human', 'running', 'idea', 'ready', 'blocked', 'planned', 'closed'] = 'ready', parent: str | None = None, trigger: typing.Literal['scheduler', 'manual', 'plan', 'restart'] = 'scheduler') -> None
+class TaskInfo(*, key: <class 'str'>, source: typing.Literal['github', 'internal'], title: <class 'str'>, body: <class 'str'> = '', labels: tuple[str, ...] = (), type: typing.Literal['feature', 'chore', 'bug'] = 'feature', complexity: typing.Literal['trivial', 'standard', 'complex'] = 'standard', priority: typing.Literal['urgent', 'high', 'medium', 'low'] = 'medium', state: typing.Literal['needs_human', 'running', 'idea', 'ready', 'blocked', 'planned', 'closed'] = 'ready', parent: str | None = None, trigger: typing.Literal['scheduler', 'manual', 'plan', 'restart'] = 'scheduler') -> None
 ```
 
 What a project hook knows of a task: the `route` hook's input.
@@ -613,7 +593,6 @@ Members:
 - `light_workspace`: `attribute: ClassVar[bool]`
 - `manifest`: `classmethod () -> list[dict[str, Any]]`. Return the stage manifest as plain data.
 - `notify_end`: `attribute: ClassVar[bool]`
-- `open_gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate`. Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
 - `record_report`: `async def (self, report: ExperimentReport | ComparisonReport) -> None`. Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`).
@@ -621,11 +600,9 @@ Members:
 - `sandbox`: `attribute: ClassVar[str | None]`
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
 - `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
-- `shallow_clone`: `attribute: ClassVar[bool]`
 - `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: ClassVar[tuple[ManifestStage, ...]]`
 - `status`: `def (self) -> WorkflowStatus`
-- `steer`: `def (self, text: str) -> None`. Take a person's instruction without its author, as an older API sends it.
 - `steps`: `async def (self) -> RunResult | None`. Run the project's graph: return None once done, or a `RunResult` to end the run another way.
 - `write_results`: `async def (self) -> None`. Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`).
 

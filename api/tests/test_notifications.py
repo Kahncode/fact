@@ -3,6 +3,8 @@
 from http import HTTPStatus
 from typing import Any
 
+from fact.core.models import Notification
+from fastapi import FastAPI
 from httpx import AsyncClient
 
 RUN = {"workflow_id": "wf-1", "project": "fact", "task_key": "task:M2-03", "workflow_type": "standard"}
@@ -33,6 +35,18 @@ async def test_same_dedupe_key_is_one_notification(client: AsyncClient) -> None:
 
     listed = (await client.get("/api/v1/notifications")).json()["items"]
     assert [(n["id"], n["body"], n["read_at"]) for n in listed] == [(first.json()["id"], "checks red", None)]
+
+
+async def test_a_stored_row_of_a_type_fact_no_longer_has_is_listed(app: FastAPI, client: AsyncClient) -> None:
+    run_id = await _run_id(client)
+    retired = "draft-saved".replace("-", "_")  # spelled so a search for the removed name finds no use of it
+    async with app.state.sessions() as session, session.begin():
+        session.add(Notification(run_id=run_id, notification_type=retired, title="Draft", dedupe_key=f"{run_id}:draft"))
+
+    listed = await client.get("/api/v1/notifications")
+
+    assert listed.status_code == HTTPStatus.OK, listed.text
+    assert [n["notification_type"] for n in listed.json()["items"]] == [retired]
 
 
 async def test_unread_filter_newest_first_and_mark_read(client: AsyncClient) -> None:

@@ -50,7 +50,7 @@ async def test_an_idle_session_stops_its_run_keeping_its_draft_and_tells_no_one(
     assert [s.session_id for s in fakes.of(SAVE_SESSION)] == ["s-1"]
     saved = {"run_id": run_input().run_id, "stage_id": "plan", "session_id": "s-1", "choice": "Opus"}
     assert _session_outputs(fakes) == [saved]
-    assert fakes.of(NOTIFY) == []  # the draft waits in Chats: no `draft_saved`, no `run_finished`
+    assert fakes.of(NOTIFY) == []  # the draft waits in Chats: nothing is sent
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started"]  # no hold, no comment on the task
     assert len(fakes.of(WRITE_HANDOFF)) == len(fakes.of(TEARDOWN_WORKSPACE)) == 1
     assert "draft is saved" in planner.messages[-1].body

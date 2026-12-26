@@ -103,9 +103,9 @@ def fake_docker(monkeypatch: pytest.MonkeyPatch) -> FakeDocker:
     monkeypatch.setattr(docker_cli, "docker", fake.docker)
     monkeypatch.setattr(docker_exec, "exec_stream", fake.exec_stream)
 
-    async def refresh(spec: WorkspaceSpec, image: str, pool: object, *_args: object, **_kw: object) -> tuple:  # noqa: ARG001
+    async def refresh(spec: WorkspaceSpec, image: str, pool: object, *_args: object, **_kw: object) -> str:  # noqa: ARG001
         names = [repo.full_name for repo in spec.repos]
-        return repos_volume(pool.name, names), dict.fromkeys(names, True)
+        return repos_volume(pool.name, names)
 
     async def tools(*_args: object) -> str:
         return "fact-tools-betterleaks"

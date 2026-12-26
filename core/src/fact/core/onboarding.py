@@ -4,8 +4,7 @@ What a new project's setup reads and writes (`docs/spec/onboarding.md`).
 - `OnboardingChoices`: New project's options, stored on the project while it onboards (`Project.onboarding_choices`):
   the task source (how it merges and which agent it runs are the stock workflows' its project extends). The starter
   `project.yaml` of onboarding's prompt is written from them.
-- `ScaffoldInput` and `ScaffoldResult`: the starter files' input (`fact.sdk.scaffold`, which onboarding's page and
-  `fact-scaffold` write `project.yaml`, with `extends: stock`, and `repo.yaml` from) and the script's result.
+- `ScaffoldInput`: what the starter files (`fact.core.starter_config`) are written from, which onboarding's page gives.
 """
 
 from collections.abc import Mapping
@@ -22,7 +21,7 @@ TaskSourceChoice = Literal["github", "internal"]  # the home's GitHub issues, or
 # choices New project no longer asks, which a task's stored choices may still hold: how the project merges and which
 # agent it runs are the stock workflows' (13 Dec 2026); how a machine runs the pool is asked by `fact runner join`
 RETIRED_CHOICES = frozenset({"merging", "harness", "runner_pool"})
-SCAFFOLD_POOL = "default"  # the one pool the scaffold declares, which onboarding connects a runner to
+SCAFFOLD_POOL = "default"  # the one pool the starter declares, which onboarding connects a runner to
 
 
 class OnboardingChoices(_Model):
@@ -48,16 +47,10 @@ class OnboardingChoices(_Model):
 
 
 class ScaffoldInput(_Model):
-    """What `scaffold` writes `.fact/` from: the project, its home and the person's choices."""
+    """What the starter `.fact/` is written from: the project, its home and the person's choices."""
 
     project: str
     home: str
     default_branch: str = "main"
     choices: OnboardingChoices = Field(default_factory=OnboardingChoices)
-    fact_range: str | None = None  # the `fact` range `project.yaml` declares; None: the scaffold's own minor or newer
-
-
-class ScaffoldResult(_Model):
-    """The files `scaffold` wrote."""
-
-    written: list[str] = Field(default_factory=list)
+    fact_range: str | None = None  # the `fact` range `project.yaml` declares; None: this version's minor or newer

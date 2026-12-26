@@ -24,7 +24,7 @@ uv run python scripts/sdk_snapshot.py
 - The docs for agents (`core/README.md`, The docs for agents) publish every public name's signature and docstring at this version: after changing either, run `uv run python scripts/agent_docs.py`, whose `--check` fails in CI until then. A person's own agent runs `fact-check` with nothing installed, `uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@<commit>#subdirectory=sdk" fact-check .fact` (`fact.core.fact_check.check_line`).
 - A step's call is typed by its `run_on` (`Step.__get__`): give a new step type's `run_on` precise parameters and a precise return, never `Any` or `**kwargs`, since `fact-check` refuses a project's workflow by them. The package ships `py.typed`.
 - ty is a dependency at an exact version, the one `uv run ty check` uses on fact's own code. Moving it can refuse a project's workflows: run `fact-check` on `.fact/`, `builtin/.fact/` and the examples, and read `RULES` in `check_types.py` against the new version's rules.
-- `fact-check` and `fact-scaffold` are this package's console scripts. `fact-scaffold` writes the `project.yaml` and `repo.yaml` a new project starts with, and no workflow, hook or prompt: the stock base gives those.
+- `fact-check` is this package's console script.
 
 ## Rules for changing `fact.sdk`
 

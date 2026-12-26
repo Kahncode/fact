@@ -7,7 +7,7 @@ run when one is open (reason `discarded`; that run pushes nothing more, `fact.sd
 end, since a checkpoint push already under way finishes and would recreate the branch; then it deletes the work
 branch in each of the project's repositories where it exists, through the App
 (`fact.api.draft_branches`), marks the run's `proposal` output `discarded` (after which `latest_draft` finds none and
-Plan starts afresh), closes a session task `dropped` and resolves a `draft_saved` sent before it was retired. The runs and the
+Plan starts afresh), closes a session task `dropped` and resolves its `chat_open`. The runs and the
 conversation stay, as history.
 
 The work branch is the draft's own (`fact.core.tasks.draft_branch`): a planning session's `fact/plan/<...>`, never

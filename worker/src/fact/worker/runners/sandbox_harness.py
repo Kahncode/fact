@@ -1,7 +1,7 @@
 """
 `fact-harness` on a `docker` runner: installed once per runner and factory SHA, ahead of the first turn, never per run.
 
-fact's SDK commands (`fact-check`, `fact-scaffold`: `fact.core.fact_check.FACT_TOOLS`) are installed beside it, in the
+fact's SDK commands (`fact-check`: `fact.core.fact_check.FACT_TOOLS`) are installed beside it, in the
 same volume, so the factory's sessions check a `.fact/` with the worker's own fact version (`fact.worker.fact_tools`).
 
 The light container (and every run's) is made fresh per run, so `uvx` there would resolve and build `fact-harness`

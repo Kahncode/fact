@@ -68,8 +68,7 @@ async def test_an_instruction_with_no_session_running_goes_with_the_next_session
         status = await handle.query(STATUS, result_type=WorkflowStatus)
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    assert queued.instructions == [TEXT]
-    assert queued.steering[0].state == SteeringState.QUEUED
+    assert [(i.text, i.state) for i in queued.steering] == [(TEXT, SteeringState.QUEUED)]
     (resumed,) = _with_text(fakes)  # once, in the next session's context
     assert (resumed.prompt_name, resumed.resume_session_id) == ("implement", "s-1")
     assert resumed.context.endswith(f"{STEERING_HEADING}\n\n{TEXT}")

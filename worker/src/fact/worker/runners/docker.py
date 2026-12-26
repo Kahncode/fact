@@ -135,7 +135,7 @@ class DockerRunner(DockerClones, DockerSessions, DockerMounts):
             volume = docker_cli.volume_name(spec.run_id)
             await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_RUN}={spec.run_id}", volume])
             full_names = [repo.full_name for repo in spec.repos]
-            cache, blobless, dry_branches = await self._before_start(spec, image, full_names)
+            cache, dry_branches = await self._before_start(spec, image, full_names)
             tools = await sandbox_tools.ensure_volume(self._settings, image)  # the push check's betterleaks
             harness = await sandbox_harness.ensure_volume(self._settings, image, self._harness_sha)
             run = docker_run_args.run_args(
@@ -157,9 +157,7 @@ class DockerRunner(DockerClones, DockerSessions, DockerMounts):
                 branches = dry_branches
             elif cache is not None:  # light: clones of the cache volume, while no refresh resets it
                 async with docker_cache.lock(self._settings.workspaces_dir, cache):
-                    branches = {
-                        repo.full_name: await self._worktree(spec, repo, blobless, container) for repo in spec.repos
-                    }
+                    branches = {repo.full_name: await self._worktree(repo, container) for repo in spec.repos}
             else:
                 branches = {repo.full_name: await self._clone(spec, repo, full_names) for repo in spec.repos}
             await self._write(container, WORKSPACE / WORKSPACE_MD, workspace_md(spec, branches))
@@ -172,12 +170,12 @@ class DockerRunner(DockerClones, DockerSessions, DockerMounts):
 
     async def _before_start(
         self, spec: WorkspaceSpec, image: str, full_names: Sequence[str]
-    ) -> tuple[str | None, dict[str, bool], dict[str, str] | None]:
+    ) -> tuple[str | None, dict[str, str] | None]:
         """
         Refresh a light run's cache, or make a dry run's clones, before any sandbox sees them.
 
-        Return the cache volume the run's container mounts (light), whether each repository is blobless, and a dry
-        run's branches (its clones made already, `docker_dry`), else None.
+        Return the cache volume the run's container mounts (light) and a dry run's branches (its clones made
+        already, `docker_dry`), each else None.
         """
 
         async def token_env() -> dict[str, str]:
@@ -187,13 +185,11 @@ class DockerRunner(DockerClones, DockerSessions, DockerMounts):
         if spec.dry:
             identity = await commit_identity(self._github, self._settings)
             args = (spec, image, self._pool, self.remote_url, token_env, identity)
-            return None, {}, await docker_dry.dry_clones(*args, lock_dir=locks)
+            return None, await docker_dry.dry_clones(*args, lock_dir=locks)
         if spec.light:
-            cache, blobless = await docker_cache.refresh(
-                spec, image, self._pool, self.remote_url, token_env, lock_dir=locks
-            )
-            return cache, blobless, None
-        return None, {}, None
+            args = (spec, image, self._pool, self.remote_url, token_env)
+            return await docker_cache.refresh(*args, lock_dir=locks), None
+        return None, None
 
     async def _set_up(self, container: str) -> None:
         """Fact's own set-up of a new container: its git checked, and the agent's credential helper."""

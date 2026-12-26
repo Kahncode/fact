@@ -12,7 +12,6 @@ How a run stops to ask a person, how the API reaches a running workflow, and how
 | `send_message` | update | a person's action in an [interactive session](interactive-sessions.md) |
 | `status` | query | the workflow's own view (`WorkflowStatus`) |
 | `instruct` | signal | an instruction with its author and time |
-| `steer` | signal | the instruction's text alone, sent to a run whose fact version is before `INSTRUCT_SINCE` (0.17.1) |
 | `slot_granted` | signal | the scheduler gave the run the slot it asked for, in the pool it names |
 | `github_event` | signal | a webhook delivery about a PR or issue: a wait on it polls at once |
 
@@ -26,15 +25,13 @@ A gate waits on workflow state alone, with no timer and no activity. It costs no
 
 A gate is a long wait: the run gives back its slot and its workspace first ([Run lifecycle](run-lifecycle.md)).
 
-`self.open_gate(stage, details)` opens a gate beside the run's other stages and returns a `PendingGate`. The run stays `running`, and the answer is recorded as soon as it comes. `await pending.wait()` returns the answer, and takes the long wait if it has not come yet.
-
 The validator of `answer_gate` refuses a gate that is unknown or already closed, naming the open gates or the answer given. A refusal never enters the workflow's history, so a wrong or late answer comes back to its caller as an error instead of doing nothing silently.
 
 In a dry run no gate opens: needing a person ends the run `needs_human`.
 
 ### Recording a gate
 
-`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run, closes the gate's chat, stops its run and discards a plan it did not commit ([built-in workflows](builtin-workflows.md#how-it-ends)). A gate opened beside other stages leaves the run's status alone. Both activities are idempotent, and the second creates the step if the first was not recorded.
+`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run, closes the gate's chat, stops its run and discards a plan it did not commit ([built-in workflows](builtin-workflows.md#how-it-ends)). Both activities are idempotent, and the second creates the step if the first was not recorded.
 
 Recording is best effort: a failure logs a warning and the gate still holds the run. The answer lives in workflow state, so an API outage costs the UI a step row and neither holds nor fails the run.
 
@@ -107,7 +104,6 @@ The titles of the framework's own notifications are written in one place, `fact.
 | `error` | error | a project version or the factory's setup was refused, or a project's config cannot be read |
 | `no_runner`, `runner_problem`, `pool_paused`, `budget_reached`, `project_paused`, `default_branch_red` | varies | [project problems](project-problems.md), kept from state |
 | `budget_warning` | warning | a project's spend of the day reaches 80% of its daily budget, once a day ([runner pools](runner-pools.md#daily-budget)) |
-| `draft_saved` | info | never: retired, kept for older rows |
 
 The framework's lifecycle sends the run-end notification, never the workflow. These ends send none: a change set fact merged itself, a planning run that stopped (its draft waits in Chats), an AI edit that opened its PR, and a run the scheduler started that ended well.
 

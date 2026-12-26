@@ -5,7 +5,7 @@ Each repository is cloned in full under `/workspace/<repo name>` with a fresh re
 a light workspace, as a local clone of the read-only repository cache at `/repos` sharing its objects (`repo_cache`).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import PurePath, PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -16,7 +16,7 @@ from fact.worker.runners.base import RunnerError, lfs_hooks
 from fact.worker.runners.docker_cli import WORKSPACE, container_name
 from fact.worker.runners.local_clones import commit_identity
 from fact.worker.runners.repo_cache import clone
-from fact.worker.runners.workspace_files import SHALLOW_CLONE, WORKSPACE_MD, folder
+from fact.worker.runners.workspace_files import WORKSPACE_MD, folder
 
 if TYPE_CHECKING:
     from fact.worker.runners.docker import DockerRunner
@@ -68,17 +68,14 @@ class DockerClones:
         Clone in full (LFS included) and check out the task branch: from `origin/<branch>` if pushed, else new.
 
         Each network command (the clone, the checkout that downloads LFS objects) gets its own fresh token, so a long
-        prepare never outlives the one it started with. A shallow spec clones only each branch's tip, blobless, and
-        skips LFS smudging, so its checkout downloads no LFS object.
+        prepare never outlives the one it started with.
         """
         run_id, container = spec.run_id, container_name(spec.run_id)
         clone = WORKSPACE / folder(repo.full_name)
         url = self.remote_url(repo.full_name)
-        depth = list(SHALLOW_CLONE) if spec.shallow else []
-        argv = ["clone", "--no-checkout", *depth, url, str(clone)]
+        argv = ["clone", "--no-checkout", url, str(clone)]
         await self._git(container, argv, WORKSPACE, await self._token_env(run_id, full_names))
-        skip = ["--skip-smudge"] if spec.shallow else []  # a light clone leaves LFS files as pointers
-        await self._git(container, [*lfs_hooks(clone), "lfs", "install", "--local", *skip], clone)
+        await self._git(container, [*lfs_hooks(clone), "lfs", "install", "--local"], clone)
         remote_branch = f"refs/remotes/origin/{repo.branch}"
         try:
             await self._git(container, ["rev-parse", "--verify", "--quiet", remote_branch], clone)
@@ -94,23 +91,14 @@ class DockerClones:
         log.info("repo_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
         return repo.branch
 
-    async def _worktree(
-        self: DockerRunner,
-        spec: WorkspaceSpec,
-        repo: RepoCheckout,
-        blobless: Mapping[str, bool],
-        container: str,
-        root: PurePosixPath = WORKSPACE,
-    ) -> str:
+    async def _worktree(self: DockerRunner, repo: RepoCheckout, container: str, root: PurePosixPath = WORKSPACE) -> str:
         """Check the task branch out in a clone of the read-only cache at `/repos` sharing its objects (`repo_cache`)."""
-        run_id, full_names = spec.run_id, [r.full_name for r in spec.repos]
 
-        async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
-            env = await self._token_env(run_id, full_names) if network else {}
-            return await self._git(container, args, PurePosixPath(cwd), env)
+        async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:  # noqa: ARG001
+            return await self._git(container, args, PurePosixPath(cwd))  # the cache's objects: nothing from GitHub
 
         identity = await commit_identity(self._github, self._settings)
-        checkout = docker_cache.cached_checkout(spec, repo, self.remote_url(repo.full_name), root)
-        resumed = await clone(git, checkout, identity, blobless=blobless[repo.full_name])
+        checkout = docker_cache.cached_checkout(repo, self.remote_url(repo.full_name), root)
+        resumed = await clone(git, checkout, identity)
         log.info("repo_cache_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
         return repo.branch

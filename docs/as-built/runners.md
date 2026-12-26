@@ -70,11 +70,9 @@ A workspace left behind holds only what was never committed: each step that writ
 
 A teardown ends a live agent session's process first, then deletes the folder in a thread, as a large tree can take minutes.
 
-## Light, shallow and dry workspaces
+## Light and dry workspaces
 
 A light workspace (a workflow's `light_workspace`: planning, AI edit, a gate's chat, a chat on results) clones the runner's repository cache instead of GitHub, as a person waits for it ([sandboxes](sandboxes.md), The repository cache).
-
-A shallow workspace (`shallow_clone`) holds the tip of every branch. Its files are fetched as they are read, and LFS files stay pointers. A resumed branch is still found, and a repository of any size clones in seconds.
 
 A dry workspace holds only what the run's base commit reaches, with no remote ([experiments and benchmarks](experiments-and-benchmarks.md)).
 

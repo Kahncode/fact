@@ -177,9 +177,9 @@ class LocalRunner(LocalClones):
                 if spec.dry:
                     branches[repo.full_name] = await self._dry_worktree(repo, clone)
                 elif spec.light:
-                    branches[repo.full_name] = await self._worktree(repo, clone, blobless=spec.shallow)
+                    branches[repo.full_name] = await self._worktree(repo, clone)
                 else:
-                    branches[repo.full_name] = await self._clone(repo, clone, shallow=spec.shallow)
+                    branches[repo.full_name] = await self._clone(repo, clone)
             write_workspace_md(root, spec, branches)
         except BaseException:
             await self._remove(root)

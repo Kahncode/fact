@@ -123,7 +123,7 @@ async def act(request: Request, session: AsyncSession, run_id: str, action: Sess
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("session_action", run_id=run.id, action=action.action, chars=len(action.text))
-    return run, ack or SessionAck()  # an older workflow answers nothing
+    return run, ack
 
 
 @router.post("/runs/{run_id}/session/messages", dependencies=[USER, project("write", by_run())])

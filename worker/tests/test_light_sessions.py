@@ -42,7 +42,7 @@ def _hold(settings: Settings, run_id: str) -> None:
 
 def _spec(run_id: str, *, chat: bool) -> WorkspaceSpec:
     repo = RepoCheckout(full_name="acme/widget", default_branch="main", branch=BRANCH)
-    return WorkspaceSpec(run_id=run_id, task_key="fact:acme/plan-1", repos=[repo], light=True, chat=chat, shallow=True)
+    return WorkspaceSpec(run_id=run_id, task_key="fact:acme/plan-1", repos=[repo], light=True, chat=chat)
 
 
 async def test_a_starting_runner_removes_the_folders_of_ended_chats_on_its_disk(

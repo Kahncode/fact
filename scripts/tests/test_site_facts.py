@@ -68,7 +68,7 @@ def test_figures_from_a_fixed_history(repo: Path, tmp_path: Path) -> None:
     }
 
 
-def test_a_shallow_clone_leaves_the_history_figures_out(repo: Path, tmp_path: Path) -> None:
+def test_a_shallow_repository_leaves_the_history_figures_out(repo: Path, tmp_path: Path) -> None:
     shallow = tmp_path / "shallow"
     git(tmp_path, "clone", "--depth=1", repo.as_uri(), str(shallow))
     facts = run(shallow, tmp_path / "facts.json", "2026-12-02")

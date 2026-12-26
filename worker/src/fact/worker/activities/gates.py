@@ -3,8 +3,7 @@ Gate activities: record a gate as a step of executor `gate` through the runs API
 
 `record_gate_opened` creates the step, waiting, and moves the run to `waiting`; `record_gate_answered` ends the step
 with the decision and its `wait_seconds` (all of its wall time, so none of it counts as machine time) and moves the
-run back to `running`. A gate opened beside the run's other stages (`waits` false, onboarding's `connect`) leaves the
-run's status as it is. Both are idempotent, so the control queue's retry policy may run them again.
+run back to `running`. Both are idempotent, so the control queue's retry policy may run them again.
 """
 
 from datetime import datetime
@@ -39,8 +38,7 @@ class GateActivities:
                 "outputs": outputs,
             }
             await self._patch("updating the gate step", f"/steps/{step_id}", body)
-            if spec.waits:
-                await self._patch("marking the run waiting", f"/runs/{spec.run_id}", {"status": RunStatus.WAITING})
+            await self._patch("marking the run waiting", f"/runs/{spec.run_id}", {"status": RunStatus.WAITING})
             log.info("gate_opened", gate_id=spec.gate_id, stage=spec.stage, step_id=step_id)
             return step_id
 
@@ -64,8 +62,7 @@ class GateActivities:
                 },
             }
             await self._patch("ending the gate step", f"/steps/{step_id}", body)
-            if spec.waits:
-                await self._patch("marking the run running", f"/runs/{spec.run_id}", {"status": RunStatus.RUNNING})
+            await self._patch("marking the run running", f"/runs/{spec.run_id}", {"status": RunStatus.RUNNING})
             log.info("gate_answered", gate_id=spec.gate_id, decision=spec.decision, wait_seconds=spec.wait_seconds)
 
     async def _step(self, run_id: str, stage_id: str, attempt: int, opened_at: datetime) -> str:

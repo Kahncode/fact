@@ -43,7 +43,6 @@ from fact.sdk.checks import Checks
 from fact.sdk.harnesses import claude_code, codex, harness, pi, secret
 from fact.sdk.hooks import route
 from fact.sdk.interactive import Interactive
-from fact.sdk.pending_gate import PendingGate
 from fact.sdk.redescribe import ChangeDescription
 from fact.sdk.review import Review, review_context
 from fact.sdk.run_machine import HarnessChooser, RunMachine
@@ -75,7 +74,6 @@ __all__ = [
     "Interactive",
     "MissingSecretError",
     "PRDescription",
-    "PendingGate",
     "Proposal",
     "ProposedAnswer",
     "RefusedCredentialError",

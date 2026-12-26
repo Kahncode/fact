@@ -72,7 +72,7 @@ async def test_the_first_run_installs_the_harness_and_the_next_one_starts_it_off
     settings: Settings, docker: FakeDocker
 ) -> None:
     assert await sandbox_harness.ensure_volume(settings, IMAGE, SHA) == VOLUME
-    harness, sdk = docker.installs()  # fact-check and fact-scaffold beside the harness, at the same SHA
+    harness, sdk = docker.installs()  # fact-check beside the harness, at the same SHA
     assert f"fact-harness @ git+https://github.com/Kahncode/fact@{SHA}#subdirectory=harness" in harness
     assert f"fact-sdk @ git+https://github.com/Kahncode/fact@{SHA}#subdirectory=sdk" in sdk
     assert f"UV_PYTHON_INSTALL_DIR={sandbox_harness.HARNESS}/python" in harness  # its Python is in the volume too
