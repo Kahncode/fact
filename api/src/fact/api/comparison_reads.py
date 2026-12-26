@@ -3,13 +3,13 @@ What the comparisons' routes answer, read from their runs (`fact.api.comparison_
 
 The list counts in the database. One comparison reads the runs that count for it alone, at most its tasks by its arms
 by its `runs_each`, without their text. Its runs are a page. A comparison reads the same once its experiment or a task
-is gone: nothing here reads the project's config but why a waiting one waits.
+is gone: the project's config only says why a waiting one waits, and whether it can be compared again.
 """
 
 from collections.abc import Sequence
 
 from fact.api.authors import author_name
-from fact.api.candidates import candidates
+from fact.api.benchmark_config import config_now
 from fact.api.comparison_results import MeasuredRun, results, too_few
 from fact.api.comparison_runs import (
     CountedRun,
@@ -28,33 +28,32 @@ from fact.api.comparison_schemas import (
     ComparisonRow,
     ComparisonState,
     ComparisonUse,
-    ComparisonWait,
     NotCounted,
 )
+from fact.api.comparison_steps import undeclared
+from fact.api.comparison_waits import Waiting, waiting_of
 from fact.api.experiments import latest_scores
-from fact.api.pools import project_member
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.access_models import User
 from fact.core.benchmarks import BenchmarkTask
 from fact.core.comparisons import Comparison, ComparisonTask
-from fact.core.enums import RunOutcome, RunTrigger
+from fact.core.enums import RunOutcome
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-BACKGROUND = (RunTrigger.SCORE, RunTrigger.BENCHMARK)
-
 
 async def comparison_rows(
-    session: AsyncSession, project_id: int, *, limit: int, offset: int
+    session: AsyncSession, project_id: int, experiment: str | None = None, *, limit: int, offset: int
 ) -> tuple[list[ComparisonRow], int]:
-    """Return a page of the project's comparisons, newest first, and how many it has."""
-    mine = Comparison.project_id == project_id
-    query = select(Comparison).where(mine).order_by(Comparison.id.desc()).limit(limit).offset(offset)
+    """Return a page of the project's comparisons, or of `experiment`'s, newest first, and how many there are."""
+    mine = [Comparison.project_id == project_id]
+    if experiment is not None:
+        mine.append(Comparison.experiment == experiment)
+    query = select(Comparison).where(*mine).order_by(Comparison.id.desc()).limit(limit).offset(offset)
     rows = list(await session.scalars(query))
-    total = await session.scalar(select(func.count()).select_from(Comparison).where(mine)) or 0
+    total = await session.scalar(select(func.count()).select_from(Comparison).where(*mine)) or 0
     tasks = await tasks_of(session, [row.id for row in rows])
     scopes = {row.id: scope_of(row, tasks[row.id]) for row in rows}
     progress = await progress_of(session, list(scopes.values()))
@@ -105,15 +104,27 @@ async def comparison_out(settings: Settings, session: AsyncSession, project: Pro
     measured = await _measured(session, counted)
     names = _score_names(row, measured)
     found = results(measured, scope.arms, scope.tasks, names)
-    waits = await _waits_for(settings, session, project) if listed.state == ComparisonState.WAITING else None
+    waiting = (
+        await waiting_of(settings, session, project, row) if listed.state == ComparisonState.WAITING else Waiting()
+    )
+    config = await config_now(settings, session, project.name)
     return ComparisonOut(
         **listed.model_dump(),
-        waits_for=waits,
+        waits_for=waiting.reason,
+        ready_tasks=waiting.ready_tasks,
+        ahead=waiting.ahead,
+        declared=config is not None and undeclared(scope, config) is None,
+        cost_usd=await _cost(session, counted),
         too_few_runs=too_few(found),
         score_names=names,
         results=found,
         task_results=await _task_results(session, tasks, scope, measured, names),
     )
+
+
+async def _cost(session: AsyncSession, counted: Sequence[CountedRun]) -> float:
+    query = select(func.sum(Run.cost_usd)).where(Run.id.in_([run.run_id for run in counted]))
+    return float(await session.scalar(query) or 0)
 
 
 def _score_names(row: Comparison, runs: Sequence[MeasuredRun]) -> list[str]:
@@ -153,40 +164,26 @@ async def _task_results(
 ) -> list[ComparedTask]:
     keys = [task.task_key for task in tasks]
     query = (
-        select(BenchmarkTask.task_key, MirroredTask.title, BenchmarkTask.deleted_at)
+        select(BenchmarkTask.task_key, MirroredTask.title, BenchmarkTask.copied_from, BenchmarkTask.deleted_at)
         .outerjoin(MirroredTask, MirroredTask.key == BenchmarkTask.task_key)
         .where(BenchmarkTask.task_key.in_(keys))
     )
-    known = {key: (title, deleted) for key, title, deleted in await session.execute(query)}
+    known = {key: rest for key, *rest in await session.execute(query)}
     found: list[ComparedTask] = []
     for task in tasks:
-        title, deleted = known.get(task.task_key, (None, None))
+        title, copied_from, deleted = known.get(task.task_key, (None, None, None))
         own = [run for run in measured if run.task_key == task.task_key]
         found.append(
             ComparedTask(
                 key=task.task_key,
                 title=title,
+                copied_from=copied_from,
                 deleted=deleted is not None,
                 left_out=task.left_out,
                 results=results(own, scope.arms, [task.task_key], names) if task.left_out is None else [],
             )
         )
     return found
-
-
-async def _waits_for(settings: Settings, session: AsyncSession, project: Project) -> ComparisonWait | None:
-    """Say why the project starts none of a waiting comparison's runs, as `start_next` would find it."""
-    member = await project_member(settings, session, project.name)
-    if member is None:
-        return None
-    if member.paused:
-        return ComparisonWait.PAUSED
-    if await candidates(settings, session, member):
-        return ComparisonWait.READY_TASKS
-    going = select(Run.id).where(
-        Run.project_id == project.id, Run.status.in_(ACTIVE_STATUSES), Run.trigger.in_(BACKGROUND)
-    )
-    return ComparisonWait.BACKGROUND_RUNS if await session.scalar(going.limit(1)) is not None else None
 
 
 async def comparison_runs(
@@ -208,6 +205,7 @@ async def comparison_runs(
             Run.cost_usd,
             Run.machine_seconds,
             Run.created_at,
+            Run.ended_at,
             Run.config_version,
             Run.fact_version,
             (Run.created_at < scope.started_at).label("before"),

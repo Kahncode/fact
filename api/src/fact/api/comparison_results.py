@@ -9,8 +9,12 @@ Each task is compared with itself, then the changes are combined, so a large tas
 or a time's change is relative (-0.2: a fifth less), combined as a geometric mean, so that twice and half cancel out;
 a score's is a difference, as a score may be zero, combined as a mean. An arm's own value over several tasks is the
 mean of its tasks' medians; only its change compares the arms on the same tasks.
+
+A change is *clear* when the runs tell the two arms apart: the change is worked out again from runs drawn at random
+among each task's own, and most of the draws (`LEVEL`) fall on one side of no change. Fewer than `SPREAD` successful runs never do.
 """
 
+import random
 import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -21,6 +25,9 @@ from pydantic import BaseModel, Field
 ENOUGH = (
     5  # an arm's ended runs before its numbers say anything, as an experiment's arms (`docs/as-built/web-pages.md`)
 )
+DRAWS = 200
+SPREAD = 3  # successful runs of each arm before their spread says anything of chance
+LEVEL = 0.9
 
 
 @dataclass(frozen=True)
@@ -44,6 +51,7 @@ class ComparedMeasure(BaseModel):
     # both have it on
     change: float | None = None
     tasks: int = 0  # how many tasks that change was read on
+    clear: bool = False  # the runs tell that change from chance
 
 
 class ArmResult(BaseModel):
@@ -82,28 +90,49 @@ def _score(name: str) -> _Reading:
 COST, TIME = _relative(lambda run: run.cost_usd), _relative(lambda run: run.machine_seconds)
 
 
-def _median(runs: Sequence[MeasuredRun], reading: _Reading) -> float | None:
-    values = [value for run in runs if run.succeeded and (value := reading.of(run)) is not None]
-    return statistics.median(values) if values else None
+def _values(runs: Sequence[MeasuredRun], task: str, arm: str, reading: _Reading) -> list[float]:
+    """Return what the arm's successful runs of the task read."""
+    own = [run for run in runs if run.succeeded and run.task_key == task and run.arm == arm]
+    return [value for run in own if (value := reading.of(run)) is not None]
+
+
+def _is_clear(pairs: Sequence[tuple[list[float], list[float]]], reading: _Reading) -> bool:
+    """Whether the change over `pairs`, each a task's values of an arm and of the default, is more than chance."""
+    if any(sum(len(pair[side]) for pair in pairs) < SPREAD for side in (0, 1)):
+        return False
+    rng = random.Random(len(pairs))  # noqa: S311 - a statistic, the same at each read
+    drawn: list[float] = []
+    for _ in range(DRAWS):
+        medians = [[statistics.median(rng.choices(values, k=len(values))) for values in pair] for pair in pairs]
+        changes = [change for own, default in medians if (change := reading.change(own, default)) is not None]
+        if changes:
+            drawn.append(reading.combine(changes))
+    drawn.sort()
+    tail = int(len(drawn) * (1 - LEVEL) / 2)
+    return bool(drawn) and (drawn[tail] > 0 or drawn[-1 - tail] < 0)
 
 
 def _measure(runs: Sequence[MeasuredRun], arm: str, tasks: Sequence[str], reading: _Reading) -> ComparedMeasure | None:
     values: list[float] = []
     changes: list[float] = []
+    pairs: list[tuple[list[float], list[float]]] = []
     for task in tasks:
-        own, default = (
-            _median([run for run in runs if run.task_key == task and run.arm == each], reading)
-            for each in (arm, DEFAULT_VARIANT)
-        )
-        if own is None:
+        own, default = (_values(runs, task, each, reading) for each in (arm, DEFAULT_VARIANT))
+        if not own:
             continue
-        values.append(own)
-        if default is not None and arm != DEFAULT_VARIANT and (change := reading.change(own, default)) is not None:
+        values.append(statistics.median(own))
+        if not default or arm == DEFAULT_VARIANT:
+            continue
+        if (change := reading.change(values[-1], statistics.median(default))) is not None:
             changes.append(change)
+            pairs.append((own, default))
     if not values:
         return None
     return ComparedMeasure(
-        value=statistics.fmean(values), change=reading.combine(changes) if changes else None, tasks=len(changes)
+        value=statistics.fmean(values),
+        change=reading.combine(changes) if changes else None,
+        tasks=len(changes),
+        clear=_is_clear(pairs, reading),
     )
 
 

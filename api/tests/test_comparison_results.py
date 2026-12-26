@@ -45,6 +45,18 @@ def test_a_run_that_failed_counts_against_its_variant_and_measures_nothing() -> 
     assert (none.cost_usd, none.machine_seconds, none.scores) == (None, None, {})
 
 
+def test_a_change_is_clear_only_once_the_runs_tell_the_arms_apart() -> None:
+    def clear(cheap: list[float], default: list[float]) -> bool:
+        runs = [_run(BIG, "cheap", cost) for cost in cheap] + [_run(BIG, "default", cost) for cost in default]
+        found = results(runs, ARMS, (BIG,), [])[0].cost_usd
+        assert found is not None
+        return found.clear
+
+    assert clear([5, 5.2, 5.4], [10, 10.2, 10.4])
+    assert not clear([8, 10, 12.5], [9, 10.4, 12])  # they overlap
+    assert not clear([5], [10])  # one run each is luck
+
+
 def test_an_unknown_cost_is_no_cost() -> None:
     cheap, _ = results([_run(BIG, "default", 10), _run(BIG, "cheap", None)], ARMS, (BIG,), [])
 
