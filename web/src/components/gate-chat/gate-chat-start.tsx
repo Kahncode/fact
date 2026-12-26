@@ -63,7 +63,7 @@ export function GateFirstMessage({
       error={start.error}
       discard={false}
       empty={
-        <Empty title={`Gate ${chat.gate_id} asks`} sketch="cups" size="section">
+        <Empty title="The run asks" sketch="cups" size="section">
           {chat.question || "Talk it through before you answer."}
         </Empty>
       }

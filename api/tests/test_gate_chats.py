@@ -115,6 +115,7 @@ async def test_chat_opens_empty_and_its_first_message_starts_one_session_per_gat
     assert {(repo.full_name, repo.branch) for repo in spec.repos} == {("acme/home", own_branch)}
     assert (spec.task_branch, spec.plan_task) == ("fact/gh-7", GATED)  # the gated run's: read, and planned for
     assert QUESTION in spec.opening_context
+    assert spec.task.title == GATED  # its task's title, a key until the mirror holds the task
     assert spec.resume_message is not None
     assert spec.resume_message.text == FIRST  # the first turn's prompt
     # the CI log is data: its attempt to close the block is escaped, so one block closes, after it
