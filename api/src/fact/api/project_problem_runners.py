@@ -6,6 +6,7 @@ from fact.api.project_problem_items import RUNNER_HELD, machine_of
 from fact.api.project_problem_model import ProblemCase, ProblemState, ProjectProblem, problem_of, refusal_of
 from fact.core.enums import NotificationSeverity
 from fact.core.models import Notification
+from fact.core.pools import GITHUB_POOL
 from fact.core.refusals import MACHINE_REFUSED
 
 # a runner's `machine` refusal in a few words, by its cause (`fact.worker.load_errors`)
@@ -26,17 +27,17 @@ def runner_problems(state: ProblemState) -> list[ProjectProblem]:
         if item.dedupe_key.startswith(MACHINE_REFUSED) and (machine := machine_of(item.dedupe_key)):
             refused.setdefault(machine, item)
     pools_of, holds, working = _pools_without(state, refused)
-    first = state.pools[0].pool
-    known = {pool.pool for pool in state.pools}
+    served = {pool.pool for pool in state.pools if pool.pool_type != GITHUB_POOL}
     found = []
     for machine in sorted({*refused, *holds}):
         refusal = refusal_of(refused[machine]) if machine in refused else None
-        named = refusal.pool if refusal is not None and refusal.pool in known else None
-        # a refused machine no pool lists now: the pool its refusal names, else the project's first
-        pools = pools_of.get(machine) or [named or first]
+        named = [refusal.pool] if refusal is not None and refusal.pool in served else []
+        pools = pools_of.get(machine) or named  # a refused machine no pool lists now: the pool its refusal names
         stopped = [pool for pool in pools if pool not in working]
-        problem = _problem(state, machine, refused.get(machine), holds.get(machine, ""), stopped=bool(stopped))
-        found.append(problem.model_copy(update={"pool": (stopped or pools)[0]}))
+        # its pool unknown, any of the project's could be it: held only while none of them works
+        held = bool(stopped) if pools else bool(served) and not working
+        problem = _problem(state, machine, refused.get(machine), holds.get(machine, ""), stopped=held)
+        found.append(problem.model_copy(update={"pool": next(iter(stopped or pools), None)}))
     return found
 
 

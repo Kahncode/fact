@@ -7,6 +7,7 @@ from fact.api.project_problem_model import ProblemState
 from fact.api.project_problem_runners import runner_problems
 from fact.core.capacity import RunnerSeen
 from fact.core.model_columns import utcnow
+from fact.core.models import Notification
 from fact.core.scheduler import PoolLoad
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -45,6 +46,22 @@ def test_a_runners_problem_is_an_error_while_no_runner_of_its_own_pool_works() -
 
     assert (alone.severity, alone.pool) == ("error", "fact/docker")
     assert (beside.severity, beside.pool) == ("warning", "fact/docker")
+
+
+def test_a_gone_machine_refused_for_no_named_pool_is_an_error_only_while_no_pool_of_the_project_works() -> None:
+    works = RunnerSeen(machine_id="m2", slots=1, free=1, last_seen=utcnow())
+    refusal = {"class": "machine", "machine_id": "m1", "pool": None}
+    refused = Notification(dedupe_key="machine_refused:fact:m1:docker", title="Docker", body="", refusal=refusal)
+
+    def severity(*runners: RunnerSeen) -> str:
+        pools = [
+            PoolLoad(pool="fact/a", project="fact", pool_type="github", max_concurrent_runs=1),
+            PoolLoad(pool=POOL, project="fact", pool_type="runner", max_concurrent_runs=1, runners=list(runners)),
+        ]
+        (problem,) = runner_problems(ProblemState("fact", pools=pools, notifications=[refused]))
+        return problem.severity
+
+    assert (severity(), severity(works)) == ("error", "warning")
 
 
 async def test_a_project_runners_machine_refusal_is_the_projects_and_not_the_factorys(

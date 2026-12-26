@@ -29,16 +29,10 @@ function useProject(name: string | null | undefined): Project | undefined {
   return name ? known.data : undefined;
 }
 
-/** A file or folder of the project's home on GitHub, at the refused SHA (its default branch when unknown). */
-function githubUrl(
-  project: Project,
-  sha: string | null | undefined,
-  path: string,
-  line?: number | null,
-) {
+/** A file of the project's home on GitHub, at the refused SHA (its default branch when unknown). */
+function githubUrl(project: Project, sha: string | null | undefined, path: string) {
   const ref = sha ?? homeBranch(project);
-  if (path === FACT_DIR) return `https://github.com/${project.home_repo}/tree/${ref}/.fact`;
-  return `https://github.com/${project.home_repo}/blob/${ref}/${path}${line ? `#L${String(line)}` : ""}`;
+  return `https://github.com/${project.home_repo}/blob/${ref}/${path}`;
 }
 
 function External({ href, children }: { href: string; children: ReactNode }) {

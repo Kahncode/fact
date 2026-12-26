@@ -118,6 +118,8 @@ A runner sends its refusals through `POST /api/v1/runner/notifications`, with it
 
 A `machine` refusal becomes a `runner_problem` item of the project whose pool the refusal names, keyed `machine_refused:<project>:<machine id>:<cause>`. When it names none of the runner's pools, each project of its pools gets one, since every project's members must see it in their own banner.
 
+A machine that disconnects with its refusal open is in no pool's list any more. Its problem is judged on the pool the refusal names; when it names none, it is an error only while no runner of any of the project's pools can work.
+
 ### Resolving a refusal
 
 The worker that sent a refusal resolves it once the cause passes, since only that worker sees it pass. No route lets a person resolve a notification by hand.
