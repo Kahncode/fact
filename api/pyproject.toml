@@ -7,7 +7,7 @@ dependencies = [
     "fact-core",
     "fastapi[standard]",
     "posthog==8.17.0",
-    "sse-starlette>=3.7.1",
+    "sse-starlette>=4.0.1",
     "temporalio>=1.38.0",
     "uvicorn[standard]",
 ]
