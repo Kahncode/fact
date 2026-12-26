@@ -204,6 +204,8 @@ An advisory lock goes with its connection, so a holder that died lets go at once
 
 A call that finds the project held leaves a request and returns: a `pool_requests` row on Postgres, the lease's `again` flag on SQLite. On Postgres the holder looks for one before letting go and once more after its commit, so no call is lost. An advisory lock cannot carry a flag, hence the separate table.
 
+A task's start takes a lock of its own around its check for an active run and its insert ([the run row](run-start.md#the-run-row)): an advisory lock keyed by the project and the task on Postgres, the one write lock on SQLite.
+
 ## Migrations
 
 Migrations are Alembic revisions in `core/migrations/versions/`. The URL comes from the settings, and a missing data folder is created. The commands are in `core/README.md`.

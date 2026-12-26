@@ -2,12 +2,15 @@
 
 from typing import Any
 
+from fact.api import run_instructions
 from fact.api.dry_start import BenchmarkStart, DryStart
 from fact.api.mirror import store as mirror_store
 from fact.api.pool_loads import record_grant
 from fact.api.run_start import FoundTask, next_run_number, run_experiments, workflow_id
+from fact.api.run_start_checks import refuse_active
 from fact.api.schedule_switch import is_off
 from fact.api.slots import clear
+from fact.api.task_start_lock import lock_task_start
 from fact.core.benchmarks import BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
@@ -60,9 +63,17 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     run_id: str | None = None,
     pool: str | None = None,
     waiting_start: dict[str, Any] | None = None,
+    author: str = "",
+    instructions: str = "",
 ) -> Run:
     """
     Insert the run as `queued` under the next free workflow id; its first activity updates this row.
+
+    409 when the task has an active run. The check and the insert are one step: both are under the task's lock
+    (`fact.api.task_start_lock`), which this function's commit or rollback ends. The caller's transaction must be
+    committed already.
+
+    `instructions`: a person's, `author`'s, for this run, stored pending in the same commit: a refused start leaves none.
 
     `run_id`: the id it takes, a prepared chat's (`fact.api.prepared_sessions`); a new one when it is taken.
 
@@ -86,6 +97,8 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     by_factory = scheduled or restart or scores is not None or benchmark is not None
     for _ in range(RESERVE_ATTEMPTS):
         run_id, reserved = reserved or new_id(), None
+        await _claim(session, found, project_id)
+        await run_instructions.add(session, found.ref.name, task.key, author, instructions)
         run = Run(
             id=run_id,
             workflow_id=workflow_id(task.key, await next_run_number(session, task.key)),
@@ -132,6 +145,16 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             continue
         return run
     raise HTTPException(status.HTTP_409_CONFLICT, f"Could not reserve a workflow id for {task.key}")
+
+
+async def _claim(session: AsyncSession, found: FoundTask, project_id: int) -> None:
+    """Take the task's start lock, then refuse (409) a task with an active run, the lock let go."""
+    await lock_task_start(session, project_id, found.check.task.key)
+    try:
+        await refuse_active(session, found)
+    except HTTPException:
+        await session.rollback()
+        raise
 
 
 async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) -> None:

@@ -10,7 +10,6 @@ again, routes it and fills this same row (`fill`), which waits again when Tempor
 
 from typing import Any
 
-from fact.api import run_instructions
 from fact.api.events import ChangeType, changed
 from fact.api.pool_loads import record_grant
 from fact.api.run_start import FoundTask, run_experiments
@@ -64,10 +63,18 @@ async def wait(  # noqa: PLR0913 - the start's facts
 ) -> Run:
     """Reserve the run of a person's start in a quiet project; 409 for a task with an active run."""
     await refuse_start(settings, session, found, scheduled=False)
-    await run_instructions.add(session, found.ref.name, found.check.task.key, author, instructions)
-    await session.commit()
+    await session.commit()  # the reads end here: `_reserve` takes the task's lock first
     run = await _reserve(
-        session, found, "", scheduled=False, plan=False, restart=False, user=user, waiting_start=asked.stored()
+        session,
+        found,
+        "",
+        scheduled=False,
+        plan=False,
+        restart=False,
+        user=user,
+        waiting_start=asked.stored(),
+        author=author,
+        instructions=instructions,
     )
     log.info("start_waits_for_runner", run_id=run.id, workflow_id=run.workflow_id, project=found.ref.name)
     return run

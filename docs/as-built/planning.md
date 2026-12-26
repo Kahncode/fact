@@ -33,7 +33,7 @@ A session task never queues, and only a planning start may run it.
 
 Plan on a closed session task is Continue. A dropped one reopens and starts afresh. A completed one stays as it was: a new session task starts, whose first context is the old conversation and the keys of the tasks it created.
 
-A start that fails leaves nothing new. A new session task no run references is deleted; one that a failed start's run references is closed instead, since the run is kept; a reopened one closes again with its earlier reason.
+A start that fails leaves nothing new. A new session task no run references is deleted; one that a failed start's run references is closed instead, since the run is kept; a reopened one closes again with its earlier reason. A task another start already runs is left open, as that run's: two starts of one session task at once give one run and one refusal.
 
 A project's list of closed tasks leaves session tasks out unless it asks for `state=closed` ([Task mirror](task-mirror.md)).
 

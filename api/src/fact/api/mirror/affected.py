@@ -18,8 +18,9 @@ from dataclasses import dataclass, field
 
 from fact.api.mirror.compute import Rows, seen
 from fact.api.mirror.links import MAX_ANCESTORS, descendants, load_links, lowered, namers
+from fact.api.task_start_lock import take_write_lock
 from fact.core.task_mirror_models import MirroredTask, TaskLinkType
-from sqlalchemy import false, func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -69,8 +70,7 @@ class Reader:
     async def _take_turn(self) -> None:
         """Take SQLite's one write lock before reading: it has no row locks, and leaves out the `FOR UPDATE`."""
         if self.session.get_bind().dialect.name == "sqlite":
-            nothing = update(MirroredTask).where(false()).values(minimal=MirroredTask.minimal)
-            await self.session.execute(nothing.execution_options(synchronize_session=False))
+            await take_write_lock(self.session)
 
 
 async def waiting_set(reader: Reader, changed: set[str], moved: set[str]) -> set[str]:

@@ -7,13 +7,16 @@ ends with it.
 The world is planning's (`planning_env`): `acme` on pool `local`, a fake Temporal.
 """
 
+import asyncio
 from collections.abc import AsyncIterator, Iterator
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
 from chat_endings_env import proposal_state
+from fact.api.routers import run_start
 from fact.core.action_steps import ACTION_KEY
 from fact.core.models import Project, Run, Step
 from fact.core.payload_text import UNTRUSTED_CLOSE
@@ -211,3 +214,24 @@ async def test_opening_a_gates_chat_prepares_its_session_once_and_the_first_mess
     assert (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json() == []  # no chat before its message
     started = (await _start(client, run_id)).json()
     assert started["run_id"] == prepared.run.run_id  # type: ignore[attr-defined] - its run takes the prepared session
+
+
+async def test_two_first_messages_at_once_open_one_chat_and_leave_its_task_to_it(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_id, _ = await _gated(app)
+    assert (await _start(client, run_id)).status_code == HTTPStatus.CREATED  # makes the chat's task, once
+    key = (await client.get(_chat(run_id))).json()["key"]
+    await finish(client, (await client.get(_chat(run_id))).json()["run_id"], "stopped")
+    both, pick = asyncio.Barrier(2), run_start.start_pick
+
+    async def together(*args: Any) -> Any:  # noqa: ANN401 - both starts found no run going
+        async with asyncio.timeout(10):
+            await both.wait()
+        return await pick(*args)
+
+    monkeypatch.setattr(run_start, "start_pick", together)
+    answers = await asyncio.gather(_start(client, run_id, "one"), _start(client, run_id, "two"))
+
+    assert sorted(a.status_code for a in answers) == [HTTPStatus.CREATED, HTTPStatus.CONFLICT]
+    assert (await task_row(app, key))[0] == "open"  # the refused start leaves the task the other one's run works on
