@@ -137,7 +137,7 @@ The total Runs shows is the number clicked. The count and the filter share one r
 | What a run costs | The day's runs, most expensive first |
 | The stage panel's attempts | The runs with that many, or with more than one |
 
-A link from the merged chart filters Runs by the day of the merge, not of the run's creation, since a day's merges hold runs started on other days.
+A link from the merged chart filters Runs by the day of the merge, not of the run's creation, since a day's merges hold runs started on other days. In the same way, the links of How long a run takes and What a run costs filter by the run's end, and those of Cost per day by the days its steps cost something, for a day and for a legend entry's whole window alike: a run created before the window and ended in it is counted, so it is listed.
 
 There is no link where a number does not count runs, or where a click already does something else: tasks done, the cost tiles, human actions (notifications), tokens (steps), the stage graph's nodes (they open the panel), and a version's row (it picks the version).
 
