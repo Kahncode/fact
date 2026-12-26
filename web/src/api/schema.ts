@@ -1003,7 +1003,7 @@ export interface paths {
         };
         /**
          * List Comparisons
-         * @description Return the project's comparisons, newest first: a page of at most `limit` after `offset`.
+         * @description Return the project's comparisons, or an experiment's, newest first: a page of `limit` after `offset`.
          */
         get: operations["list_comparisons_api_v1_projects__project__comparisons_get"];
         put?: never;
@@ -4405,6 +4405,11 @@ export interface components {
             /** Change */
             change?: number | null;
             /**
+             * Clear
+             * @default false
+             */
+            clear: boolean;
+            /**
              * Tasks
              * @default 0
              */
@@ -4428,6 +4433,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Ended At */
+            ended_at?: string | null;
             /** Fact Version */
             fact_version?: string | null;
             /** Id */
@@ -4447,6 +4454,8 @@ export interface components {
          * @description A task of a comparison, and its own results; none when it was left out.
          */
         ComparedTask: {
+            /** Copied From */
+            copied_from?: string | null;
             /**
              * Deleted
              * @default false
@@ -4458,6 +4467,8 @@ export interface components {
             left_out?: string | null;
             /** Results */
             results?: components["schemas"]["ArmResult"][];
+            /** Runs */
+            runs?: components["schemas"]["CountedTaskRun"][];
             /** Title */
             title?: string | null;
         };
@@ -4485,6 +4496,15 @@ export interface components {
          * @description One comparison with what it measured: each variant's line, then the default's, over every task and per task.
          */
         ComparisonOut: {
+            /**
+             * Ahead
+             * @default 0
+             */
+            ahead: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Declared */
+            declared: boolean;
             /** End Reason */
             end_reason?: string | null;
             /** Ended At */
@@ -4493,8 +4513,17 @@ export interface components {
             experiment: string;
             /** Id */
             id: number;
-            /** Report */
-            report?: null;
+            /**
+             * More Ready
+             * @default false
+             */
+            more_ready: boolean;
+            /**
+             * Ready Tasks
+             * @default 0
+             */
+            ready_tasks: number;
+            report?: components["schemas"]["ComparisonReport"] | null;
             /** Results */
             results: components["schemas"]["ArmResult"][];
             /** Runs */
@@ -4523,6 +4552,7 @@ export interface components {
             too_few_runs: boolean;
             /** Variants */
             variants: string[];
+            verdict?: components["schemas"]["ComparisonVerdict"] | null;
             waits_for?: components["schemas"]["ComparisonWait"] | null;
         };
         /**
@@ -4544,6 +4574,28 @@ export interface components {
             runs_going: number;
             /** Runs Left */
             runs_left: number;
+            /** Tasks Done */
+            tasks_done?: components["schemas"]["TaskRunsDone"][];
+        };
+        /**
+         * ComparisonReport
+         * @description An agent's report on a comparison: nothing writes one yet.
+         */
+        ComparisonReport: {
+            next_step: components["schemas"]["NextStep"];
+            /** Ranking */
+            ranking: components["schemas"]["RankedVariant"][];
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Report */
+            report: string;
+            /** Run Id */
+            run_id: string;
+            /** Summary */
+            summary: string;
         };
         /**
          * ComparisonRow
@@ -4578,6 +4630,7 @@ export interface components {
             tasks: string[];
             /** Variants */
             variants: string[];
+            verdict?: components["schemas"]["ComparisonVerdict"] | null;
         };
         /**
          * ComparisonState
@@ -4593,6 +4646,15 @@ export interface components {
             experiment: string;
             /** Id */
             id: number;
+        };
+        /**
+         * ComparisonVerdict
+         * @description What a comparison's report concludes, in the list.
+         */
+        ComparisonVerdict: {
+            next_step: components["schemas"]["NextStep"];
+            /** Summary */
+            summary: string;
         };
         /**
          * ComparisonWait
@@ -4629,6 +4691,18 @@ export interface components {
             confirmed_by?: string | null;
             /** Full Name */
             full_name: string;
+        };
+        /**
+         * CountedTaskRun
+         * @description A run that counts in a task's results.
+         */
+        CountedTaskRun: {
+            /** Id */
+            id: string;
+            outcome?: components["schemas"]["RunOutcome"] | null;
+            status: components["schemas"]["RunStatus"];
+            /** Variant */
+            variant: string;
         };
         /**
          * CurrentEdit
@@ -5484,6 +5558,8 @@ export interface components {
         ImproveCounts: {
             /** Benchmarks */
             benchmarks: number;
+            /** Comparisons */
+            comparisons: number;
             /** Experiments */
             experiments: number;
             /** Scorers */
@@ -5781,6 +5857,12 @@ export interface components {
             /** Started */
             started?: components["schemas"]["RunStarted"][];
         };
+        /**
+         * NextStep
+         * @description What a comparison's report recommends.
+         * @enum {string}
+         */
+        NextStep: "ship" | "try_on_live_runs" | "run_more" | "drop";
         /**
          * NotCounted
          * @description Why a run of a comparison counts in no result.
@@ -6897,6 +6979,13 @@ export interface components {
             choice?: string | null;
             /** Text */
             text: string;
+        };
+        /** RankedVariant */
+        RankedVariant: {
+            /** Reason */
+            reason: string;
+            /** Variant */
+            variant: string;
         };
         /** ReachableRepositories */
         ReachableRepositories: {
@@ -9008,6 +9097,16 @@ export interface components {
             status: string;
             trigger?: components["schemas"]["RunTrigger"] | null;
             waiting_for?: components["schemas"]["RunWait"] | null;
+        };
+        /**
+         * TaskRunsDone
+         * @description How many of the runs a comparison takes from a task ended already.
+         */
+        TaskRunsDone: {
+            /** Key */
+            key: string;
+            /** Runs Ended */
+            runs_ended: number;
         };
         /**
          * TaskSchedule
@@ -11500,6 +11599,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                experiment?: string | null;
             };
             header?: never;
             path: {

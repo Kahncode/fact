@@ -65,6 +65,11 @@ const PROJECT_PAGES: readonly {
     target: (project) => ({ to: "/projects/$project/improve/benchmarks", params: { project } }),
   },
   {
+    label: "Comparisons",
+    words: "improve variants benchmarks",
+    target: (project) => ({ to: "/projects/$project/improve/comparisons", params: { project } }),
+  },
+  {
     label: "Experiments",
     words: "improve variants",
     target: (project) => ({ to: "/projects/$project/improve/experiments", params: { project } }),

@@ -16,7 +16,7 @@
   const FULL = [
     ["default", "8 of 9", "$2.11", "", "17m 20s", "", "0.80", ""],
     ["sonnet", "8 of 9", "$1.38", "−35%", "17m 50s", UNSURE, "0.79", UNSURE],
-    ["haiku", "5 of 9", "$0.82", "−61%", "22m 20s", "+29%", "0.66", "−18%"],
+    ["haiku", "5 of 9", "$0.82", "−61%", "22m 20s", "+29%", "0.66", "−0.14"],
   ];
   const PART = [
     ["default", "3 of 4", "$2.24", "", "18m 40s", "", "0.80", ""],
@@ -75,9 +75,9 @@
 
   // per task: title, copied from, runs and figures of each variant once all ended
   const BY_TASK = [
-    ["Retry flaky checks once", "#214", [["default", "ppf", "$2.31", "", "19m 00s", "", "0.79", ""], ["sonnet", "ppp", "$1.50", "−35%", "19m 20s", "+2%", "0.80", "+1%"], ["haiku", "fpf", "$0.90", "−61%", "24m 30s", "+29%", "0.62", "−22%"]]],
-    ["Tidy the header", "#210", [["default", "ppp", "$0.62", "", "6m 10s", "", "0.88", ""], ["sonnet", "ppp", "$0.38", "−39%", "6m 00s", "−3%", "0.88", "0%"], ["haiku", "ppp", "$0.21", "−66%", "7m 20s", "+19%", "0.78", "−11%"]]],
-    ["Paginate the run list", "#198", [["default", "ppp", "$3.40", "", "27m 05s", "", "0.74", ""], ["sonnet", "pfp", "$2.26", "−34%", "28m 00s", "+3%", "0.70", "−5%"], ["haiku", "pff", "$1.35", "−60%", "35m 10s", "+30%", "0.59", "−20%"]]],
+    ["Retry flaky checks once", "#214", [["default", "ppf", "$2.31", "", "19m 00s", "", "0.79", ""], ["sonnet", "ppp", "$1.50", "−35%", "19m 20s", "+2%", "0.80", "+0.01"], ["haiku", "fpf", "$0.90", "−61%", "24m 30s", "+29%", "0.62", "−0.17"]]],
+    ["Tidy the header", "#210", [["default", "ppp", "$0.62", "", "6m 10s", "", "0.88", ""], ["sonnet", "ppp", "$0.38", "−39%", "6m 00s", "−3%", "0.88", "0"], ["haiku", "ppp", "$0.21", "−66%", "7m 20s", "+19%", "0.78", "−0.1"]]],
+    ["Paginate the run list", "#198", [["default", "ppp", "$3.40", "", "27m 05s", "", "0.74", ""], ["sonnet", "pfp", "$2.26", "−34%", "28m 00s", "+3%", "0.70", "−0.04"], ["haiku", "pff", "$1.35", "−60%", "35m 10s", "+30%", "0.59", "−0.15"]]],
   ];
   const SO_FAR = { default: ["ppf", "pqq", "qqq"], sonnet: ["pfq", "qqq", "qqq"], haiku: ["pqq", "rqq", "qqq"] };
   function byTask(state, phone) {
@@ -90,7 +90,7 @@
       return halted(state) ? each.replace(/[qr]/g, "") : each;
     };
     const known = (runs, r) => (runs.includes("p") ? cells(partial || state === "Too few runs" ? r.map((v, i) => ([3, 5, 7].includes(i) && v ? FEW : v)) : r) : [muted("—"), muted("—"), muted("—")]);
-    const out = state === LEFT_OUT ? `<span class="cap">Left out: its runs never reached the experiment's code, so they say nothing of its variants.</span>` : "";
+    const out = state === LEFT_OUT ? `<span class="cap">Left out: Its run succeeded without reaching the experiment's code, so it measured nothing of a variant.</span>` : "";
     const rows = BY_TASK.flatMap(([title, key, variants], i) => {
       const group = { group: `<span class="row" style="gap:4px 8px"><b>${title}</b>${taskRef(key)}${i === 2 ? out : ""}</span>` };
       return i === 2 && out ? [group] : [group, ...variants.map((r) => { const runs = runsOf(r, i); return [mono(r[0]), I.dots(runs), ...known(runs, r)]; })];
@@ -134,9 +134,9 @@
     const chat = I.chatAct("Chat", w, { to: ["chat", "Comparison's chat: starting"] });
     const analyze = I.chatAct("Analyze", w, { variant: "default" });
     const below = {
-      Waiting: callout("neutral", "time", "<b>Waiting for a turn.</b> 12 ready tasks wait too, and every 4th start goes to a background run. 1 is ahead of this one."),
-      "Ended early": callout("attention", "info", `<b>Ended early</b>: ${mono(NAME)} is no longer declared in ${mono(".fact/project.yaml")}, so its variants cannot run. What ran is kept.`),
-      "Experiment ended": callout("neutral", "info", `The experiment has ended: ${mono(NAME)} is no longer declared. This comparison is kept with its runs.`),
+      Waiting: callout("neutral", "time", "<b>Waiting for a turn.</b> 10 or more ready tasks wait too, and every 4th start goes to a background run. 1 comparison is ahead of this one."),
+      "Ended early": callout("attention", "info", `<b>Ended early</b>: The project no longer declares the experiment ${NAME}. What ran is kept.`),
+      "Experiment ended": callout("neutral", "info", `The experiment has ended: the project no longer declares ${mono(NAME)} with these variants. This comparison is kept with its runs.`),
     }[state] ?? "";
     return I.head({
       above: `Comparison of experiment <a href="#"${go("improve-experiment")}>${mono(NAME)}</a>`,

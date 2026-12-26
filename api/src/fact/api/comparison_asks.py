@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from typing import NoReturn
 
 from fact.api.benchmark_fills import current_key
-from fact.api.comparison_runs import CountedRun, Scope, counted_runs, unreached
-from fact.api.comparison_schemas import ComparisonAsk, ComparisonPreview, LeftOutTask
+from fact.api.comparison_runs import Scope, counted_runs, unreached
+from fact.api.comparison_schemas import ComparisonAsk, ComparisonPreview, LeftOutTask, TaskRunsDone
 from fact.api.comparison_steps import UNREACHED
 from fact.core.benchmarks import BenchmarksConfig, BenchmarkTask
 from fact.core.comparisons import Comparison, ComparisonTask
@@ -84,19 +84,17 @@ async def preview(session: AsyncSession, scope: Scope) -> ComparisonPreview:
     each = len(scope.arms) * scope.runs_each
     made = Counter(run.task_key for run in counted)
     left = {key: each - made[key] for key in kept}
+    done = Counter(run.task_key for run in counted if run.ended)
     return ComparisonPreview(
         runs_each=scope.runs_each,
         runs=len(kept) * each,
-        runs_ended=_ended(counted),
-        runs_going=len(counted) - _ended(counted),
+        runs_ended=done.total(),
+        runs_going=len(counted) - done.total(),
         runs_left=sum(left.values()),
         estimated_cost_usd=await _estimate(session, scope.project_id, left),
         left_out=[LeftOutTask(key=key, reason=UNREACHED) for key in scope.tasks if key in out],
+        tasks_done=[TaskRunsDone(key=key, runs_ended=done[key]) for key in kept],
     )
-
-
-def _ended(runs: list[CountedRun]) -> int:
-    return sum(run.ended for run in runs)
 
 
 async def _estimate(session: AsyncSession, project_id: int, left: dict[str, int]) -> float | None:
