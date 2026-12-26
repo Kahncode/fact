@@ -26,8 +26,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import LIVE_SESSION, RESUME, STEER, Harness
     from fact.core.step_inputs import AgentStepInput, StepInstructionsInput
     from fact.core.types import StepResult, WorkspaceHandle
-    from fact.sdk.asking import need_of, resume_context, stopped_by, superseded
     from fact.sdk.component import Component
+    from fact.sdk.needs import need_of, resume_context, stopped_by, superseded
     from fact.sdk.run_instructions import received, with_run_instructions
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.session_calls import Call, Options, Turn, past_limit, waited

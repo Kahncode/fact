@@ -22,6 +22,7 @@ from fact.api.auth.scope import refuse_pool_token, require_run_notification
 from fact.api.deps import get_session
 from fact.api.human_needs import ItemNeed, human_needs
 from fact.api.notification_resolve import notification_created
+from fact.core.chat_questions import ChatQuestionOption
 from fact.core.enums import DEFAULT_SEVERITY, HumanNeed, NotificationSeverity, NotificationType
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Run
@@ -71,6 +72,7 @@ class NotificationOut(BaseModel):
     human_need: HumanNeed | None = None
     approve_label: str | None = None  # a gate's own names for its two buttons, where its workflow gave them
     decline_label: str | None = None
+    options: list[ChatQuestionOption] | None = None  # the answers a gate's question offers; None when it is open
 
 
 async def _out(session: AsyncSession, *items: Notification) -> list[NotificationOut]:

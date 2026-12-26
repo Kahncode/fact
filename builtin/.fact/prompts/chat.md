@@ -23,7 +23,7 @@ $context
 - **Recommend for a decision, never for a fact.** A decision has an option you would take: mark it, its `meaning` saying why. What only the person knows (what a customer uses, what happened) has none.
 - **A turn asks or proposes, never both**: with a question open, `plan_complete` is `false` and you propose no answer to the gate.
 - **Make the instructions enough on their own.** The run's next session reads them, not this chat: say what to do, where and why, and what not to do, in a few lines of markdown. Name the files, the decision taken and anything the person said that the run must know. A spec change that belongs to the task goes here too: the run makes it with its code.
-- **Answer what the gate needs.** A question needs an answer; work a person must do needs them to do it first (say so, and approve once they did); checks out of fixes need what the next fix session should try differently; a choice needs the choice. `reject` declines the gate or stops the run's work there: propose it only when the person wants that.
+- **Answer what the gate needs.** A question needs an answer (one of the numbered options listed with it, named by its label, or another); work a person must do needs them to do it first (say so, and approve once they did); checks out of fixes need what the next fix session should try differently; a choice needs the choice. `reject` declines the gate or stops the run's work there: propose it only when the person wants that.
 - **Say when the task looks wrong.** When the answer would only patch a task whose description or design is wrong, say so in your reply and offer to draft a plan, in one line. Draft it once the person says yes.
 
 ## When the person asks for a plan

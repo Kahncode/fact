@@ -6086,6 +6086,8 @@ export interface components {
             link: string | null;
             /** Notification Type */
             notification_type: string;
+            /** Options */
+            options?: components["schemas"]["ChatQuestionOption"][] | null;
             /** Project Id */
             project_id: number | null;
             /** Read At */
@@ -9145,6 +9147,8 @@ export interface components {
             /** Notification Id */
             notification_id: number;
             notification_type: components["schemas"]["NotificationType"];
+            /** Options */
+            options?: components["schemas"]["ChatQuestionOption"][] | null;
             /** Run Id */
             run_id: string | null;
             /** Task Key */

@@ -15,10 +15,12 @@ It is a planning session, whose proposal is the gate's answer or a plan (`fact.c
 from dataclasses import dataclass
 from typing import Any
 
+from fact.api.human_needs import options_of
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.builtin_workflows import GATE_CHAT_WORKFLOW
+from fact.core.chat_questions import numbered_options
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
 from fact.core.models import Project, Run, Step
 from fact.core.notification_titles import task_name
@@ -49,7 +51,9 @@ class Gate:
 
     @property
     def question(self) -> str:
-        return str(self.details.get("summary") or "")
+        """What it asks, as its card shows it: a question's options numbered under it."""
+        listed = numbered_options(options_of(self.details))
+        return "\n\n".join(filter(None, [str(self.details.get("summary") or ""), listed]))
 
     @property
     def human_need(self) -> str | None:

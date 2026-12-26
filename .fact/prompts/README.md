@@ -59,6 +59,7 @@ Every session ends with a structured answer, checked against a JSON schema. It b
 - `human_need`: when blocked on a person, `action` or `instruction`.
 - `action`: the steps only a person can do. They do them and answer Done, which resumes the session.
 - `question`: what only a person can tell or decide. Their answer resumes the session.
+- `options`: with a `question`, 2 to 4 answers to pick from, each a `label` and its `meaning`, at most one `recommended`. The card answers with one click, and on the issue their number does. None for an open question.
 
 Without a `question` or an `action`, the `blocker` is asked as it stands. With none of them, `blocked` ends the run `needs_human`. `describe_change`, `classify`, `converse` and `report` sessions never ask. How a person is asked is in `docs/as-built/agent-sessions.md`.
 

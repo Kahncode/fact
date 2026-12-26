@@ -63,6 +63,7 @@ export function needOf(item: Notification): Need {
         : (needOfItem(item) ?? null),
     approve_label: item.approve_label ?? null,
     decline_label: item.decline_label ?? null,
+    options: item.options ?? null,
   };
 }
 

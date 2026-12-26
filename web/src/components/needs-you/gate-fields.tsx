@@ -12,7 +12,8 @@ export type Decision = "approve" | "reject";
 export interface GateControls {
   note: string;
   onNote: (note: string) => void;
-  onDecide: (decision: Decision) => void;
+  /** Send the decision with the note, or with `answer` in its place: the option picked. */
+  onDecide: (decision: Decision, answer?: string) => void;
   /** The decision being sent, until it settles; none while nothing is. */
   answering: Decision | undefined;
   error?: Error | null | undefined;

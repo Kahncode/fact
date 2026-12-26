@@ -5512,6 +5512,20 @@
             "title": "Notification Type",
             "type": "string"
           },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ChatQuestionOption"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
           "project_id": {
             "anyOf": [
               {
@@ -14071,6 +14085,20 @@
           },
           "notification_type": {
             "$ref": "#/components/schemas/NotificationType"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ChatQuestionOption"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
           },
           "run_id": {
             "anyOf": [

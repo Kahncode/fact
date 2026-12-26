@@ -64,7 +64,9 @@ export function GateFirstMessage({
       discard={false}
       empty={
         <Empty title="The run asks" sketch="cups" size="section">
-          {chat.question || "Talk it through before you answer."}
+          <p className="whitespace-pre-line">
+            {chat.question || "Talk it through before you answer."}
+          </p>
         </Empty>
       }
       placeholder={PLACEHOLDER}
