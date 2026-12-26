@@ -28,7 +28,7 @@ An incompatible project and the halt refuse every start.
 
 `fact.api.run_now_rule` is the one rule saying why a person may not start a task by hand, and its words. `POST /runs` answers 409 with them, and every task's answer carries them as `run_now_refusal` (null: it may), so the web shows Run now from it and keeps no rule of its own. A list decides it from the rows it already read.
 
-It refuses a task that is closed, a planning session's, a gate's chat or a person's, held (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency, or with an active run. A task at the failure cap whose label a person removed, one with a chat open and one in a paused project are not refused.
+It refuses a task that is closed, a planning session's, a gate's chat, a chat on results or a person's, held (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency, or with an active run. A task at the failure cap whose label a person removed, one with a chat open and one in a paused project are not refused.
 
 `override_deps` skips the ancestor and the dependencies. Plan and Chat are refused neither for a hold nor for an idea. The factory's own starts (the scheduler, restarts, dry, scoring and benchmark runs) and Run on a task have their own refusals: `start_task` applies this rule's hold, idea and ready checks only with `run_now`, which `POST /runs` sets unless the body is a scheduled start or a restart.
 
@@ -177,7 +177,7 @@ It reads the task afresh and accepts only an open idea, planned or ready task. I
 | whose change set is open | close or merge the PR on GitHub |
 | closed | nothing to do |
 | scheduled | switch it off |
-| of a planning session | discard the session |
+| of a planning session or a chat on results | discard the session or the chat |
 
 The task's chat can answer with Drop (`chat` in the body): the task's hold and the chat's planning run then refuse nothing. Dropping settles the task's open chat first, wherever it is asked ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)).
 

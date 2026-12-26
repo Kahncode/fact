@@ -12,7 +12,7 @@ Their workspace activities run on every pool of the project's that the runner se
 
 Their workflow worker also serves `fire_schedule`, which a scheduled task's Temporal Schedule starts and which has no run ([internal tasks](internal-tasks.md#firing)).
 
-A worker generation records each project it serves them for (`Generation.builtins`), and `Generation.versions()` lists their versions beside the projects' own. An older generation therefore keeps running while an AI edit or a gate's chat is open on it, and a restart serves them again whatever became of the project's `.fact/` ([upgrades](upgrades.md#when-a-generation-stops)).
+A worker generation records each project it serves them for (`Generation.builtins`), and `Generation.versions()` lists their versions beside the projects' own. An older generation therefore keeps running while an AI edit, a gate's chat or a chat on results is open on it, and a restart serves them again whatever became of the project's `.fact/` ([upgrades](upgrades.md#when-a-generation-stops)).
 
 Why their own deployment: a project's workflows and the built-ins change at different times, a pinned run of each finishes on its own build, and a refused `.fact/` must never stop AI edit, which is how a person fixes it.
 

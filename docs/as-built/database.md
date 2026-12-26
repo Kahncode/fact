@@ -124,7 +124,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 ### Run
 
 - `workflow_id`: the Temporal workflow's id, unique.
-- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat). Never scored, in an experiment or benchmarked.
+- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat, a chat on results). Never scored, in an experiment or benchmarked.
 - `trigger`: `manual`, `scheduler`, `plan`, `restart`, `score` or `benchmark`. A manual start resets the scheduler's failure count; a restart does not.
 - `started_by`, `started_by_user`: `person` or `scheduler` (the factory itself, a restart included), and which person.
 - `worker_version`, `home_sha`, `fact_version`, `config_version`: the version that ran it, down to the tree hash of its `.fact/`.
@@ -158,7 +158,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 ### Output
 
 - `key`: unique within the run, such as `change_set`.
-- `output_type`: a change set, a deployment, tasks, a proposal, a project, a saved session, a dry run's result, scores or a report.
+- `output_type`: a change set, a deployment, tasks, a proposal, a project, a saved session, a dry run's result, scores, a report, a session's last action or the ending a person took in a [chat on results](builtin-workflows.md#its-endings).
 - `state`, `pushed`, `url`, `data`: a change set's state is `open`, `merged` or `closed`, and its pull requests are in `data`.
 
 ### Notification

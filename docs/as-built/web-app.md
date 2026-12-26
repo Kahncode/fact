@@ -158,7 +158,7 @@ What no hint tells is polled, never in a hidden tab:
 | The API's version, the factory's halt, an upgrade | 1 min |
 | Lists and counts, a safety net for a lost hint | 5 min |
 
-Conversations, chat lists, a gate's chat and an AI edit have no fast poll: each recorded message sends its run's hint.
+Conversations, chat lists, a gate's chat, a chat on results and an AI edit have no fast poll: each recorded message sends its run's hint.
 
 ### Only what shows
 
