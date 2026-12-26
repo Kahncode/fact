@@ -236,7 +236,9 @@ An experiment compares every variant with its default arm (`lib/arm-change.ts`).
 
 New experiment, New scorer, Ship and Stop all end in AI edit, so they are an admin's. In fact, the first two only prefill its message, handed over in the history entry ([Web app](web-app.md)) and sent only by Send. Ship asks which variant to keep first, when there are several, wherever it then runs.
 
-A benchmark task and an experiment give `Page` a `header` of their own instead of a title. On a narrow window they are detail pages, without the sidebar, with Back to their list in the header.
+A scorer's page keeps the score shown and the order of its runs in the URL (`lib/scorer-search.ts`), each left out at its default: the score named as the scorer, else the first by name, and the latest runs first. While the scorer is `held` it shows its task's own Needs you card, read from the task, since that task is in no list.
+
+A benchmark task, an experiment and a scorer give `Page` a `header` of their own instead of a title. On a narrow window they are detail pages, without the sidebar, with Back to their list in the header.
 
 ## Settings
 

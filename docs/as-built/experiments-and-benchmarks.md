@@ -117,7 +117,16 @@ The workspace is prepared at the scorer's first `checkout`, so a scorer that cal
 
 A live run's result is the head its PRs were last pushed at, compared with its fork point from the default branch. A dry run's result is its bundles on their bases. A result that cannot be reached is named `missing`, and the clone goes back to its branch.
 
-`GET /api/v1/projects/{project}/scorers` lists the scorers with the score names each wrote, what its last run ran as, what asks for it, how many runs it scored and its cost over 30 days.
+`GET /api/v1/projects/{project}/scorers` lists the scorers with the score names each wrote, what its last run ran as, what asks for it, how many runs it scored, its cost over 30 days, and whether its task is held (`held`, the `fact:needs-human` label). `/scorers/{name}` gives one of them, or 404.
+
+`file_url` links the scorer's file on GitHub only in a project that extends no base: with one, the file may be the base's, and the scorer's row does not say which.
+
+The scorer's page reads one of its scores at a time (`fact.api.scorer_scores`), and a run counts once, by its latest value of that score, as in a benchmark:
+
+- `/scorers/{name}/weeks?score=` gives each week of the last 90 days, the median, lowest and highest value and the count, over live runs only. A run counts in the week it ended, not the week it was scored: Score past runs would otherwise pile old runs on today. Weeks start on Monday, UTC, and one without a scored run has no spread.
+- `/scorers/{name}/runs?score=&order=` gives a page of the runs it scored, dry ones included, `latest`, `lowest` or `highest` first, with the whole count.
+
+SQL does the filters, the median, the order and the page.
 
 ## Experiments
 
