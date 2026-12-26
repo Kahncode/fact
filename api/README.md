@@ -69,6 +69,7 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 - A new text or JSON column goes in `scrubbed_columns.SCRUBBED`, or in `scrubbed_columns.EXEMPT` with its reason.
 - Every write to runs, steps, notifications, projects or mirrored tasks publishes a change hint through the session class. A task's is sent only for a column in `task_hints.SHOWN`: add there one that a task list or a task's page starts to show. A write to any other table that changes what a page shows hints its run with `events.changed`, since the UI does not poll for it. A bulk `UPDATE` bypasses that, so it names its rows with `events.changed`. One that resolves or changes notifications also calls `push.checks.check_now` with their projects, so people's devices follow.
 - A process other than the API that writes those rows builds its sessions on an `events.Forwarder`.
+- A route that inserts a row and returns the first one when its unique key is taken flushes the insert inside the `try`, before any other query: a query flushes the row too, and raises the `IntegrityError` outside it. What only a new row causes comes after that flush. A savepoint publishes change hints before the commit ([how hints are made](../docs/as-built/artifacts-and-streams.md#how-hints-are-made)).
 - Read projects through `fact.api.projects`, never `Settings.projects`.
 - A new table keyed to a project or its runs is added to `project_delete.delete_rows`.
 - A mirror row is deleted only through `mirror.store.delete` or `store.remove`. Nothing sets `runs.task_id` to NULL.
