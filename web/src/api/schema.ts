@@ -8002,6 +8002,8 @@ export interface components {
              * @default 0
              */
             cost_usd: string;
+            /** File Url */
+            file_url?: string | null;
             /**
              * Held
              * @default false

@@ -17,13 +17,14 @@ from decimal import Decimal
 from fact.api.pools import project_config
 from fact.api.project_home import HomeError
 from fact.api.projects import ref_of
+from fact.api.tracker_links import GITHUB
 from fact.core import clock
 from fact.core.config_files import ConfigError
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunScore, Step
-from fact.core.project_config import ProjectConfig
-from fact.core.scorers import ScorerRow
+from fact.core.project_config import FACT_DIR, ProjectConfig
+from fact.core.scorers import SCORERS_DIR, ScorerRow
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from pydantic import BaseModel
@@ -47,6 +48,8 @@ class ScorerOut(BaseModel):
     used_by: list[str] = []  # the experiments that list it, then `benchmarks`
     runs_scored: int = 0  # the runs it wrote a score for, any version
     cost_usd: Decimal = Decimal(0)  # its scoring runs' cost over the last `COST_DAYS` days
+    # its file on GitHub; None in a project that extends a base, whose scorer it may be
+    file_url: str | None = None
     held: bool = False  # its task waits for a person: it scores nothing until they reschedule it
 
 
@@ -63,6 +66,12 @@ def _used_by(config: ProjectConfig | None, name: str) -> list[str]:
         return []
     used = [experiment for experiment, declared in config.experiments.items() if name in declared.scorers]
     return [*used, BENCHMARKS] if name in config.benchmarks.scorers else used
+
+
+def _file_url(config: ProjectConfig | None, project: Project, name: str) -> str | None:
+    if config is None or config.extends is not None:
+        return None
+    return f"{GITHUB}/{project.home_repo}/blob/HEAD/{FACT_DIR}/{SCORERS_DIR}/{name}.py"
 
 
 async def _scores(
@@ -139,6 +148,7 @@ async def _out(
             used_by=_used_by(config, row.name),
             runs_scored=counts.get(row.name, 0),
             cost_usd=await _cost(session, row.task_key),
+            file_url=_file_url(config, project, row.name),
             held=row.task_key.lower() in held,
         )
         for row in rows

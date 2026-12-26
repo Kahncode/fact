@@ -128,6 +128,23 @@ test("a burst of run hints refetches each query once per window of its group, at
   expect(reads()[3]).toBe(1);
 });
 
+test("a scorer's own task tells the scorers which are held, no other Improve read", async () => {
+  const improve = (...rest: string[]) => ({ key: ["runs", "improve", "demo", ...rest] });
+  const { reads } = await page([
+    improve("scorers"),
+    improve("scorers", "judge"),
+    improve("scorers", "judge", "weeks", "quality"),
+    improve("benchmarks"),
+  ]);
+
+  hint({ type: "task", id: "gh:acme/app#1" });
+  await pass(WINDOW_MS.list);
+  expect(reads()).toEqual([0, 0, 0, 0]);
+  hint({ type: "task", id: "fact:demo/scorer-judge" });
+  await pass(WINDOW_MS.list);
+  expect(reads()).toEqual([1, 1, 0, 0]);
+});
+
 test("a hidden tab reads nothing; shown again, what a hint made stale is read once, and nothing without one", async () => {
   const { reads } = await page([RUN, LIST, OTHER_RUN, { key: ["version"], poll: API_POLL_MS }]);
 
