@@ -1,5 +1,5 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
 import {
@@ -24,26 +24,36 @@ import { useAllowed } from "@/lib/access";
 const ITEM =
   "flex h-15 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs text-ink-muted outline-none focus-visible:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-sage-ink";
 
-/** A tab's icon, with its count over its corner. */
-function ItemIcon({ tab, count }: { tab: Pick<Tab, "icon">; count?: number | undefined }) {
+/** A tab's icon, with its count's badge over its corner. */
+function ItemIcon({ tab, badge }: { tab: Pick<Tab, "icon">; badge?: ReactNode }) {
   return (
     <span className="relative grid h-6 place-items-center px-3">
       <Icon name={tab.icon} className="size-5" />
-      {count !== undefined && count > 0 && (
-        <CountBadge value={count} className="absolute -top-2 left-1/2 ml-1" />
-      )}
+      {badge}
     </span>
   );
+}
+
+function Badge({ value }: { value: number }) {
+  return value > 0 && <CountBadge value={value} className="absolute -top-2 left-1/2 ml-1" />;
+}
+
+function NeedsYouBadge({ project }: { project: string }) {
+  return <Badge value={useNeedsYouCount(project)} />;
+}
+
+function YourTurnBadge({ project }: { project: string }) {
+  return <Badge value={useYourTurnCount(project)} />;
 }
 
 function BarLink({
   tab,
   project,
-  count,
+  badge,
 }: {
   tab: Pick<Tab, "label" | "to" | "exact" | "icon">;
   project?: string;
-  count?: number | undefined;
+  badge?: ReactNode;
 }) {
   return (
     <Link
@@ -52,30 +62,15 @@ function BarLink({
       activeOptions={{ exact: tab.exact }}
       className={ITEM}
     >
-      <ItemIcon tab={tab} count={count} />
+      <ItemIcon tab={tab} badge={badge} />
       {tab.label}
     </Link>
   );
 }
 
-/** Whether More's sheet is open, and its setter. */
-type MoreOpen = [boolean, Dispatch<SetStateAction<boolean>>];
-
-/**
- * More: the project's other tabs, in a sheet; current while one of them is open. Its open state is `BottomBar`'s: the
- * bar a signed-out visitor sees turns into a signed-in person's once the session is known, and a sheet opened before
- * that stays open.
- */
-function More({
-  project,
-  tabs,
-  state,
-}: {
-  project: string;
-  tabs: readonly Tab[];
-  state: MoreOpen;
-}) {
-  const [open, setOpen] = state;
+/** More: the project's other tabs, in a sheet; current while one of them is open. */
+function More({ project, tabs }: { project: string; tabs: readonly Tab[] }) {
+  const [open, setOpen] = useState(false);
   const matchRoute = useMatchRoute();
   const current = tabs.some((tab) =>
     matchRoute({ to: tab.to, params: { project }, fuzzy: !tab.exact }),
@@ -128,34 +123,27 @@ function Bar({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ProjectBar({ project, more }: { project: string; more: MoreOpen }) {
+/**
+ * A signed-out visitor of a public project reads no project summaries: no Inbox or Chats count. It is the one bar
+ * before and after the session is known, so its links stay the same elements and a tap in progress on one lands.
+ */
+function ProjectBar({ project }: { project: string }) {
   const tabs = useProjectTabs();
-  const yourTurn = useYourTurnCount(project);
-  const needsYou = useNeedsYouCount(project);
-  const counts: Record<string, number> = { Inbox: needsYou, Chats: yourTurn };
+  const { signedIn } = useAllowed();
+  const badges: Record<string, ReactNode> = signedIn
+    ? {
+        Inbox: <NeedsYouBadge project={project} />,
+        Chats: <YourTurnBadge project={project} />,
+      }
+    : {};
   return (
     <Bar label="Project">
       {tabs
         .filter((tab) => BAR_TABS.has(tab.label))
         .map((tab) => (
-          <BarLink key={tab.label} tab={tab} project={project} count={counts[tab.label]} />
+          <BarLink key={tab.label} tab={tab} project={project} badge={badges[tab.label]} />
         ))}
-      <More project={project} tabs={tabs.filter((tab) => !BAR_TABS.has(tab.label))} state={more} />
-    </Bar>
-  );
-}
-
-/** A signed-out visitor of a public project reads no project summaries: no Inbox count. */
-function PublicProjectBar({ project, more }: { project: string; more: MoreOpen }) {
-  const tabs = useProjectTabs();
-  return (
-    <Bar label="Project">
-      {tabs
-        .filter((tab) => BAR_TABS.has(tab.label))
-        .map((tab) => (
-          <BarLink key={tab.label} tab={tab} project={project} />
-        ))}
-      <More project={project} tabs={tabs.filter((tab) => !BAR_TABS.has(tab.label))} state={more} />
+      <More project={project} tabs={tabs.filter((tab) => !BAR_TABS.has(tab.label))} />
     </Bar>
   );
 }
@@ -167,7 +155,11 @@ function HomeBar() {
   return (
     <Bar label="Home">
       {tabs.map((tab) => (
-        <BarLink key={tab.label} tab={tab} count={tab.counts && counts[tab.counts]} />
+        <BarLink
+          key={tab.label}
+          tab={tab}
+          badge={tab.counts && <Badge value={counts[tab.counts]} />}
+        />
       ))}
     </Bar>
   );
@@ -176,11 +168,6 @@ function HomeBar() {
 /** The bottom bar of the page: a project's tabs inside one, Home's elsewhere. */
 export function BottomBar({ project }: { project: string | undefined }) {
   const { signedIn } = useAllowed();
-  const more = useState(false);
   if (project === undefined) return signedIn ? <HomeBar /> : null;
-  return signedIn ? (
-    <ProjectBar project={project} more={more} />
-  ) : (
-    <PublicProjectBar project={project} more={more} />
-  );
+  return <ProjectBar project={project} />;
 }
