@@ -408,7 +408,7 @@ One of a scorer's scores on its page, week by week: `MeasureChart`'s card and pl
 
 The scorer's name as written, in mono, over Score past runs, the page's primary button. Under it: what uses the scorer, its Needs you card while it is held, the score picker when it writes several, the `ScoreChart`, then the scored runs with a `Segmented` for Latest, Lowest and Highest. Why shows only when a run has a note, whole. A score's name reads as words (`scoreLabel`).
 
-In the Scorers list a held scorer has the Needs you `StatusChip` under its name.
+In the Scorers list a held scorer has the Needs you `StatusChip` beside its name, or under it on a narrow window.
 
 ### TaskPicker
 
@@ -416,7 +416,7 @@ In the Scorers list a held scorer has the Needs you `StatusChip` under its name.
 
 ### ChoiceButton
 
-A secondary `Button` opening a `Menu` of choices: Score past runs' ranges, or a scorer's score, where the button names the current choice and the menu marks it. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
+A `Button` opening a `Menu` of choices, `secondary` unless it is its page's primary button: Score past runs' ranges, or a scorer's score (`current`), where the button names the current choice and the menu marks it. A viewer may pick what is shown, as that writes nothing. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
 
 ### Recommendation
 

@@ -126,7 +126,7 @@ Each query belongs to a group, read from its key (`web/src/lib/refresh-groups.ts
 
 The end of the window, so the last hint is never lost. Why windows: an agent step writes its rows many times a second, and refetching every list on each hint made a local API unresponsive while runs were active. Insights' are the longest since each load reads every run of the period, and trends over days do not move with one run ([Insights](insights.md#windows)).
 
-Hints are narrowed too (`isStaleBy`). A step hint concerns only its run's own reads, the chat list and the chat counts. A run hint also concerns the lists, Insights, and the open task if the run may be its. A task hint concerns the task lists, that task's page, and the chats, which settle when their task closes.
+Hints are narrowed too (`isStaleBy`). A step hint concerns only its run's own reads, the chat list and the chat counts. A run hint also concerns the lists, Insights, and the open task if the run may be its. A task hint concerns the task lists, that task's page, and the chats, which settle when their task closes. A scorer's own task also concerns the reads that say whether a scorer is held: the scorers' list and a scorer's own, not its scores.
 
 The list of projects also refetches on a run's or a notification's hint, since either may change which projects are [starved](projects.md#a-starved-project). The inbox shows those as a row, so the list is as fresh as the inbox. One project's own reads refetch only on a project's hint.
 
