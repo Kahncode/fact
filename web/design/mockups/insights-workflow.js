@@ -135,7 +135,7 @@
 
   function inner(state, phone) {
     if (state === "Loading") return loading("Loading the insights…", { page: true });
-    if (state === "Error") return errorBox("Could not load the insights of standard.");
+    if (state === "Error") return errorBox("Could not load the insights of standard: the API did not answer.");
     if (state === "No runs in this range") {
       const none = (title, sketch) => `<section class="fx-chart">${sectionHead(title)}${empty(sketch, `No ${title.toLowerCase()} in this range`, "", "small")}</section>`;
       return `${none("Stages", "boat")}${none("Versions", "boat")}<section class="fx-chart">${sectionHead("Tokens")}${empty("clock", "No agent steps in this range", "", "small")}</section>`;

@@ -49,7 +49,9 @@ test("a task the API refuses shows its error at once, not after the retries", as
   renderTask("task:seed-running");
 
   const section = await screen.findByRole("region", { name: "Task" });
-  expect(await screen.findByText("Could not load task:seed-running.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Could not load task:seed-running: key: not a task key"),
+  ).toBeInTheDocument();
   expect(reads).toHaveLength(1); // the default retries would have asked 4 times before the error showed
   expect(section).not.toHaveTextContent("Loading the task…");
   expect(screen.getByRole("button", { name: /Try again/ })).toBeInTheDocument();

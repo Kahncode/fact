@@ -23,7 +23,7 @@
     const who = I.viewer(state);
     if (state === "Empty") return empty("folder", "No scorers yet", "Nobody is keeping score.", phone ? "section" : "page");
     if (state === "Loading") return loading("Loading the scorers…");
-    if (state === "Error") return errorBox("Could not load the scorers.");
+    if (state === "Error") return errorBox("Could not load the scorers: the API did not answer.");
     const started = state === "Scoring started" ? callout("neutral", "time", `${mono("code_quality")} will score 214 runs that ended in the last 30 days, in batches of 10, behind the ready tasks.`) : "";
     return started + (phone ? listRows() : rows(who));
   }

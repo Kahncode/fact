@@ -76,7 +76,7 @@
   const who = (state) => (state === "Public visitor" ? "public" : "admin");
   function body(state, phone) {
     if (state === "Loading") return loading("Loading the benchmark task…");
-    if (state === "Error") return errorBox("Could not load the benchmark task.");
+    if (state === "Error") return errorBox("Could not load the benchmark task: the API did not answer.");
     const compared = state === "In a comparison";
     const never = state === "Never run" || compared, first = state === "First runs", written = state === "Written by hand" || compared;
     const status = never ? ["queued", "Never run"] : first ? ["running", "Running, 1 of 3"] : ["passed", "Up to date"];

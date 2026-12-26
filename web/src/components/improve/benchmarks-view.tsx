@@ -10,13 +10,13 @@ import { Icon } from "@/components/icons";
 import { AddBenchmarkForm } from "@/components/improve/add-benchmark";
 import { LatestMeasure, ProgressChip, RunDots } from "@/components/improve/benchmark-cells";
 import { BenchmarkFill } from "@/components/improve/benchmark-fill";
-import { ActionError } from "@/components/improve/improve-actions";
 import { ImproveNav } from "@/components/improve/improve-nav";
 import { COST, scoreMeasures, TIME, type Measure } from "@/components/improve/measures";
 import { TaskLink } from "@/components/links";
 import { Page } from "@/components/page";
 import { WhyOff } from "@/components/plan/session-actions";
 import { Empty, LiveQuery } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { whyNoRun } from "@/lib/benchmark-history";
 import type { Column } from "@/lib/table";
@@ -186,7 +186,7 @@ export function BenchmarksView({ project }: { project: string }) {
         query={tasks}
         source="the benchmarks"
         loading="Loading the benchmarks…"
-        failed="Could not load the benchmarks."
+        failed="Could not load the benchmarks"
         quiet
       >
         {(data) =>

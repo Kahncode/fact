@@ -98,7 +98,7 @@ const IMPROVE = (() => {
   // The list screen.
   const LIST = ["Benchmark tasks", "Empty", "Loading", "Error", "Read viewer", "Public visitor", "Picking a view"];
   const listBody = (state, phone) =>
-    ({ Empty: () => empty("boat", "No benchmark tasks yet", "Same task, again and again.", phone ? "section" : "page"), Loading: () => loading("Loading the benchmarks…"), Error: () => errorBox("Could not load the benchmarks.") })[state]?.() ?? running + (phone ? listRows() : rows());
+    ({ Empty: () => empty("boat", "No benchmark tasks yet", "Same task, again and again.", phone ? "section" : "page"), Loading: () => loading("Loading the benchmarks…"), Error: () => errorBox("Could not load the benchmarks: the API did not answer.") })[state]?.() ?? running + (phone ? listRows() : rows());
   screen({
     id: "improve",
     area: "Improve",
@@ -123,7 +123,7 @@ const IMPROVE = (() => {
     const fields = write
       ? `${field("", { label: "Title", value: "Add a health check endpoint" })}<div class="stack" style="gap:4px"><label class="fx-label">Body</label>${textarea("", { rows: 4, value: "GET /health answers 200 with the version once the database answers." })}</div>${field("", { label: "Base commit of acme/atlas", value: "85c997c2a41e0d6b9f3c8e71d2a5b40f6e9c1a37", mono: true, help: "The full SHA its runs start at." })}`
       : copy;
-    const error = refused ? `<p role="alert" style="margin:0;font-size:14px;color:var(--status-failed)">Could not add the task: no task gh:acme/atlas#999 in atlas.</p>` : "";
+    const error = refused ? actionError("Could not add the task: no task gh:acme/atlas#999 in atlas.") : "";
     const ready = state !== "Add task: finding a task";
     return `<form class="fx-form" aria-label="Add task">${seg(["Copy a task", "Write one"], write ? "Write one" : "Copy a task")}${fields}${error}<div class="row" style="gap:8px">${btn("Add task", { variant: "default", size: "sm", icon: "add", disabled: !ready })}${btn("Cancel", { size: "sm" })}</div></form>`;
   }

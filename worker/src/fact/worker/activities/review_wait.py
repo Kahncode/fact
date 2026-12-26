@@ -30,6 +30,7 @@ from fact.core.github.pages import pages
 from fact.core.logging import bind_run, get_logger
 from fact.core.review_inputs import AwaitedApproval, ReviewEvent, WaitForReviewInput
 from fact.core.types import PRRef
+from fact.worker.github_errors import permanent, raise_for_github
 from fact.worker.outsiders import candidates, reply_once
 from fact.worker.poll_cache import PollCache
 from fact.worker.pr_heads import foreign, pr_head
@@ -39,8 +40,6 @@ from temporalio.exceptions import ApplicationError, ApplicationErrorCategory
 
 log = get_logger(__name__)
 
-PERMANENT_STATUSES = frozenset({401, 404, 422})  # bad credentials, PR or App not found, bad request
-UNAUTHORIZED = 401
 NOTHING_YET_MESSAGE = "nothing happened on the PRs yet: polling again"
 NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
 
@@ -123,8 +122,7 @@ class ReviewWaitActivities:
                     return ReviewEvent(pr=pr, review_event_type="approval_settled")
                 return event
         except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise ApplicationError(str(exc), non_retryable=True) from exc
+            raise_for_github(exc)
             log.warning("pr_poll_failed", pr=pr.url, error=str(exc))
             return None
         except httpx.HTTPError as exc:
@@ -159,9 +157,8 @@ async def _decide(  # noqa: PLR0913 - the PR as read, and what the run already h
     try:
         maintainers = await lookup.among(client, [a.login for a in actions])
     except (GitHubError, httpx.HTTPError) as exc:
-        status = getattr(exc, "status_code", None)
         msg = f"permission lookup failed, no author counted: {type(exc).__name__}: {exc}"
-        raise ApplicationError(msg, non_retryable=status == UNAUTHORIZED) from exc
+        raise ApplicationError(msg, non_retryable=isinstance(exc, GitHubError) and permanent(exc)) from exc
     outsiders = [a for a in actions if a.login not in maintainers]
     await reply_once(client, pr.repo, pr.number, outsiders, comments=[*inline, *conversation], slug=slug)
     return review_event(pr, body, reviews, handled, maintainers=maintainers, since=since, inline=inline)

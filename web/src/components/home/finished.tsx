@@ -21,7 +21,7 @@ function useLatest(projects: readonly string[]) {
     queries: projects.map((project) => latestFinishedQuery(project, HOME_SHOWN)),
     combine: (lists) => ({
       pending: lists.some((list) => list.isPending),
-      error: lists.some((list) => list.isError),
+      error: lists.find((list) => list.isError)?.error,
       refetch: () => {
         for (const list of lists) void list.refetch();
       },
@@ -52,7 +52,11 @@ export function HomeFinished({ project }: { project?: string | undefined }) {
         <Loading label="Loading the finished tasks…" />
       )}
       {latest.error && (
-        <ErrorState message="Could not load the finished tasks." onRetry={latest.refetch} />
+        <ErrorState
+          message="Could not load the finished tasks"
+          error={latest.error}
+          onRetry={latest.refetch}
+        />
       )}
       {!latest.pending && !latest.error && latest.rows.length === 0 && (
         <Empty title="No finished tasks yet" sketch="seedling" size="small" />

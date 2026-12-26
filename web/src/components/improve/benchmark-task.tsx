@@ -137,7 +137,11 @@ function Tabs({ project, task }: { project: string; task: Task }) {
         {tab === "task" && <BenchmarkText project={project} task={task} />}
         {tab !== "task" && read.isPending && <Loading label="Loading its runs…" />}
         {tab !== "task" && read.isError && (
-          <ErrorState message="Could not load its runs." onRetry={() => void read.refetch()} />
+          <ErrorState
+            message="Could not load its runs"
+            error={read.error}
+            onRetry={() => void read.refetch()}
+          />
         )}
         {tab === "results" && read.data && (
           <BenchmarkResults
@@ -191,7 +195,8 @@ export function BenchmarkTaskView({ project, taskKey }: { project: string; taskK
       {task.isPending && <Loading label="Loading the benchmark task…" />}
       {task.isError && (
         <ErrorState
-          message="Could not load the benchmark task."
+          message="Could not load the benchmark task"
+          error={task.error}
           onRetry={() => void task.refetch()}
         />
       )}

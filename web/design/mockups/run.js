@@ -140,7 +140,7 @@
   const notFound = () => page(pageHead("Not found") + empty("signpost", "There is no page here", "Wrong turn?", "page"), "narrow");
   function desktop(state) {
     if (state === "Loading") return loading("Loading the run…", { page: true });
-    if (state === "Error") return page(errorBox("Could not load the run."));
+    if (state === "Error") return page(errorBox("Could not load the run: the API did not answer."));
     if (state === "Not found") return notFound();
     return banner(state) + page(main(state));
   }
@@ -156,7 +156,7 @@
   }
   function phone(state) {
     if (state === "Loading") return loading("Loading the run…");
-    if (state === "Error") return errorBox("Could not load the run.");
+    if (state === "Error") return errorBox("Could not load the run: the API did not answer.");
     if (state === "Not found") return empty("signpost", "There is no page here", "Wrong turn?", "section");
     const run = runOf(state);
     const needs = GATES[state] ? K.needsCard(GATES[state], offFor(state)) : "";

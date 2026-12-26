@@ -79,7 +79,7 @@
     "Public visitor": () => H.BANNERS.public + home(),
     "Project switcher open": () => home() + H.switcherFloat(DATA.project),
     Loading: () => sections(loading("Loading the inbox…"), loading("Loading the queue…"), `<div class="fx-loading page" role="status"><span class="ring"></span><span>Loading the last 7 days…</span></div>`, loading("Loading the finished tasks…")),
-    Error: () => sections(errorBox("Could not load the inbox."), errorBox("Could not load the queue."), errorBox("Could not load the last 7 days."), errorBox("Could not load the finished tasks.")),
+    Error: () => sections(errorBox("Could not load the inbox: the API did not answer."), errorBox("Could not load the queue: the API did not answer."), errorBox("Could not load the last 7 days: the API did not answer."), errorBox("Could not load the finished tasks: the API did not answer.")),
     "Not found": () => HOME_PARTS.fill(empty("signpost", "No project named atlsa", "Never heard of it.", "page"), "narrow"),
   };
   HOME_PARTS.projectHome = { QUEUES, WEEKS, FINISHED, mine, byKey };

@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 import type { operations } from "@/api/schema";
 import { API_POLL_MS, RUNNER_POLL_MS } from "@/lib/refresh-times";
 
@@ -10,26 +10,19 @@ import { API_POLL_MS, RUNNER_POLL_MS } from "@/lib/refresh-times";
 
 export const projectsQuery = queryOptions({
   queryKey: ["projects"],
-  queryFn: async () => {
-    // The schema declares no error answer for this route, so look at the status, not `error`.
-    const { data, response } = await api.GET("/api/v1/projects");
-    if (!response.ok || !data) {
-      throw new Error(`could not load the projects: ${String(response.status)}`);
-    }
-    return data;
-  },
+  queryFn: () => answered(api.GET("/api/v1/projects"), "could not load the projects"),
 });
 
 /** The header badge: every unresolved notification, across projects (the inbox is global). */
 export const unresolvedCountQuery = queryOptions({
   queryKey: ["notifications", "count", { resolved: false }],
   queryFn: async () => {
-    const { data, error } = await api.GET("/api/v1/notifications", {
-      params: { query: { limit: 0 } },
-    });
-    if (error) {
-      throw new Error("could not count the notifications", { cause: error });
-    }
+    const data = await answered(
+      api.GET("/api/v1/notifications", {
+        params: { query: { limit: 0 } },
+      }),
+      "could not count the notifications",
+    );
     return data.count;
   },
 });
@@ -38,10 +31,10 @@ export const unresolvedCountQuery = queryOptions({
 export const needsYouCountsQuery = queryOptions({
   queryKey: ["notifications", "needs-you"],
   queryFn: async () => {
-    const { data, response } = await api.GET("/api/v1/needs-you-counts");
-    if (!response.ok || !data) {
-      throw new Error(`could not count what needs you: ${String(response.status)}`);
-    }
+    const data = await answered(
+      api.GET("/api/v1/needs-you-counts"),
+      "could not count what needs you",
+    );
     return Object.fromEntries(data.map((found) => [found.project, found.tasks]));
   },
 });
@@ -54,15 +47,13 @@ export const needsYouCountsQuery = queryOptions({
 export function projectProblemsQuery(project: string) {
   return queryOptions({
     queryKey: ["notifications", "problems", project],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/problems", {
-        params: { path: { project } },
-      });
-      if (error) {
-        throw new Error(`could not load the problems of ${project}`, { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/problems", {
+          params: { path: { project } },
+        }),
+        `could not load the problems of ${project}`,
+      ),
     refetchInterval: RUNNER_POLL_MS,
   });
 }
@@ -71,15 +62,13 @@ export function projectProblemsQuery(project: string) {
 export function projectQuery(name: string) {
   return queryOptions({
     queryKey: ["projects", name],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}", {
-        params: { path: { project: name } },
-      });
-      if (error) {
-        throw new Error(`could not load project ${name}`, { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}", {
+          params: { path: { project: name } },
+        }),
+        `could not load project ${name}`,
+      ),
   });
 }
 
@@ -87,15 +76,13 @@ export function projectQuery(name: string) {
 export function projectWorkflowsQuery(name: string) {
   return queryOptions({
     queryKey: ["projects", name, "workflows"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/workflows", {
-        params: { path: { project: name } },
-      });
-      if (error) {
-        throw new Error(`could not load the workflows of ${name}`, { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/workflows", {
+          params: { path: { project: name } },
+        }),
+        `could not load the workflows of ${name}`,
+      ),
   });
 }
 
@@ -105,13 +92,8 @@ export function projectWorkflowsQuery(name: string) {
  */
 export const projectActivityQuery = queryOptions({
   queryKey: ["runs", "project-activity"],
-  queryFn: async () => {
-    const { data, response } = await api.GET("/api/v1/project-activity");
-    if (!response.ok || !data) {
-      throw new Error(`could not load the projects' activity: ${String(response.status)}`);
-    }
-    return data;
-  },
+  queryFn: () =>
+    answered(api.GET("/api/v1/project-activity"), "could not load the projects' activity"),
 });
 
 export type NotificationQuery = NonNullable<
@@ -136,10 +118,7 @@ export function notificationsQuery(query: NotificationQuery) {
   return queryOptions({
     queryKey: ["notifications", "list", query],
     queryFn: async () => {
-      const { data, error } = await notificationPage(query);
-      if (error) {
-        throw new Error("could not load the notifications", { cause: error });
-      }
+      const data = await answered(notificationPage(query), "could not load the notifications");
       return data.items;
     },
   });
@@ -150,14 +129,8 @@ export const reachableRepositoriesQuery = queryOptions({
   queryKey: ["github", "repositories"],
   // read again whenever the page gets the focus: the person may have just installed the App in another tab
   refetchOnWindowFocus: "always",
-  queryFn: async () => {
-    // The schema declares no error answer for this route, so look at the status, not `error`.
-    const { data, response } = await api.GET("/api/v1/github/repositories");
-    if (!response.ok || !data) {
-      throw new Error(`could not list the repositories: ${String(response.status)}`);
-    }
-    return data;
-  },
+  queryFn: () =>
+    answered(api.GET("/api/v1/github/repositories"), "could not list the repositories"),
 });
 
 /** Whether a repository's default branch has `.fact/project.yaml`: New project asks the template's options when not. */
@@ -165,18 +138,12 @@ export function repositoryConfigQuery(fullName: string) {
   const [owner = "", name = ""] = fullName.split("/");
   return queryOptions({
     queryKey: ["github", "repositories", fullName, "config"],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET(
-        "/api/v1/github/repositories/{owner}/{name}/config",
-        {
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/github/repositories/{owner}/{name}/config", {
           params: { path: { owner, name } },
-        },
-      );
-      if (error) {
-        throw refusal(error, response);
-      }
-      return data;
-    },
+        }),
+      ),
   });
 }
 
@@ -184,19 +151,17 @@ export function repositoryConfigQuery(fullName: string) {
 export function notificationQuery(id: number, project?: string) {
   return queryOptions({
     queryKey: ["notifications", "one", id, project ?? null],
-    queryFn: async () => {
-      const { data, error } = project
-        ? await api.GET("/api/v1/projects/{project}/notifications/{notification_id}", {
-            params: { path: { project, notification_id: id } },
-          })
-        : await api.GET("/api/v1/notifications/{notification_id}", {
-            params: { path: { notification_id: id } },
-          });
-      if (error) {
-        throw new Error("could not load the notification", { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        project
+          ? api.GET("/api/v1/projects/{project}/notifications/{notification_id}", {
+              params: { path: { project, notification_id: id } },
+            })
+          : api.GET("/api/v1/notifications/{notification_id}", {
+              params: { path: { notification_id: id } },
+            }),
+        "could not load the notification",
+      ),
   });
 }
 
@@ -205,10 +170,10 @@ export function notificationCountQuery(query: NotificationQuery) {
   return queryOptions({
     queryKey: ["notifications", "count", query],
     queryFn: async () => {
-      const { data, error } = await notificationPage({ ...query, limit: 0 });
-      if (error) {
-        throw new Error("could not count the notifications", { cause: error });
-      }
+      const data = await answered(
+        notificationPage({ ...query, limit: 0 }),
+        "could not count the notifications",
+      );
       return data.count;
     },
   });
@@ -218,68 +183,52 @@ export function notificationCountQuery(query: NotificationQuery) {
 export function runQuery(runId: string) {
   return queryOptions({
     queryKey: ["runs", runId],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/runs/{run_id}", {
-        params: { path: { run_id: runId } },
-      });
-      if (error) {
-        throw new Error("could not load the run", { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/runs/{run_id}", {
+          params: { path: { run_id: runId } },
+        }),
+        "could not load the run",
+      ),
   });
 }
 
 /** Who is signed in (the header's user menu): the provider's name, email and avatar; all null for a local session. */
 export const sessionQuery = queryOptions({
   queryKey: ["session"],
-  queryFn: async () => {
-    const { data, response } = await api.GET("/api/v1/auth/session");
-    if (!response.ok || !data)
-      throw new Error(`could not load the session: ${String(response.status)}`);
-    return data;
-  },
+  queryFn: () => answered(api.GET("/api/v1/auth/session"), "could not load the session"),
   staleTime: Infinity,
 });
 
 /** The fact version and commit the API runs (the version line); polled, as an API restart sends no change hint. */
 export const versionQuery = queryOptions({
   queryKey: ["version"],
-  queryFn: async () => {
-    const { data, response } = await api.GET("/api/v1/version");
-    if (!response.ok || !data)
-      throw new Error(`could not load the version: ${String(response.status)}`);
-    return data;
-  },
+  queryFn: () => answered(api.GET("/api/v1/version"), "could not load the version"),
   refetchInterval: API_POLL_MS,
 });
 
 export function repositorySetupQuery(name: string) {
   return queryOptions({
     queryKey: ["projects", name, "repository-setup"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/repository-setup", {
-        params: { path: { project: name } },
-      });
-      if (error) {
-        throw new Error(`could not read the repository setup of ${name}`, { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/repository-setup", {
+          params: { path: { project: name } },
+        }),
+        `could not read the repository setup of ${name}`,
+      ),
   });
 }
 
 export function repositoryConfirmationsQuery(name: string) {
   return queryOptions({
     queryKey: ["projects", name, "repository-confirmations"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/repository-confirmations", {
-        params: { path: { project: name } },
-      });
-      if (error) {
-        throw new Error(`could not read the repositories waiting for ${name}`, { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/repository-confirmations", {
+          params: { path: { project: name } },
+        }),
+        `could not read the repositories waiting for ${name}`,
+      ),
   });
 }

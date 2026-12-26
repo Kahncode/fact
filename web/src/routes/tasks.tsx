@@ -146,7 +146,7 @@ function TaskPageOf({ project, taskKey }: { project: string; taskKey: string }) 
         quiet
         size="page"
         loading="Loading the task…"
-        failed={`Could not load ${taskKey}.`}
+        failed={`Could not load ${taskKey}`}
       >
         {(data, { placeholder, note }) => (
           <TaskTextScopeContext value={scopeOf(project, data.key)}>

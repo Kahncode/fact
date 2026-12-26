@@ -165,6 +165,8 @@ EXEMPT: dict[str, str] = {
     "scorers.task_key": _ID,
     "scorers.version": "a git tree hash",
     "scorers.ranges": "dates, the Score past runs ranges",
+    "scorers.sample_read_run_id": _ID,
+    "scorers.sample_read_open": "the ids of the sampled runs still open",
     "run_tokens.run_id": _ID,
     "run_tokens.token_hash": _HASH,
     "runner_heartbeats.pool": _NAME,

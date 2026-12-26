@@ -16,7 +16,8 @@ from typing import Any
 
 import httpx
 import typer
-from fact.cli.api_client import API, api_error, call_api
+from fact.cli.api_client import api_error, call_api
+from fact.core.api_paths import API_PREFIX
 from fact.core.run_links import run_link
 from fact.core.settings import get_settings
 
@@ -34,7 +35,7 @@ def _show(state: dict[str, Any]) -> None:
 
 def _call(method: str, path: str) -> Any:  # noqa: ANN401 - an object, or a list for run-next
     try:
-        return call_api(method, f"{API}/scheduler{path}")
+        return call_api(method, f"{API_PREFIX}/scheduler{path}")
     except httpx.HTTPStatusError as e:
         raise api_error(e) from e
 

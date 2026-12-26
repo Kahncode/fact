@@ -151,3 +151,18 @@ test("a push that makes the config read moves the open page on to Connect a runn
 
   expect(await screen.findByRole("heading", { name: "widgets is live" })).toBeInTheDocument();
 });
+
+test("a project that did not load says why, never Not found", async () => {
+  serve("active");
+  server.use(
+    http.untyped.get("/api/v1/projects/widgets", () =>
+      HttpResponse.json({ detail: "the database is down" }, { status: 503 }),
+    ),
+  );
+  open("/projects/widgets");
+
+  expect(
+    await screen.findByText("Could not load project widgets: the database is down"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("No project named widgets")).toBeNull();
+});

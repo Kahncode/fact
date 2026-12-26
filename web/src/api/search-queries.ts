@@ -1,18 +1,14 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import { answered } from "@/api/refusal";
 
 /** The header's search box: projects, open tasks and runs matching the text (none for no text). */
 export function searchQuery(text: string) {
   return queryOptions({
     queryKey: ["search", text],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/search", { params: { query: { q: text } } });
-      if (error) {
-        throw new Error("could not search", { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(api.GET("/api/v1/search", { params: { query: { q: text } } }), "could not search"),
     enabled: text.trim() !== "",
   });
 }
@@ -22,12 +18,12 @@ export function taskSearchQuery(project: string, text: string, benchmarkable = f
   return queryOptions({
     queryKey: ["search", project, text, benchmarkable],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/search", {
-        params: { query: { q: text, project, limit: 20, benchmarkable } },
-      });
-      if (error) {
-        throw new Error("could not search", { cause: error });
-      }
+      const data = await answered(
+        api.GET("/api/v1/search", {
+          params: { query: { q: text, project, limit: 20, benchmarkable } },
+        }),
+        "could not search",
+      );
       return data.tasks;
     },
     enabled: text.trim() !== "",

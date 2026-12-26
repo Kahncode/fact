@@ -15,9 +15,10 @@ import httpx
 from fact.cli import api_client
 from fact.cli.supervisor import Changes, port_open
 from fact.cli.web_dev import ui_url
+from fact.core.api_paths import API_PREFIX
 from fact.core.settings import Settings
 
-CODES_PATH = "/api/v1/auth/local/codes"
+CODES_PATH = f"{API_PREFIX}/auth/local/codes"
 RETRY_S = 10.0
 
 

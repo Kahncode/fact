@@ -49,7 +49,7 @@
     "Public visitor": () => flat(H.BANNERS.public) + body(),
     "Project switcher open": () => body() + H.switcherSheet(DATA.project),
     Loading: () => head("Inbox", "–", ["inbox"]) + loading("Loading the inbox…") + head("Queue", "–", ["tasks"]) + loading("Loading the queue…"),
-    Error: () => head("Inbox", "–", ["inbox"]) + errorBox("Could not load the inbox.") + head("Queue", "–", ["tasks"]) + errorBox("Could not load the queue."),
+    Error: () => head("Inbox", "–", ["inbox"]) + errorBox("Could not load the inbox: the API did not answer.") + head("Queue", "–", ["tasks"]) + errorBox("Could not load the queue: the API did not answer."),
     "Not found": () => empty("signpost", "No project named atlsa", "Never heard of it.", "section"),
   };
   HOME_PARTS.projectPhone = (state) => PHONE[state]();

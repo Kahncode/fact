@@ -11,6 +11,7 @@ import { PlanPanel } from "@/components/plan/plan-panel";
 import { PrCard } from "@/components/plan/pr-card";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { SpecChanges } from "@/components/plan/spec-changes";
+import { ActionError } from "@/components/ui/action-error";
 import { Tag } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
 import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
@@ -117,11 +118,7 @@ export function EditEnded({
       go("");
     },
   });
-  const error = start.error && (
-    <p role="alert" className="text-sm text-status-failed">
-      Could not start the session: {start.error.message}
-    </p>
-  );
+  const error = <ActionError error={start.error} what="start the session" />;
   if (onPr || draft || (message !== undefined && edit.state === "none")) {
     return (
       <Composer
