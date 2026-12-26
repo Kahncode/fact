@@ -6,14 +6,14 @@ complexity and labels (fact's own `fact:*` labels left out: they are a task's st
 `BenchmarkTask` row its base SHA per repository and `copied_from`. `copy_task` refuses a task that is not a
 past one (`fact.api.benchmark_eligibility`), then reads what a copy takes from it as its source has it now
 (`find_task`): nothing else of the original comes along, and the copy never reads it again. Its base SHAs are its
-first run's, else each default branch's head (`fact.api.benchmark_bases`).
+first work run's, repository by repository (`fact.api.benchmark_bases`).
 
 A deleted benchmark task's row is closed (`deleted`) and its `BenchmarkTask` marked: its runs and points stay history.
 """
 
 from dataclasses import dataclass, field
 
-from fact.api.benchmark_bases import first_run_results, task_bases
+from fact.api.benchmark_bases import first_results, task_bases
 from fact.api.benchmark_eligibility import refusal
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.derived import refresh
@@ -70,7 +70,7 @@ async def copy_task(  # noqa: PLR0913 - where the task is read from, each a keyw
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     task = found.check.task
-    results = await first_run_results(session, project.id, task.key)
+    results = await first_results(session, project.id, task.key)
     return TaskCopy(
         title=task.title,
         body=task.body,

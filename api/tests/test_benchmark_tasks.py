@@ -1,8 +1,8 @@
 """
 Benchmark tasks and their points (`fact.api.benchmark_tasks`, `fact.api.benchmark_points`, `routers.benchmarks`).
 
-Only a done task fact ran is copied. A copy of acme's #4 takes its text, labels (not fact's own) and base SHA (its first run's fork point; GitHub's
-compare and branch reads are stubbed), then never reads #4 again. A point's runs report medians and spread of cost,
+Only a done task fact ran is copied. A copy of acme's #4 takes its text, labels (not fact's own) and base SHA (the
+fork point of its first work run with a PR; GitHub's compare and branch reads are stubbed), then never reads #4 again. A point's runs report medians and spread of cost,
 machine time and each score, and the runtime versions their agent steps saw.
 """
 
@@ -80,28 +80,44 @@ async def _close(app: FastAPI, acme_app: FakeApp, closed: dict[int, str]) -> Non
         await session.commit()
 
 
-async def _first_run(app: FastAPI, number: int = NEXT, run_id: str = "first") -> None:
-    """Record the issue's first run, which pushed `HEAD` to its PR on acme/home."""
-    project_id = await _project_id(app)
+async def _run(
+    app: FastAPI,
+    number: int = NEXT,
+    run_id: str = "first",
+    *,
+    head: str | None = HEAD,
+    day: int = 0,
+) -> None:
+    """Record a run of the issue, `day` days on; it pushed `head` to its PR on acme/home, or opened none (a chat's too)."""
+    project_id, at = await _project_id(app), START + timedelta(days=day)
     async with app.state.sessions() as session:
         key = f"gh:acme/app#{number}"
         run = Run(id=run_id, workflow_id=f"wf-{run_id}", project_id=project_id, task_key=key, workflow_type="standard")
-        run.status, run.started_at, run.ended_at = RunStatus.FINISHED, START, START + timedelta(hours=1)
+        run.status, run.started_at, run.ended_at = RunStatus.FINISHED, at, at + timedelta(hours=1)
+        run.trigger = RunTrigger.PLAN if run_id == "chat" else RunTrigger.MANUAL
+        run.created_at = at
         session.add(run)
         await session.flush()
-        prs = [{"repo": "acme/home", "number": 3, "url": "u", "head_sha": HEAD}]
-        session.add(RunOutputRow(run_id=run_id, key="change_set", output_type="change_set", data={"prs": prs}))
+        if head is not None:
+            prs = [{"repo": "acme/home", "number": 3, "url": "u", "head_sha": head}]
+            session.add(RunOutputRow(run_id=run_id, key="change_set", output_type="change_set", data={"prs": prs}))
         await session.commit()
 
 
 async def test_only_a_done_task_fact_ran_is_offered_found_and_added(
     app: FastAPI, client: AsyncClient, acme_app: FakeApp
 ) -> None:
-    await _close(app, acme_app, {NEXT: "completed", DEEP: "not_planned", WAITING: "completed"})
+    closed = {NEXT: "completed", DEEP: "not_planned", WAITING: "completed"}
+    await _close(app, acme_app, closed)
     for number, run_id in ((NEXT, "first"), (LATER, "open"), (DEEP, "dropped")):
-        await _first_run(app, number, run_id)
+        await _run(app, number, run_id)
+    await _run(app, WAITING, "chat", head=None)  # planned in a chat, done by a person
 
-    refused = {LATER: "is still open", DEEP: "was dropped", WAITING: "was never run by fact"}
+    refused = {
+        LATER: "is still open",
+        DEEP: "was dropped",
+        WAITING: "was never run by fact",
+    }
     for number, reason in refused.items():
         answer = await client.post(URL, json={"task_key": f"gh:acme/app#{number}"})
         assert answer.status_code == HTTPStatus.UNPROCESSABLE_CONTENT, answer.text
@@ -125,7 +141,15 @@ async def test_adding_a_benchmark_task_copies_the_task_and_never_reads_it_again(
     app: FastAPI, client: AsyncClient, acme_github: MirrorGitHub, acme_app: FakeApp, compared: list[str]
 ) -> None:
     await _close(app, acme_app, {NEXT: "completed"})
-    await _first_run(app)
+    await _run(app, run_id="chat", head=None, day=-2)
+    await _run(app, run_id="failed", head=None, day=-1)
+    early = await client.post(URL, json={"task_key": ISSUE})
+    assert early.status_code == HTTPStatus.UNPROCESSABLE_CONTENT, early.text
+    assert "has no run of fact that opened a PR" in early.json()["detail"]
+    assert (await client.get("/api/v1/runs/failed")).json()["can_benchmark"] is False
+
+    await _run(app)
+    await _run(app, run_id="follow-up", head="b" * 40, day=1)
     added = await client.post(URL, json={"task_key": ISSUE})
     assert added.status_code == HTTPStatus.CREATED, added.text
     bench = added.json()
@@ -134,7 +158,7 @@ async def test_adding_a_benchmark_task_copies_the_task_and_never_reads_it_again(
     assert (bench["title"], bench["copied_from"], bench["work_type"]) == (f"Issue {NEXT}", ISSUE, "feature")
     assert bench["body"].startswith("Do it.")
     assert bench["labels"] == ["type:feature"]  # fact's own labels are the task's state, never copied
-    assert bench["base_sha"] == {"acme/home": FORK}  # its first run's fork point
+    assert bench["base_sha"] == {"acme/home": FORK}  # of the first work run that opened a PR
     assert compared == [HEAD]
 
     acme_github.issues[NEXT].title, acme_github.issues[NEXT].body = "Renamed", "Another body"
