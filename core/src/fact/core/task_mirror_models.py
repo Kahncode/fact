@@ -139,6 +139,14 @@ class MirroredTask(Base):
     # keys are compared case-insensitively (`lower(key) = ...`): without it each lookup reads every row
     __table_args__ = (Index("ix_tasks_key_lower", func.lower(key)),)
 
+    def close(self, reason: str, now: datetime) -> None:
+        """Close the row with `reason`, at `now`: its state, reason and time always move together."""
+        self.state, self.close_reason, self.closed_at = "closed", reason, now
+
+    def reopen(self) -> None:
+        """Make the row open, without a reason or a closing time; one already open is left unchanged."""
+        self.state, self.close_reason, self.closed_at = "open", None, None
+
     def named(self, link_type: TaskLinkType) -> list[str]:
         """Return the keys the task names with its links of `link_type`, in their order."""
         links = [link for link in self.links if link.link_type == link_type]

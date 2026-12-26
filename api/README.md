@@ -73,6 +73,7 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 - Read projects through `fact.api.projects`, never `Settings.projects`.
 - A new table keyed to a project or its runs is added to `project_delete.delete_rows`.
 - A mirror row is deleted only through `mirror.store.delete` or `store.remove`. Nothing sets `runs.task_id` to NULL.
+- fact closes or reopens a mirrored task's row with `row.close(reason, now)` or `row.reopen()`, never field by field: a list of closed tasks orders and filters by `closed_at`, which must move with the state. An issue read from GitHub brings GitHub's own three values (`mirror.save`).
 - A write to a mirrored task's state, labels or links ends with `mirror.derived.refresh` before the commit, given its key and, when its links change or it is deleted, the keys it named (`mirror.links.references`); issues read from GitHub go through `mirror.save.save_issues`, which does it. Nothing recomputes the mirror later, so a write without it leaves other tasks waiting ([task mirror](../docs/as-built/task-mirror.md#what-is-computed)).
 - What learns that an issue may have changed puts its key on the to-read list (`mirror.to_read.add`) in the transaction that records how it learnt it, and takes nothing else from the event or listing ([the to-read list](../docs/as-built/task-mirror.md#the-to-read-list)).
 - A mirrored task's links are read with `mirror.links.load_links` before `sub_issues`, `blockers` or `depends_on` are used, or `parent` is set: unread, they raise.

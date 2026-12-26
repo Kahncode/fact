@@ -20,7 +20,6 @@ ends by opening a PR, so its run's success leaves it open, and the task sync clo
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any
 
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
@@ -31,6 +30,7 @@ from fact.api.question_answers import said_in
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SESSION_KEY, SETTLED_PROPOSALS, TASKS_KEY
 from fact.core.task_mirror_models import MirroredTask
@@ -92,7 +92,7 @@ async def create_session_task(
 
 async def close_session_task(session: AsyncSession, row: MirroredTask, reason: str) -> None:
     """Close the session task's row with `reason` and resolve its `task_held`; the caller commits."""
-    row.state, row.close_reason, row.closed_at = "closed", reason, datetime.now(UTC)
+    row.close(reason, utcnow())
     await refresh(session, [row.key])
     await task_released(session, row.key)
     log.info("session_task_closed", task_key=row.key, reason=reason)
@@ -100,7 +100,7 @@ async def close_session_task(session: AsyncSession, row: MirroredTask, reason: s
 
 async def reopen_session_task(session: AsyncSession, row: MirroredTask) -> None:
     """Open an uncommitted session's closed task again, for Continue's new planning run; the caller commits."""
-    row.state, row.close_reason, row.closed_at = "open", None, None
+    row.reopen()
     await refresh(session, [row.key])
     log.info("session_task_reopened", task_key=row.key)
 

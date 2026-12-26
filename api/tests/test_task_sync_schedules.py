@@ -17,7 +17,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
-from mirror_github import FakeApp, MirrorGitHub
+from mirror_github import START, FakeApp, MirrorGitHub
 from scheduler_env import write_config
 from sqlalchemy import select
 from task_repo import PROJECT, write
@@ -126,6 +126,21 @@ async def test_a_file_gone_or_disabled_closes_a_row_its_runs_reference_and_relea
             (await wanted_schedules(session)).values()
         )  # a kept row has no Temporal Schedule: it never fires again
     assert gone.due_since is None
+
+
+async def test_a_kept_row_whose_file_comes_back_is_open_without_a_closing_time(app: FastAPI, checkout: Path) -> None:
+    write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
+    await _row(app)
+    async with app.state.sessions() as session:
+        row = await store.find(session, KEY)
+        assert row is not None
+        row.close("deleted", START)  # as its file gone leaves a row a run references
+        await session.commit()
+
+    row = await _row(app)
+
+    assert row is not None
+    assert (row.state, row.close_reason, row.closed_at) == ("open", None, None)
 
 
 async def test_an_invalid_file_keeps_its_row(app: FastAPI, checkout: Path) -> None:
