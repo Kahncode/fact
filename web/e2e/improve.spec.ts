@@ -17,7 +17,13 @@ test("Add task copies a task into a benchmark task and opens it", async ({ page 
 
   await page.getByRole("button", { name: "Add task" }).click();
   const form = page.getByRole("form", { name: "Add task" });
-  await form.getByRole("combobox", { name: "Task to copy" }).fill("gh:example/demo#2");
+  // the picker finds only a done task that fact ran: #5, and not #1, open
+  const picker = form.getByRole("combobox", { name: "Task to copy" });
+  await picker.fill("tasks page");
+  await expect(form.getByText("No match")).toBeVisible();
+  await picker.fill("last tab");
+  await form.getByRole("option", { name: /Remember the last tab/ }).click();
+  await expect(picker).toHaveValue("gh:example/demo#5");
   await form.getByRole("button", { name: "Add task" }).click();
 
   // the new task's page: no run yet
