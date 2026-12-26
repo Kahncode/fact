@@ -247,7 +247,7 @@ class HumanSteps(SteeringSteps):
 
     def _not_open(self, gate_id: str) -> str:
         if gate_id in self._answers:
-            return f"gate {gate_id!r} is already closed: answered {self._answers[gate_id].decision}"
+            return f"the gate is already closed: answered {self._answers[gate_id].decision}"
         open_ids = ", ".join(self._open_gates) or "none"
         return f"unknown gate {gate_id!r}; open gates: {open_ids}"
 

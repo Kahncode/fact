@@ -21,14 +21,13 @@ from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.builtin_workflows import GATE_CHAT_WORKFLOW
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
 from fact.core.models import Project, Run, Step
+from fact.core.notification_titles import task_name
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import gate_chat_name, internal_key
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-
-CHAT_TITLE = "Talk through gate {gate_id} of {task}"
 
 
 @dataclass(frozen=True)
@@ -101,12 +100,13 @@ async def chat_task(session: AsyncSession, gate: Gate) -> MirroredTask:
     key = chat_key(project, gate.run.id, gate.gate_id)
     if (row := await find(session, key)) is not None:
         return row
+    about = await find(session, gate.run.task_key)
     try:
         return await create_internal_task(
             session,
             project,
             gate_chat_name(gate.run.id, gate.gate_id),
-            title=CHAT_TITLE.format(gate_id=gate.gate_id, task=gate.run.task_key),
+            title=task_name(gate.run.task_key, about.title if about else None),
             body="",
             work_type="chore",
             workflow=GATE_CHAT_WORKFLOW,
@@ -114,5 +114,5 @@ async def chat_task(session: AsyncSession, gate: Gate) -> MirroredTask:
     except InternalTaskExistsError, IntegrityError:
         await session.rollback()  # another Chat created it meanwhile: take that one
     if (row := await find(session, key)) is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Could not create the chat of gate {gate.gate_id}")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Could not create the gate's chat")
     return row
