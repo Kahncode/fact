@@ -35,6 +35,13 @@ function withTooFew({ results }: Comparison): ReadonlySet<string> {
   return new Set(results.filter((each) => base || few(each)).map((each) => each.variant));
 }
 
+/** A score's change as a difference, with a true minus: `−0.14`, `0`. */
+function signedScore(change: number): string {
+  const size = formatScore(Math.abs(change));
+  if (size === "0") return size;
+  return `${change < 0 ? "−" : "+"}${size}`;
+}
+
 const Quiet = ({ children }: { children: ReactNode }) => (
   <span className="font-sans text-xs whitespace-nowrap text-muted-foreground">{children}</span>
 );
@@ -66,7 +73,7 @@ function Figure({
         ) : score ? (
           // a score's change is a difference, as a score may be zero
           <Change fraction={change} better="unknown">
-            {`${change < 0 ? "−" : "+"}${formatScore(Math.abs(change))}`}
+            {signedScore(change)}
           </Change>
         ) : (
           <Change fraction={change} />

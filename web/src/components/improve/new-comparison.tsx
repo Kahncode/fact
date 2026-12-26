@@ -8,7 +8,7 @@ import { Icon } from "@/components/icons";
 import { ComparisonForm, type Filled } from "@/components/improve/comparison-form";
 import { COMPARISONS_SUBTITLE } from "@/components/improve/comparisons-view";
 import { ImproveNav } from "@/components/improve/improve-nav";
-import { Page } from "@/components/page";
+import { Page, PageTitle } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -111,8 +111,7 @@ export function NewComparisonView({
   });
   return (
     <Page
-      title="New comparison"
-      subtitle={COMPARISONS_SUBTITLE}
+      header={<PageTitle title="New comparison" subtitle={COMPARISONS_SUBTITLE} />}
       sidebar={
         <ImproveNav
           project={project}

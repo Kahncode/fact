@@ -374,15 +374,27 @@ Each button gives way to its reason form, under its row, as Stop run's: a requir
 
 ### ImproveNav
 
-The tab's `SideNav`: Benchmarks, Experiments and Scorers with their counts. On a task's or an experiment's page, its view's item holds it as the current sub-item.
+The tab's `SideNav`: Benchmarks, Comparisons, Experiments and Scorers with their counts. On a task's, a comparison's or an experiment's page, its view's item holds it as the current sub-item.
 
-Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `seedling` for experiments, `folder` for scorers, and `clock` for a benchmark task that never ran.
+Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `cups` for comparisons, `seedling` for experiments, `folder` for scorers, and `clock` for a benchmark task that never ran.
 
 An experiment not analysed yet is `coffee` at the `section` size, as its page shows its numbers and arms too.
 
+A comparison without a run is `clock`, and one that ended with no report `coffee`, both at the `section` size.
+
+### Comparison
+
+A comparison's `StatusChip` (`ComparisonChip`): Waiting `queued`, Running `running`, Finished `passed`, Stopped and Ended early `failed`. Its variants are muted tags, the default first.
+
+Its page is a `DetailHeader`, then the Result, Report, By task and Runs sections. Result has a row per variant, the default first, with the runs that succeeded in bold before every other figure. By task is one table with a heading per benchmark task (`DataTable`'s `groupHeading`), which stays when the task was left out, with why.
+
+**Stop comparison** is `destructive` on the page and a small `secondary` in the list. It always asks first, with the stop icon on the dialog's button.
+
+A benchmark task a comparison uses says "In a comparison" with the `compare` icon: a muted 12 px link under its state in the list, a neutral callout under its page's header.
+
 ### Change
 
-A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%.
+A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%. A score's change in a comparison is a difference ("−0.14"), as a score may be zero.
 
 A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted.
 
@@ -402,7 +414,7 @@ The chart is a `sage-ink` median line with dots over a `sage/40` band from the l
 
 ### TaskPicker
 
-`tasks/task-picker`. The one field that takes a task: Add task, Run on a task. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is. Add task's suggests only the tasks that can be added to the benchmarks (`benchmarkable`).
+`tasks/task-picker`. The one field that takes a task: Add task, Run on a task, New comparison's search. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is. Add task's suggests only the tasks that can be added to the benchmarks (`benchmarkable`), and so does New comparison's, which acts on the pick (`onPick`) instead of keeping its key.
 
 ### ChoiceButton
 

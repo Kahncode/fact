@@ -94,7 +94,7 @@ export function comparisonRunsQuery(project: string, id: number) {
   });
 }
 
-/** What starting `ask` would run, by the API; for someone signed in alone. */
+/** What starting `ask` would run, by the API; for someone signed in alone. A refusal is its answer: never retried. */
 export function comparisonPreviewQuery(project: string, ask: ComparisonAsk) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "comparison-preview", ask],
@@ -106,6 +106,7 @@ export function comparisonPreviewQuery(project: string, ask: ComparisonAsk) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
+    retry: false,
   });
 }
 

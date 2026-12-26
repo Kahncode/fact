@@ -122,6 +122,57 @@ function usePreview(project: string, ask: ComparisonAsk | undefined) {
   };
 }
 
+/** What starting makes, then Start, with how many runs it starts, and Cancel. */
+function Submit({
+  project,
+  preview,
+  counting,
+  incomplete,
+  ready,
+  pending,
+  error,
+}: {
+  project: string;
+  preview: Preview | undefined;
+  /** The API is working out the numbers. */
+  counting: boolean;
+  /** An experiment, a variant or a task is still to choose. */
+  incomplete: boolean;
+  ready: boolean;
+  pending: boolean;
+  error: Error | null;
+}) {
+  const navigate = useNavigate();
+  const nothingLeft = preview?.runs_left === 0;
+  const start = preview ? `Start ${counted(preview.runs_left, "run")}` : "Start";
+  return (
+    <div className="flex flex-col gap-3 border-t pt-3">
+      <p role="status" className="text-sm empty:hidden">
+        {incomplete && "Choose an experiment, a variant and a task."}
+        {preview && <Total preview={preview} />}
+        {!preview && counting && "Counting the runs…"}
+      </p>
+      <ActionError error={error} what="start the comparison" />
+      <div className="flex flex-wrap gap-2">
+        <Button writes type="submit" disabled={!ready} pending={pending}>
+          <Icon name={nothingLeft ? "compare" : "start"} />
+          {nothingLeft ? "Compare" : start}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() =>
+            void navigate({ to: "/projects/$project/improve/comparisons", params: { project } })
+          }
+        >
+          <Icon name="close" />
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function ComparisonForm({
   project,
   experiments,
@@ -166,7 +217,6 @@ export function ComparisonForm({
         }),
     });
   };
-  const nothingLeft = preview?.runs_left === 0;
   return (
     <form aria-label="New comparison" onSubmit={submit} className="flex max-w-3xl flex-col gap-5">
       <Field label="Experiment" help={experiment?.description}>
@@ -224,38 +274,15 @@ export function ComparisonForm({
           }}
         />
       </Field>
-      <div className="flex flex-col gap-3 border-t pt-3">
-        <p role="status" className="text-sm">
-          {preview ? (
-            <Total preview={preview} />
-          ) : complete ? (
-            valid && !error && write && "Counting the runs…"
-          ) : (
-            "Choose an experiment, a variant and a task."
-          )}
-        </p>
-        <ActionError error={start.error ?? error} what="start the comparison" />
-        <div className="flex flex-wrap gap-2">
-          <Button writes type="submit" disabled={!ready} pending={start.isPending}>
-            <Icon name={nothingLeft ? "compare" : "start"} />
-            {nothingLeft
-              ? "Compare"
-              : preview
-                ? `Start ${counted(preview.runs_left, "run")}`
-                : "Start"}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() =>
-              void navigate({ to: "/projects/$project/improve/comparisons", params: { project } })
-            }
-          >
-            <Icon name="close" />
-            Cancel
-          </Button>
-        </div>
-      </div>
+      <Submit
+        project={project}
+        preview={preview}
+        counting={complete && valid && !error && write}
+        incomplete={!complete}
+        ready={ready}
+        pending={start.isPending}
+        error={start.error ?? error}
+      />
     </form>
   );
 }
