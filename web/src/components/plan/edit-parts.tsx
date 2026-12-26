@@ -1,15 +1,15 @@
-import { useState } from "react";
-
 import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
 import { useStartEdit } from "@/api/edit-queries";
 import { usePrepareOnType } from "@/api/prepare-queries";
 import { AI_EDIT } from "@/components/agent-prompt/default-messages";
 import { Composer } from "@/components/plan/composer";
+import { startsAfresh } from "@/components/plan/edit-state";
 import { PlanPanel } from "@/components/plan/plan-panel";
 import { PrCard } from "@/components/plan/pr-card";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { SpecChanges } from "@/components/plan/spec-changes";
+import { useComposing } from "@/components/plan/use-composing";
 import { EditButton } from "@/components/settings/edit-button";
 import { ActionError } from "@/components/ui/action-error";
 import { Tag } from "@/components/ui/chip";
@@ -83,6 +83,7 @@ export function EditEnded({
   message,
   asked,
   reading,
+  onSent,
   onStarted,
 }: {
   project: string;
@@ -92,16 +93,19 @@ export function EditEnded({
   asked: readonly ChatQuestion[];
   /** The conversation, which holds what was asked, is being read. */
   reading: boolean;
+  /** Send was pressed, before the start answers: the new run's page must not take `message` again. */
+  onSent: () => void;
   onStarted: (key: string) => void;
 }) {
   const start = useStartEdit(project);
   const draft = edit.state === "draft";
-  const starts = edit.state === "none" || (edit.state === "ended" && !edit.pr); // the latter: discarded
-  const [composing, setComposing] = useState(message ?? (starts ? AI_EDIT : ""));
+  const starts = startsAfresh(edit);
+  const [composing, setComposing] = useComposing(message, starts ? AI_EDIT : "");
   const type = usePrepareOnType(project, { chat: "edit" }, setComposing);
   // a message continuing an open PR is its run's instructions, whose limit is lower; a draft's is its first prompt
   const onPr = edit.state === "open_pr";
   const go = (text: string, answers: QuestionAnswer[] = []) => {
+    onSent();
     // its page shows the new run at once, so this part is gone when the start answers: the promise still settles
     start.mutateAsync({ message: text, answers }).then(
       (started) => {

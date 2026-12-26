@@ -188,7 +188,7 @@ Every button that starts a chat is an `AgentSplitButton` (`components/agent-prom
 
 In fact, every button starts its chat through one hook, `useChatStart` (`components/agent-prompt/use-chat-start.ts`): the click sends the default message as the person's own and opens the chat's page. What is typed in a card's answer field goes in place of the default. The defaults are all in `components/agent-prompt/default-messages.ts`, those with a context (failed checks, an error, a report) included, which goes in as an untrusted block.
 
-- It first reads whether a chat on the same thing is open: then it opens that one and sends nothing. A task's is its open planning run or draft, a gate's its run or draft, and a red branch's an open chat with the same first message. A project has one AI edit: a button about something else opens it with its message in the field.
+- It first reads whether a chat on the same thing is open: then it opens that one and sends nothing. A task's is its open planning run or draft, a gate's its run or draft, and a red branch's an open chat with the same first message. A project has one AI edit: a button about something else opens it with its message in the field. That holds for a running edit, a draft and an open PR, and on the edit's own page, where it goes after what is typed (`plan/use-composing.ts`); once something is sent, the history entry forgets it.
 - A click while it starts does nothing. When the API refuses because another click was first, it opens that chat.
 - Chat on a task neither held nor to plan has no default: it opens the page, which waits.
 - The start's answer is kept in memory (`api/started-chats.ts`), so the page shows the run and the message at once.

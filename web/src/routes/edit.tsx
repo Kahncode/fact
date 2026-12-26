@@ -8,10 +8,10 @@ import { useCommitPlan } from "@/api/planning-queries";
 import { useStartedChat } from "@/api/started-chats";
 import { taskQuery } from "@/api/task-queries";
 import { EditChanges, EditEnded, EditPrCard, PrLink } from "@/components/plan/edit-parts";
-import { prState } from "@/components/plan/edit-state";
+import { prState, startsAfresh } from "@/components/plan/edit-state";
 import { CommitButton } from "@/components/plan/session-actions";
 import { SessionView } from "@/components/plan/session-view";
-import { useSession } from "@/components/plan/use-session";
+import { useSession, type SessionModel } from "@/components/plan/use-session";
 import { ErrorState, Loading } from "@/components/states";
 import { EDIT_CHAT } from "@/lib/chats";
 import { asSearch, filterOf } from "@/lib/chats-search";
@@ -57,17 +57,33 @@ function Editing({
   project,
   edit,
   message,
+  onSent,
   onStarted,
 }: {
   project: string;
   edit: Edit;
   message: string | undefined;
+  onSent: () => void;
   onStarted: (key: string) => void;
 }) {
-  const model = useSession(
+  const session = useSession(
     edit.run_id ?? undefined,
     edit.state === "running" ? "running" : "finished",
+    false,
+    undefined,
+    message,
   );
+  const model: SessionModel = {
+    ...session,
+    onSend: (text) => {
+      onSent();
+      session.onSend(text);
+    },
+    onAnswer: (answers) => {
+      onSent();
+      session.onAnswer(answers);
+    },
+  };
   const { run, live, waiting, stale } = model;
   // the edit's first message is its task's body, not in the conversation
   const body = useQuery({ ...taskQuery(project, edit.key ?? ""), enabled: edit.key != null }).data
@@ -115,11 +131,13 @@ function Editing({
       }
       ended={
         <EditEnded
+          key={startsAfresh(edit) ? "afresh" : "goes on"} // discarded, its field takes the default message
           project={project}
           edit={edit}
           message={message}
           asked={model.asked}
           reading={model.reading}
+          onSent={onSent}
           onStarted={onStarted}
         />
       }
@@ -139,12 +157,15 @@ function EditSession({
   project,
   chatKey,
   message,
+  onSent,
   onStarted,
 }: {
   project: string;
   /** The edit's task; none at `chats/edit`, the project's current edit. */
   chatKey: string | undefined;
   message: string | undefined;
+  /** Something was sent from the field: the message handed over is used up. */
+  onSent: () => void;
   onStarted: (key: string) => void;
 }) {
   const edit = useQuery(editQuery(project, chatKey));
@@ -167,6 +188,7 @@ function EditSession({
           project={project}
           edit={edit.data}
           message={message}
+          onSent={onSent}
           onStarted={onStarted}
         />
       )}
@@ -198,21 +220,24 @@ export function EditChat({ project, chatKey }: { project: string; chatKey: strin
       replace: true,
     });
   }, [project, moveTo, filter, navigate]);
+  // without the navigation's `message`: once sent, the history entry forgets it, so no field takes it again
+  const goTo = (key: string) =>
+    void navigate({
+      to: "/projects/$project/chats/$key",
+      params: { project, key },
+      search: asSearch(filter),
+      replace: true,
+    });
   return (
     <SessionVariantContext value="edit">
       <EditSession
         project={project}
         chatKey={chatKey === EDIT_CHAT ? undefined : chatKey}
         message={message}
-        onStarted={(key) =>
-          // the message is sent: the history entry forgets it
-          void navigate({
-            to: "/projects/$project/chats/$key",
-            params: { project, key },
-            search: asSearch(filter),
-            replace: true,
-          })
-        }
+        onSent={() => {
+          if (message !== undefined) goTo(chatKey);
+        }}
+        onStarted={goTo}
       />
     </SessionVariantContext>
   );
