@@ -10,7 +10,7 @@ What starts a benchmark fill on its own (`fact.api.benchmark_fills`): a version 
   a new one. Read from state each pass, as nothing in the API ticks. A paused project gets none: one whose cron fired
   meanwhile drifts at the first pass after its resume.
 
-Each fills the project's pool after, so a benchmark run starts once nothing else waits.
+Each fills the project's pool after, so a benchmark run starts once its turn comes.
 """
 
 from datetime import datetime

@@ -6,7 +6,8 @@ A fill names points (`BenchmarkFill.points`) and runs their missing repetitions 
 trigger during it adds its points to it. `fill` takes, for each benchmark task asked (every one not deleted, or one),
 and each forced variant asked (none, or a Compare's one per variant), the latest point of the *current key*: the config
 version and fact version its runner last made current (`BenchmarkState`, `record_current`); none yet makes one, with
-the project's `repetitions`. A full point is never run again: the same key gives the same setup. A `drift` fill makes a
+the project's `repetitions`. The fill keeps its points in the order they run: what a person asked for (`BY_PERSON`)
+goes before the timeline's. A full point is never run again: the same key gives the same setup. A `drift` fill makes a
 new point beside a full one of the current key, to measure what changed outside the code.
 
 A *comparison*'s points (a variant forced, Compare) outlive the key they were made at: they fill to the end whatever
@@ -42,6 +43,7 @@ from sqlalchemy.orm import InstrumentedAttribute
 log = get_logger(__name__)
 
 CONFIG, FACT, DRIFT, RUN, COMPARE = "config", "fact", "drift", "run", "compare"  # what asked for a fill
+BY_PERSON = (RUN, COMPARE)  # the others keep the timeline
 
 
 class NoKeyError(Exception):
@@ -159,7 +161,9 @@ async def fill(  # noqa: PLR0913 - what the trigger asks, each a keyword
     if joined is None:
         joined = BenchmarkFill(project_id=project.id, points=[], triggers=[], scorers=[])
         session.add(joined)
-    joined.points = list(dict.fromkeys([*joined.points, *(point.id for point in points)]))
+    asked = [point.id for point in points]
+    ordered = [*asked, *joined.points] if trigger in BY_PERSON else [*joined.points, *asked]
+    joined.points = list(dict.fromkeys(ordered))
     joined.triggers = [*joined.triggers, trigger]
     joined.scorers = list(config.scorers)
     await session.commit()

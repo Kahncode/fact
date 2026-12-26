@@ -1,8 +1,9 @@
 """
 The order of a scheduler's next starts, and why each waits: `queue`, what `fact scheduler status` shows.
 
-It is pure and deterministic. The runs asking for a slot come first, oldest first, then every candidate in start order.
-Each project's candidates are ordered on their own (`start_order`: priority, then id); the projects take
+It is pure and deterministic. The runs asking for a slot come first, oldest first, then every candidate in start order,
+with the background run a kept start goes to (`BackgroundTurn.kept_before`) before the task it goes ahead of.
+Each project's candidates are ordered on their own (`start_order`: priority, a due scheduled task first, then id); the projects take
 turns, the one with the fewest active runs first (then by name), each offering its next task to its own pools: the
 pool `fact.core.pool_choice` picks, as `start_next` does, or why none takes it.
 """
@@ -10,11 +11,13 @@ pool `fact.core.pool_choice` picks, as `start_next` does, or why none takes it.
 from collections import defaultdict, deque
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import NamedTuple
 
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.pool_choice import PoolPick, given, pick, pick_for
 from fact.core.scheduler import (
     Hold,
+    PlannedBackground,
     PlannedRequest,
     PlannedTask,
     PoolLoad,
@@ -25,10 +28,10 @@ from fact.core.scheduler import (
 from fact.core.types import PRIORITIES
 
 
-def start_order(task: ReadyTask) -> tuple[int, int, str]:
-    """Priority, then the issue number (an internal task after every issue), then id."""
+def start_order(task: ReadyTask) -> tuple[int, bool, int, str]:
+    """Priority, then a due scheduled task, then the issue number (another internal task after every issue), then id."""
     number = int(task.task_id) if task.task_id.isdigit() else 1 << 30
-    return PRIORITIES.index(task.priority), number, task.task_id
+    return PRIORITIES.index(task.priority), not task.due, number, task.task_id
 
 
 FACTORY_HELD = "held by a factory problem: see Home"  # the Refusals card, on Home, says what and who fixes it
@@ -69,6 +72,7 @@ class _Slots:
         self.pools: dict[str, list[PoolLoad]] = defaultdict(list)
         for pool in ready.pools:
             self.pools[pool.project].append(pool)
+        self.turns = dict(ready.turns)
 
     def _give(self, project: str, picked: PoolPick) -> str | None:
         """Take a slot of the picked pool; return its key, or None when none was picked."""
@@ -81,41 +85,73 @@ class _Slots:
         """Give a run asking for a slot one in the pool that takes it."""
         picked = pick_for(request, self.pools.get(request.project, []))
         pool = self._give(request.project, picked)
+        if pool is None and (turn := self.turns.get(request.project)) is not None:
+            self.turns[request.project] = turn.model_copy(update={"asking": True})
         return PlannedRequest(request=request, hold=picked.hold, detail=picked.detail, pool=pool)
+
+    def _start(self, project: str) -> tuple[PoolPick, str | None]:
+        """Give a new run a slot in the pool that takes it; return the pick and the pool's key."""
+        picked = pick(self.pools.get(project, []))
+        pool = self._give(project, picked)
+        if pool is not None:
+            self.active[project] = self.active.get(project, 0) + 1
+        return picked, pool
+
+    def kept(self, task: ReadyTask) -> PlannedBackground | None:
+        """Give the start before `task` to the project's background run, when it is kept for it."""
+        turn = self.turns.get(task.project)
+        if turn is None or turn.run is None or not turn.kept_before(task):
+            return None
+        del self.turns[task.project]  # one at a time: none other goes before a task while it goes
+        picked, pool = self._start(task.project)
+        return PlannedBackground(
+            project=task.project, run=turn.run, before=task.task_key, hold=picked.hold, detail=picked.detail, pool=pool
+        )
 
     def take(self, task: ReadyTask) -> PlannedTask:
         """Give a new task a slot in the pool that takes it."""
-        picked = pick(self.pools.get(task.project, []))
-        pool = self._give(task.project, picked)
-        if pool is not None:
-            self.active[task.project] = self.active.get(task.project, 0) + 1
+        picked, pool = self._start(task.project)
+        if (turn := self.turns.get(task.project)) is not None:
+            self.turns[task.project] = turn.after(task)
         detail = picked.detail
         if picked.hold is None and task.route_called_at is not None:
             detail = route_wait(task.route_called_at)
         return PlannedTask(task=task, hold=picked.hold, detail=detail, pool=pool)
 
 
-def _offer_next(tasks: deque[ReadyTask], slots: _Slots, planned: list[PlannedTask]) -> None:
-    """One project's turn: list its held tasks up to its next candidate, and give that one a slot if one is free."""
+class Queue(NamedTuple):
+    """The next starts, each list in order; a background run says which task it goes before."""
+
+    requests: list[PlannedRequest]
+    tasks: list[PlannedTask]
+    background: list[PlannedBackground]
+
+
+def _offer_next(tasks: deque[ReadyTask], slots: _Slots, planned: Queue) -> None:
+    """One project's turn: list its held tasks up to its next candidate, and give one start, kept or the candidate's."""
     while tasks:
-        task = tasks.popleft()
-        if task.hold is None:
-            planned.append(slots.take(task))
+        task = tasks[0]
+        if task.hold is None and (background := slots.kept(task)) is not None:
+            planned.background.append(background)
             return
-        planned.append(PlannedTask(task=task, hold=task.hold, detail=hold_detail(task, task.hold)))
+        tasks.popleft()
+        if task.hold is None:
+            planned.tasks.append(slots.take(task))
+            return
+        planned.tasks.append(PlannedTask(task=task, hold=task.hold, detail=hold_detail(task, task.hold)))
 
 
-def queue(ready: ReadyTasks) -> tuple[list[PlannedRequest], list[PlannedTask]]:
-    """Return the next starts in order: the runs asking for a slot, oldest first, then every candidate in start order."""
+def queue(ready: ReadyTasks) -> Queue:
+    """Return the next starts: the runs asking for a slot, oldest first, then every candidate in start order."""
     slots = _Slots(ready)
     requests = [slots.grant(r) for r in sorted(ready.requests, key=lambda r: (r.asked_at, r.run_id))]
     queues: dict[str, deque[ReadyTask]] = {}
     for task in sorted(ready.tasks, key=lambda t: (t.project, start_order(t))):
         queues.setdefault(task.project, deque()).append(task)
-    planned: list[PlannedTask] = []
+    planned = Queue(requests, [], [])
     while queues:
         project = min(queues, key=lambda p: (slots.active.get(p, 0), p))
         _offer_next(queues[project], slots, planned)
         if not queues[project]:
             del queues[project]
-    return requests, planned
+    return planned

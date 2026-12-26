@@ -105,7 +105,7 @@ A run the scorer leaves out keeps waiting and a later batch takes it again, unti
 
 A scoring run is a dry run of the scorer task (trigger `score`) on the scorer's oldest waiting runs, up to its `batch`. Being a run of its own task, its cost sits on its own row, and the scored task's run in progress, failure cap and handoff note are left alone.
 
-It is a background run: the scheduler starts one only when a pool can take it and its project has no ready task and no run asking for its slot back, one per call. A scorer task has one run at a time.
+It is a background run: the scheduler starts one when a pool can take it and its project has no ready task, or on the [start kept for one](scheduler.md#background-runs), and never while a run asks for its slot back. A scorer task has one run at a time.
 
 A scorer task is held as any task is, by the failure cap over its failed scoring runs and by `fact:needs-human` ([task holds](task-holds.md)).
 
@@ -218,7 +218,7 @@ Each task says where it stands against the current key, no variant forced (`fact
 
 **Run** fills one task or all of them. **Compare** fills one point per variant of an experiment, its default included. Both answer 409 when no version was made current yet.
 
-A comparison's missing runs start before the fill's others, the variant with the fewest runs next. Compare asked again while a task's comparison goes adds no point to it. When a version made current no longer declares a compared variant, its points leave the open fill (`drop_undeclared`): their starts would be refused for good.
+A comparison's missing runs start before the fill's others, the variant with the fewest runs next. The others start in the order of the fill's points, where those **Run** asked for come before the timeline's. Compare asked again while a task's comparison goes adds no point to it. When a version made current no longer declares a compared variant, its points leave the open fill (`drop_undeclared`): their starts would be refused for good.
 
 Compare forces a variant on its runs, as [Run on a task](#run-on-a-task) does on a live run.
 

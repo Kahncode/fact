@@ -20,7 +20,8 @@ has one, counts the runs holding one of its slots, on every machine of the pool.
    their last heartbeat). The reason says which, pool by pool, before any candidate is read;
 5. starts nothing when no candidate is ready (`fact.api.candidates`, in start order); with no candidate and no run
    asking for a slot, it starts a background run instead: a scoring run (`fact.api.scoring_starts`), else a
-   benchmark run of an open fill (`fact.api.benchmark_starts`);
+   benchmark run of an open fill (`fact.api.benchmark_starts`). With candidates, every fourth start is kept for one
+   (`fact.api.kept_starts`), and goes to a candidate when none waits;
 6. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; an internal task
    is read again by the start itself) and starts the first still valid through `start_task` (`POST /runs` with
    `scheduled: true`), which picks its pool and refuses (409) one closed, held or taken since: it goes on with the
@@ -45,6 +46,7 @@ from fact.api.analysis_requests import start_scored
 from fact.api.benchmark_starts import start_background
 from fact.api.candidates import candidates, still_ready
 from fact.api.failure_cap import hold_failure_capped
+from fact.api.kept_starts import kept_start
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.pool_loads import pool_loads
@@ -153,6 +155,8 @@ async def _fill(state: State, project: str, lease: Lease, *, ignore_switch: bool
         if requests or held or (begun := await start_background(state, [project])) is None:
             return NextStart(project=project, skipped=skipped, reason="nothing ready")
         started = NextStart(project=project, started=[begun], skipped=skipped)
+    elif (begun := await kept_start(state, member, found[0], lease, asking=bool(requests))) is not None:
+        started = NextStart(project=project, started=[begun])
     else:
         started = await _first_valid(state, member, found, lease)
     return started.model_copy(update={"skipped": [*skipped, *started.skipped]})
