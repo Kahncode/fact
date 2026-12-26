@@ -11,7 +11,6 @@ it sends nothing here, as the run end or the failure cap that holds it records i
 """
 
 from collections.abc import Collection
-from datetime import UTC, datetime
 
 from fact.api.held_notifications import is_held
 from fact.api.mirror.compute import is_ready
@@ -20,6 +19,7 @@ from fact.api.mirror.store import find
 from fact.api.notification_resolve import task_released
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import InternalTask, InternalTaskSource, TaskView, is_internal, parse_key
 from fact.core.tasks.github_fields import acceptance_criteria
@@ -94,7 +94,7 @@ class MirrorInternalTasks:
         if row is None or row.cron is not None:  # a scheduled task is never closed: free for its next fire
             log.info("internal_task_close_skipped", task_key=key, reason="no row" if row is None else "scheduled")
             return
-        row.state, row.close_reason, row.closed_at = "closed", reason, datetime.now(UTC)
+        row.close(reason, utcnow())
         await refresh(self._session, [row.key])
 
 

@@ -209,7 +209,9 @@ async def test_a_finished_parent_without_a_work_type_is_closed(app: FastAPI, git
     assert report.closed_parents == [key(1)]
     assert github.comments == [(1, PARENT_CLOSED)]
     assert (github.issues[1].state, github.issues[1].reason) == ("closed", "completed")
-    assert (await _rows(app))[key(1)].state == "closed"
+    parent = (await _rows(app))[key(1)]
+    assert parent.state == "closed"
+    assert parent.closed_at is not None  # at once, before GitHub's version is mirrored
 
 
 async def test_a_task_waiting_on_an_unsynced_repository_is_held_once(app: FastAPI, github: MirrorGitHub) -> None:

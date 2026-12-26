@@ -65,7 +65,7 @@ async def remove(session: AsyncSession, row: MirroredTask, reason: str = "delete
         return True
     now = datetime.now(UTC)
     if (row.state, row.close_reason) != ("closed", reason):
-        row.state, row.close_reason, row.closed_at = "closed", reason, now
+        row.close(reason, now)
     row.synced_at = row.relations_synced_at = now  # read, whatever it was
     row.due_since = None  # a scheduled task's fire is not owed once its file is gone
     return False
