@@ -32,7 +32,7 @@ A project declares one scheduled task per file, `.fact/schedules/<name>.yaml`; t
 
 `croniter` parses the cron: it is the maintained, widely used parser of 5-field expressions.
 
-The priority defaults to `low`, so maintenance yields to tracker work in the pool.
+The priority defaults to `high`, because people rely on a scheduled task coming at its time. A due one goes before other tasks of its priority ([order](scheduler.md#order)).
 
 A cron that can never fire, such as `0 6 31 2 *`, passes the check: only its syntax is checked.
 
