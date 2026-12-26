@@ -10,6 +10,7 @@ export type DrillFilter = Pick<
   | "day"
   | "ended_day"
   | "cost_day"
+  | "range_time"
   | "stage"
   | "attempts"
   | "min_attempts"

@@ -10,7 +10,8 @@ import { now as clockNow } from "@/lib/clock";
 // merged, the bucket and the sort: `?workflow=standard&stage=checks&failed_stage=checks&range=30d`. Change
 // sets merged per day links with `merged` (whether a person acted first), and then its range or day is the merge's.
 // How long a run takes and What a run costs link a day with `ended_day` (the runs that ended that UTC day), cost per
-// day with `cost_day` (the runs with a step in that day's cost); with either, the range counts that time too.
+// day with `cost_day` (the runs with a step in that day's cost); with either, the range counts that time too. Their
+// legend entries link the whole range with `range_time`, which says the time it counts: `?range=30d&range_time=ended`.
 
 export const RUN_STATUSES = ["queued", "running", "waiting", "finished"] as const;
 export const RUN_OUTCOMES = [
@@ -39,6 +40,8 @@ export const RUN_MERGED_BY = [
   "person",
   "no_person",
 ] as const satisfies readonly Schemas["MergedBy"][];
+/** The times `range` counts besides the run's creation: its end, or its costed steps' ends. */
+export const RUN_RANGE_TIMES = ["ended", "cost"] as const;
 export const RUN_SORTS = ["cost", "duration"] as const satisfies readonly Schemas["RunSort"][];
 
 export const PAGE_SIZE = 50;
@@ -58,6 +61,8 @@ export interface RunsSearch {
   // What an Insights link carries (`INSIGHTS_KEYS`).
   /** The runs created in Insights' range: from its first UTC day. */
   range?: Range | undefined;
+  /** The time `range` counts, only with one; absent: the creation, or the time a day filter or `merged` counts. */
+  range_time?: (typeof RUN_RANGE_TIMES)[number] | undefined;
   /** The runs created on one UTC day, `YYYY-MM-DD`, as Insights' days count them. */
   day?: string | undefined;
   /** The workflow version, as Insights numbers it; only with one workflow. */
@@ -81,7 +86,10 @@ export interface RunsSearch {
   sort?: (typeof RUN_SORTS)[number] | undefined;
 }
 
-/** The filters only Insights links set: the Runs page shows them as its "From Insights" chips. */
+/**
+ * The filters only Insights links set: the Runs page shows them as its "From Insights" chips. `range_time` has no chip
+ * of its own: it names the range's.
+ */
 export const INSIGHTS_KEYS = [
   "version",
   "range",
@@ -152,6 +160,7 @@ export function parseRunsSearch(search: Record<string, unknown>): RunsSearch {
   const page = Number(search.page);
   const workflow = names(search.workflow);
   const stage = text(search.stage);
+  const range = oneOf(RANGES, search.range);
   const parsed: RunsSearch = {
     status: oneOf(RUN_STATUSES, search.status),
     outcome: oneOf(RUN_OUTCOMES, search.outcome),
@@ -160,7 +169,8 @@ export function parseRunsSearch(search: Record<string, unknown>): RunsSearch {
     from: day(search.from),
     to: day(search.to),
     page: Number.isInteger(page) && page > 1 ? page : undefined,
-    range: oneOf(RANGES, search.range),
+    range,
+    range_time: range && oneOf(RUN_RANGE_TIMES, search.range_time),
     day: utcDay(search.day),
     ended_day: utcDay(search.ended_day),
     cost_day: utcDay(search.cost_day),
@@ -209,6 +219,7 @@ const CREATED: Bounds = ["since", "until"];
 const MERGED: Bounds = ["merged_since", "merged_until"];
 const ENDED: Bounds = ["ended_since", "ended_until"];
 const COST: Bounds = ["cost_since", "cost_until"];
+const RANGE_TIMES = { ended: ENDED, cost: COST } as const;
 
 /** Narrows the query's bounds `[since, until]` to one UTC day, `YYYY-MM-DD`. */
 function narrowToDay(query: RunsQuery, [since, until]: Bounds, day: string): void {
@@ -222,8 +233,8 @@ function narrowToDay(query: RunsQuery, [since, until]: Bounds, day: string): voi
  * The `GET /api/v1/projects/{project}/runs` query for a page: one row more than the page shows, which says whether
  * another follows. `from` and `to` are whole local days on the run's creation time; `range` and `day` are UTC days,
  * as Insights counts them (`range` from its first day to now), on the merge's time with `merged`; `ended_day` and
- * `cost_day` are UTC days on the run's end and its costed steps' ends, and `range` counts that time with them. Every
- * date filter narrows the others.
+ * `cost_day` are UTC days on the run's end and its costed steps' ends, and `range` counts that time with them.
+ * `range_time` names the time `range` counts, whatever the others. Every date filter narrows the others.
  */
 export function runsQuery(search: RunsSearch, now: Date = clockNow()): RunsQuery {
   const query: RunsQuery = {
@@ -237,10 +248,11 @@ export function runsQuery(search: RunsSearch, now: Date = clockNow()): RunsQuery
   if (search.workflow?.length) query.workflow_type = search.workflow;
   if (search.from) query.since = new Date(localMidnight(search.from, 0)).toISOString();
   if (search.to) query.until = new Date(localMidnight(search.to, 1)).toISOString();
-  // Insights' day: on the run's creation, or with `merged` on its change set's merge; its range on the same time, or
-  // on the time `ended_day` or `cost_day` counts.
+  // Insights' day: on the run's creation, or with `merged` on its change set's merge; its range on the time
+  // `range_time` names, else on the one `ended_day` or `cost_day` counts, else on the day's.
   const created = search.merged ? MERGED : CREATED;
-  const ranged = search.ended_day ? ENDED : search.cost_day ? COST : created;
+  const byDay = search.ended_day ? ENDED : search.cost_day ? COST : created;
+  const ranged = search.range_time ? RANGE_TIMES[search.range_time] : byDay;
   if (search.merged) query.merged_by = search.merged;
   if (search.range) {
     query[ranged[0]] = later(query[ranged[0]], rangeStart(search.range, now).toISOString());
