@@ -79,7 +79,7 @@ A task shows one state everywhere, written by the UI from the API's fields: Idea
 
 What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate or for a deployment approval, and a task held for a person, the failure cap included, show as Needs you; a run waiting for its PR's review shows as In review.
 
-A task's page shows fact's copy first, then the tracker's live text, and says which parts are still being read. The description is shown whole and never parsed. Everything fact does not control is edited in the tracker.
+A task's page shows fact's copy first, then the tracker's live text, and says which parts are still being read. The description is shown whole and never parsed. Everything fact does not control is edited in the tracker. The page of a session task (`plan-<n>`, or `edit-<n>` for an AI edit; `isSessionTaskKey`, `lib/task-key.ts`) is its chat, open or settled: its address redirects there.
 
 On a narrow window the sidebar's fields come last, in one Details card, editable as on a wide one.
 

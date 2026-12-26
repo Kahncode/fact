@@ -221,10 +221,11 @@ export function isHuman(task: Pick<Task, "labels">): boolean {
 
 /**
  * Whether Mark ready has something to do: an open task not yet marked ready, an idea included, or a scheduled task
- * switched off; never a human task (the API refuses it, 409).
+ * switched off; never a human task nor a session task (the API refuses both).
  */
-export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">): boolean {
+export function canMarkReady(task: Pick<Task, "key" | "state" | "labels" | "schedule">): boolean {
   if (task.schedule) return isScheduleOff(task);
+  if (isSessionTaskKey(task.key)) return false;
   return task.state !== "closed" && !marked(task) && !isHuman(task);
 }
 
@@ -234,7 +235,7 @@ const DROPPABLE = new Set(["idea", "planned", "ready"]);
 /**
  * Whether Drop is offered on the task: an `Idea`, `Planned` or `Ready` one (so no run going, no planning run open,
  * not held for a person, not in review, not closed), never a scheduled task (its Ready switch turns it off) nor a
- * planning session task (Discard ends it). The API checks it again, afresh.
+ * session task (Discard ends it). The API checks it again, afresh.
  */
 export function canDrop(task: Task): boolean {
   if (task.schedule || isSessionTaskKey(task.key)) return false;
