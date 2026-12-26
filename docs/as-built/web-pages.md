@@ -44,7 +44,7 @@ The item's heading is the task's title, with the task's key, its run and its PRs
 
 The same card shows in the Inbox, on the task's page, on the run's page and in the step's panel. On a narrow window it keeps its first action and Chat in view, and its other actions are behind `⋯`; a choice keeps both its buttons.
 
-A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. What the gate asks is rendered as markdown (`Asked`, `needs-you/gate-fields.tsx`). A question with options lists them in the rows the chats use (`QuestionOptions`, `plan/question-options`), and a click sends the option's label and line, then what the field holds, as the answer. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which opens the gate's chat in its project's Chats. While that chat holds a plan, an answer asks to confirm first, as it discards the plan (`usePlanConfirm`; the inbox's keys too).
+A gate's card follows what it needs: Done for an action, Answer for a question, Try again for checks out of fixes, each with Stop. What the gate asks is rendered as markdown (`Asked`, `needs-you/gate-fields.tsx`). A question with options lists them in the rows the chats use (`QuestionOptions`, `plan/question-options`), and a click sends the option's label and line, then what the field holds, as the answer. A choice shows the names its workflow gave its two buttons, else Approve and Decline. Every gate's card ends with Chat, which starts the gate's chat, or opens the one it has, in its project's Chats. While that chat holds a plan, an answer asks to confirm first, as it discards the plan (`usePlanConfirm`; the inbox's keys too).
 
 The gate to answer is read from the notification's key, `<run id>:gate:<gate id>`. That key is fact's own contract, already used to resolve the notification, so the API needs no field for it.
 
@@ -190,10 +190,9 @@ In fact, every button starts its chat through one hook, `useChatStart` (`compone
 
 - It first reads whether a chat on the same thing is open: then it opens that one and sends nothing. A task's is its open planning run or draft, a gate's its run or draft, and a red branch's an open chat with the same first message. A project has one AI edit: a button about something else opens it with its message in the field. That holds for a running edit, a draft and an open PR, and on the edit's own page, where it goes after what is typed (`plan/use-composing.ts`); once something is sent, the history entry forgets it.
 - A click while it starts does nothing. When the API refuses because another click was first, it opens that chat.
-- Chat on a task neither held nor to plan has no default: it opens the page, which waits.
-- The start's answer is kept in memory (`api/started-chats.ts`), so the page shows the run and the message at once.
+- Chat on a task neither held nor to plan has no default: with nothing typed, it opens the page, which waits.
 
-Until the agent's first reply (`starting`, `plan/use-session.ts`), the field is focused and says "Add anything it should know…", and the turn reads "Getting ready…" until the agent has its request.
+Until the agent's first reply (`starting`, `plan/use-session.ts`), the field is focused and says "Add anything it should know…", and the turn reads "Getting ready…" until the agent has its request, unless it waits for a runner slot, which it says.
 
 ### A chat's page
 
@@ -289,9 +288,7 @@ New project offers the repositories fact's GitHub App reaches. It asks where the
 
 The list of reachable repositories is read again whenever the page gets the focus, so a repository the App was just installed on shows up on coming back from GitHub. Every link to the App's `install_url` carries the page it is on, path and search, in GitHub's `state` (`lib/github-install.ts`). GitHub returns to the App's Setup URL, `/github/installed` (`routes/github-installed.tsx`), which renders nothing: it marks the reachable repositories stale and replaces itself with `state` when that is a path of the app (it starts with `/`, not `//` or `/\`, and keeps the page's origin), or with `/` otherwise, such as after a change made on GitHub. It ignores the `installation_id` and `setup_action` GitHub adds: anyone can write them, and the API reads the App's real access itself. The picker tells an empty list (the App reaches no repository the person is an admin of, with the App's install link) from a filter that matches nothing. A repository that is already a project's home cannot be picked and links to that project. Before a project of one's own, an empty list gives way to the four steps to a first project (`components/projects/first-steps.tsx`), the first with **Install the GitHub App**.
 
-An onboarding project opens on its setup (`routes/onboarding.tsx`) until it is live: a checklist (`components/onboarding/onboarding-steps.tsx`) whose config step gives the prompt for the person's own agent (`agent-prompt/agent-prompt.tsx`, its text in `onboarding/setup-prompt.ts`) and Check again, without webhooks or when fact could not read the home. A push's project hint refetches it, and once live it opens on Connect a runner (`runner-step.tsx`) and stays open on it.
-
-Until it is live, an admin can **Abandon** it, which deletes the project as Delete project does and opens the user's Home.
+An onboarding project opens on its setup (`routes/onboarding.tsx`) until it is live: a checklist (`components/onboarding/onboarding-steps.tsx`) whose config step gives the prompt for the person's own agent (`agent-prompt/agent-prompt.tsx`, its text in `onboarding/setup-prompt.ts`) and Check again, without webhooks or when fact could not read the home. A push's project hint refetches it, and once live it opens on Connect a runner (`runner-step.tsx`) and stays open on it. Until it is live, an admin can **Abandon** it, which deletes the project as Delete project does and opens the user's Home.
 
 ## API tokens
 
