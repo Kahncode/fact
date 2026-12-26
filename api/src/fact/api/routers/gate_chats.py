@@ -132,7 +132,8 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
     viewer = request.state.viewer.user_id
     prepared = await prepared_sessions.take(session, task.project or "", viewer, "chat", task.key)
     context = await gate_context(session, gate, task.key)
-    start = RunStart(task_key=task.key, project=task.project, override_deps=True, handoff=False)
+    key = task.key  # read now: a refusal's rollback expires the row
+    start = RunStart(task_key=key, project=task.project, override_deps=True, handoff=False)
     try:
         started = await start_task(
             request.app.state,
@@ -149,9 +150,9 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
         )
     except Exception:  # a refusal, Temporal down or anything else: a chat task no run took goes
         await session.rollback()
-        await session_not_started(session, task.key)
+        await session_not_started(session, key)
         raise
     log.info("gate_chat_started", run_id=run_id, gate_id=gate_id, chat_run_id=started.run_id)
-    await audit.record(session, request, "gate.chat", task.key, detail={"run_id": run_id, "gate_id": gate_id})
+    await audit.record(session, request, "gate.chat", key, detail={"run_id": run_id, "gate_id": gate_id})
     await session.commit()
     return await _read(session, gate)
