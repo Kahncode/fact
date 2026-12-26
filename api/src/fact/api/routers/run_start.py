@@ -71,7 +71,7 @@ class RunStart(BaseModel):
     # false: the new run gets no handoff note, as after a forced stop (its last run wrote none, and an older run's note
     # predates the work it pushed)
     handoff: bool = True
-    # a person's instructions for this run (Run now): stored pending just before the start, which takes them with any
+    # a person's instructions for this run (Run now): stored pending with the run's row, which takes them with any
     # a release left (`fact.api.run_instructions`)
     instructions: str = Field(default="", max_length=run_instructions.INSTRUCTIONS_MAX_CHARS)
     # fact's own restart of this run of the task (a lost run, an upgrade's), no person's start: a pause and the budget
@@ -172,9 +172,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     # a person's start (Run now) releases the hold; a chat never does (`docs/spec/planning-sessions.md`, Starting)
     if not body.scheduled and not plan and found.check.task.needs_human and dry is None:
         await _release(settings, session, found)
-    # pending until a start takes them: this one, or the next if it fails
-    await run_instructions.add(session, found.ref.name, found.check.task.key, author, body.instructions)
-    await session.commit()
+    await session.commit()  # no lock is held from here: `_reserve` takes the task's, for its check and insert alone
     run_id = prepared.run_id if prepared else None
     again = asked if waiting else None  # what a start that waited waits with again when Temporal does not take it
     maybe_started = waiting is not None and await was_asked(session, waiting)
@@ -195,6 +193,8 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
                 benchmark=benchmark,
                 run_id=run_id,
                 pool=None if restart else pool.name,
+                author=author,
+                instructions=body.instructions,  # pending until a start takes them: this one, or the next if it fails
             )
         )
         run_id = waiting = None  # a start Temporal refuses takes the next id

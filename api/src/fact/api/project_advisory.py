@@ -20,13 +20,18 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-_KEY_NAMESPACE = b"fact.start_next.project:"
+_KEY_NAMESPACE = "fact.start_next.project:"
+
+
+def advisory_key(name: str) -> int:
+    """Return the advisory lock key of `name`, prefixed by what it locks: a signed 64-bit hash, the same in every process."""
+    digest = hashlib.blake2b(name.encode(), digest_size=8).digest()
+    return int.from_bytes(digest, "big", signed=True)
 
 
 def project_key(project: str) -> int:
-    """Return the project's advisory lock key: a signed 64-bit hash of its name (stable across processes)."""
-    digest = hashlib.blake2b(_KEY_NAMESPACE + project.encode(), digest_size=8).digest()
-    return int.from_bytes(digest, "big", signed=True)
+    """Return the project's advisory lock key."""
+    return advisory_key(_KEY_NAMESPACE + project)
 
 
 class AdvisoryLease:
