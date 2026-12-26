@@ -43,9 +43,9 @@ with no answer. Its sessions called directly (`session`, as a fix does) are neve
 """
 
 import functools
-from collections.abc import Sequence
+from collections.abc import Callable, Coroutine, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Self, overload
+from typing import TYPE_CHECKING, Any, Protocol, Self, overload
 
 from pydantic import BaseModel, ValidationError
 from temporalio import workflow
@@ -73,11 +73,19 @@ if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 
+class _Runs[**P, R](Protocol):
+    """A step, by its `run_on`: what its call on a workflow takes (`P`) and returns (`R`)."""
+
+    def run_on(self, run: Run, *args: P.args, **kwargs: P.kwargs) -> Coroutine[Any, Any, R]: ...
+
+
 class Step(Stage):
     """A stage whose declaration is also a step type: read on a workflow, it is bound to that workflow's run."""
 
     @overload
-    def __get__(self, instance: FactWorkflow, owner: type) -> Any: ...  # noqa: ANN401 - the step's call
+    def __get__[**P, R](
+        self: _Runs[P, R], instance: FactWorkflow, owner: type
+    ) -> Callable[P, Coroutine[Any, Any, R]]: ...
 
     @overload
     def __get__(self, instance: object, owner: type) -> Self: ...
