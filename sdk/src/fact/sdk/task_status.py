@@ -53,6 +53,6 @@ class TaskStatusSteps(Component):
         # a stop is a person's own doing: it holds the task, but sends nothing
         if event != "stopped" and (reason := HELD_ENDS.get(event)) is not None:
             key = self.run.input.task.key
-            await self.run.human.notify(
-                NotificationType.TASK_HELD, held_title(key, reason), held_text(key, reason), key="held"
-            )
+            human = self.run.human
+            title = held_title(human.task_name, reason)
+            await human.notify(NotificationType.TASK_HELD, title, held_text(key, reason), key="held")

@@ -3,9 +3,10 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
 
 import type { Schemas } from "@/api/client";
-import { comparisonQuery, useStopComparison } from "@/api/comparison-queries";
+import { comparisonQuery, useAnalyzeComparison, useStopComparison } from "@/api/comparison-queries";
 import { DetailHeader } from "@/components/detail-header";
 import { Icon } from "@/components/icons";
+import { AnalyzeComparison } from "@/components/improve/analyze-comparison";
 import { ComparisonChip, RunsDone } from "@/components/improve/comparison-parts";
 import { ComparisonReport } from "@/components/improve/comparison-report";
 import { ComparisonByTask, ComparisonResult } from "@/components/improve/comparison-result";
@@ -16,15 +17,16 @@ import { Page } from "@/components/page";
 import { WhyOff } from "@/components/plan/session-actions";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { counted, isGoing } from "@/lib/comparisons";
+import { counted, isGoing, isHalted } from "@/lib/comparisons";
 import { formatUsd } from "@/lib/format";
 import { DEFAULT_ARM } from "@/lib/improve";
 import { useNarrowFrame } from "@/lib/narrow";
 
 // A comparison's page (docs/spec/benchmarks.md, The Comparisons view), `improve/comparisons/<id>`: how far it is and why
-// it waits, Stop comparison while it goes and Compare again once it ended, then its result, its report, the same per
+// it waits, Stop comparison while it goes, Compare again once it ended and Analyze when it ended before its last run, then its result, its report, the same per
 // task and its runs.
 
 type Comparison = Schemas["ComparisonOut"];
@@ -152,6 +154,7 @@ function CompareAgain({ project, comparison }: { project: string; comparison: Co
 
 function Header({ project, comparison }: { project: string; comparison: Comparison }) {
   const stop = useStopComparison(project);
+  const analyze = useAnalyzeComparison(project, comparison.id);
   const [asking, setAsking] = useState(false);
   const going = isGoing(comparison);
   return (
@@ -170,19 +173,28 @@ function Header({ project, comparison }: { project: string; comparison: Comparis
       }
       title={<Title variants={comparison.variants} />}
       facts={<Facts comparison={comparison} />}
-      actions={!going && <CompareAgain project={project} comparison={comparison} />}
+      actions={
+        isHalted(comparison) ? (
+          <AnalyzeComparison project={project} comparison={comparison} analyze={analyze} />
+        ) : (
+          !going && <CompareAgain project={project} comparison={comparison} />
+        )
+      }
       more={
-        going && (
+        going ? (
           <StopButton
             onAsk={() => {
               setAsking(true);
             }}
           />
+        ) : (
+          isHalted(comparison) && <CompareAgain project={project} comparison={comparison} />
         )
       }
       below={
         <>
           <StopError stop={stop} />
+          <ActionError error={analyze.error} what="start the analysis" />
           <Note comparison={comparison} />
           {asking && going && (
             <StopDialog

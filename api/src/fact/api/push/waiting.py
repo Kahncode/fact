@@ -23,13 +23,15 @@ from fact.api.run_counts import ACTIVE
 from fact.core.access_models import User
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import RunTrigger
+from fact.core.enums import NotificationType, RunTrigger
 from fact.core.models import MirroredTask, Notification, Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
 from fact.core.tasks import is_gate_chat_task
-from sqlalchemy import exists, false, func, not_, or_, select
+from sqlalchemy import case, exists, false, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+
+ASKS_CHARS = 200  # read of what a gate asks: the device's line is shorter (`decision.LINE_CHARS`)
 
 
 @dataclass(frozen=True)
@@ -66,19 +68,27 @@ async def waiting_on(session: AsyncSession, user: User, viewer: Viewer) -> list[
 
 
 async def _notifications(session: AsyncSession, names: Mapping[int, str], *, unaddressed: bool) -> list[Waiting]:
-    query = select(Notification.id, Notification.title, Notification.project_id, Notification.created_at).where(
+    # what a gate asks goes under its title; no other body is read
+    asks = case(
+        (
+            Notification.notification_type == NotificationType.GATE_WAITING,
+            func.substr(Notification.body, 1, ASKS_CHARS),
+        ),
+        else_="",
+    )
+    query = select(Notification.id, Notification.title, asks, Notification.project_id, Notification.created_at).where(
         Notification.resolved_at.is_(None),
         Notification.notification_type.in_(ASKING_TYPES),
         not_(is_problem()),
         or_(Notification.project_id.in_(names), Notification.project_id.is_(None) if unaddressed else false()),
     )
     found = []
-    for item_id, title, project_id, created_at in await session.execute(query):
+    for item_id, title, asked, project_id, created_at in await session.execute(query):
         project = names.get(project_id)
         page = f"/projects/{quote(project, safe='')}/inbox" if project else "/inbox"
-        found.append(
-            Waiting(_item(item_id), title, project or "The factory", f"{page}?item={item_id}", since=created_at)
-        )
+        where = project or "The factory"
+        detail = f"{where}: {' '.join(asked.split())}" if asked.strip() else where
+        found.append(Waiting(_item(item_id), title, detail, f"{page}?item={item_id}", since=created_at))
     return found
 
 

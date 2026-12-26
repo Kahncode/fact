@@ -183,8 +183,8 @@ async def test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_read
     assert sorted(run["run_id"] for run in data["runs"]) == ["r-default", "r-on-1", "r-on-2"]
 
 
-@pytest.mark.parametrize(("decision", "said"), [("ship", "keep its variant `on`"), ("stop", "remove every branch")])
-async def test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report(
+@pytest.mark.parametrize(("decision", "said"), [("ship", "keep its variant `on`"), ("drop", "remove every branch")])
+async def test_ship_and_drop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal, decision: str, said: str
 ) -> None:
     await exposed_runs(app)

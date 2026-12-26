@@ -152,6 +152,7 @@ def _control_activities(c: _Control) -> list[Activity]:
         scoring.record_scores,
         experiments.record_exposure,
         experiments.read_experiment,
+        experiments.read_comparison,
     ]
 
 

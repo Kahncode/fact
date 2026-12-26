@@ -414,6 +414,12 @@
     "policy": "project(read, by_project(project), anonymous)"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/comparisons/{comparison_id}/analyze",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/comparisons/{comparison_id}/runs",
     "class": "user",
@@ -469,6 +475,12 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/projects/{project}/experiments/{name}/drop",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/projects/{project}/experiments/{name}/runs",
     "class": "user",
     "policy": "project(write, by_project(project))"
@@ -476,12 +488,6 @@
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/experiments/{name}/ship",
-    "class": "user",
-    "policy": "project(admin, by_project(project))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/experiments/{name}/stop",
     "class": "user",
     "policy": "project(admin, by_project(project))"
   },
@@ -820,6 +826,12 @@
     "path": "/api/v1/runner/refusals/resolve",
     "class": "runner",
     "policy": "runner(pool)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}/comparison",
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "GET",

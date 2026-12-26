@@ -88,6 +88,8 @@ The key carries the run's state, so an activity retry, a replay or a second call
 
 A notification belongs to its run's project, else to the `project` named, else to none. Its severity is its notification type's default unless the sender gives one. Title and key hold at most 300 characters.
 
+The titles of the framework's own notifications are written in one place, `fact.core.notification_titles`: the task's title (its key when it has none), then what happened or what is needed. A gate's follows its `human_need`. The web reads why a task is held out of a `task_held`'s title, after "is held:".
+
 ### Notification types
 
 | Notification type | Default severity | Sent when |

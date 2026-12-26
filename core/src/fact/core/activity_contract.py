@@ -45,6 +45,7 @@ __all__ = [
     "PREPARE_CHAT",
     "PREPARE_WORKSPACE",
     "PUSH_BRANCH",
+    "READ_COMPARISON",
     "READ_EXPERIMENT",
     "READ_OPEN_TASKS",
     "READ_POOL_HOLD",
@@ -131,6 +132,7 @@ RECORD_SCORES = "record_scores"  # a scoring run's scores, each scored run's thr
 # the run reached an experiment's branch (`self.experiment`): its arm and stage, once per experiment (`fact.core.exposures`)
 RECORD_EXPOSURE = "record_exposure"
 # what an analysis run analyses: its experiment's description, exposed runs per arm and sampled transcripts
+READ_COMPARISON = "read_comparison"
 READ_EXPERIMENT = "read_experiment"
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
 LAND_PLAN = "land_plan"  # a planning session's commit: its work branches merged with the default branch and pushed

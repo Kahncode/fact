@@ -33,12 +33,12 @@
     {
       state: "Needs human action",
       row: { key: "#244", look: "action", ask: "Add `WEBHOOK_SECRET` to the repository's secrets", priority: "high", age: "12 min", unread: true },
-      pane: { stage: "Implement", attempt: 1, title: "Add the new signing secret to the repository", run: run("waiting", "waiting at Implement", "run_01JF3R5T"), card: (o) => gateCard("action", "Add `WEBHOOK_SECRET` to the repository's secrets, with the value I wrote to `.env.example`'s comment. I cannot write secrets from the sandbox.", o) },
+      pane: { stage: "Implement", attempt: 1, title: "Rotate the webhook signing secret needs you to do something", run: run("waiting", "waiting at Implement", "run_01JF3R5T"), card: (o) => gateCard("action", "Add `WEBHOOK_SECRET` to the repository's secrets, with the value I wrote to `.env.example`'s comment. I cannot write secrets from the sandbox.", o) },
     },
     {
       state: "Review",
       row: { key: "#228", look: "prs_ready", ask: "PR #418 waits for your review", priority: "high", age: "38 min" },
-      pane: { title: "Retry failed webhook deliveries with backoff: review PR #418", run: run("waiting", "waiting at Review"), prs: [[418, "open"]], card: (o) => INBOX.cards.review(REASONS, o) },
+      pane: { title: "Retry failed webhook deliveries with backoff: PR #418 is ready for your review", run: run("waiting", "waiting at Review"), prs: [[418, "open"]], card: (o) => INBOX.cards.review(REASONS, o) },
     },
     {
       state: "Forgotten chat",
@@ -48,17 +48,17 @@
     {
       state: "Needs instruction",
       row: { key: "#245", look: "instruction", ask: "Which login provider comes first?", priority: "medium", age: "4 min", unread: true },
-      pane: { stage: "Plan", attempt: 1, title: "Which login provider comes first?", run: run("waiting", "waiting at Plan", "run_01JF3S2A"), card: (o) => gateCard("instruction", "Which login provider comes first? Google covers most of the sign-ups we saw; GitLab is what two teams asked for.", { choices: ["Google first", "GitLab first"], ...o }) },
+      pane: { stage: "Plan", attempt: 1, title: "Add a second login provider needs your answer", run: run("waiting", "waiting at Plan", "run_01JF3S2A"), card: (o) => gateCard("instruction", "Which login provider comes first? Google covers most of the sign-ups we saw; GitLab is what two teams asked for.", { choices: ["Google first", "GitLab first"], ...o }) },
     },
     {
       state: "Checks out of fixes",
       row: { key: "#247", look: "instruction", ask: "The checks still fail after 3 fix sessions", priority: "medium", age: "25 min", unread: true },
-      pane: { stage: "Checks", attempt: 3, title: "The checks still fail after 3 fix sessions", run: run("waiting", "waiting at Checks", "run_01JF3N8C"), card: (o) => gateCard("retry", "`pnpm typecheck` still reports 2 errors in `web/src/api/client.ts`: the generated types disagree with `openapi.json` on `RunDetail.end`.", o) },
+      pane: { stage: "Checks", attempt: 3, title: "Type the API client is stuck: the checks still fail", run: run("waiting", "waiting at Checks", "run_01JF3N8C"), card: (o) => gateCard("retry", "`pnpm typecheck` still reports 2 errors in `web/src/api/client.ts`: the generated types disagree with `openapi.json` on `RunDetail.end`.", o) },
     },
     {
       state: "A project's own gate",
       row: { key: "#246", look: "instruction", ask: "Publish these notes to the blog?", priority: "medium", age: "1 h" },
-      pane: { stage: "Publish", attempt: 1, title: "Publish these notes to the blog?", run: run("waiting", "waiting at Publish", "run_01JF3J4H"), prs: [[420, "merged"]], card: (o) => choiceCard("The notes for 0.29 are in PR #420, merged. Publish them to the blog now?", o) },
+      pane: { stage: "Publish", attempt: 1, title: "Publish the 0.29 release notes needs your decision", run: run("waiting", "waiting at Publish", "run_01JF3J4H"), prs: [[420, "merged"]], card: (o) => choiceCard("The notes for 0.29 are in PR #420, merged. Publish them to the blog now?", o) },
     },
     {
       state: "Human task",
@@ -73,7 +73,7 @@
     {
       state: "Run failed",
       row: { key: "#238", look: "run_failed", ask: "The agent's session ended: its usage limit was reached", priority: "low", age: "3 h", quiet: true },
-      pane: { stage: "Implement", attempt: 1, title: "Run failed: Speed up the test shards", run: run("failed", "failed", "run_01JF2Q1A"), message: "The agent's session ended at Implement: the harness reported its usage limit reached (five-hour), resetting at 15:00 UTC. The scheduler starts the task again after its failure delay." },
+      pane: { stage: "Implement", attempt: 1, title: "Speed up the test shards: the run failed", run: run("failed", "failed", "run_01JF2Q1A"), message: "The agent's session ended at Implement: the harness reported its usage limit reached (five-hour), resetting at 15:00 UTC. The scheduler starts the task again after its failure delay." },
     },
     {
       state: "Idea",

@@ -26,6 +26,8 @@ A failed notification never fails a run.
 | `error` | The factory refused something a person must fix, such as a project version | error |
 | The project problems | Something stops or weakens the project ([project-problems.md](project-problems.md)) | by case |
 
+A title names the task by its title, then says what happened or what it needs from the person: "Export runs needs your answer", "Export runs: PR #7 is ready for your review". It never shows a gate's id, a stage or an outcome's value. Why: on a device the title is most of what the person reads, and it must be enough to decide whether to open fact.
+
 The sender may give another severity. The Inbox sorts and filters on it.
 
 **`prs_ready`** is sent before the run waits for its PRs, and again each time a review round asks for the review again, as a notification of its own. It carries why the change set needs a review: it was routed to one, auto-merge is off, or GitHub refused the merge. A change set fact merges itself sends none. The wait for a review is not a gate, so it sends no `gate_waiting`. A run that ends `succeeded` with its change set still open sends it at its end.
@@ -88,7 +90,7 @@ Why one rule: a setting per device or per notification type is a thing to keep i
 
 **Notify this device**, in the user menu, turns it on for that browser, all or nothing. It is off until the person turns it on, and the browser's permission is asked then. On an iPhone, which allows it only for an app on the Home Screen, the switch first says how to add fact there.
 
-**They never pile up.** However many things wait, the device holds one notification: "fact: 3 need you", with what they are under it. With one thing waiting it says which.
+**They never pile up.** However many things wait, the device holds one notification: "fact: 3 need you", with what they are under it. With one thing waiting it says which, and what a gate asks.
 
 - What arrives next updates that notification in place, and what is dealt with elsewhere lowers its number. It goes once nothing waits.
 - The browser replaces a notification of the same tag. On an iPhone this is [reported not to work](https://bugs.webkit.org/show_bug.cgi?id=258922), so there they may pile up; fact does nothing special about it yet.

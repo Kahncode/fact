@@ -53,7 +53,7 @@ Each enabled file becomes one row. The file gives every field but the labels and
 | is gone, renamed or `enabled: false` | is removed, its hold resolved; kept closed when a run references it |
 | does not parse | stays as it was, hold included: a typo must not drop a task that has runs |
 | has a name no key can hold | is not made, with a warning |
-| has a name fact gives its own tasks (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`, `gate-<run id>.<gate id>`) | is refused by `fact-check` (`fact.sdk.check_schedules`), so the version never serves: fact would take the task for its own and never start it |
+| has a name fact gives its own tasks (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`, `analyze-comparison.<id>`, `gate-<run id>.<gate id>`) | is refused by `fact-check` (`fact.sdk.check_schedules`), so the version never serves: fact would take the task for its own and never start it |
 | has the name of a task fact created | is not made (`task_sync_schedule_name_taken`) until the file is renamed, since the created task's body is in no file |
 
 A folder that cannot be read changes nothing. Nor does a home without a checkout while the App is not configured or its rate budget is low.
@@ -124,7 +124,7 @@ The task list and a task's page carry its schedule: the cron, the next fire and 
 
 `create_internal_task` (`api/src/fact/api/internal_tasks.py`) adds a task with a title, a body, a work type and a priority, ready at once. A key already taken raises `InternalTaskExistsError`.
 
-It has no route of its own. Its callers are planning sessions started from scratch, AI edit (a new project's setup included), experiment analyses, benchmark tasks and scorer tasks.
+It has no route of its own. Its callers are planning sessions started from scratch, AI edit (a new project's setup included), analyses of experiments and comparisons, benchmark tasks and scorer tasks.
 
 The task sync never touches such a row.
 
@@ -136,7 +136,7 @@ Four sorts are never offered to the scheduler as ready tasks, however open they 
 
 - a planning session's task (`plan-<n>`, or `edit-<n>` for AI edit), which runs only its session ([interactive sessions](interactive-sessions.md));
 - a scorer's task and a benchmark task, which start only as background runs ([experiments and benchmarks](experiments-and-benchmarks.md));
-- an experiment's analysis task, which starts from its page or its own cron.
+- an experiment's analysis task, which starts from its page or its own cron, and a comparison's, which starts once its runs are scored or from its page.
 
 ### A workspace of its own
 

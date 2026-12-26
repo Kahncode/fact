@@ -93,6 +93,7 @@ project.
 | `GET /api/v1/projects/{project}/comparisons` | read | Return the project's comparisons, or an experiment's, newest first: a page of `limit` after `offset`. |
 | `POST /api/v1/projects/{project}/comparisons` | write | Start a comparison: only the runs it misses are run, and one that misses none is finished at once. |
 | `GET /api/v1/projects/{project}/comparisons/{comparison_id}` | read | Return one comparison with what each variant measured against the default, over every task and per task. |
+| `POST /api/v1/projects/{project}/comparisons/{comparison_id}/analyze` | write | Have an agent report on a comparison that ended, once its runs ended and were scored; 409 while one is going. |
 | `GET /api/v1/projects/{project}/comparisons/{comparison_id}/runs` | read | Return the comparison's runs, newest first: a page of at most `limit` after `offset`. |
 | `POST /api/v1/projects/{project}/comparisons/{comparison_id}/stop` | write | Stop the comparison: nothing more starts, its runs in progress are stopped, those that ended stay. |
 | `GET /api/v1/projects/{project}/edit` | read | Read the project's current AI edit: none, a draft, an open PR, or running. |
@@ -102,9 +103,9 @@ project.
 | `GET /api/v1/projects/{project}/experiments` | read | List the project's experiments, declared ones first in config order, then ended ones by name. |
 | `GET /api/v1/projects/{project}/experiments/{name}` | read | Read one experiment, with its exposed runs, its forced runs and every report. |
 | `POST /api/v1/projects/{project}/experiments/{name}/analyze` | write | Have the experiment's scorers score the ended runs they never did, then analyse it; 409 while one is going. |
+| `POST /api/v1/projects/{project}/experiments/{name}/drop` | admin | Start AI edit to remove the experiment's branch and declaration, seeded with its latest report. |
 | `POST /api/v1/projects/{project}/experiments/{name}/runs` | write | Start a live run of the variant on the task; the start's refusals are `POST /runs`'s. |
 | `POST /api/v1/projects/{project}/experiments/{name}/ship` | admin | Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report. |
-| `POST /api/v1/projects/{project}/experiments/{name}/stop` | admin | Start AI edit to remove the experiment's branch and declaration, seeded with its latest report. |
 | `POST /api/v1/projects/{project}/github/check` | admin | Mint a token for the home and each confirmed repository of the project; say what the App reached (never the token). |
 | `GET /api/v1/projects/{project}/improve-counts` | read | Count what each view of the project's Improve tab lists. |
 | `GET /api/v1/projects/{project}/insights` | read | Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage. |

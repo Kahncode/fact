@@ -115,6 +115,12 @@ async def tasks_of(session: AsyncSession, comparison_ids: Sequence[int]) -> dict
     return found
 
 
+async def scope_by_id(session: AsyncSession, comparison_id: int) -> Scope:
+    """Return the comparison's scope over its tasks not left out."""
+    row = await session.get_one(Comparison, comparison_id)
+    return scope_of(row, (await tasks_of(session, [row.id]))[row.id])
+
+
 async def open_scopes(session: AsyncSession, project_id: int) -> dict[int, Scope]:
     """Return the scope of each comparison of the project still going, by id, the oldest first."""
     query = select(Comparison).where(Comparison.project_id == project_id, Comparison.ended_at.is_(None))
