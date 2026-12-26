@@ -222,7 +222,7 @@ A fill runs the timeline's runs alone. The runs a comparison makes with a varian
 
 ### Comparisons
 
-A comparison runs variants of one experiment beside the default, on benchmark tasks a person chose, `runs_each` times each (tables `comparisons` and `comparison_tasks`, `fact.core.comparisons`).
+A comparison runs variants of one experiment beside the default, on at most 50 benchmark tasks a person chose, `runs_each` times each, the project's `repetitions` by default (tables `comparisons` and `comparison_tasks`, `fact.core.comparisons`).
 
 Its runs are never listed on it. They are found through what they ran (`fact.api.comparison_runs`): the task's benchmark runs with that variant forced, or with none for the default, made while it went, or before it started at the version current then. The oldest `runs_each` of each task and variant count, those still going included. So a finished run is not paid for twice, and two comparisons of the same task and variant share theirs. A run that ended `stopped` counts nowhere, and another takes its place.
 
@@ -242,7 +242,7 @@ A run still needs a point (`benchmark_runs.point_id`). The default's is the task
 | `POST comparisons` | Starts one. 404 for an experiment not declared, 422 for a variant or a task that cannot be compared or none chosen, 409 with no version current yet. |
 | `GET comparisons`, `GET comparisons/{id}` | A page of them, newest first, counted in SQL; one with its results, and why a waiting one waits: the project paused, ready tasks ahead, or background runs ahead. |
 | `GET comparisons/{id}/runs` | A page of its runs, newest first, each saying when it was made before the comparison, or why it counts in no result. |
-| `POST comparisons/{id}/stop` | Stops it. |
+| `POST comparisons/{id}/stop` | Stops it. One that ended by itself keeps its own end. 502 when Temporal refuses to stop a run: the comparison is stopped, and asking again retries its runs. |
 
 The results (`fact.api.comparison_results`) give each variant's ended and succeeded runs, then the medians of cost, machine time and scores over the succeeded ones alone. A run with a step of unknown cost has no cost there. A change is read on each task, then combined over the tasks both have: a geometric mean for cost and time, a mean difference for scores. An arm with fewer than 5 ended runs makes `too_few_runs` true. `report` is null: nothing writes one yet.
 
@@ -250,6 +250,6 @@ A comparison forces a variant on its runs, as [Run on a task](#run-on-a-task) do
 
 ## Who reads and writes them
 
-Every reader of a project reads its benchmarks, experiments and scorers, an anonymous visitor of a public project included. Their other routes need write access, and Ship and Stop an admin.
+Every reader of a project reads its benchmarks, comparisons, experiments and scorers, an anonymous visitor of a public project included. A comparison's preview needs a signed-in reader. Their other routes need write access, a comparison's stop included, and an experiment's Ship and Stop an admin.
 
 `GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which work out every item's points, arms and costs.
