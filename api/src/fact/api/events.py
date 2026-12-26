@@ -15,7 +15,7 @@ Nothing here is durable: a client that reconnects refetches what it shows, so a 
 
 import asyncio
 import weakref
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from typing import Any, Protocol, Self
 
@@ -68,7 +68,7 @@ class Broker:
         return any(name in self._watches for name in names)
 
     @contextmanager
-    def watch(self, *names: str) -> Iterator[asyncio.Event]:
+    def watch(self, *names: str) -> Generator[asyncio.Event]:
         """Return an event set whenever one of `names` is touched; the watcher clears it before it looks again."""
         woken = asyncio.Event()
         for name in names:

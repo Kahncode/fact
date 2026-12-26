@@ -231,7 +231,13 @@ test("A held task whose chat started keeps its card, and Open chat opens the cha
 
 test("Reschedule while the task's chat holds a plan asks to confirm that the plan is discarded", async () => {
   const released: unknown[] = [];
-  const plan = { key: "proposal", output_type: "proposal", state: null, pushed: false, url: null };
+  const plan = {
+    key: "proposal",
+    output_type: "proposal" as const,
+    state: null,
+    pushed: false,
+    url: null,
+  };
   const created = "2026-11-01T00:00:00Z";
   const proposal = { ...plan, data: { create: [{ ref: "a", title: "A" }] }, created_at: created };
   const chat = runDetail({

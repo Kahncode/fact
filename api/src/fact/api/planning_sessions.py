@@ -230,7 +230,7 @@ async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
 
     The keys are its last planning run's `tasks` output; the conversation is the session task's, across its runs.
     """
-    project_id = await session.scalar(select(Project.id).where(func.lower(Project.name) == row.project.lower()))
+    project_id = await session.scalar(select(Project.id).where(func.lower(Project.name) == (row.project or "").lower()))
     created: list[str] = []
     if project_id is not None and (run := await _last_run(session, project_id, row.key)) is not None:
         tasks = await _output(session, run.id, TASKS_KEY) or {}

@@ -109,7 +109,7 @@ class ScriptActivities:
         env = own | protocol_env(self._runner, folder)
         code, timed_out = await self._exec(spec, argv, cwd or folder, env, step=step, tail=tail)
         events = await self._events(spec, folder, step)
-        outputs = {
+        outputs: dict[str, object] = {
             "exit_code": code,
             "outputs": [o.model_dump(mode="json") for o in events.outputs],
             "notices": [n.model_dump(mode="json") for n in events.notices],

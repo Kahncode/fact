@@ -18,8 +18,8 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
   serve([failed]);
   const steps = [
     runDetail({}).steps,
-    { ...STEP, id: "s1", outcome: "passed" },
-    { ...STEP, id: "s2", outcome: "failed_checks" },
+    { ...STEP, id: "s1", outcome: "passed" as const },
+    { ...STEP, id: "s2", outcome: "failed_checks" as const },
   ].flat();
   const read: number[] = [];
   server.use(
@@ -110,7 +110,7 @@ test("one row per task: its title, what its newest item needs, its priority; the
       id: 3,
       notification_type: "prs_ready",
       severity: "info",
-      title: "gh:Kahncode/fact#30: 1 PR ready for review",
+      title: "gh:Kahncode/fact#30: PR #31 is ready for your review",
       link: "https://github.com/Kahncode/fact/pull/31",
       body: "https://github.com/Kahncode/fact/pull/31",
       created_at: new Date().toISOString(),

@@ -38,10 +38,10 @@ class Deployments:
 
 class Handle(FakeHandle):
     async def cancel(self, *, reason: str) -> None:
-        self.temporal.cancelled.append((self.workflow_id, reason))  # type: ignore[attr-defined]
+        self.temporal.cancelled.append((self.workflow_id, reason))
 
     async def terminate(self, *, reason: str) -> None:
-        self.temporal.terminated.append((self.workflow_id, reason))  # type: ignore[attr-defined]
+        self.temporal.terminated.append((self.workflow_id, reason))
 
 
 class Temporal(FakeTemporal):

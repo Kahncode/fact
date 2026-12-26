@@ -4,7 +4,13 @@ import { useTask } from "@/api/task-queries";
 import type { Decision } from "@/components/needs-you/gate-fields";
 import { ItemLinks } from "@/components/inbox/item-links";
 import { stageOf } from "@/components/inbox/item-stage";
-import { INFORMS, lookOf, type Notification, type RunDetail } from "@/components/inbox/model";
+import {
+  INFORMS,
+  lookOf,
+  type Notification,
+  type NotificationType,
+  type RunDetail,
+} from "@/components/inbox/model";
 import { MESSAGE_IN_CARD, needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
 import { FiledCard } from "@/components/inbox/filed-card";
@@ -31,14 +37,19 @@ export interface PaneProps {
   answering: Decision | undefined;
   /** The confirmation the answer asks for (`GateControls.confirm`). */
   confirm?: ReactNode;
-  error: string | undefined;
+  error: Error | null;
   /** Whether the gate's Stop form is open (`x`), and its setter. */
   stopping: boolean;
   onStopping: (open: boolean) => void;
 }
 
 /** The notification types whose message the Needs you card writes its own way. */
-const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held", "chat_open"]);
+const SHOWN_BY_CARD: ReadonlySet<string> = new Set<NotificationType>([
+  "gate_waiting",
+  "prs_ready",
+  "task_held",
+  "chat_open",
+]);
 
 /** The task the item is about: its own, else its run's. */
 function keyOf({ item, run }: Pick<PaneProps, "item" | "run">): string | undefined {

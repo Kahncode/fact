@@ -83,7 +83,7 @@ async def test_prepare_workspace_maps_no_sandbox_to_its_versions_default(
 ) -> None:
     runner = _RecordingRunner()
     reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
-    activities = WorkspaceActivities(runner, reporter, default_sandbox="base")  # type: ignore[arg-type]
+    activities = WorkspaceActivities(runner, reporter, default_sandbox="base")
     spec = WorkspaceSpec(run_id=run_id, task_key="gh:acme/widget#1", repos=[], sandbox=named)
 
     await ActivityEnvironment().run(activities.prepare_workspace, spec)

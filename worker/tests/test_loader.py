@@ -13,6 +13,7 @@ from fact.core.settings_sections import ProjectRef
 from fact.sdk.base import FactWorkflow
 from fact.worker.generation import Refused, load_projects
 from fact.worker.loader import (
+    Home,
     IncompatibleProjectError,
     WorkflowLoadError,
     config_tree,
@@ -98,15 +99,15 @@ async def test_the_fact_tree_of_a_new_head_is_read_in_the_current_clone_without_
 ) -> None:
     home.push({".fact/workflows/hello.py": HELLO})
     current = await load_project(_project(), HOME, runner.remote_url, settings.pinned_dir, "f" * 40)
-    url = home.bare.as_uri()
+    source = Home(current.project, HOME, home.bare.as_uri())
 
     outside = home.push({"README.md": "new\n"})
-    assert await config_tree(url, current.checkout, await default_branch_sha(url, settings.pinned_dir)) == (
+    assert await config_tree(source, current.checkout, await default_branch_sha(source, settings.pinned_dir)) == (
         current.config_version
     )
     changed = home.push({".fact/workflows/hello.py": HELLO + "\n# changed\n"})
 
-    assert await config_tree(url, current.checkout, changed) != current.config_version
+    assert await config_tree(source, current.checkout, changed) != current.config_version
     assert not (settings.pinned_dir / "projects" / current.project / outside).exists()  # nothing checked out
 
 

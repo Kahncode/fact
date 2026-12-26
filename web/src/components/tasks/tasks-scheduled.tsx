@@ -39,11 +39,7 @@ function LastRun({ project, task }: { project: string; task: Task }) {
   const run = task.last_run;
   if (!run) return <span className="text-muted-foreground">Never ran</span>;
   const words =
-    run.status === "finished"
-      ? run.outcome
-        ? (OUTCOME_LABELS[run.outcome] ?? run.outcome)
-        : "Ended"
-      : "Started"; // what it does meanwhile is the Status column's
+    run.status === "finished" ? (run.outcome ? OUTCOME_LABELS[run.outcome] : "Ended") : "Started"; // what it does meanwhile is the Status column's
   return (
     <span className="flex flex-col gap-0.5 text-sm">
       <Link
@@ -71,7 +67,7 @@ function LastRunItem({ project, task }: { project: string; task: Task }) {
   const run = task.last_run;
   if (!run) return "never ran";
   if (run.status !== "finished") return null;
-  const words = run.outcome ? (OUTCOME_LABELS[run.outcome] ?? run.outcome) : "Ended";
+  const words = run.outcome ? OUTCOME_LABELS[run.outcome] : "Ended";
   return (
     <Link
       to="/projects/$project/runs/$runId"
@@ -160,7 +156,8 @@ export function ScheduledTasks({ project }: { project: string }) {
       {tasks.isPending && <Loading label="Loading the scheduled tasks…" />}
       {tasks.isError && (
         <ErrorState
-          message="Could not load the scheduled tasks."
+          message="Could not load the scheduled tasks"
+          error={tasks.error}
           onRetry={() => void tasks.refetch()}
         />
       )}

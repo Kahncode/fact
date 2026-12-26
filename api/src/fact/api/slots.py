@@ -12,6 +12,7 @@ the task sync pass frees whatever an ended run still holds (`free_ended`: a forc
 from fact.api import capacity
 from fact.api.pool_loads import record_grant
 from fact.api.temporal import run_client
+from fact.core.db import changed_rows
 from fact.core.enums import RunStatus
 from fact.core.gates import SLOT_GRANTED
 from fact.core.logging import get_logger
@@ -58,11 +59,11 @@ async def grant(state: State, request: SlotRequest, pool: RunnerPoolSettings) ->
             log.warning("slot_grant_failed", run_id=run.id, error=detail)
             return f"cannot signal its workflow: {detail}"
         answered = update(Run).where(Run.id == run.id, Run.wants_slot_at == run.wants_slot_at)
-        marked = await session.execute(answered.values(holds_slot=True, wants_slot_at=None, pool=pool.name))
-        if marked.rowcount:  # type: ignore[attr-defined]
+        marked = await changed_rows(session, answered.values(holds_slot=True, wants_slot_at=None, pool=pool.name))
+        if marked:
             await record_grant(session, pool.name, utcnow())
         await session.commit()
-        if marked.rowcount == 0:  # type: ignore[attr-defined]
+        if marked == 0:
             return "withdrew its request for a slot"
         await capacity.take(session, pool.name, utcnow())
     log.info("slot_granted", run_id=request.run_id, pool=pool.name, task_key=request.task_key)

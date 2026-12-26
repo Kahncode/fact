@@ -50,7 +50,7 @@ HELD = {"Claude Code OAuth token": HELD_TOKEN}
 
 
 def _results(runner: LocalRunner, store: _Store) -> ResultActivities:
-    return ResultActivities(runner, store, lambda: HELD)  # type: ignore[arg-type]
+    return ResultActivities(runner, store, lambda: HELD)
 
 
 async def _prepare(settings: Settings, remote: Path, base: str) -> tuple[LocalRunner, WorkspaceHandle]:

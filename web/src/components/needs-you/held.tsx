@@ -146,7 +146,6 @@ export function HeldCard({
     />
   );
   const blocked = overLimit(instructions, max);
-  const error = release.error?.message;
   const started = task.data ? chatStarted(task.data) : false;
   const chatButton = (
     <TaskChatButton
@@ -173,7 +172,7 @@ export function HeldCard({
       <NeedsYouCard
         reason={body?.trim() ? body : DO_THE_TASK}
         body={field}
-        error={error}
+        error={release.error}
         chat={chatButton}
       >
         <Button writes size="sm" disabled={blocked} pending={release.isPending} onClick={onRelease}>
@@ -218,7 +217,7 @@ export function HeldCard({
           {field}
         </>
       }
-      error={error}
+      error={release.error}
       more={links}
       chat={chatButton}
     >

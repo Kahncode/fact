@@ -56,7 +56,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> FakeHome:
 @pytest.fixture
 def temporal(app: FastAPI) -> NamespacedTemporal:
     fake = NamespacedTemporal()
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
     return fake
 
 
@@ -92,7 +92,7 @@ async def test_the_apis_start_registers_every_active_projects_namespace_an_empti
     app.state.temporal = Connection(None)  # Temporal does not answer yet
 
     async def answers_after(_seconds: float) -> None:
-        app.state.temporal = Connection(temporal)  # type: ignore[arg-type]
+        app.state.temporal = Connection(temporal)
 
     await register_active(app.state, retries=(1.0,), sleep=answers_after)
 

@@ -79,8 +79,12 @@ async def _history_refusal(session: AsyncSession, settings: Settings, key: str, 
     return ""
 
 
-async def _release(settings: Settings, session: AsyncSession, found: FoundTask) -> None:
-    """Remove `fact:needs-human` from a task a person starts (Run now), so its hold is lifted first."""
+async def release_for_restart(settings: Settings, session: AsyncSession, found: FoundTask) -> None:
+    """
+    Remove `fact:needs-human` from a task fact starts again: the stop of its run added the hold (`restart_of`).
+
+    A person's start never does: it is refused on a held task (`fact.api.run_now_rule`).
+    """
     key = found.check.task.key
     try:
         async with key_source(settings, session, found.ref, key) as source:

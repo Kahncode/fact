@@ -137,7 +137,8 @@ export function FinishedView({
       {pages.isPending && <Loading label="Loading the finished tasks…" />}
       {pages.isError && !pages.data && (
         <ErrorState
-          message="Could not load the finished tasks."
+          message="Could not load the finished tasks"
+          error={pages.error}
           onRetry={() => void pages.refetch()}
         />
       )}

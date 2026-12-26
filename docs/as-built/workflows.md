@@ -68,6 +68,8 @@ Each run stores its manifest at its start. The UI draws a run's graph from it, s
 
 A step type read on a workflow instance is its call, bound to the run: `await self.review(context)`.
 
+That call is typed: `Step.__get__` gives it the parameters and the return of the step's own `run_on`, less the run, so ty and an editor know each step's options with nothing declared twice. A `Script`'s call returns its `output` model, or `None` when it declares none.
+
 | Step type | What a call does |
 | --- | --- |
 | `Agent` | one agent session, its answer parsed |
@@ -215,6 +217,7 @@ When a start routes, and what happens when routing fails, is in [run-start.md](r
 - every step declaration is valid, a harness that must resume included;
 - `workflows.plan`, the workflow files and the schedule files name things that exist;
 - there is one `route` hook, and it returns a workflow for each of a set of sample tasks;
+- the types of the workflow, scorer and hook files are right (`fact.sdk.check_types`, below).
 
 A `.fact/` that extends a base is checked laid over it. Imports from outside fact are allowed, since a `Script` needs pydantic models.
 
@@ -223,6 +226,16 @@ The same check runs in three places: a project's CI (`.github/actions/check`), a
 In fact's own repository a run checks with the workspace's SDK, so the SDK and its workflows change together. Any other project runs it through `uvx` from fact's `main`. The role `factory` in `project.yaml` tells the two apart.
 
 A person's own coding agent runs it with only `uv`, at the factory's commit: `GET /api/v1/version` gives the exact command ([upgrades](upgrades.md#get-version)).
+
+### Types
+
+`fact.sdk.check_types` runs ty on a `.fact/`'s workflows, scorers and hooks, and each finding is a problem with its file, line and rule. It takes a fraction of a second on fact's own `.fact/`.
+
+- **ty comes with `fact-sdk`**, a dependency at an exact version, which `uv run ty check` uses on fact's own code too. Where it is missing or fails, `fact-check` fails saying so, and a worker refuses the version as its machine's failure, which is tried again, not the project's.
+- **fact chooses the rules**, `RULES` there: every other rule of ty's is off. A project's or a person's own ty settings are not read.
+- **An import ty cannot resolve is no finding**, since the check imports every file, except `fact.sdk` itself: without it every type would be unknown and pass.
+
+It checks a copy of the files in a temporary folder. `.fact` is not a name a Python package can have, so ty could not place a hook's `from ..workflows.standard import Standard` in the folder itself; the copy is a package named `project`. The copy also leaves behind any `ty.toml` or `pyproject.toml` around the project.
 
 ## SDK snapshot
 

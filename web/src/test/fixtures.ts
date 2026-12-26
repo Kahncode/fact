@@ -11,7 +11,7 @@ export function notification(
     project_id: 1,
     notification_type: "gate_waiting",
     severity: "warning",
-    title: "gh:Kahncode/fact#30 waits for you at gate needs_human-1 (needs_human)",
+    title: "gh:Kahncode/fact#30 needs your answer",
     body: "Approve to go on.",
     link: null,
     created_at: "2026-11-29T09:00:00Z",
@@ -176,4 +176,13 @@ export function taskPage(
   total: number = tasks.length,
 ): Schemas["TaskPage"] {
   return { tasks, total, open: total, closed: 0 };
+}
+
+type Problem = Schemas["ProjectProblem"];
+
+/** A project's problem as the API lists it: what a test does not set is empty, its line's headline the title. */
+export function projectProblem(
+  problem: Pick<Problem, "case" | "severity" | "title"> & Partial<Problem>,
+): Problem {
+  return { headline: problem.title, detail: "", reason: "", error: "", checks: [], ...problem };
 }

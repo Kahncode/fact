@@ -37,7 +37,13 @@ function TasksTable({
   const shown = loadedTasks(pages.data);
   if (pages.isPending) return <Loading label="Loading the tasks…" />;
   if (!pages.data) {
-    return <ErrorState message="Could not load the tasks." onRetry={() => void pages.refetch()} />;
+    return (
+      <ErrorState
+        message="Could not load the tasks"
+        error={pages.error}
+        onRetry={() => void pages.refetch()}
+      />
+    );
   }
   if (shown.length === 0) {
     if (reading) return null;

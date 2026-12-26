@@ -52,7 +52,7 @@ def _fakes(app: FastAPI, github: FakeIssues) -> FakeTemporal:
         github.writes.append(("START", id))
         await real(wf_type, arg, id=id, task_queue=task_queue, **kwargs)
 
-    temporal.start_workflow = start_workflow  # type: ignore[method-assign]
+    temporal.start_workflow = start_workflow
     app.state.temporal = temporal
     return temporal
 
@@ -107,19 +107,6 @@ async def test_start_without_a_github_app_is_a_bad_gateway(
     response = await client.post("/api/v1/runs", json=body)
     assert response.status_code == HTTPStatus.BAD_GATEWAY
     assert "not configured" in response.json()["detail"]
-
-
-async def test_fact_run_on_a_held_issue_removes_the_label_before_starting(
-    app: FastAPI, client: AsyncClient, github: FakeIssues
-) -> None:
-    _fakes(app, github)
-    response = await client.post("/api/v1/runs", json={"task_key": HELD})
-    assert response.status_code == HTTPStatus.CREATED, response.text
-    assert github.writes[-2:] == [
-        ("DELETE", "/repos/acme/app/issues/14/labels/fact:needs-human"),
-        ("START", response.json()["workflow_id"]),
-    ]
-    assert NEEDS_HUMAN not in github.labels(14)
 
 
 async def test_start_refuses_an_issue_whose_ancestor_is_blocked(

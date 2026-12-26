@@ -40,7 +40,7 @@ from fact.api.run_schemas import CurrentStage, OutputOut, RunOut, RunPR, RunRow
 from fact.api.run_totals import seconds_between
 from fact.api.task_run_waits import manifests
 from fact.api.tracker_links import task_url
-from fact.core.enums import OutputType, RunOutcome, RunStatus, StartedBy, StepStatus
+from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus, StartedBy, StepStatus
 from fact.core.models import Project, Run, Step
 from fact.core.task_mirror_models import MirroredTask
 from pydantic import BaseModel, Field, ValidationError, model_validator
@@ -116,7 +116,7 @@ def _utc(moment: datetime) -> datetime:
     return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
-def filtered(query: Select[Any], scope: RunFilter) -> Select[Any]:
+def filtered[*Ts](query: Select[*Ts], scope: RunFilter) -> Select[*Ts]:
     if scope.project is not None:
         query = query.where(Run.project_id.in_(select(Project.id).where(Project.name == scope.project)))
     equal = {
@@ -180,9 +180,9 @@ async def _of_version(session: AsyncSession, scope: RunFilter) -> ColumnElement[
     return Run.id.in_([run_id for run_id, number in history.of_run.items() if number == scope.version])
 
 
-async def _matching(
-    session: AsyncSession, query: Select[Any], scope: RunFilter, project_ids: Collection[int] | None
-) -> Select[Any]:
+async def _matching[*Ts](
+    session: AsyncSession, query: Select[*Ts], scope: RunFilter, project_ids: Collection[int] | None
+) -> Select[*Ts]:
     query = filtered(query, scope)
     if project_ids is not None:
         query = query.where(Run.project_id.in_(project_ids))
@@ -284,10 +284,15 @@ def _change_set_prs(data: object) -> list[_PR]:
         return []
 
 
+def _change_set_state(state: str | None) -> ChangeSetState | None:
+    """Return the change set's state; `PUT /outputs` takes any `state`, so one that is no change set's shows none."""
+    return ChangeSetState(state) if state in set(ChangeSetState) else None
+
+
 def prs_of(outputs: Sequence[OutputOut], review: Merge | None) -> list[RunPR]:
     """Return the PRs of the run's change set, each with its state and how the change set merged."""
     return [
-        RunPR(repo=pr.repo, number=pr.number, url=pr.url, state=out.state, merge_review=review)
+        RunPR(repo=pr.repo, number=pr.number, url=pr.url, state=_change_set_state(out.state), merge_review=review)
         for out in outputs
         if out.output_type == OutputType.CHANGE_SET
         for pr in _change_set_prs(out.data)

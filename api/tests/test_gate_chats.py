@@ -115,6 +115,7 @@ async def test_chat_opens_empty_and_its_first_message_starts_one_session_per_gat
     assert {(repo.full_name, repo.branch) for repo in spec.repos} == {("acme/home", own_branch)}
     assert (spec.task_branch, spec.plan_task) == ("fact/gh-7", GATED)  # the gated run's: read, and planned for
     assert QUESTION in spec.opening_context
+    assert spec.task.title == GATED  # its task's title, a key until the mirror holds the task
     assert spec.resume_message is not None
     assert spec.resume_message.text == FIRST  # the first turn's prompt
     # the CI log is data: its attempt to close the block is escaped, so one block closes, after it
@@ -208,12 +209,12 @@ async def test_opening_a_gates_chat_prepares_its_session_once_and_the_first_mess
 
     ((workflow_type, prepared),) = temporal.started
     assert workflow_type == PREPARE_WORKFLOW
-    assert prepared.workflow == "chat"  # type: ignore[attr-defined] - a PrepareInput
-    (branch,) = {repo.branch for repo in prepared.run.repos}  # type: ignore[attr-defined]
+    assert prepared.workflow == "chat"
+    (branch,) = {repo.branch for repo in prepared.run.repos}
     assert branch.startswith(PLANNING_PREFIX)  # as its run's
     assert (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json() == []  # no chat before its message
     started = (await _start(client, run_id)).json()
-    assert started["run_id"] == prepared.run.run_id  # type: ignore[attr-defined] - its run takes the prepared session
+    assert started["run_id"] == prepared.run.run_id
 
 
 async def test_two_first_messages_at_once_open_one_chat_and_leave_its_task_to_it(

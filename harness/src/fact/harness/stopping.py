@@ -11,7 +11,7 @@ import asyncio
 import contextlib
 import signal
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 
 from fact.core.harness_protocol import HarnessResult
 
@@ -52,7 +52,7 @@ def on_stop(callback: Callable[[], None]) -> Callable[[], None]:
 
 
 @contextlib.contextmanager
-def listening() -> Iterator[None]:
+def listening() -> Generator[None]:
     """Take the runner's signal while the session runs, in the running event loop; read its result inside."""
     loop = asyncio.get_running_loop()
     if sys.platform == "win32":

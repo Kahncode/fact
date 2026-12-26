@@ -120,7 +120,7 @@ A chat's page is `/projects/<project>/chats/<key>`: a full-page conversation wit
 
 Plan or Chat on a task opens the same page. The panel shows once the chat has a plan or an answer to propose, never before, as in every chat. On a narrow window the switch to it appears with it.
 
-**The header** holds the title and key, the session's state (thinking, waiting for you, draft saved, committed, discarded), its cost and its turns. It has no action.
+**The header** holds the title (a gate's chat has the title of the run's task) and key, the session's state (thinking, waiting for you, draft saved, committed, discarded), its cost and its turns. It has no action.
 
 **The conversation** shows the planner's replies, a note of what it edited, and the person's messages. Answered questions show as the person's message, each question with its answer.
 

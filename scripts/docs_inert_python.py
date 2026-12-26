@@ -65,13 +65,13 @@ class PythonPaths(ast.NodeVisitor):
         base = self.evaluate(func.value) if isinstance(func, ast.Attribute) else None
         if isinstance(base, PurePath) and name in {"joinpath", *GLOB_METHODS} and node.args:
             parts = [self.evaluate(arg) for arg in node.args]
-            return None if any(part is None for part in parts) else normal(PurePath(base, *parts))  # type: ignore[arg-type]
+            return None if any(part is None for part in parts) else normal(PurePath(base, *parts))
         if (name in PATH_CALLS or dotted in JOIN_CALLS or dotted in GLOB_CALLS) and node.args:
             parts = [self.evaluate(arg) for arg in (node.args[:1] if name == "open" else node.args)]
             if any(part is None for part in parts):
                 return None
             # a relative path is read from the working directory: the repository root for every script and test here
-            return normal(PurePath(self.root, *parts))  # type: ignore[arg-type]
+            return normal(PurePath(self.root, *parts))
         return None
 
     def runs_on_docs(self, node: ast.Call) -> bool:

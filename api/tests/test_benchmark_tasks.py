@@ -71,7 +71,7 @@ async def _project_id(app: FastAPI) -> int:
 
 async def _close(app: FastAPI, acme_app: FakeApp, closed: dict[int, str]) -> None:
     """Mirror acme's issues, then close each of `closed` for its reason."""
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     async with app.state.sessions() as session:
         for number, reason in closed.items():
             row = await store.find(session, f"gh:acme/app#{number}")

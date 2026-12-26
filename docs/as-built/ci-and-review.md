@@ -30,7 +30,7 @@ The default branch's rulesets and classic protection say which checks count (`wo
 
 Any GitHub App can post a check on a commit, so a check that does not count is ignored: it holds nothing, starts no fix, does not stop the merge, and is named in the step's log.
 
-Rules the App may not read (403, 404) leave GitHub Actions alone to decide, and the log says so. Any other error reading them skips the poll.
+Rules the App may not read (404, or a 403 that is no rate limit) leave GitHub Actions alone to decide, and the log says so. Any other error reading them skips the poll.
 
 The merge reads the same rules before it merges (`not_green`, in `worker/src/fact/worker/activities/merge.py`): a check that does not count never stops it. A planning session's commit (`merge_plan_pr`) waits instead for GitHub's `mergeable_state`, and reads these rules only to name the required checks it waits on or that failed ([Planning](planning.md#when-it-merges)).
 
@@ -46,7 +46,7 @@ The merge reads the same rules before it merges (`not_green`, in `worker/src/fac
 
 A job that waits for a deployment approval is neither pending nor failed and never counts toward the 60 minutes ([Change sets](change-sets.md)).
 
-A transient GitHub error only skips a poll. A 401, 404 or 422 fails the wait.
+A transient GitHub error, a rate limit included, only skips a poll. A [final refusal](workers.md#refused-calls), such as a plain 403, fails the wait.
 
 ### What a failure reports
 
@@ -147,13 +147,13 @@ The `request_review` activity picks who, the first of these that names someone:
 
 It asks nobody on a PR already merged, which covers a change set fact merged partly before a refusal.
 
-Each login is requested on its own, since GitHub refuses a whole request over one login. A refusal is logged; any other failure is raised after every login was tried, so the activity is retried, and once its retries are spent the run logs it and goes on.
+Each login is requested on its own, since GitHub refuses a whole request over one login. A refusal is logged; any other failure is raised after every login was tried, so the activity is retried unless the refusal is [final](workers.md#refused-calls). Once the activity has failed, the run logs it and goes on.
 
 ### Who counts
 
 Only maintainers' reviews and comments count: people with `admin` or `write` on the repository (GitHub reports `maintain` as `write`). Anyone else's is left out as if it were not there, so it hides no maintainer's change request.
 
-A 404 from the permission lookup means not a maintainer. Any other failure fails the attempt, which is retried: the author is never counted by default.
+A 404 from the permission lookup means not a maintainer. Any other failure fails the attempt, which is retried unless the refusal is [final](workers.md#refused-calls): the author is never counted by default.
 
 Each review or comment by anyone else gets one fixed reply from `fact[bot]`, written by no agent, saying only people with write access can steer fact. A hidden `<!-- fact:ignored <id> -->` marker keeps it to one through polls and restarts. A failed reply is logged and the wait goes on.
 

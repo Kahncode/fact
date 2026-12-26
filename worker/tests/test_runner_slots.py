@@ -111,7 +111,7 @@ class Machine:
         self.seen.append((self.name, TEARDOWN_WORKSPACE, handle.run_id))
 
     def workers(self, client: Client, slots: Slots) -> list[Worker]:
-        activities = WorkspaceActivities(self, _Reporter(), slots=slots)  # type: ignore[arg-type]
+        activities = WorkspaceActivities(self, _Reporter(), slots=slots)
 
         @activity.defn(name=FACT_DIR_CHANGED)
         async def fact_dir_changed(spec: FactDirChangedInput) -> bool:

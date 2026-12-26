@@ -2,9 +2,12 @@
 
 import importlib
 import sys
+from typing import Any
 
-from experiment_workflows import ExperimentFakes
+import pytest
+from experiment_workflows import ComparisonFakes, ExperimentFakes
 from fact.core.activity_contract import AGENT_STEP, RECORD_OUTPUT
+from fact.core.comparison_data import ComparisonData
 from fact.core.enums import OutputType, RunOutcome, StepOutcome
 from fact.core.experiment_stats import ArmSummary, ExperimentData, TranscriptSample
 from fact.core.experiments import REPORT_KEY
@@ -39,24 +42,26 @@ DATA = ExperimentData(
 
 
 class Agent:
-    """The analysis session: it answers `ANSWER`."""
+    """The analysis sessions: each answers the next of `answers`."""
 
-    def __init__(self) -> None:
+    def __init__(self, *answers: dict[str, Any]) -> None:
+        self.answers = list(answers)
         self.sessions: list[AgentStepInput] = []
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
         self.sessions.append(spec)
-        return StepResult(outcome=StepOutcome.PASSED, summary=ANSWER["summary"], outputs=ANSWER)
+        answer = self.answers.pop(0)
+        return StepResult(outcome=StepOutcome.PASSED, summary=answer["summary"], outputs=answer)
 
 
-def _input() -> RunInput:
-    task = Task(key="fact:acme/analyze-greeting", id="analyze-greeting", title="Analyze greeting", body="")
+def _input(name: str = "analyze-greeting") -> RunInput:
+    task = Task(key=f"fact:acme/{name}", id=name, title="Analyze", body="")
     return run_input().model_copy(update={"project": "acme", "built_in": True, "task": task, "home_repo": REPO})
 
 
 async def test_analyze_reads_the_experiment_and_records_the_agents_report() -> None:
-    fakes, experiments, agent = FakeActivities(), ExperimentFakes(DATA), Agent()
+    fakes, experiments, agent = FakeActivities(), ExperimentFakes(DATA), Agent(ANSWER)
     env = await time_skipping_env()
     async with workers(env.client, fakes, Analyze, real=[agent.agent_step, experiments.read_experiment]):
         result = await env.client.execute_workflow(
@@ -73,3 +78,47 @@ async def test_analyze_reads_the_experiment_and_records_the_agents_report() -> N
     assert [(r.output_type, r.state) for r in reports] == [(OutputType.REPORT, "ship")]
     assert reports[0].data["report"] == ANSWER["report"]
     assert reports[0].data["confidence"] == "directional"
+
+
+COMPARISON = ComparisonData(
+    project="acme", comparison=3, experiment="greeting", variants=["formal"], ending="finished", runs_each=3
+)
+
+
+def _ranked(*variants: str) -> dict[str, Any]:
+    return {
+        "status": "done",
+        "summary": "formal passes more often",
+        "next_step": "try_live",
+        "best_variant": variants[0],
+        "ranking": [{"variant": each, "reason": "as its runs show"} for each in variants],
+        "report": "## Greeting",
+    }
+
+
+@pytest.mark.parametrize(
+    ("answers", "outcome", "recorded"),
+    [
+        ([_ranked("formal", "default")], RunOutcome.SUCCEEDED, ["try_live"]),
+        ([_ranked("formal"), _ranked("formal", "default")], RunOutcome.SUCCEEDED, ["try_live"]),
+        ([_ranked("formal"), _ranked("formal")], RunOutcome.FAILED, []),
+    ],
+)
+async def test_a_comparisons_report_is_recorded_only_once_it_ranks_every_variant_and_the_default(
+    answers: list[dict[str, Any]], outcome: RunOutcome, recorded: list[str]
+) -> None:
+    fakes, comparison, agent = FakeActivities(), ComparisonFakes(COMPARISON), Agent(*answers)
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Analyze, real=[agent.agent_step, comparison.read_comparison]):
+        result = await env.client.execute_workflow(
+            Analyze.run,
+            _input("analyze-comparison.3"),
+            id=f"run-analyze-comparison-{len(answers)}-{outcome}",
+            task_queue=WORKFLOW_QUEUE,
+            result_type=RunResult,
+        )
+
+    assert result.outcome == outcome
+    assert {session.prompt_name for session in agent.sessions} == {"analyze_comparison"}
+    assert len(agent.sessions) == len(answers)
+    assert [o.output.state for o in fakes.of(RECORD_OUTPUT) if o.output.key == REPORT_KEY] == recorded

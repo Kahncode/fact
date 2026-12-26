@@ -7,8 +7,8 @@ import { ANSWER_FIRST } from "@/lib/chat-questions";
 type Run = Schemas["RunDetail"];
 type Session = Schemas["SessionStatus"];
 
-export function outputData(run: Run | undefined, type: string): unknown {
-  return run?.outputs?.find((output) => output.output_type === type)?.data;
+export function outputData(run: Run | undefined, outputType: Schemas["OutputType"]): unknown {
+  return run?.outputs?.find((output) => output.output_type === outputType)?.data;
 }
 
 /** Why Commit plan and Open PR are off while the last turn's changes are saved, in the background. */

@@ -49,7 +49,7 @@ async def _pass(app: FastAPI, github: MirrorGitHub) -> list[tuple[str, int]]:
     """One pass with its comparison due."""
     await ask_comparison(app)
     with _reads(app) as found:
-        await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+        await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
     return found
 
 
@@ -62,7 +62,7 @@ def _closed(n: int, now: datetime) -> MirroredTask:
 
 async def test_closed_tasks_change_neither_the_rows_nor_the_queries_of_a_pass(app: FastAPI) -> None:
     github = MirrorGitHub()
-    github._limits = lambda _resource: {}  # type: ignore[method-assign]  # noqa: SLF001 - its reset moves with the clock
+    github._limits = lambda _resource: {}  # noqa: SLF001 - its reset moves with the clock
     github.add(1, READY, "type:feature", body="Depends on #2\n")
     github.add(2, READY, "type:feature")
     for _ in range(2):  # the second lists the changes once, for their ETag

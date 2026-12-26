@@ -20,7 +20,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -150,7 +150,7 @@ def _stock(work: Path, root: Path = REPO_ROOT) -> Path:
 
 
 @contextmanager
-def checked_tree(fact_dir: Path, remote_url: Callable[[str], str] = github_url) -> Iterator[Path]:
+def checked_tree(fact_dir: Path, remote_url: Callable[[str], str] = github_url) -> Generator[Path]:
     """
     Yield the `.fact/` to check: `fact_dir` itself without `extends`, else it laid over its base in a temporary folder.
 

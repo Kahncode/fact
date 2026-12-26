@@ -73,7 +73,7 @@ async def _project(app: FastAPI) -> Project:
 
 async def _first_sync(app: FastAPI, github: MirrorGitHub) -> str | None:
     lease = Lease(app.state.sessions, FIRST_SYNC, "first-sync")
-    return await run_next(app.state, FakeApp(github), lease, 60, lambda: False)  # type: ignore[arg-type]
+    return await run_next(app.state, FakeApp(github), lease, 60, lambda: False)
 
 
 async def test_a_first_sync_reads_the_issues_with_their_relations_and_fills_the_pool_beside_a_full_pass(
@@ -111,7 +111,7 @@ async def test_an_issue_changed_during_its_first_sync_is_read_again(
             github.issues[1].updated = int((datetime.now(UTC) - START).total_seconds() // 60) + 1
         return found
 
-    github._open_page = page  # type: ignore[method-assign]  # noqa: SLF001
+    github._open_page = page  # noqa: SLF001
     await _request(app)
 
     assert await _first_sync(app, github) == PROJECT
@@ -129,7 +129,7 @@ def _fail_second_page(github: MirrorGitHub) -> None:
             return httpx.Response(502, json={"message": "Bad gateway"})
         return real(request)
 
-    github.handle = handle  # type: ignore[method-assign]
+    github.handle = handle
 
 
 @pytest.mark.parametrize("cause", ["failure", "rate floor"])
@@ -162,7 +162,7 @@ async def test_a_first_sync_that_fails_stays_requested_waits_and_goes_on_from_it
     assert await _first_sync(app, github) is None  # not before its retry time
     assert github.requests == []
 
-    github.handle = MirrorGitHub.handle.__get__(github)  # type: ignore[method-assign]
+    github.handle = MirrorGitHub.handle.__get__(github)
     github.remaining = 4000
     github.compared.clear()
     await _request(app, first_sync_retry_at=datetime.now(UTC) - timedelta(seconds=1))
@@ -177,7 +177,7 @@ async def test_a_first_sync_that_fails_stays_requested_waits_and_goes_on_from_it
 async def test_a_full_pass_skips_a_project_whose_first_sync_runs(app: FastAPI, github: MirrorGitHub) -> None:
     github.add(1, READY)
     await _request(app)
-    svc = Service(app.state, FakeApp(github), 3600, 60)  # type: ignore[arg-type]
+    svc = Service(app.state, FakeApp(github), 3600, 60)
     lease = svc.lease(FULL_PASS)
     assert await lease.acquire()
     first = Lease(app.state.sessions, FIRST_SYNC, "first-sync")

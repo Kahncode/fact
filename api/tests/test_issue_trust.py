@@ -54,7 +54,7 @@ async def temporal(app: FastAPI) -> FakeTemporal:
 async def _pass(app: FastAPI, github: MirrorGitHub) -> list[str]:
     """One sync pass, everything GitHub did among its changes, and the starts it made."""
     await changed_since(app)
-    report = await sync_and_start(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    report = await sync_and_start(app.state, FakeApp(github), Deadline(60))
     return report.started
 
 
@@ -88,6 +88,7 @@ async def test_an_untrusted_issue_is_never_offered_and_its_start_is_refused(  # 
 
     assert temporal.started == []
     assert await _trust(app) == ("untrusted", how, STRANGER)
+    github.issues[1].labels.remove(NEEDS_HUMAN)  # the hold alone would refuse Run now first
     response = await client.post("/api/v1/runs", json={"task_key": KEY})
     assert response.status_code == HTTPStatus.CONFLICT, response.text
     assert response.json()["detail"]["untrusted"] == how

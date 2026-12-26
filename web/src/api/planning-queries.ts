@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 import { useRefetchTasks } from "@/api/task-queries";
 import type { Proposal } from "@/lib/proposal";
 import { SESSION_POLL_MS } from "@/lib/refresh-times";
@@ -18,13 +18,12 @@ import { useWhileMounted } from "@/lib/while-mounted";
 export function sessionQuery(runId: string, active: boolean) {
   return queryOptions({
     queryKey: ["runs", "session", runId],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/runs/{run_id}/session", {
-        params: { path: { run_id: runId } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/runs/{run_id}/session", {
+          params: { path: { run_id: runId } },
+        }),
+      ),
     enabled: active,
     retry: false,
     refetchInterval: ({ state: { data } }) =>
@@ -36,13 +35,12 @@ export function sessionQuery(runId: string, active: boolean) {
 export function conversationQuery(runId: string) {
   return queryOptions({
     queryKey: ["runs", "conversation", runId],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/runs/{run_id}/conversation", {
-        params: { path: { run_id: runId } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/runs/{run_id}/conversation", {
+          params: { path: { run_id: runId } },
+        }),
+      ),
   });
 }
 
@@ -63,17 +61,13 @@ export function useNewTask(
   const show = useWhileMounted(onStarted);
   return useMutation({
     /** `choice`: the model picker's pick, else the step's default. */
-    mutationFn: async ({ message, choice }: { message: string; choice?: string | undefined }) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/planning-sessions",
-        {
+    mutationFn: ({ message, choice }: { message: string; choice?: string | undefined }) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/planning-sessions", {
           params: { path: { project } },
           body: { message, choice: choice ?? null },
-        },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+        }),
+      ),
     onSuccess: (started) => {
       show(started);
       return refetch();
@@ -94,7 +88,7 @@ export function usePlanTask(
   const refetch = useRefetchTasks();
   const show = useWhileMounted(onStarted);
   return useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       key,
       message = "",
       answers,
@@ -106,17 +100,13 @@ export function usePlanTask(
       answers?: QuestionAnswer[];
       /** The model picker's pick, else the draft's own. */
       choice?: string | undefined;
-    }) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/tasks/{key}/plan",
-        {
+    }) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/tasks/{key}/plan", {
           params: { path: { project, key } },
           body: { message, answers: answers ?? [], choice: choice ?? null },
-        },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+        }),
+      ),
     onSuccess: (started) => {
       show(started);
       return refetch();
@@ -132,7 +122,7 @@ export function useSendMessage(runId: string) {
   const refetch = useRefetchRuns();
   return useMutation({
     /** `choice`: the model picker's pick, from this message's turn on; undefined: the chat's own. */
-    mutationFn: async ({
+    mutationFn: ({
       text,
       answers = [],
       choice,
@@ -141,14 +131,13 @@ export function useSendMessage(runId: string) {
       /** Instead of a text, the answers to what the agent asked. */
       answers?: QuestionAnswer[];
       choice?: string | undefined;
-    }) => {
-      const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/messages", {
-        params: { path: { run_id: runId } },
-        body: { text, answers, choice: choice ?? null },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    }) =>
+      answered(
+        api.POST("/api/v1/runs/{run_id}/session/messages", {
+          params: { path: { run_id: runId } },
+          body: { text, answers, choice: choice ?? null },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -157,13 +146,12 @@ export function useSendMessage(runId: string) {
 export function useCancelQueued(runId: string) {
   const refetch = useRefetchRuns();
   return useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/cancel", {
-        params: { path: { run_id: runId } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: () =>
+      answered(
+        api.POST("/api/v1/runs/{run_id}/session/cancel", {
+          params: { path: { run_id: runId } },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -172,14 +160,13 @@ export function useCancelQueued(runId: string) {
 export function useEditProposal(runId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (proposal: Proposal) => {
-      const { data, error, response } = await api.PUT("/api/v1/runs/{run_id}/session/output", {
-        params: { path: { run_id: runId } },
-        body: { output: { ...proposal } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (proposal: Proposal) =>
+      answered(
+        api.PUT("/api/v1/runs/{run_id}/session/output", {
+          params: { path: { run_id: runId } },
+          body: { output: { ...proposal } },
+        }),
+      ),
     onSuccess: () => client.invalidateQueries({ queryKey: ["runs", "session", runId] }),
   });
 }
@@ -190,13 +177,12 @@ type SessionPath = "/api/v1/runs/{run_id}/session/commit" | "/api/v1/runs/{run_i
 function useSessionAction(runId: string, path: SessionPath) {
   const refetch = useRefetchTasks(); // the session task's state follows the run
   return useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST(path, {
-        params: { path: { run_id: runId } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: () =>
+      answered(
+        api.POST(path, {
+          params: { path: { run_id: runId } },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -218,14 +204,12 @@ export function usePause(runId: string) {
 export function useDiscardDraft(project: string) {
   const refetch = useRefetchTasks(); // the task's state, its runs, the chats
   return useMutation({
-    mutationFn: async (key: string) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/tasks/{key}/draft/discard",
-        { params: { path: { project, key } } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (key: string) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/tasks/{key}/draft/discard", {
+          params: { path: { project, key } },
+        }),
+      ),
     onSuccess: refetch,
   });
 }

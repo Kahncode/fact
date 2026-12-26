@@ -59,7 +59,7 @@ def test_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.32",
+            "fact": "~0.34",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "step_defaults": {"agent": {"max_turns": 7}},
         }
@@ -108,7 +108,7 @@ async def test_unknown_task_and_project(client: AsyncClient) -> None:
 
 
 async def test_start_refused_by_temporal_keeps_the_number(app: FastAPI, client: AsyncClient) -> None:
-    app.state.temporal = Connection(FailingClient(RPCError("nope", RPCStatusCode.UNAVAILABLE, b"")))  # type: ignore[arg-type]
+    app.state.temporal = Connection(FailingClient(RPCError("nope", RPCStatusCode.UNAVAILABLE, b"")))
     response = await start(client, task_key="gh:acme/app#6")
     assert response.status_code == HTTPStatus.BAD_GATEWAY, response.text
     runs = (await client.get("/api/v1/runs")).json()
@@ -118,7 +118,7 @@ async def test_start_refused_by_temporal_keeps_the_number(app: FastAPI, client: 
 
 
 async def test_a_member_s_start_records_them_and_the_service_s_does_not(app: FastAPI, client: AsyncClient) -> None:
-    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(FailingClient())
     async with await with_role(app, "ada", "member") as member:  # Run now is a member's (`docs/spec/access.md`)
         mine = await start(member, task_key="gh:acme/app#6")
     service = await start(client, task_key="gh:acme/app#7", override_deps=True)
@@ -136,7 +136,7 @@ async def test_a_member_s_start_records_them_and_the_service_s_does_not(app: Fas
 
 async def test_id_taken_in_temporal_moves_to_the_next(app: FastAPI, client: AsyncClient) -> None:
     fake = FailingClient(WorkflowAlreadyStartedError("run-gh-acme-app-6-1", "standard"))
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
     response = await start(client, task_key="gh:acme/app#6")
     assert response.status_code == HTTPStatus.CREATED, response.text
     assert fake.ids == ["run-gh-acme-app-6-1", "run-gh-acme-app-6-2"]
@@ -146,7 +146,7 @@ async def test_id_taken_in_temporal_moves_to_the_next(app: FastAPI, client: Asyn
 async def test_a_number_another_project_s_start_takes_first_moves_to_the_next(
     app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(FailingClient())
     other = {"workflow_id": "run-gh-acme-app-6-1", "project": "broken", "task_key": "gh:acme/app#6"}
     created = await client.post("/api/v1/run-records", json={**other, "workflow_type": "standard"})
     assert created.status_code == HTTPStatus.CREATED, created.text
@@ -206,7 +206,7 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
     assert dump(got.experiments) == always
     assert got.declared_experiments == ["always", "rare"]  # each records an exposure once workflow code reads it
     async with app.state.sessions() as session:
-        assert (await session.get(Run, started["run_id"])).experiments == always  # type: ignore[union-attr]
+        assert (await session.get(Run, started["run_id"])).experiments == always
 
 
 def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
@@ -214,7 +214,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.32",
+            "fact": "~0.34",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "experiments": {"rare": rare},
         }

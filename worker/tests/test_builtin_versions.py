@@ -53,9 +53,9 @@ class World:
         self.projects, self.on_pools = Stacks(), Stacks(by_pool=True)
         self.builtins = BuiltinVersions(
             BUILTIN,
-            self.projects,  # type: ignore[arg-type]
-            self.on_pools,  # type: ignore[arg-type]
-            None,  # type: ignore[arg-type]
+            self.projects,
+            self.on_pools,
+            None,
             settings=Settings,
             pools=lambda: self.pools,
             current=lambda: False,
@@ -79,7 +79,7 @@ class World:
 def _ops(load: object) -> VersionOps:
     async def nothing(*_args: object) -> None: ...
 
-    return VersionOps(nothing, nothing, nothing, load, nothing, nothing, nothing, nothing, nothing, str)  # type: ignore[arg-type]
+    return VersionOps(nothing, nothing, nothing, load, nothing, nothing, nothing, nothing, nothing, str)
 
 
 async def test_the_builtins_serve_a_project_on_its_pools_in_its_own_deployment() -> None:
@@ -134,7 +134,7 @@ async def test_a_pool_joined_while_running_is_served_and_a_dropped_project_is_no
     await world.builtins.sync()
     assert set(world.on_pools.running) == {"acme/main", "acme/gpu"}
 
-    await world.builtins.watching(_ops(None)).drop("acme")  # type: ignore[misc]
+    await world.builtins.watching(_ops(None)).drop("acme")
     await world.builtins.sync()
     assert (world.projects.running, world.on_pools.running) == ({}, {})
 
@@ -161,7 +161,7 @@ async def test_a_restarted_generation_serves_again_the_built_ins_it_recorded_wha
     refs = [ProjectRef(name="acme", home="o/acme"), ProjectRef(name="new", home="o/new")]
 
     async def started(served: Served) -> set[str]:
-        builtins = await module.builtin_versions(settings, "f" * 40, Workers(), served, refs, pools=Pools())  # type: ignore[arg-type]
+        builtins = await module.builtin_versions(settings, "f" * 40, Workers(), served, refs, pools=Pools())
         await builtins.sync()
         return set(builtins.served)
 

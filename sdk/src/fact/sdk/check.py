@@ -29,7 +29,9 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
   (`.fact/hooks/*.py`, `_`-prefixed files skipped) follows the workflow import rules (only `fact.sdk` of fact and the
   project's own `.fact` modules), imports, names a hook fact knows and defines its hook alone; and `route`, called over
   sample tasks (every work type and complexity, no labels, an idea, a child),
-  returns a workflow the version defines on each (`fact.sdk.check_hooks`).
+  returns a workflow the version defines on each (`fact.sdk.check_hooks`);
+- the types of the workflow, scorer and hook files are right, as ty reads them with fact's own rules: no misspelt field
+  or step option, no missing or wrong argument (`fact.sdk.check_types`).
 
 A `.fact/` whose `project.yaml` names a base (`extends`) is checked laid over it (`fact.sdk.extends.checked_tree`):
 `stock` is fact's own `.fact/` of the fact running the check, a repository at a ref is fetched with the git
@@ -72,6 +74,7 @@ from fact.sdk.check_source import (
     static_problems,
     workflow_files,
 )
+from fact.sdk.check_types import TypeCheckError, type_problems
 from fact.sdk.check_workflow_files import workflow_file_problems
 from fact.sdk.check_workflows import (
     config_names_problems,
@@ -166,6 +169,14 @@ def sandbox_problems(
     ]
 
 
+def _type_problems(fact_dir: Path) -> list[Problem]:
+    """Check the types; where ty cannot run that is a problem too, as the check never passes without them."""
+    try:
+        return type_problems(fact_dir)
+    except TypeCheckError as exc:
+        return [Problem(FACT_DIR, str(exc))]
+
+
 def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     """Check the project's `.fact/` folder against fact `version`; every problem found, none when it passes."""
     config, problems = config_problems(fact_dir, version)
@@ -189,7 +200,7 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
         hooks, broken = import_hooks(fact_dir, CHECK_PACKAGE, modules)
         names = [workflow_name(cls) for cls in workflows]
         problems += broken or hook_problems(fact_dir, hooks, names)
-    return problems
+    return problems + _type_problems(fact_dir)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

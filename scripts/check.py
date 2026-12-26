@@ -113,6 +113,7 @@ def lint_commands(paths: list[str]) -> list[Command]:
         commands += [
             uv("ruff", "check", "--fix", "."),
             uv("ruff", "format", "."),
+            uv("ty", "check"),
             uv("lint-imports"),
             uv("python", "scripts/docs_inert.py"),
             uv("python", "scripts/release_downloads.py"),

@@ -4,9 +4,14 @@ import { expect, test } from "vitest";
 
 import { BenchmarkTaskView } from "@/components/improve/benchmark-task";
 import { BenchmarksView } from "@/components/improve/benchmarks-view";
+import { ComparisonView } from "@/components/improve/comparison-page";
+import { serveComparison } from "@/components/improve/comparisons.fixtures";
+import { ComparisonsView } from "@/components/improve/comparisons-view";
 import { ExperimentView } from "@/components/improve/experiment-page";
 import { ExperimentsView } from "@/components/improve/experiments-view";
-import { BENCH, PROJECT, serveImprove } from "@/components/improve/improve.fixtures";
+import { BENCH, PROJECT, serveImprove, serveScorer } from "@/components/improve/improve.fixtures";
+import { NewComparisonView } from "@/components/improve/new-comparison";
+import { ScorerView } from "@/components/improve/scorer-page";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { READ_ONLY_HINT, VIEWER_HINT } from "@/lib/access";
@@ -19,13 +24,26 @@ import { renderWithRouter } from "@/test/render";
 const VIEWS: [string, ReactElement, string[]][] = [
   ["Benchmarks", <BenchmarksView project={PROJECT} />, ["Add task", "Run all"]],
   ["a benchmark task", <BenchmarkTaskView project={PROJECT} taskKey={BENCH} />, ["Run", "Delete"]],
+  ["Comparisons", <ComparisonsView project={PROJECT} />, ["New comparison", "Stop comparison"]],
+  ["a comparison", <ComparisonView project={PROJECT} id={1} />, ["Compare again"]],
+  ["New comparison", <NewComparisonView project={PROJECT} search={{ from: 1 }} />, ["Start"]],
   ["Experiments", <ExperimentsView project={PROJECT} />, ["New experiment"]],
   [
     "an experiment",
     <ExperimentView project={PROJECT} name="verify_tool" />,
-    ["Run on a task", "Analyze", "Ship", "Stop"],
+    ["Run on a task", "Compare", "Analyze", "Ship", "Drop"],
   ],
   ["Scorers", <ScorersView project={PROJECT} />, ["New scorer", "Score past runs"]],
+  [
+    "a scorer",
+    <ScorerView
+      project={PROJECT}
+      name="code_quality"
+      search={{}}
+      onSearchChange={() => undefined}
+    />,
+    ["Score past runs"],
+  ],
 ];
 
 // a public project's visitor and a signed-in viewer: each with its own tooltip
@@ -37,7 +55,8 @@ const READERS = [
 test.each(
   READERS.flatMap(([who, as, hint]) => VIEWS.map((view) => [who, ...view, as, hint] as const)),
 )("%s sees %s's actions off, saying why", async (_, __, view, actions, as, hint) => {
-  serveImprove();
+  serveComparison();
+  serveScorer();
   renderWithRouter(as(view));
 
   for (const name of actions) {
@@ -47,9 +66,25 @@ test.each(
   }
 });
 
+test("a viewer sees New comparison's fields off, saying why", async () => {
+  serveComparison();
+  renderWithRouter(
+    asSignedIn("read", <NewComparisonView project={PROJECT} search={{ from: 1 }} />),
+  );
+
+  const fields = [
+    await screen.findByRole("combobox", { name: /Experiment/ }),
+    screen.getByRole("checkbox", { name: "tool" }),
+    screen.getByRole("checkbox", { name: "Retire the running label" }),
+    screen.getByRole("combobox", { name: /Another past task/ }),
+    screen.getByRole("textbox", { name: /Runs each/ }),
+  ];
+  for (const field of fields) await expectReadOnly(field, VIEWER_HINT);
+});
+
 const AI_EDITS: [string, ReactElement, string[]][] = [
   ["Experiments", <ExperimentsView project={PROJECT} />, ["New experiment"]],
-  ["an experiment", <ExperimentView project={PROJECT} name="verify_tool" />, ["Ship", "Stop"]],
+  ["an experiment", <ExperimentView project={PROJECT} name="verify_tool" />, ["Ship", "Drop"]],
   ["Scorers", <ScorersView project={PROJECT} />, ["New scorer"]],
 ];
 

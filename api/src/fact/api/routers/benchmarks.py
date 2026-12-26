@@ -19,6 +19,7 @@ A comparison of an experiment's variants on these tasks is a thing of its own (`
 tasks say which of those going now use them (`comparisons`).
 """
 
+from dataclasses import replace
 from typing import Annotated
 
 from fact.api import audit
@@ -102,7 +103,7 @@ async def _copy(request: Request, session: AsyncSession, project: Project, body:
     except (GitHubAppConfigError, GitHubError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read the task's base commits: {exc}") from exc
     bases = {**copy.base_sha, **body.base_sha}
-    return TaskCopy(**{**copy.__dict__, "base_sha": check_bases(config, bases)})
+    return replace(copy, base_sha=check_bases(config, bases))
 
 
 @router.post("/projects/{project}/benchmarks", status_code=status.HTTP_201_CREATED, dependencies=WRITE)

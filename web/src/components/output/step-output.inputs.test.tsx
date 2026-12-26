@@ -90,7 +90,7 @@ test("a step without instructions has no Instructions tab", async () => {
 });
 
 test("a running step lists an instruction it took before its row records it", async () => {
-  const step = { ...STEP, status: "running", ended_at: null, instructions: null };
+  const step = { ...STEP, status: "running" as const, ended_at: null, instructions: null };
   server.use(serveOutput("transcript", [events]).handler, serveOutput("log", []).handler);
   const steering: Schemas["SteeringStatus"][] = [
     {
@@ -117,7 +117,13 @@ test("a running step lists an instruction it took before its row records it", as
 });
 
 test("a later attempt of the stage does not list what an earlier attempt took", async () => {
-  const step = { ...STEP, attempt: 2, status: "running", ended_at: null, instructions: null };
+  const step = {
+    ...STEP,
+    attempt: 2,
+    status: "running" as const,
+    ended_at: null,
+    instructions: null,
+  };
   server.use(serveOutput("transcript", [events]).handler, serveOutput("log", []).handler);
   const taken = (id: string, text: string, attempt: number): Schemas["SteeringStatus"] => ({
     id,

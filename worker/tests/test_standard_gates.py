@@ -133,7 +133,7 @@ async def test_each_question_has_its_own_gate_and_a_closed_gate_cannot_be_answer
         assert (second.gate_id, second.attempt) == ("needs_human-2", 2)  # stage `needs_human` again
         with pytest.raises(WorkflowUpdateFailedError) as closed:
             await answer(handle, first.gate_id, GateDecision.REJECT)
-        assert first.gate_id in str(closed.value.cause)
+        assert "already closed: answered approve" in str(closed.value.cause)
 
         await answer(handle, second.gate_id, GateDecision.APPROVE, "blue")
         result: RunResult = await handle.result()

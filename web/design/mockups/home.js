@@ -14,14 +14,14 @@
     full: () => H.hsec("Needs you", needsCount, ["home-inbox"], H.needsList(H.NEEDS.slice(0, SHOWN), true, moreLine())),
     none: () => H.hsec("Needs you", 0, ["home-inbox"], empty("coffee", "Nothing in your inbox", "", "small")),
     loading: () => H.hsec("Needs you", "–", ["home-inbox"], loading("Loading the inbox…")),
-    error: () => H.hsec("Needs you", "–", ["home-inbox"], errorBox("Could not load the inbox.")),
+    error: () => H.hsec("Needs you", "–", ["home-inbox"], errorBox("Could not load the inbox: the API did not answer.")),
   };
   const allLink = `<a href="#"${go("projects")}>All projects →</a>`;
   const projectsSection = (body) => `<section class="fx-hsec"><div class="head"><h2>Your projects</h2>${allLink}</div>${body}</section>`;
   const PROJECTS = {
     full: () => projectsSection(`<div class="fx-projs">${yours.map(H.projCard).join("")}</div>`),
     loading: () => projectsSection(loading("Loading the projects…")),
-    error: () => projectsSection(errorBox("Could not load the projects.")),
+    error: () => projectsSection(errorBox("Could not load the projects: the API did not answer.")),
   };
 
   const deleted = callout("neutral", "info", "The project <b>orbit</b> was deleted.", `<button class="fx-btn ghost icon-xs" aria-label="Dismiss" style="margin-left:auto">${icon("close")}</button>`);
@@ -55,10 +55,10 @@
     const h = `<h2 style="font-size:24px;line-height:32px">Home</h2>`;
     const needs = {
       Loading: () => loading("Loading the inbox…"),
-      Error: () => errorBox("Could not load the inbox."),
+      Error: () => errorBox("Could not load the inbox: the API did not answer."),
       "Nothing needs you": () => empty("coffee", "Nothing in your inbox", "", "small"),
     }[state]?.() ?? list(H.NEEDS.slice(0, SHOWN).map(needsItem)) + `<a class="fx-more" href="#"${go("home-inbox")}>2 more in Inbox, 2 chats are your turn</a>`;
-    const projects = { Loading: () => loading("Loading the projects…"), Error: () => errorBox("Could not load the projects.") }[state]?.() ?? list(yours.map(projectItem));
+    const projects = { Loading: () => loading("Loading the projects…"), Error: () => errorBox("Could not load the projects: the API did not answer.") }[state]?.() ?? list(yours.map(projectItem));
     const top = state === "A project was deleted" ? deleted : "";
     const count = state === "Nothing needs you" ? 0 : ["Loading", "Error"].includes(state) ? "–" : needsCount;
     return `${top}${h}${phoneHead("Needs you", count, "home-inbox")}${needs}<div class="row" style="justify-content:space-between"><h3 style="font-size:18px;line-height:28px">Your projects</h3>${allLink}</div>${projects}`;

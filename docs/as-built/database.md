@@ -22,7 +22,7 @@ Only types both databases have are used: strings, text, integers, floats, `Numer
 
 Timestamps are aware UTC. The models' shared `UTCDateTime` column reads them back so, because SQLite drops the zone.
 
-Enums are stored as plain strings with no database check (`core/src/fact/core/enums.py`), so a value the code retires stays readable on old rows.
+Enums are stored as plain strings with no database check (`core/src/fact/core/enums.py`), so a value the code retires stays on old rows. The API's answers give most of them as enums, and fail on a stored value outside its enum: before retiring a value, read [The published API](api.md#the-published-api).
 
 Runs and steps have random hex ids; most other tables have integer ids. Constraints follow a naming convention, which keeps migrations predictable on both databases.
 
@@ -71,9 +71,9 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `task_links` | What each mirrored task names: its parent, sub-issues, blockers and `Depends on`, indexed both ways. |
 | `tasks_to_read` | The [to-read list](task-mirror.md#the-to-read-list): the issues to read again from the tracker, one row each. |
 | `task_cursors` | The sync's place in each task repository: its changes and its daily comparison. |
-| `scorers` | A project's scorers as its runner last reported them, with their version and Score past runs ranges. |
+| `scorers` | A project's scorers as its runner last reported them, with their version, Score past runs ranges and how far each `sample` was applied ([waiting runs](experiments-and-benchmarks.md#waiting-runs)). |
 | `scoring_run_targets` | The runs each scoring run was given, a row each (`runs.scores_runs` holds the same list): how often a scorer was given a run is counted from them. |
-| `analysis_requests` | The analyses of experiments asked for whose runs are scored first: the scorers, who asked and when, and the analysis run once it started. An experiment has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
+| `analysis_requests` | The analyses asked for whose runs are scored first, of an experiment or, with `comparison_id`, a comparison: the scorers, who asked and when, and the analysis run once it started. Each has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
 | `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](experiments-and-benchmarks.md). |
 | `comparisons`, `comparison_tasks` | [Comparisons](experiments-and-benchmarks.md#comparisons): what each compares, how it ended, and the tasks left out with why. Their runs are not listed: they are found through what they ran. |
 
@@ -85,7 +85,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `factory_halt` | The kill switch: while its one row exists, nothing new starts. |
 | `pool_locks`, `pool_requests` | Serialize `start_next` per project, below: their `pool` column holds the project's name. |
 | `pool_grants` | When each pool was last given a run, which orders pools of equal priority ([scheduler](scheduler.md#choosing-the-pool)). |
-| `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any. |
+| `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any, with the home commit that holds the file when the home does. |
 | `runner_heartbeats` | What each runner last advertised, per pool and machine. |
 | `factory_versions` | The versions the API ran, and when each stopped being current. |
 | `upgrade_restarts` | The runs an upgrade stopped, so their tasks start again even after a crash part way. |
@@ -220,6 +220,6 @@ Migrations are additive, because two worker generations share one database durin
 
 ## Tests on Postgres
 
-The tests run on SQLite. With `FACT_TEST_DATABASE_URL` naming a Postgres server, each core and API database test gets a database of its own there, dropped afterwards, as in CI's `postgres` job.
+The tests run on SQLite. With `FACT_TEST_DATABASE_URL` naming a Postgres server, each core and API database test gets a database of its own there, dropped afterwards, as in CI's `postgres` job (3 shards, `testing/shard.py`).
 
 API tests get a copy of a database migrated once per session: copying a template is much faster than migrating each time. Tests of one engine's own mechanics run only on that engine.

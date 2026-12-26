@@ -146,6 +146,4 @@ def _proposals(fakes: FakeActivities) -> list[dict]:
 
 
 async def _start(env: object, run: RunInput, run_id: str) -> WorkflowHandle:
-    return await env.client.start_workflow(  # type: ignore[attr-defined]
-        Plan.run, run, id=run_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult
-    )
+    return await env.client.start_workflow(Plan.run, run, id=run_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult)

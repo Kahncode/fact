@@ -26,7 +26,7 @@ class Hold(StrEnum):
     PAUSED = "paused"  # its project is paused (`POST /projects/{p}/pause`): resume it, or start it with Run now
     # its project spent its daily budget (`fact.core.budget`): until 00:00 UTC, or an admin's Lift for today
     BUDGET = "budget"
-    NEEDS_HUMAN = "needs_human"  # an issue carrying `fact:needs-human`: a person removes it or starts it with Run now
+    NEEDS_HUMAN = "needs_human"  # an issue carrying `fact:needs-human`: held until a person releases it
     DEPENDENCY = "dependency"  # a dependency is not done
     PARENT = "parent"  # an ancestor (parent issue) is not marked ready: its label gates the task
     # a chat on it has a message and is not settled (its planning run open, or it holds a draft): a person settles or

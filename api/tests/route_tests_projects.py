@@ -104,6 +104,9 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/comparisons/{comparison_id}/runs", "GET"): [
         "test_comparisons.test_a_run_a_person_stopped_counts_nowhere_and_is_replaced",
     ],
+    ("/api/v1/projects/{project}/comparisons/{comparison_id}/analyze", "POST"): [
+        "test_comparison_reports.test_a_stopped_comparison_is_reported_on_only_once_asked_and_its_runs_are_scored",
+    ],
     ("/api/v1/projects/{project}/comparisons/{comparison_id}/stop", "POST"): [
         "test_comparison_stop.test_stopping_a_comparison_stops_what_only_it_needs_and_keeps_what_ended",
     ],

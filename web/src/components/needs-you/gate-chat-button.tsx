@@ -5,6 +5,7 @@ import { gateChatQuery } from "@/api/gate-chat-queries";
 import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
 import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import type { ChatSubject } from "@/components/agent-prompt/chat-prompts";
+import { ActionError } from "@/components/ui/action-error";
 
 // Chat on every gate's card (docs/spec/ui-inbox.md, Answering a gate). In fact it opens the gate's chat in its project's
 // Chats (`/projects/<project>/chats/<key>`), read first to learn where it lives, and starts nothing: the person's first
@@ -45,11 +46,7 @@ export function GateChatButton({
         variant="secondary"
         pending={open.isPending}
       />
-      {open.error && (
-        <p role="alert" className="basis-full text-sm text-status-failed">
-          Could not open the chat: {open.error.message}
-        </p>
-      )}
+      <ActionError error={open.error} what="open the chat" className="basis-full" />
     </>
   );
 }

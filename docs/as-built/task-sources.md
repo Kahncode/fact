@@ -10,7 +10,7 @@ Every caller reaches a project's tasks through the async `TaskSource` protocol (
 
 A GitHub source uses the access passed as `app` (a run's control activities pass their run-scoped access), else the process's shared App. An App that is not configured raises `GitHubAppConfigError`.
 
-`source_for` never returns the internal source. `key_source` (`api/src/fact/api/task_sources.py`) routes a key to its source, whichever it is, for the holds, Run now's release and a forced stop.
+`source_for` never returns the internal source. `key_source` (`api/src/fact/api/task_sources.py`) routes a key to its source, whichever it is, for the holds and a forced stop.
 
 No source lists tasks for the scheduler. The scheduler picks from the mirror, then reads each candidate from its source before starting it.
 
@@ -129,7 +129,7 @@ An end that holds or closes the task is reported before the run's row is finishe
 
 Each comment ends with a hidden marker, `<!-- fact:run:<run id>:<event> -->`, and is not posted when a comment of the App's bot user already holds it. A gate's marker adds its id and `prs_opened` adds its PRs, since a run may have several. A person who types the marker suppresses nothing.
 
-A GitHub rate limit is retried no sooner than its `Retry-After`, else its reset; GitHub answers a secondary one with a 403. Any other 4xx but 429 is final, since it fails the same way each time. 429, 5xx and network errors are retried.
+A GitHub rate limit is retried no sooner than its `Retry-After`, else its reset; GitHub answers a secondary one with a 403. A [final refusal](workers.md#refused-calls) is not retried, since it fails the same way each time. 429, 5xx and network errors are retried.
 
 Why the two go together: the activity retries an event whole. Retrying a 403 without markers would post duplicates, and not retrying it drops the event, leaving a held task without its label.
 

@@ -1546,6 +1546,11 @@
             ],
             "title": "Change"
           },
+          "clear": {
+            "default": false,
+            "title": "Clear",
+            "type": "boolean"
+          },
           "tasks": {
             "default": 0,
             "title": "Tasks",
@@ -1588,6 +1593,18 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
           },
           "fact_version": {
             "anyOf": [
@@ -1656,6 +1673,17 @@
       "ComparedTask": {
         "description": "A task of a comparison, and its own results; none when it was left out.",
         "properties": {
+          "copied_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From"
+          },
           "deleted": {
             "default": false,
             "title": "Deleted",
@@ -1681,6 +1709,13 @@
               "$ref": "#/components/schemas/ArmResult"
             },
             "title": "Results",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/CountedTaskRun"
+            },
+            "title": "Runs",
             "type": "array"
           },
           "title": {
@@ -1759,9 +1794,151 @@
         "title": "ComparisonAsked",
         "type": "object"
       },
+      "ComparisonData": {
+        "description": "Everything a comparison's analysis reads.",
+        "properties": {
+          "comparison": {
+            "title": "Comparison",
+            "type": "integer"
+          },
+          "declared": {
+            "default": true,
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "ending": {
+            "title": "Ending",
+            "type": "string"
+          },
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "payloads": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Payloads",
+            "type": "object"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ArmResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ArmRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "runs_each": {
+            "title": "Runs Each",
+            "type": "integer"
+          },
+          "scorers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scorers",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskResults"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "too_few_runs": {
+            "default": false,
+            "title": "Too Few Runs",
+            "type": "boolean"
+          },
+          "transcripts": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptSample"
+            },
+            "title": "Transcripts",
+            "type": "array"
+          },
+          "unscored": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Unscored",
+            "type": "object"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project",
+          "comparison",
+          "experiment",
+          "variants",
+          "ending",
+          "runs_each"
+        ],
+        "title": "ComparisonData",
+        "type": "object"
+      },
       "ComparisonOut": {
         "description": "One comparison with what it measured: each variant's line, then the default's, over every task and per task.",
         "properties": {
+          "ahead": {
+            "default": 0,
+            "title": "Ahead",
+            "type": "integer"
+          },
+          "analysis_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Run Id"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "declared": {
+            "title": "Declared",
+            "type": "boolean"
+          },
           "end_reason": {
             "anyOf": [
               {
@@ -1793,9 +1970,25 @@
             "title": "Id",
             "type": "integer"
           },
+          "more_ready": {
+            "default": false,
+            "title": "More Ready",
+            "type": "boolean"
+          },
+          "ready_tasks": {
+            "default": 0,
+            "title": "Ready Tasks",
+            "type": "integer"
+          },
           "report": {
-            "title": "Report",
-            "type": "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "results": {
             "items": {
@@ -1815,6 +2008,17 @@
           "runs_ended": {
             "title": "Runs Ended",
             "type": "integer"
+          },
+          "runs_left_to_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs Left To Score"
           },
           "score_names": {
             "items": {
@@ -1878,6 +2082,16 @@
             "title": "Variants",
             "type": "array"
           },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "waits_for": {
             "anyOf": [
               {
@@ -1899,6 +2113,8 @@
           "runs_ended",
           "runs",
           "started_at",
+          "declared",
+          "cost_usd",
           "too_few_runs",
           "results",
           "task_results"
@@ -1946,6 +2162,13 @@
           "runs_left": {
             "title": "Runs Left",
             "type": "integer"
+          },
+          "tasks_done": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRunsDone"
+            },
+            "title": "Tasks Done",
+            "type": "array"
           }
         },
         "required": [
@@ -1956,6 +2179,63 @@
           "runs_left"
         ],
         "title": "ComparisonPreview",
+        "type": "object"
+      },
+      "ComparisonReportOut": {
+        "description": "A comparison's latest report, whole.",
+        "properties": {
+          "best_variant": {
+            "title": "Best Variant",
+            "type": "string"
+          },
+          "next_step": {
+            "enum": [
+              "ship",
+              "try_live",
+              "run_more",
+              "drop"
+            ],
+            "title": "Next Step",
+            "type": "string"
+          },
+          "ranking": {
+            "items": {
+              "$ref": "#/components/schemas/RankedVariant"
+            },
+            "minItems": 1,
+            "title": "Ranking",
+            "type": "array"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "report": {
+            "minLength": 1,
+            "title": "Report",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "summary": {
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "next_step",
+          "best_variant",
+          "summary",
+          "ranking",
+          "report",
+          "run_id",
+          "recorded_at"
+        ],
+        "title": "ComparisonReportOut",
         "type": "object"
       },
       "ComparisonRow": {
@@ -2047,6 +2327,16 @@
             },
             "title": "Variants",
             "type": "array"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2091,6 +2381,31 @@
           "experiment"
         ],
         "title": "ComparisonUse",
+        "type": "object"
+      },
+      "ComparisonVerdict": {
+        "description": "What a comparison's latest report concludes, in the list.",
+        "properties": {
+          "next_step": {
+            "enum": [
+              "ship",
+              "try_live",
+              "run_more",
+              "drop"
+            ],
+            "title": "Next Step",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "next_step",
+          "summary"
+        ],
+        "title": "ComparisonVerdict",
         "type": "object"
       },
       "ComparisonWait": {
@@ -2214,6 +2529,39 @@
         "title": "ConfirmedRepository",
         "type": "object"
       },
+      "CountedTaskRun": {
+        "description": "A run that counts in a task's results.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "status"
+        ],
+        "title": "CountedTaskRun",
+        "type": "object"
+      },
       "CurrentEdit": {
         "description": "A project's current AI edit: its state, its session task, its last run and the PR it opened.",
         "properties": {
@@ -2279,8 +2627,7 @@
             "type": "string"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/StepStatus"
           }
         },
         "required": [
@@ -4137,6 +4484,10 @@
             "title": "Benchmarks",
             "type": "integer"
           },
+          "comparisons": {
+            "title": "Comparisons",
+            "type": "integer"
+          },
           "experiments": {
             "title": "Experiments",
             "type": "integer"
@@ -4148,6 +4499,7 @@
         },
         "required": [
           "benchmarks",
+          "comparisons",
           "experiments",
           "scorers"
         ],
@@ -5580,8 +5932,7 @@
             "type": "string"
           },
           "output_type": {
-            "title": "Output Type",
-            "type": "string"
+            "$ref": "#/components/schemas/OutputType"
           },
           "pushed": {
             "title": "Pushed",
@@ -6423,6 +6774,17 @@
             ],
             "title": "File"
           },
+          "home_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
+          },
           "line": {
             "anyOf": [
               {
@@ -6729,6 +7091,7 @@
         "enum": [
           "config_refused",
           "factory_held",
+          "access_refused",
           "repository_to_confirm",
           "no_runner",
           "runner_problem",
@@ -6742,6 +7105,31 @@
         ],
         "title": "ProblemCase",
         "type": "string"
+      },
+      "ProblemLink": {
+        "description": "Something a problem's line names, and its page on GitHub when known.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ProblemLink",
+        "type": "object"
       },
       "ProjectActivity": {
         "properties": {
@@ -7293,10 +7681,28 @@
         "type": "object"
       },
       "ProjectProblem": {
-        "description": "One problem of a project: the banner's line and its Inbox item.",
+        "description": "One problem of a project: its banner's line and its Inbox item.\n\nThe line is `headline`, then what the case has of `file`, `error`, `checks` and `commit`, each as data so the UI\nparses nothing out of a sentence.",
         "properties": {
           "case": {
             "$ref": "#/components/schemas/ProblemCase"
+          },
+          "checks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProblemLink"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProblemLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "dedupe_key": {
             "anyOf": [
@@ -7312,6 +7718,26 @@
           "detail": {
             "default": "",
             "title": "Detail",
+            "type": "string"
+          },
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProblemLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "headline": {
+            "default": "",
+            "title": "Headline",
             "type": "string"
           },
           "machine_id": {
@@ -7747,6 +8173,25 @@
         "title": "QueuedMessage",
         "type": "object"
       },
+      "RankedVariant": {
+        "properties": {
+          "reason": {
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant",
+          "reason"
+        ],
+        "title": "RankedVariant",
+        "type": "object"
+      },
       "ReachableRepositories": {
         "properties": {
           "app_slug": {
@@ -8174,7 +8619,7 @@
             "enum": [
               "continue",
               "ship",
-              "stop"
+              "drop"
             ],
             "title": "Recommendation",
             "type": "string"
@@ -8686,13 +9131,12 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RunOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "outputs": {
             "items": {
@@ -8735,12 +9179,10 @@
             "title": "Started At"
           },
           "started_by": {
-            "title": "Started By",
-            "type": "string"
+            "$ref": "#/components/schemas/StartedBy"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "steps": {
             "items": {
@@ -8789,8 +9231,7 @@
             "type": "integer"
           },
           "trigger": {
-            "title": "Trigger",
-            "type": "string"
+            "$ref": "#/components/schemas/RunTrigger"
           },
           "worker_version": {
             "anyOf": [
@@ -9047,13 +9488,12 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RunOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "outputs": {
             "items": {
@@ -9079,12 +9519,10 @@
             "title": "Started At"
           },
           "started_by": {
-            "title": "Started By",
-            "type": "string"
+            "$ref": "#/components/schemas/StartedBy"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "task_key": {
             "title": "Task Key",
@@ -9099,8 +9537,7 @@
             "type": "integer"
           },
           "trigger": {
-            "title": "Trigger",
-            "type": "string"
+            "$ref": "#/components/schemas/RunTrigger"
           },
           "worker_version": {
             "anyOf": [
@@ -9189,13 +9626,12 @@
           "state": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/ChangeSetState"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "State"
+            ]
           },
           "url": {
             "title": "Url",
@@ -9333,13 +9769,12 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RunOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "outputs": {
             "items": {
@@ -9382,12 +9817,10 @@
             "title": "Started At"
           },
           "started_by": {
-            "title": "Started By",
-            "type": "string"
+            "$ref": "#/components/schemas/StartedBy"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "task_key": {
             "title": "Task Key",
@@ -9424,8 +9857,7 @@
             "type": "integer"
           },
           "trigger": {
-            "title": "Trigger",
-            "type": "string"
+            "$ref": "#/components/schemas/RunTrigger"
           },
           "worker_version": {
             "anyOf": [
@@ -9836,6 +10268,18 @@
               }
             ],
             "title": "File"
+          },
+          "home_sha": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
           },
           "line": {
             "anyOf": [
@@ -10779,6 +11223,123 @@
         "title": "ScoreTarget",
         "type": "object"
       },
+      "ScoreWeek": {
+        "description": "A week's live runs by one score; no `spread` when none of them has it.",
+        "properties": {
+          "spread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointSpread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "week": {
+            "format": "date",
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week"
+        ],
+        "title": "ScoreWeek",
+        "type": "object"
+      },
+      "ScoredOrder": {
+        "enum": [
+          "latest",
+          "lowest",
+          "highest"
+        ],
+        "title": "ScoredOrder",
+        "type": "string"
+      },
+      "ScoredRun": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "task_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Title"
+          },
+          "task_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Url"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "run_id",
+          "task_key",
+          "value",
+          "recorded_at"
+        ],
+        "title": "ScoredRun",
+        "type": "object"
+      },
+      "ScoredRunPage": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ScoredRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runs",
+          "total"
+        ],
+        "title": "ScoredRunPage",
+        "type": "object"
+      },
       "ScorerOut": {
         "properties": {
           "batch": {
@@ -10789,6 +11350,22 @@
             "default": "0",
             "title": "Cost Usd",
             "type": "string"
+          },
+          "file_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Url"
+          },
+          "held": {
+            "default": false,
+            "title": "Held",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -10934,21 +11511,19 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RunOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "project": {
             "title": "Project",
             "type": "string"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "task_key": {
             "title": "Task Key",
@@ -10980,10 +11555,6 @@
       },
       "SearchTask": {
         "properties": {
-          "can_start": {
-            "title": "Can Start",
-            "type": "boolean"
-          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -11017,8 +11588,7 @@
           "title",
           "project",
           "state",
-          "updated_at",
-          "can_start"
+          "updated_at"
         ],
         "title": "SearchTask",
         "type": "object"
@@ -12312,13 +12882,12 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/StepOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "outputs": {
             "anyOf": [
@@ -12387,8 +12956,7 @@
             "title": "Started At"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/StepStatus"
           },
           "tokens_in": {
             "title": "Tokens In",
@@ -13257,6 +13825,17 @@
             "title": "Related",
             "type": "array"
           },
+          "run_now_refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Now Refusal"
+          },
           "runs": {
             "items": {
               "$ref": "#/components/schemas/RunOut"
@@ -13491,8 +14070,7 @@
             "type": "integer"
           },
           "notification_type": {
-            "title": "Notification Type",
-            "type": "string"
+            "$ref": "#/components/schemas/NotificationType"
           },
           "run_id": {
             "anyOf": [
@@ -13720,6 +14298,17 @@
             "title": "Related",
             "type": "array"
           },
+          "run_now_refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Now Refusal"
+          },
           "schedule": {
             "anyOf": [
               {
@@ -13879,6 +14468,49 @@
         "title": "TaskQueue",
         "type": "string"
       },
+      "TaskResults": {
+        "description": "A benchmark task of the comparison with each arm's results on it; none when it was left out.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "left_out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Out"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ArmResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "TaskResults",
+        "type": "object"
+      },
       "TaskRun": {
         "description": "The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).",
         "properties": {
@@ -13905,13 +14537,12 @@
           "outcome": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RunOutcome"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Outcome"
+            ]
           },
           "prs": {
             "items": {
@@ -13931,8 +14562,7 @@
             ]
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "trigger": {
             "anyOf": [
@@ -13962,6 +14592,25 @@
           "created_at"
         ],
         "title": "TaskRun",
+        "type": "object"
+      },
+      "TaskRunsDone": {
+        "description": "How many of the runs a comparison takes from a task ended already.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "runs_ended": {
+            "title": "Runs Ended",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "runs_ended"
+        ],
+        "title": "TaskRunsDone",
         "type": "object"
       },
       "TaskSchedule": {
@@ -18148,7 +18797,7 @@
     },
     "/api/v1/projects/{project}/comparisons": {
       "get": {
-        "description": "Return the project's comparisons, newest first: a page of at most `limit` after `offset`.",
+        "description": "Return the project's comparisons, or an experiment's, newest first: a page of `limit` after `offset`.",
         "operationId": "list_comparisons_api_v1_projects__project__comparisons_get",
         "parameters": [
           {
@@ -18181,6 +18830,23 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "experiment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Experiment"
             }
           }
         ],
@@ -18316,6 +18982,55 @@
           }
         },
         "summary": "Read Comparison"
+      }
+    },
+    "/api/v1/projects/{project}/comparisons/{comparison_id}/analyze": {
+      "post": {
+        "description": "Have an agent report on a comparison that ended, once its runs ended and were scored; 409 while one is going.",
+        "operationId": "analyze_comparison_api_v1_projects__project__comparisons__comparison_id__analyze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comparison_id",
+            "required": true,
+            "schema": {
+              "title": "Comparison Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisAsked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Comparison"
       }
     },
     "/api/v1/projects/{project}/comparisons/{comparison_id}/runs": {
@@ -18779,6 +19494,56 @@
         "summary": "Analyze Experiment"
       }
     },
+    "/api/v1/projects/{project}/experiments/{name}/drop": {
+      "post": {
+        "description": "Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.",
+        "operationId": "drop_experiment_api_v1_projects__project__experiments__name__drop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Experiment"
+      }
+    },
     "/api/v1/projects/{project}/experiments/{name}/runs": {
       "post": {
         "description": "Start a live run of the variant on the task; the start's refusals are `POST /runs`'s.",
@@ -18897,56 +19662,6 @@
           }
         },
         "summary": "Ship Experiment"
-      }
-    },
-    "/api/v1/projects/{project}/experiments/{name}/stop": {
-      "post": {
-        "description": "Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.",
-        "operationId": "stop_experiment_api_v1_projects__project__experiments__name__stop_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EditStarted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Stop Experiment"
       }
     },
     "/api/v1/projects/{project}/github/check": {
@@ -20279,6 +20994,145 @@
         "summary": "List Scorers"
       }
     },
+    "/api/v1/projects/{project}/scorers/{name}": {
+      "get": {
+        "description": "Return one of the project's scorers, with what the list gives for it.",
+        "operationId": "read_scorer_api_v1_projects__project__scorers__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScorerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Scorer"
+      }
+    },
+    "/api/v1/projects/{project}/scorers/{name}/runs": {
+      "get": {
+        "description": "Return the runs that have the scorer's `score`, each once by its latest value: a page of `limit` after `offset`.",
+        "operationId": "list_scored_runs_api_v1_projects__project__scorers__name__runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "score",
+            "required": true,
+            "schema": {
+              "title": "Score",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ScoredOrder",
+              "default": "latest"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoredRunPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Scored Runs"
+      }
+    },
     "/api/v1/projects/{project}/scorers/{name}/score": {
       "post": {
         "description": "Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer.",
@@ -20336,6 +21190,68 @@
           }
         },
         "summary": "Score Past Runs"
+      }
+    },
+    "/api/v1/projects/{project}/scorers/{name}/weeks": {
+      "get": {
+        "description": "Return each week of the last 90 days, oldest first, with its live runs' median, lowest and highest `score`.",
+        "operationId": "read_score_weeks_api_v1_projects__project__scorers__name__weeks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "score",
+            "required": true,
+            "schema": {
+              "title": "Score",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScoreWeek"
+                  },
+                  "title": "Response Read Score Weeks Api V1 Projects  Project  Scorers  Name  Weeks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Score Weeks"
       }
     },
     "/api/v1/projects/{project}/started-tasks": {
@@ -21987,7 +22903,7 @@
     },
     "/api/v1/runner/projects/{project}/base-token": {
       "post": {
-        "description": "Mint a read token of a project's base, through its home's own account's installation only.",
+        "description": "Mint a read token of a project's home or base, through its home's own account's installation only.",
         "operationId": "base_token_api_v1_runner_projects__project__base_token_post",
         "parameters": [
           {
@@ -22165,6 +23081,46 @@
           }
         },
         "summary": "Runner Resolve Refusals"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/comparison": {
+      "get": {
+        "description": "Return what the analysis run reports on: its task's comparison of its project.",
+        "operationId": "read_comparison_api_v1_runner_runs__run_id__comparison_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonData"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Comparison"
       }
     },
     "/api/v1/runner/runs/{run_id}/experiment": {

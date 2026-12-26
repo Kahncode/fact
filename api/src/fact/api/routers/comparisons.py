@@ -5,31 +5,38 @@ Comparisons' routes (`docs/spec/benchmarks.md`, Comparisons; `fact.core.comparis
   an experiment's variants beside the default, on benchmark tasks (`fact.api.comparison_asks`); its missing runs start
   as background runs after the response. `GET .../comparison-preview` takes the same as its query and says what that
   would run (a project read, signed in).
-- `GET .../comparisons` (as each read here, anyone's on a public project): the project's comparisons, newest first, a
-  page (`X-Total-Count`); `GET .../comparisons/{comparison_id}` one, with its results; `GET .../{comparison_id}/runs`
+- `GET .../comparisons` (as each read here, anyone's on a public project): the project's comparisons, newest first, or
+  those of one `experiment`, a page (`X-Total-Count`); `GET .../comparisons/{comparison_id}` one, with its results; `GET .../{comparison_id}/runs`
   its runs, newest first, a page.
 - `POST .../comparisons/{comparison_id}/stop` (**Stop comparison**, `project(write)`, audited `comparison.stop`):
   nothing more starts, and its runs nothing else needs are stopped (`fact.api.comparison_stop`). Asked again, it asks
   those still going again; one that ended by itself is left as it is.
+- `POST .../comparisons/{comparison_id}/analyze` (**Analyze**, `project(write)`, audited `comparison.analyze`): asks for
+  the report of a comparison that ended (`fact.api.analysis_requests`), written once its runs ended and were scored. One
+  that finished asks by itself; 409 while it goes on, while one is asked for, or when none of its runs counts.
 """
 
 from typing import Annotated
 
 from fact.api import audit
+from fact.api.analysis_requests import request_analysis, start_scored
 from fact.api.auth import USER
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
 from fact.api.comparison_asks import asked, preview, start
 from fact.api.comparison_reads import comparison_out, comparison_rows, comparison_runs
+from fact.api.comparison_runs import counted_runs, scope_by_id
 from fact.api.comparison_schemas import ComparedRun, ComparisonAsk, ComparisonOut, ComparisonPreview, ComparisonRow
 from fact.api.comparison_steps import settle
 from fact.api.comparison_stop import stop_unneeded
 from fact.api.deps import get_session
 from fact.api.routers.benchmarks import benchmark_config
+from fact.api.routers.experiments import AnalysisAsked
 from fact.api.routers.projects import find_project
 from fact.api.routers.runs import TOTAL_HEADER
 from fact.api.scheduler import start_ready
 from fact.core.comparisons import Comparison, ComparisonEnding
+from fact.core.db import changed_rows
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
@@ -86,21 +93,23 @@ async def start_comparison(
     await session.commit()
     await settle(session, owner.id)
     await session.refresh(row)
+    background.add_task(start_scored, request.app.state, owner.name)  # one that missed no run is reported on at once
     background.add_task(start_ready, request.app.state, owner.name)
     return await comparison_out(settings, session, owner, row)
 
 
 @router.get("/projects/{project}/comparisons", dependencies=READ, responses=_total("comparisons"))
-async def list_comparisons(
+async def list_comparisons(  # noqa: PLR0913, PLR0917 - the route's parameters
     project: str,
     response: Response,
     session: Session,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = MAX_PAGE,
     offset: Offset = 0,
+    experiment: Annotated[str | None, Query(max_length=100)] = None,
 ) -> list[ComparisonRow]:
-    """Return the project's comparisons, newest first: a page of at most `limit` after `offset`."""
+    """Return the project's comparisons, or an experiment's, newest first: a page of `limit` after `offset`."""
     row = await find_project(session, project)
-    rows, total = await comparison_rows(session, row.id, limit=limit, offset=offset)
+    rows, total = await comparison_rows(session, row, experiment, limit=limit, offset=offset)
     response.headers[TOTAL_HEADER] = str(total)
     return rows
 
@@ -134,8 +143,8 @@ async def stop_comparison(project: str, comparison_id: int, request: Request, se
     owner, row = await _found(session, project, comparison_id)
     going = (Comparison.id == row.id, Comparison.ended_at.is_(None))  # one that ended meanwhile keeps its own end
     values = {"ended_at": utcnow(), "ending": ComparisonEnding.STOPPED, "stopped_by_user": request.state.viewer.user_id}
-    stopped = await session.execute(update(Comparison).where(*going).values(**values))
-    if stopped.rowcount:
+    stopped = await changed_rows(session, update(Comparison).where(*going).values(**values))
+    if stopped:
         await audit.record(session, request, "comparison.stop", str(row.id), project=owner)
     await session.commit()
     try:
@@ -145,3 +154,30 @@ async def stop_comparison(project: str, comparison_id: int, request: Request, se
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail) from exc
     await session.refresh(row)
     return await comparison_out(request.app.state.settings, session, owner, row)
+
+
+@router.post(
+    "/projects/{project}/comparisons/{comparison_id}/analyze", status_code=status.HTTP_201_CREATED, dependencies=WRITE
+)
+async def analyze_comparison(
+    project: str, comparison_id: int, request: Request, session: Session, background: BackgroundTasks
+) -> AnalysisAsked:
+    """Have an agent report on a comparison that ended, once its runs ended and were scored; 409 while one is going."""
+    owner, row = await _found(session, project, comparison_id)
+    if row.ended_at is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Comparison {comparison_id} is still going")
+    counted = await counted_runs(session, [await scope_by_id(session, row.id)])
+    if not counted:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"No run of comparison {comparison_id} counts: nothing to analyze"
+        )
+    state, user = request.app.state, request.state.viewer.user_id
+    asked = await request_analysis(
+        state, session, owner, row.experiment, row.scorers, user=user, comparison_id=comparison_id
+    )
+    detail = {"run_id": asked.run_id} if asked.run_id else {"runs_left_to_score": asked.runs_left}
+    await audit.record(session, request, "comparison.analyze", str(comparison_id), project=owner, detail=detail)
+    await session.commit()
+    if asked.run_id is None:
+        background.add_task(start_ready, state, owner.name)
+    return AnalysisAsked(run_id=asked.run_id, runs_left_to_score=asked.runs_left)

@@ -91,8 +91,8 @@ test("a public view shows the run's actions and its gate's answer, each off with
   const needs = {
     notification_id: 3,
     run_id: "r1",
-    notification_type: "gate_waiting",
-    title: "gh:o/r#12 waits for you at gate needs_human-1",
+    notification_type: "gate_waiting" as const,
+    title: "gh:o/r#12 needs your answer",
     body: "Ship the plan?",
     task_key: "gh:o/r#12",
     link: null,

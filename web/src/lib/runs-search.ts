@@ -13,7 +13,12 @@ import { now as clockNow } from "@/lib/clock";
 // day with `cost_day` (the runs with a step in that day's cost); with either, the range counts that time too. Their
 // legend entries link the whole range with `range_time`, which says the time it counts: `?range=30d&range_time=ended`.
 
-export const RUN_STATUSES = ["queued", "running", "waiting", "finished"] as const;
+export const RUN_STATUSES = [
+  "queued",
+  "running",
+  "waiting",
+  "finished",
+] as const satisfies readonly Schemas["RunStatus"][];
 export const RUN_OUTCOMES = [
   "succeeded",
   "nothing_to_do",

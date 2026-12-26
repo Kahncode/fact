@@ -48,7 +48,7 @@ def _issue(n: int, *, project: str = "fact", repo: str = "fact/app", **fields: A
 
 
 def _minimal(n: int) -> MirroredTask:
-    return _issue(n, project=None, minimal=True, labels=[], state="closed", close_reason="completed")  # type: ignore[arg-type]
+    return _issue(n, project=None, minimal=True, labels=[], state="closed", close_reason="completed")
 
 
 def _graph() -> list[MirroredTask]:

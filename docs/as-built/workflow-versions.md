@@ -24,10 +24,16 @@ A runner loads the projects of its pools (`worker/src/fact/worker/loader.py`). A
 2. **Checkout.** The home is cloned detached at that SHA in `<data_dir>/pinned/projects/<project>/<sha>`, and reused when it is there.
 3. **Range.** `.fact/project.yaml` is read, and a `fact` range that excludes this fact version refuses the project before anything is imported.
 4. **Base.** A home that extends a base is laid over it (Extending a base, below).
-5. **Check and import.** The rules of `fact.sdk.check` run before and after the workflow files are imported; then the hooks and the scorers are imported and checked.
+5. **Check and import.** The rules of `fact.sdk.check` run before and after the workflow files are imported; then the hooks and the scorers are imported and checked. Last, ty checks the types of all three ([types](workflows.md#types)), in a thread, so the worker serves on meanwhile.
 6. **Sandboxes.** On a pool this runner runs `docker`, a workflow's `sandbox_args` that weaken the isolation refuse the version unless the pool's entry allows them, then the images the workflows name, else the stock image, are built and checked for what fact needs ([sandboxes](sandboxes.md#images)).
 
 Each process clones into a folder of its own (`.<sha>.<pid>.clone`) and renames it into place, so a clone cut short is never taken for a checkout. A process that finds the checkout already in place uses that one.
+
+git reads the home with the machine's own git login first. When GitHub refuses it, the runner asks the API for a read token of the home, from the same route as a base's ([runner access](runner-access.md)), and runs the command again with it (`worker/src/fact/worker/remote_git.py`). This holds for the three commands that reach the home: `ls-remote`, `clone` and the `fetch` of a later commit, at the runner's start and in every config round.
+
+The token is in that one command's environment, never in its arguments or the clone's `.git/config`, and it is redacted from git's output. When the API gives none, or GitHub refuses it too, the project is refused for `access`, naming the repository.
+
+Why the machine's login first: a runner on a person's machine reads what that person can, and a public home needs no token.
 
 git runs with `core.longpaths` on, because under a deep `data_dir` a clone's own files pass Windows' 260-character limit.
 
@@ -134,9 +140,9 @@ Each refusal is classed where it is raised, by where its fix is made (`core/src/
 | Class | Examples | Tried again |
 | --- | --- | --- |
 | `project` | The check fails, `project.yaml` is invalid, a workflow's refused `sandbox_args`, no `.fact/`, a named sandbox without its folder, a failed build, an image lacking what fact needs in a sandbox, a `fact` range below this version | At the next commit or restart |
-| `access` | GitHub refuses the home or its base | Every round |
+| `access` | GitHub refuses the home or its base, with the API's read token too | Every round |
 | `factory` | A `fact` range above this version, two projects sharing a home | At the next commit or restart |
-| `machine` | Docker down, a git, network or file failure | Every round |
+| `machine` | Docker down, a git, network or file failure, ty missing or failing | Every round |
 
 A `project`, `factory` or `access` refusal is notified at once. A `machine` one is only logged until the same commit failed 3 rounds in a row. A version that loads but cannot be made current counts as a `machine` failure.
 

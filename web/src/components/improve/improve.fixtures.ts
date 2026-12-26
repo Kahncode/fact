@@ -161,6 +161,7 @@ export const SCORERS: Schemas["ScorerOut"][] = [
     used_by: ["verify_tool", "benchmarks"],
     runs_scored: 14,
     cost_usd: "1.25",
+    held: false,
   },
   {
     name: "diff_shape",
@@ -173,7 +174,31 @@ export const SCORERS: Schemas["ScorerOut"][] = [
     used_by: [],
     runs_scored: 40,
     cost_usd: "0",
+    held: false,
   },
+];
+
+const comparison = {
+  experiment: "verify_tool",
+  variants: ["tool"],
+  tasks: [BENCH],
+  runs_each: 3,
+  started_at: "2026-12-10T10:00:00Z",
+  started_by: "Ada",
+};
+
+export const RUNNING: Schemas["ComparisonRow"] = {
+  ...comparison,
+  id: 2,
+  state: "running",
+  runs: 6,
+  runs_ended: 1,
+};
+
+/** Newest first; the ended one's experiment is no longer declared. */
+export const COMPARISONS: Schemas["ComparisonRow"][] = [
+  RUNNING,
+  { ...comparison, id: 1, experiment: "short_plan", state: "finished", runs: 6, runs_ended: 6 },
 ];
 
 /** The project and every Improve read, as seeded. */
@@ -200,6 +225,7 @@ export function serveImprove() {
     http.get("/api/v1/projects/{project}/improve-counts", ({ response }) =>
       response(200).json({
         benchmarks: TASKS.length,
+        comparisons: COMPARISONS.length,
         experiments: EXPERIMENTS.length,
         scorers: SCORERS.length,
       }),
@@ -214,6 +240,11 @@ export function serveImprove() {
     http.get("/api/v1/projects/{project}/benchmarks/tasks/{key}/points", ({ params, response }) =>
       response(200).json(params.key === BENCH ? POINTS : []),
     ),
+    http.get("/api/v1/projects/{project}/comparisons", ({ query, response }) => {
+      const asked = query.get("experiment");
+      const rows = COMPARISONS.filter((row) => !asked || row.experiment === asked);
+      return response(200).json(rows, { headers: { "X-Total-Count": String(rows.length) } });
+    }),
     http.get("/api/v1/projects/{project}/experiments", ({ response }) =>
       response(200).json(EXPERIMENTS),
     ),
@@ -221,5 +252,44 @@ export function serveImprove() {
       response(200).json(EXPERIMENT),
     ),
     http.get("/api/v1/projects/{project}/scorers", ({ response }) => response(200).json(SCORERS)),
+    http.get("/api/v1/projects/{project}/scorers/{name}", ({ params, response }) => {
+      const found = SCORERS.find((scorer) => scorer.name === params.name);
+      return found
+        ? response(200).json(found)
+        : response.untyped(new Response(null, { status: 404 }));
+    }),
   );
+}
+
+/** A scorer's weeks and two scored runs, whatever the score; returns each score and order its runs were asked in. */
+export function serveScorer({
+  note = "One helper repeated in two files.",
+}: { note?: string | null } = {}) {
+  const asked: string[] = [];
+  const run = (id: string, title: string, number: number): Schemas["ScoredRun"] => ({
+    run_id: id,
+    task_key: `gh:example/demo#${String(number)}`,
+    task_title: title,
+    value: 0.84,
+    note: null,
+    recorded_at: "2026-12-20T10:00:00Z",
+  });
+  server.use(
+    http.get("/api/v1/projects/{project}/scorers/{name}/weeks", ({ response }) =>
+      response(200).json([
+        { week: "2026-12-07", spread: spread(0.7, 0.6, 0.9) },
+        { week: "2026-12-14", spread: null },
+        { week: "2026-12-21", spread: spread(0.81, 0.7, 0.95) },
+      ]),
+    ),
+    http.get("/api/v1/projects/{project}/scorers/{name}/runs", ({ query, response }) => {
+      asked.push(`${query.get("score")} ${query.get("order") ?? ""}`);
+      const runs = [
+        { ...run("run-a", "Retry flaky checks once", 214), note },
+        run("run-b", "Tidy the header", 210),
+      ];
+      return response(200).json({ runs, total: runs.length });
+    }),
+  );
+  return asked;
 }

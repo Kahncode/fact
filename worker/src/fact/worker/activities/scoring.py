@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import CHECKOUT_RESULT, READ_SCORE_TARGETS, RECORD_SCORES
+from fact.core.api_paths import api_path
 from fact.core.logging import bind_run, get_logger
 from fact.core.scorers import (
     CheckedOut,
@@ -26,6 +27,7 @@ from fact.core.scorers import (
     ScoreTarget,
     TargetResult,
 )
+from fact.worker.factory_api import accepted
 from fact.worker.harness_files import write_bytes
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import Runner, RunnerError
@@ -36,8 +38,6 @@ from temporalio.exceptions import ApplicationError
 
 log = get_logger(__name__)
 
-API_PREFIX = "/api/v1"
-SERVER_ERROR = 500
 BUNDLE_FILE = "fact-scored.bundle"  # in the clone's git folder, never in its files
 SCORED_REF = "refs/fact/scored"
 _TARGETS = TypeAdapter(list[ScoreTarget])
@@ -47,7 +47,7 @@ class ScoringActivities:
     """The control activities of a scoring run: its targets read, its scores written."""
 
     def __init__(self, api_base_url: str, http_client: httpx.AsyncClient) -> None:
-        self._base = api_base_url.rstrip("/") + API_PREFIX
+        self._base = api_path(api_base_url)
         self._http = http_client
 
     @activity.defn(name=READ_SCORE_TARGETS)
@@ -74,16 +74,8 @@ class ScoringActivities:
             log.info("scores_recorded", scorer=spec.scorer, version=spec.version, runs=len(spec.scores))
 
     async def _send(self, run_id: str, method: str, url: str, body: Any) -> httpx.Response:  # noqa: ANN401 - JSON
-        """Send `body`; a 4xx will not get better on retry, anything else is left to the activity's retry policy."""
-        try:
-            response = await self._http.request(method, url, json=body)
-            response.raise_for_status()
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code < SERVER_ERROR:
-                msg = f"the API refused scoring run {run_id}: {exc.response.status_code} {exc.response.text}"
-                raise ApplicationError(msg, non_retryable=True) from exc
-            raise
-        return response
+        """Send `body` (`fact.worker.factory_api.accepted`)."""
+        return accepted(f"scoring run {run_id}", await self._http.request(method, url, json=body))
 
 
 class CheckoutActivities:

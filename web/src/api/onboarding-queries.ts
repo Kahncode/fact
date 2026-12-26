@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered, done } from "@/api/refusal";
 
 // A project's onboarding (docs/spec/onboarding.md): whether its `.fact/project.yaml` reads yet, what its prompt is
 // written from, Check again and Abandon. It sits under the project's own key: a push to its home records itself on the
@@ -17,15 +17,13 @@ export function onboardingKey(project: string) {
 export function onboardingQuery(project: string) {
   return queryOptions({
     queryKey: onboardingKey(project),
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/onboarding", {
-        params: { path: { project } },
-      });
-      if (error) {
-        throw new Error("could not load the onboarding", { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/onboarding", {
+          params: { path: { project } },
+        }),
+        "could not load the onboarding",
+      ),
   });
 }
 
@@ -33,14 +31,10 @@ export function onboardingQuery(project: string) {
 export function useCheckAgain(project: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/onboarding/check",
-        { params: { path: { project } } },
-      );
-      if (error) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: () =>
+      answered(
+        api.POST("/api/v1/projects/{project}/onboarding/check", { params: { path: { project } } }),
+      ),
     onSuccess: async (data) => {
       client.setQueryData(onboardingKey(project), data);
       if (data.status === "active") await client.invalidateQueries({ queryKey: ["projects"] });
@@ -56,13 +50,13 @@ export function useCheckAgain(project: string) {
 export function useAbandon(project: string, onAbandoned: () => Promise<void>) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
-      const { error, response } = await api.DELETE("/api/v1/projects/{project}", {
-        params: { path: { project } },
-        body: { name: project },
-      });
-      if (error) throw refusal(error, response);
-    },
+    mutationFn: () =>
+      done(
+        api.DELETE("/api/v1/projects/{project}", {
+          params: { path: { project } },
+          body: { name: project },
+        }),
+      ),
     onSuccess: async () => {
       await onAbandoned();
       client.removeQueries({ queryKey: ["projects", project] });

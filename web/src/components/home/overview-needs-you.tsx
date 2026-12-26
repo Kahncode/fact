@@ -22,9 +22,7 @@ function ChatNeedsRow({ chat }: { chat: Chat }) {
   return (
     <NeedsRow
       link={{ to: "/chats", search: { project: chat.project, key: chat.key } }}
-      icon={
-        <IconTile icon="ai" tone={NOTIFICATION_TYPE_ICONS.chat_open?.tone ?? ""} label={label} />
-      }
+      icon={<IconTile icon="ai" tone={NOTIFICATION_TYPE_ICONS.chat_open.tone} label={label} />}
       title={chat.title}
       label={label}
       ask={chat.last_message}
@@ -88,10 +86,18 @@ export function OverviewNeedsYou() {
     >
       {(list.isPending || chats.isPending) && count === 0 && <Loading label="Loading the inbox…" />}
       {list.isError && (
-        <ErrorState message="Could not load the inbox." onRetry={() => void list.refetch()} />
+        <ErrorState
+          message="Could not load the inbox"
+          error={list.error}
+          onRetry={() => void list.refetch()}
+        />
       )}
       {chats.isError && (
-        <ErrorState message="Could not load the chats." onRetry={() => void chats.refetch()} />
+        <ErrorState
+          message="Could not load the chats"
+          error={chats.error}
+          onRetry={() => void chats.refetch()}
+        />
       )}
       {loaded && count === 0 && (
         <Empty title="Nothing in your inbox" sketch="coffee" size="small" />
