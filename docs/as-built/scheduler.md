@@ -179,7 +179,7 @@ A paused project with no run open is quiet (`fact.api.quiet`). `is_quiet` reads 
 
 | What | While quiet |
 | --- | --- |
-| Task sync | the pass and everything after it skip the project ([task mirror](task-mirror.md#quiet-projects)); its Inbox items stay as they are |
+| Task sync | the pass and everything after it skip the project ([task mirror](task-mirror.md#quiet-projects)); its Inbox items stay as they are, and only a problem of its runners left open is [resolved](project-problems.md#stored-as-notifications) |
 | Webhooks | a delivery about a repository only quiet projects use is answered and dropped ([GitHub](github.md#webhooks)) |
 | Runners | `GET /runner/projects` leaves it out from 15 minutes after its last run ended, so its runners drop it at their next config round ([runner credentials](runner-access.md)) |
 | Problems | no `no_runner`, and no `runner_problem` from a runner's own hold |

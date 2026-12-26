@@ -80,7 +80,7 @@ Pausing a pool is separate ([runner pools](runner-pools.md)).
 
 Each reads only the projects the ones before left, so the list costs a fixed number of queries.
 
-What holds runs is a stored problem that is an error, or any pause (`fact.api.project_problem_items.holds_runs`). Its severity is [the banner's](project-problems.md#stored-as-notifications), so a refused version does not hold a project while the previous one runs, nor a runner's problem while another runner of its pool works.
+What holds runs is a stored problem that is an error, an `access` refusal, or any pause (`fact.api.project_problem_items.holds_runs`). A problem's severity is [the banner's](project-problems.md#stored-as-notifications), so a refused version does not hold a project while the previous one runs, nor a runner's problem while another runner of its pool works.
 
 ## Visibility
 

@@ -6,7 +6,7 @@ What each page reads and does, where the code alone does not make it plain. What
 
 `/` is Home's Overview: what needs you across projects, then your projects, those needing you first. With no project, it sends you to New project.
 
-Needs you there is the first 5 rows of Home's Inbox by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
+Needs you there is the first 5 rows of Home's Inbox, the projects with a [problem to fix](project-problems.md#homes-row) before the items by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the project, the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
 
 Your projects are cards, and below 1024 px the rows of one list (`home/your-projects.tsx`).
 
@@ -24,7 +24,7 @@ Open items are grouped in one row per task, sorted by the task's priority as the
 
 The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, ideas and failures. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
 
-In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), and so has it first in the Overview's Needs you. The API decides which projects do.
+In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), linking to the project. The API decides which projects do.
 
 A [starved](projects.md#a-starved-project) project the viewer may write to also has a row, **Nothing is running**, linking to its queue. The page only filters the list of projects on `starved`. The row follows a run's or a notification's change within about 10 seconds ([live updates](web-app.md#live-updates)).
 

@@ -64,7 +64,7 @@ When the run waits for your review, choose one on GitHub:
 
 Merge the change (workflows, prompts, project config) on the project's default branch; that is all. The running worker loads it within about 30 s, without `fact use` and without a restart: new runs take it, and runs going on keep the old one.
 
-A version that fails `fact.sdk.check` is refused with an `error` notification in the Inbox, and the old one stays current.
+A version that fails `fact.sdk.check` is refused: the project's banner says why, Home has a row for it, and the old one stays current.
 
 A change to fact itself, anything outside `.fact/`, needs `fact use main` or `fact dev --follow`.
 
