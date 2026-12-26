@@ -42,7 +42,7 @@ class PrivateHome(HomeRepo):
 class _Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args: object, home: PrivateHome, **kwargs: object) -> None:
         self.home = home
-        super().__init__(*args, directory=str(home.bare.parent), **kwargs)  # type: ignore[arg-type]
+        super().__init__(*args, directory=str(home.bare.parent), **kwargs)
 
     def do_GET(self) -> None:
         if self.home.allows(self.headers.get("Authorization")):

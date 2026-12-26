@@ -80,7 +80,7 @@ def argv(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     async def recorded(command: list[str], *args: object) -> object:
         seen.extend(command)
-        return await spawn(command, *args)  # type: ignore[arg-type]
+        return await spawn(command, *args)
 
     monkeypatch.setattr(host_git, "spawn", recorded)
     return seen
@@ -109,7 +109,7 @@ def versions_of(settings: Settings, home: PrivateHome, monkeypatch: pytest.Monke
 
     def versions(http: httpx.AsyncClient, project: str) -> ConfigVersions:
         clones = Clones(home)
-        workers = VersionWorkers(NoTemporal(), settings, http, clones, Machine("pc", {}), None)  # type: ignore[arg-type]
+        workers = VersionWorkers(NoTemporal(), settings, http, clones, Machine("pc", {}), None)
         bases = Bases.of(settings, clones.remote_url, api_read_token(http, "http://api"))
         registry = StaticRegistry([ProjectRef(name=project, home=HOME)])
         ops = version_ops(workers, Served([], current=True), FACTORY, registry, bases=bases)
@@ -170,7 +170,7 @@ async def _load_at_start(
         bases = Bases.of(settings, clones.remote_url, api_read_token(http, "http://api"))
         loaded = await load_projects(
             settings,
-            clones,  # type: ignore[arg-type] - its clone URLs are all the loader asks
+            clones,  # its clone URLs are all the loader asks
             FACTORY,
             refs,
             refused=refused,
