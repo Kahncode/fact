@@ -21,6 +21,7 @@ type Task = Schemas["TaskOut"];
 export const NOTIFICATION_TYPE_ICONS: Record<NotificationType, { icon: IconName; tone: string }> = {
   gate_waiting: { icon: "gate", tone: "bg-status-waiting/15 text-status-waiting" },
   prs_ready: { icon: "pr", tone: "bg-pr-open/15 text-pr-open" },
+  deployment_approval: { icon: "needsHuman", tone: "bg-status-waiting/15 text-status-waiting" },
   run_failed: { icon: "failed", tone: "bg-status-failed/10 text-status-failed" },
   error: { icon: "error", tone: "bg-status-failed/10 text-status-failed" },
   task_held: { icon: "needsHuman", tone: "bg-status-waiting/15 text-status-waiting" },
@@ -76,6 +77,7 @@ export function needOfItem(
   item: Pick<Notification, "notification_type" | "human_need" | "run_id">,
 ): HumanNeed | undefined {
   if (item.human_need) return item.human_need;
+  if (item.notification_type === "deployment_approval") return "action";
   if (item.notification_type === "gate_waiting") return "instruction";
   if (item.notification_type === "task_held") return item.run_id ? "instruction" : "action";
   return undefined;
@@ -155,6 +157,7 @@ export const INFORMS: ReadonlySet<string> = new Set<NotificationType>([
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   gate_waiting: "Gate",
   prs_ready: "Review",
+  deployment_approval: "Deployment approval",
   run_failed: "Run failed",
   error: "Error",
   task_held: "Held",

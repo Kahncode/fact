@@ -62,6 +62,10 @@ def prs_ready_title(name: str, prs: Sequence[PRRef]) -> str:
     return f"{name}: {len(prs)} PRs are ready for your review" if prs else f"{name} is ready for your review"
 
 
+def deployment_approval_title(name: str, pr: PRRef) -> str:
+    return f"{name}: PR #{pr.number} waits for a deployment approval"
+
+
 def merge_refused_title(name: str, pr: PRRef) -> str:
     return f"{name}: PR #{pr.number} is approved, but GitHub refused the merge"
 

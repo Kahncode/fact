@@ -88,7 +88,7 @@ async def run_held(session: AsyncSession, max_failed: int, projects: Collection[
 
 
 async def _going(session: AsyncSession, project: str) -> tuple[Keys, Keys, Keys]:
-    """Return the project's tasks whose newest run going is a chat's, waits at a gate, waits for a review."""
+    """Return the project's tasks whose newest run going is a chat's, waits at a gate or a deployment approval, waits for a review."""
     query = (
         select(Run)
         .join(Project, Project.id == Run.project_id)
@@ -102,7 +102,7 @@ async def _going(session: AsyncSession, project: str) -> tuple[Keys, Keys, Keys]
         return frozenset(key for key, run in newest.items() if waits[run.id].waiting_for == wait)
 
     planning = frozenset(key for key, run in newest.items() if run.trigger == RunTrigger.PLAN)
-    return planning, waiting(RunWait.gate), waiting(RunWait.review)
+    return planning, waiting(RunWait.gate) | waiting(RunWait.deployment), waiting(RunWait.review)
 
 
 async def project_facts(settings: Settings, session: AsyncSession, project: str) -> ProjectFacts:

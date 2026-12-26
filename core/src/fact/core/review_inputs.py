@@ -40,6 +40,8 @@ class WaitForReviewInput(_Input):
     own_heads: list[str] = Field(default_factory=list)  # the run's own commits: a PR head outside them was taken over
     # CI jobs waiting for a deployment approval: one that finished is an `approval_settled` event on its PR
     awaiting_approval: list[AwaitedApproval] = Field(default_factory=list)
+    # PRs, at their head, whose approval the run holds until a deployment approval: another approval of one is no event
+    held_approvals: list[PRRef] = Field(default_factory=list)
 
 
 class ReviewEvent(_Input):

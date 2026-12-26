@@ -30,9 +30,12 @@
     "#239": ["passed", "Ready", wait("#235", "queued"), "medium", "feature · standard", null, false, "Blocked by another task"],
   };
   const PAUSED = { "#233": ["passed", "Ready", "project paused"], "#236": ["passed", "Ready", wait("#228", "waiting")] };
+  /** An approved PR held for a deployment approval. */
+  const DEPLOYING = { "#226": ["waiting", "Needs you", "waiting for a deployment approval"] };
+  const overrides = (paused) => (paused === "deploying" ? DEPLOYING : paused ? PAUSED : {});
   const rowOf = (key, paused) => {
     const r = ROWS[key];
-    const [tone, label, detail] = (paused && PAUSED[key]) || r;
+    const [tone, label, detail] = overrides(paused)[key] || r;
     return [cell(key, r[7]), status(tone, label, detail, r[6]), r[3], `<span style="white-space:nowrap;color:var(--muted-foreground)">${r[4]}</span>`, runs(r[5])];
   };
   const COLUMNS = ["Task", "Status", "Priority", "Type", "Runs"];
@@ -67,6 +70,8 @@
     (paused ? `<p class="cap" role="status" style="font-size:14px">Its tasks are held: project paused. The banner at the top of the page says why.</p>` : "") +
     group("gate", "Needs you", 1, plain(["#228"])) + group("runs", "Running", 2, plain(["#231", "#226"])) + nextUp(paused) + held(paused);
 
+  const deploying = () => group("gate", "Needs you", 2, plain(["#228", "#226"], "deploying")) + group("runs", "Running", 1, plain(["#231"])) + nextUp(false) + held(false);
+
   const VIEWER = `<div class="fx-callout banner" role="status">${icon("user")}<span><b>Read only.</b> You can view this project. Your access comes from GitHub: write access to its repository lets you act here.</span></div>`;
   const PUBLIC = `<div class="fx-callout banner" role="status">${icon("makePublic")}<span><b>Public view, read only.</b> Sign in to interact.</span><a href="#" style="color:var(--sage-ink)"${go("login")}>Sign in</a></div>`;
   const BANNERS = { Paused: HOME_PARTS.BANNERS.paused, "Read viewer": VIEWER, "Public visitor": PUBLIC };
@@ -85,6 +90,7 @@
   const QUEUE_BODY = {
     Queue: () => queue(false),
     Paused: () => queue(true),
+    "A deployment approval": deploying,
     "A long queue": () => group("runs", "Running", 2, plain(["#231", "#226"])) + longNextUp() + held(false),
     "Read viewer": () => queue(false),
     "Public visitor": () => queue(false),
@@ -104,7 +110,7 @@
   };
   const listRow = (key, paused) => {
     const r = ROWS[key];
-    const [tone, label, detail] = (paused && PAUSED[key]) || r;
+    const [tone, label, detail] = overrides(paused)[key] || r;
     const facts = [dot(tone), `${label} · ${detail}`, mono(key), r[3]];
     if (r[5]) facts.push(`${r[5][0]} run${r[5][0] === 1 ? "" : "s"}, ${r[5][1]}, ${r[5][2]}`);
     return { title: title(key), facts, end: "", to: ["task", r[7]] };
@@ -120,6 +126,7 @@
     if (state === "No open tasks") return head + empty("ticked", "No open tasks", "What's next?", "page");
     const paused = state === "Paused";
     if (state === "Reading from GitHub") return head + READING + phoneGroup("Running", 1, ["#231"]);
+    if (state === "A deployment approval") return head + phoneGroup("Needs you", 2, ["#228", "#226"], "deploying") + phoneGroup("Running", 1, ["#231"]);
     if (state === "A long queue") return head + phoneGroup("Running", 2, ["#231", "#226"]) + phoneGroup("Next up", 84, ["#233", "#235"]) + more;
     const next = paused ? `<h3 style="font-size:16px">Next up <b style="font-family:var(--font-mono)">0</b></h3>${empty("ticked", "No tasks ready", "", "small")}` : phoneGroup("Next up", "1 +1", ["#233", "#236"]);
     const heldKeys = paused ? ["#224", "#237", "#240", "#236", "#239", "#233"] : ["#224", "#237", "#240", "#239"];

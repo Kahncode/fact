@@ -6117,7 +6117,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
+        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
          * @description Where a project's onboarding stands, and what the prompt for the person's agent is written from.
@@ -7821,7 +7821,7 @@ export interface components {
          * @description What a run going on waits for.
          * @enum {string}
          */
-        RunWait: "gate" | "review" | "ci";
+        RunWait: "gate" | "review" | "ci" | "deployment";
         /** RunnerConfigurationErrorIn */
         RunnerConfigurationErrorIn: {
             /** File */

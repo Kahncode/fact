@@ -26,6 +26,7 @@
     "Waiting at a gate: an action": { ...GATE, reason: "Waiting for you: Add the signing key", nodes: gateNodes("Add the signing key") },
     "Waiting at a gate: a question": { ...GATE, reason: "Waiting for you: Implement asks a question", asked: [0, "waiting", "not_started", 760], nodes: K.nodesOf([["Implement", "agent", "waiting", 940, 1, "$0.88"]]) },
     "Waiting at a gate: checks out of fixes": { key: "#224", status: "waiting", state: "Waiting", reason: "Waiting for you: Checks out of fixes", time: "47m 05s", cost: "$1.94", ago: "47 min ago", loops: [[1, 0, true]], asked: [1, "waiting", "not_started", 420], nodes: K.nodesOf([P("passed", 610, 4, "$1.94")(0), P("failed", 150, 4)(1)]) },
+    "Waiting for a deployment approval": { ...CI, status: "waiting", state: "Waiting", prs: [CI.prs[0]], reason: `Waiting for a deployment approval: production on <a href="#">https://github.com/acme/atlas/actions/runs/812</a>`, nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("passed", 640), P("waiting", 760)) },
     "Instruction queued": RUNNING,
     "Add instruction open": RUNNING,
     "Stop open": RUNNING,
@@ -43,6 +44,7 @@
   const offFor = (state) => ({ "Read viewer": VIEWER, "Public visitor": PUBLIC })[state];
 
   const GATES = {
+    "Waiting for a deployment approval": { lead: "Needs you.", icon: "needsHuman", reason: "The approved pull request waits for a deployment approval.", buttons: [["Approve production", "external", "default"]], chat: false },
     "Waiting at a gate: a choice": { lead: "Needs you.", icon: "gate", reason: "Review asks for a decision.", asked: "The retry budget: 5 attempts over 24 hours, then the delivery is dropped and logged. Approve to open the PR.", label: "Note (optional)", placeholder: "Why, or what the run should know", buttons: [["Approve", "approve", "default"], ["Decline", "decline", "secondary"]] },
     "Waiting at a gate: an action": { lead: "Needs human action.", icon: "needsHuman", reason: "Do this, then choose Done.", asked: "Add WEBHOOK_SIGNING_KEY to the repository's secrets on GitHub (Settings, Secrets and variables, Actions).", label: "Instructions (optional)", placeholder: "What you did or found, and what the agent should do next.", buttons: [["Done", "done", "default"], ["Stop", "stop", "destructive"]] },
     "Waiting at a gate: a question": { lead: "Needs instruction.", icon: "question", reason: "The agent has a question.", asked: "A receiver answers 410 Gone. Should the delivery retry like any other failure, or be dropped at once?", label: "Your answer", placeholder: "Your answer", buttons: [["Answer", "send", "default"], ["Stop", "stop", "destructive"]] },

@@ -5,6 +5,7 @@ Read in bulk from the runs' steps, never from Temporal (the run page's live `sta
 
 - `gate`: its current step is another gate waiting for an answer (a plan to approve, a question to answer);
 - `review`: its current step is `ChangeSet`'s `wait_for_review`;
+- `deployment`: that step holds an approval until a person approves a deployment (its `details.awaiting_approval`);
 - `ci`: its current step is `wait_for_ci`.
 
 The current step is the latest not finished, else the latest, as the Runs page's `current_stage` reads it.
@@ -30,6 +31,7 @@ class RunWait(StrEnum):
     gate = "gate"
     review = "review"
     ci = "ci"
+    deployment = "deployment"
 
 
 class RunWhere(BaseModel):
@@ -52,7 +54,7 @@ def _wait(step: Any) -> RunWait | None:  # noqa: ANN401 - a row of `_latest`
 
 async def _latest(session: AsyncSession, run_ids: list[str]) -> dict[str, Any]:
     """Each run's latest step not finished, else its latest step."""
-    columns = (Step.run_id, Step.stage_id, Step.executor, Step.status)
+    columns = (Step.id, Step.run_id, Step.stage_id, Step.executor, Step.status)
     times = (Step.queued_at, Step.started_at)
     rows = (await session.execute(select(*columns, *times).where(Step.run_id.in_(run_ids)))).all()
     floor = datetime.min.replace(tzinfo=UTC)
@@ -63,6 +65,15 @@ async def _latest(session: AsyncSession, run_ids: list[str]) -> dict[str, Any]:
         if row.run_id not in latest or key >= latest[row.run_id][0]:
             latest[row.run_id] = (key, row)
     return {run_id: row for run_id, (_, row) in latest.items()}
+
+
+async def _held(session: AsyncSession, steps: Sequence[Any]) -> set[str]:
+    """Return the runs whose review wait holds an approval for a deployment, reading their waits' outputs alone."""
+    ids = [s.id for s in steps if s.stage_id == WAIT_FOR_REVIEW and s.status != StepStatus.FINISHED]
+    if not ids:
+        return set()
+    rows = await session.execute(select(Step.run_id, Step.outputs).where(Step.id.in_(ids)))
+    return {run_id for run_id, outputs in rows if ((outputs or {}).get("details") or {}).get("awaiting_approval")}
 
 
 async def manifests(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
@@ -78,6 +89,7 @@ async def run_waits(session: AsyncSession, runs: Sequence[Run]) -> dict[str, Run
         return {}
     latest = await _latest(session, [r.id for r in active])
     stages = await manifests(session, [r.id for r in active])
+    held = await _held(session, list(latest.values()))
     found: dict[str, RunWhere] = {}
     for run in active:
         step = latest.get(run.id)
@@ -86,5 +98,6 @@ async def run_waits(session: AsyncSession, runs: Sequence[Run]) -> dict[str, Run
             continue
         label = next((s.get("label") for s in stages.get(run.id, []) if s.get("id") == step.stage_id), None)
         stage = CurrentStage(id=step.stage_id, label=label or step.stage_id, status=step.status)
-        found[run.id] = RunWhere(stage=stage, waiting_for=_wait(step))
+        waiting = RunWait.deployment if run.id in held else _wait(step)
+        found[run.id] = RunWhere(stage=stage, waiting_for=waiting)
     return found

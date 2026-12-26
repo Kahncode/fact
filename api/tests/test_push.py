@@ -32,7 +32,16 @@ from run_start_env import finish
 from sqlalchemy import func, select
 from task_repo import PROJECT
 
-IN = {"gate_waiting", "prs_ready", "task_held", "error", "no_runner", "runner_problem", "budget_reached"}
+IN = {
+    "gate_waiting",
+    "prs_ready",
+    "deployment_approval",
+    "task_held",
+    "error",
+    "no_runner",
+    "runner_problem",
+    "budget_reached",
+}
 
 
 async def _say(client: AsyncClient, run_id: str, key: str, author_type: str, author: str) -> None:

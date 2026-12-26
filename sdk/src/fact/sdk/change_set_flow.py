@@ -24,8 +24,8 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
   (a GitHub environment's required reviewers; `outputs.awaiting_approval` of the CI wait), and the change set goes to
   `human_review` under any `on_green` (`hold_for_approval`), its reasons, its `prs_ready` and its PRs' `## Review`
   saying which environment waits and where to approve it. An approval of the PR merges it only once CI is green with
-  no job waiting (else the PR waits again, `note_approval_pending`); the review wait reads CI again once a waiting job
-  finished (`approval_settled`): red takes a CI fix, a rejected deployment included.
+  no job waiting (else the PR waits again, `hold_approval`: no second approval is asked or taken); the review wait reads
+  CI again once a waiting job finished (`approval_settled`): red takes a CI fix, a rejected deployment included.
 - **Merge or wait**: with `on_green="merge"`, a change set classified `auto_merge` by a step whose `auto_merge` is on
   is merged (`merge` slot); otherwise its PRs are relabelled `fact:needs-review` with why, `prs_ready` is sent, and
   each PR follows GitHub's review flow (`until_reviewed`): an approval merges it once CI is green, a review
@@ -236,8 +236,7 @@ class ChangeSetFlow(ChangeSetCI):
             await self.redescribe()
             current = next(pr for pr in self.run.prs if (pr.repo, pr.number) == key)
             if waits := self.run.pull_requests.approvals([current]):  # the approved job's result is not known yet
-                self.approved[key] = event
-                await self.run.reviews.note_approval_pending(event, waits)
+                await self.run.reviews.hold_approval(event, current, waits)
                 return
             merged = await self.step.merge_slot(self.step, self.run, [current])
             if merged == "merged":
@@ -261,7 +260,7 @@ class ChangeSetFlow(ChangeSetCI):
         once CI is green with no job left waiting (`merge_approved`); else the PR waits for its review again.
         """
         key = (event.pr.repo, event.pr.number)
-        if (approved := self.approved.pop(key, None)) is not None:
+        if (approved := self.run.reviews.release_approval(event.pr)) is not None:
             await self.merge_approved(approved)
         else:
             await self.ci_loop([pr for pr in self.run.prs if (pr.repo, pr.number) == key])
@@ -285,7 +284,7 @@ class ChangeSetFlow(ChangeSetCI):
         An approval of the PR held for a deployment (`approval_settled`) is dropped: GitHub replaced it with this review.
         """
         run = self.run
-        self.approved.pop((event.pr.repo, event.pr.number), None)
+        self.run.reviews.release_approval(event.pr)
         reply = await self.reply_to(event)
         if reply.decision == "implement":
             self.review = await run.workflow.rework(rework_context(event, reply)) or self.review

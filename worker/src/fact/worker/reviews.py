@@ -87,12 +87,14 @@ def review_event(  # noqa: PLR0913 - the PR as read, what the run handled, who c
     maintainers: Collection[str],
     since: datetime | None = None,
     inline: Iterable[dict[str, Any]] = (),
+    approval_held: bool = False,
 ) -> ReviewEvent | None:
     """
     Return the first event on the PR (`body` is its `GET /pulls/{n}`), or None while nothing needs the run.
 
     Only the reviews by a person in `maintainers` count; any other is skipped as if it were not there. `inline` is the
-    PR's inline comments: a `COMMENTED` review without a body counts only when some of them belong to it.
+    PR's inline comments: a `COMMENTED` review without a body counts only when some of them belong to it. With
+    `approval_held` (the run holds an approval of this head for a deployment), an approval is no event.
     """
     reviews = [r for r in reviews if _after(r, since) and by_person(r) and login_of(r) in maintainers]
     head = str((body.get("head") or {}).get("sha") or pr.head_sha)
@@ -117,7 +119,7 @@ def review_event(  # noqa: PLR0913 - the PR as read, what the run handled, who c
         for r in unhandled
         if r.get("state") == COMMENTED and (str(r.get("body") or "").strip() or r["id"] in with_inline)
     ]
-    approvals = [r for r in unhandled if r.get("state") == APPROVED]
+    approvals = [] if approval_held else [r for r in unhandled if r.get("state") == APPROVED]
     if approvals:
         *older, latest = approvals
         before = {r["id"] for r in unhandled[: unhandled.index(latest)]}

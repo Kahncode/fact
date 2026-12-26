@@ -138,7 +138,7 @@ What happened is the factory's. A merged change set records whether it was auto 
 
 A CI job that waits for a person to approve its deployment is not a running check. CI settles without it, and the change set goes to `human_review` whatever classify and `on_green` say, naming the environment with a link to approve it. fact never approves a deployment.
 
-The PR merges once it is approved and CI is green with that job included. A rejected deployment is a red CI, and takes the fix path.
+The PR merges once it is approved and CI is green with that job included. While an approved PR waits for the deployment approval, the run says so, with the link to give it, sends one notification, and asks for no second review. A rejected deployment is a red CI, and takes the fix path.
 
 ## Merge
 

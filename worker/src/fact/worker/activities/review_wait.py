@@ -6,7 +6,8 @@ merged, closed, then `taken_over` when the PR's head is not one of the run's own
 `fact.worker.pr_heads`), before any review; approved on any commit, or a review requesting changes or commenting the run has not handled,
 submitted since `reviews_since`; last, `approval_settled` once a CI job of `awaiting_approval` on the PR's head is
 no longer waiting for its deployment approval and has finished, approved or rejected, for the workflow to read CI
-again), at most one per PR. A round that finds none fails as `NOTHING_YET` (a benign error, logged at debug),
+again), at most one per PR. While the run holds an approval of a PR's head for that deployment (`held_approvals`),
+another approval of the same head is no event. A round that finds none fails as `NOTHING_YET` (a benign error, logged at debug),
 and Temporal retries it after `REVIEW_POLL` (60 s, `POLL_RETRY`) until the run's 30 days are spent: the wait between
 rounds is the server's retry timer, so no activity is held for the wait and the run's history does not grow per poll. Only maintainers'
 reviews count (`fact.worker.reviews.Maintainers`, looked up once per login and run in this process); each review or
@@ -66,6 +67,9 @@ class ReviewWaitActivities:
             for pr in spec.prs:
                 lookup = self._maintainers.get((spec.run_id, pr.repo))
                 approval = awaited.get((pr.repo, pr.number))
+                held = next(
+                    (h.head_sha for h in spec.held_approvals if (h.repo, h.number) == (pr.repo, pr.number)), None
+                )
                 if (
                     event := await self._poll(
                         github,
@@ -76,6 +80,7 @@ class ReviewWaitActivities:
                         etags=etags,
                         own=spec.own_heads,
                         approval=approval,
+                        held_head=held,
                     )
                 ) is not None:
                     log.info(
@@ -100,6 +105,7 @@ class ReviewWaitActivities:
         etags: ETagCache,
         own: list[str],
         approval: AwaitedApproval | None = None,
+        held_head: str | None = None,
     ) -> ReviewEvent | None:
         """Return the PR's event, or None while nothing happened or after a transient error."""
         try:
@@ -117,7 +123,10 @@ class ReviewWaitActivities:
                 conversation = await pages(client, f"/repos/{pr.repo}/issues/{pr.number}/comments")
                 read = (reviews, inline, conversation)
                 slug = (await github.app_info()).slug
-                event = await _decide(client, pr, body, read, lookup, handled=handled, since=since, slug=slug)
+                held = held_head == head.sha
+                event = await _decide(
+                    client, pr, body, read, lookup, handled=handled, since=since, slug=slug, approval_held=held
+                )
                 if event is None and approval is not None and await _approval_settled(client, approval):
                     return ReviewEvent(pr=pr, review_event_type="approval_settled")
                 return event
@@ -150,6 +159,7 @@ async def _decide(  # noqa: PLR0913 - the PR as read, and what the run already h
     handled: frozenset[int],
     since: datetime | None,
     slug: str,
+    approval_held: bool,
 ) -> ReviewEvent | None:
     """Reply once to each outsider's action on the open PR, then return its event from its maintainers' reviews."""
     reviews, inline, conversation = read
@@ -161,4 +171,6 @@ async def _decide(  # noqa: PLR0913 - the PR as read, and what the run already h
         raise ApplicationError(msg, non_retryable=isinstance(exc, GitHubError) and permanent(exc)) from exc
     outsiders = [a for a in actions if a.login not in maintainers]
     await reply_once(client, pr.repo, pr.number, outsiders, comments=[*inline, *conversation], slug=slug)
-    return review_event(pr, body, reviews, handled, maintainers=maintainers, since=since, inline=inline)
+    return review_event(
+        pr, body, reviews, handled, maintainers=maintainers, since=since, inline=inline, approval_held=approval_held
+    )

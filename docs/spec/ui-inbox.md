@@ -31,7 +31,7 @@ Filters, each with its count:
 | Filter | Holds |
 | --- | --- |
 | All | Everything open |
-| Needs human action | An agent's action gate, and a hold no run made |
+| Needs human action | An agent's action gate, a deployment to approve, and a hold no run made |
 | Needs instruction | An agent's question, a hold after a run's end, checks out of fixes, and a gate that names no need |
 | Reviews | PRs to review |
 | Ideas | Tasks a run filed |
@@ -95,6 +95,7 @@ Every button says what it does. The actions by situation:
 | Checks out of fixes | Needs instruction | **Try again**, with instructions (optional); **Stop** |
 | A project's own gate, a choice | Needs instruction | **Approve** and **Decline**, or the names its workflow gave them, with a note (optional) |
 | PRs wait for a review | none | **Review PR #n**: the review happens on GitHub |
+| An approved PR waits for a [deployment approval](change-sets.md#a-deployment-approval) | Needs human action | **Approve `<environment>`**, one per Actions run to approve: the approval happens on GitHub; **Open the run** |
 | A held task no run held | Needs human action | **Done**; **Chat** |
 | A task held by a run's end | Needs instruction | **Reschedule**; **Open the last run**; **Open the step**; **Chat** |
 | A forgotten chat keeps a ready task from starting | none | **Open chat**; **Discard chat**, which lets the task start |
