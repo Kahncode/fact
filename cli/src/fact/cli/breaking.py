@@ -36,6 +36,7 @@ from fact.cli.supervisor import Changes
 from fact.cli.upgrade_api import HttpUpgradeApi, OpenRun, UpgradeApi, UpgradeApiError
 from fact.cli.use import PinError, current_pin, factory_checkout, set_current
 from fact.core import generations
+from fact.core.atomic_files import write_whole
 from fact.core.settings import Settings
 
 CHECK_INTERVAL_S = 5.0
@@ -66,10 +67,7 @@ def read_state(path: Path) -> UpgradeState | None:
 
 
 def write_state(path: Path, state: UpgradeState) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(asdict(state), indent=2), encoding="utf-8", newline="\n")
-    tmp.replace(path)
+    write_whole(path, json.dumps(asdict(state), indent=2).encode())
 
 
 class BreakingUpgrade:

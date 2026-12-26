@@ -108,6 +108,10 @@ fact's docs for a person's own coding agent (`docs/spec/site.md`, Docs) are Mark
 - Text is scrubbed when it is written, never when it is read, and a scan that fails writes nothing.
 - A scan never loads a repository's betterleaks configuration and never validates a finding with a vendor (no `--unsafe-auto-load-config`, no `--validation`).
 
+### Files
+
+- A file another process reads is written with `fact.core.atomic_files.write_whole`, never in place or through a temporary file of your own; one that holds a secret with `private=True`.
+
 ### Processes
 
 - Whether a process is alive is `fact.core.process_records.process_alive`, and nothing else.

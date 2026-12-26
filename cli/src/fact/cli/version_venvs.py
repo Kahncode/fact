@@ -33,6 +33,7 @@ from fact.cli.dev_lock import try_lock
 from fact.cli.removal import delete
 from fact.cli.use import PinError, _run, venv_python
 from fact.cli.version_cache import CACHE_SUBDIR
+from fact.core.atomic_files import write_whole
 from fact.core.settings import Settings
 
 VERSIONS_SUBDIR = "versions"
@@ -173,7 +174,7 @@ def current_file(settings: Settings) -> Path:
 
 
 def set_current(settings: Settings, sha: str) -> None:
-    current_file(settings).write_text(f"{sha}\n", encoding="utf-8", newline="\n")
+    write_whole(current_file(settings), f"{sha}\n".encode())
 
 
 def current_version(settings: Settings) -> Path:

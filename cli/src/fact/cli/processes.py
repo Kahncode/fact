@@ -19,6 +19,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import psutil
+from fact.core.atomic_files import write_whole
 from fact.core.process_records import UPGRADE_FILE, ProcessRecord, process_alive
 from fact.core.stop_file import STOP_FILE_VAR
 
@@ -82,10 +83,7 @@ class RunDir:
         return found
 
     def write(self, name: str, record: ProcessRecord) -> None:
-        self.path.mkdir(parents=True, exist_ok=True)
-        tmp = self.path / f"{name}.json.tmp"
-        tmp.write_text(json.dumps(asdict(record), indent=2), encoding="utf-8")
-        tmp.replace(self.record_path(name))
+        write_whole(self.record_path(name), json.dumps(asdict(record), indent=2))
 
     def remove(self, name: str) -> None:
         """Forget a process that has exited: its record and its stop file."""
