@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Schemas } from "@/api/client";
 import { useAddBenchmark } from "@/api/improve-queries";
 import { LIMITS } from "@/api/limits";
-import { ActionError } from "@/components/improve/improve-actions";
+import { ActionError } from "@/components/ui/action-error";
 import { Writes } from "@/components/read-only";
 import { TaskPicker } from "@/components/tasks/task-picker";
 import { Checkbox } from "@/components/ui/checkbox";

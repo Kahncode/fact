@@ -25,6 +25,7 @@ export const PAGES: readonly (readonly [url: string, name: string])[] = [
   ["/projects/demo/improve/experiments", "demo-experiments"],
   ["/projects/demo/improve/experiments/verify_tool", "demo-experiment"],
   ["/projects/demo/improve/scorers", "demo-scorers"],
+  ["/projects/demo/improve/scorers/code_quality", "demo-scorer"],
   // `empty` has nothing in it: each tab shows its empty state
   ["/projects/empty/tasks", "empty-tasks"],
   ["/projects/empty/runs", "empty-runs"],
