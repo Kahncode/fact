@@ -72,6 +72,7 @@ class OutputType(StrEnum):
     RESULT = "result"  # a dry run's result: its commits since the base, as one git bundle per repository
     SCORES = "scores"  # a scoring run's: the names of the scores it wrote, by scored run (`fact.core.scorers`)
     ACTION = "action"  # a session's last action (Commit plan, Open PR): its steps and PRs (`fact.core.action_steps`)
+    ENDING = "ending"  # the ending of a results chat its person took (`fact.core.results_endings.TakenEnding`)
     REPORT = "report"  # an analysis: its recommendation (`ExperimentReport`) or next step (`ComparisonReport`)
 
 
