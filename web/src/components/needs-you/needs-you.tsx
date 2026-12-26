@@ -18,6 +18,7 @@ import { RefusalCard } from "@/components/needs-you/refusal";
 import { Button } from "@/components/ui/button";
 import { homeBranch } from "@/lib/github";
 import { heldReason } from "@/lib/holds";
+import { awaitedDeployments } from "@/lib/run-wait";
 
 // The Needs you card (docs/spec/ui-inbox.md, Needs you card): what a task or run needs from a person and
 // the actions that do it, one per notification type, the same in the inbox, on the task's page, on the run's page and
@@ -155,6 +156,39 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
   );
 }
 
+/**
+ * The card of an approved PR held for a deployment approval: where to give it, from the run's review wait, else the
+ * notification's link.
+ */
+function DeploymentCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
+  const runId = need.run_id ?? "";
+  const jobs = run ? awaitedDeployments(run) : [];
+  const links = new Map(jobs.map((job) => [job.url, `Approve ${job.environment}`]));
+  if (links.size === 0 && need.link) links.set(need.link, "Review deployments");
+  return (
+    <NeedsYouCard
+      reason="The approved pull request waits for a deployment approval."
+      more={
+        runId !== here && (
+          <RunLink project={project} runId={runId}>
+            <Icon name="runs" />
+            Open the run
+          </RunLink>
+        )
+      }
+    >
+      {[...links].map(([url, label]) => (
+        <Button key={url} size="sm" asChild>
+          <a href={url} target="_blank" rel="noreferrer">
+            {label}
+            <Icon name="external" />
+          </a>
+        </Button>
+      ))}
+    </NeedsYouCard>
+  );
+}
+
 export function NeedsYou(props: NeedsYouProps) {
   return (
     <NeedContext.Provider value={props.need}>
@@ -205,6 +239,9 @@ function NeedCard(props: NeedsYouProps) {
   if (need.notification_type === "chat_open") {
     const taskKey = need.task_key ?? run?.task_key;
     return taskKey ? <ChatOpenCard project={project} taskKey={taskKey} /> : null;
+  }
+  if (need.notification_type === "deployment_approval" && need.run_id) {
+    return <DeploymentCard {...props} project={project} run={run} />;
   }
   return need.notification_type === "prs_ready" && need.run_id ? (
     <ReviewCard {...props} project={project} run={run} />

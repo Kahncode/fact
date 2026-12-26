@@ -83,6 +83,12 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     { lineType: "pr", pr: { ...PR, state: "open" } },
   ],
   [
+    "a deployment approval",
+    task({ queue: "running", last_run: run({ status: "waiting", waiting_for: "deployment" }) }),
+    "Needs you",
+    { lineType: "text", text: "waiting for a deployment approval" },
+  ],
+  [
     "CI",
     task({
       queue: "running",

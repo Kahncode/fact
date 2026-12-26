@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 HUMAN_ACTION_NOTIFICATION_TYPES = (
     NotificationType.GATE_WAITING,
     NotificationType.PRS_READY,
+    NotificationType.DEPLOYMENT_APPROVAL,
     NotificationType.TASK_HELD,
     NotificationType.ERROR,
 )

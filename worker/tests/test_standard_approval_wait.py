@@ -8,6 +8,8 @@ from fact.core.activity_contract import (
     MERGE_CHANGE_SET,
     NOTIFY,
     POST_COMMENT,
+    RECORD_GATE_ANSWERED,
+    RECORD_GATE_OPENED,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
 )
@@ -16,7 +18,7 @@ from fact.core.review_inputs import Comment
 from fact.core.types import StepResult
 from standard_fakes import FakeActivities
 from standard_harness import run_standard
-from standard_pr_fakes import APPROVAL_RUN
+from standard_pr_fakes import APPROVAL_RUN, APPROVAL_WAIT
 
 REASON = f"`railway-plan` waits for your approval before this can merge: **Review deployments** on {APPROVAL_RUN}"
 COMMENT = Comment(
@@ -58,6 +60,16 @@ async def test_an_approved_pr_merges_once_the_approved_job_ran_green() -> None:
     assert WAIT_FOR_CI in names[reviews[1] : names.index(MERGE_CHANGE_SET)]
     (pending,) = [c for c in fakes.of(POST_COMMENT) if c.key.startswith("approval_pending:")]
     assert APPROVAL_RUN in pending.body
+    held = fakes.of(WAIT_FOR_REVIEW)[1]
+    assert [pr.number for pr in held.held_approvals] == [7]
+    opened = [g.details for g in fakes.of(RECORD_GATE_OPENED) if g.stage_id == "wait_for_review"][1]
+    assert opened["awaiting_approval"] == [{**APPROVAL_WAIT, "pr": held.prs[0].url}]
+    assert APPROVAL_RUN in opened["summary"]
+    assert "Review, approve" not in opened["summary"]
+    (asked,) = [n for n in fakes.of(NOTIFY) if n.notification_type == NotificationType.DEPLOYMENT_APPROVAL]
+    assert (asked.link, "railway-plan" in asked.body) == (APPROVAL_RUN, True)
+    ended = [g.details for g in fakes.of(RECORD_GATE_ANSWERED) if g.stage_id == "wait_for_review"][1]
+    assert ended["approval_ended_prs"] == [f"{held.prs[0].repo}#7"]
 
 
 async def test_a_red_job_after_its_approval_takes_the_ci_fix_path() -> None:

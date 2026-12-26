@@ -5632,6 +5632,7 @@
         "enum": [
           "gate_waiting",
           "prs_ready",
+          "deployment_approval",
           "run_failed",
           "run_finished",
           "task_held",
@@ -10264,7 +10265,8 @@
         "enum": [
           "gate",
           "review",
-          "ci"
+          "ci",
+          "deployment"
         ],
         "title": "RunWait",
         "type": "string"

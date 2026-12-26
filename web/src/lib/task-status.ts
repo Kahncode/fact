@@ -66,6 +66,8 @@ export function runWords(run: TaskRun): string {
       return "Waiting for review";
     case "ci":
       return "Waiting for CI";
+    case "deployment":
+      return "Waiting for a deployment approval";
     default:
       break;
   }
@@ -74,7 +76,7 @@ export function runWords(run: TaskRun): string {
   return run.stage?.label ?? "Running";
 }
 
-/** The state of a task while a run of it goes: Planning, Needs you at a gate, In review, else Running. */
+/** The state of a task while a run of it goes: Planning, Needs you at a gate or a deployment approval, In review, else Running. */
 function goingStatus(run: TaskRun): TaskStatus {
   const runId = run.id;
   if (run.trigger === "plan") return status("planning", undefined, runId);
@@ -83,6 +85,8 @@ function goingStatus(run: TaskRun): TaskStatus {
       return status("needs_you", text("waiting for you"), runId);
     case "review":
       return status("in_review", openPR(run), runId);
+    case "deployment":
+      return status("needs_you", text("waiting for a deployment approval"), runId);
     case "ci":
       return status("running", openPR(run) ?? text("waiting for CI"), runId);
     default:

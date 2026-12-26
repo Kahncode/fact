@@ -22,13 +22,15 @@ comment since fact last pushed or last replied, deciding `implement` or `reply` 
 `reply` for a Comment review; `request_review` asks the reviewer to look again (`fact.sdk.review_requests`);
 `note_pushed_after_approval` says on a PR fact merged what it pushed after the approval; `ask_review_after_merge`
 mentions the repository owner on a PR `merge_all` merged although classify asked for a review;
-`note_approval_pending` says on an approved PR that it merges once its deployment approval has run green.
+`hold_approval` (`fact.sdk.deployment_waits`) keeps an approval whose CI job waits for a deployment approval: the
+step then says so instead of asking for a review, and its `details.approval_ended_prs` list the PRs whose held approval's
+notification the wait's events end (`approval_settled`, `merged`, `closed`).
 
 `ReviewWaitSteps` uses the run's `input`, `next_attempt`, `prs`, `pushed_at`, `conversations.converse`, `activity`,
 `pull_requests.record_change_set`, and `human` (its notes, notifications and gate recording helpers).
 """
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -37,23 +39,23 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
-        POST_COMMENT,
         RECORD_GATE_ANSWERED,
         RECORD_GATE_OPENED,
         WAIT_FOR_REVIEW,
     )
     from fact.core.activity_specs import REVIEW_TIMEOUT
+    from fact.core.deployment_approvals import pr_key
     from fact.core.enums import ChangeSetState, NotificationType, StepOutcome
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
     from fact.core.harness_spec import Harness
     from fact.core.notification_titles import merge_refused_title
     from fact.core.payload_text import cut_text
-    from fact.core.review_inputs import PostCommentInput, ReviewEvent, WaitForReviewInput
+    from fact.core.review_inputs import ReviewEvent, WaitForReviewInput
     from fact.core.types import PRRef, RunResult
     from fact.sdk.converse import Conversation
+    from fact.sdk.deployment_waits import DeploymentWaits, wait_details
     from fact.sdk.human import gate_id
     from fact.sdk.review_contexts import reply_context, reply_decisions
-    from fact.sdk.review_requests import ReviewRequests
     from fact.sdk.run_machine import HarnessChooser
 
 if TYPE_CHECKING:
@@ -63,9 +65,10 @@ REVIEW_STAGE = "wait_for_review"
 REVIEW_REPLY_STAGE = "review_reply"
 MIN_WAIT = timedelta(minutes=1)  # once the 30 days are spent, the next wait times out after this and fails the run
 PASSING_EVENTS = frozenset({"merged", "approved", "commented", "approval_settled"})
+APPROVAL_ENDING_EVENTS = frozenset({"approval_settled", "merged", "closed"})  # what a held approval waits no more on
 
 
-class ReviewWaitSteps(ReviewRequests):
+class ReviewWaitSteps(DeploymentWaits):
     def __init__(self, run: Run) -> None:
         super().__init__(run)
         self.handled_reviews: list[int] = []  # review ids `wait_for_review` returned: never acted on twice
@@ -113,8 +116,8 @@ class ReviewWaitSteps(ReviewRequests):
         (the run's 30 days pass, or GitHub refuses), its step is ended `needs_human` and the error raised.
         """
         attempt = self.run.next_attempt(stage_id)
-        urls = [pr.url for pr in prs]
-        details = {"summary": f"Review, approve, merge or close: {', '.join(urls)}", "prs": urls}
+        held = self.held(prs)
+        details = wait_details(prs, held)
         gate = OpenGate(
             gate_id=gate_id(stage_id, attempt),
             stage=stage_id,
@@ -134,6 +137,7 @@ class ReviewWaitSteps(ReviewRequests):
             reviews_since=workflow.info().start_time,  # a reused PR's older reviews were earlier runs' to answer
             own_heads=self.run.heads.owned(),
             awaiting_approval=self.run.pull_requests.awaited(prs),
+            held_approvals=[pr for pr in prs if pr.url in held],
         )
         await self.run.long_waits.enter()  # a long wait: a review asking for changes asks for a slot and a workspace
         try:
@@ -147,9 +151,8 @@ class ReviewWaitSteps(ReviewRequests):
         self.handled_reviews += [older for e in events for older in [*e.older_approvals, *e.overtaken_comments]]
         passed = all(e.review_event_type in PASSING_EVENTS for e in events)
         note = ", ".join(f"{e.pr.url}: {e.review_event_type}" for e in events)
-        events_seen = [e.review_event_type for e in events]
         decision = GateDecision.APPROVE if passed else GateDecision.REJECT
-        await self._end_review(gate, step_id, decision, note, events_seen)
+        await self._end_review(gate, step_id, decision, note, events)
         for event in events:  # a PR pushed to by someone else ends the run before any review is acted on
             if event.review_event_type == "taken_over":
                 self.run.heads.check_pr(event.pr, event.head)
@@ -224,23 +227,6 @@ class ReviewWaitSteps(ReviewRequests):
             )
             await self.post_comment(pr, body, "review_after_merge")
 
-    async def note_approval_pending(self, event: ReviewEvent, waits: Sequence[Mapping[str, str]]) -> None:
-        """Say on an approved PR that it merges once the deployment approvals its CI waits for have run green."""
-        lines = "\n".join(f"- `{w['environment']}` ({w['check']}): **Review deployments** on {w['url']}" for w in waits)
-        body = (
-            f"Approved by {event.reviewer}. fact merges this once CI is green on its head, the jobs below included: "
-            f"each waits for a person to approve its deployment.\n\n{lines}"
-        )
-        await self.post_comment(event.pr, body, f"approval_pending:{event.review_id}")
-
-    async def post_comment(self, pr: PRRef, body: str, key: str) -> None:
-        """Comment on the PR once per `key`, best effort: a failure is logged and the run goes on."""
-        spec = PostCommentInput(run_id=self.run.input.run_id, repo=pr.repo, number=pr.number, body=body, key=key)
-        try:
-            await self.run.activity(POST_COMMENT, spec, bool)
-        except ActivityError as exc:
-            workflow.logger.warning("post_comment failed for %s: %s", pr.url, exc.cause or exc)
-
     async def notify_merge_refused(self, event: ReviewEvent) -> None:
         """Tell a person an approved PR did not merge (branch protection, say): the run waits for them, once per review."""
         pr = event.pr
@@ -257,10 +243,12 @@ class ReviewWaitSteps(ReviewRequests):
         step_id: str | None,
         decision: GateDecision,
         note: str,
-        review_event_types: Sequence[str] = (),
+        events: Sequence[ReviewEvent] = (),
     ) -> None:
         """End the wait's step; its `details` record the events that ended it (`review_event_types`, in PR order)."""
-        gate = gate.model_copy(update={"details": {**gate.details, "review_event_types": list(review_event_types)}})
+        ended = [pr_key(e.pr) for e in events if e.review_event_type in APPROVAL_ENDING_EVENTS]
+        seen = {"review_event_types": [e.review_event_type for e in events], "approval_ended_prs": ended}
+        gate = gate.model_copy(update={"details": {**gate.details, **seen}})
         outcome = StepOutcome.PASSED if decision == GateDecision.APPROVE else StepOutcome.NEEDS_HUMAN
         answer = GateAnswer(gate_id=gate.gate_id, decision=decision, note=cut_text(note, NOTE_MAX_CHARS))
         human = self.run.human

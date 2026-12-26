@@ -194,6 +194,18 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
         ),
         5: ("waiting", [("needs_human", "gate", "waiting", None, None)]),
         6: ("waiting", [("implement", "agent", "finished", "failed_error", None)]),  # between steps: no wait
+        12: (
+            "waiting",
+            [
+                (
+                    "wait_for_review",
+                    "gate",
+                    "waiting",
+                    None,
+                    {"details": {"awaiting_approval": [{"check": "plan", "environment": "prod", "url": "u"}]}},
+                )
+            ],
+        ),
     }
     ids = {n: await _add_run(client, n, f"gh:acme/app#{n}", status=status) for n, (status, _) in steps.items()}
     async with app.state.sessions() as session:
@@ -220,4 +232,5 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
         "3": ("wait_for_review", "review"),
         "5": ("needs_human", "gate"),
         "6": ("Implementing", None),
+        "12": ("wait_for_review", "deployment"),
     }

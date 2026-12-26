@@ -190,6 +190,12 @@ A CI job held by a GitHub environment's required reviewers waits for a person, n
 
 When the rest is green, such a change set goes to `human_review` whatever `on_green` says. Its reasons, its `prs_ready` and its `## Review` name the environment and link the run where a person chooses Review deployments. fact never approves a deployment.
 
-An approval of the PR merges it only once CI is green with no job waiting. Until then fact comments on the PR that it waits, and holds the approval.
+An approval of the PR merges it only once CI is green with no job waiting. Until then fact holds the approval (`fact.sdk.deployment_waits`):
+
+- It comments on the PR once per approval, and sends one `deployment_approval` notification linking the Actions run.
+- The review wait's step says the PR is approved and names each environment with its run's link, asking a review only of the PRs with no held approval. Its `details.awaiting_approval` lists each job (check, environment, URL, PR), which the API (`RunWait.deployment`) and the UI read.
+- Another approval of the same head is no event (`WaitForReviewInput.held_approvals`): it ends no wait and posts no comment. A review requesting changes, a Comment review, a merge and a close still count.
+
+The notification's key names the PR, its head and the checks waiting (`fact.core.deployment_approvals`), so a new head, or a job still waiting after another finished, sends its own. The API resolves it (`fact.api.deployment_resolve`) on the wait's `details.approval_ended_prs` (`approval_settled`, merged, closed), a newer one for the PR, a wait opened on another head, the run's end and the change set's. A review requesting changes leaves it open while its job waits.
 
 Once a waiting job finishes, the review wait returns `approval_settled` and CI is read again. Green merges a held approval. Red takes the CI fix path; a rejected deployment is a failed check that names the environment and who rejected it. A review that requests changes drops a held approval.

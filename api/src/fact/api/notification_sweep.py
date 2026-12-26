@@ -6,7 +6,7 @@ The task sync's notification sweep, once per pass: what an event missed, read fr
 - the `task_held` of a task whose mirror row is closed or no longer carries `fact:needs-human` (a finished run's, or
   run-less); a running run's is left to its end;
 - the `run_failed` of a finished run whose task's mirror row is closed;
-- the `prs_ready` of a run whose change set output is recorded `merged` or `closed`, and one created before a
+- the `prs_ready` and `deployment_approval` of a run whose change set output is recorded `merged` or `closed`, and a `prs_ready` created before a
   `wait_for_review` step of its run finished on a review that answered it (`answers_review`: not a Comment review's
   reply-only round; a later round sends its own);
 - the `task_filed` of a task whose mirror row is `fact:ready`, running or closed, or that has a run
@@ -25,7 +25,7 @@ from datetime import datetime
 from fact.api.chat_open_notifications import resolve_settled
 from fact.api.filed_notifications import resolve_triaged
 from fact.api.held_notifications import is_held
-from fact.api.notification_resolve import ENDED_CHANGE_SET, answers_review, resolve
+from fact.api.notification_resolve import ENDED_CHANGE_SET, OPEN_PRS_TYPES, answers_review, resolve
 from fact.api.quiet import not_about
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import NotificationType, OutputType, RunStatus, StepExecutor, StepStatus
@@ -52,7 +52,7 @@ async def resolve_stale(session: AsyncSession, skip: Collection[str] = ()) -> in
         RunOutputRow.output_type == OutputType.CHANGE_SET, RunOutputRow.state.in_([str(s) for s in ENDED_CHANGE_SET])
     )
     count += await resolve(
-        session, Notification.notification_type == NotificationType.PRS_READY, Notification.run_id.in_(ended), about
+        session, Notification.notification_type.in_(OPEN_PRS_TYPES), Notification.run_id.in_(ended), about
     )
     count += await _answered_reviews(session, about)
     count += await resolve_triaged(session, about)

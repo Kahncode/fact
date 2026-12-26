@@ -10,7 +10,11 @@
   const moreLine = () =>
     `<span class="row" style="gap:12px"><a class="fx-more" href="#"${go("home-inbox")}>2 more</a><a class="fx-more" href="#"${go("home-chats")}>2 chats are your turn →</a></span>`;
 
+  const DEPLOYMENT = { tile: "waiting", icon: "needsHuman", title: "Show merged PRs per day on Insights", need: "Needs human action", ask: "Approve the deployment to production so fact can merge the approved PR.", project: "atlas", key: "#226", priority: "medium", age: "4 min ago", unread: true };
+  const rowsOf = (state) => (state === "A deployment approval" ? [DEPLOYMENT, ...H.NEEDS] : H.NEEDS).slice(0, SHOWN);
+
   const NEEDS = {
+    deployment: () => H.hsec("Needs you", needsCount + 1, ["home-inbox"], H.needsList(rowsOf("A deployment approval"), true, moreLine())),
     full: () => H.hsec("Needs you", needsCount, ["home-inbox"], H.needsList(H.NEEDS.slice(0, SHOWN), true, moreLine())),
     none: () => H.hsec("Needs you", 0, ["home-inbox"], empty("coffee", "Nothing in your inbox", "", "small")),
     loading: () => H.hsec("Needs you", "–", ["home-inbox"], loading("Loading the inbox…")),
@@ -29,6 +33,7 @@
 
   const DESKTOP = {
     "Things need you": () => overview("full", "full"),
+    "A deployment approval": () => overview("deployment", "full"),
     "Nothing needs you": () => overview("none", "full"),
     "A project was deleted": () => overview("full", "full", deleted),
     "No project yet": () => H.newProject.firstPage("steps"),
@@ -57,10 +62,10 @@
       Loading: () => loading("Loading the inbox…"),
       Error: () => errorBox("Could not load the inbox: the API did not answer."),
       "Nothing needs you": () => empty("coffee", "Nothing in your inbox", "", "small"),
-    }[state]?.() ?? list(H.NEEDS.slice(0, SHOWN).map(needsItem)) + `<a class="fx-more" href="#"${go("home-inbox")}>2 more in Inbox, 2 chats are your turn</a>`;
+    }[state]?.() ?? list(rowsOf(state).map(needsItem)) + `<a class="fx-more" href="#"${go("home-inbox")}>2 more in Inbox, 2 chats are your turn</a>`;
     const projects = { Loading: () => loading("Loading the projects…"), Error: () => errorBox("Could not load the projects: the API did not answer.") }[state]?.() ?? list(yours.map(projectItem));
     const top = state === "A project was deleted" ? deleted : "";
-    const count = state === "Nothing needs you" ? 0 : ["Loading", "Error"].includes(state) ? "–" : needsCount;
+    const count = state === "Nothing needs you" ? 0 : ["Loading", "Error"].includes(state) ? "–" : needsCount + (state === "A deployment approval" ? 1 : 0);
     return `${top}${h}${phoneHead("Needs you", count, "home-inbox")}${needs}<div class="row" style="justify-content:space-between"><h3 style="font-size:18px;line-height:28px">Your projects</h3>${allLink}</div>${projects}`;
   }
 

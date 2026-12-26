@@ -47,6 +47,7 @@ export interface PaneProps {
 const SHOWN_BY_CARD: ReadonlySet<string> = new Set<NotificationType>([
   "gate_waiting",
   "prs_ready",
+  "deployment_approval",
   "task_held",
   "chat_open",
 ]);
