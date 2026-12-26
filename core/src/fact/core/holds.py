@@ -38,5 +38,6 @@ def held_text(task_key: str, reason: str) -> str:
     return f"{text} Removing the `{NEEDS_HUMAN}` label does the same."
 
 
-def held_title(task_key: str, reason: str) -> str:
-    return f"{task_key} is held: {reason}"
+def held_title(name: str, reason: str) -> str:
+    """Title a hold's notification, the task by its name (`fact.core.notification_titles.task_name`)."""
+    return f"{name} is held: {reason}"

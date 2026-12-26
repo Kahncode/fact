@@ -11,7 +11,7 @@ export function notification(
     project_id: 1,
     notification_type: "gate_waiting",
     severity: "warning",
-    title: "gh:Kahncode/fact#30 waits for you at gate needs_human-1 (needs_human)",
+    title: "gh:Kahncode/fact#30 needs your answer",
     body: "Approve to go on.",
     link: null,
     created_at: "2026-11-29T09:00:00Z",

@@ -54,6 +54,7 @@ with workflow.unsafe.imports_passed_through():
         RunOutcome,
         StartedBy,
     )
+    from fact.core.notification_titles import run_end_title
     from fact.core.plan_subjects import PLAN_STOPS
     from fact.core.run_output_keys import CHANGE_SET_KEY, TASKS_KEY
     from fact.core.step_inputs import StepOutcomeInput
@@ -230,11 +231,9 @@ class LifecycleSteps(Component):
             notification_type = NotificationType.RUN_FINISHED
         else:
             return  # routine progress: a scheduler run that ended well notifies no one
-        ended = f"{result.outcome}, change set {state}" if state else result.outcome
+        title = run_end_title(human.task_name, result.outcome, state)
         link = result.prs[0].url if result.prs else None
-        await human.notify(
-            notification_type, f"{self.run.input.task.key} ended {ended}", result.summary, link, severity=severity
-        )
+        await human.notify(notification_type, title, result.summary, link, severity=severity)
 
     def _result(self, ended: RunResult | None) -> RunResult:
         """
