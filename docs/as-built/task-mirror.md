@@ -65,11 +65,13 @@ Hydrating is also what the scheduler's re-read of a candidate and a person's act
 
 A hydrate that meets another writer of the same rows reads the issue again and writes it over theirs, at most 3 times in all, then fails. That writer is the sync inserting the same new row (an `IntegrityError`) or, on Postgres, writing the same rows in another order (a deadlock, SQLSTATE `40P01`, which Postgres ends one of the two transactions on). Both are *write conflicts* (`fact.api.mirror.conflicts`); any other database error, a lost connection included, is raised at once.
 
+**A label change whose hydrate fails.** A person's change of a task's labels on its page (`PATCH .../labels`) is on GitHub before the hydrate reads it back. If that read fails, `write_labels` (`api/src/fact/api/mirror/label_write.py`) writes the change to the row itself, and puts the issue on the to-read list for the rest; the project's pool is then filled, as after a hydrate. Why: the page reads the row, so it would show the old value again right after the API answered that it saved the new one.
+
 The worker never touches the database. It calls this route after its write-backs.
 
 ## The to-read list
 
-Whatever learns that an issue may have changed puts its key on `tasks_to_read` (`fact.api.mirror.to_read`), in the transaction that records how it learnt it: an issue webhook with its delivery, the changes phase with its cursor, the comparison with its place. `read_repo` (`fact.api.sync.read_list`) reads it, for all of these:
+Whatever learns that an issue may have changed puts its key on `tasks_to_read` (`fact.api.mirror.to_read`), in the transaction that records how it learnt it: an issue webhook with its delivery, the changes phase with its cursor, the comparison with its place, a [label change whose hydrate failed](#hydrating-one-task) with the row it writes. `read_repo` (`fact.api.sync.read_list`) reads it, for all of these:
 
 - the API, after it answered an issue webhook, for the repositories the event names;
 - the sync service, every 5 seconds, whatever is due: what a restart or a failure left;

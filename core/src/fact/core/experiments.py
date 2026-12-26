@@ -4,7 +4,7 @@ Experiments: alternative paths a share of a project's runs takes (`docs/spec/exp
 A project declares them under `experiments` in `.fact/project.yaml` (`ExperimentConfig`: its variants, a prose
 `description` for the analysis agent, the `scorers` that score its exposed runs and an optional `analyze` cron). When a
 run starts, `assign` gives it a variant or the default of each one, by hashing the experiment's name with the run's id
-(a benchmark run takes every default but for the variant Compare forces);
+(a benchmark run takes every default but for the variant a comparison forces);
 the run's *experiments* keep only those that gave a variant (`RunExperiments`). They are stored on the run
 (`runs.experiments`) and passed in `RunInput.experiments`, which only the SDK reads: workflow code asks for one with
 `self.experiment(name)`, whose first call per experiment records the run's *exposure* (`RecordExposureInput`, table
@@ -34,7 +34,7 @@ class _Model(BaseModel):
 
 
 class VariantConfig(_Model):
-    # the share of runs that get this variant; 0: none is assigned it, and it can still be forced (Compare)
+    # the share of runs that get this variant; 0: none is assigned it, and it can still be forced (a comparison)
     probability: float = Field(ge=0, le=1)
     payload: dict[str, Any] = {}  # handed to the code as is
 
@@ -117,7 +117,7 @@ def assign(
     Return the run's experiments: each one that gave it a variant; `{}` when it got only defaults.
 
     `forced` (experiment, variant) overrides the hash for that experiment: the run gets that variant, or the default
-    for `DEFAULT_VARIANT` (a benchmark's Compare, Run on a task, a restart of a forced run). ValueError when the project
+    for `DEFAULT_VARIANT` (a comparison, Run on a task, a restart of a forced run). ValueError when the project
     declares no such experiment or variant. Without `by_probability` (a benchmark run), every experiment but the forced
     one gives the default.
     """

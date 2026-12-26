@@ -200,3 +200,4 @@ class TaskDetail(TaskOut):
     runs: list[RunOut]
     needs: TaskNeeds | None = None  # what it needs from a person, as far as fact knows; None when nothing asks
     planned_by: PlannedBy | None = None  # the planning session whose commit created it; None for any other task
+    can_benchmark: bool = False  # it can be added to the benchmarks (`fact.api.benchmark_eligibility`)

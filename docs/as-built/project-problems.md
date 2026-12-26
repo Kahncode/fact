@@ -6,7 +6,7 @@ What stops or weakens a whole project, how each problem reaches the banner and t
 
 `GET /api/v1/projects/{project}/problems` lists a project's problems, computed on each read and never stored. It is a project read, open to visitors of a public project. A project still onboarding has none.
 
-The list orders errors, then warnings, then info, and within a severity the order of the table below. The UI shows the first as the one banner on the project's pages.
+The list orders errors, then warnings, then info, and within a severity the order of the table below. The UI shows the first as the one banner on the project's pages, and the others under it once "+2 more" is pressed ([the banner](#the-banner)).
 
 | Case | When | Severity |
 | --- | --- | --- |
@@ -28,6 +28,16 @@ The API's own read of `.fact/project.yaml` counts for `config_refused` only when
 A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner and Inbox card show **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.
 
 Two more cases have names in the model, `repository_to_confirm` and `deprecated_config`, but nothing produces them: they are never listed.
+
+## The banner
+
+Each problem carries its line as data, so the web parses nothing out of a sentence: `headline` (what is wrong), then what the case has of `file` (a text and a GitHub link), `error` (the whole error), `checks` and `commit` (a red branch's). `title` stays the Inbox item's title, and `headline` is the title where a case sets no other.
+
+A refused version's file is linked at the refused commit, or on the home's default branch when no commit is known, as for a config the API cannot read. A workflow code error's is linked at the run's home commit only when the home has that file: the worker's activity looks in its home clone and the pause keeps the commit (`pool_pauses.home_sha`). A file of a base, of `stock`, of fact's built-in workflows or outside `.fact/` is named without a link. A machine not set up names it in the headline, split off the pause's reason by the API (`fact.core.pool_pause.split_machine_reason`).
+
+`ProblemBanner` (`web/src/components/home/banners.tsx`) shows the first problem on one line and "+2 more" for the others; which is open lives in the page only. Every page banner is a `Callout` with `banner`, whose line (`ui/banner-line.tsx`) measures whether its text is cut and is a button only then, or while a phone hides its second action.
+
+A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It opens a new chat with the failed checks prefilled and sends nothing; the Inbox card has the same one (`home/plan-red-branch.tsx`).
 
 ## Their Inbox items
 

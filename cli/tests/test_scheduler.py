@@ -34,6 +34,16 @@ PAUSED = "pool docker is paused until 2026-11-26 18:01 UTC by runner desk: five_
 REQUEST = {"run_id": "r1", "project": "fact", "task_key": "gh:Kahncode/fact#7", "asked_at": "2026-11-26T17:00:00Z"}
 PREVIEW = {
     "requests": [{"request": REQUEST, "hold": None, "detail": "", "pool": "fact/docker"}],
+    "background": [
+        {
+            "project": "fact",
+            "run": {"task_key": "fact:fact/scorer-judge", "trigger": "score"},
+            "before": "gh:Kahncode/fact#15",
+            "hold": None,
+            "detail": "",
+            "pool": "fact/docker",
+        }
+    ],
     "tasks": [
         {
             "task": _task("12", "low"),
@@ -148,6 +158,7 @@ def test_status_previews_what_start_next_would_do(settings: Settings, monkeypatc
     assert out.index("gh:Kahncode/fact#7") < out.index("gh:Kahncode/fact#12")  # a run asking for a slot goes first
     assert "gets the next slot, on fact/docker" in out
     assert "starts next, on fact/local" in out  # the pool a run would get
+    assert out.index("#14") < out.index("fact:fact/scorer-judge") < out.index("#15")  # before the task it precedes
     lines = [line for line in out.splitlines() if "gh:Kahncode/fact#" in line and "waits" in line]
     assert ["#12" in lines[0], "#13" in lines[1], "#14" in lines[2]] == [True, True, True]  # start order
     assert "failure_cap" in lines[1]

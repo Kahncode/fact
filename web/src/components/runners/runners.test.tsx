@@ -10,6 +10,7 @@ import {
   type State,
 } from "@/components/runners/runners.fixtures";
 import { RunnersSection } from "@/components/runners/runners-section";
+import { projectProblem } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -119,14 +120,13 @@ test("a config fact cannot read leaves no pool: the section says so and leads to
     http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(PROJECT)),
     http.get("/api/v1/projects/{project}/problems", ({ response }) =>
       response(200).json([
-        {
+        projectProblem({
           case: "config_refused",
           severity: "error",
           title: "fact cannot read `.fact/project.yaml` of acme",
           detail: "task_source.type: Field required",
-          reason: "",
           refusal: { class: "project", file: ".fact/project.yaml" },
-        },
+        }),
       ]),
     ),
   );

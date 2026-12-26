@@ -87,8 +87,25 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/benchmarks/run", "POST"): [
         "test_benchmark_fills.test_a_config_version_made_current_fills_its_point_to_repetitions_and_never_runs_a_full_one_again",
     ],
-    ("/api/v1/projects/{project}/benchmarks/compare", "POST"): [
-        "test_benchmark_fills.test_compare_records_one_point_per_variant_with_the_variant_forced",
+    ("/api/v1/projects/{project}/comparison-preview", "GET"): [
+        "test_comparisons.test_a_comparison_counts_the_runs_done_and_runs_only_what_it_misses_on_its_task_alone",
+    ],
+    ("/api/v1/projects/{project}/comparisons", "GET"): [
+        "test_comparisons.test_a_comparison_counts_the_runs_done_and_runs_only_what_it_misses_on_its_task_alone",
+    ],
+    ("/api/v1/projects/{project}/comparisons", "POST"): [
+        "test_comparisons.test_a_comparison_counts_the_runs_done_and_runs_only_what_it_misses_on_its_task_alone",
+        "test_comparisons.test_a_comparison_that_cannot_run_is_refused_with_the_reason",
+    ],
+    ("/api/v1/projects/{project}/comparisons/{comparison_id}", "GET"): [
+        "test_comparisons.test_a_comparison_counts_the_runs_done_and_runs_only_what_it_misses_on_its_task_alone",
+        "test_comparison_stop.test_stopping_a_comparison_stops_what_only_it_needs_and_keeps_what_ended",
+    ],
+    ("/api/v1/projects/{project}/comparisons/{comparison_id}/runs", "GET"): [
+        "test_comparisons.test_a_run_a_person_stopped_counts_nowhere_and_is_replaced",
+    ],
+    ("/api/v1/projects/{project}/comparisons/{comparison_id}/stop", "POST"): [
+        "test_comparison_stop.test_stopping_a_comparison_stops_what_only_it_needs_and_keeps_what_ended",
     ],
     ("/api/v1/projects/{project}/benchmarks/tasks/{key:path}", "GET"): [
         "test_benchmark_tasks.test_adding_a_benchmark_task_copies_the_task_and_never_reads_it_again",

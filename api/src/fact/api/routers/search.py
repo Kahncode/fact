@@ -15,7 +15,8 @@ tracker read, and no transcript, body or comment is searched.
   in its mirrored title; newest first.
 
 Each match is case-insensitive, and only the viewer's own projects are searched (`listed`: their projects, the tasks
-and runs of those; every project for the service), or one of them alone (`project`: a form that picks a task).
+and runs of those; every project for the service), or one of them alone (`project`: a form that picks a task). `addable` keeps the tasks alone that can be added to the
+benchmarks (`fact.api.benchmark_eligibility`).
 """
 
 import re
@@ -25,6 +26,7 @@ from typing import Annotated, Any
 from fact.api.auth import USER
 from fact.api.auth.access import listed_ids
 from fact.api.auth.policy import listed
+from fact.api.benchmark_eligibility import addable
 from fact.api.deps import get_session
 from fact.api.mirror.compute import (
     MAX_ANCESTORS,
@@ -180,7 +182,7 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
     )
 
 
-async def _tasks(session: AsyncSession, text: str, limit: int, ids: Ids) -> list[SearchTask]:
+async def _tasks(session: AsyncSession, text: str, limit: int, ids: Ids, *, past: bool) -> list[SearchTask]:
     number = _number(text)
     exact = or_(_lower(MirroredTask.key) == text.lower(), _is_number(MirroredTask.key, number))
     rank = case((exact, 0), (_lower(MirroredTask.title).startswith(text.lower(), autoescape=True), 1), else_=2)
@@ -199,6 +201,8 @@ async def _tasks(session: AsyncSession, text: str, limit: int, ids: Ids) -> list
         )
         .limit(limit)
     )
+    if past:
+        query = query.where(addable())
     found = list((await session.scalars(_in(query, MirroredTask.project, ids, by_name=True))).all())
     active = select(func.lower(Run.task_key)).where(
         Run.status.in_(ACTIVE_STATUSES), func.lower(Run.task_key).in_([t.key.lower() for t in found])
@@ -240,9 +244,10 @@ async def _runs(session: AsyncSession, text: str, limit: int, ids: Ids) -> list[
 
 
 @router.get("/search")
-async def search(
+async def search(  # noqa: PLR0913 - the route's parameters
     request: Request,
     session: Session,
+    *,
     q: Annotated[
         str, Query(max_length=200, description="Case-insensitive: a key, an issue number (`123`, `#123`), title words")
     ] = "",
@@ -250,6 +255,7 @@ async def search(
         int, Query(ge=1, le=SEARCH_MAX, description="At most this many of each sort of result")
     ] = SEARCH_DEFAULT,
     project: Annotated[str | None, Query(max_length=200, description="Search this project alone")] = None,
+    benchmarkable: Annotated[bool, Query(description="Only the tasks that can be added to the benchmarks")] = False,
 ) -> SearchResults:
     """
     Find projects, tasks and runs; nothing for no text.
@@ -264,6 +270,6 @@ async def search(
         ids = await _only(session, project, ids)
     return SearchResults(
         projects=await _projects(session, text, limit, ids),
-        tasks=await _tasks(session, text, limit, ids),
+        tasks=await _tasks(session, text, limit, ids, past=benchmarkable),
         runs=await _runs(session, text, limit, ids),
     )

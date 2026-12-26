@@ -1,5 +1,5 @@
 """
-`GET /projects/{project}/improve-counts`: how many benchmark tasks, experiments and scorers the project has.
+`GET /projects/{project}/improve-counts`: how many benchmark tasks, comparisons, experiments and scorers it has.
 
 The Improve tab's sidebar shows them on each of its views. Their lists work out every item's points, arms and costs, so
 they are read only by the view that shows them.
@@ -15,6 +15,7 @@ from fact.api.experiments import declared, exposed_names
 from fact.api.projects import ref_of
 from fact.api.routers.projects import find_project
 from fact.core.benchmarks import BenchmarkTask
+from fact.core.comparisons import Comparison
 from fact.core.scorers import ScorerRow
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
@@ -28,6 +29,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 class ImproveCounts(BaseModel):
     benchmarks: int
+    comparisons: int  # those that ended too
     experiments: int  # declared ones, and ended ones a run was exposed to
     scorers: int  # those still defined
 
@@ -44,8 +46,10 @@ async def improve_counts(project: str, request: Request, session: Session) -> Im
     benchmarks = select(func.count(BenchmarkTask.id)).where(
         BenchmarkTask.project_id == row.id, BenchmarkTask.deleted_at.is_(None)
     )
+    comparisons = select(func.count(Comparison.id)).where(Comparison.project_id == row.id)
     return ImproveCounts(
         benchmarks=await session.scalar(benchmarks) or 0,
+        comparisons=await session.scalar(comparisons) or 0,
         experiments=len(experiments),
         scorers=await session.scalar(scorers) or 0,
     )

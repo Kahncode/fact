@@ -12,8 +12,9 @@ from typing import Annotated, Any
 import httpx
 import typer
 from fact.cli import api_client, use
-from fact.cli.api_client import API, api_error, format_table
+from fact.cli.api_client import api_error, format_table
 from fact.core import pins
+from fact.core.api_paths import API_PREFIX
 from fact.core.generations import SHORT_SHA
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
@@ -24,7 +25,7 @@ def _fetch() -> dict[str, Any] | None:
     """Return `GET /versions`, or None when the API does not answer."""
     with api_client.make_client() as client:
         try:
-            response = client.get(f"{API}/versions")
+            response = client.get(f"{API_PREFIX}/versions")
         except httpx.HTTPError:
             return None
     response.raise_for_status()

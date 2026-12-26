@@ -31,7 +31,8 @@ export function RepositoryPicker({
   if (reachable.isError) {
     return (
       <ErrorState
-        message="Could not list the repositories."
+        message="Could not list the repositories"
+        error={reachable.error}
         onRetry={() => void reachable.refetch()}
       />
     );

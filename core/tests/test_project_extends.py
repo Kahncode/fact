@@ -6,7 +6,7 @@ import pytest
 from fact.core.config_files import ConfigError
 from fact.core.project_extends import ExtendsConfig, names_a_base, read_extends
 
-HEAD = 'name: acme\nfact: "~0.31"\nrepositories: [{full_name: acme/app, role: app}]\n'
+HEAD = 'name: acme\nfact: "~0.32"\nrepositories: [{full_name: acme/app, role: app}]\n'
 
 
 def _fact_dir(tmp_path: Path, text: str) -> Path:

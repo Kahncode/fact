@@ -92,7 +92,11 @@ export function OnboardingPage({
       {onboarding.isPending ? (
         <Loading label="Loading the setup…" size="page" />
       ) : onboarding.isError ? (
-        <ErrorState message="Could not load the setup." onRetry={() => void onboarding.refetch()} />
+        <ErrorState
+          message="Could not load the setup"
+          error={onboarding.error}
+          onRetry={() => void onboarding.refetch()}
+        />
       ) : (
         <Checklist onboarding={onboarding.data} onAbandoned={onAbandoned} />
       )}

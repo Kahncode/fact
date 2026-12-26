@@ -7,8 +7,9 @@ to implement, wait for review: the loop run's and the live run's stages) from 12
 a version line for each, a stage new in v2 (Checks), one only v1 had (Review), repeated attempts, costs that vary by
 day (each run's agent minutes at its own price), a cost a step did not report and time waiting for a person (on
 `wait_for_review`). None is within the last 7 days, so Home's numbers keep to
-the other seeded runs. Each run is recorded through the API as the worker would, then its `created_at` is moved to its
-start, which the API never sets from outside.
+the other seeded runs. The oldest is the run of the fake GitHub's done issue, its PR merged: the one task that can be
+added to the benchmarks. Each run is recorded through the API as the worker would, then its `created_at` is moved to its
+start and its output's times to its end, which the API never sets from outside.
 """
 
 from dataclasses import dataclass
@@ -17,8 +18,9 @@ from http import HTTPStatus
 from typing import Any
 
 import httpx
-from fact.core.models import Run
-from sqlalchemy import update
+from fact.core.models import Run, RunOutputRow
+from seeded_github import DONE_ISSUE, HEAD_SHA, TASKS_REPO
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 V1_MANIFEST = [
@@ -33,6 +35,13 @@ V2_MANIFEST = [
 ]
 EXECUTORS = {stage["id"]: stage["executor"] for stage in V1_MANIFEST + V2_MANIFEST}
 
+MERGED_PR = {
+    "repo": TASKS_REPO,
+    "number": 6,
+    "url": f"https://github.com/{TASKS_REPO}/pull/6",
+    "head_sha": HEAD_SHA,
+}
+
 
 @dataclass(frozen=True)
 class HistoryRun:
@@ -42,13 +51,21 @@ class HistoryRun:
     wait_minutes: int = 0  # waiting for a person's review, at the end
     cost_unknown: bool = False  # its first agent step reported no cost
     usd_per_minute: float = 0.09  # what a minute of its agent steps costs
+    issue: int | None = None  # the issue of the fake GitHub it did, its PR merged; None: a task of its own
 
 
 HISTORY: list[tuple[list[dict[str, str]], list[HistoryRun]]] = [
     (
         V1_MANIFEST,
         [
-            HistoryRun(20, "succeeded", [("implement", [30]), ("review", [8])], wait_minutes=180, usd_per_minute=0.12),
+            HistoryRun(
+                20,
+                "succeeded",
+                [("implement", [30]), ("review", [8])],
+                wait_minutes=180,
+                usd_per_minute=0.12,
+                issue=DONE_ISSUE,
+            ),
             HistoryRun(18, "succeeded", [("implement", [25, 15]), ("review", [10])], wait_minutes=60),
             HistoryRun(18, "needs_human", [("implement", [40]), ("review", [12, 9])], usd_per_minute=0.15),
             HistoryRun(14, "succeeded", [("implement", [35]), ("review", [7])], wait_minutes=240, usd_per_minute=0.06),
@@ -106,12 +123,16 @@ async def _seed_run(
 ) -> tuple[str, datetime]:
     today = datetime.now(UTC).replace(hour=9, minute=0, second=0, microsecond=0)
     start = today - timedelta(days=run.days_ago)
-    body = {"project": project, "workflow_type": "standard", "workflow_id": key, "task_key": f"task:{key}"}
+    task_key = f"task:{key}" if run.issue is None else f"gh:{TASKS_REPO}#{run.issue}"
+    body = {"project": project, "workflow_type": "standard", "workflow_id": key, "task_key": task_key}
     created = await _send(client, "POST", "/api/v1/run-records", body)
     await _send(
         client, "PATCH", f"/api/v1/runs/{created['id']}", {"manifest": manifest, "started_at": start.isoformat()}
     )
     ended = await _steps(client, created["id"], start, run)
+    if run.issue is not None:
+        change_set = {"output_type": "change_set", "state": "merged", "data": {"prs": [MERGED_PR]}}
+        await _send(client, "PUT", f"/api/v1/runs/{created['id']}/outputs/change_set", change_set)
     finished = {"status": "finished", "outcome": run.outcome, "ended_at": ended.isoformat()}
     await _send(client, "PATCH", f"/api/v1/runs/{created['id']}", finished)
     return created["id"], start
@@ -156,7 +177,7 @@ async def _steps(client: httpx.AsyncClient, run_id: str, start: datetime, run: H
 
 
 async def seed_history(client: httpx.AsyncClient, sessions: async_sessionmaker[AsyncSession], project: str) -> None:
-    """Record the history's runs, oldest version first, then move each one's creation to its start."""
+    """Record the history's runs, oldest version first, then move each one's creation to its start and its output to its end."""
     starts: dict[str, datetime] = {}
     count = 0
     for manifest, runs in HISTORY:
@@ -167,3 +188,6 @@ async def seed_history(client: httpx.AsyncClient, sessions: async_sessionmaker[A
     async with sessions() as session, session.begin():
         for run_id, start in starts.items():
             await session.execute(update(Run).where(Run.id == run_id).values(created_at=start))
+            ended = select(Run.ended_at).where(Run.id == run_id).scalar_subquery()
+            dated = {"created_at": ended, "updated_at": ended}  # `updated_at` is when its change set merged
+            await session.execute(update(RunOutputRow).where(RunOutputRow.run_id == run_id).values(dated))

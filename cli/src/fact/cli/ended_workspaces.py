@@ -19,10 +19,11 @@ from fact.cli.light_cleanup import clean_local_workspaces
 from fact.cli.removal import Report
 from fact.cli.sandbox_cleanup import Found, remove_runs
 from fact.cli.sandbox_docker import Container, DockerCli
+from fact.core.api_paths import API_PREFIX
 from fact.core.settings import Settings
 
 RETENTION = timedelta(days=7)
-ENDED_PATH = "/api/v1/runner/ended-runs"
+ENDED_PATH = f"{API_PREFIX}/runner/ended-runs"
 BATCH = 500  # the route's `MAX_RUNS`
 _RUN_ID = re.compile(r"^[0-9a-f]{32}$")  # `fact.core.model_columns.new_id`: never a lock file or another folder
 ASK_ERRORS = (httpx.HTTPError, ValueError, KeyError, TypeError)  # the API down or answering something else

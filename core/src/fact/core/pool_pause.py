@@ -11,6 +11,7 @@ A run going on is held at its next step that needs the runner (`holds`, `RunHold
 the pool was already paused (`since`, the start of the pause as it goes on, kept when it is moved later or replaced).
 """
 
+import re
 from datetime import UTC, datetime
 from enum import StrEnum
 
@@ -20,6 +21,18 @@ from pydantic import BaseModel, ConfigDict, field_validator
 NO_END = datetime(9999, 1, 1, tzinfo=UTC)
 
 SET_BY_FACT = "fact"  # `set_by` of the pause for a runner configuration error (`fact.sdk.runner_configuration`)
+_MACHINE_REASON = re.compile(r"runner `([^`]+)`: ")
+
+
+def machine_reason(machine: str, reason: str) -> str:
+    """Name the machine that is not set up before what it lacks: the reason of fact's own pause."""
+    return f"runner `{machine}`: {reason}"
+
+
+def split_machine_reason(reason: str) -> tuple[str | None, str]:
+    """Return the machine and what it lacks of a `machine_reason`; no machine and the whole reason for any other."""
+    found = _MACHINE_REASON.match(reason)
+    return (found[1], reason[found.end() :]) if found else (None, reason)
 
 
 class PoolPause(BaseModel):
@@ -37,6 +50,7 @@ class PoolPause(BaseModel):
     # fact's own for an error a workflow's code raised: where; None for every other pause
     file: str | None = None
     line: int | None = None
+    home_sha: str | None = None  # the home's commit holding `file`; None when the file is not the home's own
 
     @field_validator("paused_until", "set_at", "since")
     @classmethod

@@ -15,7 +15,7 @@ export interface GateControls {
   onDecide: (decision: Decision) => void;
   /** The decision being sent, until it settles; none while nothing is. */
   answering: Decision | undefined;
-  error?: string | undefined;
+  error?: Error | null | undefined;
   /** The confirmation an answer asks for while the gate's chat holds a plan (`usePlanConfirm`). */
   confirm?: ReactNode;
   /** Show the inbox's keys on the buttons. */

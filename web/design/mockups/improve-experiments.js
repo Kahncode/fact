@@ -33,7 +33,7 @@
   };
 
   const body = (state, phone) =>
-    ({ Empty: () => empty("seedling", "No experiments yet", "Got a hunch?", phone ? "section" : "page"), Loading: () => loading("Loading the experiments…"), Error: () => errorBox("Could not load the experiments.") })[state]?.() ?? (phone ? listRows() : rows());
+    ({ Empty: () => empty("seedling", "No experiments yet", "Got a hunch?", phone ? "section" : "page"), Loading: () => loading("Loading the experiments…"), Error: () => errorBox("Could not load the experiments: the API did not answer.") })[state]?.() ?? (phone ? listRows() : rows());
   const action = (who) => I.chatAct("New experiment", who, { variant: "default", admin: true });
 
   screen({

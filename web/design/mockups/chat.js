@@ -16,7 +16,7 @@
     "Comparison's chat: Run more proposed", "Comparison's chat: Run more started", "Experiment's chat: Drop proposed", "Benchmark task's chat: Compare proposed", "Loading", "Error",
   ];
   const LOADING = "Loading the planning session…";
-  const ERROR = "Could not load #245.";
+  const ERROR = "Could not load #245: the API did not answer.";
   const bare = (inner) => `<section class="fx-session" aria-label="Chat"><div class="main">${inner}</div></section>`;
 
   /** A state of a chat, opened beside the list; on Home its header names its project. */

@@ -121,6 +121,7 @@ test("the task's newest run, failed, starts the task again with Run now", async 
     body: "",
     acceptance_criteria: [],
     needs: null,
+    can_benchmark: false,
     runs: [failed],
   };
   let started: unknown;

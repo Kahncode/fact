@@ -306,12 +306,6 @@
     "policy": "project(write, by_project(project))"
   },
   {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/benchmarks/compare",
-    "class": "user",
-    "policy": "project(write, by_project(project))"
-  },
-  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/benchmarks/fill",
     "class": "user",
@@ -388,6 +382,42 @@
     "path": "/api/v1/projects/{project}/commands",
     "class": "user",
     "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/comparison-preview",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/comparisons",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/comparisons",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/comparisons/{comparison_id}",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/comparisons/{comparison_id}/runs",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/comparisons/{comparison_id}/stop",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
   },
   {
     "method": "GET",
@@ -558,10 +588,28 @@
     "policy": "project(read, by_project(project), anonymous)"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/scorers/{name}",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/scorers/{name}/runs",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/scorers/{name}/score",
     "class": "user",
     "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/scorers/{name}/weeks",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "GET",

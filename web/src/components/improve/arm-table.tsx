@@ -148,7 +148,7 @@ export function ArmTable({ arms }: { arms: readonly Arm[] }) {
       />
       <p className="mt-2 text-xs text-muted-foreground">
         The median of each arm&apos;s exposed runs. A change shows once each arm has 5 runs and
-        their 90% intervals no longer overlap. Compare the arms on fixed tasks under Benchmarks.
+        their 90% intervals no longer overlap.
       </p>
     </Section>
   );

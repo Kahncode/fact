@@ -15,10 +15,10 @@ from datetime import UTC, datetime
 from typing import Protocol
 
 import httpx
+from fact.core.api_paths import api_path
 from fact.core.logging import get_logger
 from temporalio.client import Client
 
-API_PREFIX = "/api/v1"
 REFRESH_AT = 2 / 3  # of a JWT's remaining life: a 10-minute JWT is replaced after about 6.7 minutes
 RETRY_S = 5.0
 MIN_WAIT_S = 0.1
@@ -42,7 +42,7 @@ class TemporalJwts:
     """Asks the API for the runner's Temporal JWTs, with the runner's credential (`fact.worker.client.api_http`)."""
 
     def __init__(self, http: httpx.AsyncClient, api_url: str) -> None:
-        self._http, self._url = http, api_url.rstrip("/") + API_PREFIX + "/runner/temporal-token"
+        self._http, self._url = http, api_path(api_url, "/runner/temporal-token")
 
     async def issue(self) -> IssuedJwt:
         response = await self._http.post(self._url)

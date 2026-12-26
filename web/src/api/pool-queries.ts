@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered, done } from "@/api/refusal";
 import { RUNNER_POLL_MS } from "@/lib/refresh-times";
 
 // A project's runner pools for Settings' Runners section and Connect a runner (docs/spec/ui-settings.md,
@@ -13,13 +13,13 @@ import { RUNNER_POLL_MS } from "@/lib/refresh-times";
 export function projectPoolsQuery(project: string) {
   return queryOptions({
     queryKey: ["projects", project, "pools"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/pools/{project}", {
-        params: { path: { project } },
-      });
-      if (error) throw new Error(`could not load the runner pools of ${project}`, { cause: error });
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/pools/{project}", {
+          params: { path: { project } },
+        }),
+        `could not load the runner pools of ${project}`,
+      ),
     refetchInterval: RUNNER_POLL_MS,
   });
 }
@@ -39,14 +39,13 @@ function useRefetchPools(project: string) {
 export function useCreatePoolToken(project: string, pool: string) {
   const refetch = useRefetchPools(project);
   return useMutation({
-    mutationFn: async (name: string) => {
-      const { data, error, response } = await api.POST("/api/v1/pools/{project}/{pool}/tokens", {
-        params: { path: { project, pool } },
-        body: { name },
-      });
-      if (error) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (name: string) =>
+      answered(
+        api.POST("/api/v1/pools/{project}/{pool}/tokens", {
+          params: { path: { project, pool } },
+          body: { name },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -55,14 +54,13 @@ export function useCreatePoolToken(project: string, pool: string) {
 export function useRenamePoolToken(project: string, pool: string) {
   const refetch = useRefetchPools(project);
   return useMutation({
-    mutationFn: async ({ tokenId, name }: { tokenId: number; name: string }) => {
-      const { data, error, response } = await api.PATCH(
-        "/api/v1/pools/{project}/{pool}/tokens/{token_id}",
-        { params: { path: { project, pool, token_id: tokenId } }, body: { name } },
-      );
-      if (error) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: ({ tokenId, name }: { tokenId: number; name: string }) =>
+      answered(
+        api.PATCH("/api/v1/pools/{project}/{pool}/tokens/{token_id}", {
+          params: { path: { project, pool, token_id: tokenId } },
+          body: { name },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -71,13 +69,12 @@ export function useRenamePoolToken(project: string, pool: string) {
 export function useRevokePoolToken(project: string, key: string) {
   const refetch = useRefetchPools(project);
   return useMutation({
-    mutationFn: async (tokenId: number) => {
-      const { error, response } = await api.DELETE(
-        "/api/v1/pools/{project}/{pool}/tokens/{token_id}",
-        { params: { path: { ...parts(key), token_id: tokenId } } },
-      );
-      if (!response.ok) throw refusal(error, response);
-    },
+    mutationFn: (tokenId: number) =>
+      done(
+        api.DELETE("/api/v1/pools/{project}/{pool}/tokens/{token_id}", {
+          params: { path: { ...parts(key), token_id: tokenId } },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -86,14 +83,13 @@ export function useRevokePoolToken(project: string, key: string) {
 export function usePausePool(project: string, key: string) {
   const refetch = useRefetchPools(project);
   return useMutation({
-    mutationFn: async (reason: string) => {
-      const { data, error, response } = await api.PUT("/api/v1/pools/{project}/{pool}/pause", {
-        params: { path: parts(key) },
-        body: { reason },
-      });
-      if (error) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (reason: string) =>
+      answered(
+        api.PUT("/api/v1/pools/{project}/{pool}/pause", {
+          params: { path: parts(key) },
+          body: { reason },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -102,12 +98,12 @@ export function usePausePool(project: string, key: string) {
 export function useResumePool(project: string, key: string) {
   const refetch = useRefetchPools(project);
   return useMutation({
-    mutationFn: async () => {
-      const { error, response } = await api.DELETE("/api/v1/pools/{project}/{pool}/pause", {
-        params: { path: parts(key) },
-      });
-      if (!response.ok) throw refusal(error, response);
-    },
+    mutationFn: () =>
+      done(
+        api.DELETE("/api/v1/pools/{project}/{pool}/pause", {
+          params: { path: parts(key) },
+        }),
+      ),
     onSuccess: refetch,
   });
 }

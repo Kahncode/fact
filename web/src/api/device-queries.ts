@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import type { Schemas } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered, refusal } from "@/api/refusal";
 
 // This browser as one of the person's devices to notify (docs/spec/notifications.md, On a device), and what it has in
 // view, which decides what is worth a notification.
@@ -13,8 +13,7 @@ type Credentials = Schemas["PushCredentials"];
 export const pushKeyQuery = queryOptions({
   queryKey: ["push-key"],
   queryFn: async () => {
-    const { data, error, response } = await api.GET("/api/v1/account/push-key");
-    if (!response.ok || !data) throw refusal(error, response);
+    const data = await answered(api.GET("/api/v1/account/push-key"));
     return data.public_key;
   },
   staleTime: Infinity,
@@ -23,10 +22,11 @@ export const pushKeyQuery = queryOptions({
 
 /** Notify this browser from now on; its device's id. */
 export async function addDevice(credentials: Credentials): Promise<number> {
-  const { data, error, response } = await api.POST("/api/v1/account/devices", {
-    body: { credentials },
-  });
-  if (!response.ok || !data) throw refusal(error, response);
+  const data = await answered(
+    api.POST("/api/v1/account/devices", {
+      body: { credentials },
+    }),
+  );
   return data.id;
 }
 

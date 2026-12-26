@@ -180,4 +180,4 @@ The stage settings and `step_defaults` travel in the run's input, so workflow co
 
 `schedules/<name>.yaml` is one scheduled task, named by the file. It has a `title`, a 5-field `cron` read in UTC, the `workflow` to run, and exactly one of `prompt` (a file of `prompts/`) or `body`.
 
-`priority` (`low`), `type` (`chore`), `complexity` (`standard`) and `enabled` (true) are optional. The low default lets maintenance yield to tracker work. Firing is in [internal tasks](internal-tasks.md).
+`priority` (`high`), `type` (`chore`), `complexity` (`standard`) and `enabled` (true) are optional. The default is high because people rely on a scheduled task coming at its time. Firing is in [internal tasks](internal-tasks.md).

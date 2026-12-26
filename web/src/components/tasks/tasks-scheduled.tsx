@@ -160,7 +160,8 @@ export function ScheduledTasks({ project }: { project: string }) {
       {tasks.isPending && <Loading label="Loading the scheduled tasks…" />}
       {tasks.isError && (
         <ErrorState
-          message="Could not load the scheduled tasks."
+          message="Could not load the scheduled tasks"
+          error={tasks.error}
           onRetry={() => void tasks.refetch()}
         />
       )}

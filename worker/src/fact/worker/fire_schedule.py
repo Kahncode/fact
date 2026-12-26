@@ -10,6 +10,8 @@ has no run and holds no state. A fire while the task is due changes nothing. A k
 deleted since) fails at once: the next task sync deletes its Schedule.
 """
 
+from fact.core.api_paths import api_path
+from fact.worker.factory_api import accepted
 from temporalio import activity, workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ApplicationError
@@ -50,7 +52,7 @@ class FireActivities:
     """`http`: the runner's own client, with its pool tokens: a fire acts for no run, so it has no run token."""
 
     def __init__(self, api_url: str, http: httpx.AsyncClient) -> None:
-        self._base = api_url.rstrip("/") + "/api/v1"
+        self._base = api_path(api_url)
         self._http = http
 
     @activity.defn(name=FIRE_SCHEDULED_TASK)
@@ -60,6 +62,5 @@ class FireActivities:
             log.warning("fire_unknown_task", key=key)
             msg = f"the API has no scheduled task {key}"
             raise ApplicationError(msg, non_retryable=True)
-        response.raise_for_status()
-        fired = response.json()
+        fired = accepted(f"firing task {key}", response).json()
         log.info("scheduled_task_fired", key=key, due_since=fired.get("due_since"), ignored=fired.get("ignored", False))

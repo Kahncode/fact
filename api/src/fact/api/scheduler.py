@@ -20,7 +20,8 @@ has one, counts the runs holding one of its slots, on every machine of the pool.
    their last heartbeat). The reason says which, pool by pool, before any candidate is read;
 5. starts nothing when no candidate is ready (`fact.api.candidates`, in start order); with no candidate and no run
    asking for a slot, it starts a background run instead: a scoring run (`fact.api.scoring_starts`), else a
-   benchmark run of an open fill (`fact.api.benchmark_starts`);
+   benchmark run of a comparison or an open fill (`fact.api.benchmark_starts`). With candidates, every fourth start is
+   kept for one (`fact.api.kept_starts`), and goes to a candidate when none waits;
 6. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; an internal task
    is read again by the start itself) and starts the first still valid through `start_task` (`POST /runs` with
    `scheduled: true`), which picks its pool and refuses (409) one closed, held or taken since: it goes on with the
@@ -37,25 +38,24 @@ heartbeat brought a pool's capacity back or is the first after a pause's end or 
 What it would start next, without starting anything, is `fact.api.scheduler_preview`.
 """
 
-import httpx
 from fact.api import upgrade_hold
 from fact.api.analysis_requests import start_scored
 from fact.api.benchmark_starts import start_background
-from fact.api.candidates import candidates, still_ready
+from fact.api.candidate_reread import reread
+from fact.api.candidates import candidates
+from fact.api.comparison_steps import settle_project
 from fact.api.failure_cap import hold_failure_capped
-from fact.api.mirror.hydrate import hydrate
-from fact.api.mirror.repos import project_repos
+from fact.api.kept_starts import kept_start
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import Member, project_member
 from fact.api.project_lock import Lease, project_lease
-from fact.api.projects import registered, registered_ref
+from fact.api.projects import registered
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import slot_requests
 from fact.api.scheduler_switch import is_on
 from fact.api.slots import grant
 from fact.api.start_waiting import start_waiting
-from fact.core.github import GitHubAppConfigError, GitHubError
-from fact.core.github import app as github_app
+from fact.core.benchmarks import is_benchmark_task
 from fact.core.logging import get_logger
 from fact.core.pool_choice import pick, pick_for
 from fact.core.scheduler import (
@@ -65,10 +65,8 @@ from fact.core.scheduler import (
     SlotRequest,
 )
 from fact.core.settings import Settings
-from fact.core.tasks import is_issue
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import IntegrityError
 from starlette.datastructures import State
 
 log = get_logger(__name__)
@@ -151,6 +149,8 @@ async def _fill(state: State, project: str, lease: Lease, *, ignore_switch: bool
         if requests or held or (begun := await start_background(state, [project])) is None:
             return NextStart(project=project, skipped=skipped, reason="nothing ready")
         started = NextStart(project=project, started=[begun], skipped=skipped)
+    elif (begun := await kept_start(state, member, found[0], lease, asking=bool(requests))) is not None:
+        started = NextStart(project=project, started=[begun])
     else:
         started = await _first_valid(state, member, found, lease)
     return started.model_copy(update={"skipped": [*skipped, *started.skipped]})
@@ -200,7 +200,7 @@ async def _first_valid(state: State, member: Member, found: list[ReadyTask], lea
     for task in found:
         if not await lease.renew():  # it outran the lease and another call holds it now: leave the start to that one
             return NextStart(project=project, skipped=skipped, reason=LEASE_LOST)
-        if why := await _reread(state, member, task):
+        if why := await reread(state, member, task):
             skipped.append(Skipped(task_key=task.task_key, reason=why))
             continue
         if not await lease.renew():
@@ -209,27 +209,6 @@ async def _first_valid(state: State, member: Member, found: list[ReadyTask], lea
         if started is not None:
             return NextStart(project=project, started=[started], skipped=skipped)
     return NextStart(project=project, skipped=skipped, reason="no candidate was still ready")
-
-
-async def _reread(state: State, member: Member, task: ReadyTask) -> str:
-    """Hydrate an issue into the mirror and check it there again; "" when it may start (an internal task: the start reads it)."""
-    if not is_issue(task.task_key):
-        return ""
-    settings: Settings = state.settings
-    try:
-        app = github_app.shared_app(settings)
-        async with state.sessions() as session:
-            ref = await registered_ref(session, member.project, onboarding=False)
-            if ref is None:
-                return "its project is gone"
-            synced, _ = await project_repos(session, settings, ref)
-            await hydrate(session, app, synced, task.task_key)
-            await session.commit()
-            ok = await still_ready(settings, session, member, task.task_key)
-    except (GitHubAppConfigError, GitHubError, httpx.HTTPError, IntegrityError) as exc:
-        log.warning("scheduled_reread_failed", task_key=task.task_key, error=str(exc))
-        return f"cannot read it again: {exc}"
-    return "" if ok else "changed since the mirror read it"
 
 
 async def _start(state: State, task: ReadyTask, skipped: list[Skipped]) -> RunStarted | None:
@@ -278,13 +257,19 @@ async def run_ended(state: State, project: str, task_key: str) -> None:
     """
     Handle a run's end, then fill the slot it freed.
 
-    It holds the run's issue if it reached the failure cap, and starts the analyses that waited for its scores.
+    It holds the run's issue if it reached the failure cap, moves on the comparisons a benchmark run counts for, and
+    starts the analyses that waited for its scores.
     """
     try:
         async with state.sessions() as session:
             await hold_failure_capped(state.settings, session, project, task_key)
     except Exception:
         log.exception("task_hold_failed", task_key=task_key)
+    if is_benchmark_task(task_key):
+        try:
+            await settle_project(state, project)
+        except Exception:
+            log.exception("comparisons_settle_failed", project=project)
     try:
         await start_scored(state, project)
     except Exception:

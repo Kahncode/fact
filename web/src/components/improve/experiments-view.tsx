@@ -137,7 +137,7 @@ export function ExperimentsView({ project }: { project: string }) {
         query={experiments}
         source="the experiments"
         loading="Loading the experiments…"
-        failed="Could not load the experiments."
+        failed="Could not load the experiments"
         quiet
       >
         {(data) =>

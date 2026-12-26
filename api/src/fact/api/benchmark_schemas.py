@@ -5,6 +5,7 @@ from typing import Self
 
 from fact.api.benchmark_points import PointOut
 from fact.api.benchmark_progress import TaskProgress
+from fact.api.comparison_schemas import ComparisonUse
 from fact.core.benchmarks import BenchmarkTask
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.types import Complexity, TaskType
@@ -50,11 +51,17 @@ class BenchmarkTaskRow(BaseModel):
     copied_from: str | None = None  # the original's key, for reference: fact never reads it again
     created_at: datetime
     progress: TaskProgress = Field(default_factory=TaskProgress)
-    recent: list[PointOut] = Field(default_factory=list)  # its newest points with no variant forced, oldest first
+    recent: list[PointOut] = Field(default_factory=list)  # its newest points, oldest first
+    comparisons: list[ComparisonUse] = Field(default_factory=list)  # those going now that use it
 
     @classmethod
     def row_of(
-        cls, bench: BenchmarkTask, row: MirroredTask, progress: TaskProgress, recent: list[PointOut]
+        cls,
+        bench: BenchmarkTask,
+        row: MirroredTask,
+        progress: TaskProgress,
+        recent: list[PointOut],
+        comparisons: list[ComparisonUse],
     ) -> BenchmarkTaskRow:
         return cls(
             key=bench.task_key,
@@ -65,6 +72,7 @@ class BenchmarkTaskRow(BaseModel):
             created_at=bench.created_at,
             progress=progress,
             recent=recent,
+            comparisons=comparisons,
         )
 
 
@@ -81,9 +89,16 @@ class BenchmarkTaskOut(BaseModel):
     copied_from: str | None = None  # the original's key, for reference: fact never reads it again
     created_at: datetime
     progress: TaskProgress = Field(default_factory=TaskProgress)
+    comparisons: list[ComparisonUse] = Field(default_factory=list)  # those going now that use it
 
     @classmethod
-    def of(cls, bench: BenchmarkTask, row: MirroredTask, progress: TaskProgress | None = None) -> BenchmarkTaskOut:
+    def of(
+        cls,
+        bench: BenchmarkTask,
+        row: MirroredTask,
+        progress: TaskProgress | None = None,
+        comparisons: list[ComparisonUse] | None = None,
+    ) -> BenchmarkTaskOut:
         return cls(
             key=bench.task_key,
             title=row.title,
@@ -95,6 +110,7 @@ class BenchmarkTaskOut(BaseModel):
             copied_from=bench.copied_from,
             created_at=bench.created_at,
             progress=progress or TaskProgress(),
+            comparisons=comparisons or [],
         )
 
 
@@ -102,12 +118,6 @@ class BenchmarkRunAsk(BaseModel):
     """Run: fill the current key's point of one benchmark task (`task_key`), or of every one (None)."""
 
     task_key: str | None = Field(default=None, min_length=1, max_length=300)
-
-
-class BenchmarkCompareAsk(BenchmarkRunAsk):
-    """Compare: one point per variant of `experiment`, its default included, each with that variant forced."""
-
-    experiment: str = Field(min_length=1, max_length=100)
 
 
 class FillOut(BaseModel):

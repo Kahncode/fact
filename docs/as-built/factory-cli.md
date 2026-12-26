@@ -298,6 +298,6 @@ It prints what else it kept in the data folder. `.env` and the labels on GitHub 
 
 `on` and `off` switch the scheduler, in dev only: elsewhere they answer 404. Nothing ticks, as the API starts work on events ([scheduler](scheduler.md)).
 
-`status` shows what the scheduler would do: per pool its priority, its cap (or `no limit`), the slots held, its pause and its connected runners, then the runs asking for a slot and the ready tasks in start order, each with the pool it would get or why it waits.
+`status` shows what the scheduler would do: per pool its priority, its cap (or `no limit`), the slots held, its pause and its connected runners, then the runs asking for a slot and the ready tasks in start order, with the background run a [kept start](scheduler.md#background-runs) goes to before its task, each with the pool it would get or why it waits.
 
 `run-next` steps it once per project, even while it is off, and prints the run started with its link, or why nothing started.

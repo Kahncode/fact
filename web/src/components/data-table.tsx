@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { Fragment, useRef, useState, type ReactNode } from "react";
 
-import { DataList } from "@/components/data-list";
+import { DataList, GroupTitle } from "@/components/data-list";
 import { CARD } from "@/components/ui/surface";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useNarrow } from "@/lib/narrow";
@@ -152,6 +152,7 @@ export function DataTable<T>({
   group,
   groups,
   groupPages,
+  groupHeading,
 }: {
   /** The table's accessible name. */
   label: string;
@@ -177,6 +178,8 @@ export function DataTable<T>({
   groups?: readonly string[];
   /** Each group's pages, by its title, when its rows load a page at a time. */
   groupPages?: ReadonlyMap<string, GroupPages>;
+  /** What a group's heading shows instead of its title and count; its groups show without a row too. */
+  groupHeading?: ((title: string) => ReactNode) | undefined;
 }) {
   const [sort, setSort] = useState<Sort | null>(defaultSort);
   const container = useRef<HTMLDivElement>(null);
@@ -188,8 +191,9 @@ export function DataTable<T>({
         container={container}
         label={label}
         columns={columns}
-        sections={sections(rows, group, groups)}
+        sections={sections(rows, group, groups, groupHeading !== undefined)}
         groupPages={groupPages}
+        groupHeading={groupHeading}
         rowKey={rowKey}
         linked={linked}
         rowProps={rowProps}
@@ -197,7 +201,7 @@ export function DataTable<T>({
       />
     );
   }
-  const shown = sections(sortRows(rows, columns, sort), group, groups);
+  const shown = sections(sortRows(rows, columns, sort), group, groups, groupHeading !== undefined);
   const tableColumns = columns.filter((column) => !column.itemOnly);
   return (
     // As wide as its area, so tables on one page line up; below its minimum width it scrolls sideways.
@@ -227,11 +231,9 @@ export function DataTable<T>({
                     colSpan={tableColumns.length}
                     className="px-3 py-1.5 text-xs font-medium text-muted-foreground"
                   >
-                    {section.title}
-                    <span className="font-mono">
-                      {" "}
-                      · {groupPages?.get(section.title)?.count ?? section.rows.length}
-                    </span>
+                    {groupHeading?.(section.title) ?? (
+                      <GroupTitle section={section} pages={groupPages} />
+                    )}
                   </th>
                 </tr>
               )}

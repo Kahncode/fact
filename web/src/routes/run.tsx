@@ -192,7 +192,11 @@ export function RunPage({
   if (run.isError) {
     return (
       <main className={cn("py-6", PAGE_CLASSES.wide)}>
-        <ErrorState message="Could not load the run." onRetry={() => void run.refetch()} />
+        <ErrorState
+          message="Could not load the run"
+          error={run.error}
+          onRetry={() => void run.refetch()}
+        />
       </main>
     );
   }
