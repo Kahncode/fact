@@ -5,26 +5,26 @@ A benchmark run is a dry run of a benchmark task through `start_task` (trigger `
 SHAs, fresh: no branch it shares, no handoff note, no instructions, no conversation, and the variant its point forces
 (`FoundTask.forced`). The scorers its fill lists score it once it ended (`fact.api.scorer_waits`).
 
-It is a *background run*: `start_next` starts one (`start_benchmark`) only when no ready task and no run asking for
-its slot back waits in its pool, one per call, after scoring runs. A benchmark task keeps one run at a time, as every
+It is a *background run*: `start_next` starts one (`start_benchmark`) when no ready task waits, or on the start kept for
+one (`fact.core.scheduler.BackgroundTurn`), one per call, after scoring runs, and never while a run asks for its slot
+back. A benchmark task keeps one run at a time, as every
 task: a fill runs its tasks side by side and each task's repetitions in turn (`run_ended` fills the pool again). A
 fill whose points are all full ends; a point no longer of the current key (a version made current since) is left as
 it is, never filled, but a comparison's, which goes on (`still_fills`).
 
 A comparison goes before the other points, its variants in turn (the one with the fewest runs next): a new version's
-own points never hold it back, and a version that changes meanwhile falls on every variant alike.
+own points never hold it back, and a version that changes meanwhile falls on every variant alike. The others go in the
+fill's order, where what a person asked for (Run) comes before the timeline's points (`benchmark_fills.fill`).
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from fact.api.benchmark_fills import current_key, open_fill, still_fills
-from fact.api.benchmark_points import is_full, point_runs
+from fact.api.background_waiting import first_free, missing_points
 from fact.api.dry_start import BenchmarkStart, DryStart
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
-from fact.api.run_start import active_run_id
 from fact.api.scoring_starts import start_scoring
-from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkTask
+from fact.core.benchmarks import BenchmarkFill
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
@@ -64,30 +64,17 @@ async def start_benchmark(state: State, projects: Sequence[str]) -> RunStarted |
 
 async def _next_run(session: AsyncSession, project: Project) -> _Next | None:
     """Return the fill's next run: a point still to fill whose task has no run going; ends a fill done."""
-    filling = await open_fill(session, project.id)
-    key = await current_key(session, project.id)
-    if filling is None or key is None:
+    missing = await missing_points(session, project)
+    if missing is None:
         return None
-    points = list(await session.scalars(select(BenchmarkPoint).where(BenchmarkPoint.id.in_(filling.points))))
-    tasks = await _live_tasks(session, project.id)
-    points = [p for p in points if still_fills(p, key) and p.task_key in tasks]
-    runs = await point_runs(session, points)
-    missing = [p for p in points if not is_full(p, runs[p.id])]
-    missing.sort(key=lambda p: (p.forced is None, len(runs[p.id]) if p.forced else 0, p.id))
-    if not missing:
-        await _end(session, filling, project.name)
+    if not missing.points:
+        await _end(session, missing.filling, project.name)
         return None
-    for point in missing:
-        if await active_run_id(session, project.name, point.task_key) is None:
-            start = BenchmarkStart(point.id, point.forced, tuple(filling.scorers))
-            return _Next(project.name, point.task_key, DryStart(base_sha=dict(tasks[point.task_key])), start)
-    return None
-
-
-async def _live_tasks(session: AsyncSession, project_id: int) -> dict[str, dict[str, str]]:
-    """Return the base SHAs of each of the project's benchmark tasks not deleted."""
-    query = select(BenchmarkTask).where(BenchmarkTask.project_id == project_id, BenchmarkTask.deleted_at.is_(None))
-    return {task.task_key: task.base_sha for task in await session.scalars(query)}
+    point = await first_free(session, project.name, missing.points)
+    if point is None:
+        return None
+    start = BenchmarkStart(point.id, point.forced, tuple(missing.filling.scorers))
+    return _Next(project.name, point.task_key, DryStart(base_sha=dict(missing.tasks[point.task_key])), start)
 
 
 async def _end(session: AsyncSession, filling: BenchmarkFill, project: str) -> None:

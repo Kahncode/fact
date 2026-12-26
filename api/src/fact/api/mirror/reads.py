@@ -114,9 +114,11 @@ async def offering(session: AsyncSession, projects: Collection[str], *where: Con
     return set(await session.scalars(query))
 
 
-async def candidate_rows(session: AsyncSession, project: str, *, offset: int, limit: int) -> list[MirroredTask]:
+async def candidate_rows(
+    session: AsyncSession, project: str, *where: Condition, offset: int, limit: int
+) -> list[MirroredTask]:
     """
-    Read a page of the project's rows nothing obvious holds, in start order: a superset of the candidates there.
+    Read a page of the project's rows nothing obvious holds (matching `where`), in start order: a superset of the candidates.
 
     SQL leaves out what holds a task by itself (not ready, not trusted, `fact:needs-human`, a dependency, a run in
     progress); the rest (an internal task's rules, a parent not ready, the failure cap) is decided on the page in Python.
@@ -132,6 +134,7 @@ async def candidate_rows(session: AsyncSession, project: str, *, offset: int, li
             not_(labels_name(NEEDS_HUMAN)),
             empty(MirroredTask.waiting_on),
             not_(_run_in_progress()),
+            *where,
         )
         .order_by(*start_order_sql())
         .offset(offset)

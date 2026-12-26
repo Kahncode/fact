@@ -45,7 +45,7 @@ def test_the_queue_gives_each_task_its_reason() -> None:
         ("4", None),
         ("5", Hold.CAP),
     ]
-    _, planned = queue(_ready(tasks))
+    _, planned, _ = queue(_ready(tasks))
     assert "gh:acme/app#9" in planned[0].detail
     assert "Run now" in planned[1].detail
 

@@ -3934,6 +3934,15 @@ export interface components {
          * @enum {string}
          */
         AuthorType: "person" | "agent" | "fact";
+        /**
+         * BackgroundRun
+         * @description The background run a project would start next: a scoring run's or a benchmark run's task.
+         */
+        BackgroundRun: {
+            /** Task Key */
+            task_key: string;
+            trigger: components["schemas"]["RunTrigger"];
+        };
         /** BaseTokenIn */
         BaseTokenIn: {
             /** Repository */
@@ -5803,6 +5812,25 @@ export interface components {
             message: string;
         };
         /**
+         * PlannedBackground
+         * @description A background run given the start kept for it, before a ready task.
+         */
+        PlannedBackground: {
+            /** Before */
+            before: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            hold?: components["schemas"]["Hold"] | null;
+            /** Pool */
+            pool?: string | null;
+            /** Project */
+            project: string;
+            run: components["schemas"]["BackgroundRun"];
+        };
+        /**
          * PlannedBy
          * @description The planning session that created a task (`fact.api.task_planned_by`): its run and the run's task, the session.
          */
@@ -6550,6 +6578,11 @@ export interface components {
          * @description A ready task of the task mirror with no run in progress and none that ended otherwise.
          */
         ReadyTask: {
+            /**
+             * Due
+             * @default false
+             */
+            due: boolean;
             /**
              * Failed Runs
              * @default 0
@@ -7399,6 +7432,8 @@ export interface components {
         };
         /** SchedulerPreview */
         SchedulerPreview: {
+            /** Background */
+            background?: components["schemas"]["PlannedBackground"][];
             /** Pools */
             pools?: components["schemas"]["PoolLoad"][];
             /** Projects */
