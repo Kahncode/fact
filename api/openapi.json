@@ -1711,6 +1711,13 @@
             "title": "Results",
             "type": "array"
           },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/CountedTaskRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
           "title": {
             "anyOf": [
               {
@@ -2353,6 +2360,39 @@
           "full_name"
         ],
         "title": "ConfirmedRepository",
+        "type": "object"
+      },
+      "CountedTaskRun": {
+        "description": "A run that counts in a task's results.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "status"
+        ],
+        "title": "CountedTaskRun",
         "type": "object"
       },
       "CurrentEdit": {

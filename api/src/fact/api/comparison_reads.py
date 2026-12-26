@@ -28,6 +28,7 @@ from fact.api.comparison_schemas import (
     ComparisonRow,
     ComparisonState,
     ComparisonUse,
+    CountedTaskRun,
     NotCounted,
 )
 from fact.api.comparison_steps import undeclared
@@ -108,6 +109,9 @@ async def comparison_out(settings: Settings, session: AsyncSession, project: Pro
         await waiting_of(settings, session, project, row) if listed.state == ComparisonState.WAITING else Waiting()
     )
     config = await config_now(settings, session, project.name)
+    by_task = await _task_results(session, tasks, scope, measured, names)
+    for task in by_task:
+        task.runs = [_task_run(run) for run in counted if run.task_key == task.key]
     return ComparisonOut(
         **listed.model_dump(),
         waits_for=waiting.reason,
@@ -118,8 +122,12 @@ async def comparison_out(settings: Settings, session: AsyncSession, project: Pro
         too_few_runs=too_few(found),
         score_names=names,
         results=found,
-        task_results=await _task_results(session, tasks, scope, measured, names),
+        task_results=by_task,
     )
+
+
+def _task_run(run: CountedRun) -> CountedTaskRun:
+    return CountedTaskRun(id=run.run_id, variant=run.arm, status=run.status, outcome=run.outcome)
 
 
 async def _cost(session: AsyncSession, counted: Sequence[CountedRun]) -> float:

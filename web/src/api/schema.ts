@@ -4467,6 +4467,8 @@ export interface components {
             left_out?: string | null;
             /** Results */
             results?: components["schemas"]["ArmResult"][];
+            /** Runs */
+            runs?: components["schemas"]["CountedTaskRun"][];
             /** Title */
             title?: string | null;
         };
@@ -4684,6 +4686,18 @@ export interface components {
             confirmed_by?: string | null;
             /** Full Name */
             full_name: string;
+        };
+        /**
+         * CountedTaskRun
+         * @description A run that counts in a task's results.
+         */
+        CountedTaskRun: {
+            /** Id */
+            id: string;
+            outcome?: components["schemas"]["RunOutcome"] | null;
+            status: components["schemas"]["RunStatus"];
+            /** Variant */
+            variant: string;
         };
         /**
          * CurrentEdit

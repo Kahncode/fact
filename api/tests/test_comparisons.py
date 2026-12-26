@@ -68,6 +68,7 @@ async def test_a_comparison_counts_the_runs_done_and_runs_only_what_it_misses_on
         {"on": (3, 3), "default": (3, 3)},
     )
     ran = (await client.get(f"{COMPARISONS}/{comparison_id}/runs")).json()
+    assert sorted(run["id"] for run in finished["task_results"][0]["runs"]) == sorted(run["id"] for run in ran)
     assert sorted(run["id"] for run in ran if run["before"]) == sorted(run.run_id for run in done)
     listed = await client.get(COMPARISONS)
     assert [(row["id"], row["state"], row["tasks"]) for row in listed.json()] == [(comparison_id, "finished", [key])]

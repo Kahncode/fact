@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 
 // An experiment's actions, for its header (docs/spec/experiments.md, Experiments): Analyze, the main one, which has the
 // experiment's scorers score the runs they never did, then starts a run of fact's built-in `analyze`, in fact or with
-// the person's agent (`AgentSplitButton`); and Run on a task. Ship and Stop are beside the report (`Decide`).
+// the person's agent (`AgentSplitButton`); Compare, which opens New comparison with the experiment chosen; and Run on a task. Ship and Stop are beside the report (`Decide`).
 
 type Detail = Schemas["ExperimentDetail"];
 
@@ -31,6 +32,7 @@ export function useExperimentActions({
   onRun: () => void;
 }): { actions: ReactNode; more: ReactNode; notes: ReactNode } {
   const analyze = useAnalyzeExperiment(project, experiment.name);
+  const navigate = useNavigate();
   const scoring = experiment.runs_left_to_score ?? null;
   const analysis = useAgentStart({
     label: "Analyze",
@@ -56,10 +58,27 @@ export function useExperimentActions({
       />
     ),
     more: (
-      <Button writes variant="secondary" disabled={!experiment.declared} onClick={onRun}>
-        <Icon name="start" />
-        Run on a task
-      </Button>
+      <>
+        <Button
+          writes
+          variant="secondary"
+          disabled={!experiment.declared}
+          onClick={() =>
+            void navigate({
+              to: "/projects/$project/improve/new-comparison",
+              params: { project },
+              search: { experiment: experiment.name },
+            })
+          }
+        >
+          <Icon name="compare" />
+          Compare
+        </Button>
+        <Button writes variant="secondary" disabled={!experiment.declared} onClick={onRun}>
+          <Icon name="start" />
+          Run on a task
+        </Button>
+      </>
     ),
     notes:
       analyze.error || scoring !== null || started ? (

@@ -113,6 +113,15 @@ class ComparisonRow(BaseModel):
     verdict: ComparisonVerdict | None = None  # its report's, once one is written
 
 
+class CountedTaskRun(BaseModel):
+    """A run that counts in a task's results."""
+
+    id: str
+    variant: str
+    status: RunStatus
+    outcome: RunOutcome | None = None
+
+
 class ComparedTask(BaseModel):
     """A task of a comparison, and its own results; none when it was left out."""
 
@@ -122,6 +131,7 @@ class ComparedTask(BaseModel):
     deleted: bool = False  # the benchmark task was deleted since
     left_out: str | None = None  # why it counts in no result
     results: list[ArmResult] = Field(default_factory=list)
+    runs: list[CountedTaskRun] = Field(default_factory=list)  # those its results count, oldest first
 
 
 class ComparisonOut(ComparisonRow):
