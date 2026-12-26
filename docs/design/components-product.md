@@ -410,7 +410,7 @@ A secondary `Button` opening a `Menu` of choices: Score past runs' ranges. Ship,
 
 ### Recommendation
 
-A report's `StatusChip` (Continue `running`, Ship `passed`, Stop `failed`) with its confidence.
+A report's `StatusChip` (Continue `running`, Ship `passed`, Drop `failed`) with its confidence.
 
 ### AdminOnly
 
