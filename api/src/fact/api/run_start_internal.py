@@ -1,10 +1,10 @@
 """
 Find an internal task to start (`fact.api.run_start`): its mirror row, its body, and its workspace's repositories.
 
-A task of a built-in workflow (`fact.core.builtin_workflows`: AI edit, an analysis, a gate's chat) runs it as a run of
+A task of a built-in workflow (`fact.core.builtin_workflows`: AI edit, an analysis, a gate's chat, a chat on results) runs it as a run of
 its own project (`FoundTask.built_in`): its workflow files are fact's (`builtin/.fact/workflows/`), never the project's,
 which are not even read: AI edit is how a person fixes an invalid one. Of its `.fact/`, only `project.yaml` is.
-AI edit's and an analysis's workspace is the project's home alone, from its registered row, so a `.fact/` it changes is
+AI edit's, a results chat's and an analysis's workspace is the project's home alone, from its registered row, so a `.fact/` it changes is
 never read for it. A gate's chat holds all the project's repositories, on a work branch of its own, and reads the gated
 run's branch (`gated_run`).
 """
@@ -26,7 +26,7 @@ from fact.core.project_config import ProjectConfig, RepositoryConfig
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import branch_name, gate_of_chat, is_analyze_task, is_edit_task, parse_key
+from fact.core.tasks import branch_name, gate_of_chat, is_analyze_task, opens_own_pr, parse_key
 from fact.core.workflow_config import WorkflowConfig, load_workflow_configs
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -84,7 +84,7 @@ async def find_internal(
     )
     if built_in and (chat := gate_of_chat(row.key)) is not None:
         return replace(found, gated=await gated_run(session, chat[0]))
-    if built_in and (is_edit_task(row.key) or is_analyze_task(row.key)):  # its home alone, from its registered row
+    if built_in and (opens_own_pr(row.key) or is_analyze_task(row.key)):  # its home alone, from its registered row
         return replace(found, repositories=[await _home(session, ref, config)])
     return found
 

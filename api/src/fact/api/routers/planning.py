@@ -50,7 +50,7 @@ from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.logging import get_logger
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import is_session_task, parse_key
+from fact.core.tasks import is_results_chat_task, is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -204,6 +204,8 @@ async def plan_task(
         parse_key(key)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    if is_results_chat_task(key):  # once it changes files only an admin may: its own route asks
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{key} is a chat on results: its page continues it")
     await _known(session, project)
     row = await _closed_session(session, project, key)
     if row is None:

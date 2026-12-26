@@ -469,21 +469,9 @@
   },
   {
     "method": "POST",
-    "path": "/api/v1/projects/{project}/experiments/{name}/drop",
-    "class": "user",
-    "policy": "project(admin, by_project(project))"
-  },
-  {
-    "method": "POST",
     "path": "/api/v1/projects/{project}/experiments/{name}/runs",
     "class": "user",
     "policy": "project(write, by_project(project))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/experiments/{name}/ship",
-    "class": "user",
-    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "POST",
@@ -574,6 +562,24 @@
     "path": "/api/v1/projects/{project}/repository-setup",
     "class": "user",
     "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/results-chat",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/results-chat",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/results-chat/discard",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
   },
   {
     "method": "POST",
@@ -858,6 +864,18 @@
     "policy": "runner(run)"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}/results",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}/results/transcripts/{step_id}",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/runner/runs/{run_id}/run-token",
     "class": "runner",
@@ -940,6 +958,18 @@
     "path": "/api/v1/runs/{run_id}/conversation",
     "class": "user",
     "policy": "project(read, by_run(run_id), anonymous)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/ending/change",
+    "class": "user",
+    "policy": "project(admin, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/ending/start",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
   },
   {
     "method": "PUT",

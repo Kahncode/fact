@@ -24,6 +24,7 @@ from fact.api.forced_starts import with_forced
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
 from fact.api.quiet import awaits_runner
+from fact.api.results_rights import changes_files
 from fact.api.route_start import routed_start
 from fact.api.run_start import (
     run_input,
@@ -224,6 +225,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
                 "instructions": [each.instruction for each in given],
                 "opening_context": opening_context,
                 "resume_message": said,
+                "changes_files": plan and await changes_files(session, run.task_key),
                 "scores_runs": list(scores_runs or []),
                 "starts_without_slot": restart,
                 **picked,

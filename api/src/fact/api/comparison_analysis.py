@@ -35,9 +35,9 @@ def _arm_run(run: CountedRun, measured: MeasuredRun) -> ArmRun:
 
 
 async def comparison_data(
-    settings: Settings, session: AsyncSession, project: Project, row: Comparison, store: ArtifactStore
+    settings: Settings, session: AsyncSession, project: Project, row: Comparison, store: ArtifactStore | None
 ) -> ComparisonData:
-    """Return everything the comparison's analysis reads."""
+    """Return everything the comparison's analysis reads; no transcript without a `store` (a results chat's context)."""
     read = await comparison_out(settings, session, project, row)
     counted = [run for run in await counted_runs(session, [await scope_by_id(session, row.id)]) if run.ended]
     runs = [_arm_run(*each) for each in zip(counted, await measured_runs(session, counted), strict=True)]
@@ -63,5 +63,5 @@ async def comparison_data(
             for task in read.task_results
         ],
         runs=runs,
-        transcripts=await sampled_transcripts(session, store, runs),
+        transcripts=await sampled_transcripts(session, store, runs) if store is not None else [],
     )

@@ -44,6 +44,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.library_stages import ASKING_STAGES, PLANNING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
     from fact.sdk.outcomes import needs_human
     from fact.sdk.pending_gate import PendingGate
+    from fact.sdk.results_files import write_results
     from fact.sdk.review import Review
     from fact.sdk.run import Run
     from fact.sdk.run_machine import HarnessChooser
@@ -131,6 +132,10 @@ class FactWorkflow:
     async def record_report(self, report: ExperimentReport | ComparisonReport) -> None:
         """Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`)."""
         await self.fact_run.experiments.record_report(report)
+
+    async def write_results(self) -> None:
+        """Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`)."""
+        await write_results(self.fact_run)
 
     @property
     def prs(self) -> list[PRRef]:

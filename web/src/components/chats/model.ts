@@ -20,6 +20,7 @@ export const CHAT_STATES: Record<ChatState, { status: Status; word: string; puls
 /** The tag naming a chat's workflow. */
 export function workflowTag(chat: Pick<Chat, "workflow">): string {
   if (chat.workflow === "edit") return "AI edit";
+  if (chat.workflow === "improve") return "improve";
   return chat.workflow === "gate" ? "gate" : "plan";
 }
 

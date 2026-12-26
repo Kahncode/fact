@@ -1,0 +1,122 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+
+import {
+  openChat,
+  RUN_MORE,
+  said,
+  serve,
+  TRY_LIVE,
+} from "@/components/results-chat/results-chat.fixtures";
+import { ENDING_ADMINS } from "@/lib/results-chat";
+import { expectReadOnly } from "@/test/read-only";
+import { http, server } from "@/test/server";
+
+// A chat on results (docs/spec/experiments.md, A chat on the results): only the person's click takes an ending.
+
+const button = (name: RegExp) => screen.findByRole("button", { name });
+
+/** The button once the session is read and it may be clicked: off before, in a tooltip's wrapper. */
+async function ready(name: RegExp) {
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name })).toBeEnabled();
+  });
+  return screen.getByRole("button", { name });
+}
+
+test("with no ending proposed it is a discussion: no panel and no ending", async () => {
+  serve({});
+  openChat();
+
+  expect(
+    await screen.findByRole("heading", { name: "sonnet and haiku against default" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Answer" })).toBeNull();
+  const composer = within(screen.getByRole("form", { name: "Message the agent" }));
+  expect(composer.getAllByRole("button").map((each) => each.textContent)).toEqual([
+    "Discard",
+    "Pause",
+    "Send",
+  ]);
+});
+
+test("Run more says how many runs, and starts exactly those on the click", async () => {
+  const calls = serve({ offer: RUN_MORE });
+  openChat("write");
+
+  const panel = await screen.findByRole("region", { name: "Answer" });
+  expect(panel).toHaveTextContent("Go from 1 to 3 runs each.");
+  const more = await ready(/^Run more: 12 runs$/);
+  expect(calls).toEqual([]);
+  fireEvent.click(more);
+  await waitFor(() => {
+    expect(calls).toEqual([{ start: { name: "run_more", runs: 12 } }]);
+  });
+});
+
+test("a number of runs that changed since is refused, saying so, and read again", async () => {
+  serve({ offer: RUN_MORE });
+  server.use(
+    http.untyped.post("/api/v1/runs/:run/ending/start", () => {
+      serve({ offer: { ...RUN_MORE, label: "Run more: 8 runs", runs: 8 } });
+      return Response.json({ detail: "It would start 8 runs now, not 12" }, { status: 409 });
+    }),
+  );
+  openChat();
+
+  const more = await ready(/^Run more: 12 runs$/);
+  fireEvent.click(more);
+  expect(await screen.findByRole("alert")).toHaveTextContent("It would start 8 runs now, not 12");
+  expect(await button(/^Run more: 8 runs$/)).toBeInTheDocument();
+});
+
+test("an ending that changes .fact/ is an admin's", async () => {
+  serve({ offer: TRY_LIVE });
+  openChat("write");
+
+  await expectReadOnly(await button(/^Try on live runs$/), ENDING_ADMINS);
+});
+
+test("an admin's Try on live runs goes on in the same chat", async () => {
+  const calls = serve({ offer: TRY_LIVE });
+  openChat();
+
+  const live = await ready(/^Try on live runs$/);
+  fireEvent.click(live);
+  await waitFor(() => {
+    expect(calls).toEqual([{ change: { name: "try_live" } }]);
+  });
+});
+
+test("once it changes .fact/, the chat shows the diff and ends with Open PR", async () => {
+  serve(
+    { taken: { name: "try_live", variants: ["sonnet"], by: "Ada" } },
+    { discussing: false, check_passed: true, can_commit: true },
+    [said({ source: "ending", body: "Try on live runs" })],
+  );
+  openChat();
+
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Open PR" })).toBeEnabled();
+  });
+  expect(screen.getByRole("region", { name: "Changes" })).toHaveTextContent(".fact/project.yaml");
+  const row = screen.getByRole("listitem", { name: "Try on live runs" });
+  expect(row).toHaveTextContent("Told the agent to go on");
+});
+
+test("Run more ends the chat with a row that links its comparison", async () => {
+  const taken = { name: "run_more" as const, variants: ["sonnet"], by: "Ada" };
+  serve({ state: "ended", taken: { ...taken, runs: 12, comparison: 13 } }, {}, [
+    said({ source: "ending", body: "Queued 12 runs" }),
+  ]);
+  openChat();
+
+  const row = await screen.findByRole("listitem", { name: "Run more" });
+  expect(row).toHaveTextContent("Queued 12 runs: open the comparison");
+  expect(within(row).getByRole("link")).toHaveAttribute(
+    "href",
+    "/projects/acme/improve/comparisons/13",
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Answered");
+  expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+});

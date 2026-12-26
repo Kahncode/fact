@@ -40,6 +40,7 @@ from fact.core.tasks import (
     internal_key,
     is_edit_task,
     is_session_task,
+    opens_own_pr,
     session_task_number,
 )
 from fact.core.types import SavedSession
@@ -126,13 +127,13 @@ async def session_run_ended(session: AsyncSession, run: Run, was: str) -> None:
 
 async def edit_change_set_ended(session: AsyncSession, run_id: str, state: str) -> None:
     """
-    Close an AI edit's session task once its PR merged (`completed`) or closed unmerged (`dropped`); the caller commits.
+    Close an AI edit's session task, or a results chat's, once its PR merged (`completed`) or closed unmerged (`dropped`); the caller commits.
 
     Called by the task sync's change set pass (`fact.api.sync.pull_requests`) for each change set it records ended. A
     run of any other task, or a task closed already (an earlier session's change set of the same PR), is left as it is.
     """
     run = await session.get(Run, run_id)
-    if run is None or not is_edit_task(run.task_key):
+    if run is None or not opens_own_pr(run.task_key):
         return
     row = await find(session, run.task_key)
     if row is None or row.minimal or row.state != "open":

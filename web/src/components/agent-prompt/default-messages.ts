@@ -1,6 +1,5 @@
 import type { Schemas } from "@/api/client";
 import { fixMessage, type Fix } from "@/components/needs-you/fix-message";
-import { dropMessage, shipMessage } from "@/lib/improve";
 import { isToPlan } from "@/lib/planning-draft";
 import { untrustedBlock } from "@/lib/untrusted";
 
@@ -25,10 +24,22 @@ export const AI_EDIT = "What is out of date in `.fact/`?";
 export const NEW_EXPERIMENT = "Help me set up an experiment.";
 /** New scorer. */
 export const NEW_SCORER = "Help me write a scorer.";
-/** Ship, on an experiment. */
-export const SHIP_VARIANT = "Ship this variant.";
-/** Drop, on an experiment. */
+/** Chat on a comparison, an experiment or a benchmark task. */
+export const HELP_DECIDE = "Help me decide what to do with these results.";
+/** Run more, on a comparison. */
+export const RUN_MORE = "Run more.";
+/** Drop, on an experiment or a comparison. */
 export const DROP_EXPERIMENT = "Drop this experiment.";
+
+/** Ship, on an experiment or a comparison, naming the variant when one is meant. */
+export function shipVariant(variant?: string | null): string {
+  return variant ? `Ship this variant: ${variant}.` : "Ship this variant.";
+}
+
+/** Try on live runs, on a comparison. */
+export function tryVariant(variant?: string | null): string {
+  return variant ? `Try this variant on live runs: ${variant}.` : "Try this variant on live runs.";
+}
 
 /** What Plan or Chat on `task` sends; none on a task neither held nor to plan (ready, done), whose chat waits. */
 export function taskMessage(task: Schemas["TaskDetail"]): string | undefined {
@@ -45,23 +56,4 @@ export function redBranchMessage(checks: string): string {
 export function fixErrorMessage(fix: Fix & { home: string; factVersion: string }): string {
   const error = untrustedBlock("fact's check of the project", fix.error);
   return `${FIX_ERROR}\n\n${fixMessage({ ...fix, error })}`;
-}
-
-/** An analysis report, and which. */
-export interface Report {
-  source: string;
-  text: string;
-}
-
-const withReport = (message: string, report: Report | undefined) =>
-  report ? `${message}\n\n${untrustedBlock(report.source, report.text)}` : message;
-
-/** Ship, as `fact.api.experiment_edits` starts it: here only for the field of an AI edit already going. */
-export function shipVariantMessage(name: string, variant: string, report: Report | undefined) {
-  return withReport(`${SHIP_VARIANT}\n\n${shipMessage(name, variant)}`, report);
-}
-
-/** Drop, as `fact.api.experiment_edits` starts it: here only for the field of an AI edit already going. */
-export function dropExperimentMessage(name: string, report: Report | undefined) {
-  return withReport(`${DROP_EXPERIMENT}\n\n${dropMessage(name)}`, report);
 }

@@ -79,7 +79,7 @@ async def test_the_builtin_workflows_load_from_the_checkout_and_serve_a_project_
     served = for_project(loaded, "acme", "acme/app", keyed("acme", RunnerPoolSettings(name="local")), settings)
 
     tree = _git("rev-parse", f"{sha}:builtin/.fact", cwd=root)
-    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Chat", "Edit"]
+    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Chat", "Edit", "Results"]
     assert STOCK_SANDBOX in loaded.sandbox_images  # a runner's built-ins take fact's stock image
     assert (loaded.version, loaded.built_in) == (version_id(sha, tree), True)  # moves with fact's version alone
     assert (loaded.checkout / ".fact" / "prompts" / "edit.md").is_file()  # where its runs' prompts are read

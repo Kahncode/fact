@@ -15,6 +15,7 @@ import { ImproveNav } from "@/components/improve/improve-nav";
 import { StopButton, StopDialog, StopError } from "@/components/improve/stop-comparison";
 import { Page } from "@/components/page";
 import { WhyOff } from "@/components/plan/session-actions";
+import { ResultsChatButton } from "@/components/results-chat/results-chat-button";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading } from "@/components/states";
 import { ActionError } from "@/components/ui/action-error";
@@ -26,7 +27,7 @@ import { DEFAULT_ARM } from "@/lib/improve";
 import { useNarrowFrame } from "@/lib/narrow";
 
 // A comparison's page (docs/spec/benchmarks.md, The Comparisons view), `improve/comparisons/<id>`: how far it is and why
-// it waits, Stop comparison while it goes, Compare again once it ended and Analyze when it ended before its last run, then its result, its report, the same per
+// it waits, Chat, Stop comparison while it goes, Compare again once it ended and Analyze when it ended before its last run, then its result, its report, the same per
 // task and its runs.
 
 type Comparison = Schemas["ComparisonOut"];
@@ -157,6 +158,12 @@ function Header({ project, comparison }: { project: string; comparison: Comparis
   const analyze = useAnalyzeComparison(project, comparison.id);
   const [asking, setAsking] = useState(false);
   const going = isGoing(comparison);
+  const chat = (
+    <ResultsChatButton
+      project={project}
+      about={{ subject: "comparison", name: String(comparison.id) }}
+    />
+  );
   return (
     <DetailHeader
       above={
@@ -177,7 +184,7 @@ function Header({ project, comparison }: { project: string; comparison: Comparis
         isHalted(comparison) ? (
           <AnalyzeComparison project={project} comparison={comparison} analyze={analyze} />
         ) : (
-          !going && <CompareAgain project={project} comparison={comparison} />
+          chat
         )
       }
       more={
@@ -188,7 +195,10 @@ function Header({ project, comparison }: { project: string; comparison: Comparis
             }}
           />
         ) : (
-          isHalted(comparison) && <CompareAgain project={project} comparison={comparison} />
+          <>
+            {isHalted(comparison) && chat}
+            <CompareAgain project={project} comparison={comparison} />
+          </>
         )
       }
       below={

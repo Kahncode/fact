@@ -38,7 +38,15 @@ from fact.core.enums import ChangeSetState, OutputType, RunTrigger
 from fact.core.gates import NOTE_MAX_CHARS
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
-from fact.core.tasks import DROPPED, TaskState, TaskView, drop_comment, is_internal, is_session_task
+from fact.core.tasks import (
+    DROPPED,
+    TaskState,
+    TaskView,
+    drop_comment,
+    is_internal,
+    is_results_chat_task,
+    is_session_task,
+)
 from fact.core.tasks.github_fields import is_human_task
 from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -96,6 +104,8 @@ async def _refusal(session: AsyncSession, project: str, view: TaskView, *, chat:
         return _WHY.get(view.state, f"it is {view.state}")
     if is_session_task(key):
         return "it is a planning session's task: Discard ends it"
+    if is_results_chat_task(key):
+        return "it is a chat on results: Discard ends it"
     if is_internal(key):
         row = await mirror_store.find(session, key)
         if row is None or row.cron is not None:

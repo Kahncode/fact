@@ -1,0 +1,6 @@
+# Settings of the `results` workflow (results.py): a chat on a comparison, an experiment or a benchmark task, which may
+# end in one of its endings, by the person's click. Its tasks (`fact:<project>/results-<subject>.<name>.<n>`) name it as
+# their workflow, so they never route. Its harness is in its code (results.py).
+stages:
+  results:
+    prompt: results

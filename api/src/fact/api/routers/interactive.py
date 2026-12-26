@@ -101,7 +101,7 @@ class Sent(Touched):
     replaced: bool = False
 
 
-async def _act(request: Request, session: AsyncSession, run_id: str, action: SessionAction) -> tuple[Run, SessionAck]:
+async def act(request: Request, session: AsyncSession, run_id: str, action: SessionAction) -> tuple[Run, SessionAck]:
     """
     Take `action` on the run's session; return the run and what the workflow said. The caller records it, then counts.
 
@@ -136,7 +136,7 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     action = SessionAction(
         action=SessionActionType.SEND, text=text, author=author, choice=body.choice, answers=body.answers
     )
-    run, ack = await _act(request, session, run_id, action)
+    run, ack = await act(request, session, run_id, action)
     await audit.record(session, request, "session.message", run.id, detail={"text": text, "queued": ack.queued})
     await analytics_tasks.chat_message_sent(session, run, request.state.viewer.user_id)
     touched = await touch(session, run)
@@ -147,7 +147,7 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
 async def cancel_queued(run_id: str, request: Request, session: Session) -> Touched:
     """Drop the message queued behind the running turn: it never runs. 409 when none is queued."""
     action = SessionAction(action=SessionActionType.CANCEL, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.cancel", run.id)
     return await touch(session, run)
 
@@ -161,7 +161,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
     reason when the step cannot take it now (it is thinking) or the output does not match its model.
     """
     action = SessionAction(action=SessionActionType.EDIT, output=body.output, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.edit", run.id)
     return await touch(session, run)
 
@@ -170,7 +170,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
 async def apply(run_id: str, request: Request, session: Session) -> Touched:
     """Apply the session's current output (the workflow's apply callable); 409 when there is none to apply."""
     action = SessionAction(action=SessionActionType.APPLY, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.apply", run.id)
     return await touch(session, run)
 
@@ -184,7 +184,7 @@ async def commit(run_id: str, request: Request, session: Session) -> Touched:
     with the workflow's reason while a turn runs, or when the planner's last answer did not say the plan is complete.
     """
     action = SessionAction(action=SessionActionType.COMMIT, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.commit", run.id)
     await analytics_tasks.plan_committed(session, run, request.state.viewer.user_id)
     return await touch(session, run)
@@ -199,7 +199,7 @@ async def pause(run_id: str, request: Request, session: Session) -> Touched:
     turn runs.
     """
     action = SessionAction(action=SessionActionType.PAUSE, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.pause", run.id)
     return await touch(session, run)
 
@@ -208,7 +208,7 @@ async def pause(run_id: str, request: Request, session: Session) -> Touched:
 async def finish(run_id: str, request: Request, session: Session) -> Touched:
     """End the interactive step: it returns its last output and the run goes on."""
     action = SessionAction(action=SessionActionType.FINISH, author=await author_of(request, session))
-    run, _ = await _act(request, session, run_id, action)
+    run, _ = await act(request, session, run_id, action)
     await audit.record(session, request, "session.finish", run.id)
     return await touch(session, run)
 

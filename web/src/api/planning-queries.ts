@@ -121,6 +121,23 @@ export function usePlanTask(
   });
 }
 
+export interface SessionMessage {
+  text: string;
+  /** Instead of a text, the answers to what the agent asked. */
+  answers?: QuestionAnswer[];
+  choice?: string | undefined;
+}
+
+/** Send a message to the session of run `runId`. */
+export function postMessage(runId: string, { text, answers = [], choice }: SessionMessage) {
+  return answered(
+    api.POST("/api/v1/runs/{run_id}/session/messages", {
+      params: { path: { run_id: runId } },
+      body: { text, answers, choice: choice ?? null },
+    }),
+  );
+}
+
 /**
  * Send the planner a message: its next turn answers it. While a turn runs it is queued as the next one's (`queued`),
  * replacing one queued before (`replaced`).
@@ -129,22 +146,7 @@ export function useSendMessage(runId: string) {
   const refetch = useRefetchRuns();
   return useMutation({
     /** `choice`: the model picker's pick, from this message's turn on; undefined: the chat's own. */
-    mutationFn: ({
-      text,
-      answers = [],
-      choice,
-    }: {
-      text: string;
-      /** Instead of a text, the answers to what the agent asked. */
-      answers?: QuestionAnswer[];
-      choice?: string | undefined;
-    }) =>
-      answered(
-        api.POST("/api/v1/runs/{run_id}/session/messages", {
-          params: { path: { run_id: runId } },
-          body: { text, answers, choice: choice ?? null },
-        }),
-      ),
+    mutationFn: (message: SessionMessage) => postMessage(runId, message),
     onSuccess: refetch,
   });
 }

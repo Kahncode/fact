@@ -248,7 +248,11 @@ An experiment compares every variant with its default arm (`lib/arm-change.ts`).
 
 **Add to benchmarks**, on a task's and a run's page, copies the task as Add task does and opens the benchmark task. It shows only when the task's or the run's read says `can_benchmark` ([which tasks](experiments-and-benchmarks.md#benchmarks)): never disabled, and the web holds no rule of its own.
 
-New experiment, New scorer, Ship and Drop all end in AI edit, so they are an admin's. In fact, the click starts the edit ([Starting a chat](#starting-a-chat)). Ship asks which variant to keep first, when there are several, wherever it then runs.
+**Chat**, on a comparison's, an experiment's and a benchmark task's page, opens the subject's open [chat on results](builtin-workflows.md#a-chat-on-results), or starts it. A comparison's report has its next steps as buttons, the recommended one first and primary; they and an experiment's Ship and Drop open that chat with their request sent. Ship, Try on live runs and Drop are off for who is no admin, with the reason.
+
+The chat's page (`web/src/components/results-chat/`) shows no panel until the agent proposes an ending. Then the panel holds its text and the composer's main button takes it, named with the runs it starts. Once an ending changes `.fact/`, the panel and the button are AI edit's.
+
+New experiment and New scorer end in AI edit, so they are an admin's. In fact, the click starts the edit ([Starting a chat](#starting-a-chat)). Ship asks which variant to keep first, when there are several, wherever it then runs.
 
 A scorer's page keeps the score shown and the order of its runs in the URL (`lib/scorer-search.ts`), each left out at its default: the score named as the scorer, else the first by name, and the latest runs first. While the scorer is `held` it shows its task's own Needs you card, read from the task, since that task is in no list.
 

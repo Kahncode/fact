@@ -45,6 +45,10 @@ class Interactive[O: BaseModel](Step):
     passed is on the session's status, and a commit is refused until the last one passed (instead of the agent saying
     its plan is complete). `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
 
+    `discusses_first`: the chat starts as a discussion, whose turns may change no file at all (one that did is undone and
+    pushes nothing), with no check and no commit, and may end as one. The person's `change` (an ending of the chat's,
+    `fact.core.gates.SessionActionType.CHANGE`) makes `paths`, `check` and the commit hold from its own turn on.
+
     `choices` offers the person several harnesses by name, the first the default, instead of one `harness`
     (`fact.sdk.interactive_choices`): each must declare `resume`.
     """
@@ -64,6 +68,7 @@ class Interactive[O: BaseModel](Step):
         check: Script[Any, Any] | None = None,
         commit_label: str = "Commit plan",
         choices: Mapping[str, Harness] | None = None,
+        discusses_first: bool = False,
     ) -> None:
         super().__init__(label, StepExecutor.AGENT)
         self.choices = checked_choices(label, choices, harness)  # by name, the default first; empty: none
@@ -84,6 +89,7 @@ class Interactive[O: BaseModel](Step):
         self.paths = tuple(paths or ())  # the only paths its turns may change; empty: any
         self.check = check  # run after each turn; a commit waits for it to pass
         self.commit_label = commit_label
+        self.discusses_first = discusses_first  # no turn changes a file before the person's `change`
 
     @property
     def prompt(self) -> str:
@@ -132,6 +138,7 @@ class Session[O: BaseModel]:
     title_asked: bool = False  # the planner was asked for its commit subject since the person's last message
     saving: bool = False  # the last turn's checkpoint and check run, in the background (`fact.sdk.interactive_saves`)
     fixes: int = 0  # the agent's own turns on a failed check since the person's last message
+    discussing: bool = False  # its turns may change nothing yet (`Interactive.discusses_first`), until a `change`
     fix_due: bool = False  # the last check failed and the agent fixes it next, unless the person writes first
 
     @property
@@ -149,6 +156,8 @@ class Session[O: BaseModel]:
         """Say why the commit cannot run now; None when it can. `run`: the run's input, whose task the plan is about."""
         if self.questions:
             return "the agent asked a question: answer it first"
+        if self.discussing:
+            return "nothing is changed yet: this chat is still a discussion"
         check = self.step.check
         return commit_refusal(
             self.output,
@@ -180,6 +189,7 @@ class Session[O: BaseModel]:
             choice=self.choice,
             saving=self.saving,
             questions=self.questions,
+            discussing=self.discussing,
         )
 
 
@@ -223,6 +233,10 @@ def _waiting_refusal(session: Session, action: SessionAction, run: RunInput) -> 
     match action.action:
         case SessionActionType.EDIT:
             return edit_refusal(session.step.output, session.step.id, action.output)
+        case SessionActionType.CHANGE if not session.discussing:
+            return "this chat already changes files"
+        case SessionActionType.CHANGE if not action.text.strip():
+            return "the change says nothing to do"
         case SessionActionType.COMMIT if session.commit is None:
             return f"{session.step.id} has nothing to commit"
         case SessionActionType.COMMIT:

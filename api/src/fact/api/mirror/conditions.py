@@ -27,13 +27,20 @@ from fact.core.tasks.base import (
     SESSION_TASK_KEY,
 )
 from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, READY_LABEL
+from fact.core.tasks.results_keys import RESULTS_CHAT_KEY
 from fact.core.types import PRIORITIES
 from sqlalchemy import ColumnElement, SQLColumnExpression, String, and_, case, cast, func, not_, or_, select
 
 Condition = ColumnElement[bool]
 
 # the internal tasks fact runs by itself: no list shows them and the scheduler never offers them
-_BACKGROUND_KEYS = (scorers.TASK_KEY, benchmarks.TASK_KEY, ANALYZE_TASK_KEY, GATE_CHAT_TASK_KEY)
+_BACKGROUND_KEYS = (
+    scorers.TASK_KEY,
+    benchmarks.TASK_KEY,
+    ANALYZE_TASK_KEY,
+    GATE_CHAT_TASK_KEY,
+    RESULTS_CHAT_KEY,
+)
 
 
 def empty(column: SQLColumnExpression[Any]) -> Condition:
@@ -55,7 +62,7 @@ def is_session() -> Condition:
 
 
 def is_background() -> Condition:
-    """Whether the row is a task fact runs by itself: a scorer's, a benchmark's, an analysis's or a gate's chat's."""
+    """Whether the row is a task fact runs by itself: a scorer's, a benchmark's, an analysis's or a chat's on a gate or results."""
     return and_(is_internal(), or_(*(MirroredTask.key.regexp_match(key.pattern) for key in _BACKGROUND_KEYS)))
 
 

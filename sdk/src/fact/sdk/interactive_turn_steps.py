@@ -44,7 +44,10 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         limited = False  # the last turn's save ended: its caller waited for it (`_settle`), its notes in `message`
         self._clock = clock
         try:
-            if session.step.paths:
+            if session.discussing:
+                await self.run.checkpoints.limit_to((), read_only=True, planning=True)
+                limited = True
+            elif session.step.paths:
                 await self.run.checkpoints.limit_to(session.step.paths)
                 limited = True
             result = await self._answer(session, message, clock, rules or session.instructions)

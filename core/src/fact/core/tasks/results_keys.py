@@ -20,7 +20,7 @@ class ResultsSubject(StrEnum):
     BENCHMARK = "benchmark"  # a benchmark task, named by its internal name, `bench-<n>`
 
 
-_RESULTS_CHAT_KEY = re.compile(
+RESULTS_CHAT_KEY = re.compile(
     r"^fact:([^/]+)/results-"
     r"(comparison(?=\.[1-9]\d*\.)|experiment(?=\.[a-z0-9])|benchmark(?=\.bench-[1-9]))\.([a-z0-9][a-z0-9_-]*)\.([1-9]\d*)$"
 )
@@ -48,7 +48,7 @@ def results_chat_name(subject: ResultsSubject, name: str, number: int) -> str:
 
 def results_chat_of(key: str) -> ResultsChatKey | None:
     """Return what results chat task `key` is about; None for any other key."""
-    m = _RESULTS_CHAT_KEY.fullmatch(key)
+    m = RESULTS_CHAT_KEY.fullmatch(key)
     return ResultsChatKey(m.group(1), ResultsSubject(m.group(2)), m.group(3), int(m.group(4))) if m else None
 
 

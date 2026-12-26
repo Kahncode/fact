@@ -131,7 +131,7 @@ test("the report shows its next step and ranking, and its text on demand", async
   renderWithRouter(<ComparisonView project={PROJECT} id={1} />);
 
   const report = within(await screen.findByRole("region", { name: "Report" }));
-  expect(report.getByText("Try on live runs")).toBeInTheDocument();
+  expect(report.getByText("Try on live runs", { selector: "strong" })).toBeInTheDocument();
   expect(report.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
     "tool Cheaper.",
     "default Dearer.",

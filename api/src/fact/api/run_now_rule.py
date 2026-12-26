@@ -9,7 +9,7 @@ The factory's own starts and Run on a task have their own refusals, never this o
 from collections.abc import Sequence
 
 from fact.core.holds import NEEDS_HUMAN
-from fact.core.tasks import is_gate_chat_task, is_issue, is_session_task
+from fact.core.tasks import is_gate_chat_task, is_issue, is_results_chat_task, is_session_task
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task
 from fact.core.tasks.issue_trust import Distrust, describe
 
@@ -19,11 +19,13 @@ def closed_refusal(key: str) -> str:
 
 
 def never_run_refusal(key: str, labels: list[str] | tuple[str, ...]) -> str | None:
-    """Why no start but a chat's ever runs the task: a planning session's, a gate's chat's or a person's own."""
+    """Why no start but a chat's ever runs the task: a planning session's, a gate's or results' chat's or a person's own."""
     if is_session_task(key):
         return f"{key} is a planning session: it only runs its planning (Plan on its page)"
     if is_gate_chat_task(key):
         return f"{key} is a gate's chat: Chat on its gate's card opens it"
+    if is_results_chat_task(key):
+        return f"{key} is a chat on results: its page continues it"
     if is_human_task(labels):
         return f"{key} is a task for a person (type:human): fact never runs it, Done closes it"
     return None

@@ -159,7 +159,7 @@ jobs:
       - run: uv run python scripts/pencil_masks.py --check
       # fact's own workflows against this checkout's SDK; projects use .github/actions/check (fact `main` via uvx)
       - run: uv run python -m fact.sdk.check .fact
-      # fact's built-in workflows (edit, analyze, chat), which ship here and every runner serves for its projects
+      # fact's built-in workflows (edit, analyze, chat, results), which ship here and every runner serves for its projects
       - run: uv run python -m fact.sdk.check builtin/.fact
       # the docs for agents match the SDK, the API and the rules, and each example passes fact-check (core/README.md)
       - run: uv run python scripts/agent_docs.py --check

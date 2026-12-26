@@ -4,7 +4,7 @@ The planning half of the push activities (`PushActivities` extends this class wi
 `checkpoint` with `planning` is a planning run's checkpoint (`docs/spec/planning-sessions.md`, The planner): nothing
 reaches the default branch before the session's commit. A session limited to paths (`allowed_paths`, AI edit's
 `.fact/**`) is checked first, as any limited step's (`fact.worker.path_limit.refuse_outside`): a change outside restores
-the clones to their heads at the turn's start and pushes nothing. It commits what each clone holds, then pushes each
+the clones to their heads at the turn's start and pushes nothing. A chat still discussing (`read_only`) may change none. It commits what each clone holds, then pushes each
 work branch (the session's own, `fact/plan/<...>` for planning, never the task's branch) as `PushActivities.checkpoint` pushes one, fast-forward only (a
 rejection is a foreign head, as for any task branch), and records on its step what the work branch changes against the
 default branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the planning view's Spec tab. A
@@ -47,7 +47,8 @@ class PlanPushActivities(LandPlanActivities):
 
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
         """Commit what each clone holds and push its work branch (module docstring); record a step if any."""
-        if spec.allowed_paths and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
+        limited = bool(spec.allowed_paths) or spec.read_only  # to nothing at all while a chat discusses first
+        if limited and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
             return refused  # a session limited to paths (AI edit's `.fact/**`) changed another: restored, not pushed
         clones = [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]
         stopped = {c.repo.full_name: files for c in clones if (files := await stopped_merge(c.git)) is not None}

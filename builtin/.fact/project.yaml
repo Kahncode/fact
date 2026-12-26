@@ -1,5 +1,5 @@
-# fact's built-in workflows (docs/spec/project-config.md, Built-in workflows): AI edit, an experiment's analysis and a
-# gate's chat. They ship with fact and run on any project, as runs of that project, loaded from the factory's pin, never
+# fact's built-in workflows (docs/spec/project-config.md, Built-in workflows): AI edit, an experiment's analysis, a
+# gate's chat and a chat on results. They ship with fact and run on any project, as runs of that project, loaded from the factory's pin, never
 # from a home clone, so they change only with an upgrade. This file names no project: only the
 # name and the range below are read, so `python -m fact.sdk.check builtin/.fact` checks the folder.
 name: _builtin

@@ -1,0 +1,179 @@
+"""
+A chat on results (`fact.api.routers.results_chats`), and its endings that change `.fact/` (`results_endings`).
+
+The world is planning's (`planning_env`): `acme`, whose experiment `always` has one variant, `on`, and a fake Temporal.
+"""
+
+from collections.abc import AsyncIterator, Iterator
+from http import HTTPStatus
+from pathlib import Path
+
+import pytest
+from fact.api.planning_sessions import edit_change_set_ended
+from fact.core.enums import ChangeSetState
+from fact.core.gates import SessionAction, SessionActionType
+from fact.core.run_output_keys import CHANGE_SET_KEY
+from fact.core.settings import Settings, reset_settings
+from fastapi import FastAPI
+from httpx import AsyncClient
+from planning_env import FakeGitHub, FakeTemporal, add_output, fake_github, planner_settings, planning_app, task_row
+from results_chat_env import CHAT, MESSAGE, as_member, open_chat, propose, read_chat, say, take
+from run_start_env import finish
+from scheduler_env import connect_runner
+from task_repo import PROJECT
+
+NAME = "always"
+PR = {"repo": "acme/home", "number": 12, "url": "https://github.test/acme/home/pull/12", "head_sha": "abc"}
+
+
+@pytest.fixture
+def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    yield planner_settings(tmp_path, checkout, monkeypatch)
+    reset_settings()
+
+
+@pytest.fixture
+def temporal() -> FakeTemporal:
+    return FakeTemporal()
+
+
+@pytest.fixture
+def github(monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
+    return fake_github(monkeypatch)
+
+
+@pytest.fixture
+async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastAPI]:
+    async with planning_app(settings, temporal) as application:
+        await connect_runner(application.state, f"{PROJECT}/local")
+        yield application
+
+
+async def test_a_subject_has_one_open_chat_which_knows_it_and_is_listed_as_improve(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    del app
+    subject = {"subject": "experiment", "name": NAME}
+    empty = (await client.get(CHAT, params=subject)).json()
+    assert (empty["key"], empty["state"], empty["title"], temporal.started) == (None, "none", NAME, [])
+
+    chat = await open_chat(client, "experiment", NAME)
+
+    workflow_type, spec = temporal.started[-1]
+    assert (workflow_type, spec.built_in, spec.changes_files) == ("results", True, False)
+    assert spec.resume_message is not None
+    assert spec.resume_message.text == MESSAGE
+    assert f"# Experiment `{NAME}`" in spec.opening_context
+    assert "- `ship`:" in spec.opening_context
+    assert [repo.full_name for repo in spec.repos] == ["acme/home"]  # its home alone
+    again = (await client.get(CHAT, params=subject)).json()
+    assert (again["key"], again["run_id"], again["state"], again["offer"]) == (
+        chat["key"],
+        chat["run_id"],
+        "running",
+        None,
+    )
+    assert (await say(client, "experiment", NAME)).status_code == HTTPStatus.CONFLICT  # its session takes it
+    listed = {c["key"]: c["workflow"] for c in (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json()}
+    assert listed == {chat["key"]: "improve"}
+
+
+async def test_an_ending_that_changes_files_goes_on_in_the_same_chat_which_is_then_its_admins(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    async with await as_member(app) as ada:
+        chat = await open_chat(ada, "experiment", NAME)  # who writes in the project chats
+        await propose(app, chat["run_id"], "ship")
+        offer = (await read_chat(ada, chat["key"]))["offer"]
+        assert (offer["label"], offer["changes"], offer["runs"], offer["refused"]) == ("Ship", True, None, None)
+        messages = f"/api/v1/runs/{chat['run_id']}/session/messages"
+
+        refused = await take(ada, chat["run_id"], "change", "ship")
+
+        assert refused.status_code == HTTPStatus.FORBIDDEN  # also through a chat they opened
+        assert temporal.updates == []
+        assert (await ada.post(messages, json={"text": "Why?"})).status_code == HTTPStatus.OK
+
+        taken = await take(client, chat["run_id"], "change", "ship")
+
+        assert taken.status_code == HTTPStatus.OK, taken.text
+        action = temporal.updates[-1][1]
+        assert isinstance(action, SessionAction)
+        assert (action.action, action.label) == (SessionActionType.CHANGE, "Ship")
+        assert "keep its variant `on`" in action.text
+        read = await read_chat(client, chat["key"])
+        assert (read["taken"]["name"], read["taken"]["variants"], read["offer"]) == ("ship", ["on"], None)
+        # it changes `.fact/` now: a member neither writes in it, resumes it nor discards it
+        assert (await ada.post(messages, json={"text": "Wait"})).status_code == HTTPStatus.FORBIDDEN
+        await finish(client, chat["run_id"], "stopped")
+        assert (await say(ada, "experiment", NAME)).status_code == HTTPStatus.FORBIDDEN
+        discarded = await ada.post(f"{CHAT}/discard", params={"key": chat["key"]})
+        assert discarded.status_code == HTTPStatus.FORBIDDEN
+        assert (await say(client, "experiment", NAME, "Go on")).status_code == HTTPStatus.CREATED
+        assert temporal.started[-1][1].changes_files
+
+
+async def test_a_session_that_refuses_an_ending_leaves_the_chat_a_discussion(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chat = await open_chat(client, "experiment", NAME)
+    await propose(app, chat["run_id"], "drop")
+
+    async def refuse(*_: object, **_named: object) -> None:
+        msg = "the worker is gone"
+        raise RuntimeError(msg)
+
+    monkeypatch.setattr(FakeTemporal.Handle, "execute_update", refuse)
+    assert (await take(client, chat["run_id"], "change", "drop")).is_error
+
+    read = await read_chat(client, chat["key"])
+    assert (read["taken"], read["offer"]["name"], temporal.updates) == (None, "drop", [])
+
+
+async def test_an_ending_is_refused_while_an_ai_edit_goes_or_when_the_agent_proposes_another(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    chat = await open_chat(client, "experiment", NAME)
+    await propose(app, chat["run_id"], "ship", variants=["on"])
+    assert (await take(client, chat["run_id"], "change", "drop")).status_code == HTTPStatus.CONFLICT
+    edit = await client.post(f"/api/v1/projects/{PROJECT}/edit", json={"message": "Move the range"})
+    assert edit.status_code == HTTPStatus.CREATED, edit.text
+
+    offer = (await read_chat(client, chat["key"]))["offer"]
+
+    assert "has an AI edit going" in offer["refused"]
+    assert (await take(client, chat["run_id"], "change", "ship")).status_code == HTTPStatus.CONFLICT
+    assert temporal.updates == []
+
+
+async def test_a_chat_ends_with_its_pr_and_the_next_one_is_new(
+    app: FastAPI, client: AsyncClient, github: FakeGitHub
+) -> None:
+    del github
+    chat = await open_chat(client, "experiment", NAME)
+    await finish(client, chat["run_id"])
+    await add_output(app, chat["run_id"], CHANGE_SET_KEY, {"prs": [PR]})
+    async with app.state.sessions() as session, session.begin():
+        await edit_change_set_ended(session, chat["run_id"], ChangeSetState.MERGED)
+
+    assert (await task_row(app, chat["key"]))[:2] == ("closed", "completed")
+    ended = await read_chat(client, chat["key"])
+    assert (ended["state"], ended["pr"]["number"]) == ("ended", PR["number"])
+    following = await open_chat(client, "experiment", NAME)
+    assert (chat["key"][-2:], following["key"][-2:]) == (".1", ".2")  # a work branch of its own
+
+
+async def test_discard_ends_a_chat_without_its_draft(app: FastAPI, client: AsyncClient, github: FakeGitHub) -> None:
+    chat = await open_chat(client, "experiment", NAME)
+
+    discarded = await client.post(f"{CHAT}/discard", params={"key": chat["key"]})
+
+    assert discarded.status_code == HTTPStatus.OK, discarded.text
+    assert (await task_row(app, chat["key"]))[:2] == ("closed", "dropped")
+    assert github.deleted == [f"/repos/acme/home/git/refs/heads/fact/fact-{PROJECT}-results-experiment.{NAME}.1"]
+
+
+async def test_a_chat_on_nothing_the_project_has_is_not_found(app: FastAPI, client: AsyncClient) -> None:
+    del app
+    for subject, name in (("comparison", "7"), ("experiment", "gone"), ("benchmark", "bench-7")):
+        assert (await say(client, subject, name)).status_code == HTTPStatus.NOT_FOUND

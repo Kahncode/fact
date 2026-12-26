@@ -1,6 +1,6 @@
 # Built-in workflows
 
-fact's built-in workflows are the ones every project has, whatever its `.fact/` says: `edit` (AI edit), `analyze` (an experiment's analysis, a comparison's report) and `chat` (a gate's chat). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [ui-chats](../spec/ui-chats.md) (AI edit), [experiments](../spec/experiments.md) and [asking a person](../spec/asking-a-person.md) (a gate's chat). Onboarding is not one: fact runs nothing for a project before it has a runner ([onboarding](onboarding.md)).
+fact's built-in workflows are the ones every project has, whatever its `.fact/` says: `edit` (AI edit), `analyze` (an experiment's analysis, a comparison's report), `chat` (a gate's chat) and `results` (a chat on a comparison, an experiment or a benchmark task). Their code and prompts ship in `builtin/.fact/`, so they change only with a new fact version. The design is in [ui-chats](../spec/ui-chats.md) (AI edit), [experiments](../spec/experiments.md) and [asking a person](../spec/asking-a-person.md) (a gate's chat). Onboarding is not one: fact runs nothing for a project before it has a runner ([onboarding](onboarding.md)).
 
 ## Serving
 
@@ -18,9 +18,9 @@ Why their own deployment: a project's workflows and the built-ins change at diff
 
 ## Whose run it is
 
-A built-in run is a run of the project it works on, like any other: in its namespace, on its pools, at its cost, in its Runs and Insights, reached by its people and its pools' tokens alone. `runs.built_in` records that its workflow is built in, and the run reads its prompts from the worker's copy of `builtin/.fact/prompts/` (`factory_prompts`), never from the workspace. Writing on an AI edit's run needs `admin` on the project, since it changes `.fact/`.
+A built-in run is a run of the project it works on, like any other: in its namespace, on its pools, at its cost, in its Runs and Insights, reached by its people and its pools' tokens alone. `runs.built_in` records that its workflow is built in, and the run reads its prompts from the worker's copy of `builtin/.fact/prompts/` (`factory_prompts`), never from the workspace. Writing on an AI edit's run needs `admin` on the project, since it changes `.fact/`; so does writing on a results chat's once it changes it (`fact.api.auth.resolvers`).
 
-All three use a light workspace: the project's home alone for an edit and an analysis (from its registered row, as its `.fact/` may be refused), its repositories on the gated branch for a chat; no setup command, nothing of the repository executed. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md). The agents of AI edit read, search and edit files and run git, with no general shell; the analysis and chat agents only read.
+All of them use a light workspace: the project's home alone for an edit, an analysis and a results chat (from its registered row, as its `.fact/` may be refused), its repositories on the gated branch for a gate's chat; no setup command, nothing of the repository executed. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md). The agents of the chats read, search and edit files and run git, with no general shell; the analysis agents only read.
 
 A built-in run is never scored, in an experiment or benchmarked: a scorer's waiting runs leave it out (`fact.api.scorer_waits`), it is assigned no experiment and records no exposure (409), and its task cannot be copied as a benchmark task (422).
 
@@ -115,3 +115,30 @@ Its output is a `Proposal`, which ends the chat in one of two ways:
 The chat ends with its gate (`fact.api.gate_chat_ends`). When the gate's step finishes (`PATCH /steps/{id}`), or the gated run ends (`PATCH /runs/{id}`), the API closes the chat's task `completed`. After the response it settles what the chat did not commit, as an answer on a task does: its `proposal` output is marked `answered`, its open run stopped with that reason, and its work branch deleted, which closes a PR a failed commit left open.
 
 A chat whose Commit plan is running is left alone. That commit answers the gate or stops the gated run, so it closes the very gate its chat ends with, and stopping the run there would cut its own commit short. If the commit fails after all, the chat is settled when its run ends.
+
+## A chat on results
+
+A person talks a comparison, an experiment or a benchmark task through with an agent that has read its results, and decides there ([experiments](../spec/experiments.md), A chat on the results). It runs the built-in `results` workflow (`builtin/.fact/workflows/results.py`): one interactive step that [discusses first](interactive-sessions.md#a-discussion-first).
+
+Its task is an internal task of the subject's project, `fact:<project>/results-<subject>.<name>.<n>` (`fact.core.tasks.results_keys`): `comparison.12`, `experiment.short_plan` or `benchmark.bench-3`, then which of the subject's chats it is. The key names the subject, so nothing else stores it, and each chat has a work branch of its own. A subject has one open chat, the newest open task of its keys: Chat opens it. As a gate's chat's, the task is in no list of tasks and nothing but its chat starts it.
+
+| Route, under `/api/v1` | What it does |
+| --- | --- |
+| `GET /projects/{project}/results-chat?subject=&name=` | The subject's open chat, `none` when it has none. With `?key=` instead, that chat, ended or not. |
+| `POST /projects/{project}/results-chat` | The person's message, `{subject, name, message, answers, choice}`: starts the chat, resumes its draft, or goes on with its open PR. 409 while its run is open: the message goes to its session. |
+| `POST /projects/{project}/results-chat/discard?key=` | Discards it, as an AI edit's. |
+| `POST /runs/{run_id}/ending/start` | Takes the proposed Run more, Compare or Run, `{name, runs}`. |
+| `POST /runs/{run_id}/ending/change` | Takes the proposed Ship, Try on live runs or Drop, `{name}`. An admin's. |
+
+The API builds the first context (`fact.api.results_chat_context`): the results as the analysis reads them, the latest reports, the endings this chat may propose, and the experiments, variants and benchmark tasks they may name. `write_results` then writes the subject's newest runs (60 at most) and the transcripts of their agent steps (100 at most, the last 100 KB of each) in the workspace, `results/runs.md` and `results/<run id>/<stage>-<attempt>.md`, outside the clone. The worker fetches them over HTTP from the API's runner routes, so nothing of them is in a Temporal payload. One that cannot be read is named in the index, and the chat goes on without them all when the write fails.
+
+### Its endings
+
+The agent's answer is a `ResultsAnswer` (`fact.core.results_endings`): the ending it proposes while they discuss, then the PR's title and description. A proposal does nothing. The chat's `offer` is that proposal worked out against the project as it is now: its button's name, the runs it would start, and why it cannot be taken, if it cannot.
+
+- **Run more, Compare and Run** start runs (Run more, as Compare, a new comparison that takes the runs already done) through the code the pages use (`fact.api.comparison_asks`, `fact.api.benchmark_fills`), so a run already done is never repeated. The count is worked out again at the click. When it is no longer the number the button said, the answer is a 409 and nothing starts. Then the chat is over: its task closes `completed` and its run is stopped, as a gate's chat's.
+- **Ship, Try on live runs and Drop** go on in the same chat. The session gets the instruction as its `change` action (a draft goes on in a new run, the instruction its first message), and from that turn on the chat works as an [AI edit](#ai-edit): changes to `.fact/` alone, `fact-check` after each turn, Open PR, and its PR's review in the same chat. They are refused (409) while the project's AI edit is going, and whenever AI edit is not offered.
+
+The ending taken is recorded on the run (`ending` output, `TakenEnding`) and in the conversation. A change is recorded before it is sent to the session, and removed if the session refuses it, so from the first moment files may change, only an admin may write to the chat. A member who opened it can still read it.
+
+Why the rights are in the API and not in the chat: the agent never takes an ending, whoever asks it to. A click does, through a route with its own policy.

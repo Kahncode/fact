@@ -1295,7 +1295,8 @@
             "enum": [
               "plan",
               "edit",
-              "gate"
+              "gate",
+              "improve"
             ],
             "title": "Workflow",
             "type": "string"
@@ -3084,6 +3085,135 @@
           "runs"
         ],
         "title": "EndedRunsOut",
+        "type": "object"
+      },
+      "EndingChangeIn": {
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/EndingName"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EndingChangeIn",
+        "type": "object"
+      },
+      "EndingChanged": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "EndingChanged",
+        "type": "object"
+      },
+      "EndingName": {
+        "enum": [
+          "ship",
+          "try_live",
+          "run_more",
+          "drop",
+          "compare",
+          "run"
+        ],
+        "title": "EndingName",
+        "type": "string"
+      },
+      "EndingOffer": {
+        "description": "The ending the agent proposes, worked out now: what its button says and does.",
+        "properties": {
+          "changes": {
+            "title": "Changes",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/EndingName"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused"
+          },
+          "runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "text",
+          "changes"
+        ],
+        "title": "EndingOffer",
+        "type": "object"
+      },
+      "EndingStartIn": {
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/EndingName"
+          },
+          "runs": {
+            "minimum": 1.0,
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "runs"
+        ],
+        "title": "EndingStartIn",
+        "type": "object"
+      },
+      "EndingStarted": {
+        "properties": {
+          "comparison": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "title": "EndingStarted",
         "type": "object"
       },
       "Estimate": {
@@ -5049,7 +5179,8 @@
           "session",
           "instructions",
           "steering",
-          "command"
+          "command",
+          "ending"
         ],
         "title": "MessageSource",
         "type": "string"
@@ -6028,6 +6159,7 @@
           "result",
           "scores",
           "action",
+          "ending",
           "report"
         ],
         "title": "OutputType",
@@ -8893,6 +9025,314 @@
           "all"
         ],
         "title": "ResolvedFilter",
+        "type": "string"
+      },
+      "ResultsChat": {
+        "description": "The chat on a comparison, an experiment or a benchmark task: where it is, and the ending it proposes.",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndingOffer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultsChatPR"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "state": {
+            "default": "none",
+            "enum": [
+              "none",
+              "draft",
+              "open_pr",
+              "running",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/ResultsSubject"
+          },
+          "taken": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TakenEnding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "subject",
+          "name",
+          "title"
+        ],
+        "title": "ResultsChat",
+        "type": "object"
+      },
+      "ResultsChatIn": {
+        "description": "The person's message to a subject's chat: it starts one, resumes its draft or goes on with its open PR.",
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionAnswer"
+            },
+            "maxItems": 20,
+            "title": "Answers",
+            "type": "array"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 16000,
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/ResultsSubject"
+          }
+        },
+        "required": [
+          "subject",
+          "name"
+        ],
+        "title": "ResultsChatIn",
+        "type": "object"
+      },
+      "ResultsChatPR": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ChangeSetState",
+            "default": "open"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "number",
+          "url"
+        ],
+        "title": "ResultsChatPR",
+        "type": "object"
+      },
+      "ResultsChatStarted": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "run_id",
+          "project"
+        ],
+        "title": "ResultsChatStarted",
+        "type": "object"
+      },
+      "ResultsRun": {
+        "description": "One ended run of the chat's subject.",
+        "properties": {
+          "arm": {
+            "title": "Arm",
+            "type": "string"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "machine_seconds": {
+            "title": "Machine Seconds",
+            "type": "number"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Scores",
+            "type": "object"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ResultsStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "steps_left_out": {
+            "default": 0,
+            "title": "Steps Left Out",
+            "type": "integer"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "arm",
+          "task_key",
+          "cost_usd",
+          "machine_seconds"
+        ],
+        "title": "ResultsRun",
+        "type": "object"
+      },
+      "ResultsRuns": {
+        "description": "The newest ended runs of a results chat's subject, the newest first.",
+        "properties": {
+          "more": {
+            "default": false,
+            "title": "More",
+            "type": "boolean"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ResultsRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "title": "ResultsRuns",
+        "type": "object"
+      },
+      "ResultsStep": {
+        "description": "An agent step of a run whose transcript the chat's agent may read.",
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "attempt"
+        ],
+        "title": "ResultsStep",
+        "type": "object"
+      },
+      "ResultsSubject": {
+        "description": "What a results chat is about.",
+        "enum": [
+          "comparison",
+          "experiment",
+          "benchmark"
+        ],
+        "title": "ResultsSubject",
         "type": "string"
       },
       "RouteHoldsRelease": {
@@ -11913,6 +12353,11 @@
             ],
             "title": "Conflict"
           },
+          "discussing": {
+            "default": false,
+            "title": "Discussing",
+            "type": "boolean"
+          },
           "joins_turn": {
             "default": false,
             "title": "Joins Turn",
@@ -12055,23 +12500,6 @@
         ],
         "title": "SetupStatus",
         "type": "string"
-      },
-      "ShipIn": {
-        "properties": {
-          "variant": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Variant"
-          }
-        },
-        "title": "ShipIn",
-        "type": "object"
       },
       "ShownState": {
         "description": "A task's one state as the UI shows it (`ui-tasks.md`, Task state), decided from its runs too.",
@@ -13418,6 +13846,53 @@
         ],
         "title": "SubjectFate",
         "type": "string"
+      },
+      "TakenEnding": {
+        "description": "The ending a person took, recorded on the chat's run (`ENDING_KEY`).",
+        "properties": {
+          "by": {
+            "default": "",
+            "title": "By",
+            "type": "string"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison"
+          },
+          "name": {
+            "$ref": "#/components/schemas/EndingName"
+          },
+          "runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TakenEnding",
+        "type": "object"
       },
       "TargetResult": {
         "description": "Where a scored run's result is in one repository.\n\nA live run's last pushed head (`head`, its base found in the clone); a dry run's base with its bundle applied\n(`base` and `bundle`, an artifact key); neither: the run left no result there.",
@@ -19551,56 +20026,6 @@
         "summary": "Analyze Experiment"
       }
     },
-    "/api/v1/projects/{project}/experiments/{name}/drop": {
-      "post": {
-        "description": "Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.",
-        "operationId": "drop_experiment_api_v1_projects__project__experiments__name__drop_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EditStarted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Drop Experiment"
-      }
-    },
     "/api/v1/projects/{project}/experiments/{name}/runs": {
       "post": {
         "description": "Start a live run of the variant on the task; the start's refusals are `POST /runs`'s.",
@@ -19659,66 +20084,6 @@
           }
         },
         "summary": "Run On Task"
-      }
-    },
-    "/api/v1/projects/{project}/experiments/{name}/ship": {
-      "post": {
-        "description": "Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report.",
-        "operationId": "ship_experiment_api_v1_projects__project__experiments__name__ship_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ShipIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EditStarted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Ship Experiment"
       }
     },
     "/api/v1/projects/{project}/github/check": {
@@ -20472,6 +20837,194 @@
           }
         },
         "summary": "Get Repository Setup"
+      }
+    },
+    "/api/v1/projects/{project}/results-chat": {
+      "get": {
+        "description": "Read the subject's open chat (`subject`, `name`: `key` null when it has none), or the chat of task `key`.",
+        "operationId": "read_results_chat_api_v1_projects__project__results_chat_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ResultsSubject"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsChat"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Results Chat"
+      },
+      "post": {
+        "description": "Start the subject's chat on the message, or go on with its draft or its open PR (module docstring).",
+        "operationId": "message_results_chat_api_v1_projects__project__results_chat_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultsChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsChatStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Message Results Chat"
+      }
+    },
+    "/api/v1/projects/{project}/results-chat/discard": {
+      "post": {
+        "description": "End the chat without its draft: its run cancelled, its work branch deleted, its task closed; 409 with an open PR.",
+        "operationId": "discard_results_chat_api_v1_projects__project__results_chat_discard_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDiscarded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Results Chat"
       }
     },
     "/api/v1/projects/{project}/resume": {
@@ -23413,6 +23966,95 @@
         "summary": "Github Token"
       }
     },
+    "/api/v1/runner/runs/{run_id}/results": {
+      "get": {
+        "description": "Return the runs the chat's agent reads: the newest ended ones of its subject.",
+        "operationId": "read_results_api_v1_runner_runs__run_id__results_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsRuns"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Results"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/results/transcripts/{step_id}": {
+      "get": {
+        "description": "Return the end of the transcript of agent step `step_id`, of one of the chat's subject's runs.",
+        "operationId": "read_results_transcript_api_v1_runner_runs__run_id__results_transcripts__step_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Results Transcript"
+      }
+    },
     "/api/v1/runner/runs/{run_id}/run-token": {
       "post": {
         "description": "Issue a token reaching only this run, for its control activities.",
@@ -24405,6 +25047,106 @@
           }
         },
         "summary": "Conversation"
+      }
+    },
+    "/api/v1/runs/{run_id}/ending/change": {
+      "post": {
+        "description": "Have the agent go on with the proposed ending that changes `.fact/`, in the same chat (module docstring).",
+        "operationId": "change_ending_api_v1_runs__run_id__ending_change_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndingChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndingChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Ending"
+      }
+    },
+    "/api/v1/runs/{run_id}/ending/start": {
+      "post": {
+        "description": "Start the runs the proposed ending names, exactly `runs` of them, and end the chat (module docstring).",
+        "operationId": "start_ending_api_v1_runs__run_id__ending_start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndingStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndingStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Ending"
       }
     },
     "/api/v1/runs/{run_id}/exposures/{experiment}": {
