@@ -153,11 +153,6 @@ def dump(experiments: RunExperiments) -> dict[str, Any]:
     return _ADAPTER.dump_python(experiments, mode="json")
 
 
-def load(raw: object) -> RunExperiments:
-    """Read the run's experiments back from `dump`'s data."""
-    return _ADAPTER.validate_python(raw)
-
-
 class RecordExposureInput(BaseModel):
     """`record_exposure`: the run reached experiment `experiment` in arm `variant`, at stage `stage` (None: before any)."""
 

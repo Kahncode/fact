@@ -1,32 +1,19 @@
 """
-The Tasks page's half of the GitHub Issues task source: every open task with its state, and one task's view.
+The Tasks page's half of the GitHub Issues task source: one task's view.
 
-`GitHubIssueViews` is a mixin of `GitHubIssuesSource`, which provides the reads it uses. A task is an open issue (not a
-PR) carrying a `fact:*` label, as the task mirror keeps; its state follows `fact.core.tasks.views.open_state`. Each
-issue's relations are read over REST, so a listing costs a few requests per task (the instance caches what it read);
-`list_open` reads up to `CONCURRENT_READS` issues at a time, so a page load takes about as long as its slowest few.
+`GitHubIssueViews` is a mixin of `GitHubIssuesSource`, which provides the reads it uses. A task's state follows
+`fact.core.tasks.views.open_state`; its relations are read over REST, a few requests (the instance caches what it read).
 """
 
-import asyncio
-from collections.abc import AsyncIterator, Collection
+from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 import httpx
-from fact.core.github.app_models import split_full_name
-from fact.core.github.pages import pages
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, has_label, is_human_task, label_names
 from fact.core.tasks.views import TaskView, is_running, open_state
 
 if TYPE_CHECKING:
     from fact.core.tasks.github_issues import GitHubIssuesSource
-
-FACT_PREFIX = "fact:"
-CONCURRENT_READS = 8  # issues whose relations list_open reads at a time
-
-
-def is_task_issue(issue: dict[str, Any]) -> bool:
-    """Whether the listed issue is a task: an issue, not a PR, with at least one `fact:*` label."""
-    return "pull_request" not in issue and any(n.lower().startswith(FACT_PREFIX) for n in label_names(issue))
 
 
 def issue_url(issue: dict[str, Any], repo: str) -> str:
@@ -34,13 +21,6 @@ def issue_url(issue: dict[str, Any], repo: str) -> str:
 
 
 class GitHubIssueViews:
-    async def _open_issues(self: GitHubIssuesSource, client: httpx.AsyncClient) -> AsyncIterator[dict[str, Any]]:
-        owner, name = split_full_name(self.repo)
-        for issue in await pages(client, f"/repos/{owner}/{name}/issues?state=open"):
-            if is_task_issue(issue):
-                self._remember(issue, self.repo)
-                yield issue
-
     async def _view(
         self: GitHubIssuesSource, client: httpx.AsyncClient, issue: dict[str, Any], running: Collection[str]
     ) -> TaskView:
@@ -77,18 +57,6 @@ class GitHubIssueViews:
         if gate:
             return True
         return any([not await self.is_closed(key) for key in blocked_by])
-
-    async def list_open(self: GitHubIssuesSource, running: Collection[str] = ()) -> list[TaskView]:
-        """Every open issue of the repository carrying a `fact:*` label, in GitHub's order (newest first)."""
-        gate = asyncio.Semaphore(CONCURRENT_READS)
-
-        async def read(client: httpx.AsyncClient, issue: dict[str, Any]) -> TaskView:
-            async with gate:
-                return await self._view(client, issue, running)
-
-        async with self._client(self.repo) as client:
-            issues = [issue async for issue in self._open_issues(client)]
-            return list(await asyncio.gather(*(read(client, issue) for issue in issues)))
 
     async def view(self: GitHubIssuesSource, key: str, running: Collection[str] = ()) -> TaskView | None:
         """Issue `key` of this repository, open or closed; None for a PR or another source's key."""

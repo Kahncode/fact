@@ -1,7 +1,7 @@
 """
 The one place `fact.sdk` schedules an activity: from its `ActivitySpec` in `fact.core.activity_contract`.
 
-Every step helper goes through `call_activity` (through `FactWorkflow._activity`), so no workflow or helper sets a
+Every step helper goes through `call_activity` (through `Run.activity`), so no workflow or helper sets a
 queue, timeout, heartbeat, retry or cancellation type by hand. A `workspace` activity goes to the queue its
 `WorkspaceHandle` names (the runner machine that prepared it), and `prepare_workspace` before the run has a handle to its
 pool's `runner-<pool>`, where any runner with a free slot takes it; a `control` one to the control queue. The heartbeat timeout is the framework's: the worker

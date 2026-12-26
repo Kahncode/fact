@@ -1,7 +1,7 @@
 """
 Artifact store: files (logs, transcripts, diffs) kept outside the DB and addressed by key.
 
-A store scrubs every text artifact it is given before storing it (`put_bytes`, `put_file`, `put_stream`;
+A store scrubs every text artifact it is given before storing it (`put_bytes`, `put_stream`;
 `docs/spec/secrets.md`, Secrets are scrubbed on write): a UTF-8 text goes through `fact.core.secrets` with the secrets
 the process holds (`held`), anything else is stored as is. A failed scan raises `SecretsError` and stores nothing. The
 one exception is what a runner wrote, which it scrubbed itself: its presigned upload to the local store
@@ -110,8 +110,6 @@ class ArtifactStore(Protocol):
 
     def put_bytes(self, key: str, data: bytes) -> None: ...
 
-    def put_file(self, key: str, path: Path) -> None: ...
-
     async def put_stream(self, key: str, chunks: AsyncIterable[bytes], *, scrub: bool = True) -> None: ...
 
     def open(self, key: str) -> BinaryIO: ...
@@ -216,9 +214,6 @@ class LocalArtifactStore:
         data = scrubbed(data, self.held)
         with self._atomic(key) as (f, _):
             f.write(data)
-
-    def put_file(self, key: str, path: Path) -> None:
-        self.put_bytes(key, path.read_bytes())
 
     async def put_stream(self, key: str, chunks: AsyncIterable[bytes], *, scrub: bool = True) -> None:
         if scrub:

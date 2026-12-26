@@ -11,12 +11,3 @@ export const STATUS_FILL: Record<Status, string> = {
   passed: "bg-status-passed",
   failed: "bg-status-failed",
 };
-
-/** Each status' border, for a run graph node (its 2 px border is its status). */
-export const STATUS_BORDER: Record<Status, string> = {
-  queued: "border-status-queued",
-  waiting: "border-status-waiting",
-  running: "border-status-running",
-  passed: "border-status-passed",
-  failed: "border-status-failed",
-};

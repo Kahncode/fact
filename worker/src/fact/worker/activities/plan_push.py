@@ -21,7 +21,6 @@ import time
 
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
-from fact.core.logging import get_logger
 from fact.core.types import RepoCheckout
 from fact.worker.activities.land_plan import LandPlanActivities
 from fact.worker.activities.push_common import (
@@ -39,7 +38,6 @@ from fact.worker.workspace_git import WorkspaceGit, branch_heads
 from temporalio import activity
 
 CHECKPOINT_STAGE = "checkpoint"
-log = get_logger(__name__)
 
 
 class PlanPushActivities(LandPlanActivities):

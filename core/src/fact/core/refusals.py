@@ -24,7 +24,6 @@ MACHINE_REFUSED = (
 )
 FACTORY_REFUSED = "factory_refused:"  # `factory_refused:<cause>:<subject>`
 FACTORY_PROBLEM_PREFIXES = (MACHINE_REFUSED, FACTORY_REFUSED)
-REFUSAL_PREFIXES = (VERSION_REFUSED, *FACTORY_PROBLEM_PREFIXES)
 
 
 class RefusalClass(StrEnum):
@@ -35,7 +34,6 @@ class RefusalClass(StrEnum):
 
 
 SETTLED_CLASSES = frozenset({RefusalClass.PROJECT, RefusalClass.FACTORY})  # a commit settles them: one per home SHA
-FACTORY_PROBLEMS = frozenset({RefusalClass.FACTORY, RefusalClass.MACHINE})  # addressed to the factory
 
 
 class Refusal(BaseModel):

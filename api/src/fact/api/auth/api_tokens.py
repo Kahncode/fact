@@ -24,7 +24,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 PREFIX = "fact_api_"  # tells an API token apart from other Bearer tokens, and in a leaked secret scan
 TOKEN_BYTES = 32
 TOUCH_EVERY = timedelta(seconds=30)
-LIFETIMES = (30, 90, 365)  # days a token may be made for
 
 
 @dataclass(frozen=True)

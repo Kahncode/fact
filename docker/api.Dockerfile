@@ -1,6 +1,6 @@
 # The `api` image (`docs/guides/deploy.md`): the FastAPI app serving the built UI, migrations (`python -m
 # fact.core.migrate`, the pre-deploy command in .railway/railway.py) and the task sync (`python -m fact.api.sync`, the
-# `sync` cron service). Build from the repository root: docker build -f docker/api.Dockerfile .
+# always-on `sync` service). Build from the repository root: docker build -f docker/api.Dockerfile .
 
 # The UI's brand images (web/public/brand/*.png, the pencil masks in web/public/brand/pencil/) are in git LFS, and Railway builds from a GitHub checkout without it,
 # so they arrive as pointer files: this stage swaps each pointer under web/public/ for its object, from GitHub's LFS

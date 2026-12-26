@@ -107,7 +107,7 @@ class LocalRunner(LocalClones):
         )
 
     def capabilities(self) -> RunnerCapabilities:
-        return RunnerCapabilities(name=PROFILE, isolation="none", runs_as_user=True, supports_resume=True)
+        return RunnerCapabilities(name=PROFILE, isolation="none")
 
     def _root(self, run_id: str) -> Path:
         """Return the run folder, derived from the id so a handle can never point teardown elsewhere."""

@@ -72,12 +72,6 @@ def import_workflow_modules(fact_dir: Path) -> tuple[dict[str, ModuleType], list
     return modules, problems
 
 
-def import_workflows(fact_dir: Path) -> tuple[list[type[FactWorkflow]], list[Problem]]:
-    """Import every workflow file under a module name of its own; the workflows found and the files that failed."""
-    modules, problems = import_workflow_modules(fact_dir)
-    return [cls for module in modules.values() for cls in workflow_classes(module)], problems
-
-
 def _agents(cls: type[FactWorkflow]) -> list[Agent[Any] | Interactive[Any]]:
     """Every agent session the workflow runs: an `Agent` or `Interactive` declared, a `ChangeSet`'s, a `Checks` fix."""
     agents: list[Agent[Any] | Interactive[Any]] = []

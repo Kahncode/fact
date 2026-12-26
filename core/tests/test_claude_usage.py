@@ -2,7 +2,7 @@ import http.client
 import json
 import time
 import urllib.error
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Self
 
@@ -56,13 +56,10 @@ def test_parse_rate_limit_info() -> None:
     assert parse_rate_limit_info({}).windows == ()
 
 
-def test_blocked_and_resume_at() -> None:
+def test_blocked_windows_are_those_at_the_threshold() -> None:
     usage = parse_oauth_usage(OAUTH)
     assert usage.blocked(0.9) == ()
-    assert usage.resume_at(0.9) is None
     assert [w.name for w in usage.blocked(0.5)] == ["five_hour"]
-    assert usage.resume_at(0.5, margin=timedelta(0)) == usage.windows[0].resets_at
-    assert usage.resume_at(0.3, margin=timedelta(minutes=1)) == usage.windows[1].resets_at + timedelta(minutes=1)
 
 
 def test_rejected_window_is_blocked_below_threshold() -> None:

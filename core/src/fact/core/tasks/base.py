@@ -193,16 +193,12 @@ class TaskSource(Protocol):
         """Whether every task in `task.depends_on` is done."""
         ...
 
-    async def list_open(self, running: Collection[str] = ()) -> list[TaskView]:
+    async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
         """
-        Return every open task with its state (`fact.core.tasks.views.open_state`).
+        Return task `key` with its state (`fact.core.tasks.views.open_state`), open or closed; None when there is none.
 
         `running` holds the keys of the tasks fact has a run of in progress (queued, running or waiting).
         """
-        ...
-
-    async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
-        """Return task `key` as `list_open` shows it, open or closed; None when the source has no such task."""
         ...
 
     async def untrusted(self, key: str) -> Distrust | None:
