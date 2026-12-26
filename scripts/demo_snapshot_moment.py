@@ -2,7 +2,7 @@
 The demo snapshot's moment (`docs/spec/demo.md`, The demo: one moment): the project as it was at `--at`.
 
 Whatever was created after it is cut: runs and their steps, outputs, notifications, messages and instructions, tasks
-no run kept names, and what the Improve tab reads (benchmark tasks and points, exposures, scores and scorers); a
+no run kept names, and what the Improve tab reads (benchmark tasks and points, comparisons, exposures, scores and scorers); a
 benchmark task or a scorer deleted later is there again. What was still open then is open again: a run, a step, a notification resolved or read later, a
 task closed later, a change set merged or closed later; a step that started later is cut, and a run that started later
 is queued. Old task labels were not recorded, so the queue is rebuilt: a task whose first run started after the moment
@@ -17,6 +17,7 @@ from typing import Any
 from fact.api.mirror.issue import TRUSTED
 from fact.api.run_predicates import MergedBy, merged_by
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun, BenchmarkTask
+from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunOutcome, RunStatus, StepStatus
 from fact.core.exposures import RunExposure
@@ -158,11 +159,20 @@ def _events(session: Session, at: datetime) -> dict[str, int]:
 
 
 def _improve(session: Session, at: datetime) -> dict[str, int]:
-    """Cut the benchmark tasks and points, exposures, scores and scorers made later; bring back those deleted later."""
+    """
+    Cut the benchmark tasks and points, comparisons, exposures, scores and scorers made later.
+
+    Bring back those deleted later; a comparison that ended later goes on.
+    """
     later = select(BenchmarkPoint.id).where(BenchmarkPoint.created_at > at)
     session.execute(delete(BenchmarkRun).where(BenchmarkRun.point_id.in_(later)))
+    later = select(Comparison.id).where(Comparison.started_at > at)
+    session.execute(delete(ComparisonTask).where(ComparisonTask.comparison_id.in_(later)))
+    for row in session.scalars(select(Comparison).where(Comparison.ended_at > at)):
+        row.ended_at = row.ending = row.end_reason = None
     cut = 0
     for model, column in (
+        (Comparison, Comparison.started_at),
         (BenchmarkTask, BenchmarkTask.created_at),
         (BenchmarkPoint, BenchmarkPoint.created_at),
         (RunExposure, RunExposure.recorded_at),
@@ -175,7 +185,7 @@ def _improve(session: Session, at: datetime) -> dict[str, int]:
         for row in session.scalars(select(model).where(model.deleted_at > at)):
             row.deleted_at = None
             back += 1
-    return {"benchmark tasks, points, exposures, scores and scorers cut": cut, "deleted later, kept": back}
+    return {"benchmark tasks, points, comparisons, exposures, scores and scorers cut": cut, "deleted later, kept": back}
 
 
 def _tasks(session: Session, at: datetime, first_start: dict[str, datetime], named: set[str]) -> dict[str, int]:

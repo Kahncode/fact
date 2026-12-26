@@ -71,7 +71,7 @@ class RunStart(BaseModel):
     # false: the new run gets no handoff note, as after a forced stop (its last run wrote none, and an older run's note
     # predates the work it pushed)
     handoff: bool = True
-    # a person's instructions for this run (Run now): stored pending just before the start, which takes them with any
+    # a person's instructions for this run (Run now): stored pending with the run's row, which takes them with any
     # a release left (`fact.api.run_instructions`)
     instructions: str = Field(default="", max_length=run_instructions.INSTRUCTIONS_MAX_CHARS)
     # fact's own restart of this run of the task (a lost run, an upgrade's), no person's start: a pause and the budget
@@ -130,7 +130,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     gets no handoff note and is never restarted (`restart_of` refuses it); `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
     `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
     (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
-    gets the variant its point forces. `prepared`: the session prepared while its person typed, whose id and pool the
+    gets the variant its comparison forces. `prepared`: the session prepared while its person typed, whose id and pool the
     run takes. `forced`: the variant Run on a task forces (`fact.api.forced_starts`). The run's pool is picked among
     its project's here (`fact.api.start_pools`), a restart's as it is granted its slot.
 
@@ -174,9 +174,7 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
     bases = dry_bases(found, dry)
     if restart and found.check.task.needs_human:  # the hold the stop added (`docs/spec/upgrades.md`)
         await release_for_restart(settings, session, found)
-    # pending until a start takes them: this one, or the next if it fails
-    await run_instructions.add(session, found.ref.name, found.check.task.key, author, body.instructions)
-    await session.commit()
+    await session.commit()  # no lock is held from here: `_reserve` takes the task's, for its check and insert alone
     run_id = prepared.run_id if prepared else None
     again = asked if waiting else None  # what a start that waited waits with again when Temporal does not take it
     maybe_started = waiting is not None and await was_asked(session, waiting)
@@ -197,6 +195,8 @@ async def start_task(  # noqa: PLR0913, PLR0915 - the start's options, each a ke
                 benchmark=benchmark,
                 run_id=run_id,
                 pool=None if restart else pool.name,
+                author=author,
+                instructions=body.instructions,  # pending until a start takes them: this one, or the next if it fails
             )
         )
         run_id = waiting = None  # a start Temporal refuses takes the next id

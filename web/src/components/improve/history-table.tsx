@@ -9,8 +9,7 @@ import { change } from "@/lib/improve";
 import type { Column } from "@/lib/table";
 
 // A benchmark task's history (docs/spec/benchmarks.md, The Benchmarks view), newest first: what changed, the runs that
-// followed, each a dot linking to its run, and what they measured with the change since the version before. A
-// comparison's lines are its variants, each against the default's runs, with every version its runs ran on.
+// followed, each a dot linking to its run, and what they measured with the change since the version before.
 
 type Point = Schemas["PointOut"];
 
@@ -66,28 +65,10 @@ const WHAT: Column<HistoryEntry> = {
     `${entry.number === undefined ? "" : `${String(entry.number)}. `}${changesText(entry.changes)}`,
 };
 
-const VARIANT: Column<HistoryEntry> = {
-  id: "variant",
-  header: "Variant",
-  className: "font-mono",
-  cell: (entry) => entry.point.variant,
-  item: "title",
-};
-
-const VERSIONS: Column<HistoryEntry> = {
-  id: "versions",
-  header: "Ran on",
-  className: "text-muted-foreground",
-  cell: (entry) => (entry.changes.length > 0 ? <Changes changes={entry.changes} /> : "—"),
-};
-
-function columns(
-  project: string,
-  score: Measure | undefined,
-  compared: boolean,
-): Column<HistoryEntry>[] {
+function columns(project: string, score: Measure | undefined): Column<HistoryEntry>[] {
   return [
-    ...(compared ? [VARIANT, VERSIONS] : [NUMBER, WHAT]),
+    NUMBER,
+    WHAT,
     {
       id: "runs",
       header: "Runs",
@@ -114,20 +95,17 @@ export function HistoryTable({
   project,
   entries,
   score,
-  compared,
 }: {
   project: string;
   /** Oldest first. */
   entries: readonly HistoryEntry[];
   /** The score shown beside cost and time, if the runs have any. */
   score: Measure | undefined;
-  /** The lines are a comparison's: each says its variant. */
-  compared: boolean;
 }) {
   return (
     <DataTable
       label="History"
-      columns={columns(project, score, compared)}
+      columns={columns(project, score)}
       rows={[...entries].reverse()}
       rowKey={(entry) => String(entry.point.id)}
       minWidth="min-w-[44rem]"

@@ -65,7 +65,7 @@ def _raise_on_first(task: TaskInfo) -> str | BaseException:
 
 
 async def _sync(app: FastAPI, github: MirrorGitHub) -> None:
-    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
 
 
 async def _held(client: AsyncClient) -> list[tuple[str, str, bool]]:

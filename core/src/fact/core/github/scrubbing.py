@@ -13,7 +13,7 @@ each `scrubbed_posts()` collector open in the current context, which is how the 
 """
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -85,7 +85,7 @@ _collectors: ContextVar[tuple[list[ScrubbedField], ...]] = ContextVar("github_sc
 
 
 @contextmanager
-def scrubbed_posts() -> Iterator[list[ScrubbedField]]:
+def scrubbed_posts() -> Generator[list[ScrubbedField]]:
     """Collect what the GitHub writes made in this context scrubbed, until the block ends (collectors nest)."""
     found: list[ScrubbedField] = []
     token = _collectors.set((*_collectors.get(), found))
@@ -168,7 +168,7 @@ class ScrubbingClient(httpx.AsyncClient):
         super().__init__(*args, **kwargs)
         self._token = token
 
-    async def request(  # type: ignore[override] - the same call, its JSON body scrubbed first
+    async def request(
         self,
         method: str,
         url: httpx.URL | str,

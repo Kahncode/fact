@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 
 // A gate's chat (docs/spec/asking-a-person.md, Talking it through; `fact.api.routers.gate_chats`): read it, start it.
@@ -12,16 +12,12 @@ import type { QuestionAnswer } from "@/lib/chat-questions";
 export function gateChatQuery(runId: string, gateId: string) {
   return queryOptions({
     queryKey: ["runs", "gate-chat", runId, gateId],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET(
-        "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
-        {
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/runs/{run_id}/gates/{gate_id}/chat", {
           params: { path: { run_id: runId, gate_id: gateId } },
-        },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+        }),
+      ),
   });
 }
 
@@ -29,7 +25,7 @@ export function gateChatQuery(runId: string, gateId: string) {
 export function useStartGateChat() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       runId,
       gateId,
       message,
@@ -40,17 +36,13 @@ export function useStartGateChat() {
       message: string;
       /** Instead of a message, the answers to what the agent asked. */
       answers?: QuestionAnswer[];
-    }) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
-        {
+    }) =>
+      answered(
+        api.POST("/api/v1/runs/{run_id}/gates/{gate_id}/chat", {
           params: { path: { run_id: runId, gate_id: gateId } },
           body: { message, answers, choice: null },
-        },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+        }),
+      ),
     onSuccess: () => client.invalidateQueries({ queryKey: ["runs"] }),
   });
 }

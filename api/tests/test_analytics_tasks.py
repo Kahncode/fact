@@ -50,7 +50,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitH
 
 async def _member(app: FastAPI, github: MirrorGitHub) -> tuple[AsyncClient, int, int]:
     """Mirror the issues; return a member's client, their user id and the project's id."""
-    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
     async with app.state.sessions() as session, session.begin():
         row = await session.scalar(select(Project).where(Project.name == PROJECT))
         assert row is not None

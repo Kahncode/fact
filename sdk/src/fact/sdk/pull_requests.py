@@ -230,7 +230,7 @@ class PullRequestSteps(Component):
             return "refused"
         run = self.run
         spec = MergeChangeSetInput(run_id=run.input.run_id, prs=list(prs), method=method)
-        merged: MergeResult = await run.activity(MERGE_CHANGE_SET, spec, str)  # type: ignore[assignment]
+        merged: MergeResult = await run.activity(MERGE_CHANGE_SET, spec, str)  # ty: ignore[invalid-assignment] - the activity returns a `MergeResult`, which is no class to ask for
         run.merged_by_fact = run.merged_by_fact or merged == "merged"
         if merged == "merged":
             run.fact_merged |= {(pr.repo, pr.number) for pr in prs}

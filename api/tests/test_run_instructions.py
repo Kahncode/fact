@@ -48,7 +48,7 @@ async def test_the_next_started_run_takes_a_releases_and_its_own_instructions_on
     assert (await client.post(RELEASE, json={"instructions": "   "})).status_code == HTTPStatus.OK  # blank: nothing
     assert (await client.post(RELEASE)).status_code == HTTPStatus.OK  # no body, as before
     fake = FailingClient(RPCError("nope", RPCStatusCode.UNAVAILABLE, b""))
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
 
     failed = await start(client, task_key=TASK)  # never reached Temporal: takes nothing
     assert failed.status_code == HTTPStatus.BAD_GATEWAY, failed.text
@@ -86,7 +86,7 @@ async def test_instructions_over_the_limit_are_refused_not_cut(app: FastAPI, cli
 
 async def test_starting_again_after_a_failed_start_gives_the_same_text_once(app: FastAPI, client: AsyncClient) -> None:
     fake = FailingClient(RPCError("nope", RPCStatusCode.UNAVAILABLE, b""))
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
 
     failed = await start(client, task_key=TASK, instructions="Use the new key.")
     assert failed.status_code == HTTPStatus.BAD_GATEWAY, failed.text

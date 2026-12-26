@@ -126,22 +126,27 @@ def _inherited(unset: tuple[str, ...]) -> dict[str, str]:
 
 def _popen(argv: list[str], env: dict[str, str], log: Path) -> subprocess.Popen[bytes]:
     with log.open("ab") as out:  # the child keeps its own handle; append keeps the last crash's output
-        kwargs: dict = {
-            "stdin": subprocess.DEVNULL,
-            "stdout": out,
-            "stderr": subprocess.STDOUT,
-            "env": env,
-        }
+
+        def opened(flags: int = 0) -> subprocess.Popen[bytes]:
+            return subprocess.Popen(  # noqa: S603
+                argv,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                env=env,
+                creationflags=flags,
+                start_new_session=not IS_WINDOWS,
+            )
+
         if not IS_WINDOWS:
-            return subprocess.Popen(argv, start_new_session=True, **kwargs)  # noqa: S603
+            return opened()
         # No console window, no Ctrl-C from ours; leave a job (`uv run`'s) that would kill it with us, if allowed.
         flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
         try:
-            breakaway = flags | subprocess.CREATE_BREAKAWAY_FROM_JOB
-            return subprocess.Popen(argv, creationflags=breakaway, **kwargs)  # noqa: S603
+            return opened(flags | subprocess.CREATE_BREAKAWAY_FROM_JOB)
         except PermissionError:  # the job forbids breaking away
             sys.stderr.write(f"warning: {argv[0]} starts inside fact dev's job; killing fact dev will kill it too\n")
-            return subprocess.Popen(argv, creationflags=flags, **kwargs)  # noqa: S603
+            return opened(flags)
 
 
 def start(spec: ChildSpec, run_dir: RunDir) -> Child:

@@ -27,6 +27,7 @@ from fact.api.push.delivery import SEEN_FOR, deliver
 from fact.api.push.waiting import waiting_on
 from fact.api.push.web_push import refused_subscription
 from fact.core.access_models import User
+from fact.core.db import changed_rows
 from fact.core.model_columns import utcnow
 from fact.core.push_models import OpenView, PushDevice
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
@@ -142,7 +143,7 @@ async def set_view(view_id: ViewId, body: ViewIn, request: Request, session: Ses
         return
     word = {"chat_run_id": body.chat_run_id, "in_use": body.in_use, "seen_at": now}
     said_again = update(OpenView).where(OpenView.user_id == user_id, OpenView.id == view_id).values(word)
-    if not (await session.execute(said_again)).rowcount:  # type: ignore[attr-defined]
+    if not await changed_rows(session, said_again):
         old = delete(OpenView).where(OpenView.user_id == user_id, OpenView.seen_at <= now - SEEN_FOR)
         await session.execute(old)  # tabs that ended without a word
         try:

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from fact.core.settings import Settings
-from sqlalchemy import URL, MetaData, String, event
+from sqlalchemy import URL, CursorResult, MetaData, String, UpdateBase, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.ext.compiler import compiles
@@ -53,6 +53,15 @@ def _byte_order(element: byte_order, compiler: SQLCompiler, **kw: Any) -> str:  
 @compiles(byte_order, "postgresql")
 def _byte_order_postgres(element: byte_order, compiler: SQLCompiler, **kw: Any) -> str:  # noqa: ANN401
     return f'{compiler.process(element.clauses, **kw)} COLLATE "C"'
+
+
+async def changed_rows(session: AsyncSession, statement: UpdateBase) -> int:
+    """Run an UPDATE or a DELETE and return how many rows it changed; the caller commits."""
+    result = await session.execute(statement)
+    if not isinstance(result, CursorResult):  # `AsyncSession.execute` promises only a `Result`, which counts nothing
+        msg = f"no row count from {statement}"
+        raise TypeError(msg)
+    return result.rowcount
 
 
 def database_url(settings: Settings) -> URL:

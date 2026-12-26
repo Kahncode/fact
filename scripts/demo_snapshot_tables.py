@@ -62,7 +62,13 @@ KEPT: dict[str, frozenset[str]] = {
         "id", "project_id", "task_key", "config_version", "fact_version", "experiment", "variant", "repetitions",
         "created_at",
     }),
-    "benchmark_runs": frozenset({"run_id", "point_id", "scorers"}),
+    # who started or stopped one is a person: left out
+    "comparisons": frozenset({
+        "id", "project_id", "experiment", "variants", "runs_each", "scorers", "config_version", "fact_version",
+        "started_at", "ended_at", "ending", "end_reason",
+    }),
+    "comparison_tasks": frozenset({"id", "comparison_id", "task_key", "left_out"}),
+    "benchmark_runs": frozenset({"run_id", "point_id", "scorers", "comparison_id"}),
     "run_exposures": frozenset({"id", "run_id", "experiment", "variant", "stage", "recorded_at"}),
     "run_scores": frozenset({
         "id", "run_id", "name", "value", "scorer", "scorer_version", "scoring_run_id", "note", "recorded_at",
@@ -86,6 +92,8 @@ _PROJECT_ROWS = {
     "pending_instructions": "project_id = :project_id",
     "benchmark_tasks": "project_id = :project_id",
     "benchmark_points": "project_id = :project_id",
+    "comparisons": "project_id = :project_id",
+    "comparison_tasks": "comparison_id IN (SELECT id FROM comparisons)",
     "benchmark_runs": "run_id IN (SELECT id FROM runs) AND point_id IN (SELECT id FROM benchmark_points)",
     "run_exposures": "run_id IN (SELECT id FROM runs)",
     "run_scores": "run_id IN (SELECT id FROM runs) AND (scoring_run_id IS NULL OR scoring_run_id IN (SELECT id FROM runs))",

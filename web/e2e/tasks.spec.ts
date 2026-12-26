@@ -3,7 +3,7 @@ import { expectNoSidewaysScroll, openFilters, PHONE } from "./phone";
 
 // The Tasks tab against the seeded API (`scripts/seeded_api.py`), whose project `demo` takes its tasks from the fake
 // GitHub's issues of `example/demo` (`scripts/seeded_github.py`), mirrored at its start: #1 ready, #2 blocked by #3 and held for a person,
-// #3 planned, #4 a human task, due; `demo` is paused, so the ready ones are held, and #1 shows in Next up as the queue would run it. The
+// #3 planned, #4 a human task, due, #5 done; `demo` is paused, so the ready ones are held, and #1 shows in Next up as the queue would run it. The
 // chats' four session tasks (`scripts/seeded_chats.py`) are open too.
 
 test("All tasks lists every task in the Queue's table, and searches fact's copy", async ({

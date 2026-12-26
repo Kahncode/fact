@@ -131,6 +131,6 @@ def route_class(route: APIRoute) -> AuthClass:
     """Return the one class `route` declares; raise `UnclassedRouteError` otherwise."""
     classes = route_classes(route.dependencies)
     if len(classes) != 1:
-        msg = f"{sorted(route.methods)} {route.path} declares {len(classes)} auth classes, not one"
+        msg = f"{sorted(route.methods or ())} {route.path} declares {len(classes)} auth classes, not one"
         raise UnclassedRouteError(msg)
     return classes[0]

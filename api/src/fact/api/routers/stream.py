@@ -26,7 +26,7 @@ import asyncio
 import codecs
 import contextlib
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from enum import StrEnum
 from typing import Annotated
 
@@ -212,6 +212,11 @@ def _stream_output(request: Request, step: Step, name: OutputName, start: int) -
     return EventSourceResponse(reader.events(start), ping=PING_SECONDS)
 
 
+def _next_piece(pieces: Iterator[bytes]) -> bytes:
+    """Return the next piece, empty at the end."""
+    return next(pieces, b"")
+
+
 class _OutputReader:
     """Follows one output file: sends what it holds past an offset, waits for appends, ends with the step."""
 
@@ -248,14 +253,15 @@ class _OutputReader:
         if stat is not None and stat == self.sent:
             return
         try:
-            start, pieces = 0, iter(())  # an empty or missing file is not read
+            start = 0
+            pieces: Iterator[bytes] = iter(())  # an empty or missing file is not read
             if stat is not None and stat.size:
                 start, pieces = await asyncio.to_thread(text_from, self.store, self.key, self.position)
             if start < self.position:  # it holds less than was sent: emptied for a retried attempt
                 self.position = 0
                 self.decoder.reset()
                 yield ServerSentEvent(data='{"offset": 0}', event="reset")
-            while data := await asyncio.to_thread(next, pieces, b""):
+            while data := await asyncio.to_thread(_next_piece, pieces):
                 self.position += len(data)
                 if text := self.decoder.decode(data):
                     yield self._output(text)

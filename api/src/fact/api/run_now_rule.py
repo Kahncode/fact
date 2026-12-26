@@ -18,7 +18,7 @@ def closed_refusal(key: str) -> str:
     return f"{key} is closed: reopen it to run it again"
 
 
-def never_run_refusal(key: str, labels: Sequence[str]) -> str | None:
+def never_run_refusal(key: str, labels: list[str] | tuple[str, ...]) -> str | None:
     """Why no start but a chat's ever runs the task: a planning session's, a gate's chat's or a person's own."""
     if is_session_task(key):
         return f"{key} is a planning session: it only runs its planning (Plan on its page)"
@@ -29,7 +29,7 @@ def never_run_refusal(key: str, labels: Sequence[str]) -> str | None:
     return None
 
 
-def own_refusal(key: str, labels: Sequence[str], *, closed: bool) -> str | None:
+def own_refusal(key: str, labels: list[str] | tuple[str, ...], *, closed: bool) -> str | None:
     """
     Why the task itself may not be started by hand: closed, never run by fact, held, an idea or not marked ready.
 
@@ -63,7 +63,7 @@ def waiting_refusal(key: str, waiting_on: Sequence[str]) -> str:
 
 def run_now_refusal(  # noqa: PLR0913 - one argument per fact the rule reads
     key: str,
-    labels: Sequence[str],
+    labels: list[str] | tuple[str, ...],
     *,
     closed: bool,
     running: bool,

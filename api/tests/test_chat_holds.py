@@ -58,7 +58,7 @@ async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastA
 async def _mirror(app: FastAPI, acme_app: FakeApp) -> None:
     """Mirror acme's issues, as the task sync does."""
     await changed_since(app)
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
 
 
 @pytest.fixture(autouse=True)

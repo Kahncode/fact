@@ -71,7 +71,7 @@ def _spec(route: str) -> LabelChangeSetInput:
         branch="fact/x",
         title="feat: widget",
         body="Adds the widget.",
-        classification=Classification(route=route, risk="low", door="two_way"),  # type: ignore[arg-type]
+        classification=Classification(route=route, risk="low", door="two_way"),
     )
     return LabelChangeSetInput(run_id="r1", change_set=change_set, prs=[PR])
 

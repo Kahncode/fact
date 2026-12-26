@@ -50,6 +50,7 @@ uv run alembic -c core/alembic.ini upgrade head
 - Use only column types SQLite and Postgres both have, and `_ts` (`UTCDateTime`) for every timestamp.
 - A new text or JSON column goes in the scrubbed or the exempt list of `api/src/fact/api/scrubbed_columns.py`.
 - An unknown cost is NULL, never 0, and usage is only what a harness reported.
+- How many rows an `UPDATE` or a `DELETE` changed is `changed_rows(session, statement)` (`fact.core.db`), which runs it; the caller commits. `AsyncSession.execute` is typed to return a `Result`, which has no `rowcount`.
 
 ### Types and payloads
 
@@ -91,6 +92,7 @@ fact's docs for a person's own coding agent (`docs/spec/site.md`, Docs) are Mark
 
 - Call `configure_logging` once at process start, get loggers with `get_logger`, and wrap run and step work in `bind_run`.
 - Calls to the API go through the retrying clients (`fact.worker.client.api_http`, `fact.cli.api_client.make_client`), so an API restart fails nothing.
+- The worker and the CLI build the API's URLs with `fact.core.api_paths` (`api_path`, `API_PREFIX`), never a written-out `/api/v1`.
 
 ### GitHub
 

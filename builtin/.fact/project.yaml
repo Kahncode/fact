@@ -4,4 +4,4 @@
 # name and the range below are read, so `python -m fact.sdk.check builtin/.fact` checks the folder.
 name: _builtin
 # The fact versions these workflows work with: they ship with fact, so this one.
-fact: ">=0.30"
+fact: ">=0.33"

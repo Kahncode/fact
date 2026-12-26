@@ -1,7 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 import type { ChatCommand } from "@/lib/chat-commands";
 import { COMMANDS_STALE_MS } from "@/lib/refresh-times";
 import { useSessionVariant } from "@/lib/session-variant";
@@ -14,10 +14,11 @@ export function commandsQuery(project: string) {
   return queryOptions({
     queryKey: ["projects", project, "commands"],
     queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/projects/{project}/commands", {
-        params: { path: { project } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
+      const data = await answered(
+        api.GET("/api/v1/projects/{project}/commands", {
+          params: { path: { project } },
+        }),
+      );
       return data.commands;
     },
     staleTime: COMMANDS_STALE_MS,

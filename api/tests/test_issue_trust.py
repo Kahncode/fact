@@ -54,7 +54,7 @@ async def temporal(app: FastAPI) -> FakeTemporal:
 async def _pass(app: FastAPI, github: MirrorGitHub) -> list[str]:
     """One sync pass, everything GitHub did among its changes, and the starts it made."""
     await changed_since(app)
-    report = await sync_and_start(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    report = await sync_and_start(app.state, FakeApp(github), Deadline(60))
     return report.started
 
 

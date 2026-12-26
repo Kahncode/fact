@@ -46,6 +46,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import ChangeSetState, NotificationType, StepOutcome
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
     from fact.core.harness_spec import Harness
+    from fact.core.notification_titles import merge_refused_title
     from fact.core.payload_text import cut_text
     from fact.core.review_inputs import PostCommentInput, ReviewEvent, WaitForReviewInput
     from fact.core.types import PRRef, RunResult
@@ -243,7 +244,7 @@ class ReviewWaitSteps(ReviewRequests):
     async def notify_merge_refused(self, event: ReviewEvent) -> None:
         """Tell a person an approved PR did not merge (branch protection, say): the run waits for them, once per review."""
         pr = event.pr
-        title = f"{self.run.input.task.key}: {pr.url} is approved, but GitHub refused the merge"
+        title = merge_refused_title(self.run.human.task_name, pr)
         body = f"@{event.reviewer} approved it; `{pr.head_sha}` did not merge. Merge or close it; the run waits for it."
         workflow.logger.warning("%s is approved, but GitHub refused the merge: waiting for a person", pr.url)
         await self.run.human.notify(

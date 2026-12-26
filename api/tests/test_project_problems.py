@@ -14,10 +14,12 @@ from fact.api.project_home import HomeAccessError
 from fact.api.project_problem_inbox import keep_all
 from fact.core import generations
 from fact.core.generations import Generation
+from fact.core.models import Run
 from fact.core.settings import REPO_ROOT
 from fastapi import FastAPI
 from httpx import AsyncClient
 from scheduler_env import add_run
+from sqlalchemy import select
 
 POOL = "fact/docker"
 PROBLEMS = "/api/v1/projects/fact/problems"
@@ -89,6 +91,53 @@ async def test_a_refusal_is_an_error_while_no_version_runs_and_a_warning_once_on
         REFUSAL["file"],
     )
     assert problem["notification_id"] is not None
+    assert problem["error"] == "fact-check failed: .fact/project.yaml line 3"  # the line's, with its file linked
+    assert problem["file"] == {
+        "text": ".fact/project.yaml, line 3",
+        "url": f"https://github.com/Kahncode/fact/blob/{'a' * 40}/.fact/project.yaml#L3",
+    }
+
+
+@pytest.mark.parametrize(
+    ("reason", "where", "line"),
+    [
+        (
+            "runner `studio-mac`: harness codex needs CODEX_API_KEY",
+            (None, None, None),
+            ("Runner not set up: `studio-mac`, pool `docker`", "harness codex needs CODEX_API_KEY", None),
+        ),
+        (
+            ".fact/workflows/standard.py, line 41: TypeError: boom",
+            (".fact/workflows/standard.py", 41, "b" * 40),
+            (
+                "Workflow code error stops pool `docker`",
+                "TypeError: boom",
+                f"https://github.com/Kahncode/fact/blob/{'b' * 40}/.fact/workflows/standard.py#L41",
+            ),
+        ),
+        (  # a base's or fact's own file: not in the home, so no link
+            ".fact/workflows/standard.py, line 41: TypeError: boom",
+            (".fact/workflows/standard.py", 41, None),
+            ("Workflow code error stops pool `docker`", "TypeError: boom", None),
+        ),
+    ],
+)
+async def test_a_pool_stopped_by_fact_says_what_is_wrong_and_the_whole_error_apart(
+    app: FastAPI,
+    client: AsyncClient,
+    reason: str,
+    where: tuple[str | None, int | None, str | None],
+    line: tuple[str | None, ...],
+) -> None:
+    await _heartbeat(client, "m1")
+    await add_run(client, 1, "fact:fact/a", project="fact", status="running")
+    async with app.state.sessions() as session:
+        run = (await session.scalars(select(Run))).one()
+        await pool_pauses.pause_misconfigured(session, POOL, reason, run, {}, where=where)
+
+    (problem,) = (await client.get(PROBLEMS)).json()
+
+    assert (problem["headline"], problem["error"], (problem["file"] or {}).get("url")) == line
 
 
 async def test_no_runner_connected_is_an_error_and_an_inbox_item_until_one_connects(

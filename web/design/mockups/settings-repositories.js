@@ -25,7 +25,7 @@
 
   /** The labels row's action: Sync labels, its answer or its error under it. */
   function syncLabels(sync, n) {
-    const answer = { done: `<p class="fx-help" role="status" style="color:var(--ink)">3 of 18 labels changed</p>`, error: errorBox("Could not sync the labels: the GitHub App lacks issues: write.") }[sync] ?? "";
+    const answer = { done: `<p class="fx-help" role="status" style="color:var(--ink)">3 of 18 labels changed</p>`, error: actionError("Could not sync the labels: the GitHub App lacks issues: write.") }[sync] ?? "";
     return `<div class="stack" style="gap:8px;align-items:${n ? "flex-start" : "flex-end"}">${btn("Sync labels", { size: "sm", icon: "sync", pending: sync === "pending" })}${answer}</div>`;
   }
   function checklist(checks, { sync, n, synced } = {}) {
@@ -45,7 +45,7 @@
   function confirmations(o, n) {
     const button = btn("Confirm", { size: "sm", icon: "confirm", disabled: !o.can, pending: o.pending });
     const shown = o.can ? button : P.tipped(button, REFUSED, n ? "left" : "right");
-    const side = `<div class="stack" style="gap:8px;align-items:${n ? "flex-start" : "flex-end"}">${shown}${o.error ? errorBox("Could not confirm it: GitHub did not answer.") : ""}</div>`;
+    const side = `<div class="stack" style="gap:8px;align-items:${n ? "flex-start" : "flex-end"}">${shown}${o.error ? actionError("Could not confirm it: GitHub did not answer.") : ""}</div>`;
     const words = `<div class="stack" style="gap:4px"><code style="font-size:14px">${DOCS}</code>${P.line(`Waits for a project admin who is admin on <code>${DOCS}</code> on GitHub.`)}${o.can ? "" : `<p style="font-size:12px;line-height:16px">${REFUSED}</p>`}</div>`;
     const intro = P.line("The project's config names these repositories, and no run gets a token for one until a project admin who is admin on it on GitHub confirms it.");
     const pad = !o.can && !n ? '<div style="height:48px"></div>' : !o.can ? '<div style="height:64px"></div>' : "";
@@ -70,11 +70,11 @@
   function body(state, n) {
     const s = STATES[state];
     const confirm =
-      s.confirm === "error" ? errorBox("Could not read the repositories waiting for confirmation.") : s.confirm ? confirmations(s.confirm, n) : "";
+      s.confirm === "error" ? errorBox("Could not read the repositories waiting for confirmation: the API did not answer.") : s.confirm ? confirmations(s.confirm, n) : "";
     const docs = s.confirm && s.confirm !== "error";
     let setup;
     if (s.setup === "loading") setup = loading("Reading the repository setup on GitHub…");
-    else if (s.setup === "error") setup = errorBox("Could not read the repository setup.");
+    else if (s.setup === "error") setup = errorBox("Could not read the repository setup: the API did not answer.");
     else setup = setupSection(HOME, "home · task repository", CHECKS, { sync: s.sync, synced: s.synced, n }) + (docs ? setupSection(DOCS, "repository", DOCS_CHECKS, { n }) : "");
     return confirm + setup;
   }

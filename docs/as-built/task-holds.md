@@ -154,7 +154,7 @@ A person can release it too: the task is routed again at once. A person's own st
 
 A person can say something to the task's next run when they release it or start it with Run now (`api/src/fact/api/run_instructions.py`).
 
-The text is stored pending, with its author and time, in the release's transaction or just before the start. Blank text stores nothing. Text over the limit of a gate's note is refused (422), never cut.
+The text is stored pending, with its author and time, in the release's transaction or in the one that inserts the run's row, so a start refused because the task already has a run stores nothing. Blank text stores nothing. Text over the limit of a gate's note is refused (422), never cut.
 
 The author is the person's GitHub login, `factory admin` for an email sign-in without one, or `you` locally: never an email address, which a public project would show.
 

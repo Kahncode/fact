@@ -31,6 +31,7 @@ from fact.sdk.sessions import INTERRUPTED
 from fact.sdk.steering import STEERING_HEADING
 from gate_harness import answer, open_gate
 from standard_question_fakes import blocked
+from standard_variants import OnlyImplements
 from steering_fakes import AT, INSTRUCTION, TEXT, SteeringFakes, _implement_running, _recorded, _with_text, started
 
 
@@ -90,13 +91,14 @@ async def test_a_worker_restart_between_the_signal_and_the_delivery_neither_lose
 ) -> None:
     # handed, never seen taken; the worker stops; the attempt's events file says whether the session had it
     fakes = SteeringFakes(takes=False, interrupted=True, found=found)
-    async with started(fakes, f"run-steer-restart-{delivery}", cached=False) as handle:  # every task replays
+    run_id = f"run-steer-restart-{delivery}"
+    async with started(fakes, run_id, OnlyImplements, cached=False) as handle:  # every task replays
         await _implement_running(fakes)
         await handle.signal(INSTRUCT, INSTRUCTION)
         result: RunResult = await handle.result()
         status = await handle.query(STATUS, result_type=WorkflowStatus)
 
-    assert result.outcome == RunOutcome.SUCCEEDED
+    assert result.outcome == RunOutcome.NOTHING_TO_DO  # it went on to its end: `OnlyImplements` opens no PR
     first, resumed = (s for s in fakes.of(AGENT_STEP) if s.prompt_name == "implement")
     assert (resumed.attempt, resumed.resume_session_id) == (first.attempt + 1, "s-1")
     (asked,) = fakes.of(STEERING_DELIVERED)

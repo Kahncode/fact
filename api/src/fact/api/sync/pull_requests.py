@@ -63,7 +63,7 @@ class PrReads:
     budgets: Budgets
 
 
-def finished_open_change_sets(skip: Collection[str] = ()) -> Select[tuple[RunOutputRow]]:
+def finished_open_change_sets(skip: Collection[str] = ()) -> Select[RunOutputRow]:
     """Select the open change sets of finished runs but those of the projects `skip`, the longest unread first."""
     skipped = select(Project.id).where(Project.name.in_(skip))
     return (

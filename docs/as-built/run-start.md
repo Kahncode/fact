@@ -135,9 +135,13 @@ Why a run and not a note on the task: the open run is what wakes the project, an
 
 The run is inserted as `queued` before Temporal is asked, so a workflow of a run always has its row. The row holds its slot from then on, and a scheduled task's fire is consumed in the same commit.
 
-The check for a run already going reads before it inserts, and no unique index backs it, so two starts in the same instant can both pass. Why: starts by hand are rare enough, and an index would have to handle runs that never reached Temporal.
+A task has at most one run going, however its starts race. The check for an active run is made early, to refuse before routing, and again in the transaction that inserts the row, under the task's lock (`fact.api.task_start_lock`): a transaction-level advisory lock on Postgres, keyed by the project and the task, and on SQLite its one write lock. The second of two starts waits for the first to commit, then answers 409 naming its run; the scheduler goes on to its next candidate.
 
-The workflow id is `run-<safe task key>-<n>`, `n` one past the highest ever used for the task, so a number is never reused. A number another start took at the same moment, or that Temporal already knows, is skipped for the next, up to 3 tries.
+The lock covers the check and the insert alone, never routing or a call to GitHub or Temporal. A start that never reaches Temporal finishes its row, which frees the task.
+
+Why a lock and not a unique index: an index is a constraint on an existing table, so a breaking migration, and it would have to accept the duplicates already stored.
+
+The workflow id is `run-<safe task key>-<n>`, `n` one past the highest ever used for the task, so a number is never reused. A number the same task's start in another project took at the same moment, or that Temporal already knows, is skipped for the next, up to 3 tries.
 
 A start that never reaches Temporal keeps its row as finished and `failed`, which keeps its id used. It gives its slot back, and it does not count as a run for the failure cap or the handoff note. A start that timed out may still have reached Temporal: its first activity then finds this row and updates it.
 
@@ -147,7 +151,7 @@ The workflow starts on `wf-<project>` (`builtin-<project>` for a [built-in workf
 
 The repositories come in merge order, each with the task's branch. They are only those the API admitted, never one a refused version adds on the default branch. A task with a [workspace of its own](internal-tasks.md#a-workspace-of-its-own) gets that one.
 
-A built-in run is in no experiment, and a benchmark run takes the default of every experiment but the one its point forces. Otherwise each experiment the project declares assigns the run a variant or the default, a variant being recorded on the row ([experiments](experiments-and-benchmarks.md)). A forced variant overrides its experiment's assignment and is recorded too: a benchmark run's point, Run on a task's pick, or, for a start with `restart_of`, the variant forced on that run while the project still declares it (`fact.api.forced_starts`). Any other live start is assigned afresh.
+A built-in run is in no experiment, and a benchmark run takes the default of every experiment but the one its comparison forces. Otherwise each experiment the project declares assigns the run a variant or the default, a variant being recorded on the row ([experiments](experiments-and-benchmarks.md)). A forced variant overrides its experiment's assignment and is recorded too: a comparison's variant, Run on a task's pick, or, for a start with `restart_of`, the variant forced on that run while the project still declares it (`fact.api.forced_starts`). Any other live start is assigned afresh.
 
 Plan on a task whose last planning session left an uncommitted draft passes that draft and its saved session, so the planning resumes.
 

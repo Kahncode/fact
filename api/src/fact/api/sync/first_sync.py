@@ -58,12 +58,13 @@ async def failed(session: AsyncSession, name: str, settings: TaskSyncSettings, n
         return
     project.first_sync_failures += 1
     delay = settings.first_sync_retry_seconds * 2 ** min(project.first_sync_failures - 1, 30)
-    project.first_sync_retry_at = now + timedelta(seconds=min(delay, settings.first_sync_retry_max_seconds))
+    retry_at = now + timedelta(seconds=min(delay, settings.first_sync_retry_max_seconds))
+    project.first_sync_retry_at = retry_at
     await session.commit()
     log.warning(
         "task_sync_first_sync_failed",
         project=name,
         failures=project.first_sync_failures,
-        retry_at=project.first_sync_retry_at.isoformat(),
+        retry_at=retry_at.isoformat(),
         error=why,
     )

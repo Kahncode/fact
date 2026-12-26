@@ -81,3 +81,8 @@ export function splitTaskKeys(text: string, repo?: string): TextPart[] {
 export function isSessionTaskKey(taskKey: string): boolean {
   return /^fact:[^/]+\/plan-[1-9]\d*$/.test(taskKey);
 }
+
+/** A scorer's own task (`fact:<project>/scorer-<name>`), whose runs are its scoring runs: it is in no list. */
+export function isScorerKey(taskKey: string): boolean {
+  return /^fact:[^/]+\/scorer-/.test(taskKey);
+}

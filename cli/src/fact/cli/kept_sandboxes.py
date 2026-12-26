@@ -15,6 +15,7 @@ from when it was made. A shared one goes under its lock, so no session starts in
 import json
 from collections import defaultdict
 from collections.abc import Collection
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -137,7 +138,7 @@ def _clean_light(  # noqa: PLR0913 - the container, and what decides whether it 
     sandbox: Sandbox,
     since: datetime,
     *,
-    held: Collection[str],
+    held: AbstractSet[str],
     limit: datetime,
 ) -> None:
     """Remove a shared light container no session used since `limit` and that has no held run's session folder."""

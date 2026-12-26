@@ -95,7 +95,7 @@ Every push fills the description again, so it follows the latest checks and answ
 
 `open_change_set` reads the branch's head from GitHub, and that commit is the one CI and merges are checked against. It refuses the default branch.
 
-It reuses the branch's open PR into the default branch and replaces its body, but not its title, which only `update_change_set` changes; else it creates one. A 401, 404 or 422 is not retried.
+It reuses the branch's open PR into the default branch and replaces its body, but not its title, which only `update_change_set` changes; else it creates one. A [final refusal](workers.md#refused-calls) (a 401, a plain 403, a 404 or a 422 among them) is not retried; a rate limit is.
 
 Each push records the change set output `open` at its new heads.
 

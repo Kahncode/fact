@@ -71,7 +71,7 @@ def settings(config: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings
 
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     app.state.temporal = FakeTemporal()
     await connect_runner(app.state)
     return app.state.temporal
@@ -118,7 +118,7 @@ async def test_a_start_the_api_refuses_is_skipped_for_the_next(
     real = scheduler.candidates
 
     async def stale(*args: object) -> list:
-        found = await real(*args)  # type: ignore[arg-type]
+        found = await real(*args)
         body = {"workflow_id": "by-hand", "project": PROJECT, "task_key": "gh:acme/app#4", "workflow_type": "standard"}
         await client.post("/api/v1/run-records", json=body)  # Run now lands after the mirror's read
         return found
@@ -189,7 +189,7 @@ async def test_a_call_that_outran_its_lease_leaves_the_start_to_the_new_holder(
     real = scheduler.candidates
 
     async def slow(*args: object) -> list:
-        found = await real(*args)  # type: ignore[arg-type]
+        found = await real(*args)
         async with app.state.sessions() as session:  # the lease expires and another call takes the project
             past = datetime.now(UTC) - timedelta(seconds=1)
             await session.execute(update(ProjectLock).where(ProjectLock.project == PROJECT).values(expires_at=past))
@@ -275,7 +275,7 @@ async def test_the_sync_pass_frees_the_slot_of_a_run_that_ended_holding_it(app: 
         await session.commit()
     assert (await start_next(app.state, PROJECT)).reason == f"runner pool {POOL} max_concurrent_runs 1 reached"
 
-    report = await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    report = await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
 
     assert report.freed == [run.run_id]
     assert (await start_next(app.state, PROJECT)).started  # the freed slot takes the next start

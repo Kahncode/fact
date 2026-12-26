@@ -29,6 +29,11 @@ async def refuse_start(
     """Refuse (409) a start the scheduler may no longer make, or a task with an active run (another than `waiting`)."""
     if scheduled and (refusal := await scheduler_refusal(session, settings, found)):
         raise HTTPException(status.HTTP_409_CONFLICT, refusal)
+    await refuse_active(session, found, waiting=waiting)
+
+
+async def refuse_active(session: AsyncSession, found: FoundTask, *, waiting: str | None = None) -> None:
+    """Refuse (409) a start of a task with an active run, naming it, unless it is `waiting`, the one the start completes."""
     active = await active_run_id(session, found.ref.name, found.check.task.key)
     if active is not None and active != waiting:
         detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"

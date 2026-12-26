@@ -25,6 +25,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from fact.api.candidates import held_tasks
 from fact.api.mirror.compute import Rows, has_label, is_human, is_marked_ready, is_ready, open_subs
@@ -125,7 +126,7 @@ def _place(row: MirroredTask, *, running: bool, planned: Planned) -> QueuePlace:
     if found is not None:
         position, entry = found
         own = entry.task.task_hold
-        holds = {"hold": entry.hold, "hold_detail": entry.detail, "task_hold": own}
+        holds: dict[str, Any] = {"hold": entry.hold, "hold_detail": entry.detail, "task_hold": own}
         holds |= {"task_hold_detail": hold_detail(entry.task, own), "failed_runs": entry.task.failed_runs}
         holds["max_failed_runs"] = planned.max_failed_runs
         if entry.hold in WAITING_TURN:

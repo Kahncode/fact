@@ -18,7 +18,7 @@ from temporalio.service import RPCError, RPCStatusCode
 
 async def test_the_next_run_gets_the_last_runs_handoff_note(app: FastAPI, client: AsyncClient) -> None:
     fake = FailingClient()
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
     first = (await start(client, task_key="gh:acme/app#6")).json()
     assert fake.inputs[0].handoff_ref is None
     update = {"status": "finished", "outcome": "needs_human", "started_at": "2026-11-01T00:00:00Z"}
@@ -33,7 +33,7 @@ async def test_the_next_run_gets_the_last_runs_handoff_note(app: FastAPI, client
 
 async def test_a_start_without_handoff_gets_no_older_runs_note(app: FastAPI, client: AsyncClient) -> None:
     fake = FailingClient()
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
     first = (await start(client, task_key="gh:acme/app#6")).json()
     update = {"status": "finished", "outcome": "stopped", "started_at": "2026-11-01T00:00:00Z"}
     await client.patch(f"/api/v1/runs/{first['run_id']}", json=update)
@@ -47,7 +47,7 @@ async def test_a_start_without_handoff_gets_no_older_runs_note(app: FastAPI, cli
 
 
 async def test_start_refused_while_the_task_has_an_active_run(app: FastAPI, client: AsyncClient) -> None:
-    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(FailingClient())
     first = (await start(client, task_key="gh:acme/app#6")).json()
     for state in ("queued", "running", "waiting"):
         await client.patch(f"/api/v1/runs/{first['run_id']}", json={"status": state})
@@ -59,7 +59,7 @@ async def test_start_refused_while_the_task_has_an_active_run(app: FastAPI, clie
 
 async def test_start_after_every_earlier_run_ended(app: FastAPI, client: AsyncClient) -> None:
     fake = FailingClient(RPCError("down", RPCStatusCode.UNAVAILABLE, b""))
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
     assert (await start(client, task_key="gh:acme/app#6")).status_code == HTTPStatus.BAD_GATEWAY  # failed start
     first = (await start(client, task_key="gh:acme/app#6")).json()
     await finish(client, first["run_id"], "failed")
@@ -73,7 +73,7 @@ async def test_start_after_every_earlier_run_ended(app: FastAPI, client: AsyncCl
 async def test_a_later_run_of_the_task_resolves_the_earlier_runs_failure_and_hold(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(FailingClient())
     first = (await start(client, task_key="gh:acme/app#6")).json()["run_id"]
     other = (await start(client, task_key="gh:acme/app#7", override_deps=True)).json()["run_id"]
     for run_id in (first, other):
@@ -96,7 +96,7 @@ async def test_a_later_run_of_the_task_resolves_the_earlier_runs_failure_and_hol
 
 async def test_a_dry_start_leaves_the_tasks_notifications_alone(app: FastAPI, client: AsyncClient) -> None:
     fake = FailingClient()
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
     first = (await start(client, task_key="gh:acme/app#6")).json()["run_id"]
     failed = {"run_id": first, "notification_type": "run_failed", "title": "failed", "dedupe_key": f"{first}:failed"}
     await client.post("/api/v1/notifications", json=failed)
@@ -109,6 +109,6 @@ async def test_a_dry_start_leaves_the_tasks_notifications_alone(app: FastAPI, cl
 
     assert fake.inputs[-1].dry
     async with app.state.sessions() as session:
-        assert (await session.get(Run, started.run_id)).dry  # type: ignore[union-attr]
+        assert (await session.get(Run, started.run_id)).dry
     inbox = (await client.get("/api/v1/notifications")).json()["items"]
     assert [n["run_id"] for n in inbox] == [first]  # a dry run asks no one, and answers no one either

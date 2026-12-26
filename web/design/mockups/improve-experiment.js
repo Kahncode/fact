@@ -103,13 +103,13 @@
   /** Run on a task's form, under the header: the task's key, the variant when there are several, and Start. */
   function runForm(state) {
     const refused = state === "Run on a task refused";
-    const error = refused ? `<p role="alert" style="margin:0;font-size:14px;color:var(--status-failed)">Could not start the run: gh:acme/atlas#231 has a run going.</p>` : "";
+    const error = refused ? actionError("Could not start the run: gh:acme/atlas#231 has a run going.") : "";
     return `<form class="fx-form" aria-label="Run on a task">${I.taskPicker({ label: "Task", text: refused ? "gh:acme/atlas#231" : "gh:acme/atlas#241", help: refused ? "Any open task of the project, ready or not." : "A weekly digest of what merged" })}<p class="cap" style="font-size:14px;line-height:20px">This is a live run: it opens a PR and can merge it.</p>${error}<div class="row" style="gap:8px">${btn("Start", { variant: "default", size: "sm", icon: "start" })}${btn("Cancel", { size: "sm" })}</div></form>`;
   }
 
   function body(state, phone) {
     if (state === "Loading") return loading("Loading the experiment…");
-    if (state === "Error") return errorBox(`Could not load experiment ${NAME}.`);
+    if (state === "Error") return errorBox(`Could not load experiment ${NAME}: the API did not answer.`);
     return `${head(state, phone)}<p style="margin:0;max-width:72ch">${DESCRIPTION}</p>${report(state)}<section class="stack">${arms(state, phone)}</section>${comparisons(state, phone)}${forced(phone)}`;
   }
 

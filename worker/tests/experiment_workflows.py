@@ -1,6 +1,7 @@
 """A small workflow on `Workflow` that reads experiments, and fakes of the experiment control activities."""
 
-from fact.core.activity_contract import READ_EXPERIMENT, RECORD_EXPOSURE
+from fact.core.activity_contract import READ_COMPARISON, READ_EXPERIMENT, RECORD_EXPOSURE
+from fact.core.comparison_data import ComparisonData, ReadComparisonInput
 from fact.core.enums import RunOutcome
 from fact.core.experiment_stats import ExperimentData, ReadExperimentInput
 from fact.core.experiments import RecordExposureInput
@@ -38,4 +39,16 @@ class ExperimentFakes:
     async def read_experiment(self, spec: ReadExperimentInput) -> ExperimentData:
         self.reads.append(spec)
         assert self.data is not None
+        return self.data
+
+
+class ComparisonFakes:
+    """The comparison an analysis reads."""
+
+    def __init__(self, data: ComparisonData) -> None:
+        self.data = data
+
+    @activity.defn(name=READ_COMPARISON)
+    async def read_comparison(self, spec: ReadComparisonInput) -> ComparisonData:
+        assert spec.run_id
         return self.data

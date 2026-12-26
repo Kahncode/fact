@@ -38,7 +38,7 @@ class ScheduleConfig(BaseModel):
     workflow: str = Field(min_length=1)  # a workflow of the project, by name
     prompt: str | None = Field(default=None, pattern=PROMPT_NAME)  # `.fact/prompts/<prompt>.md`, the task body
     body: str | None = None  # the task body inline
-    priority: Priority = "low"  # maintenance yields to tracker work in the pool
+    priority: Priority = "high"  # people rely on it coming at its time; it has one run at a time, so none pile up
     type: TaskType = "chore"
     complexity: Complexity = "standard"
     enabled: bool = True  # false is the off switch

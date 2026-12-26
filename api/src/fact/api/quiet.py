@@ -20,6 +20,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import timedelta
 
+from fact.core.db import changed_rows
 from fact.core.enums import RunStatus, RunTrigger
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Repository, Run
@@ -77,9 +78,9 @@ async def leave_out(session: AsyncSession, names: Collection[str]) -> frozenset[
 async def served_again(session: AsyncSession, name: str) -> bool:
     """Record that a runner serves the project; whether its runners had left it out. Commits."""
     left_out = update(Project).where(Project.name == name, Project.left_out_at.is_not(None))
-    result = await session.execute(left_out.values(left_out_at=None))
+    result = await changed_rows(session, left_out.values(left_out_at=None))
     await session.commit()
-    return bool(result.rowcount)  # type: ignore[attr-defined]
+    return result > 0
 
 
 async def awaits_runner(session: AsyncSession, name: str) -> bool:

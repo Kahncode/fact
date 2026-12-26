@@ -5,7 +5,9 @@
 import httpx
 import pytest
 from fact.core.enums import StepOutcome
+from fact.core.github import GitHubError, github_client
 from fact.worker.activities.ci import EXCERPT_BYTES, CIActivities
+from fact.worker.merge_rules import read_rules
 from fact.worker.reporting import StepReporter
 from run_scoped_github import FakeApi, run_scoped
 from temporalio.exceptions import ApplicationError
@@ -127,6 +129,13 @@ async def test_rules_the_app_may_not_read_leave_github_actions_to_decide(reporte
     result = await _wait(_activities(fake, reporter), run_id)
 
     assert result.outcome == StepOutcome.PASSED
+
+
+async def test_a_rate_limit_reading_the_rules_is_not_rules_the_app_may_not_read() -> None:
+    limited = httpx.MockTransport(lambda _: httpx.Response(403, headers={"Retry-After": "60"}))
+    async with github_client("t", api_url="https://gh.test", transport=limited) as client:
+        with pytest.raises(GitHubError):
+            await read_rules(client, "acme/widget")
 
 
 async def test_another_apps_passing_check_does_not_make_ci_green(reporter: StepReporter, run_id: str) -> None:

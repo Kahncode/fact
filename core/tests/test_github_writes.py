@@ -119,11 +119,11 @@ class FakeApp:
 
 
 def _source(github: FakeGitHub) -> GitHubIssuesSource:
-    return GitHubIssuesSource("acme/app", FakeApp(github))  # type: ignore[arg-type]
+    return GitHubIssuesSource("acme/app", FakeApp(github))
 
 
 async def _report(github: FakeGitHub, event: TaskEvent, **kw: object) -> list[tuple[str, str, object]]:
-    spec = ReportStatusInput(run_id="r1", project="acme", task_key=KEY, event=event, **kw)  # type: ignore[arg-type]
+    spec = ReportStatusInput(run_id="r1", project="acme", task_key=KEY, event=event, **kw)
     await report(_source(github), spec)
     return github.writes
 
@@ -133,7 +133,7 @@ async def test_run_started_links_the_run_and_adds_no_label() -> None:
     writes = await _report(github, "run_started", run_url="http://ui/runs/r1")
     ((method, path, payload),) = writes  # the run's state is in the database, never a label
     assert (method, path) == ("POST", f"{ISSUE}/comments")
-    assert "http://ui/runs/r1" in payload["body"]  # type: ignore[index]
+    assert "http://ui/runs/r1" in payload["body"]
     assert github.labels == {READY_LABEL}
 
 
@@ -142,7 +142,7 @@ async def test_gate_opened_asks_for_a_person_and_gate_answered_clears_it() -> No
     opened = await _report(github, "gate_opened", detail="approve the plan")
     assert opened[0] == ("POST", f"{ISSUE}/labels", {"labels": [NEEDS_HUMAN]})
     assert opened[1][:2] == ("POST", f"{ISSUE}/comments")
-    assert "approve the plan" in opened[1][2]["body"]  # type: ignore[index]
+    assert "approve the plan" in opened[1][2]["body"]
     github.writes.clear()
     assert await _report(github, "gate_answered") == [("DELETE", f"{ISSUE}/labels/fact:needs-human", None)]
     assert github.labels == {READY_LABEL}
@@ -152,8 +152,8 @@ async def test_prs_opened_comments_the_links() -> None:
     writes = await _report(FakeGitHub(), "prs_opened", prs=[PR, PR2])
     ((method, path, payload),) = writes
     assert (method, path) == ("POST", f"{ISSUE}/comments")
-    assert PR.url in payload["body"]  # type: ignore[index]
-    assert PR2.url in payload["body"]  # type: ignore[index]
+    assert PR.url in payload["body"]
+    assert PR2.url in payload["body"]
 
 
 async def test_a_retried_event_posts_its_comment_once() -> None:
@@ -216,7 +216,7 @@ async def test_a_held_end_adds_needs_human_keeps_ready_and_says_how_to_release(e
     writes = await _report(github, event, detail="no longer wanted")
     assert github.labels == {READY_LABEL, NEEDS_HUMAN}
     assert writes[-1][:2] == ("POST", f"{ISSUE}/comments")
-    body = writes[-1][2]["body"]  # type: ignore[index]
+    body = writes[-1][2]["body"]
     assert f"ended {event}: no longer wanted" in body
     assert HELD_ENDS[event][:1].upper() + HELD_ENDS[event][1:] in body  # the sentence starts with a capital
     assert "**Reschedule** on the task's Needs you card" in body
@@ -275,7 +275,7 @@ async def test_a_repository_without_statuses_is_skipped() -> None:
 async def test_a_failed_status_write_never_raises(response: httpx.Response) -> None:
     github = FakeGitHub(status="Todo")
     handle = github.handle
-    github.handle = lambda request: response if request.url.path == "/graphql" else handle(request)  # type: ignore[method-assign]
+    github.handle = lambda request: response if request.url.path == "/graphql" else handle(request)
     await _source(github).advance_status(KEY, TaskStatus.in_progress)
     assert github.status == "Todo"
 
@@ -283,7 +283,7 @@ async def test_a_failed_status_write_never_raises(response: httpx.Response) -> N
 async def test_writes_use_the_key_repository_token_and_skip_other_keys() -> None:
     github = FakeGitHub()
     app = FakeApp(github)
-    source = GitHubIssuesSource("acme/app", app)  # type: ignore[arg-type]
+    source = GitHubIssuesSource("acme/app", app)
     await source.comment("gh:acme/other#3", "hi")
     assert app.token_repos == ["acme/other"]
     assert github.writes == [("POST", "/repos/acme/other/issues/3/comments", {"body": "hi"})]

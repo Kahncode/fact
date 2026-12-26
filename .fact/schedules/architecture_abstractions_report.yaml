@@ -6,4 +6,3 @@ cron: "0 20 1,15 * *" # twice a month, at 20:00 UTC
 workflow: report
 prompt: architecture_abstractions_report
 type: chore
-priority: low

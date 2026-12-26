@@ -183,8 +183,8 @@ async def test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_read
     assert sorted(run["run_id"] for run in data["runs"]) == ["r-default", "r-on-1", "r-on-2"]
 
 
-@pytest.mark.parametrize(("decision", "said"), [("ship", "keep its variant `on`"), ("stop", "remove every branch")])
-async def test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report(
+@pytest.mark.parametrize(("decision", "said"), [("ship", "keep its variant `on`"), ("drop", "remove every branch")])
+async def test_ship_and_drop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal, decision: str, said: str
 ) -> None:
     await exposed_runs(app)
@@ -222,7 +222,7 @@ async def test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_
 
     experiments = (await client.get(f"/api/v1/projects/{PROJECT}/experiments")).json()
     assert len(experiments) > 0
-    assert counted.json() == {"benchmarks": 0, "experiments": len(experiments), "scorers": 2}
+    assert counted.json() == {"benchmarks": 0, "comparisons": 0, "experiments": len(experiments), "scorers": 2}
     assert listed.status_code == HTTPStatus.OK, listed.text
     judge, lines = listed.json()  # by name, the deleted one left out
     assert (judge["name"], judge["version"], judge["scores"]) == ("judge", "cfg-2", ["quality", "scope"])

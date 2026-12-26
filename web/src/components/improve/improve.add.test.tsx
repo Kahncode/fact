@@ -22,20 +22,21 @@ const found = (task: Pick<Schemas["SearchTask"], "key" | "title"> & { state?: "c
 });
 
 /** Serves the addition, and gives what was asked to be copied. */
-function serveAdd(): { asked: string[] } {
-  const seen = { asked: [] as string[] };
+function serveAdd(): { asked: string[]; searched: string | null } {
+  const seen = { asked: [] as string[], searched: null as string | null };
   serveImprove();
   server.use(
-    http.get("/api/v1/search", ({ response }) =>
-      response(200).json({
+    http.get("/api/v1/search", ({ request, response }) => {
+      seen.searched = new URL(request.url).searchParams.get("benchmarkable");
+      return response(200).json({
         projects: [],
         runs: [],
         tasks: [
           found({ key: KEY, title: "Retry flaky checks once", state: "closed" }),
           found({ key: "fact:demo/nightly", title: "Nightly" }),
         ],
-      }),
-    ),
+      });
+    }),
     http.post("/api/v1/projects/{project}/benchmarks", async ({ request, response }) => {
       seen.asked.push((await request.json()).task_key ?? "");
       return response(201).json(TASK);
@@ -61,16 +62,18 @@ test("Add task finds the task to copy by its number and opens its benchmark", as
 
   await expect.poll(() => router.state.location.pathname).toBe(OPENED);
   expect(seen.asked).toEqual([KEY]);
+  expect(seen.searched).toBe("true"); // the API alone says which tasks can be added
 });
 
 function RunActions({ run }: { run: Schemas["RunDetail"] }) {
   return useRunActions(run, PROJECT).more;
 }
 
-test("a run that ended adds its task to the benchmarks; an internal task's run has nothing to add", async () => {
+test("a run adds its task to the benchmarks only when its read says it can", async () => {
   const seen = serveAdd();
+  const run = { id: "r1", status: "finished", task_key: KEY };
   const { router, unmount } = renderWithRouter(
-    <RunActions run={runDetail({ id: "r1", status: "finished", task_key: KEY })} />,
+    <RunActions run={runDetail({ ...run, can_benchmark: true })} />,
   );
 
   fireEvent.click(await screen.findByRole("button", { name: "Add to benchmarks" }));
@@ -78,9 +81,7 @@ test("a run that ended adds its task to the benchmarks; an internal task's run h
   expect(seen.asked).toEqual([KEY]);
 
   unmount();
-  renderWithRouter(
-    <RunActions run={runDetail({ id: "r2", status: "running", task_key: "fact:demo/bench-1" })} />,
-  );
+  renderWithRouter(<RunActions run={runDetail({ ...run, id: "r2", status: "running" })} />);
   expect(await screen.findByRole("button", { name: "Stop" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Add to benchmarks" })).toBeNull();
 });

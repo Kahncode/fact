@@ -40,7 +40,8 @@ async def test_a_temporal_failure_in_steps_ends_the_run_failed_with_its_bookkeep
 
     assert finished(fakes) == RunOutcome.FAILED
     (ended,) = fakes.of(NOTIFY)
-    assert (ended.notification_type, ended.title) == (NotificationType.RUN_FAILED, "fact:acme/widget ended failed")
+    title = f"{run_input().task.title}: the run failed"
+    assert (ended.notification_type, ended.title) == (NotificationType.RUN_FAILED, title)
     assert "the harness broke" in ended.body
     names = [n for n, _ in fakes.calls]
     assert names.index(RECORD_RUN_FINISHED) < names.index(NOTIFY)

@@ -19,7 +19,7 @@ from fact.api.insight_schemas import DayActions, DayCost
 from fact.api.run_predicates import costed_steps, counts_for
 from fact.core.enums import NotificationType
 from fact.core.models import Notification, Run, Step
-from sqlalchemy import or_, select
+from sqlalchemy import NotNullable, or_, select
 
 if TYPE_CHECKING:
     from fact.api.insights import Window
@@ -36,7 +36,7 @@ HUMAN_ACTION_NOTIFICATION_TYPES = (
 async def cost_days(session: AsyncSession, window: Window, *, project_id: int | None) -> list[DayCost]:
     """Sum the known cost of the steps that ended on each day of the window, count those that reported none and their runs."""
     query = (
-        select(Step.ended_at, Step.cost_usd, Step.run_id)
+        select(NotNullable(Step.ended_at), Step.cost_usd, Step.run_id)
         .where(*costed_steps(window.start, window.end))
         .join(Run, Run.id == Step.run_id)
     )

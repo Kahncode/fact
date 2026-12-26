@@ -96,16 +96,16 @@ class Interactive[O: BaseModel](Step):
 
 
 @dataclass
-class Session:
+class Session[O: BaseModel]:
     """The state of the interactive step the run is in."""
 
-    step: Interactive[Any]
-    apply: Apply[Any] | None
-    commit: Commit[Any] | None = None
+    step: Interactive[O]
+    apply: Apply[O] | None
+    commit: Commit[O] | None = None
     state: SessionState = SessionState.THINKING
     turns: int = 0
     reply: str = ""
-    output: BaseModel | None = None
+    output: O | None = None
     session_id: str | None = None
     applied: dict[str, Any] | None = None  # what the last Apply wrote, when its result is a model
     notes: list[str] = field(default_factory=list)  # for the agent, with the next message: Applies, bad outputs

@@ -28,6 +28,7 @@ from standard_harness import STANDARD, run_standard, started_standard, workers
 from standard_inputs import run_input
 from standard_variants import Reviewed
 from temporal_env import terminate_if_running, time_skipping_env
+from temporalio.api.enums.v1 import EventType
 from temporalio.worker import Worker
 
 SPARE_QUEUE = runner_queue("spare")
@@ -118,14 +119,14 @@ async def test_a_refused_session_waits_for_the_reset_and_resumes_counting_no_fai
 
 async def test_a_refused_session_resumes_at_once_on_another_pool_that_takes_the_run() -> None:
     fakes = FakeActivities(implement_script=[REFUSED], slot_grants=[GrantedPool(pool="spare")])
-    async with started_standard(fakes, "run-refused-moves") as (env, handle):
-        started = await env.get_current_time()
-        async with Worker(env.client, task_queue=SPARE_QUEUE, activities=[fakes.prepare_workspace], **OPTIONS):
-            result = await handle.result()
-        waited = await env.get_current_time() - started
+    env = await time_skipping_env()
+    async with Worker(env.client, task_queue=SPARE_QUEUE, activities=[fakes.prepare_workspace], **OPTIONS):
+        result, history = await run_standard(fakes, "run-refused-moves")
 
     assert result.outcome == RunOutcome.SUCCEEDED
     assert [q for n, q in fakes.queues if n == PREPARE_WORKSPACE] == [POOL_QUEUE, SPARE_QUEUE]
     implement = [s for s in fakes.of(AGENT_STEP) if s.prompt_name == "implement"]
     assert [s.resume_session_id for s in implement] == [None, "s-1"]
-    assert waited < LIMIT_WAIT  # not the refusing account's reset
+    # It never waited for the refusing account's reset, a timer. The server's clock cannot tell: once the run ends it is
+    # free to skip to the timeout of an activity long completed (an agent step's is 65 minutes) before a test reads it.
+    assert not [e for e in history.events if e.event_type == EventType.EVENT_TYPE_TIMER_STARTED]

@@ -28,6 +28,7 @@ export const HELD: Schemas["TaskDetail"] = {
   body: "",
   acceptance_criteria: [],
   needs: null,
+  can_benchmark: false,
   runs: [],
 };
 

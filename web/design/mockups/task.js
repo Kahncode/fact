@@ -134,12 +134,12 @@
   const full = (html) => html.replace('class="fx-page"', 'class="fx-page fx-tfull"');
   const desktop = (state) => {
     if (state === "Loading") return page(loading("Loading the task…", { page: true }));
-    if (state === "Not found") return page(errorBox("Could not load gh:acme/atlas#999."));
+    if (state === "Not found") return page(errorBox("Could not load gh:acme/atlas#999: no task gh:acme/atlas#999 in atlas."));
     return P.banner(taskOf(state)) + full(page(P.off(taskOf(state), P.detail(taskOf(state), false))));
   };
   const phone = (state) => {
     if (state === "Loading") return loading("Loading the task…", { page: true });
-    if (state === "Not found") return errorBox("Could not load gh:acme/atlas#999.");
+    if (state === "Not found") return errorBox("Could not load gh:acme/atlas#999: no task gh:acme/atlas#999 in atlas.");
     const t = taskOf(state);
     const banner = P.banner(t) ? `<div style="margin:-16px -16px 0">${P.banner(t)}</div>` : "";
     return banner + P.off(t, P.detail(t, true));

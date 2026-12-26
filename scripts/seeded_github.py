@@ -7,7 +7,7 @@ code: `example/demo` is the seeded project's home, `example/shop` can be registe
 `example/empty` the home of `empty`, which has nothing in it.
 
 `example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3 and held for a person, #3 planned, #4
-a human task, due (`fact.api.human_tasks`); their reads are the REST ones a task's page and a start make, and adding or
+a human task, due (`fact.api.human_tasks`), #5 done by a run of the history (`seeded_history.py`); their reads are the REST ones a task's page and a start make, and adding or
 removing a label changes the issue (Mark ready), as closing it does (Done on #4, Drop). Its GraphQL
 (`seeded_graphql.py`) answers the history a start reads for the issue's trust and the mirror's read after each write:
 every issue written and marked ready by `MAINTAINER`, a maintainer of `example/demo`. So `mirror_tasks` writes them
@@ -58,6 +58,7 @@ task_source:
 """
 
 TASKS_REPO = f"{OWNER}/demo"
+DONE_ISSUE = 5  # closed as completed, the only one: `seeded_history.py` has its run
 HEAD_SHA = "5f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3921"  # every repository's default branch head and merge base
 TASK_BODY = """Show the project's open tasks in the UI, with a page for each one.
 
@@ -95,14 +96,15 @@ def _issues() -> dict[int, dict[str, Any]]:
         ),
         3: ("Pick a form library", ["fact:planned", "type:chore", "complexity:trivial"], "Compare two.", []),
         4: ("Add the payments API key", ["type:human", "fact:needs-human"], HUMAN_BODY, []),
+        DONE_ISSUE: ("Remember the last tab", ["type:feature", "complexity:trivial"], "Open on the last tab.", []),
     }
     return {
         n: {
             "number": n,
             "title": title,
             "body": body,
-            "state": "open",
-            "state_reason": None,
+            "state": "closed" if n == DONE_ISSUE else "open",
+            "state_reason": "completed" if n == DONE_ISSUE else None,
             "labels": [{"name": name} for name in labels],
             "html_url": f"https://github.com/{TASKS_REPO}/issues/{n}",
             "repository_url": f"https://api.github.com/repos/{TASKS_REPO}",
@@ -150,7 +152,9 @@ def _issue_answer(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> 
     """Answer `/repos/example/demo/issues...`: the open listing, one issue, its parent, blockers, sub-issues, labels."""
     parts = request.url.path.split("/")[5:]  # after /repos/example/demo/issues
     if not parts:
-        return httpx.Response(200, json=[_rest(i) for _, i in sorted(issues.items(), reverse=True)])
+        return httpx.Response(
+            200, json=[_rest(i) for _, i in sorted(issues.items(), reverse=True) if i["state"] == "open"]
+        )
     issue = issues.get(int(parts[0])) if parts[0].isdigit() else None
     if issue is None:
         return _not_found()
@@ -268,7 +272,9 @@ async def mirror_tasks(sessions: async_sessionmaker[AsyncSession], project: str)
                     repo=TASKS_REPO,
                     title=issue["title"],
                     body=issue["body"],  # a reader who may not write is shown the task from the mirror only
-                    state="open",
+                    state=issue["state"],
+                    close_reason=issue["state_reason"],
+                    closed_at=now if issue["state"] == "closed" else None,
                     labels=labels,
                     priority=priority(labels),
                     work_type=work_type(labels),

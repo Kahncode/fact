@@ -18,6 +18,7 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.change_set_inputs import PRDescription
+    from fact.core.comparison_data import ComparisonData, ComparisonReport
     from fact.core.experiment_stats import ExperimentData
     from fact.core.experiments import Assignment, ExperimentReport
     from fact.core.gates import (
@@ -123,8 +124,12 @@ class FactWorkflow:
         """Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts."""
         return await self.fact_run.experiments.analysed()
 
-    async def record_report(self, report: ExperimentReport) -> None:
-        """Record an experiment's report and recommendation as the run's `report` output (fact's built-in `analyze`)."""
+    async def analysed_comparison(self) -> ComparisonData | None:
+        """Read the comparison the analysis task names (fact's built-in `analyze`); None when it names an experiment."""
+        return await self.fact_run.experiments.analysed_comparison()
+
+    async def record_report(self, report: ExperimentReport | ComparisonReport) -> None:
+        """Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`)."""
         await self.fact_run.experiments.record_report(report)
 
     @property
@@ -269,7 +274,7 @@ def define[W: FactWorkflow](name: str) -> Callable[[type[W]], type[W]]:
             return await self.fact_run.lifecycle.run_lifecycle(run_input)
 
         run.__module__, run.__qualname__ = cls.__module__, f"{cls.__qualname__}.run"  # Temporal: defined on `cls`
-        cls.run = workflow.run(run)  # type: ignore[attr-defined]
+        cls.run = workflow.run(run)  # ty: ignore[missing-attribute] - `FactWorkflow` declares no `run`: this adds it
         return workflow.defn(name=name)(cls)
 
     return apply

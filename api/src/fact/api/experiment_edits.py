@@ -1,10 +1,10 @@
 """
-Ship and Stop an experiment (`docs/spec/experiments.md`, Experiments: Decided by a person).
+Ship and Drop an experiment (`docs/spec/experiments.md`, Experiments: Decided by a person).
 
 Both start the project's AI edit (`fact.api.ai_edit`) on a new edit task whose first message (its body) is the
 instruction and the experiment's latest report, so the agent works from what the analysis found and the change ends
 in a PR the person reviews. **Ship** keeps a variant as the project's code: its branch becomes the only path and the
-experiment's declaration goes. **Stop** removes the branch (the default's path stays) and the declaration, and a file
+experiment's declaration goes. **Drop** removes the branch (the default's path stays) and the declaration, and a file
 of `.fact/` that overrides a base's file once it no longer differs from it. A project has one edit at a time: either is
 refused (409) while it has one going, a draft or an open PR.
 """
@@ -28,8 +28,8 @@ SHIP = (
     ' code of the `{variant}` branch the only path wherever it calls `self.experiment("{name}")` (remove the call, the'
     " default's path and any other variant's), then remove `{name}` from `experiments` in `.fact/project.yaml`."
 )
-STOP = (
-    'Stop experiment `{name}` of this project: remove every branch on `self.experiment("{name}")` from `.fact/`,'
+DROP = (
+    'Drop experiment `{name}` of this project: remove every branch on `self.experiment("{name}")` from `.fact/`,'
     " keeping the default's path as the code was before the experiment, and remove `{name}` from `experiments` in"
     " `.fact/project.yaml`. A file of `.fact/` that overrides a base's file at its path and no longer differs from the"
     " base's once the branch is gone is removed, so the project takes the base's again."
@@ -82,7 +82,8 @@ async def start_decision(
     if edit.task is not None:  # an open edit task that never ran: it takes this message
         task.body = message
         await session.commit()
-    body = RunStart(task_key=task.key, project=project, override_deps=True)
+    key = task.key  # read now: a refusal's rollback expires the row
+    body = RunStart(task_key=key, project=project, override_deps=True)
     author = await author_of(request, session)
     try:
         run = await start_task(
@@ -90,6 +91,6 @@ async def start_decision(
         )
     except Exception:  # a refusal, Temporal down or anything else: the new edit task got no run, so it goes
         await session.rollback()
-        await session_not_started(session, task.key)
+        await session_not_started(session, key)
         raise
-    return task.key, run
+    return key, run

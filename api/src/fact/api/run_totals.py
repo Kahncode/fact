@@ -15,7 +15,7 @@ from typing import Any
 from fact.api.events import ChangeType, changed
 from fact.core.enums import StepOutcome, StepStatus
 from fact.core.models import Run, Step
-from sqlalchemy import ColumnElement, Float, Integer, case, cast, func, select, update
+from sqlalchemy import ColumnElement, Float, Integer, SQLColumnExpression, case, cast, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.functions import FunctionElement
@@ -57,12 +57,12 @@ def _seconds_between_sqlite(element: _SecondsBetween, compiler: Any, **kw: Any) 
     return f"({whole} + {micros} / 1000000.0)"
 
 
-def seconds_between(start: ColumnElement[Any], end: ColumnElement[Any]) -> ColumnElement[float]:
+def seconds_between(start: SQLColumnExpression[Any], end: SQLColumnExpression[Any]) -> ColumnElement[float]:
     """`end - start` in seconds, NULL if either is."""
     return _SecondsBetween(start, end)
 
 
-def _total(value: ColumnElement[Any], *where: ColumnElement[bool]) -> Any:  # noqa: ANN401
+def _total(value: SQLColumnExpression[Any], *where: ColumnElement[bool]) -> Any:  # noqa: ANN401
     """Sum `value` over the run's finished steps (and `where`), 0 when there are none."""
     finished = select(func.coalesce(func.sum(value), 0)).where(
         Step.run_id == Run.id, Step.status == StepStatus.FINISHED

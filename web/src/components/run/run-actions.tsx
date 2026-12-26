@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
 import { useAddInstruction, useStopRun } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
+import { ActionError } from "@/components/ui/action-error";
 import type { IconName } from "@/lib/icons";
 import type { QueuedInstruction } from "@/lib/steering";
 import { LinkifiedText } from "@/components/linkified-text";
@@ -83,11 +84,7 @@ export function ActionForm({
         </Field>
       )}
       {children}
-      {error && (
-        <p role="alert" className="text-sm text-status-failed">
-          {error.message}
-        </p>
-      )}
+      <ActionError error={error} />
       <div className="flex gap-2">
         <Button
           type="submit"

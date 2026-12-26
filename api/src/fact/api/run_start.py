@@ -73,7 +73,7 @@ class FoundTask:
     repositories: list[RepositoryConfig] | None = None
     built_in: bool = False  # it runs one of fact's built-in workflows (`fact.core.builtin_workflows`)
     forced: Forced | None = (
-        None  # the variant its start forces: Compare, Run on a task, a restart (`fact.api.forced_starts`)
+        None  # the variant its start forces: a comparison, Run on a task, a restart (`fact.api.forced_starts`)
     )
     benchmark: bool = False  # a benchmark run's start: the default of every experiment but the one `forced` names
     gated: GatedRun | None = (
@@ -217,6 +217,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         for r in sorted(workspace, key=lambda r: r.merge_order)
     ]
     holding = found.ref.home.lower()
+    given: dict[str, Any] = {} if idle_stop is None else {"idle_stop": idle_stop}
     return RunInput(
         run_id=run_id,
         project=found.ref.name,
@@ -242,7 +243,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         reviewers=found.config.reviewers,
         proposal=proposal,
         resumed_session=resumed_session,
-        **({} if idle_stop is None else {"idle_stop": idle_stop}),
+        **given,
     )
 
 

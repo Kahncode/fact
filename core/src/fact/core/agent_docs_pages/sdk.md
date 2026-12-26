@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.31.7: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.33.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -167,6 +167,26 @@ Path globs (repository-relative, `**` spans folders) whose change raises a signa
 ambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews
 it, whatever the step's `on_green`.
 
+## `ComparisonData`
+
+```python
+class ComparisonData(*, project: <class 'str'>, comparison: <class 'int'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: list[str], payloads: dict[str, dict[str, typing.Any]] = <factory>, ending: <class 'str'>, end_reason: str | None = None, runs_each: <class 'int'>, too_few_runs: <class 'bool'> = False, scorers: list[str] = <factory>, unscored: dict[str, int] = <factory>, results: list[fact.core.comparison_data.ArmResult] = <factory>, tasks: list[fact.core.comparison_data.TaskResults] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None
+```
+
+Everything a comparison's analysis reads.
+
+Members:
+
+- `arms`: `property -> list[str]`
+
+## `ComparisonReport`
+
+```python
+class ComparisonReport(*, next_step: typing.Literal['ship', 'try_live', 'run_more', 'drop'], best_variant: <class 'str'>, summary: typing.Annotated[str, MinLen(min_length=1)], ranking: typing.Annotated[list[fact.core.comparison_data.RankedVariant], MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None
+```
+
+An analysis run's `report` output on a comparison: the arms ranked, and one next step.
+
 ## `ExperimentData`
 
 ```python
@@ -178,7 +198,7 @@ Everything an analysis reads: the experiment's declaration, its arms, its expose
 ## `ExperimentReport`
 
 ```python
-class ExperimentReport(*, recommendation: typing.Literal['continue', 'ship', 'stop'], confidence: typing.Literal['directional', 'moderate', 'strong'], summary: typing.Annotated[str, MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None
+class ExperimentReport(*, recommendation: typing.Literal['continue', 'ship', 'drop'], confidence: typing.Literal['directional', 'moderate', 'strong'], summary: typing.Annotated[str, MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None
 ```
 
 An analysis run's `report` output: what changed, how sure it is and what it recommends.
@@ -413,6 +433,7 @@ Base class for scorers: `steps()` returns `Scores` per run id, reading `self.tar
 
 Members:
 
+- `analysed_comparison`: `async def (self) -> ComparisonData | None`. Read the comparison the analysis task names (fact's built-in `analyze`); None when it names an experiment.
 - `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts.
 - `answer_gate`: `def (self, answer: GateAnswer) -> None`. Answer an open gate: approve or reject, with a note. The validator refuses any other gate id.
 - `apply_proposal`: `async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult`. Write a proposal through the project's task source (the `apply_proposal` control activity).
@@ -433,7 +454,7 @@ Members:
 - `open_gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate`. Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
-- `record_report`: `async def (self, report: ExperimentReport) -> None`. Record an experiment's report and recommendation as the run's `report` output (fact's built-in `analyze`).
+- `record_report`: `async def (self, report: ExperimentReport | ComparisonReport) -> None`. Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`).
 - `rework`: `async def (self, context: str) -> Review | None`. Rework the change as a review asked (`context`, from its `review_reply` session), before `ChangeSet` pushes it.
 - `sandbox`: `attribute: ClassVar[str | None]`
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
@@ -556,6 +577,7 @@ Base class for project workflows: the Temporal handlers, the run's state, gates,
 
 Members:
 
+- `analysed_comparison`: `async def (self) -> ComparisonData | None`. Read the comparison the analysis task names (fact's built-in `analyze`); None when it names an experiment.
 - `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts.
 - `answer_gate`: `def (self, answer: GateAnswer) -> None`. Answer an open gate: approve or reject, with a note. The validator refuses any other gate id.
 - `apply_proposal`: `async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult`. Write a proposal through the project's task source (the `apply_proposal` control activity).
@@ -575,7 +597,7 @@ Members:
 - `open_gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate`. Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
-- `record_report`: `async def (self, report: ExperimentReport) -> None`. Record an experiment's report and recommendation as the run's `report` output (fact's built-in `analyze`).
+- `record_report`: `async def (self, report: ExperimentReport | ComparisonReport) -> None`. Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`).
 - `rework`: `async def (self, context: str) -> Review | None`. Rework the change as a review asked (`context`, from its `review_reply` session), before `ChangeSet` pushes it.
 - `sandbox`: `attribute: ClassVar[str | None]`
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
@@ -625,6 +647,14 @@ your own: `["-c", 'sandbox_mode="workspace-write"']`). It signs in with a ChatGP
 `codex/auth.json`, else `secret("CODEX_API_KEY")`; an `env` setting that variable signs in with it. A session it
 saved resumes in a fresh workspace, so it declares `resume`.
 
+## `comparison_context`
+
+```python
+def comparison_context(data: ComparisonData) -> str
+```
+
+Return what the analysis agent reads about the comparison, as markdown.
+
 ## `harness`
 
 ```python
@@ -657,6 +687,14 @@ Return Pi, the harness fact ships as `fact-harness pi`, on `provider`'s `model` 
 empty, Pi's defaults. `env` is added to its own: for a provider in `PI_PROVIDER_KEYS` the key Pi reads, as the
 secret of the same name (`secret("OPENROUTER_API_KEY")`); any other provider's key goes in `env`. It declares
 `resume` and `instructions` (appended to Pi's system prompt; a skill runs as `/skill:<name>`).
+
+## `ranking_problem`
+
+```python
+def ranking_problem(report: ComparisonReport, arms: Sequence[str]) -> str | None
+```
+
+Return why the report's ranking does not fit the compared `arms`; None when it ranks each once, consistently.
 
 ## `review_context`
 

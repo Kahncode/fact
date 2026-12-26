@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from fact.core.db import Base
+from fact.core.runner_settings import RunType
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,7 +34,7 @@ class RunnerHeartbeat(Base):
     free: Mapped[int] = mapped_column(Integer)
     taken: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     hold: Mapped[str | None] = mapped_column(Text, nullable=True)  # why it advertises no free slot (Docker down)
-    type: Mapped[str | None] = mapped_column(String(20), nullable=True)  # how it runs the pool, `docker` or `local`
+    type: Mapped[RunType | None] = mapped_column(String(20), nullable=True)  # how it runs the pool, `docker` or `local`
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     runs: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
@@ -67,6 +68,8 @@ class PoolPause(Base):
     # fact's pause for an error of a workflow's code: its file and line; NULL for every other pause
     file: Mapped[str | None] = mapped_column(String(500))
     line: Mapped[int | None] = mapped_column(Integer)
+    # the home's commit holding `file`; NULL when the file is not the home's own (a base's, fact's) or not known
+    home_sha: Mapped[str | None] = mapped_column(String(40))
 
 
 class GitHubDispatch(Base):

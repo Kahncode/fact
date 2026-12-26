@@ -110,7 +110,7 @@ test("one row per task: its title, what its newest item needs, its priority; the
       id: 3,
       notification_type: "prs_ready",
       severity: "info",
-      title: "gh:Kahncode/fact#30: 1 PR ready for review",
+      title: "gh:Kahncode/fact#30: PR #31 is ready for your review",
       link: "https://github.com/Kahncode/fact/pull/31",
       body: "https://github.com/Kahncode/fact/pull/31",
       created_at: new Date().toISOString(),
