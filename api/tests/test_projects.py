@@ -128,7 +128,7 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
     }
     assert detail["settings"]["task_source"] == {"type": "github", "repo": TASK_REPO}
     temporal = FailingClient()
-    app.state.temporal = Connection(temporal)  # type: ignore[arg-type]
+    app.state.temporal = Connection(temporal)
     started = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})
     assert started.status_code == HTTPStatus.CREATED, started.text
     assert started.json()["project"] == PROJECT

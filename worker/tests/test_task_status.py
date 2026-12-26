@@ -60,7 +60,7 @@ def _spec(event: TaskEvent, **kw: object) -> ReportStatusInput:
 
 async def _report(event: TaskEvent, **kw: object) -> list[tuple[str, Any]]:
     source = FakeSource()
-    await report(source, _spec(event, **kw))  # type: ignore[arg-type]
+    await report(source, _spec(event, **kw))
     return source.calls
 
 

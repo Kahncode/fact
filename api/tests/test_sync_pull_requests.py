@@ -65,7 +65,7 @@ async def _ended_with_prs_open(
 
 
 async def _sync(app: FastAPI, github: MirrorGitHub) -> None:
-    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
 
 
 async def _closed_webhook(app: FastAPI, number: int) -> None:

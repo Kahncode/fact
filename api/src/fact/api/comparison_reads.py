@@ -159,7 +159,8 @@ async def measured_runs(session: AsyncSession, counted: Sequence[CountedRun]) ->
     """Return the runs with what they measured."""
     ids = [run.run_id for run in counted]
     query = select(Run.id, Run.cost_usd, Run.cost_unknown_steps, Run.machine_seconds).where(Run.id.in_(ids))
-    numbers = {run_id: rest for run_id, *rest in await session.execute(query)}
+    rows = await session.execute(query)
+    numbers = {run_id: (cost, unknown, seconds) for run_id, cost, unknown, seconds in rows}
     scores = await latest_scores(session, ids)
     found: list[MeasuredRun] = []
     for run in counted:
@@ -191,7 +192,8 @@ async def _task_results(
         .outerjoin(MirroredTask, MirroredTask.key == BenchmarkTask.task_key)
         .where(BenchmarkTask.task_key.in_(keys))
     )
-    known = {key: rest for key, *rest in await session.execute(query)}
+    rows = await session.execute(query)
+    known = {key: (title, copied_from, deleted) for key, title, copied_from, deleted in rows}
     found: list[ComparedTask] = []
     for task in tasks:
         title, copied_from, deleted = known.get(task.task_key, (None, None, None))

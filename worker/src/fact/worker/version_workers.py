@@ -19,7 +19,7 @@ which the process registers before it serves the version when its Temporal acces
 JWT: `fact dev`'s).
 """
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -190,7 +190,7 @@ class VersionWorkers:
         )
 
     @asynccontextmanager
-    async def run(self, project: ProjectWorkflows) -> AsyncIterator[None]:
+    async def run(self, project: ProjectWorkflows) -> AsyncGenerator[None]:
         """Run the workers of one project version until the context exits."""
         if not self.settings.temporal.jwt:  # a runner's JWT cannot register a namespace
             await register_namespace(self.clients, self.settings.temporal, project.project)
@@ -213,7 +213,7 @@ class VersionWorkers:
         stack.callback(self.on_pools.pop, key, None)
 
     @asynccontextmanager
-    async def run_pool(self, project: ProjectWorkflows) -> AsyncIterator[None]:
+    async def run_pool(self, project: ProjectWorkflows) -> AsyncGenerator[None]:
         """Run the workers of the version's workspace activities on its pool alone until the context exits."""
         async with AsyncExitStack() as stack:
             for worker in self._pool_workers(project):

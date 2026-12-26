@@ -115,7 +115,8 @@ def unreadable(full_name: str, reason: str, *, home: bool, task_repository: bool
     """Return the reads of a repository the App cannot read at all (not configured, say): every check is `unknown`."""
     unread = Read(error=reason)
     fields = dict.fromkeys(("permissions", "repo", "labels", "workflows", "rules", "branch"), unread)
-    return RepositoryReads(full_name=full_name, home=home, task_repository=task_repository, **fields)
+    base = RepositoryReads(full_name=full_name, home=home, task_repository=task_repository)
+    return replace(base, **fields)
 
 
 async def repository_setup(

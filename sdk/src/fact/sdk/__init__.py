@@ -34,6 +34,7 @@ from fact.core.hooks import TaskInfo
 from fact.core.payload_text import untrusted_block
 from fact.core.proposal import ApplyResult, Proposal
 from fact.core.types import RunResult
+from fact.sdk.agent_results import AgentResult
 from fact.sdk.base import FactWorkflow as Workflow
 from fact.sdk.base import define as workflow
 from fact.sdk.change_set_step import ChangeSet
@@ -49,7 +50,7 @@ from fact.sdk.runner_configuration import MissingSecretError, RefusedCredentialE
 from fact.sdk.scorers import Score, Scorer, Scores, scorer
 from fact.sdk.script import Script
 from fact.sdk.stages import Stage, StageGroup
-from fact.sdk.steps import Agent, AgentResult
+from fact.sdk.steps import Agent
 
 __all__ = [
     "Agent",

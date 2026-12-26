@@ -35,7 +35,7 @@ def _order(stage_ids: Iterable[str], runs: Sequence[Run]) -> list[str]:
     order: dict[str, int] = {}
     for run in sorted(runs, key=lambda r: r.created_at, reverse=True):
         for stage in run.manifest or []:
-            order.setdefault(stage.get("id"), len(order))
+            order.setdefault(stage["id"], len(order))
     return sorted(set(stage_ids), key=lambda s: (order.get(s, len(order)), s))
 
 
@@ -44,7 +44,7 @@ def _labels(runs: Sequence[Run]) -> dict[str, str]:
     for run in sorted(runs, key=lambda r: r.created_at, reverse=True):
         for stage in run.manifest or []:
             if isinstance(stage.get("label"), str):
-                labels.setdefault(stage.get("id"), stage["label"])
+                labels.setdefault(stage["id"], stage["label"])
     return labels
 
 

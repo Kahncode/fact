@@ -16,6 +16,7 @@ from fact.api.run_start import FoundTask, run_experiments
 from fact.api.run_start_checks import refuse_start
 from fact.api.run_start_rows import _reserve
 from fact.api.slots import clear
+from fact.core.db import changed_rows
 from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, RunStatus
 from fact.core.experiments import dump
 from fact.core.logging import get_logger
@@ -89,7 +90,8 @@ async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: st
     (`fact.api.sync.closed_runs.GRACE`).
     """
     now = utcnow()
-    filled = await session.execute(
+    filled = await changed_rows(
+        session,
         update(Run)
         .where(Run.id == run_id, Run.status == RunStatus.QUEUED, Run.waiting_start.is_not(None))
         .values(
@@ -101,9 +103,9 @@ async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: st
             holds_slot=True,
             waiting_start=null(),
         )
-        .execution_options(synchronize_session=False)
+        .execution_options(synchronize_session=False),
     )
-    if not filled.rowcount:  # type: ignore[attr-defined]
+    if not filled:
         await session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, f"{found.check.task.key} no longer waits to start")
     await record_grant(session, pool, now)

@@ -24,7 +24,7 @@ log = get_logger(__name__)
 
 
 def _kernel32() -> Any:  # noqa: ANN401 - ctypes' WinDLL
-    return ctypes.windll.kernel32  # type: ignore[attr-defined]
+    return ctypes.windll.kernel32  # ty: ignore[missing-attribute] - Windows only
 
 
 class KeepAwake:

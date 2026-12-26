@@ -87,7 +87,7 @@ async def test_each_step_runs_its_own_harness_value(env: Env) -> None:
     """Two steps of one run with different harness values: each its own command, model, arguments, tools, env."""
     glm, kimi = FakeHarness(folder=env.tmp_path / "glm"), FakeHarness(folder=env.tmp_path / "kimi")
     for fake in (glm, kimi):
-        fake.folder.mkdir()  # type: ignore[union-attr] - set just above
+        fake.folder.mkdir()
     env.pool_env = {
         "ZAI_API_KEY": "zai-secret-value-123456",  # pragma: allowlist secret
         "OPENROUTER_API_KEY": "or-secret-value-654321",  # pragma: allowlist secret
@@ -138,7 +138,7 @@ async def test_a_secret_value_stays_out_of_the_payloads_log_and_transcripts(env:
     script = json.loads(harness.script().read_text(encoding="utf-8"))
     script["raw"] = raw
     script["events"] = [event_line(ProgressEvent(text=leaked))]
-    harness.script = lambda: _written(env.tmp_path / "leak.json", script)  # type: ignore[method-assign]
+    harness.script = lambda: _written(env.tmp_path / "leak.json", script)
 
     got = await ActivityEnvironment().run(env.activities(harness).agent_step, spec)
 

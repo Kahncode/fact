@@ -141,6 +141,8 @@ jobs:
       # --no-fix: pyproject.toml's `fix = true` would fix a violation in the runner and pass
       - run: uv run ruff check --no-fix .
       - run: uv run ruff format --check .
+      # the types of each package's `src/` ([tool.ty] in pyproject.toml), warnings included
+      - run: uv run ty check
       - run: uv run lint-imports
       # no code file over 300 lines (AGENTS.md, Quality gates); the `web` and `site` jobs run it too
       - run: uv run python scripts/file_lengths.py

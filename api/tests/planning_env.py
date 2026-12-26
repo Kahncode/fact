@@ -142,7 +142,7 @@ async def planning_app(settings: Settings, temporal: FakeTemporal) -> AsyncItera
     """Run the API with `temporal` as its Temporal client."""
     application = create_app(settings)
     async with application.router.lifespan_context(application):
-        application.state.temporal = Connection(temporal)  # type: ignore[arg-type]
+        application.state.temporal = Connection(temporal)
         yield application
 
 

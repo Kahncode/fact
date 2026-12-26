@@ -14,7 +14,7 @@ import secrets
 import shutil
 import sys
 import tempfile
-from collections.abc import AsyncIterable, Collection, Iterator
+from collections.abc import AsyncIterable, Collection, Generator
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import BinaryIO, Literal, NamedTuple, Protocol, runtime_checkable
@@ -45,7 +45,7 @@ class InvalidArtifactKeyError(ValueError):
 
 
 @contextmanager
-def _locked(f: BinaryIO) -> Iterator[None]:
+def _locked(f: BinaryIO) -> Generator[None]:
     """Hold an exclusive lock on the open file, across processes and threads, for the body."""
     if sys.platform == "win32":
         import msvcrt  # noqa: PLC0415
@@ -197,7 +197,7 @@ class LocalArtifactStore:
         return path
 
     @contextmanager
-    def _atomic(self, key: str) -> Iterator[tuple[BinaryIO, Path]]:
+    def _atomic(self, key: str) -> Generator[tuple[BinaryIO, Path]]:
         """Yield a temp file under `<root>/.tmp`; on success it replaces the target, readers never see a partial file."""
         dest = self.path_for(key)
         dest.parent.mkdir(parents=True, exist_ok=True)

@@ -31,6 +31,7 @@ from fact.api.task_ref import TaskCheck, project_files
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
 from fact.core.builtin_workflows import builtin_queue
+from fact.core.db import changed_rows
 from fact.core.logging import get_logger
 from fact.core.model_columns import new_id
 from fact.core.models import Project
@@ -223,6 +224,6 @@ async def take(
     )
     if row is None or row.workflow != workflow or row.task_key != key or not _fresh(row, datetime.now(UTC)):
         return None
-    deleted = await session.execute(delete(PreparedSession).where(PreparedSession.run_id == row.run_id))
+    deleted = await changed_rows(session, delete(PreparedSession).where(PreparedSession.run_id == row.run_id))
     await session.commit()
-    return Prepared(row.run_id, row.pool) if deleted.rowcount else None  # another start took it first
+    return Prepared(row.run_id, row.pool) if deleted else None  # another start took it first

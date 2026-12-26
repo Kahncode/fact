@@ -126,7 +126,7 @@ async def test_deps_done_reads_another_repository_with_its_token() -> None:
     github.add(_issue(12, body="Depends on acme/lib#4"))
     github.add(_closed(4, repo="acme/lib"), repo="acme/lib")
     app = FakeApp(github)
-    source = GitHubIssuesSource(REPO, app)  # type: ignore[arg-type]
+    source = GitHubIssuesSource(REPO, app)
     task = await source.get("gh:acme/app#12")
     assert task is not None
     assert await source.deps_done(task)
@@ -149,14 +149,14 @@ async def test_blockers_are_done_only_when_completed_and_a_pr_is_never_a_task() 
 async def test_api_errors_raise() -> None:
     github = FakeGitHub()
     source = _source(github)
-    github.handle = lambda _request: httpx.Response(500, json={"message": "boom"})  # type: ignore[method-assign]
+    github.handle = lambda _request: httpx.Response(500, json={"message": "boom"})
     with pytest.raises(GitHubError):
         await source.get("gh:acme/app#1")
 
 
 def test_rejects_a_bad_repo() -> None:
     with pytest.raises(ValueError, match="owner/repo"):
-        GitHubIssuesSource("not-a-repo", FakeApp(FakeGitHub()))  # type: ignore[arg-type]
+        GitHubIssuesSource("not-a-repo", FakeApp(FakeGitHub()))
 
 
 async def test_is_closed_for_any_reason() -> None:

@@ -13,7 +13,7 @@ import os
 import subprocess
 import sys
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from pathlib import Path
 from typing import IO
 
@@ -102,7 +102,7 @@ def _bind_to_us(pid: int) -> contextlib.AbstractContextManager[object]:
 
 
 @contextlib.contextmanager
-def attached(argv: list[str], env: dict[str, str], cwd: Path | None = None) -> Iterator[subprocess.Popen[bytes]]:
+def attached(argv: list[str], env: dict[str, str], cwd: Path | None = None) -> Generator[subprocess.Popen[bytes]]:
     """Run `argv` in `cwd` for the duration of the block, its output printed as `web`; it never outlives this process."""
     popen = _popen(argv, env, cwd)
     stopping = threading.Event()
@@ -121,7 +121,7 @@ def attached(argv: list[str], env: dict[str, str], cwd: Path | None = None) -> I
 
 
 @contextlib.contextmanager
-def ui_dev_server(settings: Settings, source: Path) -> Iterator[None]:
+def ui_dev_server(settings: Settings, source: Path) -> Generator[None]:
     """Run `source`'s Vite dev server for the duration of the block, its packages installed first."""
     web = source / "web"
     pnpm = installed_or_exit(web)

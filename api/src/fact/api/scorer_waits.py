@@ -182,7 +182,7 @@ async def waiting_runs(session: AsyncSession, scorer: ScorerRow, limit: int | No
 
 
 async def _sampled_runs(
-    session: AsyncSession, scorer: ScorerRow, ended: Select[tuple[datetime | None, str]], limit: int
+    session: AsyncSession, scorer: ScorerRow, ended: Select[datetime | None, str], limit: int
 ) -> list[tuple[datetime | None, str]]:
     """
     Return the first `limit` of the `ended` runs the scorer's sample takes, among `SCAN` from where it got to.

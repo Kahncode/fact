@@ -62,7 +62,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     app.state.temporal = FakeTemporal()
     await connect_runner(app.state)
     await connect_runner(app.state, BETA_POOL, machine="m2")

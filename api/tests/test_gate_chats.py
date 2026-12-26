@@ -209,12 +209,12 @@ async def test_opening_a_gates_chat_prepares_its_session_once_and_the_first_mess
 
     ((workflow_type, prepared),) = temporal.started
     assert workflow_type == PREPARE_WORKFLOW
-    assert prepared.workflow == "chat"  # type: ignore[attr-defined] - a PrepareInput
-    (branch,) = {repo.branch for repo in prepared.run.repos}  # type: ignore[attr-defined]
+    assert prepared.workflow == "chat"
+    (branch,) = {repo.branch for repo in prepared.run.repos}
     assert branch.startswith(PLANNING_PREFIX)  # as its run's
     assert (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json() == []  # no chat before its message
     started = (await _start(client, run_id)).json()
-    assert started["run_id"] == prepared.run.run_id  # type: ignore[attr-defined] - its run takes the prepared session
+    assert started["run_id"] == prepared.run.run_id
 
 
 async def test_two_first_messages_at_once_open_one_chat_and_leave_its_task_to_it(

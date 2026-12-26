@@ -43,7 +43,7 @@ from fact.api.routers.scheduler import ActiveRuns
 from fact.api.run_counts import active_by_project
 from fact.api.schemas import ConfigPushes
 from fact.api.version_repositories import VersionRepositories, record_version
-from fact.core.enums import NotificationType
+from fact.core.enums import NotificationType, ProjectStatus
 from fact.core.models import Notification, Project
 from fact.core.pools import pool_owner
 from fact.core.refusals import (
@@ -132,7 +132,7 @@ async def runner_projects(request: Request, session: Session, *, include_quiet: 
             name=r.name,
             home_repo=r.home,
             path=r.path.as_posix() if r.path else None,
-            status=rows[r.name].status,
+            status=ProjectStatus(rows[r.name].status).value,
             config_pushes=pushes_of(settings, rows[r.name]),
         )
         for r in refs

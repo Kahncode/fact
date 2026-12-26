@@ -14,7 +14,7 @@ goes first. `end_undeclared` ends those whose experiment or variant the project 
 
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from fact.api.comparison_runs import CountedRun, Scope, counted_runs, open_scopes, unreached
 from fact.api.forced_starts import declares
@@ -22,6 +22,7 @@ from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.benchmarks import BenchmarkTask, Forced
 from fact.core.comparisons import Comparison, ComparisonEnding, ComparisonTask
+from fact.core.db import changed_rows
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
@@ -139,7 +140,7 @@ async def settle_project(state: State, project: str) -> None:
 
 
 def _over(scope: Scope, tasks: tuple[str, ...]) -> Scope:
-    return Scope(**{**scope.__dict__, "tasks": tasks})
+    return replace(scope, tasks=tasks)
 
 
 async def _live_tasks(session: AsyncSession, keys: set[str]) -> set[str]:
@@ -162,10 +163,10 @@ async def end(session: AsyncSession, ids: Sequence[int], ending: ComparisonEndin
     """
     going = (Comparison.id.in_(ids), Comparison.ended_at.is_(None))
     values = {"ended_at": utcnow(), "ending": ending, "end_reason": reason}
-    ended = await session.execute(update(Comparison).where(*going).values(**values))
-    if ended.rowcount:
+    ended = await changed_rows(session, update(Comparison).where(*going).values(**values))
+    if ended:
         log.info("comparison_ended", comparisons=list(ids), ending=ending, reason=reason)
-    return bool(ended.rowcount)
+    return bool(ended)
 
 
 def wanted_runs(going: Going, busy: set[str]) -> list[WantedRun]:

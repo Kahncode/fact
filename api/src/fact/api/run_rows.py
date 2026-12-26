@@ -116,7 +116,7 @@ def _utc(moment: datetime) -> datetime:
     return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
-def filtered(query: Select[Any], scope: RunFilter) -> Select[Any]:
+def filtered[*Ts](query: Select[*Ts], scope: RunFilter) -> Select[*Ts]:
     if scope.project is not None:
         query = query.where(Run.project_id.in_(select(Project.id).where(Project.name == scope.project)))
     equal = {
@@ -180,9 +180,9 @@ async def _of_version(session: AsyncSession, scope: RunFilter) -> ColumnElement[
     return Run.id.in_([run_id for run_id, number in history.of_run.items() if number == scope.version])
 
 
-async def _matching(
-    session: AsyncSession, query: Select[Any], scope: RunFilter, project_ids: Collection[int] | None
-) -> Select[Any]:
+async def _matching[*Ts](
+    session: AsyncSession, query: Select[*Ts], scope: RunFilter, project_ids: Collection[int] | None
+) -> Select[*Ts]:
     query = filtered(query, scope)
     if project_ids is not None:
         query = query.where(Run.project_id.in_(project_ids))

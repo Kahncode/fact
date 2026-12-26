@@ -29,6 +29,7 @@ LENGTHS = ["uv run python scripts/file_lengths.py"]
 LINT = [
     "uv run ruff check --fix .",
     "uv run ruff format .",
+    "uv run ty check",
     "uv run lint-imports",
     "uv run python scripts/docs_inert.py",
     "uv run python scripts/release_downloads.py",

@@ -178,7 +178,9 @@ class ConfigVersions:
     async def _remove_dropped(self) -> None:
         """Remove what is kept of each dropped project; a failure is logged and tried again next round."""
         drop = self._ops.drop
-        for project in sorted(self.dropping) if drop is not None else []:
+        if drop is None:
+            return
+        for project in sorted(self.dropping):
             try:
                 await drop(project)
             except Exception as exc:  # noqa: BLE001 - Temporal refusing (pollers), a file held: next round

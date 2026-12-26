@@ -32,6 +32,7 @@ dev = [
     "numpy>=2.5.5",
     "pytest-randomly>=5.1.0",
     "pytest-repeat>=0.9.4",
+    "ty>=1.5.0",
 ]
 # The SDK `.railway/railway.py` is written with, pinned while it is in beta (`scripts/railway_config.py`)
 deploy = ["railway-sdk==0.7.0"]
@@ -108,6 +109,24 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 ".railway/railway.py" = [
     "INP001",
 ] # Railway's IaC file, evaluated by path by the Railway CLI
+
+[tool.ty.src]
+# The code each package ships, checked by `uv run ty check` in CI's `lint` and `scripts/check.py lint`: not the tests
+# nor scripts/
+include = ["api/src", "core/src", "worker/src", "sdk/src", "cli/src", "harness/src"]
+
+[tool.ty.environment]
+python-platform = "linux" # the same answer on every machine; the few calls only Windows has say so where they are
+
+[tool.ty.analysis]
+respect-type-ignore-comments = false # an ignore is `# ty: ignore[<rule>] - <reason>`, never a bare `type: ignore`
+
+[tool.ty.rules]
+blanket-ignore-comment = "error" # an ignore names its rule
+unused-ignore-comment = "error" # an ignore goes once ty finds nothing on its line
+
+[tool.ty.terminal]
+error-on-warning = true
 
 [tool.importlinter]
 # Package boundaries from docs/as-built/README.md (Package Dependencies), checked by `uv run lint-imports` in pre-commit

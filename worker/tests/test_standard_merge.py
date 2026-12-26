@@ -38,7 +38,7 @@ ENDS = [
 async def test_run_succeeds_with_its_change_set_as_its_pr_ended_and_tears_down(
     state: str, decision: GateDecision, step_outcome: StepOutcome
 ) -> None:
-    fakes = FakeActivities(pr_state=state, merges=False)  # type: ignore[arg-type]
+    fakes = FakeActivities(pr_state=state, merges=False)
     result, _ = await run_standard(fakes, f"run-pr-{state}")
 
     assert (result.outcome, result.prs, result.summary) == (RunOutcome.SUCCEEDED, [PR], PR.url)

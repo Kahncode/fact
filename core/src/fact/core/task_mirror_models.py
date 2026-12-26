@@ -11,6 +11,7 @@ from typing import Any
 
 from fact.core.db import Base
 from fact.core.model_columns import _ts
+from fact.core.types import Priority
 from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
@@ -79,7 +80,7 @@ class MirroredTask(Base):
     # when the task was created: the tracker's, once read from it; fact's, for an internal task (product analytics)
     created_at: Mapped[datetime | None] = _ts(default_now=True)
     labels: Mapped[list[str]] = mapped_column(JSON, default=list)
-    priority: Mapped[str] = mapped_column(String(10), default="medium")
+    priority: Mapped[Priority] = mapped_column(String(10), default="medium")
     work_type: Mapped[str | None] = mapped_column(String(20))  # its `type:*` label other than `type:epic`
     parent: Mapped[str | None] = mapped_column(String(300))  # the parent's key, also a link
     links: Mapped[list[TaskLink]] = relationship(cascade="all, delete-orphan", passive_deletes=True, lazy="raise")

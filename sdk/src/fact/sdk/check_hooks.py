@@ -46,11 +46,11 @@ def project_package(package: str, fact_dir: Path, workflow_modules: Mapping[str,
     """
     root = _package(package, fact_dir)
     workflows = _package(f"{package}.{WORKFLOWS}", fact_dir / WORKFLOWS)
-    root.workflows = workflows  # type: ignore[attr-defined]
+    setattr(root, WORKFLOWS, workflows)
     for stem, module in workflow_modules.items():
         sys.modules[f"{workflows.__name__}.{stem}"] = module
         setattr(workflows, stem, module)
-    root.hooks = _package(f"{package}.{HOOKS_DIR}", fact_dir / HOOKS_DIR)  # type: ignore[attr-defined]
+    setattr(root, HOOKS_DIR, _package(f"{package}.{HOOKS_DIR}", fact_dir / HOOKS_DIR))
 
 
 def import_hooks(

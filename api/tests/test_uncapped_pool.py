@@ -40,7 +40,7 @@ def settings(tmp_path: Path, checkout: Path, cap: int | None, monkeypatch: pytes
 
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     await set_due(app, *(f"fact:{PROJECT}/{name}" for name in SCHEDULED))
     app.state.temporal = FakeTemporal()
     return app.state.temporal

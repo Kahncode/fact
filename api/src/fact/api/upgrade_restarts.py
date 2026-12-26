@@ -35,6 +35,7 @@ from fact.api.upgrade_hold import aware, is_open, latest, project_hold
 from fact.api.versions import current_build
 from fact.core.activity_contract import workflow_queue
 from fact.core.builtin_workflows import builtin_queue
+from fact.core.db import changed_rows
 from fact.core.enums import RunOutcome, RunStatus
 from fact.core.generations import SHORT_SHA
 from fact.core.logging import get_logger
@@ -43,7 +44,7 @@ from fact.core.models import Project, Run
 from fact.core.temporal_namespaces import project_namespace
 from fact.core.version_models import BreakingUpgrade, FactoryVersion, UpgradeRestart
 from fastapi import HTTPException
-from sqlalchemy import or_, select, update
+from sqlalchemy import NotNullable, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
@@ -127,7 +128,7 @@ async def _drained(state: State, session: AsyncSession, project_id: int) -> list
     """Return the project's open runs past the drain limit on an older version, not asked to stop yet: id, built in."""
     current, _ = state.factory_version
     query = (
-        select(Run.id, Run.built_in, Run.worker_version)
+        select(Run.id, Run.built_in, NotNullable(Run.worker_version))
         .outerjoin(UpgradeRestart, UpgradeRestart.run_id == Run.id)
         .where(
             Run.project_id == project_id,
@@ -212,9 +213,9 @@ async def _claim(session: AsyncSession, run_id: str) -> bool:
     now = utcnow()
     free = or_(UpgradeRestart.claimed_at.is_(None), UpgradeRestart.claimed_at < now - CLAIM_LEASE)
     query = update(UpgradeRestart).where(UpgradeRestart.run_id == run_id, UpgradeRestart.done_at.is_(None), free)
-    taken = await session.execute(query.values(claimed_at=now).execution_options(synchronize_session=False))
+    taken = await changed_rows(session, query.values(claimed_at=now).execution_options(synchronize_session=False))
     await session.commit()
-    return taken.rowcount == 1
+    return taken == 1
 
 
 async def _release(session: AsyncSession, run_id: str, **recorded: object) -> None:

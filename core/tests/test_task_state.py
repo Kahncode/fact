@@ -20,4 +20,4 @@ OPEN = {"closed": False, "needs_human": False, "running": False, "ready": True, 
     ],
 )
 def test_an_idea_comes_after_closed_held_and_running(fields: dict[str, object], state: TaskState) -> None:
-    assert open_state(**(OPEN | fields)) == state  # type: ignore[arg-type]
+    assert open_state(**(OPEN | fields)) == state

@@ -50,6 +50,7 @@ uv run alembic -c core/alembic.ini upgrade head
 - Use only column types SQLite and Postgres both have, and `_ts` (`UTCDateTime`) for every timestamp.
 - A new text or JSON column goes in the scrubbed or the exempt list of `api/src/fact/api/scrubbed_columns.py`.
 - An unknown cost is NULL, never 0, and usage is only what a harness reported.
+- How many rows an `UPDATE` or a `DELETE` changed is `changed_rows(session, statement)` (`fact.core.db`), which runs it; the caller commits. `AsyncSession.execute` is typed to return a `Result`, which has no `rowcount`.
 
 ### Types and payloads
 

@@ -48,7 +48,7 @@ from fact.core.tasks.github_fields import IDEA_LABEL
 from fact.core.tasks.views import TaskState, open_state
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Select, and_, case, false, func, or_, select
+from sqlalchemy import ColumnElement, Select, SQLColumnExpression, and_, case, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER, listed()])
@@ -92,11 +92,11 @@ class SearchResults(BaseModel):
     runs: list[SearchRun]
 
 
-def _lower(column: ColumnElement[str]) -> ColumnElement[str]:
+def _lower(column: SQLColumnExpression[str]) -> ColumnElement[str]:
     return func.lower(column)
 
 
-def _has(column: ColumnElement[str], text: str) -> ColumnElement[bool]:
+def _has(column: SQLColumnExpression[str], text: str) -> ColumnElement[bool]:
     return _lower(column).contains(text.lower(), autoescape=True)
 
 
@@ -106,12 +106,12 @@ def _number(text: str) -> str | None:
     return match.group(1) if match else None
 
 
-def _is_number(key: ColumnElement[str], number: str | None) -> ColumnElement[bool]:
+def _is_number(key: SQLColumnExpression[str], number: str | None) -> ColumnElement[bool]:
     """Match the task key of issue `number` (`gh:owner/repo#123`), in any repository."""
     return key.endswith(f"#{number}", autoescape=True) if number else false()
 
 
-def _has_words(column: ColumnElement[str], text: str) -> ColumnElement[bool]:
+def _has_words(column: SQLColumnExpression[str], text: str) -> ColumnElement[bool]:
     """Match every word of `text` somewhere in the column, in any order."""
     return and_(*(_has(column, word) for word in text.split()))
 
@@ -119,7 +119,7 @@ def _has_words(column: ColumnElement[str], text: str) -> ColumnElement[bool]:
 Ids = frozenset[int] | None  # the projects searched: `listed`'s, None for every one
 
 
-def _in(query: Select[Any], column: ColumnElement[Any], ids: Ids, *, by_name: bool = False) -> Select[Any]:
+def _in[*Ts](query: Select[*Ts], column: SQLColumnExpression[Any], ids: Ids, *, by_name: bool = False) -> Select[*Ts]:
     """Keep the rows whose project, its id in `column` (its name `by_name`), is one of `ids`."""
     if ids is None:
         return query

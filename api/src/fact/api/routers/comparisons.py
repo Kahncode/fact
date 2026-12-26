@@ -36,6 +36,7 @@ from fact.api.routers.projects import find_project
 from fact.api.routers.runs import TOTAL_HEADER
 from fact.api.scheduler import start_ready
 from fact.core.comparisons import Comparison, ComparisonEnding
+from fact.core.db import changed_rows
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
@@ -142,8 +143,8 @@ async def stop_comparison(project: str, comparison_id: int, request: Request, se
     owner, row = await _found(session, project, comparison_id)
     going = (Comparison.id == row.id, Comparison.ended_at.is_(None))  # one that ended meanwhile keeps its own end
     values = {"ended_at": utcnow(), "ending": ComparisonEnding.STOPPED, "stopped_by_user": request.state.viewer.user_id}
-    stopped = await session.execute(update(Comparison).where(*going).values(**values))
-    if stopped.rowcount:
+    stopped = await changed_rows(session, update(Comparison).where(*going).values(**values))
+    if stopped:
         await audit.record(session, request, "comparison.stop", str(row.id), project=owner)
     await session.commit()
     try:
