@@ -16,6 +16,8 @@ Write these sections, in this order: `## Goal`, `## Read first` (exact files and
 
 The factory reads the acceptance criteria from the `- [ ]` checklist under the `Acceptance criteria` heading. Make each item checkable: an observable behaviour a reviewer can confirm by a test, a `file:line` or a command. Which criteria get a test is for the [testing rules](testing.md) to decide, not the issue.
 
+Never ask for repeated or loaded runs ("passes 10 times in a row", "20 out of 20 with the CPUs busy"): the result depends on the machine, the final check cannot confirm it, and passes do not prove a race is gone. For a flaky test, ask for the cause and its removal instead ("the PR names the cause", "the test passes with the handler's answer delayed by 400 ms").
+
 Create issues only after the person confirmed the breakdown in the conversation, and after the spec changes they rely on are on `main` ([Planning](planning.md)).
 
 The PR, not the issue, describes the code as built.

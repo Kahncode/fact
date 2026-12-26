@@ -55,7 +55,7 @@ Sub-issues are created `fact:ready` under a parent created `fact:planned`, becau
 
 ## Acceptance criteria are the contract
 
-Each criterion can be checked: a test to add or pass, a command and its expected result, or a behaviour a reviewer can verify.
+Each criterion can be checked: a test to add or pass, a command and its expected result, or a behaviour a reviewer can verify. Never repeated or loaded runs of a test: the result depends on the machine, and passes do not prove a race is gone.
 
 The implementing agent works to them, the agent review checks each one, and the run graph shows which passed.
 

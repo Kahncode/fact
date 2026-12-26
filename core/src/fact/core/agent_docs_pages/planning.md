@@ -26,6 +26,8 @@ The body has these sections, in this order:
 - `## Out of scope`: what a run might be tempted to do and must leave;
 - `## Acceptance criteria`: a `- [ ]` checklist. fact reads it, the implementing agent works to it and the review
   checks each item, so each one is a test, a command with its result, or a behavior a reviewer can confirm.
+  Never ask for repeated runs ("passes 10 times in a row"): the result depends on the machine and does not prove a
+  flaky test is fixed. Ask for the cause and its removal.
 
 ## Size and dependencies
 
