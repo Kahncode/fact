@@ -26,6 +26,7 @@ from fact.core.github import GitHubAccess, GitHubError, GitHubNotFoundError
 from fact.core.plan_inputs import MergePlanPRInput, MergePlanPRResult, OpenPlanPRInput, OpenPlanPRResult
 from fact.core.project_config import planning_path_allowed
 from fact.core.types import PRRef
+from fact.worker.github_errors import raise_for_github
 from fact.worker.plan_merge import merge_verdict
 from fact.worker.pull_requests import PRFilesError, open_or_update_pr, pr_files, repo_info
 from fact.worker.reporting import StepContext, StepReporter
@@ -34,7 +35,6 @@ from temporalio.exceptions import ApplicationError
 
 PLAN_PR_STAGE = "plan_pr"
 MERGE_PLAN_STAGE = "merge_plan"
-PERMANENT_STATUSES = frozenset({401, 404, 422})  # bad credentials, App or branch missing, PR rejected
 HEAD_TRIES = 5  # GitHub moves an open PR's head to a new push in the background: read it again meanwhile
 NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
 
@@ -66,8 +66,7 @@ class PlanPRActivities:
             try:
                 result = await self._open(spec, step)
             except GitHubError as exc:
-                if exc.status_code in PERMANENT_STATUSES:
-                    raise _non_retryable(str(exc)) from exc
+                raise_for_github(exc)
                 raise
             outputs: dict[str, Any] = {"prs": [result.pr.model_dump()] if result.pr else [], "outside": result.outside}
             if result.problem is not None:
@@ -146,8 +145,7 @@ class PlanPRActivities:
                 if result.merged is not None:
                     await self._delete_branch(client, pr.repo, spec.branch)
         except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise _non_retryable(str(exc)) from exc
+            raise_for_github(exc)
             raise
         if result.waiting is not None:  # past the time: nothing merged
             minutes = round(spec.timeout_s / 60)

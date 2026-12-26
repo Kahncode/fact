@@ -45,6 +45,37 @@ def test_a_run_that_failed_counts_against_its_variant_and_measures_nothing() -> 
     assert (none.cost_usd, none.machine_seconds, none.scores) == (None, None, {})
 
 
+def test_a_change_is_clear_only_once_the_runs_tell_the_arms_apart() -> None:
+    def clear(cheap: list[float], default: list[float]) -> bool:
+        runs = [_run(BIG, "cheap", cost) for cost in cheap] + [_run(BIG, "default", cost) for cost in default]
+        found = results(runs, ARMS, (BIG,), [])[0].cost_usd
+        assert found is not None
+        return found.clear
+
+    assert clear([5, 5.2, 5.4], [10, 10.2, 10.4])
+    assert not clear([8, 10, 12.5], [9, 10.4, 12])  # they overlap
+    assert not clear([5], [10])  # one run each is luck
+
+
+@pytest.mark.parametrize(
+    ("cheap", "clear"),
+    [
+        ((9, 11, 8, 12, 9), False),  # up and down: chance
+        ((9, 9, 8, 9, 11), False),  # four of five down
+        ((5, 6, 5, 7, 6), True),  # down on every task
+    ],
+)
+def test_one_run_each_on_many_tasks_is_clear_only_when_they_agree(cheap: tuple[float, ...], clear: bool) -> None:  # noqa: FBT001
+    tasks = [f"task-{n}" for n in range(len(cheap))]
+    runs = [_run(task, "cheap", cost) for task, cost in zip(tasks, cheap, strict=True)]
+    runs += [_run(task, "default", 10) for task in tasks]
+
+    found = results(runs, ARMS, tasks, [])[0].cost_usd
+
+    assert found is not None
+    assert found.clear is clear
+
+
 def test_an_unknown_cost_is_no_cost() -> None:
     cheap, _ = results([_run(BIG, "default", 10), _run(BIG, "cheap", None)], ARMS, (BIG,), [])
 

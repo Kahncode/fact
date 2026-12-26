@@ -120,7 +120,8 @@ export function ScoredRuns({
       {pages.isPending && <Loading label="Loading the scored runs…" />}
       {pages.isError && (
         <ErrorState
-          message="Could not load the scored runs."
+          message="Could not load the scored runs"
+          error={pages.error}
           onRetry={() => void pages.refetch()}
         />
       )}

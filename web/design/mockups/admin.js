@@ -11,7 +11,7 @@
   function invite({ value = "", sent = false, failed = false, sending = false } = {}) {
     const input = field("ada@example.com", { label: "Email", value: value || undefined, help: "The primary email of their GitHub account." });
     const done = sent ? note("success", "done", "Invitation sent to grace@example.com.") : "";
-    const error = failed ? errorBox("Could not send the invitation: Supabase answered 429, too many emails sent.") : "";
+    const error = failed ? actionError("Could not send the invitation: Supabase answered 429, too many emails sent.") : "";
     const send = `<div>${btn("Send invitation", { variant: "default", icon: "mail", disabled: !value && !sending, pending: sending })}</div>`;
     return section("Invite beta-tester", `<div class="stack" style="gap:16px;max-width:448px">${input}${error}${done}${send}</div>`);
   }
@@ -53,7 +53,7 @@
     "Factory halted": ["Danger zone", () => danger({ halted: true })],
     "Releasing: why": ["Danger zone", () => danger({ halted: true, form: "release" })],
     "Checking the halt": ["Danger zone", () => danger({ haltUnder: loading("Checking whether the factory is halted…") })],
-    "Could not check the halt": ["Danger zone", () => danger({ haltUnder: errorBox("Could not check whether the factory is halted.") })],
+    "Could not check the halt": ["Danger zone", () => danger({ haltUnder: errorBox("Could not check whether the factory is halted: the API did not answer.") })],
     "Stopping all open runs: why": ["Danger zone", () => danger({ halted: true, stop: "form" })],
     "Runs asked to stop": ["Danger zone", () => danger({ halted: true, stop: "done" })],
     "Factory cannot invite": ["Danger zone", () => danger()],

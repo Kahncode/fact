@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 
 // The Improve tab's reads and writes (docs/spec/experiments.md, The Improve tab): a project's
 // benchmark tasks and their points, its experiments and their reports (its scorers: `scorer-queries.ts`). Every key starts with `runs`, so
@@ -11,26 +11,24 @@ import { refusal } from "@/api/refusal";
 export function improveCountsQuery(project: string) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "counts"],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/projects/{project}/improve-counts", {
-        params: { path: { project } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/improve-counts", {
+          params: { path: { project } },
+        }),
+      ),
   });
 }
 
 export function benchmarksQuery(project: string) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "benchmarks"],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/projects/{project}/benchmarks", {
-        params: { path: { project } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/benchmarks", {
+          params: { path: { project } },
+        }),
+      ),
   });
 }
 
@@ -38,28 +36,22 @@ export function benchmarksQuery(project: string) {
 export function benchmarkFillQuery(project: string) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "benchmarks", "fill"],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET(
-        "/api/v1/projects/{project}/benchmarks/fill",
-        { params: { path: { project } } },
-      );
-      if (!response.ok || data === undefined) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/benchmarks/fill", { params: { path: { project } } }),
+      ),
   });
 }
 
 export function benchmarkTaskQuery(project: string, key: string) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "benchmarks", key],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET(
-        "/api/v1/projects/{project}/benchmarks/tasks/{key}",
-        { params: { path: { project, key } } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/benchmarks/tasks/{key}", {
+          params: { path: { project, key } },
+        }),
+      ),
   });
 }
 
@@ -67,41 +59,36 @@ export function benchmarkTaskQuery(project: string, key: string) {
 export function benchmarkPointsQuery(project: string, key: string, limit: number) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "benchmarks", key, "points", limit],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET(
-        "/api/v1/projects/{project}/benchmarks/tasks/{key}/points",
-        { params: { path: { project, key }, query: { limit } } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/benchmarks/tasks/{key}/points", {
+          params: { path: { project, key }, query: { limit } },
+        }),
+      ),
   });
 }
 
 export function experimentsQuery(project: string) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "experiments"],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/projects/{project}/experiments", {
-        params: { path: { project } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/experiments", {
+          params: { path: { project } },
+        }),
+      ),
   });
 }
 
 export function experimentQuery(project: string, name: string) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "experiments", name],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET(
-        "/api/v1/projects/{project}/experiments/{name}",
-        { params: { path: { project, name } } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/experiments/{name}", {
+          params: { path: { project, name } },
+        }),
+      ),
   });
 }
 
@@ -119,12 +106,12 @@ export function useAddBenchmark(project: string) {
     ) => {
       // a copy takes its text, work type and complexity from the task; one written by hand the API's defaults
       const body = { body: "", work_type: "feature", complexity: "standard", ...add } as const;
-      const { data, error, response } = await api.POST("/api/v1/projects/{project}/benchmarks", {
-        params: { path: { project } },
-        body,
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
+      return answered(
+        api.POST("/api/v1/projects/{project}/benchmarks", {
+          params: { path: { project } },
+          body,
+        }),
+      );
     },
     onSuccess: refetch,
   });
@@ -134,14 +121,12 @@ export function useAddBenchmark(project: string) {
 export function useDeleteBenchmark(project: string, key: string) {
   const refetch = useRefetchImprove(project);
   return useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.DELETE(
-        "/api/v1/projects/{project}/benchmarks/tasks/{key}",
-        { params: { path: { project, key } } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: () =>
+      answered(
+        api.DELETE("/api/v1/projects/{project}/benchmarks/tasks/{key}", {
+          params: { path: { project, key } },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -150,14 +135,13 @@ export function useDeleteBenchmark(project: string, key: string) {
 export function useRunBenchmarks(project: string) {
   const refetch = useRefetchImprove(project);
   return useMutation({
-    mutationFn: async (taskKey: string | undefined) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/benchmarks/run",
-        { params: { path: { project } }, body: { task_key: taskKey ?? null } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (taskKey: string | undefined) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/benchmarks/run", {
+          params: { path: { project } },
+          body: { task_key: taskKey ?? null },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -166,14 +150,12 @@ export function useRunBenchmarks(project: string) {
 export function useAnalyzeExperiment(project: string, name: string) {
   const refetch = useRefetchImprove(project);
   return useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/experiments/{name}/analyze",
-        { params: { path: { project, name } } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: () =>
+      answered(
+        api.POST("/api/v1/projects/{project}/experiments/{name}/analyze", {
+          params: { path: { project, name } },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -182,14 +164,13 @@ export function useAnalyzeExperiment(project: string, name: string) {
 export function useRunExperiment(project: string, name: string) {
   const refetch = useRefetchImprove(project);
   return useMutation({
-    mutationFn: async (body: { task_key: string; variant: string }) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/experiments/{name}/runs",
-        { params: { path: { project, name } }, body },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (body: { task_key: string; variant: string }) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/experiments/{name}/runs", {
+          params: { path: { project, name } },
+          body,
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -208,15 +189,14 @@ export function useDecideExperiment(project: string, name: string) {
       variant?: string | undefined;
     }) => {
       const path = { params: { path: { project, name } } };
-      const { data, error, response } =
+      return answered(
         decision === "ship"
-          ? await api.POST("/api/v1/projects/{project}/experiments/{name}/ship", {
+          ? api.POST("/api/v1/projects/{project}/experiments/{name}/ship", {
               ...path,
               body: { variant: variant ?? null },
             })
-          : await api.POST("/api/v1/projects/{project}/experiments/{name}/stop", path);
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
+          : api.POST("/api/v1/projects/{project}/experiments/{name}/stop", path),
+      );
     },
     onSuccess: () => client.invalidateQueries({ queryKey: ["runs"] }),
   });

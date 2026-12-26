@@ -5,7 +5,7 @@ Written straight in the database, as the worker and the runners would leave them
 it whole): fact's stock scorers `code_quality` and `diff_shape` with their scorer tasks (`keep_scorers`) and one scoring
 run; two benchmark tasks (one copied from `gh:example/demo#1`, one written by hand, without a point), the first with a
 timeline of four points over two config versions, two fact versions and a harness upgrade, and a finished comparison of
-`verify_tool`'s variant beside the default, each point's dry runs with an agent step, their runtime versions and a `code_quality` score;
+`verify_tool`'s variant beside the default (the other comparisons: `seeded_comparisons`), each point's dry runs with an agent step, their runtime versions and a `code_quality` score;
 `demo`'s finished live runs exposed to `verify_tool` (declared in its `project.yaml`, `seeded_demo.PROJECT_YAML`), in
 both arms, and to the ended `session_labels`, each scored by both scorers; and an analysis run of `verify_tool` with its report. Every run added here
 is dated `AGO` days back, so the Insights ranges and the Runs page's first rows stay as the other seeds make them.
@@ -28,6 +28,7 @@ from fact.core.models import Project, Run, RunOutputRow, RunScore, Step
 from fact.core.scorers import ScorerSpec, scorer_task_name
 from fact.core.settings import Settings
 from fact.core.tasks import internal_key
+from seeded_comparisons import seed_comparisons
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -122,8 +123,8 @@ def _dry_run(project: Project, task_key: str, workflow_id: str, at: datetime, mi
     )
 
 
-async def _comparison(session: AsyncSession, project: Project, task_key: str) -> int:
-    """Write the finished comparison the points with a variant are of; return its id."""
+async def _comparison(session: AsyncSession, project: Project, task_key: str) -> Comparison:
+    """Write the finished comparison the points with a variant are of."""
     compared = next(point for point in POINTS if point.variant is not None)
     row = Comparison(
         project_id=project.id,
@@ -140,7 +141,7 @@ async def _comparison(session: AsyncSession, project: Project, task_key: str) ->
     session.add(row)
     await session.flush()
     session.add(ComparisonTask(comparison_id=row.id, task_key=task_key))
-    return row.id
+    return row
 
 
 async def _point(  # noqa: PLR0913, PLR0917 - the point and whose it is
@@ -202,9 +203,9 @@ async def _benchmarks(session: AsyncSession, project: Project) -> None:
         copied_from=f"gh:example/{PROJECT}#1",
     )
     task = await add_benchmark(session, project, copied)
-    comparison_id = await _comparison(session, project, task.task_key)
+    finished = await _comparison(session, project, task.task_key)
     for n, seeded in enumerate(POINTS):
-        await _point(session, project, task.task_key, seeded, n, comparison_id)
+        await _point(session, project, task.task_key, seeded, n, finished.id)
     written = TaskCopy(
         title="Rename the seeded runs",
         body="Rename every seeded run so its title says what it shows.",
@@ -212,7 +213,8 @@ async def _benchmarks(session: AsyncSession, project: Project) -> None:
         complexity="trivial",
         base_sha={f"example/{PROJECT}": BASE},
     )
-    await add_benchmark(session, project, written)
+    by_hand = await add_benchmark(session, project, written)
+    await seed_comparisons(session, project, finished, task.task_key, by_hand.task_key)
     await session.commit()
 
 

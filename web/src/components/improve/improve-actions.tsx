@@ -111,13 +111,3 @@ export function ChoiceButton({
     </Popover>
   );
 }
-
-/** What a refused action said, under the actions. */
-export function ActionError({ error, what }: { error: Error | null; what: string }) {
-  if (!error) return null;
-  return (
-    <p role="alert" className="text-sm text-status-failed">
-      Could not {what}: {error.message}
-    </p>
-  );
-}

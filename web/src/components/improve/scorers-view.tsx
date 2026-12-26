@@ -176,7 +176,7 @@ export function ScorersView({ project }: { project: string }) {
         query={scorers}
         source="the scorers"
         loading="Loading the scorers…"
-        failed="Could not load the scorers."
+        failed="Could not load the scorers"
         quiet
       >
         {(data) =>

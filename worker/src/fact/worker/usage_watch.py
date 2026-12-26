@@ -32,6 +32,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 from fact.core import claude_usage
+from fact.core.api_paths import api_path
 from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageUnavailableError
 from fact.core.logging import get_logger
 from fact.core.runner_auth import MACHINE_HEADER
@@ -42,7 +43,6 @@ log = get_logger(__name__)
 
 API_KEY_VAR = "ANTHROPIC_API_KEY"
 TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - a secret's name, never a value
-API_PREFIX = "/api/v1"
 READ_INTERVAL = timedelta(minutes=5)  # the usage endpoint is read at most this often
 MAX_BACKOFF = timedelta(hours=1)  # the longest wait after refused reads
 REFUSED_PAUSE = timedelta(hours=1)  # how long a refused session pauses the pools when its harness gave no reset
@@ -93,7 +93,7 @@ class UsageWatch:
         read: Callable[[], ClaudeUsage] = read_login_usage,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        self._http, self._base, self._machine_id = http, api_url.rstrip("/") + API_PREFIX, machine_id
+        self._http, self._base, self._machine_id = http, api_path(api_url), machine_id
         # the pools it pauses, by key: the runner's own list, so a pool it serves later is paused too
         self._pools, self._claude, self._read, self._clock = pools, claude, read, clock
         self._watch_claude = watch_claude  # False: an API key pays for Claude, only a Codex subscription is watched

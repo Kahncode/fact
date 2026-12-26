@@ -24,12 +24,12 @@ from http import HTTPStatus
 from typing import Protocol
 
 import httpx
+from fact.core.api_paths import api_path
 from fact.core.github.client import revoke_token
 from fact.core.github.run_access import Access
 from fact.core.logging import get_logger
 from temporalio.exceptions import ApplicationError
 
-API_PREFIX = "/api/v1"
 GITHUB_API_URL = "https://api.github.com"
 REFRESH_MARGIN = timedelta(minutes=5)  # GitHub's installation tokens last an hour
 REFUSED = frozenset({HTTPStatus.FORBIDDEN, HTTPStatus.CONFLICT})  # never granted on a retry
@@ -78,7 +78,7 @@ class ApiGitHub:
         github_transport: httpx.AsyncBaseTransport | None = None,
         cache_scope: Callable[[], Hashable] = lambda: None,
     ) -> None:
-        self._http, self._base, self._clock = http, api_url.rstrip("/") + API_PREFIX, clock
+        self._http, self._base, self._clock = http, api_path(api_url), clock
         self._github_api_url, self._github_transport = github_api_url, github_transport
         # who asks, part of a cached token's key (`fact.worker.run_scope.scoped_github`)
         self._cache_scope = cache_scope

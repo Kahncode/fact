@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 import { useRefetchTasks, type TaskDetail } from "@/api/task-queries";
 
 // Editing fact's labels on a task from its page (`PATCH .../tasks/{key}/labels`): ready, priority, type, complexity;
@@ -41,14 +41,13 @@ export function useSetTaskLabels(project: string, key: string) {
   const refetch = useRefetchTasks();
   const queryKey = ["tasks", project, "one", key];
   return useMutation({
-    mutationFn: async (change: LabelsChange) => {
-      const { data, error, response } = await api.PATCH(
-        "/api/v1/projects/{project}/tasks/{key}/labels",
-        { params: { path: { project, key } }, body: change },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (change: LabelsChange) =>
+      answered(
+        api.PATCH("/api/v1/projects/{project}/tasks/{key}/labels", {
+          params: { path: { project, key } },
+          body: change,
+        }),
+      ),
     onMutate: async (change) => {
       await client.cancelQueries({ queryKey });
       const before = client.getQueryData<TaskDetail>(queryKey);
@@ -85,14 +84,12 @@ export function useSyncTask() {
   const client = useQueryClient();
   const refetch = useRefetchTasks();
   const sync = useMutation({
-    mutationFn: async ({ project, key }: { project: string; key: string }) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/tasks/{key}/sync",
-        { params: { path: { project, key } } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: ({ project, key }: { project: string; key: string }) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/tasks/{key}/sync", {
+          params: { path: { project, key } },
+        }),
+      ),
     onSuccess: () => Promise.all([refetch(), client.invalidateQueries({ queryKey: ["search"] })]),
   });
   return (project: string, key: string) => {

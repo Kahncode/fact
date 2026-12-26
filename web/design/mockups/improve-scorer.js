@@ -48,7 +48,7 @@
   function body(state, phone) {
     if (state === "Loading") return loading("Loading the scorer…");
     if (state === "No such scorer") return pageTitle(phone) + empty("signpost", "There is no such scorer", "Wrong turn?", phone ? "section" : "page");
-    if (state === "Error") return errorBox("Could not load the scorer.");
+    if (state === "Error") return errorBox("Could not load the scorer: the API did not answer.");
     const several = state === "Several scores" || state === "Score picker open";
     const top = head(several ? REWORK : QUALITY, I.viewer(state), phone);
     if (state === "Nothing scored yet") return top + empty("folder", "No runs scored yet", "Nobody is keeping score.", "section");

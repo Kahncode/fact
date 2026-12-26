@@ -2,16 +2,17 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { canDrop, canMarkReady, isHuman } from "@/api/task-queries";
+import { OutsideSheet } from "@/components/header-actions";
 import { AddToBenchmarks } from "@/components/improve/add-to-benchmarks";
 import { DropButton } from "@/components/tasks/drop-task";
 import {
-  ActionError,
   GoingRun,
   MarkReadyButton,
   PlanButton,
   RunNowButton,
 } from "@/components/tasks/task-actions";
 import type { useRunNow } from "@/components/tasks/use-run-now";
+import { ActionError } from "@/components/ui/action-error";
 
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
@@ -51,7 +52,9 @@ export function useTaskPageActions({
         !planned && !isHuman(task) && <RunNowButton runNow={runNow} />
       )}
       {planFirst && plan}
-      <ActionError error={runNow.start.error} />
+      <OutsideSheet>
+        <ActionError error={runNow.start.error} className="basis-full lg:text-right" />
+      </OutsideSheet>
     </>
   );
   const others = [plans && !planFirst, canMarkReady(task), task.can_benchmark, canDrop(task)];

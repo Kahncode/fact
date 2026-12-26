@@ -141,7 +141,8 @@ export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"
       {workflows.isPending && <Loading label="Loading the workflows…" />}
       {workflows.isError && (
         <ErrorState
-          message="Could not load the workflows."
+          message="Could not load the workflows"
+          error={workflows.error}
           onRetry={() => void workflows.refetch()}
         />
       )}

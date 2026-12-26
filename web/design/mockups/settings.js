@@ -36,7 +36,7 @@
     const intro = P.line("Each workflow's file opens on GitHub with its pencil; edit the config with Edit on GitHub at the top of the page.");
     const SHOWN = {
       "Workflows loading": () => loading("Loading the workflows…"),
-      "Workflows error": () => errorBox("Could not load the workflows."),
+      "Workflows error": () => errorBox("Could not load the workflows: the API did not answer."),
       "No workflow files": () => empty("folder", "No workflow files", "Where do we start?"),
     };
     if (SHOWN[state]) return P.section("Workflows", intro + SHOWN[state](), P.pen());
@@ -82,13 +82,13 @@
 
   function draw(state, n) {
     if (state === "Loading") return P.wrap(P.head("", n) + loading("Loading the settings…", { page: true }), n);
-    if (state === "Error") return P.wrap(P.head("", n) + errorBox("Could not load the settings."), n);
+    if (state === "Error") return P.wrap(P.head("", n) + errorBox("Could not load the settings: the API did not answer."), n);
     if (state === "Member or visitor") {
       const words = `<b>Settings are an admin's.</b> A member, a viewer or a public visitor who opens <code>/projects/${DATA.project}/settings</code> lands on ${DATA.project}'s Home instead, and sees no Settings tab.`;
       return P.wrap(callout("neutral", "info", words, `<a class="fx-set-link" href="#"${go("project-home")}>Open Home →</a>`), n);
     }
     const actions = P.headActions(ACTIONS[state]);
-    const failed = state === "AI edit error" ? `<p class="fx-help err" role="alert">Could not start the AI edit: the API did not answer.</p>` : "";
+    const failed = state === "AI edit error" ? actionError("Could not start the AI edit: the API did not answer.") : "";
     return P.wrap(P.head(actions, n) + failed + (NOTE[state] ?? "") + sections(state, n), n);
   }
 

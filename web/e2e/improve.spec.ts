@@ -2,8 +2,8 @@ import { expect, test } from "./fixtures";
 
 // The Improve tab against the seeded API (`scripts/seeded_improve.py`): `demo` has two benchmark tasks, the first copied
 // from `gh:example/demo#1` with four versions of results, the experiment `verify_tool`
-// with exposed runs in both arms and a report, the ended `session_labels`, and fact's stock scorers, `code_quality` with
-// a reason per live run and `diff_shape` with two scores.
+// with exposed runs in both arms and a report, the ended `session_labels`, four comparisons, and fact's stock scorers,
+// `code_quality` with a reason per live run and `diff_shape` with two scores.
 
 test("Add task copies a task into a benchmark task and opens it", async ({ page }) => {
   await page.goto("/projects/demo/improve");
@@ -47,6 +47,28 @@ test("Add task copies a task into a benchmark task and opens it", async ({ page 
   await expect(page.getByRole("table", { name: "Runs" }).getByRole("row")).toHaveCount(9);
   await page.getByRole("tab", { name: "Task" }).click();
   await expect(page.getByRole("region", { name: "Description, as copied" })).toBeVisible();
+});
+
+test("a comparison starts from an experiment, its numbers the API's, and is stopped", async ({
+  page,
+}) => {
+  await page.goto("/projects/demo/improve/experiments/verify_tool");
+  await page.getByRole("button", { name: "Compare" }).click();
+  const form = page.getByRole("form", { name: "New comparison" });
+  await expect(form.getByRole("checkbox", { name: "tool" })).toBeChecked();
+  await form.getByRole("checkbox", { name: "Rename the seeded runs" }).check();
+  await expect(form.getByRole("button", { name: "Start 4 runs" })).toBeEnabled();
+  await form.getByRole("textbox", { name: "Runs each" }).fill("3");
+  await form.getByRole("button", { name: "Start 6 runs" }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("tool against default");
+  await page.getByRole("button", { name: "Stop comparison" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Stop comparison" }).click();
+  await expect(page.getByRole("button", { name: "Compare again" })).toBeEnabled();
+  await page.getByRole("link", { name: /Comparisons/ }).click();
+  const rows = page.getByRole("table", { name: "Comparisons" }).getByRole("row");
+  await expect(rows).toHaveCount(6); // the seed's four and this one
+  await expect(rows.nth(1)).toContainText("Stopped");
 });
 
 test("an experiment's page shows its latest report", async ({ page }) => {

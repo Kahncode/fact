@@ -10,6 +10,7 @@ import { BenchmarkRuns } from "@/components/improve/benchmark-runs";
 import { DeleteBenchmark, RunBenchmark } from "@/components/improve/benchmark-task-actions";
 import { BenchmarkText } from "@/components/improve/benchmark-text";
 import { ImproveNav } from "@/components/improve/improve-nav";
+import { ComparisonNote } from "@/components/improve/in-comparison";
 import { TaskLink } from "@/components/links";
 import { Page } from "@/components/page";
 import { RelativeTime } from "@/components/relative-time";
@@ -20,7 +21,8 @@ import { runRows } from "@/lib/benchmark-history";
 import { useNarrowFrame } from "@/lib/narrow";
 
 // A benchmark task's page (docs/spec/benchmarks.md, The Benchmarks view), `improve/benchmarks/<key>`, laid out as a
-// task's: the task it copies over its title, where it stands and how its latest runs went, Run and Delete, then three
+// task's: the task it copies over its title, where it stands and how its latest runs went, Run and Delete, the
+// comparison that uses it now, then three
 // tabs: Results (a chart per measure and the history of what changed), Runs, and Task (its text and where it starts).
 
 type Task = Schemas["BenchmarkTaskOut"];
@@ -70,6 +72,9 @@ function Header({
       }
       actions={<RunBenchmark project={project} taskKey={task.key} progress={task.progress} />}
       more={<DeleteBenchmark project={project} taskKey={task.key} />}
+      below={(task.comparisons ?? []).map((use) => (
+        <ComparisonNote key={use.id} project={project} use={use} />
+      ))}
     />
   );
 }
@@ -137,7 +142,11 @@ function Tabs({ project, task }: { project: string; task: Task }) {
         {tab === "task" && <BenchmarkText project={project} task={task} />}
         {tab !== "task" && read.isPending && <Loading label="Loading its runs…" />}
         {tab !== "task" && read.isError && (
-          <ErrorState message="Could not load its runs." onRetry={() => void read.refetch()} />
+          <ErrorState
+            message="Could not load its runs"
+            error={read.error}
+            onRetry={() => void read.refetch()}
+          />
         )}
         {tab === "results" && read.data && (
           <BenchmarkResults
@@ -191,7 +200,8 @@ export function BenchmarkTaskView({ project, taskKey }: { project: string; taskK
       {task.isPending && <Loading label="Loading the benchmark task…" />}
       {task.isError && (
         <ErrorState
-          message="Could not load the benchmark task."
+          message="Could not load the benchmark task"
+          error={task.error}
           onRetry={() => void task.refetch()}
         />
       )}

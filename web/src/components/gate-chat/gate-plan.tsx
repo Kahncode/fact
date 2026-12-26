@@ -13,7 +13,7 @@ import { AnswerSection } from "@/components/plan/task-answer";
 import { useAnswer } from "@/components/plan/use-answer";
 import type { SessionModel } from "@/components/plan/use-session";
 import { useStoredAnswer } from "@/components/plan/use-stored-answer";
-import { Callout } from "@/components/ui/callout";
+import { ActionError } from "@/components/ui/action-error";
 import { Heading } from "@/components/ui/heading";
 import { commitWhy } from "@/lib/commit-why";
 import type { GateAnswer } from "@/lib/gate-answer";
@@ -49,11 +49,7 @@ function GateAnswerSection({
         }}
         onInstructions={stored.setInstructions}
       />
-      {stored.storeError && (
-        <Callout tone="error" role="alert">
-          Could not store the edit: {stored.storeError.message}
-        </Callout>
-      )}
+      <ActionError error={stored.storeError} what="store the edit" />
     </section>
   );
 }

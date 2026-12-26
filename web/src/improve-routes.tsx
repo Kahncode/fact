@@ -2,18 +2,23 @@ import { createRoute, redirect } from "@tanstack/react-router";
 
 import { BenchmarkTaskView } from "@/components/improve/benchmark-task";
 import { BenchmarksView } from "@/components/improve/benchmarks-view";
+import { ComparisonView } from "@/components/improve/comparison-page";
+import { ComparisonsView } from "@/components/improve/comparisons-view";
 import { ExperimentView } from "@/components/improve/experiment-page";
 import { ExperimentsView } from "@/components/improve/experiments-view";
+import { NewComparisonView } from "@/components/improve/new-comparison";
 import { ScorerView } from "@/components/improve/scorer-page";
 import { ScorersView } from "@/components/improve/scorers-view";
+import { parseNewComparison } from "@/lib/comparisons";
 import { parseScorerSearch } from "@/lib/scorer-search";
 import { projectRoute } from "@/project-routes";
 
 // A project's Improve tab (docs/spec/experiments.md, The Improve tab), its views picked in its
 // sidebar: Benchmarks (`improve/benchmarks`, the tab's default, so `improve` opens it), a benchmark task
-// (`improve/benchmarks/<key>`, the key one encoded segment), Experiments (`improve/experiments`, an experiment at
-// `improve/experiments/<name>`) and Scorers (`improve/scorers`, a scorer at `improve/scorers/<name>`, its score and its
-// runs' order in the URL).
+// (`improve/benchmarks/<key>`, the key one encoded segment), Comparisons (`improve/comparisons`, one at
+// `improve/comparisons/<id>`, the form that starts one at `improve/new-comparison`), Experiments (`improve/experiments`, an experiment at
+// `improve/experiments/<name>`) and Scorers (`improve/scorers`, a scorer at `improve/scorers/<name>`, its score
+// and its runs' order in the URL).
 
 export const projectImproveRoute = createRoute({
   getParentRoute: () => projectRoute,
@@ -39,6 +44,34 @@ export const projectBenchmarkRoute = createRoute({
   component: function ProjectBenchmark() {
     const { project, key } = projectBenchmarkRoute.useParams();
     return <BenchmarkTaskView project={project} taskKey={key} />;
+  },
+});
+
+export const projectComparisonsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "improve/comparisons",
+  component: function ProjectComparisons() {
+    const { project } = projectComparisonsRoute.useParams();
+    return <ComparisonsView project={project} />;
+  },
+});
+
+export const projectComparisonRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "improve/comparisons/$id",
+  component: function ProjectComparison() {
+    const { project, id } = projectComparisonRoute.useParams();
+    return <ComparisonView key={id} project={project} id={Number(id)} />;
+  },
+});
+
+export const projectNewComparisonRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "improve/new-comparison",
+  validateSearch: parseNewComparison,
+  component: function ProjectNewComparison() {
+    const { project } = projectNewComparisonRoute.useParams();
+    return <NewComparisonView project={project} search={projectNewComparisonRoute.useSearch()} />;
   },
 });
 
@@ -91,6 +124,9 @@ export const IMPROVE_ROUTES = [
   projectImproveRoute,
   projectBenchmarksRoute,
   projectBenchmarkRoute,
+  projectComparisonsRoute,
+  projectComparisonRoute,
+  projectNewComparisonRoute,
   projectExperimentsRoute,
   projectExperimentRoute,
   projectScorersRoute,

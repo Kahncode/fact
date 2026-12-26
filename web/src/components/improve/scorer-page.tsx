@@ -96,7 +96,8 @@ function HeldTask({ project, taskKey }: { project: string; taskKey: string }) {
   if (task.isError)
     return (
       <ErrorState
-        message="This scorer is held, and what it needs could not be loaded."
+        message="Could not load what this held scorer needs"
+        error={task.error}
         onRetry={() => void task.refetch()}
       />
     );
@@ -194,7 +195,11 @@ export function ScorerView({
             Wrong turn?
           </Empty>
         ) : (
-          <ErrorState message="Could not load the scorer." onRetry={() => void scorer.refetch()} />
+          <ErrorState
+            message="Could not load the scorer"
+            error={scorer.error}
+            onRetry={() => void scorer.refetch()}
+          />
         ))}
       {data && (
         <>

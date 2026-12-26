@@ -7,7 +7,7 @@ import {
 
 import { api, type Schemas } from "@/api/client";
 import { useRefetchImprove } from "@/api/improve-queries";
-import { refusal } from "@/api/refusal";
+import { answered, refusal } from "@/api/refusal";
 import type { ScoredOrder } from "@/lib/scorer-search";
 
 // A project's scorers, and what a scorer's page reads (docs/spec/experiments.md, Scorers): the scorer, one of its scores
@@ -17,13 +17,12 @@ import type { ScoredOrder } from "@/lib/scorer-search";
 export function scorersQuery(project: string) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "scorers"],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/projects/{project}/scorers", {
-        params: { path: { project } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/scorers", {
+          params: { path: { project } },
+        }),
+      ),
   });
 }
 
@@ -49,14 +48,12 @@ export function scorerQuery(project: string, name: string) {
 export function scoreWeeksQuery(project: string, name: string, score: string) {
   return queryOptions({
     queryKey: ["runs", "improve", project, "scorers", name, "weeks", score],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET(
-        "/api/v1/projects/{project}/scorers/{name}/weeks",
-        { params: { path: { project, name }, query: { score } } },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/scorers/{name}/weeks", {
+          params: { path: { project, name }, query: { score } },
+        }),
+      ),
   });
 }
 
@@ -67,19 +64,15 @@ export const SCORED_PAGE = 30;
 export function scoredRunsQuery(project: string, name: string, score: string, order: ScoredOrder) {
   return infiniteQueryOptions({
     queryKey: ["runs", "improve", project, "scorers", name, "runs", score, order],
-    queryFn: async ({ pageParam }) => {
-      const { data, error, response } = await api.GET(
-        "/api/v1/projects/{project}/scorers/{name}/runs",
-        {
+    queryFn: ({ pageParam }) =>
+      answered(
+        api.GET("/api/v1/projects/{project}/scorers/{name}/runs", {
           params: {
             path: { project, name },
             query: { score, order, limit: SCORED_PAGE, offset: pageParam },
           },
-        },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+        }),
+      ),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const next = pages.length * SCORED_PAGE;
@@ -100,17 +93,13 @@ export function loadedRuns(data: InfiniteData<Schemas["ScoredRunPage"]>): Schema
 export function useScorePastRuns(project: string) {
   const refetch = useRefetchImprove(project);
   return useMutation({
-    mutationFn: async ({ scorer, start, end }: { scorer: string; start: Date; end: Date }) => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/scorers/{name}/score",
-        {
+    mutationFn: ({ scorer, start, end }: { scorer: string; start: Date; end: Date }) =>
+      answered(
+        api.POST("/api/v1/projects/{project}/scorers/{name}/score", {
           params: { path: { project, name: scorer } },
           body: { start: start.toISOString(), end: end.toISOString() },
-        },
-      );
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+        }),
+      ),
     onSuccess: refetch,
   });
 }

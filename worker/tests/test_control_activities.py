@@ -1,9 +1,12 @@
 """Control activities: recording the run's start, waits, end and outputs through the runs API."""
 
+import json
 from pathlib import Path
+from typing import Any
 
+import pytest
 import structlog
-from fact.core.activity_inputs import RecordOutputInput, RunFinishedInput, RunStartedInput
+from fact.core.activity_inputs import MisconfiguredPoolInput, RecordOutputInput, RunFinishedInput, RunStartedInput
 from fact.core.enums import ChangeSetState, RunEndCause, RunOutcome, StepExecutor, StepOutcome
 from fact.core.run_end import RunEnd
 from fact.core.run_output_keys import change_set_output
@@ -13,7 +16,7 @@ from fact.core.types import PRRef
 from fact.core.version import VERSION
 from fact.worker.activities.control import ControlActivities
 from fact.worker.reporting import StepReporter
-from httpx import AsyncClient
+from httpx import AsyncClient, MockTransport, Request, Response
 from standard_harness import STANDARD
 
 BASE = "http://test"
@@ -106,3 +109,34 @@ async def test_an_interactive_turns_timings_join_its_step_outputs_and_are_logged
     (event,) = [e for e in logs if e["event"] == TIMING_EVENT]
     assert {k: event[k] for k in recorded} == recorded  # the same numbers as the step's
     assert event["project"] == "widget"
+
+
+@pytest.mark.parametrize(
+    ("file", "built_in", "linked"),
+    [
+        (".fact/workflows/own.py", False, True),
+        (".fact/workflows/standard.py", False, False),  # of a base: the home has no such file
+        ("fact/sdk/run.py", False, False),
+        (".fact/workflows/own.py", True, False),  # fact's built-in workflows: never the home's
+    ],
+)
+async def test_a_code_error_sends_the_home_sha_only_for_a_file_of_the_home(
+    tmp_path: Path,
+    file: str,
+    built_in: bool,  # noqa: FBT001
+    linked: bool,  # noqa: FBT001
+) -> None:
+    for present in (".fact/workflows/own.py", "fact/sdk/run.py"):
+        (tmp_path / present).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / present).touch()
+    sent: list[dict[str, Any]] = []
+
+    def answer(request: Request) -> Response:
+        sent.append(json.loads(request.content))
+        return Response(200, json={})
+
+    async with AsyncClient(transport=MockTransport(answer)) as client:
+        activities = ControlActivities(BASE, client, home_sha="a" * 40, home_clone=None if built_in else tmp_path)
+        await activities.pause_misconfigured_pool(MisconfiguredPoolInput(run_id="r", reason="boom", file=file, line=1))
+
+    assert sent[0]["home_sha"] == ("a" * 40 if linked else None)

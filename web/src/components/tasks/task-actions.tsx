@@ -7,6 +7,7 @@ import { OutsideSheet } from "@/components/header-actions";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { TaskChatButton } from "@/components/tasks/task-chat-button";
 import type { useRunNow } from "@/components/tasks/use-run-now";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
@@ -98,18 +99,6 @@ export function GoingRun({
   );
 }
 
-/** An action's error, on a line of its own under the buttons (outside the `⋯` sheet, `OutsideSheet`). */
-export function ActionError({ error }: { error: Error | null }) {
-  if (!error) return null;
-  return (
-    <OutsideSheet>
-      <p role="alert" className="basis-full text-sm text-status-failed lg:text-right">
-        {error.message}
-      </p>
-    </OutsideSheet>
-  );
-}
-
 /** Mark ready: the task joins the scheduler's queue; its error under the buttons. */
 export function MarkReadyButton({ project, taskKey }: { project: string; taskKey: string }) {
   const ready = useMarkReady(project);
@@ -126,7 +115,9 @@ export function MarkReadyButton({ project, taskKey }: { project: string; taskKey
         <Icon name="ready" />
         Mark ready
       </Button>
-      <ActionError error={ready.error} />
+      <OutsideSheet>
+        <ActionError error={ready.error} className="basis-full lg:text-right" />
+      </OutsideSheet>
     </>
   );
 }

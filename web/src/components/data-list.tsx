@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import { CARD } from "@/components/ui/surface";
 import { followRowLink, openRowLinkInNewTab } from "@/lib/row-link";
@@ -59,12 +59,32 @@ function Item<T>({
   );
 }
 
+/** A group's heading: its title and how many rows it has in all. */
+export function GroupTitle<T>({
+  section,
+  pages,
+}: {
+  section: Section<T>;
+  pages: ReadonlyMap<string, GroupPages> | undefined;
+}) {
+  return (
+    <>
+      {section.title}
+      <span className="font-mono">
+        {" "}
+        · {pages?.get(section.title ?? "")?.count ?? section.rows.length}
+      </span>
+    </>
+  );
+}
+
 export function DataList<T>({
   container,
   label,
   columns,
   sections,
   groupPages,
+  groupHeading,
   rowKey,
   linked,
   rowProps,
@@ -75,6 +95,7 @@ export function DataList<T>({
   columns: readonly Column<T>[];
   sections: readonly Section<T>[];
   groupPages: ReadonlyMap<string, GroupPages> | undefined;
+  groupHeading?: ((title: string) => ReactNode) | undefined;
   rowKey: (row: T) => string;
   linked: boolean;
   rowProps: ((row: T) => RowProps) | undefined;
@@ -85,13 +106,9 @@ export function DataList<T>({
       {sections.map((section) => (
         <div key={section.title ?? ""} data-group={section.title} className="divide-y">
           {section.title !== undefined && (
-            <p className="bg-paper-sunken/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">
-              {section.title}
-              <span className="font-mono">
-                {" "}
-                · {groupPages?.get(section.title)?.count ?? section.rows.length}
-              </span>
-            </p>
+            <div className="bg-paper-sunken/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">
+              {groupHeading?.(section.title) ?? <GroupTitle section={section} pages={groupPages} />}
+            </div>
           )}
           <ul
             aria-label={section.title === undefined ? label : `${label}: ${section.title}`}

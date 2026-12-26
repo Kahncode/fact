@@ -62,7 +62,11 @@ export function ScoreChart({
         {weeks.data ? (
           <Weeks score={score} weeks={weeks.data} />
         ) : weeks.isError ? (
-          <ErrorState message="Could not load the scores." onRetry={() => void weeks.refetch()} />
+          <ErrorState
+            message="Could not load the scores"
+            error={weeks.error}
+            onRetry={() => void weeks.refetch()}
+          />
         ) : (
           <Loading label="Loading the scores…" />
         )}

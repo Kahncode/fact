@@ -1,5 +1,6 @@
 import { useScorePastRuns } from "@/api/scorer-queries";
-import { ActionError, ChoiceButton } from "@/components/improve/improve-actions";
+import { ChoiceButton } from "@/components/improve/improve-actions";
+import { ActionError } from "@/components/ui/action-error";
 import { now } from "@/lib/clock";
 
 // Score past runs (docs/spec/experiments.md, What asks for scores), in a scorer's row and on its page: it asks the scorer

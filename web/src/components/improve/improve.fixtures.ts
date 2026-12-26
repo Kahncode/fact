@@ -178,6 +178,29 @@ export const SCORERS: Schemas["ScorerOut"][] = [
   },
 ];
 
+const comparison = {
+  experiment: "verify_tool",
+  variants: ["tool"],
+  tasks: [BENCH],
+  runs_each: 3,
+  started_at: "2026-12-10T10:00:00Z",
+  started_by: "Ada",
+};
+
+export const RUNNING: Schemas["ComparisonRow"] = {
+  ...comparison,
+  id: 2,
+  state: "running",
+  runs: 6,
+  runs_ended: 1,
+};
+
+/** Newest first; the ended one's experiment is no longer declared. */
+export const COMPARISONS: Schemas["ComparisonRow"][] = [
+  RUNNING,
+  { ...comparison, id: 1, experiment: "short_plan", state: "finished", runs: 6, runs_ended: 6 },
+];
+
 /** The project and every Improve read, as seeded. */
 export function serveImprove() {
   server.use(
@@ -202,6 +225,7 @@ export function serveImprove() {
     http.get("/api/v1/projects/{project}/improve-counts", ({ response }) =>
       response(200).json({
         benchmarks: TASKS.length,
+        comparisons: COMPARISONS.length,
         experiments: EXPERIMENTS.length,
         scorers: SCORERS.length,
       }),
@@ -216,6 +240,11 @@ export function serveImprove() {
     http.get("/api/v1/projects/{project}/benchmarks/tasks/{key}/points", ({ params, response }) =>
       response(200).json(params.key === BENCH ? POINTS : []),
     ),
+    http.get("/api/v1/projects/{project}/comparisons", ({ query, response }) => {
+      const asked = query.get("experiment");
+      const rows = COMPARISONS.filter((row) => !asked || row.experiment === asked);
+      return response(200).json(rows, { headers: { "X-Total-Count": String(rows.length) } });
+    }),
     http.get("/api/v1/projects/{project}/experiments", ({ response }) =>
       response(200).json(EXPERIMENTS),
     ),

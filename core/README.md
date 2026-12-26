@@ -91,6 +91,7 @@ fact's docs for a person's own coding agent (`docs/spec/site.md`, Docs) are Mark
 
 - Call `configure_logging` once at process start, get loggers with `get_logger`, and wrap run and step work in `bind_run`.
 - Calls to the API go through the retrying clients (`fact.worker.client.api_http`, `fact.cli.api_client.make_client`), so an API restart fails nothing.
+- The worker and the CLI build the API's URLs with `fact.core.api_paths` (`api_path`, `API_PREFIX`), never a written-out `/api/v1`.
 
 ### GitHub
 

@@ -357,7 +357,7 @@ Each command is in a sunken `CopyBox`, under the line saying where and as whom t
 
 ### AdminInvite
 
-`admin/admin-invite`. Admin's **Invite beta-tester** (icon `mail`), in its sidebar when the factory can invite (`can_invite`): a `Section` holding a form, not a dialog. An Email field with the hint that it is the primary email of their GitHub account, then **Send invitation** (icon `mail`). A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an `ErrorState` with the API's answer.
+`admin/admin-invite`. Admin's **Invite beta-tester** (icon `mail`), in its sidebar when the factory can invite (`can_invite`): a `Section` holding a form, not a dialog. An Email field with the hint that it is the primary email of their GitHub account, then **Send invitation** (icon `mail`). A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an [`ActionError`](components.md#actionerror) with the API's reason.
 
 ### AdminDangerZone
 
@@ -374,17 +374,29 @@ Each button gives way to its reason form, under its row, as Stop run's: a requir
 
 ### ImproveNav
 
-The tab's `SideNav`: Benchmarks, Experiments and Scorers with their counts. On a task's, an experiment's or a scorer's page, its view's item holds it as the current sub-item.
+The tab's `SideNav`: Benchmarks, Comparisons, Experiments and Scorers with their counts. On a task's, a comparison's, an experiment's or a scorer's page, its view's item holds it as the current sub-item.
 
-Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `seedling` for experiments, `folder` for scorers, `clock` for a benchmark task that never ran, and `signpost` for a scorer that is not there.
+Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `cups` for comparisons, `seedling` for experiments, `folder` for scorers, `clock` for a benchmark task that never ran, and `signpost` for a scorer that is not there.
 
 An experiment not analysed yet is `coffee` at the `section` size, as its page shows its numbers and arms too.
 
+A comparison without a run is `clock`, and one stopped or ended early with no report `coffee`, both at the `section` size. A finished one with no report has no Report section.
+
+### Comparison
+
+A comparison's `StatusChip` (`ComparisonChip`): Waiting `queued`, Running `running`, Finished `passed`, Stopped and Ended early `failed`. Its variants are muted tags, the default first.
+
+Its page is a `DetailHeader`, then the Result, Report, By task and Runs sections. Result has a row per variant, the default first, with the runs that succeeded in bold before every other figure. By task is one table with a heading per benchmark task (`DataTable`'s `groupHeading`), which stays when the task was left out, with why.
+
+**Stop comparison** is `destructive` on the page and a small `secondary` in the list. It always asks first, with the stop icon on the dialog's button.
+
+A benchmark task a comparison uses says "In a comparison" with the `compare` icon: a muted 12 px link under its state in the list, a neutral callout under its page's header.
+
 ### Change
 
-A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%.
+A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%. A score's change in a comparison is a difference ("−0.14"), as a score may be zero.
 
-A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted.
+A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted. In a comparison's By task table only "too few runs" does.
 
 ### RunDots
 
@@ -412,7 +424,7 @@ In the Scorers list a held scorer has the Needs you `StatusChip` beside its name
 
 ### TaskPicker
 
-`tasks/task-picker`. The one field that takes a task: Add task, Run on a task. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is. Add task's suggests only the tasks that can be added to the benchmarks (`benchmarkable`).
+`tasks/task-picker`. The one field that takes a task: Add task, Run on a task, New comparison's search. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is. Add task's suggests only the tasks that can be added to the benchmarks (`benchmarkable`), and so does New comparison's, which acts on the pick (`onPick`) instead of keeping its key.
 
 ### ChoiceButton
 

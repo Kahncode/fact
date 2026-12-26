@@ -123,7 +123,6 @@ export function useOpened(
     }
     decide("reject");
   };
-  const error = answer.error?.message;
   return {
     opened,
     hidden,
@@ -139,6 +138,6 @@ export function useOpened(
     setStopping,
     answering: answer.isPending ? answer.variables.decision : asking,
     confirm,
-    error,
+    error: answer.error,
   };
 }
