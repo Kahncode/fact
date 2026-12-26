@@ -34,6 +34,7 @@ const TYPED: Record<string, string[]> = {
     "/src/components/tasks/run-now-form.tsx",
     "/src/components/plan/edit-parts.tsx",
   ],
+  "ResultsChatIn.message": ["/src/components/results-chat/results-ended.tsx"],
   "SessionIn.message": ["/src/routes/plan-new.tsx"],
   "StopIn.reason": ["/src/components/run/run-actions.tsx"],
 };
@@ -91,6 +92,8 @@ const NOT_TYPED = new Set([
   "MessageIn.choice", // the model picker's pick, never typed
   "PlanIn.choice",
   "GateChatIn.choice",
+  "ResultsChatIn.choice",
+  "ResultsChatIn.name", // the page's own comparison, experiment or benchmark
   "SessionIn.choice",
 ]);
 
