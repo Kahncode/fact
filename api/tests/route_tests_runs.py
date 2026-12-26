@@ -78,6 +78,16 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/scorers", "GET"): [
         "test_experiments.test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_it_cost",
     ],
+    ("/api/v1/projects/{project}/scorers/{name}", "GET"): [
+        "test_start_next_scoring.test_failing_scoring_runs_stop_starting_at_the_failure_cap",
+        "test_scorer_scores.test_a_scorer_the_project_does_not_have_is_404",
+    ],
+    ("/api/v1/projects/{project}/scorers/{name}/weeks", "GET"): [
+        "test_scorer_scores.test_each_week_has_the_median_and_spread_of_its_live_runs_latest_values",
+    ],
+    ("/api/v1/projects/{project}/scorers/{name}/runs", "GET"): [
+        "test_scorer_scores.test_the_scored_runs_come_a_page_at_a_time_in_the_order_asked_each_once",
+    ],
     ("/api/v1/projects/{project}/scorers/{name}/score", "POST"): [
         "test_start_next_scoring.test_score_past_runs_over_25_runs_starts_three_scoring_runs_one_after_another",
     ],

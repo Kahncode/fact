@@ -2,7 +2,8 @@ import { expect, test } from "./fixtures";
 
 // The Improve tab against the seeded API (`scripts/seeded_improve.py`): `demo` has two benchmark tasks, the first copied
 // from `gh:example/demo#1` with four versions of results, the experiment `verify_tool`
-// with exposed runs in both arms and a report, the ended `session_labels`, four comparisons, and fact's stock scorers.
+// with exposed runs in both arms and a report, the ended `session_labels`, four comparisons, and fact's stock scorers,
+// `code_quality` with a reason per live run and `diff_shape` with two scores.
 
 test("Add task copies a task into a benchmark task and opens it", async ({ page }) => {
   await page.goto("/projects/demo/improve");
@@ -82,4 +83,29 @@ test("an experiment's page shows its latest report", async ({ page }) => {
   await report.getByRole("button", { name: "Read the report" }).click();
   await expect(report.getByRole("heading", { name: "Recommendation" })).toBeVisible();
   await expect(page.getByRole("region", { name: "By arm" })).toBeVisible();
+});
+
+test("a scorer opens from its row, its score and order kept in the URL, and a run from its own", async ({
+  page,
+}) => {
+  await page.goto("/projects/demo/improve/scorers");
+  await page
+    .getByRole("table", { name: "Scorers" })
+    .getByRole("link", { name: "diff_shape" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("diff_shape");
+  await page.getByRole("button", { name: "Score: Files touched" }).click();
+  await page.getByRole("menuitemradio", { name: "Lines changed" }).click();
+  await page.getByRole("button", { name: "Lowest" }).click();
+  await expect(page).toHaveURL(/\/improve\/scorers\/diff_shape\?score=lines_changed&order=lowest$/);
+
+  await page.reload();
+  await expect(page.getByRole("img", { name: /^Lines changed, oldest first/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lowest" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const runs = page.getByRole("table", { name: "Scored runs" });
+  await runs.getByRole("row").nth(1).getByRole("cell").last().click();
+  await expect(page).toHaveURL(/\/projects\/demo\/runs\/[^/]+$/);
 });

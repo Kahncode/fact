@@ -7,7 +7,7 @@ run; two benchmark tasks (one copied from `gh:example/demo#1`, one written by ha
 timeline of four points over two config versions, two fact versions and a harness upgrade, and a finished comparison of
 `verify_tool`'s variant beside the default (the other comparisons: `seeded_comparisons`), each point's dry runs with an agent step, their runtime versions and a `code_quality` score;
 `demo`'s finished live runs exposed to `verify_tool` (declared in its `project.yaml`, `seeded_demo.PROJECT_YAML`), in
-both arms, and to the ended `session_labels`; and an analysis run of `verify_tool` with its report. Every run added here
+both arms, and to the ended `session_labels`, each scored by both scorers; and an analysis run of `verify_tool` with its report. Every run added here
 is dated `AGO` days back, so the Insights ranges and the Runs page's first rows stay as the other seeds make them.
 """
 
@@ -41,6 +41,12 @@ BASE = "a41e0c7d9b8f6e5d4c3b2a1908f7e6d5c4b3a291"  # a fake commit SHA
 AGO = 120  # days back the first seeded run of the timeline started; the others follow a few days apart
 REPETITIONS = 2
 SCORER = "code_quality"
+SHAPE_SCORER = "diff_shape"
+REASONS = (  # the judge's, one per live run in turn
+    "Clear split into modules; one helper repeated in two files.",
+    "Small, direct change with its test.",
+    "Three components repeat the same width check.",
+)
 REPORT = {
     "recommendation": "continue",
     "confidence": "directional",
@@ -174,8 +180,17 @@ async def _point(  # noqa: PLR0913, PLR0917 - the point and whose it is
         session.add(_score(run.id, 0.74 + n * 0.015 + rep * 0.01))
 
 
-def _score(run_id: str, value: float) -> RunScore:
-    return RunScore(run_id=run_id, name=SCORER, value=round(value, 2), scorer=SCORER, scorer_version=CONFIG)
+def _score(run_id: str, value: float, note: str | None = None) -> RunScore:
+    return RunScore(run_id=run_id, name=SCORER, value=round(value, 2), scorer=SCORER, scorer_version=CONFIG, note=note)
+
+
+def _shape(run_id: str, n: int) -> list[RunScore]:
+    """Return `diff_shape`'s scores of the run: a scorer that writes several, without a note."""
+    values = {"files_touched": 2 + n % 5, "lines_changed": 40 + (n * 37) % 260}
+    return [
+        RunScore(run_id=run_id, name=name, value=value, scorer=SHAPE_SCORER, scorer_version=CONFIG)
+        for name, value in values.items()
+    ]
 
 
 async def _benchmarks(session: AsyncSession, project: Project) -> None:
@@ -215,7 +230,8 @@ async def _exposures(session: AsyncSession, project: Project) -> None:
     for n, run in enumerate(runs):
         variant = "tool" if n % 2 else "default"
         session.add(RunExposure(run_id=run.id, experiment=EXPERIMENT, variant=variant, stage="implement"))
-        session.add(_score(run.id, 0.82 - (n % 2) * 0.03 + (n % 3) * 0.01))
+        session.add(_score(run.id, 0.82 - (n % 2) * 0.03 + (n % 3) * 0.01, REASONS[n % 3]))
+        session.add_all(_shape(run.id, n))
         if n < 4:  # noqa: PLR2004 - the ended experiment's few runs
             arm = "labeled" if n % 2 else "default"
             session.add(RunExposure(run_id=run.id, experiment=ENDED_EXPERIMENT, variant=arm, stage="implement"))
@@ -238,7 +254,7 @@ async def _report(session: AsyncSession, project: Project) -> None:
 
 async def _scorers(session: AsyncSession, project: Project) -> None:
     """Keep fact's stock scorers as a runner reports them, and one scoring run of `code_quality`."""
-    await keep_scorers(session, project, [ScorerSpec(name=SCORER), ScorerSpec(name="diff_shape")], CONFIG)
+    await keep_scorers(session, project, [ScorerSpec(name=SCORER), ScorerSpec(name=SHAPE_SCORER)], CONFIG)
     at = _start(-1)
     run = _dry_run(project, internal_key(PROJECT, scorer_task_name(SCORER)), "seed-score-code-quality", at, 3)
     run.trigger, run.outcome, run.cost_usd = RunTrigger.SCORE, RunOutcome.SUCCEEDED, Decimal("0.38")

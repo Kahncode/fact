@@ -4,7 +4,7 @@ import { api } from "@/api/client";
 import { answered } from "@/api/refusal";
 
 // The Improve tab's reads and writes (docs/spec/experiments.md, The Improve tab): a project's
-// benchmark tasks and their points, its experiments and their reports, its scorers. Every key starts with `runs`, so
+// benchmark tasks and their points, its experiments and their reports (its scorers: `scorer-queries.ts`). Every key starts with `runs`, so
 // a run's change hint (a benchmark run ending, an analysis recording its report) reads them again.
 
 /** How many benchmark tasks, experiments and scorers the project has: the Improve tab's sidebar, which shows no list. */
@@ -92,19 +92,7 @@ export function experimentQuery(project: string, name: string) {
   });
 }
 
-export function scorersQuery(project: string) {
-  return queryOptions({
-    queryKey: ["runs", "improve", project, "scorers"],
-    queryFn: () =>
-      answered(
-        api.GET("/api/v1/projects/{project}/scorers", {
-          params: { path: { project } },
-        }),
-      ),
-  });
-}
-
-function useRefetchImprove(project: string) {
+export function useRefetchImprove(project: string) {
   const client = useQueryClient();
   return () => client.invalidateQueries({ queryKey: ["runs", "improve", project] });
 }
@@ -211,20 +199,5 @@ export function useDecideExperiment(project: string, name: string) {
       );
     },
     onSuccess: () => client.invalidateQueries({ queryKey: ["runs"] }),
-  });
-}
-
-/** Score past runs: the scorer's current version scores the runs that ended from `start` to `end`. */
-export function useScorePastRuns(project: string) {
-  const refetch = useRefetchImprove(project);
-  return useMutation({
-    mutationFn: ({ scorer, start, end }: { scorer: string; start: Date; end: Date }) =>
-      answered(
-        api.POST("/api/v1/projects/{project}/scorers/{name}/score", {
-          params: { path: { project, name: scorer } },
-          body: { start: start.toISOString(), end: end.toISOString() },
-        }),
-      ),
-    onSuccess: refetch,
   });
 }
