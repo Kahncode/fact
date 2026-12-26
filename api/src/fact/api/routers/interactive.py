@@ -250,15 +250,17 @@ async def record_message(  # noqa: PLR0913 - the route's parameters
     if row is None:
         row = TaskMessage(project_id=run.project_id, task_key=run.task_key, run_id=run_id, key=key, **body.model_dump())
         session.add(row)
-        changed(session, ChangeType.RUN, [run_id], run.project_id)  # the page showing its conversation reads it again
-        await message_recorded(session, run.task_key)  # someone wrote in the chat: its `chat_open` no longer applies
         try:
-            await session.commit()
+            await session.flush()  # before any other query; no savepoint: its release would publish the hints early
         except IntegrityError:  # the same message recorded at the same moment: the first one stands
             await session.rollback()
             row = await _message(session, run_id, key)
             if row is None:
                 raise
+            return _out(row)
+        changed(session, ChangeType.RUN, [run_id], run.project_id)  # the page showing its conversation reads it again
+        await message_recorded(session, run.task_key)  # someone wrote in the chat: its `chat_open` no longer applies
+        await session.commit()
         background.add_task(deliver_soon, request.app.state)
     return _out(row)
 

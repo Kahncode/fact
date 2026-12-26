@@ -156,6 +156,8 @@ A subscriber 1000 hints behind is ended, so it reconnects and reads again. Both 
 
 The API's session class collects the runs, steps, notifications, projects and mirrored tasks a transaction changed, and publishes them in the process after the commit. Hooking the session rather than each route means a new write path cannot forget, and a rolled-back write says nothing.
 
+SQLAlchemy runs the `after_commit` hook when a savepoint is released too, so `session.begin_nested()` publishes the hints collected so far before the transaction commits: a page may then read the rows as they were. The routes that record a message and a notification therefore insert with a plain `flush` and roll back the whole transaction when another request took the key.
+
 A task's hint (`fact.api.task_hints`, its `id` the task's key) is sent only when a column a list or its page shows changed. A sync that stamps a row it found unchanged says nothing.
 
 A bulk `UPDATE` bypasses that tracking, so its caller names the rows with `events.changed`. So does a write to a table no hint tracks that changes what a page shows, with its run's hint: a message recorded in a conversation, a draft discarded, a score saved. The UI polls none of these.
