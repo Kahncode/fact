@@ -4655,8 +4655,7 @@ export interface components {
             id: string;
             /** Label */
             label: string;
-            /** Status */
-            status: string;
+            status: components["schemas"]["StepStatus"];
         };
         /**
          * DayActions
@@ -6018,8 +6017,7 @@ export interface components {
             };
             /** Key */
             key: string;
-            /** Output Type */
-            output_type: string;
+            output_type: components["schemas"]["OutputType"];
             /** Pushed */
             pushed: boolean;
             /** State */
@@ -7199,8 +7197,7 @@ export interface components {
             /** Manifest */
             manifest?: components["schemas"]["ManifestStage"][] | null;
             needs?: components["schemas"]["TaskNeeds"] | null;
-            /** Outcome */
-            outcome: string | null;
+            outcome: components["schemas"]["RunOutcome"] | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
             pool_hold?: components["schemas"]["RunHold"] | null;
@@ -7210,10 +7207,8 @@ export interface components {
             prs?: components["schemas"]["RunPR"][];
             /** Started At */
             started_at: string | null;
-            /** Started By */
-            started_by: string;
-            /** Status */
-            status: string;
+            started_by: components["schemas"]["StartedBy"];
+            status: components["schemas"]["RunStatus"];
             /** Steps */
             steps: components["schemas"]["StepOut"][];
             /** Task Key */
@@ -7231,8 +7226,7 @@ export interface components {
             tokens_in: number;
             /** Tokens Out */
             tokens_out: number;
-            /** Trigger */
-            trigger: string;
+            trigger: components["schemas"]["RunTrigger"];
             /** Worker Version */
             worker_version: string | null;
             /** Workflow Id */
@@ -7314,26 +7308,22 @@ export interface components {
             id: string;
             /** Machine Seconds */
             machine_seconds: number;
-            /** Outcome */
-            outcome: string | null;
+            outcome: components["schemas"]["RunOutcome"] | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
             /** Project Id */
             project_id: number;
             /** Started At */
             started_at: string | null;
-            /** Started By */
-            started_by: string;
-            /** Status */
-            status: string;
+            started_by: components["schemas"]["StartedBy"];
+            status: components["schemas"]["RunStatus"];
             /** Task Key */
             task_key: string;
             /** Tokens In */
             tokens_in: number;
             /** Tokens Out */
             tokens_out: number;
-            /** Trigger */
-            trigger: string;
+            trigger: components["schemas"]["RunTrigger"];
             /** Worker Version */
             worker_version: string | null;
             /** Workflow Id */
@@ -7357,8 +7347,7 @@ export interface components {
             number: number;
             /** Repo */
             repo: string;
-            /** State */
-            state: string | null;
+            state: components["schemas"]["ChangeSetState"] | null;
             /** Url */
             url: string;
         };
@@ -7401,8 +7390,7 @@ export interface components {
             id: string;
             /** Machine Seconds */
             machine_seconds: number;
-            /** Outcome */
-            outcome: string | null;
+            outcome: components["schemas"]["RunOutcome"] | null;
             /** Outputs */
             outputs?: components["schemas"]["OutputOut"][];
             pool_hold?: components["schemas"]["RunHold"] | null;
@@ -7412,10 +7400,8 @@ export interface components {
             prs?: components["schemas"]["RunPR"][];
             /** Started At */
             started_at: string | null;
-            /** Started By */
-            started_by: string;
-            /** Status */
-            status: string;
+            started_by: components["schemas"]["StartedBy"];
+            status: components["schemas"]["RunStatus"];
             /** Task Key */
             task_key: string;
             /** Task Title */
@@ -7426,8 +7412,7 @@ export interface components {
             tokens_in: number;
             /** Tokens Out */
             tokens_out: number;
-            /** Trigger */
-            trigger: string;
+            trigger: components["schemas"]["RunTrigger"];
             /** Worker Version */
             worker_version: string | null;
             /** Workflow Id */
@@ -7968,12 +7953,10 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Outcome */
-            outcome: string | null;
+            outcome: components["schemas"]["RunOutcome"] | null;
             /** Project */
             project: string;
-            /** Status */
-            status: string;
+            status: components["schemas"]["RunStatus"];
             /** Task Key */
             task_key: string;
             /** Task Title */
@@ -8497,8 +8480,7 @@ export interface components {
             model: string | null;
             /** Name */
             name: string | null;
-            /** Outcome */
-            outcome: string | null;
+            outcome: components["schemas"]["StepOutcome"] | null;
             /** Outputs */
             outputs: {
                 [key: string]: unknown;
@@ -8515,8 +8497,7 @@ export interface components {
             stage_id: string;
             /** Started At */
             started_at: string | null;
-            /** Status */
-            status: string;
+            status: components["schemas"]["StepStatus"];
             /** Tokens In */
             tokens_in: number;
             /** Tokens Out */
@@ -8826,8 +8807,7 @@ export interface components {
             link?: string | null;
             /** Notification Id */
             notification_id: number;
-            /** Notification Type */
-            notification_type: string;
+            notification_type: components["schemas"]["NotificationType"];
             /** Run Id */
             run_id: string | null;
             /** Task Key */
@@ -8965,13 +8945,11 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Outcome */
-            outcome: string | null;
+            outcome: components["schemas"]["RunOutcome"] | null;
             /** Prs */
             prs?: components["schemas"]["RunPR"][];
             stage?: components["schemas"]["CurrentStage"] | null;
-            /** Status */
-            status: string;
+            status: components["schemas"]["RunStatus"];
             trigger?: components["schemas"]["RunTrigger"] | null;
             waiting_for?: components["schemas"]["RunWait"] | null;
         };

@@ -3,8 +3,8 @@
 from http import HTTPStatus
 
 import pytest
-from fact.core.enums import ProjectVisibility
-from fact.core.models import Project
+from fact.core.enums import ProjectVisibility, RunOutcome, RunStatus, StepOutcome, StepStatus
+from fact.core.models import Notification, Project, Run, Step
 from fact.core.settings import Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -69,6 +69,44 @@ async def test_the_run_page_gets_what_the_run_needs_from_a_person(client: AsyncC
         "gate_waiting",
         "needs_human-1",
     )  # answered in place, by its id
+
+
+async def test_a_notification_type_fact_no_longer_has_does_not_break_the_run_page(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    run = await _make_run(client)
+    async with app.state.sessions() as session, session.begin():
+        session.add(Notification(run_id=run["id"], notification_type="usage_wait", title="old", dedupe_key="old"))
+
+    response = await client.get(f"/api/v1/runs/{run['id']}")
+
+    assert response.status_code == HTTPStatus.OK, response.text
+    assert response.json()["needs"] is None
+    listed = (await client.get("/api/v1/notifications")).json()["items"]
+    assert [item["notification_type"] for item in listed] == ["usage_wait"]
+
+
+async def test_a_run_is_read_with_each_stored_status_and_outcome(app: FastAPI, client: AsyncClient) -> None:
+    run = await _make_run(client)
+    ends = [(status, None) for status in RunStatus] + [(RunStatus.FINISHED, outcome) for outcome in RunOutcome]
+    step_ends = [(status, None) for status in StepStatus] + [(StepStatus.FINISHED, outcome) for outcome in StepOutcome]
+    async with app.state.sessions() as session, session.begin():
+        for attempt, (status, outcome) in enumerate(step_ends, start=1):
+            stored = {"status": status.value, "outcome": outcome and outcome.value}
+            session.add(Step(run_id=run["id"], stage_id="implement", executor="agent", attempt=attempt, **stored))
+
+    for status, outcome in ends:
+        async with app.state.sessions() as session, session.begin():
+            row = await session.get(Run, run["id"])
+            row.status, row.outcome = status.value, outcome and outcome.value
+        detail = await client.get(f"/api/v1/runs/{run['id']}")
+        assert detail.status_code == HTTPStatus.OK, detail.text
+        (listed,) = (await client.get("/api/v1/runs")).json()
+        for shown in (detail.json(), listed):
+            assert (shown["status"], shown["outcome"]) == (status, outcome)
+
+    steps = {step["attempt"]: (step["status"], step["outcome"]) for step in detail.json()["steps"]}
+    assert steps == dict(enumerate(step_ends, start=1))
 
 
 async def test_an_internal_task_has_no_tracker_link(client: AsyncClient) -> None:

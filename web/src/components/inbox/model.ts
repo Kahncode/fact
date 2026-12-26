@@ -8,6 +8,8 @@ import { priorityRank } from "@/lib/tasks-search";
 // (docs/spec/ui-inbox.md, Inbox).
 
 export type Notification = Schemas["NotificationOut"];
+/** The types fact sends; an item's own is any text, since an older row may hold one fact no longer has. */
+export type NotificationType = Schemas["NotificationType"];
 export type HumanNeed = Schemas["HumanNeed"];
 export type RunDetail = Schemas["RunDetail"];
 type Task = Schemas["TaskOut"];
@@ -16,7 +18,7 @@ type Task = Schemas["TaskOut"];
  * Each notification type's icon and tint (`NotificationTypeIcon`): what the item is, at a glance, wherever an item
  * shows.
  */
-export const NOTIFICATION_TYPE_ICONS: Record<string, { icon: IconName; tone: string }> = {
+export const NOTIFICATION_TYPE_ICONS: Record<NotificationType, { icon: IconName; tone: string }> = {
   gate_waiting: { icon: "gate", tone: "bg-status-waiting/15 text-status-waiting" },
   prs_ready: { icon: "pr", tone: "bg-pr-open/15 text-pr-open" },
   run_failed: { icon: "failed", tone: "bg-status-failed/10 text-status-failed" },
@@ -79,6 +81,10 @@ export function needOfItem(
   return undefined;
 }
 
+function isKnownType(notificationType: string): notificationType is NotificationType {
+  return Object.hasOwn(NOTIFICATION_TYPE_ICONS, notificationType);
+}
+
 /** The item's icon, tint and name: its need's, else its notification type's. */
 export function lookOf(item: Pick<Notification, "notification_type" | "human_need" | "run_id">): {
   icon: IconName;
@@ -87,13 +93,19 @@ export function lookOf(item: Pick<Notification, "notification_type" | "human_nee
 } {
   const need = needOfItem(item);
   if (need) return NEED_LOOKS[need];
-  const { icon, tone } = NOTIFICATION_TYPE_ICONS[item.notification_type] ?? OTHER_NOTIFICATION_TYPE;
-  const label = NOTIFICATION_TYPE_LABELS[item.notification_type] ?? item.notification_type;
-  return { icon, tone, label };
+  const { notification_type } = item;
+  if (!isKnownType(notification_type)) {
+    return { ...OTHER_NOTIFICATION_TYPE, label: notification_type };
+  }
+  return {
+    ...NOTIFICATION_TYPE_ICONS[notification_type],
+    label: NOTIFICATION_TYPE_LABELS[notification_type],
+  };
 }
 
-function ofTypes(...notificationTypes: string[]) {
-  return (item: Notification) => notificationTypes.includes(item.notification_type);
+function ofTypes(...notificationTypes: NotificationType[]) {
+  const shown: ReadonlySet<string> = new Set(notificationTypes);
+  return (item: Notification) => shown.has(item.notification_type);
 }
 
 /**
@@ -130,7 +142,7 @@ export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
  * secret went out scrubbed, and rotating a real one happens outside fact; a task a run filed is news, triaged from the
  * Tasks tab.
  */
-export const INFORMS: ReadonlySet<string> = new Set([
+export const INFORMS: ReadonlySet<string> = new Set<NotificationType>([
   "run_finished",
   "step_notice",
   "run_failed",
@@ -140,7 +152,7 @@ export const INFORMS: ReadonlySet<string> = new Set([
 ]);
 
 /** Each notification type in a few words, for the pane's line of what is asked. */
-export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
+export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   gate_waiting: "Gate",
   prs_ready: "Review",
   run_failed: "Run failed",

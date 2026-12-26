@@ -40,6 +40,7 @@ from fact.api.mirror.compute import (
 )
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.db import byte_order
+from fact.core.enums import RunOutcome, RunStatus
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Project, Run
 from fact.core.task_mirror_models import MirroredTask
@@ -81,8 +82,8 @@ class SearchRun(BaseModel):
     project: str
     task_key: str
     task_title: str | None  # from the task mirror; None before its task is mirrored
-    status: str
-    outcome: str | None
+    status: RunStatus
+    outcome: RunOutcome | None
     created_at: datetime
 
 

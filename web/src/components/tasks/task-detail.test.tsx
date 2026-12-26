@@ -62,7 +62,7 @@ test("a task whose run asks a question is answered on the task's page, as in the
   const needs = {
     notification_id: 3,
     run_id: "r1",
-    notification_type: "gate_waiting",
+    notification_type: "gate_waiting" as const,
     title: "gh:acme/app#1 waits for you at gate needs_human-1",
     body: "Ship the plan?",
     task_key: "gh:acme/app#1",
@@ -140,7 +140,12 @@ test("an idea plans or is marked ready as it is, and does not run", async () => 
 });
 
 test("a task with a planning run open shows Planning and opens its chat", async () => {
-  const run = { id: "p1", status: "waiting", outcome: null, created_at: "2026-12-01T09:00:00Z" };
+  const run = {
+    id: "p1",
+    status: "waiting" as const,
+    outcome: null,
+    created_at: "2026-12-01T09:00:00Z",
+  };
   const planning: Schemas["TaskDetail"] = {
     ...HELD,
     state: "running",
@@ -213,7 +218,7 @@ test("the sidebar adds up every run of the task, its unknown costs counted apart
 test("a task holding a planning draft reads Open chat and offers Discard draft, confirmed", async () => {
   const stopped = {
     ...runDetail({ id: "p1", status: "finished", outcome: "stopped" }),
-    trigger: "plan",
+    trigger: "plan" as const,
     started_at: "2026-12-01T09:00:01Z",
   };
   const drafted: Schemas["TaskDetail"] = {

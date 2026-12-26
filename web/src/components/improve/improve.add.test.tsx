@@ -72,7 +72,7 @@ function RunActions({ run }: { run: Schemas["RunDetail"] }) {
 
 test("a run adds its task to the benchmarks only when its read says it can", async () => {
   const seen = serveAdd();
-  const run = { id: "r1", status: "finished", task_key: KEY };
+  const run = { id: "r1", status: "finished" as const, task_key: KEY };
   const { router, unmount } = renderWithRouter(
     <RunActions run={runDetail({ ...run, can_benchmark: true })} />,
   );

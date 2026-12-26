@@ -22,9 +22,7 @@ function ChatNeedsRow({ chat }: { chat: Chat }) {
   return (
     <NeedsRow
       link={{ to: "/chats", search: { project: chat.project, key: chat.key } }}
-      icon={
-        <IconTile icon="ai" tone={NOTIFICATION_TYPE_ICONS.chat_open?.tone ?? ""} label={label} />
-      }
+      icon={<IconTile icon="ai" tone={NOTIFICATION_TYPE_ICONS.chat_open.tone} label={label} />}
       title={chat.title}
       label={label}
       ask={chat.last_message}

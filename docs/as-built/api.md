@@ -69,6 +69,13 @@ The comparison is `fact.core.schema_diff`, which the SDK's API snapshot uses as 
 
 A project's settings are returned as plain JSON, not as the config's schema, so a change to `.fact/project.yaml` does not break the published API.
 
+Answers give a run's and a step's statuses, outcomes, trigger and executor, and an output's type, as the enums of `fact.core.enums`, so the web's maps over them fail the type check when a value is missing. The columns stay plain strings: a stored value outside its enum makes the answer fail, so removing a value of one of these enums has to consider the rows that hold it.
+
+Two fields stay plain strings, since no enum holds all their values:
+
+- an output's `state`: each output type has its own words, and a project's script records any. A pull request's `state`, read from it, is a `ChangeSetState`, or null when the text is none;
+- an inbox item's `notification_type`: an older row may hold a type fact no longer has. What a task or run needs (`needs`) is a `NotificationType`, and skips such a row.
+
 ## The runs list
 
 `GET /runs` lists the runs of the viewer's own projects. `GET /projects/{project}/runs` lists one project's, with the same filters and rows.

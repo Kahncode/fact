@@ -162,7 +162,10 @@ export const STARTED = {
   workflow_type: "plan",
 };
 
-export function output(output_type: string, data: Record<string, unknown>): Schemas["OutputOut"] {
+export function output(
+  output_type: Schemas["OutputType"],
+  data: Record<string, unknown>,
+): Schemas["OutputOut"] {
   return {
     output_type,
     key: output_type,
