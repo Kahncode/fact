@@ -82,10 +82,12 @@ class FactWorkflow:
         """Derive the subclass's stage manifest from its stage declarations and the lifecycle stages."""
         super().__init_subclass__(**kwargs)
         workspace = tuple(s for s in WORKSPACE_STAGES if not (cls.light_workspace and s.id == SETUP_STAGE))
-        if cls.planning:
-            workspace = (*workspace, *PLANNING_STAGES)
         cls.stage_manifest = derive_manifest(
-            declarations(cls), runner=RUNNER_STAGES, workspace=workspace, asking=ASKING_STAGES
+            declarations(cls),
+            runner=RUNNER_STAGES,
+            workspace=workspace,
+            planning=PLANNING_STAGES if cls.planning else (),
+            asking=ASKING_STAGES,
         )
 
     @cached_property

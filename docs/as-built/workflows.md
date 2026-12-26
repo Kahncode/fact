@@ -44,7 +44,7 @@ The framework adds its own stages:
 
 - `prepare` before the first stage that needs the runner.
 - `setup` and `checkpoint` before the first that needs the workspace; a light workspace gets no `setup`.
-- The planning commit's stages after them in a planning workflow.
+- The planning commit's stages (`land`, `plan_pr`, `merge_plan`) after the declared stages in a planning workflow, since the commit follows the session.
 - `needs_human`, `answer` and `follow_ups` last, when a step may ask a person.
 
 Loops come from the declarations: an `Agent` loops to its `then`, a check to its `fix`, a change set's `review_reply` to its `rework`. A loop to a `Checks` step goes to its first check.

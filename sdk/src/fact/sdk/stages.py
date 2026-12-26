@@ -148,14 +148,20 @@ def declarations(cls: type) -> list[Declaration]:
 
 
 def derive_manifest(
-    declared: Iterable[Declaration], *, runner: Sequence[Stage], workspace: Sequence[Stage], asking: Sequence[Stage]
+    declared: Iterable[Declaration],
+    *,
+    runner: Sequence[Stage],
+    workspace: Sequence[Stage],
+    planning: Sequence[Stage],
+    asking: Sequence[Stage],
 ) -> tuple[ManifestStage, ...]:
     """
     Derive the manifest from the declarations, refusing duplicate ids and unknown loop targets.
 
     The declared stages come in order: the `runner` stages before the first that needs the runner or a workspace,
-    the `workspace` stages before the first that needs a workspace, and the `asking` stages last when a declared
-    stage may ask a person.
+    the `workspace` stages before the first that needs a workspace. After them come the `planning` stages (a commit of
+    the workspace's work, when a declared stage needs one), and the `asking` stages last when a declared stage may ask
+    a person.
     """
     entries: list[ManifestStage] = []
     shared: set[str] = set()
@@ -174,6 +180,8 @@ def derive_manifest(
             added = [e for e in added if e.id not in shared]
             shared.update(e.id for e in added)
         entries += added
+    if prepared:
+        entries += [e for s in planning for e in s.entries()]
     if asks:
         entries += [e for s in asking for e in s.entries()]
     _check(entries)
