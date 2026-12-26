@@ -40,7 +40,7 @@ A refused version's file is linked at the refused commit, or on the home's defau
 
 `ProblemBanner` (`web/src/components/home/banners.tsx`) shows the first problem on one line and "+2 more" for the others; which is open lives in the page only. Every page banner is a `Callout` with `banner`, whose line (`ui/banner-line.tsx`) measures whether its text is cut and is a button only then, or while a phone hides its second action.
 
-A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It opens a new chat with the failed checks prefilled and sends nothing; the Inbox card has the same one (`home/plan-red-branch.tsx`).
+A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It starts a chat on the failed checks with the click, or opens the one still open on the same checks; the Inbox card has the same one (`home/plan-red-branch.tsx`).
 
 ## Their Inbox items
 

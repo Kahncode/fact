@@ -2,9 +2,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { OpenInbox, serveFiled } from "@/components/inbox/inbox.fixtures";
+import { servePlanStart } from "@/test/chat-start";
 import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
-import { http, server } from "@/test/server";
 
 test("a filed idea's item has Drop, whose form drops the task with no note", async () => {
   const dropped = serveFiled({ state: "idea", labels: ["fact:idea"], queue: "not_ready" });
@@ -18,33 +18,18 @@ test("a filed idea's item has Drop, whose form drops the task with no note", asy
   await expect.poll(() => dropped).toEqual([["gh:Kahncode/fact#30", { note: "", chat: false }]]);
 });
 
-test("a filed planned task's item has Plan, which opens its chat and starts nothing", async () => {
+test("a filed planned task's item has Plan, which starts its chat", async () => {
   serveFiled({ state: "planned", labels: ["fact:planned"], queue: "not_ready" });
-  const planned: string[] = [];
-  server.use(
-    http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ params, response }) => {
-      planned.push(params.key);
-      return response(201).json({
-        key: params.key,
-        run: {
-          run_id: "p1",
-          project: "demo",
-          workflow_id: "wf",
-          workflow_type: "plan",
-        },
-      });
-    }),
-  );
+  const sent = servePlanStart();
   const { router } = renderWithRouter(<OpenInbox item={4} />);
 
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   fireEvent.click(await within(pane).findByRole("button", { name: "Plan" }));
-  expect(within(pane).getByRole("button", { name: "Drop" })).toBeEnabled();
 
   await expect
     .poll(() => router.state.location.pathname)
     .toBe(`/projects/demo/chats/${encodeURIComponent("gh:Kahncode/fact#30")}`);
-  expect(planned).toEqual([]);
+  expect(sent).toEqual(["Plan this task."]);
 });
 
 test("a reader sees a filed idea's Plan and Drop disabled", async () => {

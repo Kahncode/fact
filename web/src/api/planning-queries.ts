@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 
 import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
+import { keepStart } from "@/api/started-chats";
 import { useRefetchTasks } from "@/api/task-queries";
 import type { Proposal } from "@/lib/proposal";
 import { SESSION_POLL_MS } from "@/lib/refresh-times";
@@ -49,6 +50,34 @@ function useRefetchRuns() {
   return () => client.invalidateQueries({ queryKey: ["runs"] });
 }
 
+/** `choice`: the model picker's pick, else the step's default. */
+export function postSession(project: string, message: string, choice?: string) {
+  return answered(
+    api.POST("/api/v1/projects/{project}/planning-sessions", {
+      params: { path: { project } },
+      body: { message, choice: choice ?? null },
+    }),
+  );
+}
+
+export interface PlanMessage {
+  key: string;
+  message?: string;
+  /** Instead of a message, the answers to what the draft's agent asked. */
+  answers?: QuestionAnswer[];
+  /** The model picker's pick, else the draft's own. */
+  choice?: string | undefined;
+}
+
+export function postPlan(project: string, { key, message = "", answers, choice }: PlanMessage) {
+  return answered(
+    api.POST("/api/v1/projects/{project}/tasks/{key}/plan", {
+      params: { path: { project, key } },
+      body: { message, answers: answers ?? [], choice: choice ?? null },
+    }),
+  );
+}
+
 /**
  * New task: start a planning session, its session task's body the first message, and its run. `onStarted` hears of it at
  * once, before what the page shows is read again, unless the person has left the page.
@@ -60,14 +89,8 @@ export function useNewTask(
   const refetch = useRefetchTasks();
   const show = useWhileMounted(onStarted);
   return useMutation({
-    /** `choice`: the model picker's pick, else the step's default. */
     mutationFn: ({ message, choice }: { message: string; choice?: string | undefined }) =>
-      answered(
-        api.POST("/api/v1/projects/{project}/planning-sessions", {
-          params: { path: { project } },
-          body: { message, choice: choice ?? null },
-        }),
-      ),
+      postSession(project, message, choice),
     onSuccess: (started) => {
       show(started);
       return refetch();
@@ -85,29 +108,13 @@ export function usePlanTask(
   project: string,
   onStarted?: (started: Schemas["PlanningStarted"]) => void,
 ) {
+  const client = useQueryClient();
   const refetch = useRefetchTasks();
   const show = useWhileMounted(onStarted);
   return useMutation({
-    mutationFn: ({
-      key,
-      message = "",
-      answers,
-      choice,
-    }: {
-      key: string;
-      message?: string;
-      /** Instead of a message, the answers to what the draft's agent asked. */
-      answers?: QuestionAnswer[];
-      /** The model picker's pick, else the draft's own. */
-      choice?: string | undefined;
-    }) =>
-      answered(
-        api.POST("/api/v1/projects/{project}/tasks/{key}/plan", {
-          params: { path: { project, key } },
-          body: { message, answers: answers ?? [], choice: choice ?? null },
-        }),
-      ),
-    onSuccess: (started) => {
+    mutationFn: (sent: PlanMessage) => postPlan(project, sent),
+    onSuccess: (started, { message }) => {
+      keepStart(client, started.key, started.run.run_id, message);
       show(started);
       return refetch();
     },

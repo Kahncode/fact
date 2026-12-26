@@ -34,7 +34,7 @@ Outside a project: `/`, `/inbox` and `/chats` (Home's tabs Overview, Inbox and C
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
 
-What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): AI edit's prefilled message and the notice of a deleted project. It survives a reload and Back, and a copied link does not carry it.
+What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): what a button asked of an AI edit already going, for its field, and the notice of a deleted project. It survives a reload and Back, and a copied link does not carry it.
 
 ## Calling the API
 

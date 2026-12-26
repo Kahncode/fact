@@ -1,0 +1,181 @@
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useRef } from "react";
+
+import { chatsQuery } from "@/api/chat-queries";
+import { editQuery, postEdit } from "@/api/edit-queries";
+import { gateChatQuery, keepGateChat, postGateChat } from "@/api/gate-chat-queries";
+import { postPlan, postSession } from "@/api/planning-queries";
+import { runQuery } from "@/api/run-queries";
+import { keepStart } from "@/api/started-chats";
+import { taskQuery, useRefetchTasks } from "@/api/task-queries";
+import { AI_EDIT, HELP_ANSWER, taskMessage } from "@/components/agent-prompt/default-messages";
+import { chatStarted, isSettled } from "@/lib/planning-draft";
+
+// The one way a button starts a chat in fact (docs/spec/planning-sessions.md, Starting): the click sends its message as
+// the person's own and opens the chat's page. A second click does nothing while the first starts it, and a chat already
+// open on the same thing is only opened, nothing sent.
+
+type StartedKey = Promise<{ key: string; run: { run_id: string } }>;
+
+/** What a button's chat is about. */
+export type ChatAbout =
+  | { chat: "task"; taskKey: string }
+  | { chat: "gate"; runId: string; gateId: string }
+  /** `begin`: another start of an AI edit than its own (Ship and Drop, an experiment's). */
+  | { chat: "edit"; begin?: () => StartedKey }
+  /** A new planning chat about something with no task (a red default branch). */
+  | { chat: "plan" };
+
+/** The chat to open; `prefill`: the message nothing sent, for its field. */
+interface Opened {
+  project: string;
+  key: string;
+  prefill?: string;
+}
+
+const fresh = { staleTime: 0 };
+
+/** Open the chat when `find` says one is open, else start it; a start another one beat opens that one. */
+async function openOrStart(
+  find: () => Promise<Opened | undefined>,
+  start: () => Promise<Opened>,
+): Promise<Opened> {
+  const open = await find();
+  if (open) return open;
+  try {
+    return await start();
+  } catch (error) {
+    const since = await find().catch(() => undefined);
+    if (since) return since;
+    throw error;
+  }
+}
+
+/** Plan or Chat on a task; without `typed`, its default, and with no default the page only opens. */
+async function onTask(client: QueryClient, project: string, taskKey: string, typed: string) {
+  const opened = { project, key: taskKey };
+  const read = () => client.query({ ...taskQuery(project, taskKey), ...fresh });
+  const message = typed || taskMessage(await read());
+  if (!message) return opened;
+  return openOrStart(
+    async () => (chatStarted(await read()) ? opened : undefined),
+    async () => {
+      const started = await postPlan(project, { key: taskKey, message });
+      keepStart(client, started.key, started.run.run_id, message);
+      return { project, key: started.key };
+    },
+  );
+}
+
+async function onGate(client: QueryClient, runId: string, gateId: string, typed: string) {
+  const message = typed || HELP_ANSWER;
+  return openOrStart(
+    async () => {
+      const chat = await client.query({ ...gateChatQuery(runId, gateId), ...fresh });
+      const opened = { project: chat.project, key: chat.key };
+      if (chat.running || !chat.gate_open) return opened;
+      if (!chat.run_id) return undefined;
+      // ended: a draft goes on where it stopped, a discarded one starts again
+      return isSettled(await client.query({ ...runQuery(chat.run_id), ...fresh }))
+        ? undefined
+        : opened;
+    },
+    async () => {
+      const chat = await postGateChat({ runId, gateId, message });
+      keepGateChat(client, chat, message);
+      return { project: chat.project, key: chat.key };
+    },
+  );
+}
+
+/** AI edit, one per project: one going, a draft or an open PR is opened, what the button asked in its field. */
+async function onEdit(
+  client: QueryClient,
+  project: string,
+  begin: (() => StartedKey) | undefined,
+  message: string,
+) {
+  return openOrStart(
+    async () => {
+      const edit = await client.query({ ...editQuery(project), ...fresh });
+      if (edit.state === "none" || !edit.key) return undefined;
+      return { project, key: edit.key, ...(message !== AI_EDIT && { prefill: message }) };
+    },
+    async () => {
+      const { key, run } = await (begin ? begin() : postEdit(project, { message }));
+      keepStart(client, key, run.run_id, message);
+      return { project, key };
+    },
+  );
+}
+
+/** A chat whose first message holds what it is about: one still open with the same message is the same chat. */
+async function onMessage(client: QueryClient, project: string, message: string) {
+  const [title] = message.split("\n");
+  return openOrStart(
+    async () => {
+      const chats = await client.query({ ...chatsQuery(project), ...fresh });
+      const same = chats.filter((chat) => chat.workflow === "plan" && chat.title === title);
+      const tasks = await Promise.all(
+        same.map((chat) => client.query({ ...taskQuery(project, chat.key), ...fresh })),
+      );
+      const found = tasks.find((task) => task.body.trim() === message.trim());
+      return found && { project, key: found.key };
+    },
+    async () => ({ project, key: (await postSession(project, message)).key }),
+  );
+}
+
+function open(
+  client: QueryClient,
+  project: string,
+  about: ChatAbout,
+  message: string,
+): Promise<Opened> {
+  switch (about.chat) {
+    case "task":
+      return onTask(client, project, about.taskKey, message);
+    case "gate":
+      return onGate(client, about.runId, about.gateId, message);
+    case "edit":
+      return onEdit(client, project, about.begin, message);
+    case "plan":
+      return onMessage(client, project, message);
+  }
+}
+
+export function useChatStart(project: string) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const refetch = useRefetchTasks();
+  const starting = useRef(false); // a second click comes before the button renders off
+  const request = useMutation({
+    mutationFn: ({ about, message }: { about: ChatAbout; message: string }) =>
+      open(client, project, about, message),
+    onSuccess: ({ project: of, key, prefill }: Opened) => {
+      void navigate({
+        to: "/projects/$project/chats/$key",
+        params: { project: of, key },
+        ...(prefill !== undefined && { state: { message: prefill } }),
+      });
+      void refetch();
+    },
+    onSettled: () => {
+      starting.current = false;
+    },
+  });
+  return {
+    /**
+     * Start the chat about `about`, or open the one already open. `message`: the button's default, or what the person
+     * typed in the card's field; blank on a task or a gate, their own default.
+     */
+    start: (about: ChatAbout, message = "") => {
+      if (starting.current) return;
+      starting.current = true;
+      request.mutate({ about, message: message.trim() });
+    },
+    pending: request.isPending,
+    error: request.error,
+  };
+}

@@ -2,8 +2,8 @@
 Edit: a project admin changes a project's `.fact/` by talking to an agent, and gets a PR to review (AI edit).
 
 `docs/spec/ui-chats.md`, AI edit. A built-in workflow (`docs/spec/project-config.md`, Built-in workflows): its run is the
-project's own, of its session task `fact:<project>/edit-<n>`, the person's first message its body (empty: the agent
-speaks first), on the project's runner and pool, at its cost. It runs on fact's own code and prompts, served apart from
+project's own, of its session task `fact:<project>/edit-<n>`, the person's first message its body, on the
+project's runner and pool, at its cost. It runs on fact's own code and prompts, served apart from
 the project's `.fact/`, so it works on a project whose `.fact/` is refused.
 
 One `Interactive` step on fact's prompt `edit`, given fact's SDK API snapshot (`$sdk_api`) and the authoring
@@ -35,12 +35,6 @@ FACT_PATHS = (".fact/**",)  # the only paths a turn may change
 # Read, search and edit files, and run git: no general shell, so nothing of the repository runs (Claude Code's names)
 AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
 
-OPENING = (
-    "The person opened AI edit without a first message: speak first. Read the home's `.fact/` and the SDK snapshot"
-    " below (its `version` is the factory's fact version), say in a few lines what is out of date (a `fact` range the"
-    " factory moved past, what `fact-check` would refuse, SDK features the workflows do not use yet), and ask what"
-    " they would like to change. Change nothing before they answer."
-)
 STARTED = "The person's first message is the task's description above: start on it."
 CONTINUED = "{context}\n\nStart on the review comments and on the person's new message, if any (below)."
 
@@ -59,8 +53,6 @@ class Edit(Workflow):
     open_pr = Stage("Open the PR", StepExecutor.GITHUB)  # recorded by `open_change_set`, at Open PR
 
     async def steps(self) -> None:
-        if self.input.opening_context:  # a new session on an edit whose PR is open: the API's continuation
-            context = CONTINUED.format(context=self.input.opening_context)
-        else:
-            context = STARTED if self.input.task.body.strip() else OPENING
+        continuation = self.input.opening_context  # a new session on an edit whose PR is open
+        context = CONTINUED.format(context=continuation) if continuation else STARTED
         await self.edit(context, commit=self.commit_pr)

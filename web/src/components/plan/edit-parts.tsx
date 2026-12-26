@@ -4,13 +4,13 @@ import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
 import { useStartEdit } from "@/api/edit-queries";
 import { usePrepareOnType } from "@/api/prepare-queries";
-import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
-import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
+import { AI_EDIT } from "@/components/agent-prompt/default-messages";
 import { Composer } from "@/components/plan/composer";
 import { PlanPanel } from "@/components/plan/plan-panel";
 import { PrCard } from "@/components/plan/pr-card";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { SpecChanges } from "@/components/plan/spec-changes";
+import { EditButton } from "@/components/settings/edit-button";
 import { ActionError } from "@/components/ui/action-error";
 import { Tag } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
@@ -21,8 +21,8 @@ import { outputData } from "@/lib/session-outputs";
 // The AI edit variant of the session page (docs/spec/ui-chats.md, AI edit): its panel, the `.fact/` diff of the
 // session's work branch; the PR's card ending the conversation once a run opened it; and, once the run ended, what
 // takes the composer's place: a draft's composer (Send resumes it) beside Discard draft, the open PR's (Send changes
-// it), New AI edit once the PR ended, and a message from the navigation, prefilled and editable, that nothing sends
-// before Send.
+// it), New AI edit once the PR ended, and not started, or once discarded, the default message in the field, which
+// nothing sends before Send.
 
 type Edit = Schemas["CurrentEdit"];
 type Run = Schemas["RunDetail"];
@@ -72,10 +72,10 @@ export function EditPrCard({ edit, run }: { edit: Edit; run: Run | undefined }) 
 }
 
 /**
- * The composer's place once no run goes: for a draft, or with a message from the navigation, an editable field whose
- * Send starts or continues the edit (a draft resumes, the message its first prompt), Discard draft beside it; with its
- * PR open, the field whose Send starts a new session on the PR's branch (Review PR on the card is the main action);
- * once it ended, New AI edit alone.
+ * The composer's place once no run goes: not started or discarded, a field holding the default message, whose Send
+ * starts an edit; for a draft, the field whose Send resumes it, the message its first prompt, Discard draft beside it;
+ * with its PR open, the field whose Send starts a new session on the PR's branch (Review PR on the card is the main
+ * action); once its PR ended, New AI edit alone.
  */
 export function EditEnded({
   project,
@@ -95,8 +95,9 @@ export function EditEnded({
   onStarted: (key: string) => void;
 }) {
   const start = useStartEdit(project);
-  const [composing, setComposing] = useState(message ?? "");
   const draft = edit.state === "draft";
+  const starts = edit.state === "none" || (edit.state === "ended" && !edit.pr); // the latter: discarded
+  const [composing, setComposing] = useState(message ?? (starts ? AI_EDIT : ""));
   const type = usePrepareOnType(project, { chat: "edit" }, setComposing);
   // a message continuing an open PR is its run's instructions, whose limit is lower; a draft's is its first prompt
   const onPr = edit.state === "open_pr";
@@ -109,17 +110,7 @@ export function EditEnded({
       () => undefined,
     );
   };
-  const label = edit.state === "ended" ? "New AI edit" : "AI edit";
-  const another = useAgentStart({
-    label,
-    project,
-    chat: { chat: "edit" },
-    inFact: () => {
-      go("");
-    },
-  });
-  const error = <ActionError error={start.error} what="start the session" />;
-  if (onPr || draft || (message !== undefined && edit.state === "none")) {
+  if (onPr || draft || starts) {
     return (
       <Composer
         value={composing}
@@ -143,15 +134,20 @@ export function EditEnded({
         sending={start.isPending}
         sendPrimary={!onPr}
         placeholder={onPr ? "Ask for a change to this PR…" : "Message the agent…"}
-        error={error}
+        error={<ActionError error={start.error} what="start the session" />}
         discard={draft && <DiscardButton project={project} taskKey="" label="Discard draft" />}
       />
     );
   }
   return (
     <div className="flex flex-col items-end gap-2 border-t pt-3 max-lg:border-t-0 max-lg:pt-0">
-      <AgentSplitButton label={label} start={another} pending={start.isPending} />
-      {error}
+      <EditButton
+        project={project}
+        label="New AI edit"
+        message={AI_EDIT}
+        about={{}}
+        variant="default"
+      />
     </div>
   );
 }

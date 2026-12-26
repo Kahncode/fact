@@ -55,8 +55,8 @@ async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastA
         yield application
 
 
-async def _start(client: AsyncClient, message: str = "") -> dict:
-    response = await client.post(EDIT, json={"message": message} if message else {})
+async def _start(client: AsyncClient, message: str = "What is out of date in `.fact/`?") -> dict:
+    response = await client.post(EDIT, json={"message": message})
     assert response.status_code == HTTPStatus.CREATED, response.text
     return response.json()
 
@@ -79,6 +79,8 @@ async def _open_pr(app: FastAPI, run_id: str) -> None:
 async def test_an_edit_runs_the_builtin_edit_as_the_projects_own_run_on_its_pool(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
+    blank = await client.post(EDIT, json={"message": " "})
+    assert blank.status_code == HTTPStatus.UNPROCESSABLE_CONTENT  # the person speaks first
     started = await _start(client)
 
     assert (started["key"], started["resumed"]) == (KEY, False)
@@ -86,7 +88,7 @@ async def test_an_edit_runs_the_builtin_edit_as_the_projects_own_run_on_its_pool
     assert temporal.routed == []  # it names its workflow, `edit`: never routed
     assert (workflow_type, spec.project, spec.built_in, spec.runner_pool) == ("edit", PROJECT, True, POOL)
     assert [r.full_name for r in spec.repos] == ["acme/home"]  # the home alone
-    assert spec.task.body == ""  # no first message: the agent speaks first
+    assert spec.task.body == "What is out of date in `.fact/`?"  # the person's first message
     async with app.state.sessions() as session:
         run = await session.get(Run, started["run"]["run_id"])
         acme = await session.scalar(select(Project.id).where(Project.name == PROJECT))

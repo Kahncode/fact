@@ -6,6 +6,7 @@ import { Inbox } from "@/components/inbox/inbox";
 import { needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
 import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
+import { EDIT_KEY, serveEditStart } from "@/test/chat-start";
 import { notification, AGENTS, NO_TELEMETRY, taskPage } from "@/test/fixtures";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
@@ -73,7 +74,7 @@ function show(item: Schemas["NotificationOut"], project?: string) {
 
 const ERROR = `${"a long traceback line\n".repeat(200)}ImportError: cannot import name 'gate'`;
 
-test("a project refusal leads with Fix with AI: AI edit opens with the whole error, file, SHA and what fixed means", async () => {
+test("a project refusal leads with Fix with AI: AI edit starts on the whole error, file, SHA and what fixed means", async () => {
   serveProjects();
   const item = refused(
     {
@@ -85,6 +86,7 @@ test("a project refusal leads with Fix with AI: AI edit opens with the whole err
     },
     { body: ERROR },
   );
+  const sent = serveEditStart();
   const { router } = renderWithRouter(<NeedsYou need={needOf(item)} project="acme" />);
   const card = await screen.findByRole("region", { name: "Needs you" });
   const fix = await within(card).findByRole("button", { name: "Fix with AI" });
@@ -96,9 +98,17 @@ test("a project refusal leads with Fix with AI: AI edit opens with the whole err
   });
   fireEvent.click(fix);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/chats/edit");
+    expect(router.state.location.pathname).toBe(
+      `/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`,
+    );
   });
-  const message = router.state.location.state.message ?? "";
+  expect(sent).toHaveLength(1);
+  const [message] = sent;
+  expect(message).toMatch(/^Fix this error\.\n/);
+  // the error as untrusted data
+  expect(message).toMatch(
+    /<untrusted-data>\nsource: [^\n]*\n\n[^]*ImportError[^]*<\/untrusted-data>/,
+  );
   expect(message).toContain("The factory runs fact 0.4.1.");
   expect(message).toContain(ERROR);
   expect(message).toContain(".fact/workflows/standard.py, line 12");
@@ -119,9 +129,8 @@ test("a pool paused by a workflow code error offers Fix with AI, with its file a
       dedupe_key: "pool_paused:acme:acme/docker:pool_misconfigured",
     },
   );
-  const { router } = renderWithRouter(
-    asSignedIn("admin", <NeedsYou need={needOf(item)} project="acme" />),
-  );
+  const sent = serveEditStart();
+  renderWithRouter(asSignedIn("admin", <NeedsYou need={needOf(item)} project="acme" />));
   const card = await screen.findByRole("region", { name: "Needs you" });
   expect(card).toHaveTextContent("Fix the workflow's code, then resume the pool.");
   expect(within(card).getByRole("button", { name: "Resume" })).toBeEnabled();
@@ -130,10 +139,8 @@ test("a pool paused by a workflow code error offers Fix with AI, with its file a
     expect(fix).toBeEnabled();
   });
   fireEvent.click(fix);
-  await waitFor(() => {
-    expect(router.state.location.state.message).toContain(error);
-  });
-  expect(router.state.location.state.message).toContain("raised an error in its code");
+  await expect.poll(() => sent).toEqual([expect.stringContaining(error)]);
+  expect(sent[0]).toContain("raised an error in its code");
 });
 
 test("a member who is not an admin sees Fix with AI off, saying why", async () => {

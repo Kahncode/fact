@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { useStartGateChat } from "@/api/gate-chat-queries";
 import { LIMITS } from "@/api/limits";
-import { usePrepareOnOpen } from "@/api/prepare-queries";
+import { usePrepareOnType } from "@/api/prepare-queries";
+import { HELP_ANSWER } from "@/components/agent-prompt/default-messages";
 import { AskedRow } from "@/components/gate-chat/asked-row";
 import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
@@ -11,31 +12,30 @@ import { FirstMessage } from "@/components/plan/session-view";
 import { Empty } from "@/components/states";
 import { ActionError } from "@/components/ui/action-error";
 import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
-import { useReadOnly } from "@/lib/access";
 
-// A gate's chat before its first message, and after its run ended while the gate still waits (docs/spec/ui-chats.md,
-// A chat on a task or a gate): Chat opened its page and started nothing. The session is prepared as the page opens, and
-// Send starts the chat's run with the message as its first turn's prompt (`POST /runs/{id}/gates/{gate}/chat`).
+// A gate's chat not started, opened by its link (Chat on the gate's card starts it with the click), and after its run
+// ended while the gate still waits (docs/spec/ui-chats.md, A chat on a task or a gate). Send starts the chat's run with
+// the message as its first turn's prompt (`POST /runs/{id}/gates/{gate}/chat`); not started, or once its draft was
+// discarded, the field holds the default message.
 
 type GateChatOut = Schemas["GateChat"];
 
 const PLACEHOLDER = "Message the agent…";
 
 /** Send's request, ready for a composer: the text is kept until the chat's run takes over the page. */
-function useStart(chat: GateChatOut) {
+function useStart(chat: GateChatOut, first = "") {
   const start = useStartGateChat();
-  const [composing, setComposing] = useState("");
-  const readOnly = useReadOnly();
-  usePrepareOnOpen(
+  const [composing, setComposing] = useState(first);
+  const type = usePrepareOnType(
     chat.project,
     { chat: "gate", runId: chat.gate_run_id, gateId: chat.gate_id },
-    chat.gate_open && !readOnly,
+    setComposing,
   );
   const send = (text: string, answers: QuestionAnswer[] = []) => {
     setComposing(text);
     start.mutate({ runId: chat.gate_run_id, gateId: chat.gate_id, message: text, answers });
   };
-  return { start, composing, setComposing, send };
+  return { start, composing, type, send };
 }
 
 /** The gate's chat with no run yet: what the gate asks, and the composer whose Send starts it. */
@@ -48,7 +48,7 @@ export function GateFirstMessage({
   title: string;
   crumbs: ReactNode;
 }) {
-  const { start, composing, setComposing, send } = useStart(chat);
+  const { start, composing, type, send } = useStart(chat, HELP_ANSWER);
   return (
     <FirstMessage
       project={chat.project}
@@ -56,7 +56,7 @@ export function GateFirstMessage({
       crumbs={crumbs}
       value={composing}
       max={LIMITS.GateChatIn.message}
-      onChange={setComposing}
+      onChange={type}
       onSend={send}
       pending={start.isPending}
       error={start.error}
@@ -82,11 +82,14 @@ export function GateFirstMessage({
  */
 export function GateEnded({
   chat,
+  discarded,
   asked,
   reading,
   buttons,
 }: {
   chat: GateChatOut;
+  /** Its draft was discarded: the chat starts afresh. */
+  discarded: boolean;
   /** The buttons that send the answer the chat proposes, when it does. */
   buttons?: ReactNode;
   /** What the agent asked and nobody answered. */
@@ -94,14 +97,14 @@ export function GateEnded({
   /** The conversation, which holds what was asked, is being read. */
   reading: boolean;
 }) {
-  const { start, composing, setComposing, send } = useStart(chat);
+  const { start, composing, type, send } = useStart(chat, discarded ? HELP_ANSWER : "");
   if (!chat.gate_open) return null;
   return (
     <Composer
       project={chat.project}
       value={composing}
       max={LIMITS.GateChatIn.message}
-      onChange={setComposing}
+      onChange={type}
       onSend={send}
       asking={{
         questions: asked,

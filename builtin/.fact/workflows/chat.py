@@ -2,8 +2,8 @@
 Chat: a person talks a gate through with an agent before answering it (`docs/spec/asking-a-person.md`, Talking it through).
 
 A built-in workflow: its run is the gated run's project's own, of the gate's chat task
-`fact:<project>/gate-<run id>.<gate id>`, one per gate, whose page Chat on the gate's card opens; the person's first
-message starts the run and is its first turn's prompt (`RunInput.resume_message`, `fact.api.gate_chats`). It runs on
+`fact:<project>/gate-<run id>.<gate id>`, one per gate; the person's first message, which Chat on the gate's card sends
+with the click, starts the run and is its first turn's prompt (`RunInput.resume_message`, `fact.api.gate_chats`). It runs on
 the project's runner and pool, at its cost, in the pool's shared light sandbox as any chat's.
 
 One `Interactive` step on fact's prompt `chat`, opened on the API's context (`RunInput.opening_context`: the task,

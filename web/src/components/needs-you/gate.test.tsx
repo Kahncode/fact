@@ -114,8 +114,8 @@ test("a choice's buttons have the names its workflow gave them", () => {
   expect(decided).toEqual(["reject", "approve"]);
 });
 
-// Every gate's card ends with Chat (docs/spec/ui-inbox.md, Answering a gate): it opens the gate's chat, which reads the
-// run's branch, in its project's Chats, and starts nothing. No card offers Discuss or Plan.
+// Every gate's card ends with Chat (docs/spec/ui-inbox.md, Answering a gate): it starts the gate's chat, which reads the
+// run's branch, in its project's Chats, or opens the one already open. No card offers Discuss or Plan.
 
 const CHAT_KEY = "fact:acme/gate-r1.needs_human-1";
 
@@ -124,27 +124,30 @@ test.each([
   ["checks out of fixes", "retry", undefined],
   ["a project's own choice", null, { approve_label: "Deploy" }],
 ] as const)(
-  "Chat on %s's card opens the gate's chat, starting nothing",
+  "Chat on %s's card starts the gate's chat with its default message",
   async (_gate, need, details) => {
     const started: string[] = [];
     server.use(
-      http.post("/api/v1/runs/{run_id}/gates/{gate_id}/chat", ({ params, response }) => {
-        started.push(`${params.run_id}/${params.gate_id}`);
-        return response(201).json({
-          key: CHAT_KEY,
-          project: "acme",
-          run_id: "c1",
-          running: true,
-          gate_run_id: params.run_id,
-          gate_project: "acme",
-          gate_id: params.gate_id,
-          gate_open: true,
-          task_key: "gh:acme/app#7",
-          holds_plan: false,
-          question: "Ship it?",
-          human_need: need,
-        });
-      }),
+      http.post(
+        "/api/v1/runs/{run_id}/gates/{gate_id}/chat",
+        async ({ params, request, response }) => {
+          started.push((await request.json()).message);
+          return response(201).json({
+            key: CHAT_KEY,
+            project: "acme",
+            run_id: "c1",
+            running: true,
+            gate_run_id: params.run_id,
+            gate_project: "acme",
+            gate_id: params.gate_id,
+            gate_open: true,
+            task_key: "gh:acme/app#7",
+            holds_plan: false,
+            question: "Ship it?",
+            human_need: need,
+          });
+        },
+      ),
       http.get("/api/v1/runs/{run_id}/gates/{gate_id}/chat", ({ params, response }) => {
         return response(200).json({
           key: CHAT_KEY,
@@ -186,7 +189,7 @@ test.each([
     await expect
       .poll(() => router.state.location.pathname)
       .toBe(`/projects/acme/chats/${encodeURIComponent(CHAT_KEY)}`);
-    expect(started).toEqual([]);
+    expect(started).toEqual(["Help me answer this."]);
   },
 );
 

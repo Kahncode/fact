@@ -4,22 +4,27 @@ import type { Schemas } from "@/api/client";
 import { useDecideExperiment } from "@/api/improve-queries";
 import { AgentPromptDialog } from "@/components/agent-prompt/agent-prompt-dialog";
 import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
+import {
+  dropExperimentMessage,
+  shipVariantMessage,
+  type Report,
+} from "@/components/agent-prompt/default-messages";
 import { PickFirst } from "@/components/agent-prompt/pick-first";
 import { useAgentStart, useMainPlace } from "@/components/agent-prompt/use-agent-start";
+import { useChatStart } from "@/components/agent-prompt/use-chat-start";
 import { AdminOnly } from "@/components/settings/edit-button";
-import { useOpenEdit } from "@/components/settings/use-open-edit";
 import { ActionError } from "@/components/ui/action-error";
 import { rememberChatPlace, type ChatPlace } from "@/lib/chat-place";
 import { shipMessage, dropMessage } from "@/lib/improve";
 
 // What a person decides of an experiment (docs/spec/experiments.md, Experiments), beside what its report recommends:
-// Ship and Drop, each an AI edit seeded with the latest report, an admin's, in fact or with the person's own agent
+// Ship and Drop, each an AI edit started with the click on the latest report, an admin's, in fact or with the person's own agent
 // (`AgentSplitButton`), whose prompt holds the same.
 
 type Detail = Schemas["ExperimentDetail"];
 
 /** The latest report whole, as Ship's and Drop's prompts hold it. */
-function reportOf(experiment: Detail) {
+function reportOf(experiment: Detail): Report | undefined {
   const [latest] = experiment.reports;
   if (!latest) return undefined;
   return {
@@ -32,11 +37,11 @@ interface DecisionProps {
   project: string;
   experiment: Detail;
   decide: ReturnType<typeof useDecideExperiment>;
+  edit: ReturnType<typeof useChatStart>;
 }
 
 /** Ship: which variant first, when there are several, wherever it then runs. */
-function Ship({ project, experiment, decide }: DecisionProps) {
-  const openEdit = useOpenEdit(project);
+function Ship({ project, experiment, decide, edit }: DecisionProps) {
   const main = useMainPlace(project, "edit");
   const variants = Object.keys(experiment.variants);
   // where it runs, until the variant is picked
@@ -46,13 +51,9 @@ function Ship({ project, experiment, decide }: DecisionProps) {
   const ship = (variant: string, place: ChatPlace) => {
     if (place === "your_agent") setPrompt(variant);
     else
-      decide.mutate(
-        { decision: "ship", variant },
-        {
-          onSuccess: () => {
-            openEdit();
-          },
-        },
+      edit.start(
+        { chat: "edit", begin: () => decide.mutateAsync({ decision: "ship", variant }) },
+        shipVariantMessage(experiment.name, variant, reportOf(experiment)),
       );
   };
   const start = (picked?: ChatPlace) => {
@@ -105,8 +106,7 @@ function Ship({ project, experiment, decide }: DecisionProps) {
   );
 }
 
-function Drop({ project, experiment, decide }: DecisionProps) {
-  const openEdit = useOpenEdit(project);
+function Drop({ project, experiment, decide, edit }: DecisionProps) {
   const drop = useAgentStart({
     label: "Drop",
     project,
@@ -116,13 +116,9 @@ function Drop({ project, experiment, decide }: DecisionProps) {
       attached: reportOf(experiment),
     },
     inFact: () => {
-      decide.mutate(
-        { decision: "drop" },
-        {
-          onSuccess: () => {
-            openEdit();
-          },
-        },
+      edit.start(
+        { chat: "edit", begin: () => decide.mutateAsync({ decision: "drop" }) },
+        dropExperimentMessage(experiment.name, reportOf(experiment)),
       );
     },
   });
@@ -144,11 +140,12 @@ function Drop({ project, experiment, decide }: DecisionProps) {
 
 export function Decide({ project, experiment }: { project: string; experiment: Detail }) {
   const decide = useDecideExperiment(project, experiment.name);
+  const edit = useChatStart(project);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Ship project={project} experiment={experiment} decide={decide} />
-      <Drop project={project} experiment={experiment} decide={decide} />
-      <ActionError error={decide.error} what="open AI edit" />
+      <Ship project={project} experiment={experiment} decide={decide} edit={edit} />
+      <Drop project={project} experiment={experiment} decide={decide} edit={edit} />
+      <ActionError error={edit.error} what="start the AI edit" />
     </div>
   );
 }

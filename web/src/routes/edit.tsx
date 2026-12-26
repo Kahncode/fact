@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import type { Schemas } from "@/api/client";
 import { editQuery } from "@/api/edit-queries";
 import { useCommitPlan } from "@/api/planning-queries";
+import { useStartedChat } from "@/api/started-chats";
+import { taskQuery } from "@/api/task-queries";
 import { EditChanges, EditEnded, EditPrCard, PrLink } from "@/components/plan/edit-parts";
 import { prState } from "@/components/plan/edit-state";
 import { CommitButton } from "@/components/plan/session-actions";
@@ -24,8 +26,9 @@ import { cn } from "@/lib/utils";
 // task's address on that task's edit, the current one or one that ended. Its panel is the `.fact/` diff of the
 // session's work branch, and its commit Open PR, off until `.fact/` is valid; once the PR is open the conversation ends
 // with its card, Review PR the page's main action, until it merged or closed. Every link to it is `/projects/<project>/chats/edit`, which needs no task key.
-// Settings' AI edit starts or continues the edit, then opens it, where the agent speaks first. The navigation's `message`
-// (`HistoryState`; Fix with AI, the deprecation notice) prefills the first message, editable, and nothing starts before Send.
+// AI edit, Fix with AI and the others start it with the click; opened by its link, or once discarded, it starts nothing
+// and the default message is in the field. The navigation's `message` (`HistoryState`) is what such a button asked while
+// an edit was already going: in the field, editable, for the person to send.
 
 type Edit = Schemas["CurrentEdit"];
 
@@ -66,6 +69,10 @@ function Editing({
     edit.state === "running" ? "running" : "finished",
   );
   const { run, live, waiting, stale } = model;
+  // the edit's first message is its task's body, not in the conversation
+  const body = useQuery({ ...taskQuery(project, edit.key ?? ""), enabled: edit.key != null }).data
+    ?.body;
+  const first = useStartedChat(edit.key)?.message;
   const commit = useCommitPlan(model.runId);
   const changes = latestChanges(run);
   const why = openPrWhy(live, stale);
@@ -76,6 +83,7 @@ function Editing({
       title={`Edit .fact/ of ${project}`}
       crumbs={<Crumbs project={project} edit={edit} />}
       model={model}
+      opening={body ?? first}
       placeholder={
         live?.state === "committing"
           ? "Ask for a change to this PR…"

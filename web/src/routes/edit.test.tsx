@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import { TASK } from "@/routes/plan.fixtures";
 import { EditChat } from "@/routes/edit";
 import { runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
@@ -43,6 +44,7 @@ const WAITING: Schemas["SessionStatus"] = {
   can_apply: false,
   plan_complete: false,
   can_commit: false,
+  joins_turn: false,
   saving: false,
   output: { title: "chore: raise the fact range", summary: "To 0.5." },
 };
@@ -224,20 +226,38 @@ test("once its PR merged, the chat says so, links the PR and offers New AI edit 
   expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
 });
 
-test("a handed message is prefilled and editable, nothing starts before Send, which opens the edit's own chat", async () => {
-  const calls = serve({ state: "none" });
-  const router = openChat({ message: "Fix the import error" });
+test.each([
+  ["not started", { state: "none" }],
+  ["discarded", { state: "ended", key: KEY, run_id: "r1" }],
+] as const)(
+  "an AI edit %s holds its default message, and nothing starts before Send",
+  async (_state, edit) => {
+    const calls = serve(edit, WAITING, { ...RUN, status: "finished", outcome: "stopped" });
+    const router = openChat();
 
-  const field = await screen.findByRole("textbox", { name: "Message" });
-  expect(field).toHaveValue("Fix the import error");
-  fireEvent.change(field, { target: { value: "Fix the import error in standard.py" } });
-  expect(calls).toEqual([]);
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await waitFor(() => {
-    expect(router.state.location.pathname).toBe(CHATS + encodeURIComponent(KEY));
-  });
-  expect(router.state.location.state.message).toBeUndefined();
-  expect(calls).toEqual(['start "Fix the import error in standard.py"']);
+    const field = await screen.findByRole("textbox", { name: "Message" });
+    expect(field).toHaveValue("What is out of date in `.fact/`?");
+    expect(calls).toEqual([]);
+    fireEvent.change(field, { target: { value: "Move the range" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => {
+      expect(calls).toEqual(['start "Move the range"']);
+    });
+    await expect.poll(() => router.state.location.pathname).toBe(CHATS + encodeURIComponent(KEY));
+  },
+);
+
+test("an edit's conversation starts with the message that started it", async () => {
+  serve({ state: "running", key: KEY, run_id: "r1" });
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json({ ...TASK, key: KEY, body: "Fix this error." }),
+    ),
+  );
+  openChat();
+
+  expect(await screen.findByText("Fix this error.")).toBeVisible();
 });
 
 test("a draft opens at its own chat, the handed message prefilled there", async () => {

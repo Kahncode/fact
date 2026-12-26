@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import { experimentsQuery } from "@/api/improve-queries";
 import { DataTable } from "@/components/data-table";
 import { ArmTags, MeasureChanges, Recommendation } from "@/components/improve/experiment-parts";
+import { NEW_EXPERIMENT } from "@/components/agent-prompt/default-messages";
 import { ImproveNav } from "@/components/improve/improve-nav";
 import { Page } from "@/components/page";
 import { RelativeTime } from "@/components/relative-time";
@@ -128,7 +129,8 @@ export function ExperimentsView({ project }: { project: string }) {
         <EditButton
           project={project}
           label="New experiment"
-          message={NEW_EXPERIMENT_PROMPT}
+          message={NEW_EXPERIMENT}
+          about={{ message: NEW_EXPERIMENT_PROMPT }}
           variant="default"
         />
       }

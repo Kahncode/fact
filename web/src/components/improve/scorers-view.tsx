@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import type { Schemas } from "@/api/client";
 import { scorersQuery } from "@/api/scorer-queries";
 import { DataTable } from "@/components/data-table";
+import { NEW_SCORER } from "@/components/agent-prompt/default-messages";
 import { ImproveNav } from "@/components/improve/improve-nav";
 import { ScorePastRuns } from "@/components/improve/score-past-runs";
 import { Page } from "@/components/page";
@@ -167,7 +168,8 @@ export function ScorersView({ project }: { project: string }) {
         <EditButton
           project={project}
           label="New scorer"
-          message={NEW_SCORER_PROMPT}
+          message={NEW_SCORER}
+          about={{ message: NEW_SCORER_PROMPT }}
           variant="default"
         />
       }

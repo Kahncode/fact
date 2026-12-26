@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { gateChatQuery } from "@/api/gate-chat-queries";
+import { useStartedChat } from "@/api/started-chats";
 import { useTask } from "@/api/task-queries";
 import { AnswerPanel } from "@/components/gate-chat/answer-panel";
 import { AskedRow } from "@/components/gate-chat/asked-row";
@@ -33,8 +34,7 @@ import { cn } from "@/lib/utils";
 // Chats list: the session page's `gate` variant on the gate's chat run. Its first row is what the run asks. Once the
 // agent proposes an answer, the panel shows it and the composer's main button sends it to the gate as the person's own,
 // named as on the gate's card (`gate-buttons`); that ends the chat, and shows as a row of the conversation. Once the
-// agent drafted a plan, the page is planning's instead (`Planned`): the plan's panel and Commit plan. Before its first
-// message, and once its run ended while the gate waits, the person's message starts its run (`gate-chat-start`).
+// agent drafted a plan, the page is planning's instead (`Planned`): the plan's panel and Commit plan. Not started, and once its run ended while the gate waits, the person's message starts its run (`gate-chat-start`).
 
 type GateChatOut = Schemas["GateChat"];
 
@@ -82,7 +82,13 @@ function Session({
   title: string;
   keep: Keep;
 }) {
-  const model = useSession(chat.run_id ?? undefined, chat.running ? "running" : "finished");
+  const first = useStartedChat(chat.key);
+  const model = useSession(
+    chat.run_id ?? undefined,
+    chat.running ? "running" : "finished",
+    false,
+    first,
+  );
   const { live, run } = model;
   const narrow = useNarrow();
   // the live session's proposal, else the one stored on the run, unless Discard or the gate's answer settled it
@@ -142,7 +148,14 @@ function Session({
       commit={buttons()}
       tail={<GateRow request={request} />}
       ended={
-        <GateEnded chat={chat} asked={model.asked} reading={model.reading} buttons={buttons()} />
+        <GateEnded
+          key={settled ? "discarded" : "draft"} // discarded, its field takes the default message
+          chat={chat}
+          discarded={settled}
+          asked={model.asked}
+          reading={model.reading}
+          buttons={buttons()}
+        />
       }
       panel={
         proposed ? (

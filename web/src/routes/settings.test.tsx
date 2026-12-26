@@ -53,19 +53,19 @@ test("a workflow of the base the project extends says so and opens there", async
   );
 });
 
-test("AI edit starts the project's edit and opens its chat, where the agent speaks first", async () => {
+test("AI edit starts the project's edit with its default message and opens its chat", async () => {
   const state: State = { paused: false, calls: [] };
   serve(state);
   const { router } = renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "AI edit" }));
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/chats/edit");
+    expect(router.state.location.pathname).toBe("/projects/acme/chats/fact%3Aacme%2Fedit-1");
   });
-  expect(state.calls).toEqual(['edit ""']);
+  expect(state.calls).toEqual(['edit "What is out of date in `.fact/`?"']);
 });
 
-test("while an edit's PR is open the header says so, and AI edit continues it", async () => {
+test("while an edit's PR is open the header says so, and AI edit opens it, sending nothing", async () => {
   const pr = {
     repo: "acme/home",
     number: 12,
@@ -74,16 +74,15 @@ test("while an edit's PR is open the header says so, and AI edit continues it", 
   };
   const state: State = { paused: false, calls: [], edit: { state: "open_pr", key: "k", pr } };
   serve(state);
-  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  const { router } = renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   expect(await screen.findByRole("link", { name: "Edit in review: PR #12" })).toHaveAttribute(
     "href",
     pr.url,
   );
   fireEvent.click(screen.getByRole("button", { name: "AI edit" }));
-  await waitFor(() => {
-    expect(state.calls).toEqual(['edit ""']);
-  });
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/chats/k");
+  expect(state.calls).toEqual([]);
 });
 
 test("a draft edit shows beside AI edit; a member sees AI edit off, saying why", async () => {
