@@ -109,6 +109,18 @@ async def test_a_run_is_read_with_each_stored_status_and_outcome(app: FastAPI, c
     assert steps == dict(enumerate(step_ends, start=1))
 
 
+async def test_a_step_outcome_fact_no_longer_has_does_not_break_the_run_page(app: FastAPI, client: AsyncClient) -> None:
+    run = await _make_run(client)
+    async with app.state.sessions() as session, session.begin():
+        stored = {"status": "finished", "outcome": "rate_limited"}
+        session.add(Step(run_id=run["id"], stage_id="implement", executor="agent", **stored))
+
+    response = await client.get(f"/api/v1/runs/{run['id']}")
+
+    assert response.status_code == HTTPStatus.OK, response.text
+    assert [step["outcome"] for step in response.json()["steps"]] == ["failed_error"]
+
+
 async def test_an_internal_task_has_no_tracker_link(client: AsyncClient) -> None:
     run = await _make_run(client, task_key="fact:fact/nightly")
     assert (await client.get(f"/api/v1/runs/{run['id']}")).json()["task_url"] is None

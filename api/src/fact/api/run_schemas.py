@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 from fact.api.run_predicates import Merge
+from fact.api.stored_outcomes import StoredStepOutcome
 from fact.core.conversation import StepInstruction
 from fact.core.enums import (
     ChangeSetState,
@@ -117,7 +118,7 @@ class StepOut(BaseModel):
     executor: StepExecutor
     attempt: int
     status: StepStatus
-    outcome: StepOutcome | None
+    outcome: StoredStepOutcome | None
     harness: str | None
     model: str | None
     harness_version: str | None = None  # agent steps: the harness CLI's version, when it reported one
