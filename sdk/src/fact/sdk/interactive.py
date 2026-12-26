@@ -36,7 +36,7 @@ into the work branch sends the agent a turn to resolve it. Such a step takes nei
 - **Finish**: the step ends and returns the last output (None if the agent never gave one).
 
 One action at a time (`fact.sdk.interactive_actions`): while a turn, an Apply or a commit runs, the update is refused,
-but a message: one sent while a turn runs is held (`SessionStatus.queued`, one at most: another replaces it, and the
+but a message: one sent before the first reply joins the first turn (`fact.sdk.interactive_early`), a later one is held (`SessionStatus.queued`, one at most: another replaces it, and the
 update's `SessionAck` says so) and is the next turn's; Cancel drops it. The turn ends with its reply: its checkpoint
 and check run in the background (`fact.sdk.interactive_saves`), the session `waiting` with `saving` on its status. A
 message sent then is recorded at once and its turn starts once they ended; Commit, Pause, Apply and Finish are
@@ -77,7 +77,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive_actions import InteractiveActionSteps
     from fact.sdk.interactive_choices import opening_choice
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
-    from fact.sdk.interactive_prompts import opening_prompt, turn_message, with_task_branch
+    from fact.sdk.interactive_early import EarlyMessages
+    from fact.sdk.interactive_prompts import early_heading, opening_prompt, turn_message, with_task_branch
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session
     from fact.sdk.turn_clock import TurnClock
 
@@ -89,15 +90,12 @@ class InteractiveSteps(InteractiveActionSteps):
         """Run the opening turn, then each action of the person's until Finish or a commit; return the last output."""
         session = Session(step=step, apply=apply, commit=commit, choice=opening_choice(step, self.run.input))
         self._session = session
-        message = self.run.input.resume_message  # the person's message that resumed a draft, if any
         # the opening turn answers the request that started the run: its draft's restore counts in it
         opening = TurnClock(workflow.info().workflow_start_time)
         self._clock = opening
         context = await self._opening(session, context)
         try:
-            if message is not None:
-                author = message.author or "person"
-                await self._message(session, AuthorType.PERSON, author, message.text, answers=message.answers)
+            await self._first_messages(session)
             await self._turn(session, context, opening)
             while True:
                 action = await self._next(session)
@@ -159,12 +157,13 @@ class InteractiveSteps(InteractiveActionSteps):
         on every turn (`Session.instructions`).
         """
         run = self.run
-        restored = False
+        takes, restored = run.harness(session.harness).can(INSTRUCTIONS), False
+        if run.input.resumed_session is None:  # a restored draft's agent has already replied: a message is queued
+            session.early = EarlyMessages(early_heading(run.input, takes=takes))
         if session.commit is not None:  # a continued planning session starts from its stored proposal
             context = with_task_branch(run.input, context)  # the branch a run of its task worked on, to read
             session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
             restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
-        takes = run.harness(session.harness).can(INSTRUCTIONS)
         session.instructions = context if takes else None
         return opening_prompt(run.input, context, takes=takes, restored=restored)
 

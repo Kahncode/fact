@@ -8416,6 +8416,11 @@ export interface components {
             commit_error?: string | null;
             /** Conflict */
             conflict?: string | null;
+            /**
+             * Joins Turn
+             * @default false
+             */
+            joins_turn: boolean;
             /** Output */
             output?: {
                 [key: string]: unknown;
