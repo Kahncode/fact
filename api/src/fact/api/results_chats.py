@@ -21,7 +21,7 @@ from fact.core.builtin_workflows import RESULTS_CHAT_WORKFLOW
 from fact.core.comparisons import Comparison
 from fact.core.experiments import DEFAULT_VARIANT
 from fact.core.models import Project, Run, RunOutputRow
-from fact.core.results_endings import ENDING_KEY, ProposedEnding, ResultsAnswer, TakenEnding
+from fact.core.results_endings import ENDING_KEY, EndingName, ProposedEnding, ResultsAnswer, TakenEnding
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
@@ -89,6 +89,9 @@ async def create_chat(
     """Create (and commit) the task of the subject's next chat, or return the one another start opened meanwhile."""
     for _ in range(CREATE_ATTEMPTS):
         number = await _next_number(session, project, subject, name)
+        # read after the number: another start's task is seen here, or takes this number and fails the insert
+        if (row := await open_chat(session, project, subject, name)) is not None:
+            return row
         try:
             return await create_internal_task(
                 session,
@@ -100,9 +103,7 @@ async def create_chat(
                 workflow=RESULTS_CHAT_WORKFLOW,
             )
         except InternalTaskExistsError, IntegrityError:
-            await session.rollback()
-            if (row := await open_chat(session, project, subject, name)) is not None:
-                return row
+            await session.rollback()  # the next try returns the other start's task
     raise HTTPException(status.HTTP_409_CONFLICT, f"Could not open a chat on {subject} {name}")
 
 
@@ -125,6 +126,11 @@ async def taken_ending(session: AsyncSession, key: str) -> TakenEnding | None:
     )
     data = await session.scalar(query)
     return TakenEnding.model_validate(data) if data else None
+
+
+def can_take(taken: TakenEnding | None, name: EndingName) -> bool:
+    """Whether a person may take ending `name`: none was taken, or the session never confirmed that same one."""
+    return taken is None or (taken.unconfirmed and taken.name == name)
 
 
 async def proposed_ending(session: AsyncSession, run_id: str) -> ProposedEnding | None:

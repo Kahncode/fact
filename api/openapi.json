@@ -13880,6 +13880,11 @@
             ],
             "title": "Runs"
           },
+          "unconfirmed": {
+            "default": false,
+            "title": "Unconfirmed",
+            "type": "boolean"
+          },
           "variants": {
             "items": {
               "type": "string"

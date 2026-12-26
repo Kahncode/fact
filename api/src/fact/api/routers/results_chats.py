@@ -28,6 +28,7 @@ from fact.api.question_answers import message_text
 from fact.api.results_chat_context import chat_context
 from fact.api.results_chat_schemas import ResultsChat, ResultsChatIn, ResultsChatPR, ResultsChatStarted
 from fact.api.results_chats import (
+    can_take,
     chat_state,
     create_chat,
     find_chat,
@@ -70,9 +71,10 @@ async def _read(
     now: Edit = await chat_state(session, project.name, task)
     taken = await taken_ending(session, task.key)
     offer = None
-    if taken is None and now.run is not None and now.state in {"running", "draft"}:
+    if now.run is not None and now.state in {"running", "draft"}:
         ending = await proposed_ending(session, now.run.id)
-        offer = (await work_out(settings, session, project, chat, ending)).offer if ending is not None else None
+        if ending is not None and can_take(taken, ending.name):
+            offer = (await work_out(settings, session, project, chat, ending)).offer
     pr = None
     if now.pr is not None:
         pr = ResultsChatPR(repo=now.pr.repo, number=now.pr.number, url=now.pr.url, state=now.pr_state)
@@ -165,6 +167,7 @@ async def message_results_chat(
     task = await open_chat(session, row.name, body.subject, body.name)
     if task is None:
         task = await create_chat(session, row.name, body.subject, body.name, title)
+        await session.refresh(row)  # another start of the chat won: the rollback expired the row
     await _refuse_member(request, session, row, task.key)
     now = await chat_state(session, row.name, task)
     if now.state == "running":

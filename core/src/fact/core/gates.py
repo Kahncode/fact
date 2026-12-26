@@ -33,6 +33,8 @@ GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a 
 # update: `SessionAction` in, `SessionAck` out (None from an older workflow), accepted at once; refused unless an
 # interactive step waits for the person, but a `send` while a turn runs is queued as its next message
 SEND_MESSAGE = "send_message"
+# what a session answers a `change` with once it took one: the API reads it as taken
+ALREADY_CHANGES = "this chat already changes files"
 
 # in a gate's `details`: the names its workflow gave its two buttons (`self.gate(..., approve=, decline=)`)
 APPROVE_LABEL = "approve_label"

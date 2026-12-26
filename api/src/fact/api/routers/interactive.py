@@ -23,7 +23,7 @@ from fact.api.events import ChangeType, changed
 from fact.api.notification_resolve import message_recorded
 from fact.api.push.delivery import deliver_soon
 from fact.api.question_answers import Answers, message_text
-from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
+from fact.api.routers.human import WORKER_TIMEOUT, Touched, no_worker, rpc_error, run_handle, touch
 from fact.api.session_phase import with_agent_phase
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
@@ -44,7 +44,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from temporalio.client import WorkflowQueryFailedError, WorkflowUpdateFailedError
+from temporalio.client import (
+    WorkflowQueryFailedError,
+    WorkflowUpdateFailedError,
+    WorkflowUpdateRPCTimeoutOrCancelledError,
+)
 from temporalio.exceptions import FailureError
 from temporalio.service import RPCError
 
@@ -114,6 +118,8 @@ async def act(request: Request, session: AsyncSession, run_id: str, action: Sess
     except WorkflowUpdateFailedError as exc:
         message = exc.cause.message if isinstance(exc.cause, FailureError) else str(exc)
         raise HTTPException(status.HTTP_409_CONFLICT, message) from exc
+    except WorkflowUpdateRPCTimeoutOrCancelledError as exc:  # no `RPCError`: how the client says an update timed out
+        raise no_worker(run) from exc
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("session_action", run_id=run.id, action=action.action, chars=len(action.text))

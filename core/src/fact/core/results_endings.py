@@ -98,3 +98,5 @@ class TakenEnding(BaseModel):
     by: str = ""
     runs: int | None = None  # the runs it queued, for one that starts runs
     comparison: int | None = None  # the comparison it started or added to
+    # one that changes `.fact/`: the session has not said yet that it goes on with it (it may), so it can be taken again
+    unconfirmed: bool = False

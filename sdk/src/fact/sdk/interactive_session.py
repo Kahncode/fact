@@ -11,6 +11,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.chat_questions import ChatQuestion
     from fact.core.enums import StepExecutor
     from fact.core.gates import (
+        ALREADY_CHANGES,
         QueuedMessage,
         SessionAction,
         SessionActionType,
@@ -234,7 +235,7 @@ def _waiting_refusal(session: Session, action: SessionAction, run: RunInput) -> 
         case SessionActionType.EDIT:
             return edit_refusal(session.step.output, session.step.id, action.output)
         case SessionActionType.CHANGE if not session.discussing:
-            return "this chat already changes files"
+            return ALREADY_CHANGES
         case SessionActionType.CHANGE if not action.text.strip():
             return "the change says nothing to do"
         case SessionActionType.COMMIT if session.commit is None:

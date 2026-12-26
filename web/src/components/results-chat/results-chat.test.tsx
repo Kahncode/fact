@@ -90,7 +90,7 @@ test("an admin's Try on live runs goes on in the same chat", async () => {
 
 test("once it changes .fact/, the chat shows the diff and ends with Open PR", async () => {
   serve(
-    { taken: { name: "try_live", variants: ["sonnet"], by: "Ada" } },
+    { taken: { name: "try_live", variants: ["sonnet"], by: "Ada", unconfirmed: false } },
     { discussing: false, check_passed: true, can_commit: true },
     [said({ source: "ending", body: "Try on live runs" })],
   );
@@ -105,7 +105,7 @@ test("once it changes .fact/, the chat shows the diff and ends with Open PR", as
 });
 
 test("Run more ends the chat with a row that links its comparison", async () => {
-  const taken = { name: "run_more" as const, variants: ["sonnet"], by: "Ada" };
+  const taken = { name: "run_more" as const, variants: ["sonnet"], by: "Ada", unconfirmed: false };
   serve({ state: "ended", taken: { ...taken, runs: 12, comparison: 13 } }, {}, [
     said({ source: "ending", body: "Queued 12 runs" }),
   ]);

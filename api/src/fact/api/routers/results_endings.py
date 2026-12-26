@@ -10,7 +10,8 @@ the project is now (`fact.api.results_endings`), so it does what its button said
 - `POST /runs/{run_id}/ending/change` (`project(admin)`): Ship, Try on live runs or Drop. It records the ending, then
   tells the session to go on (`SessionActionType.CHANGE`): the agent changes `.fact/` in the same chat, whose people are
   its project's admins from then on (`fact.api.results_rights`). A draft goes on in a new run. A session that refuses
-  leaves nothing recorded.
+  leaves nothing recorded; one that does not answer in time may still take it, so the record stays, `unconfirmed`, and
+  the same ending can be taken again.
 """
 
 from typing import Annotated, NoReturn
@@ -34,7 +35,7 @@ from fact.api.results_chat_schemas import (
     EndingStartIn,
     ResultsChatIn,
 )
-from fact.api.results_chats import chat_state, proposed_ending, taken_ending
+from fact.api.results_chats import can_take, chat_state, proposed_ending, taken_ending
 from fact.api.results_endings import Worked, work_out
 from fact.api.routers.interactive import act
 from fact.api.routers.planning_drafts import last_run, mark_proposal
@@ -44,7 +45,7 @@ from fact.api.scheduler import start_ready
 from fact.core.conversation import AuthorType, MessageSource
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import OutputType
-from fact.core.gates import SessionAction, SessionActionType
+from fact.core.gates import ALREADY_CHANGES, SessionAction, SessionActionType
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, RunOutputRow
@@ -67,8 +68,8 @@ def _refuse(detail: str) -> NoReturn:
     raise HTTPException(status.HTTP_409_CONFLICT, detail)
 
 
-async def _open_task(session: AsyncSession, project: Project, run: Run) -> MirroredTask:
-    """Return the chat's task, locked so two clicks take one ending; 409 once it ended, moved on or took one."""
+async def _open_task(session: AsyncSession, project: Project, run: Run, name: EndingName) -> MirroredTask:
+    """Return the chat's task, locked so two clicks take one ending; 409 once it ended, moved on or `name` is late."""
     query = (
         select(MirroredTask)
         .where(func.lower(MirroredTask.key) == run.task_key.lower())
@@ -78,7 +79,7 @@ async def _open_task(session: AsyncSession, project: Project, run: Run) -> Mirro
     newest = await last_run(session, project.id, run.task_key)
     if task is None or task.state != "open" or newest is None or newest.id != run.id:
         _refuse("This chat has ended or gone on in another run: open it again")
-    if await taken_ending(session, run.task_key) is not None:
+    if not can_take(await taken_ending(session, run.task_key), name):
         _refuse("An ending was taken in this chat already")
     return task
 
@@ -90,7 +91,7 @@ async def _worked(
     run = await session.get_one(Run, run_id)  # the policy found it
     chat: ResultsChatKey = chat_of(run.task_key)
     project = await session.get_one(Project, run.project_id)
-    task = await _open_task(session, project, run)
+    task = await _open_task(session, project, run, name)
     ending = await proposed_ending(session, run.id)
     if ending is None or ending.name != name:
         _refuse(f"The agent does not propose {LABELS[name]} now")
@@ -195,7 +196,9 @@ async def change_ending(run_id: str, body: EndingChangeIn, request: Request, ses
     author, open_now, key = await author_of(request, session), run.status in ACTIVE_STATUSES, run.task_key
     taken = TakenEnding(name=body.name, variants=list(worked.variants), by=author)
     now = await chat_state(session, project.name, task)
-    _record(session, run, taken)
+    again = await taken_ending(session, key) is not None  # an earlier click's, which the session may have taken
+    if not again:
+        _record(session, run, taken.model_copy(update={"unconfirmed": True}))
     await session.commit()  # first: whoever writes in the chat from here on is an admin
     goes_on = run_id
     try:
@@ -203,18 +206,35 @@ async def change_ending(run_id: str, body: EndingChangeIn, request: Request, ses
             action = SessionAction(
                 action=SessionActionType.CHANGE, text=worked.instruction, label=LABELS[body.name], author=author
             )
-            await act(request, session, run_id, action)
+            await _tell(request, session, run_id, action)
         else:  # a draft: its next run changes files from its first turn
             chat = chat_of(key)
             message = ResultsChatIn(subject=chat.subject, name=chat.name, message=worked.instruction, answers=[])
             goes_on = (await start_chat_run(request, session, project, task, now, message)).run_id
-    except Exception:  # it never took effect: the chat goes on as a discussion
+    except Exception as exc:
         await session.rollback()
-        await session.execute(delete(RunOutputRow).where(RunOutputRow.run_id == run_id, RunOutputRow.key == ENDING_KEY))
-        await session.commit()
+        refused = not open_now or (isinstance(exc, HTTPException) and exc.status_code == status.HTTP_409_CONFLICT)
+        if refused and not again:  # it never took effect: the chat goes on as a discussion
+            await _forget(session, run_id)
+            await session.commit()
         raise
+    await _forget(session, run_id)
+    _record(session, run, taken)
     detail = taken.model_dump(mode="json", exclude_none=True)
     await audit.record(session, request, "results_chat.ending", key, project=project, detail=detail)
     await session.commit()
     log.info("results_ending_changes", run_id=goes_on, ending=body.name)
     return EndingChanged(run_id=goes_on)
+
+
+async def _tell(request: Request, session: AsyncSession, run_id: str, action: SessionAction) -> None:
+    """Send the session its `change`; one that says it already changes files took it from an earlier click."""
+    try:
+        await act(request, session, run_id, action)
+    except HTTPException as exc:
+        if exc.detail != ALREADY_CHANGES:
+            raise
+
+
+async def _forget(session: AsyncSession, run_id: str) -> None:
+    await session.execute(delete(RunOutputRow).where(RunOutputRow.run_id == run_id, RunOutputRow.key == ENDING_KEY))

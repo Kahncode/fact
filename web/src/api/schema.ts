@@ -9219,6 +9219,11 @@ export interface components {
             name: components["schemas"]["EndingName"];
             /** Runs */
             runs?: number | null;
+            /**
+             * Unconfirmed
+             * @default false
+             */
+            unconfirmed: boolean;
             /** Variants */
             variants?: string[];
         };

@@ -7,20 +7,26 @@ The world is planning's (`planning_env`): `acme`, whose experiment `always` has 
 from collections.abc import AsyncIterator, Iterator
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 import pytest
+from fact.api import results_chats
 from fact.api.planning_sessions import edit_change_set_ended
 from fact.core.enums import ChangeSetState
-from fact.core.gates import SessionAction, SessionActionType
+from fact.core.gates import ALREADY_CHANGES, SessionAction, SessionActionType
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import Settings, reset_settings
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 from planning_env import FakeGitHub, FakeTemporal, add_output, fake_github, planner_settings, planning_app, task_row
 from results_chat_env import CHAT, MESSAGE, as_member, open_chat, propose, read_chat, say, take
 from run_start_env import finish
 from scheduler_env import connect_runner
+from sqlalchemy.ext.asyncio import AsyncSession
 from task_repo import PROJECT
+from temporalio.client import WorkflowUpdateFailedError, WorkflowUpdateRPCTimeoutOrCancelledError
+from temporalio.exceptions import ApplicationError
 
 NAME = "always"
 PR = {"repo": "acme/home", "number": 12, "url": "https://github.test/acme/home/pull/12", "head_sha": "abc"}
@@ -47,6 +53,19 @@ async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastA
     async with planning_app(settings, temporal) as application:
         await connect_runner(application.state, f"{PROJECT}/local")
         yield application
+
+
+def refusal(why: str) -> WorkflowUpdateFailedError:
+    return WorkflowUpdateFailedError(ApplicationError(why))
+
+
+def answer_updates(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
+    """Have each update of a session fail with `error`."""
+
+    async def fail(*_: object, **_named: object) -> None:
+        raise error
+
+    monkeypatch.setattr(FakeTemporal.Handle, "execute_update", fail)
 
 
 async def test_a_subject_has_one_open_chat_which_knows_it_and_is_listed_as_improve(
@@ -76,6 +95,24 @@ async def test_a_subject_has_one_open_chat_which_knows_it_and_is_listed_as_impro
     assert (await say(client, "experiment", NAME)).status_code == HTTPStatus.CONFLICT  # its session takes it
     listed = {c["key"]: c["workflow"] for c in (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json()}
     assert listed == {chat["key"]: "improve"}
+
+
+async def test_two_first_messages_at_once_open_one_chat(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    create = results_chats.create_internal_task
+
+    async def beaten(session: AsyncSession, project: str, name: str, **fields: Any) -> MirroredTask:  # noqa: ANN401
+        monkeypatch.setattr(results_chats, "create_internal_task", create)
+        async with app.state.sessions() as other:  # the other start commits the same task just before
+            await create(other, project, name, **fields)
+        return await create(session, project, name, **fields)
+
+    monkeypatch.setattr(results_chats, "create_internal_task", beaten)
+
+    chat = await open_chat(client, "experiment", NAME)
+
+    assert chat["key"].endswith(f"results-experiment.{NAME}.1")
 
 
 async def test_an_ending_that_changes_files_goes_on_in_the_same_chat_which_is_then_its_admins(
@@ -119,15 +156,37 @@ async def test_a_session_that_refuses_an_ending_leaves_the_chat_a_discussion(
     chat = await open_chat(client, "experiment", NAME)
     await propose(app, chat["run_id"], "drop")
 
-    async def refuse(*_: object, **_named: object) -> None:
-        msg = "the worker is gone"
-        raise RuntimeError(msg)
-
-    monkeypatch.setattr(FakeTemporal.Handle, "execute_update", refuse)
-    assert (await take(client, chat["run_id"], "change", "drop")).is_error
+    answer_updates(monkeypatch, refusal("the step is thinking: wait for it to finish"))
+    assert (await take(client, chat["run_id"], "change", "drop")).status_code == HTTPStatus.CONFLICT
 
     read = await read_chat(client, chat["key"])
     assert (read["taken"], read["offer"]["name"], temporal.updates) == (None, "drop", [])
+
+
+async def test_an_ending_the_session_did_not_answer_in_time_stays_the_admins_and_is_taken_again(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with await as_member(app) as ada:
+        chat = await open_chat(ada, "experiment", NAME)
+        await propose(app, chat["run_id"], "ship")
+        messages = f"/api/v1/runs/{chat['run_id']}/session/messages"
+
+        answer_updates(monkeypatch, WorkflowUpdateRPCTimeoutOrCancelledError())
+        late = await take(client, chat["run_id"], "change", "ship")
+
+        assert late.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+        read = await read_chat(client, chat["key"])  # the session may have it: only an admin goes on
+        assert (read["taken"]["unconfirmed"], read["offer"]["name"]) == (True, "ship")
+        assert (await ada.post(messages, json={"text": "Wait"})).status_code == HTTPStatus.FORBIDDEN
+
+    answer_updates(monkeypatch, refusal("the step is thinking: wait for it to finish"))  # it took it and works
+    assert (await take(client, chat["run_id"], "change", "ship")).status_code == HTTPStatus.CONFLICT
+    assert (await read_chat(client, chat["key"]))["taken"]["unconfirmed"]
+
+    answer_updates(monkeypatch, refusal(ALREADY_CHANGES))
+    assert (await take(client, chat["run_id"], "change", "ship")).status_code == HTTPStatus.OK
+    read = await read_chat(client, chat["key"])
+    assert (read["taken"]["name"], read["taken"]["unconfirmed"], read["offer"]) == ("ship", False, None)
 
 
 async def test_an_ending_is_refused_while_an_ai_edit_goes_or_when_the_agent_proposes_another(
