@@ -1038,6 +1038,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/comparisons/{comparison_id}/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyze Comparison
+         * @description Have an agent report on a comparison that ended, once its runs ended and were scored; 409 while one is going.
+         */
+        post: operations["analyze_comparison_api_v1_projects__project__comparisons__comparison_id__analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/comparisons/{comparison_id}/runs": {
         parameters: {
             query?: never;
@@ -1208,6 +1228,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/experiments/{name}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drop Experiment
+         * @description Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.
+         */
+        post: operations["drop_experiment_api_v1_projects__project__experiments__name__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/experiments/{name}/runs": {
         parameters: {
             query?: never;
@@ -1242,26 +1282,6 @@ export interface paths {
          * @description Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report.
          */
         post: operations["ship_experiment_api_v1_projects__project__experiments__name__ship_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/experiments/{name}/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop Experiment
-         * @description Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.
-         */
-        post: operations["stop_experiment_api_v1_projects__project__experiments__name__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2343,6 +2363,26 @@ export interface paths {
          *     keyed `factory_refused:` is resolved only while each open notification of that key names a project of its pools.
          */
         post: operations["runner_resolve_refusals_api_v1_runner_refusals_resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Comparison
+         * @description Return what the analysis run reports on: its task's comparison of its project.
+         */
+        get: operations["read_comparison_api_v1_runner_runs__run_id__comparison_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4481,10 +4521,67 @@ export interface components {
             repo: string;
         };
         /**
+         * ComparisonData
+         * @description Everything a comparison's analysis reads.
+         */
+        ComparisonData: {
+            /** Comparison */
+            comparison: number;
+            /**
+             * Declared
+             * @default true
+             */
+            declared: boolean;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** End Reason */
+            end_reason?: string | null;
+            /** Ending */
+            ending: string;
+            /** Experiment */
+            experiment: string;
+            /** Payloads */
+            payloads?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Project */
+            project: string;
+            /** Results */
+            results?: components["schemas"]["ArmResult"][];
+            /** Runs */
+            runs?: components["schemas"]["ArmRun"][];
+            /** Runs Each */
+            runs_each: number;
+            /** Scorers */
+            scorers?: string[];
+            /** Tasks */
+            tasks?: components["schemas"]["TaskResults"][];
+            /**
+             * Too Few Runs
+             * @default false
+             */
+            too_few_runs: boolean;
+            /** Transcripts */
+            transcripts?: components["schemas"]["TranscriptSample"][];
+            /** Unscored */
+            unscored?: {
+                [key: string]: number;
+            };
+            /** Variants */
+            variants: string[];
+        };
+        /**
          * ComparisonOut
          * @description One comparison with what it measured: each variant's line, then the default's, over every task and per task.
          */
         ComparisonOut: {
+            /** Analysis Run Id */
+            analysis_run_id?: string | null;
             /** End Reason */
             end_reason?: string | null;
             /** Ended At */
@@ -4493,8 +4590,8 @@ export interface components {
             experiment: string;
             /** Id */
             id: number;
-            /** Report */
-            report?: null;
+            latest_report?: components["schemas"]["ReportLine"] | null;
+            report?: components["schemas"]["ComparisonReportOut"] | null;
             /** Results */
             results: components["schemas"]["ArmResult"][];
             /** Runs */
@@ -4503,6 +4600,8 @@ export interface components {
             runs_each: number;
             /** Runs Ended */
             runs_ended: number;
+            /** Runs Left To Score */
+            runs_left_to_score?: number | null;
             /** Score Names */
             score_names?: string[];
             /**
@@ -4546,6 +4645,32 @@ export interface components {
             runs_left: number;
         };
         /**
+         * ComparisonReportOut
+         * @description A comparison's latest report, whole.
+         */
+        ComparisonReportOut: {
+            /** Best Variant */
+            best_variant: string;
+            /**
+             * Next Step
+             * @enum {string}
+             */
+            next_step: "ship" | "try_live" | "run_more" | "drop";
+            /** Ranking */
+            ranking: components["schemas"]["RankedVariant"][];
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Report */
+            report: string;
+            /** Run Id */
+            run_id: string;
+            /** Summary */
+            summary: string;
+        };
+        /**
          * ComparisonRow
          * @description A comparison in the list: what it compares and how far it is.
          */
@@ -4558,6 +4683,7 @@ export interface components {
             experiment: string;
             /** Id */
             id: number;
+            latest_report?: components["schemas"]["ReportLine"] | null;
             /** Runs */
             runs: number;
             /** Runs Each */
@@ -6866,6 +6992,13 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** RankedVariant */
+        RankedVariant: {
+            /** Reason */
+            reason: string;
+            /** Variant */
+            variant: string;
+        };
         /** ReachableRepositories */
         ReachableRepositories: {
             /** App Slug */
@@ -7006,6 +7139,19 @@ export interface components {
              */
             instructions: string;
         };
+        /**
+         * ReportLine
+         * @description A comparison's latest report in the list.
+         */
+        ReportLine: {
+            /**
+             * Next Step
+             * @enum {string}
+             */
+            next_step: "ship" | "try_live" | "run_more" | "drop";
+            /** Summary */
+            summary: string;
+        };
         /** ReportOut */
         ReportOut: {
             /**
@@ -7017,7 +7163,7 @@ export interface components {
              * Recommendation
              * @enum {string}
              */
-            recommendation: "continue" | "ship" | "stop";
+            recommendation: "continue" | "ship" | "drop";
             /**
              * Recorded At
              * Format: date-time
@@ -8951,6 +9097,20 @@ export interface components {
          * @enum {string}
          */
         TaskQueue: "running" | "next" | "held" | "not_ready";
+        /**
+         * TaskResults
+         * @description A benchmark task of the comparison with each arm's results on it; none when it was left out.
+         */
+        TaskResults: {
+            /** Key */
+            key: string;
+            /** Left Out */
+            left_out?: string | null;
+            /** Results */
+            results?: components["schemas"]["ArmResult"][];
+            /** Title */
+            title?: string | null;
+        };
         /**
          * TaskRun
          * @description The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).
@@ -11564,6 +11724,38 @@ export interface operations {
             };
         };
     };
+    analyze_comparison_api_v1_projects__project__comparisons__comparison_id__analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                comparison_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisAsked"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_comparison_runs_api_v1_projects__project__comparisons__comparison_id__runs_get: {
         parameters: {
             query?: {
@@ -11858,6 +12050,38 @@ export interface operations {
             };
         };
     };
+    drop_experiment_api_v1_projects__project__experiments__name__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_on_task_api_v1_projects__project__experiments__name__runs_post: {
         parameters: {
             query?: never;
@@ -11909,38 +12133,6 @@ export interface operations {
                 "application/json": components["schemas"]["ShipIn"];
             };
         };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EditStarted"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_experiment_api_v1_projects__project__experiments__name__stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description Successful Response */
             201: {
@@ -13683,6 +13875,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_comparison_api_v1_runner_runs__run_id__comparison_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonData"];
+                };
             };
             /** @description Validation Error */
             422: {

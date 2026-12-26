@@ -73,7 +73,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `task_cursors` | The sync's place in each task repository: its changes and its daily comparison. |
 | `scorers` | A project's scorers as its runner last reported them, with their version and Score past runs ranges. |
 | `scoring_run_targets` | The runs each scoring run was given, a row each (`runs.scores_runs` holds the same list): how often a scorer was given a run is counted from them. |
-| `analysis_requests` | The analyses of experiments asked for whose runs are scored first: the scorers, who asked and when, and the analysis run once it started. An experiment has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
+| `analysis_requests` | The analyses asked for whose runs are scored first, of an experiment or, with `comparison_id`, a comparison: the scorers, who asked and when, and the analysis run once it started. Each has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
 | `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](experiments-and-benchmarks.md). |
 | `comparisons`, `comparison_tasks` | [Comparisons](experiments-and-benchmarks.md#comparisons): what each compares, how it ended, and the tasks left out with why. Their runs are not listed: they are found through what they ran. |
 
