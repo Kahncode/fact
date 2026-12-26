@@ -6,7 +6,8 @@ the workflow sandbox can import them again by name. Its project hooks, `.fact/ho
 `fact_project_<project>_<sha>.hooks.<stem>` beside its workflow modules (`fact.sdk.check_hooks`). Its scorers,
 `.fact/scorers/*.py`, are imported as workflows are (`fact_scorers_<project>_<sha>_<stem>`) and served beside them
 (`fact.sdk.scorers`): the workflows a version registers include them. A version that fails
-`fact.sdk.check` is refused (`IncompatibleProjectError`), naming each problem.
+`fact.sdk.check` is refused (`IncompatibleProjectError`), naming each problem; a machine that cannot check the types
+(ty missing) refuses it as the machine's failure, tried again.
 """
 
 import importlib
@@ -26,9 +27,10 @@ from fact.sdk.base import FactWorkflow
 from fact.sdk.check_hooks import hook_file_problems, hook_problems, import_hooks
 from fact.sdk.check_scorers import scorer_problems, scorers_of
 from fact.sdk.check_source import scorer_files
+from fact.sdk.check_types import TypeCheckError, type_problems
 from fact.sdk.check_workflows import workflow_name
 from fact.sdk.hooks import Hook
-from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError
+from fact.worker.load_errors import LOAD, IncompatibleProjectError, WorkflowLoadError
 
 
 class _WorkflowFinder(importlib.abc.MetaPathFinder):
@@ -114,6 +116,16 @@ def _refuse(project: str, problems: list[check.Problem]) -> None:
         first = next((p for p in problems if p.line is not None), problems[0])  # where to look first
         file = first.where if first.where.startswith(f"{FACT_DIR}/") else None  # a file, not a workflow's name
         raise IncompatibleProjectError(msg, file=file, line=first.line if file else None)
+
+
+def refuse_wrong_types(project: str, checkout: Path) -> None:
+    """Refuse the version when the types of its Python files are wrong (`fact.sdk.check_types`): it waits for ty."""
+    try:
+        problems = type_problems(checkout / FACT_DIR)
+    except TypeCheckError as exc:  # the machine's, not the project's
+        msg = f"project {project}: {exc}"
+        raise WorkflowLoadError(msg, cause=LOAD) from exc
+    _refuse(project, problems)
 
 
 def checked_workflows(

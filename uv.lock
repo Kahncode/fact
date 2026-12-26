@@ -456,7 +456,7 @@ wheels = [
 
 [[package]]
 name = "fact"
-version = "0.33.0"
+version = "0.34.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -483,7 +483,6 @@ dev = [
     { name = "pytest-timeout" },
     { name = "pytest-xdist" },
     { name = "ruff" },
-    { name = "ty" },
 ]
 
 [package.metadata]
@@ -510,7 +509,6 @@ dev = [
     { name = "pytest-timeout", specifier = ">=2.4.0" },
     { name = "pytest-xdist", specifier = ">=3.9.0" },
     { name = "ruff", specifier = ">=0.17.7" },
-    { name = "ty", specifier = ">=1.5.0" },
 ]
 
 [[package]]
@@ -618,12 +616,14 @@ source = { editable = "sdk" }
 dependencies = [
     { name = "fact-core" },
     { name = "temporalio" },
+    { name = "ty" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "fact-core", editable = "core" },
     { name = "temporalio", specifier = ">=1.38.0" },
+    { name = "ty", specifier = "==1.5.0" },
 ]
 
 [[package]]

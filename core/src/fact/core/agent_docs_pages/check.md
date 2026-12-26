@@ -1,8 +1,9 @@
 # The check
 
 The check reads a `.fact/` the way fact does before it runs anything of it: the config files against their schemas,
-the `fact` range against this version, the workflows' imports, stages, prompts and scripts, the hooks and the
-schedules. It needs only `uv`, which fetches Python and fact's SDK itself. Run it from the repository's root:
+the `fact` range against this version, the workflows' imports, stages, prompts and scripts, the hooks, the schedules,
+and the types of its Python files. It needs only `uv`, which fetches Python and fact's SDK itself. Run it from the
+repository's root:
 
 ```sh
 uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@<commit>#subdirectory=sdk" fact-check .fact
@@ -17,3 +18,10 @@ problems before it reaches others, so run it again after each fix until it passe
 
 A `.fact/` with `extends: stock` is checked laid over fact's own workflows at that same commit, fetched from GitHub.
 The check never builds a sandbox image.
+
+## Types
+
+The workflows, scorers and hooks are checked with ty, at the version and with the rules fact chose: a `ty.toml` or a
+`pyproject.toml` of the project changes nothing. Only a mistake that would fail a run is a problem, such as a misspelt
+field, an option a step's call does not take or a missing argument. Each names the file, the line and ty's rule.
+Correct the line. If ty is wrong about it, end that line with `# ty: ignore[<rule>]`; `# type: ignore` has no effect.

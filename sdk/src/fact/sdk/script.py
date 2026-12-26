@@ -39,7 +39,7 @@ machine lacks is a `MissingSecretError` (`fact.sdk.runner_configuration`), raise
 import re
 from collections.abc import Mapping, Sequence
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from pydantic import BaseModel, ValidationError
 from temporalio import workflow
@@ -99,8 +99,12 @@ def _environment(label: str, env: Mapping[str, str | Secret] | None) -> dict[str
     return own
 
 
-class Script[I: BaseModel, O: BaseModel](Step):
-    """A command of the project's repository, run in the run's runner by the step protocol."""
+class Script[I: BaseModel, O: BaseModel | None = None](Step):
+    """
+    A command of the project's repository, run in the run's runner by the step protocol.
+
+    `O` is what a call returns: the `output` model, None for a script that declares none.
+    """
 
     def __init__(  # noqa: PLR0913 - the step's options, each a keyword
         self,
@@ -140,18 +144,23 @@ class Script[I: BaseModel, O: BaseModel](Step):
         if self.output is None:
             return None
         value = self.dry.model_dump() if isinstance(self.dry, BaseModel) else self.dry
-        return self.output.model_validate(value)
+        return self._validated(self.output, value)
+
+    @staticmethod
+    def _validated(output: type[O], value: object) -> O:
+        """Validate `value` against the `output` model (`O` is None only where the step declares none)."""
+        return cast("O", cast("type[BaseModel]", output).model_validate(value))
 
     def _skipped_when_dry(self, run: Run) -> bool:
         """Whether a dry run skips it: external, with an output to return instead (`dry=<output>`)."""
         return run.input.dry and self.external and self.dry != DRY_SELF
 
-    async def run_on(self, run: Run, value: I | dict[str, Any] | None = None) -> O | None:
-        """Run the script on `value` (the `input` model) and return its result as the `output` model."""
+    async def run_on(self, run: Run, value: I | dict[str, Any] | None = None) -> O:
+        """Run the script on `value` (the `input` model) and return its result as the `output` model, None without one."""
         result, step = await self.step(run, self._input(value))
         if step.outcome != StepOutcome.PASSED:
             raise RunEnded(step_ended(self.id, step))
-        return result
+        return cast("O", result)  # a passed step's result is an `output`; without one, `O` is None
 
     async def step(self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]:
         """
@@ -215,7 +224,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
         if self.output is None or step.outcome != StepOutcome.PASSED:
             return None, step
         try:
-            return self.output.model_validate(step.outputs.get("result")), step
+            return self._validated(self.output, step.outputs.get("result")), step
         except ValidationError as exc:
             summary = limit_text(f"{self.id}'s result does not match {self.output.__name__}: {exc}", SUMMARY_MAX_BYTES)
             outputs = {**step.outputs, "error": summary}

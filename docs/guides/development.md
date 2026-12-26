@@ -138,7 +138,7 @@ The API started from [Kahncode/py-fastapi-template](https://github.com/Kahncode/
 
 ### Type checking
 
-`uv run ty check` runs in `scripts/check.py lint` and CI's `lint` job, not in pre-commit. Its settings are `[tool.ty]` in the root `pyproject.toml`:
+`uv run ty check` runs in `scripts/check.py lint` and CI's `lint` job, not in pre-commit. Its version is `fact-sdk`'s dependency, since `fact-check` runs the same ty on a project's `.fact/` with rules of its own ([workflows](../as-built/workflows.md#types)). Its settings are `[tool.ty]` in the root `pyproject.toml`:
 
 - It checks the `src/` of the six packages, not their tests nor `scripts/`. A warning fails it like an error.
 - Make a type precise before anything else: a narrower type, or a check for `None` that fails clearly, not a cast or a wrapper added only for ty when a better type would do.
