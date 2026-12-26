@@ -41,6 +41,7 @@ const DATA = {
   ],
   /** Chats of atlas (and one of ledger, on Home), newest message first. */
   chats: [
+    { key: "c-13", title: "sonnet and haiku against default", type: "results", state: "Ready for PR", status: "passed", last: "sonnet now takes 20% of the live runs.", age: "12 min ago" },
     { key: "c-12", title: "Rename the queue states", type: "plan", state: "Your turn", status: "waiting", last: "Should Blocked become Waiting?", age: "2 h ago", unread: true },
     { key: "c-11", title: "Group runs by workflow", type: "plan", state: "Draft", status: "queued", last: "Which view first?", age: "5 h ago" },
     { key: "c-10", title: "Retry flaky checks once", type: "plan", state: "Ready to commit", status: "passed", last: "The plan is complete: one task, ready to commit.", age: "1 d ago", unread: true },

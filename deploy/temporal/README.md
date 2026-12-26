@@ -39,7 +39,7 @@ All declared in `.railway/railway.py`; only the certificate's two are set in Rai
 | `TEMPORAL_TLS_FRONTEND_CERT_DATA` | the base64 of `temporal.pem` (below) |
 | `TEMPORAL_TLS_FRONTEND_KEY_DATA` | the base64 of `temporal.key` (below) |
 | `TEMPORAL_JWKS_URL` | the API's JWKS, `http://api.railway.internal:8000/api/v1/temporal/jwks` over the private network (`FACT_TEMPORAL_JWT_KEY` on `api`) |
-| `TEMPORAL_RUNNER_WORKFLOWS` | unset (off); `true` in the hosted factory (`.railway/railway.py`). `true` lets a `worker` JWT of a project's namespace (`fact-*`) also poll and complete that namespace's workflow tasks and its `control` queue, make a version of its worker deployment current and read its drainage: a project's runners run its workflows and control activities (`docs/spec/project-isolation.md`, Project isolation) |
+| `TEMPORAL_RUNNER_WORKFLOWS` | unset (off); `true` in the hosted factory (`.railway/railway.py`). `true` lets a `worker` JWT of a project's namespace (`fact-*`) also poll and complete that namespace's workflow tasks and its `control` queue, make a version of its worker deployment current, read its drainage and describe a workflow (to free a closed run's slot): a project's runners run its workflows and control activities (`docs/spec/project-isolation.md`, Project isolation) |
 
 ## The certificate
 

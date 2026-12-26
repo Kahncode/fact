@@ -150,7 +150,7 @@ The hosted Temporal server runs with fact's own authorizer (`deploy/temporal/ser
 
 A `worker` role may poll, heartbeat and complete activity tasks on `runner-*` and `past-cap-*` queues, in the namespaces its JWT names and no other.
 
-With `TEMPORAL_RUNNER_WORKFLOWS=true` it may also run workflow tasks, poll the `control` queue and make worker versions current, in a project's namespace (`fact-*`) only. The setting is off by default and on in the hosted factory. Every command a workflow task carries stays inside that namespace.
+With `TEMPORAL_RUNNER_WORKFLOWS=true` it may also run workflow tasks, poll the `control` queue, make worker versions current and ask whether a run is closed (`DescribeWorkflowExecution`, which frees [a closed run's slot](runners.md)), in a project's namespace (`fact-*`) only. The setting is off by default and on in the hosted factory. Every command a workflow task carries stays inside that namespace.
 
 It never starts, signals or terminates a workflow directly. Temporal's default authorizer has no role between reading and writing, and polling counts as a write there.
 
