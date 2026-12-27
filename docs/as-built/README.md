@@ -228,6 +228,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 ### Operating it
 
 - [Factory CLI](factory-cli.md): `fact dev`, the supervisor, cleanup, the runner service.
+- [Setting up a runner](runner-setup.md): the runner home, `join`, `configure`, `leave`, `status`, and `--dev`.
 - [Upgrades](upgrades.md): generations, following a ref, the hosted upgrade.
 
 ### The UI and the rest

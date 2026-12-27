@@ -271,7 +271,9 @@ While the project is [quiet](scheduler.md#a-quiet-project), its runners show as 
 
 Opening any page of a quiet project catches it up from GitHub, for a person who may write to it (`web/src/api/catch-up.ts`, from the project's layout).
 
-Connect a runner asks where the runner will run and gives the steps for it, a Linux server's setup with `sudo` included. It makes a pool token when it opens and shows it once, inside the commands to install and join. The rest is asked in the terminal ([the factory CLI](factory-cli.md), Joining and leaving a pool). It turns to Connected when the first heartbeat arrives, then says whether the project is loading on the runner, or why it does not run there (`components/runners/runner-waiting.tsx`).
+Connect a runner (`components/runners/connect-runner.tsx`) shows the steps of the factory it is on, as `GET /api/v1/version` says in `local_factory`. On a hosted one (`hosted-steps.tsx`) it asks where the runner will run and gives the steps for it, a Linux server's setup with `sudo` included. On a local one (`local-steps.tsx`) there are two: the `uv run fact runner join --dev` command and the wait. A disconnected runner's row names `uv run fact dev` there, in place of `fact runner start`.
+
+It makes a pool token when it opens and shows it once, inside the command to join. The rest is asked in the terminal ([setting up a runner](runner-setup.md#joining-and-leaving-a-pool)). It turns to Connected when the first heartbeat arrives, then says whether the project is loading on the runner, or why it does not run there (`components/runners/runner-waiting.tsx`).
 
 The server's block is one `&&` list with `sudo` on each command. Why: the shell reads the list whole before running it, so a password prompt cannot swallow the pasted lines after it, and a failure stops the rest. The account's name is checked before it enters a command.
 
