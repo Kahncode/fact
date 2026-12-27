@@ -39,6 +39,11 @@ async def link_repos(session: AsyncSession) -> list[str]:
     return list(await session.scalars(select(TaskCursor.repo).order_by(TaskCursor.repo)))
 
 
+async def links_reach_all(session: AsyncSession, synced: SyncedRepos) -> bool:
+    """Whether `link_repos` holds every repository of `synced`: a link read before may be hidden for want of one."""
+    return synced.github.keys() <= {repo.lower() for repo in await link_repos(session)}
+
+
 async def known_repos(session: AsyncSession, project: str) -> set[str]:
     """Return the task repositories `project` last synced: the repositories of its full rows in the mirror."""
     query = select(MirroredTask.repo).where(

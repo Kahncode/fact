@@ -7,18 +7,21 @@ from typing import Literal
 import pytest
 from fact.api.candidates import ready_tasks
 from fact.api.mirror.issue import from_graphql
+from fact.api.mirror.repos import SyncedRepos
 from fact.api.run_start_search import find_task
-from fact.api.sync.budget import Deadline
+from fact.api.sync.budget import Budgets, Deadline, SyncContext
+from fact.api.sync.compare import compare_repo
 from fact.api.sync.run import SyncReport, sync_pass
 from fact.api.task_ref import TaskCheck
 from fact.core.github import app as github_app
 from fact.core.scheduler import Hold, ReadyTask
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.task_mirror_models import TaskCursor
 from fastapi import FastAPI, status
 from httpx import AsyncClient
 from issues_env import PROJECT_YAML, write_issues_config
 from linked_github import LinkedGitHub
-from mirror_github import FakeApp
+from mirror_github import REPO, FakeApp
 from mirror_rows import changed_since
 from task_repo import write
 
@@ -46,8 +49,8 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     reset_settings()
 
 
-async def _sync(app: FastAPI, github: LinkedGitHub) -> SyncReport:
-    return await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
+async def _sync(app: FastAPI, github: LinkedGitHub, seconds: float = 60) -> SyncReport:
+    return await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(seconds))
 
 
 async def _seen(app: FastAPI) -> tuple[ReadyTask, TaskCheck]:
@@ -127,6 +130,29 @@ async def test_a_task_with_a_hidden_blocker_is_held_once_and_free_once_the_link_
     await _sync(app, github)
     task, check = await _seen(app)
     assert (task.task_hold, check.waits_on_hidden) == (None, False)
+
+
+@pytest.mark.parametrize("lib_has_cursor", [False, True])
+async def test_a_link_hidden_before_its_repository_was_read_holds_nothing_until_it_is_read_again(
+    app: FastAPI, github: LinkedGitHub, *, lib_has_cursor: bool
+) -> None:
+    github.add(1, READY, blocked_by=[2])
+    github.add(2, PLANNED)
+    github.repos[2] = LIB
+    async with app.state.sessions() as session:  # acme/app is compared first, as its project's first sync does
+        synced = SyncedRepos({REPO: (REPO, "issues")})
+        await compare_repo(SyncContext(session, FakeApp(github), synced, Budgets(0), Deadline(60)), REPO)
+        if lib_has_cursor:  # its own first sync started since
+            session.add(TaskCursor(repo=LIB, budgets={}))
+            await session.commit()
+
+    cut = await _sync(app, github, seconds=0)  # the time box ends before the pass reads anything
+    task, _ = await _seen(app)
+    assert (cut.held, github.comments, task.waits_on_hidden) == ([], [], True)
+
+    assert (await _sync(app, github)).held == []
+    task, _ = await _seen(app)
+    assert (task.waits_on_hidden, task.waiting_on) == (False, [f"gh:{LIB}#2"])
 
 
 def test_a_count_says_nothing_of_the_blockers_past_the_page_read() -> None:

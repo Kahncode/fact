@@ -8,7 +8,7 @@ Each reads its candidates alone, by what the mirror stores of them (`fact.api.mi
   done, so it adds `fact:needs-human` and comments which reference it is, once per reference (`held_for`); a person
   releases it by removing the label (Run now stays off while the reference is listed in `blocked_by`).
 - A ready task waiting on a link GitHub shows it has but not what it names (`waits_on_hidden`) is held the same way, with a
-  comment that says so.
+  comment that says so, once the pass has read the link again with a token that reaches every synced repository.
 - A `fact:ready` issue whose text is untrusted (`fact.core.tasks.issue_trust`) is held through the task hold
   (`fact.core.tasks.events.hold`, keeping `fact:ready`), with a comment naming who made it untrusted, how, and how a
   maintainer releases it; once per `<how>:<login>` (`trust_held_for`, cleared once it is trusted again), and never
@@ -22,6 +22,7 @@ from collections.abc import Callable
 from functools import partial
 
 import httpx
+from fact.api.mirror import to_read
 from fact.api.mirror.compute import HELD_FOR_HIDDEN, Rows, ancestors, dependencies, has_label, labels_name
 from fact.api.mirror.conditions import blocked, marked_ready, running
 from fact.api.mirror.conditions import is_issue as is_issue_row
@@ -144,11 +145,26 @@ def unreadable_reference(row: MirroredTask, rows: Rows, synced: SyncedRepos) -> 
     return None
 
 
-async def _unreadable(session: AsyncSession, synced: SyncedRepos) -> dict[str, str]:
+async def _hidden_not_read(session: AsyncSession, ready: list[MirroredTask], rows: Rows) -> set[str]:
+    """
+    Return the tasks of `ready` waiting on a hidden link this pass did not read again, theirs or an ancestor's.
+
+    The pass listed each issue with one (`fact.api.sync.unannounced`): one still on the list was not read since.
+    """
+    chains = {row.key: {k.lower() for k in [row.key, *ancestors(row, rows)]} for row in ready if row.waits_on_hidden}
+    listed = await to_read.still_listed(session, set().union(*chains.values()))
+    return {key for key, chain in chains.items() if chain & listed}
+
+
+async def _unreadable(session: AsyncSession, synced: SyncedRepos, *, links_whole: bool) -> dict[str, str]:
     """Return the ready tasks to hold, by key, each with the reference no project syncs, or `HELD_FOR_HIDDEN`."""
     names_any = or_(has_link(*TaskLinkType), MirroredTask.waits_on_hidden.is_(True))
     ready = await _ready(session, synced, MirroredTask.trust == TRUSTED, not_(labels_name(NEEDS_HUMAN)), names_any)
+    if not links_whole:
+        ready = [row for row in ready if not row.waits_on_hidden]
     rows = await with_dependencies(session, ready)
+    not_read = await _hidden_not_read(session, ready, rows)
+    ready = [row for row in ready if row.key not in not_read]
     found = {
         row.key: HELD_FOR_HIDDEN if row.waits_on_hidden else unreadable_reference(row, rows, synced) for row in ready
     }
@@ -156,16 +172,20 @@ async def _unreadable(session: AsyncSession, synced: SyncedRepos) -> dict[str, s
     return {key: ref for key, ref in found.items() if ref is not None and held_for[key] != ref.lower()}
 
 
-async def hold_unreadable(session: AsyncSession, app: GitHubApp, synced: SyncedRepos) -> list[str]:
+async def hold_unreadable(
+    session: AsyncSession, app: GitHubApp, synced: SyncedRepos, *, links_whole: bool
+) -> list[str]:
     """
     Hold each ready task waiting on an issue no project syncs, or GitHub does not show, once each; return their keys.
 
     None while a project's config could not be read (`synced.unreadable`): which repositories nobody syncs is not known.
+    `links_whole`: the pass read its to-read list with tokens that reach every synced repository. Without it no task is
+    held for a hidden link, which may be in one of them; the task waits all the same, and a later pass holds it.
     """
     held: list[str] = []
     if synced.unreadable:
         return held
-    unreadable = await _unreadable(session, synced)
+    unreadable = await _unreadable(session, synced, links_whole=links_whole)
     await session.commit()  # no transaction is open while GitHub answers
     for key, ref in unreadable.items():
         try:

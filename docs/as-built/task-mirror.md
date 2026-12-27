@@ -59,7 +59,7 @@ The scheduler and the Tasks page read only the rows they need too ([scheduler](s
 
 ### Hidden links
 
-An issue is read with a token that also reaches the other projects' task repositories of the same App installation ([the links token](github.md#tokens)), so a link into one of them is followed even when it is private. Those repositories are the rows of `task_cursors` (`fact.api.mirror.repos.link_repos`): one query, where reading every project's config would cost a GitHub read each. A repository not compared yet has no row, so a link into it reads as hidden until then; the same pass reads the task again before it holds anything.
+An issue is read with a token that also reaches the other projects' task repositories of the same App installation ([the links token](github.md#tokens)), so a link into one of them is followed even when it is private. Those repositories are the rows of `task_cursors` (`fact.api.mirror.repos.link_repos`): one query, where reading every project's config would cost a GitHub read each. A repository not compared yet has no row, so a link into it reads as hidden until then. The task waits meanwhile, but is [held](#actions) for it only once the link was read again with that repository in reach.
 
 A link GitHub shows an issue has, but not what it names, is *hidden*. It is read (`fact.api.mirror.issue`) from:
 
@@ -206,7 +206,7 @@ Each action reads its candidates alone, by a query on what their rows store, wit
 
 - A ready parent without a work type, under ready ancestors and with nothing left to wait on, gets a comment and is closed as completed.
 - A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue is done. It is held once per reference, so a task a person released is not held again two minutes later.
-- A ready task waiting on a [hidden link](#hidden-links) is held through the same hold, once (`held_for` is `hidden`), with a comment that says a blocker is in a repository fact cannot see, without naming it, and how to release the task. A task no longer waiting on one forgets it, so a later one holds it again.
+- A ready task waiting on a [hidden link](#hidden-links) is held through the same hold, once (`held_for` is `hidden`), with a comment that says a blocker is in a repository fact cannot see, without naming it, and how to release the task. A task no longer waiting on one forgets it, so a later one holds it again. Only a pass that read the link again holds for it: every synced repository had its `task_cursors` row before the to-read list was read, and neither the task nor an ancestor is still on that list (the time box, the rate floor or a failed read left it). A catch-up of one quiet project never does, as it does not read which repositories the others sync. Why: the link may be into a repository just registered, and the label stays until a person removes it.
 - A ready issue whose text is not trusted is held ([trust](task-holds.md#only-trusted-text-runs)).
 
 ### Pull requests
