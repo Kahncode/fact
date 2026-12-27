@@ -55,7 +55,7 @@ A `user` route that names a project, run, task, gate, step or artifact declares 
 
 `admin` guards pausing and resuming, visibility, deletion, the GitHub check, label sync, repository setup and confirmations, pool tokens, and starting an AI edit.
 
-`factory_admin()` guards the operator routes: the scheduler, versions, the list of all pools, insights across projects and the kill switch.
+`factory_admin()` guards the operator routes: the scheduler, versions, the list of all pools and the kill switch.
 
 `POST /runs` names its project in its body, not its path: its resolver, `by_start`, reads the body's `project`, else its task's ([run start](run-start.md#who-starts-a-run)). A body naming none it can resolve passes only a factory admin or the service.
 
