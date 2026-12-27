@@ -31,6 +31,8 @@ For Claude Code it runs `claude setup-token` in the same terminal, and the perso
 
 For a Codex subscription, a ChatGPT plan, it says that the account must allow device code login, then runs `codex login --device-auth` in the same terminal, installing Codex first when the machine lacks it (`codex_login.py`). The login is for every project, or for this pool alone.
 
+The installers and the sign-in commands run in the user's home, never the folder the person is in (`harness_setup.py`). Why: after `su`, the runner's account may not be able to read that folder, and an installer that calls `find` then fails.
+
 The command runs in a Codex home of its own inside the runner home, removed afterwards, and only `auth.json` is kept. Why not straight in `codex/`: containers can write that folder, so Codex would read there a configuration an agent left, on the machine itself. A login that fails also leaves the one before.
 
 It writes the token, then the entry, then installs and starts the user service. A runner already running takes the pool within seconds, and nothing is installed: `join` waits up to 15 s for the pool to be connected, then shows the status, or says it is not connected yet and names the service log. With no runner running, it waits up to 180 s when asking, since a first start installs a version. `--no-service` runs the runner in the foreground.
