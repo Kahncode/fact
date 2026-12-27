@@ -10,11 +10,13 @@ Every command of fact's repository, by what you are doing. Run Python commands f
 | --- | --- |
 | All of the below | `uv run python scripts/setup.py` |
 | Python packages | `uv sync` |
-| The git hook, and the tools its checks use | `uv run python scripts/git_hook.py`, then `uv run pre-commit install-hooks` |
+| The git hook, whose checks run the Python packages and pinned tools of this table | `uv run python scripts/git_hook.py` |
 | The web UI's dependencies | `pnpm install --frozen-lockfile` in `web/` |
-| The pinned tools the tests use (betterleaks, the Temporal CLI, the time-skipping test server), once | `uv run --no-project python -I scripts/install_tools.py` (name tools after it for only those) |
+| The pinned tools the tests and the git hook use (betterleaks, the Temporal CLI, the time-skipping test server), once | `uv run --no-project python -I scripts/install_tools.py` (name tools after it for only those) |
 
 Never run `pre-commit install`. Every worktree of a clone shares one hook, and that command ties it to the checkout it ran in: once that checkout is deleted, no commit works. `scripts/git_hook.py` writes a hook that runs `uv run pre-commit` in the checkout being committed in.
+
+Every hook of `.pre-commit-config.yaml` is a `local` one running a tool that is already installed. Why: pre-commit builds each remote repository an environment of its own, and betterleaks' downloaded a Go toolchain and compiled it, 1 to 2.5 minutes of every run's setup, with the same binary already in the sandbox image.
 
 fact's sandbox image already has the last three. A test never downloads them: without betterleaks a scan fails saying so, without the pinned Temporal CLI the tests use the `temporal` on PATH, else fail saying so, and without the pinned test server a time-skipping test fails saying so.
 
