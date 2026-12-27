@@ -29,7 +29,7 @@ Why the projects first: with many projects running, their cards are the best pla
 - its runs going and next up;
 - the change sets merged in the last 7 days, with a 7-day line and when it last merged.
 
-The heading's **All projects** opens `/projects`.
+The heading is a link to `/projects`, like the other Home sections' headings.
 
 **Needs you** shows the first 5 of what waits on the person across projects, and how many more there are: a row for each project with a [problem to fix](project-problems.md), then the rows of the inbox by priority, and after them the chats whose turn it is, newest first. Rows carry no action buttons.
 
@@ -98,7 +98,7 @@ The table is sorted by what needs you. A row shows:
 - the project's name over its home repository;
 - its state: Active, Onboarding or Paused;
 - how many of its tasks need you, its runs going and next up;
-- over the last 7 days: change sets merged (the line, the count, the last merge), failed runs and cost.
+- over the last 7 days: change sets merged (the line, the count, the last merge) and cost.
 
 An onboarding project's row says it is onboarding instead of its numbers. The row opens its setup, any other row the project.
 

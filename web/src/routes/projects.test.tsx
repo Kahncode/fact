@@ -87,7 +87,7 @@ test("every project with its 7 days, found by search and filtered by state", asy
   );
   const shop = (await screen.findByRole("link", { name: "shop" })).closest("tr");
   await within(shop as HTMLElement).findByText("2 · 3");
-  expect(shop).toHaveTextContent(/Active.*2 · 3.*4.*1.*\$12\.50 \+\?/);
+  expect(shop).toHaveTextContent(/Active.*2 · 3.*4.*\$12\.50 \+\?/);
 
   fireEvent.change(screen.getByRole("searchbox", { name: "Search projects" }), {
     target: { value: "example/we" },

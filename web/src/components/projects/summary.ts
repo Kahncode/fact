@@ -33,8 +33,7 @@ export function sortProjects(
   }
   const value = ({ activity }: ProjectSummary) => {
     if (!activity) return -1;
-    if (sort === "merged") return mergedCount(activity);
-    return sort === "failed" ? activity.failed_runs : Number(activity.cost_usd);
+    return sort === "merged" ? mergedCount(activity) : Number(activity.cost_usd);
   };
   return [...rows].sort((a, b) => value(b) - value(a));
 }

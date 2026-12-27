@@ -4,10 +4,10 @@
 const HOME_PARTS = (() => {
   /** The projects as their cards show them: 7 days of merges, the last one; `harbor` is paused. */
   const PROJECTS = [
-    { name: "atlas", repo: "acme/atlas", state: "Active", needsYou: 4, running: 2, next: 2, merged: [1, 0, 2, 1, 0, 2, 1], last: "2 h ago", failed: 1, cost: "$38.40" },
-    { name: "ledger", repo: "acme/ledger", state: "Active", needsYou: 2, running: 1, next: 1, merged: [0, 1, 0, 0, 1, 0, 1], last: "yesterday", failed: 0, cost: "$12.10" },
-    { name: "harbor", repo: "acme/harbor", state: "Paused", needsYou: 0, running: 0, next: 3, merged: [1, 0, 0, 0, 0, 0, 0], last: "6 days ago", failed: 0, cost: "$2.75" },
-    { name: "widgets", repo: "acme/widgets", state: "Onboarding", needsYou: 0, running: 0, next: 0, merged: [0, 0, 0, 0, 0, 0, 0], failed: 0, cost: "$0.00" },
+    { name: "atlas", repo: "acme/atlas", state: "Active", needsYou: 4, running: 2, next: 2, merged: [1, 0, 2, 1, 0, 2, 1], last: "2 h ago", cost: "$38.40" },
+    { name: "ledger", repo: "acme/ledger", state: "Active", needsYou: 2, running: 1, next: 1, merged: [0, 1, 0, 0, 1, 0, 1], last: "yesterday", cost: "$12.10" },
+    { name: "harbor", repo: "acme/harbor", state: "Paused", needsYou: 0, running: 0, next: 3, merged: [1, 0, 0, 0, 0, 0, 0], last: "6 days ago", cost: "$2.75" },
+    { name: "widgets", repo: "acme/widgets", state: "Onboarding", needsYou: 0, running: 0, next: 0, merged: [0, 0, 0, 0, 0, 0, 0], cost: "$0.00" },
   ];
 
   /** What waits on a person, by priority (`needs-you.tsx`): a project's problem first, one row per project; `chat` rows are the chats whose turn it is, after them. */

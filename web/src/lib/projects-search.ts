@@ -9,12 +9,11 @@ export const PROJECT_STATE_LABELS: Record<(typeof PROJECT_STATES)[number], strin
 };
 
 /** The largest first, but the name's. */
-export const PROJECT_SORTS = ["name", "merged", "failed", "cost"] as const;
+export const PROJECT_SORTS = ["name", "merged", "cost"] as const;
 export const PROJECT_SORT_LABELS: Record<(typeof PROJECT_SORTS)[number] | "needs", string> = {
   needs: "Needs you first",
   name: "Name",
   merged: "Most merged, 7 days",
-  failed: "Most failed runs, 7 days",
   cost: "Highest cost, 7 days",
 };
 

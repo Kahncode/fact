@@ -159,15 +159,6 @@ const COLUMNS: Column<ProjectSummary>[] = [
     itemCell: activityItem((a) => `${String(mergedCount(a))} merged`),
   },
   {
-    id: "failed",
-    header: "Failed runs",
-    cell: activityCell((a) => <CompactNumber value={a.failed_runs} />),
-    sort: ({ activity }) => activity?.failed_runs ?? null,
-    item: 5,
-    itemCell: activityItem((a) => (a.failed_runs > 0 ? `${String(a.failed_runs)} failed` : null)),
-    align: "right",
-  },
-  {
     id: "cost",
     header: "Cost, 7 days",
     hint: "The known cost of the runs created in the last 7 days; +? when some steps reported none.",
@@ -175,7 +166,7 @@ const COLUMNS: Column<ProjectSummary>[] = [
       <CompactNumber value={a.cost_usd} usd suffix={a.cost_unknown_steps ? " +?" : ""} />
     )),
     sort: ({ activity }) => (activity ? Number(activity.cost_usd) : null),
-    item: 6,
+    item: 5,
     itemCell: activityItem((a) => (
       <CompactNumber value={a.cost_usd} usd suffix={a.cost_unknown_steps ? "+?" : ""} />
     )),

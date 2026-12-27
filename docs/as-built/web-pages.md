@@ -8,7 +8,7 @@ What each page reads and does, where the code alone does not make it plain. What
 
 Needs you there is the first 5 rows of Home's Inbox, the projects with a [problem to fix](project-problems.md#homes-row) before the items by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the project, the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
 
-Your projects are cards, and below 1024 px the rows of one list (`home/your-projects.tsx`).
+Your projects are cards, and below 1024 px the rows of one list (`home/your-projects.tsx`). The heading opens Projects.
 
 Deleting a project lands here with a notice.
 

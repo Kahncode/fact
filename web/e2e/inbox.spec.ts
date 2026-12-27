@@ -53,6 +53,21 @@ test("the pane is one card that scrolls inside itself, beside the list", async (
     .toBeLessThanOrEqual(720);
 });
 
+test("a list shorter than the sidebar starts right under the title when nothing is open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // its one row is a starved project's, a link: there is no item to open
+  await page.goto("/projects/empty/inbox");
+  await expect(page.getByRole("link", { name: /Nothing is running/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Inbox" })).toBeVisible();
+
+  const title = await page.getByRole("heading", { level: 1, name: "Inbox" }).boundingBox();
+  const list = await page.getByRole("region", { name: "Inbox items" }).boundingBox();
+  if (!title || !list) throw new Error("the title or the list is not shown");
+  expect(list.y - (title.y + title.height)).toBeLessThan(40);
+});
+
 test("the gate's item shows its task in the pane", async ({ page }) => {
   await page.goto("/projects/demo/inbox");
   await page.getByRole("button", { name: /Needs instruction · implement asks/ }).click();
