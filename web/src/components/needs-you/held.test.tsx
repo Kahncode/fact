@@ -64,7 +64,7 @@ const HELD_NEED = {
   ...heldNeed(KEY),
   notification_id: 7,
   run_id: "r1",
-  title: `${KEY} is held: the run needs you`,
+  held_reason: "the run needs you",
   human_need: "instruction" as const,
 };
 const MANIFEST = [

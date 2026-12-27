@@ -11,6 +11,7 @@ import { api, type Schemas } from "@/api/client";
 import { answered, Refusal } from "@/api/refusal";
 import { tasksByKeyQuery } from "@/api/task-list-queries";
 import { isInternalKey, isSessionTaskKey } from "@/lib/task-key";
+import { isHumanTask, isMarkedReady } from "@/lib/task-labels";
 import { isScheduleOff, taskStatus } from "@/lib/task-status";
 import { trackerSearch, type TasksSearch } from "@/lib/tasks-search";
 
@@ -204,21 +205,6 @@ export function useDropTask(project: string) {
   });
 }
 
-const READY_LABEL = "fact:ready";
-const HUMAN_LABEL = "type:human";
-
-function marked(task: Pick<Task, "labels">): boolean {
-  return task.labels.some((label) => label.toLowerCase() === READY_LABEL);
-}
-
-/**
- * Whether the task is a human task (`type:human`, docs/spec/planning.md, Human tasks): only a person does it, fact
- * never runs it nor marks it ready, and Done on its card closes it.
- */
-export function isHuman(task: Pick<Task, "labels">): boolean {
-  return task.labels.some((label) => label.toLowerCase() === HUMAN_LABEL);
-}
-
 /**
  * Whether Mark ready has something to do: an open task not yet marked ready, an idea included, or a scheduled task
  * switched off; never a human task nor a session task (the API refuses both).
@@ -226,7 +212,7 @@ export function isHuman(task: Pick<Task, "labels">): boolean {
 export function canMarkReady(task: Pick<Task, "key" | "state" | "labels" | "schedule">): boolean {
   if (task.schedule) return isScheduleOff(task);
   if (isSessionTaskKey(task.key)) return false;
-  return task.state !== "closed" && !marked(task) && !isHuman(task);
+  return task.state !== "closed" && !isMarkedReady(task) && !isHumanTask(task);
 }
 
 /** The states Drop is offered in (docs/spec/ui-tasks.md, Drop): a hold is a ready task's detail. */

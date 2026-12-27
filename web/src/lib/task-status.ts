@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import type { Status } from "@/lib/status";
+import { isHumanTask, isMarkedPlanned } from "@/lib/task-labels";
 import { STATUS_LABELS, STATUS_TONES, type TaskStatusName } from "@/lib/task-states";
 
 // A task's one state (docs/spec/ui-tasks.md, Task state), the same on the Tasks list, its page and the
@@ -212,18 +213,9 @@ function stateStatus(task: Task): TaskStatus {
   }
 }
 
-/** Whether the task is a human task (`type:human`): only a person does it, and it waits planned until it is due. */
-function isHumanTask(task: Pick<Task, "labels">): boolean {
-  return task.labels.some((label) => label.toLowerCase() === "type:human");
-}
-
-const PLANNED_LABEL = "fact:planned";
-
 /** Whether the task is a scheduled task a person switched off: `fact:planned` on its row, so it ignores its fires. */
 export function isScheduleOff(task: Pick<Task, "labels" | "schedule">): boolean {
-  return (
-    Boolean(task.schedule) && task.labels.some((label) => label.toLowerCase() === PLANNED_LABEL)
-  );
+  return Boolean(task.schedule) && isMarkedPlanned(task);
 }
 
 /** The task's state. `after` places a held task in Next up optimistically, once the tasks it names finish. */

@@ -7,7 +7,7 @@ import { ActionError } from "@/components/ui/action-error";
 import { Tag } from "@/components/ui/chip";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { isHumanTask, shownType } from "@/lib/task-labels";
+import { isHumanTask, isMarkedReady, otherLabels, shownType } from "@/lib/task-labels";
 import { isScheduleOff } from "@/lib/task-status";
 
 type Detail = Schemas["TaskDetail"];
@@ -19,8 +19,6 @@ type Detail = Schemas["TaskDetail"];
 const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
 const TYPES = ["feature", "bug", "chore"] as const;
 const COMPLEXITIES = ["trivial", "standard", "complex"] as const;
-/** The labels the fields show; `type:epic` is not a type a task shows, so it stays with the others. */
-const SHOWN = /^(fact:ready|fact:planned|priority:|complexity:|type:(?!epic$))/i;
 
 function canEdit(task: Detail): boolean {
   return task.key.startsWith("gh:") && task.state !== "closed";
@@ -112,9 +110,9 @@ function ReadySwitch({
   );
 }
 
-/** The labels no field above shows. */
+/** The labels neither a field above nor the task's state says. */
 function OtherLabels({ labels }: { labels: readonly string[] }) {
-  const others = labels.filter((label) => !SHOWN.test(label));
+  const others = otherLabels(labels);
   return (
     <Section term="Other labels">
       {others.length === 0 ? (
@@ -137,13 +135,12 @@ function EditableFields({ project, task }: { project: string; task: Detail }) {
   const change = (fields: LabelsChange) => {
     set.mutate(fields);
   };
-  const ready = task.labels.some((label) => label.toLowerCase() === "fact:ready");
   const busy = set.isPending;
   return (
     <>
       <Section term="Ready">
         <ReadySwitch
-          ready={ready}
+          ready={isMarkedReady(task)}
           human={isHumanTask(task)}
           disabled={busy}
           onChange={(on) => {

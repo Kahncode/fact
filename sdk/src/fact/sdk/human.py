@@ -145,12 +145,15 @@ class HumanSteps(SteeringSteps):
         key: str = "",
         *,
         severity: NotificationSeverity | None = None,
+        held_reason: str | None = None,
+        review_reasons: Sequence[str] = (),
     ) -> None:
         """
         Tell a person through a notification, best effort: a failed one is logged, and the run goes on.
 
         One notification per run and `key` (`notification_type` if empty): calling again with the same one changes nothing.
-        `severity` None is the notification type's default.
+        `severity` None is the notification type's default. `held_reason` (a `task_held`'s) and `review_reasons` (a
+        `prs_ready`'s) say why it asks, for what shows them apart from its text.
         """
         run_id = self.run.input.run_id
         spec = NotifyInput(
@@ -161,6 +164,8 @@ class HumanSteps(SteeringSteps):
             body=body,
             link=link or self.run.input.run_url or None,
             dedupe_key=f"{run_id}:{key or notification_type}"[:KEY_MAX_CHARS],
+            held_reason=held_reason,
+            review_reasons=list(review_reasons) or None,
         )
         try:
             await self.run.activity(NOTIFY, spec, int)
@@ -180,7 +185,7 @@ class HumanSteps(SteeringSteps):
         body = body or ", ".join(pr.url for pr in prs)
         if reasons:
             body += "\n\nWhy a review:\n" + "\n".join(f"- {r}" for r in reasons)
-        await self.notify(NotificationType.PRS_READY, title, body, link, key)
+        await self.notify(NotificationType.PRS_READY, title, body, link, key, review_reasons=reasons)
         await self.run.reviews.request_first_reviews(prs)
 
     async def _notify_gate(self, gate: OpenGate) -> None:

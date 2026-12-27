@@ -90,7 +90,7 @@ const TASK_PAGE_PARTS = (() => {
     return `<div class="fx-kv"><div><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></div></div>`;
   };
   const otherLabels = (t) => {
-    const shown = (t.labels ?? []).filter((l) => !/^(fact:ready|fact:planned|priority:|complexity:|type:(?!epic$))/i.test(l));
+    const shown = (t.labels ?? []).filter((l) => !/^(fact:(ready|planned|idea|needs-human)$|priority:|complexity:|type:(?!epic$))/i.test(l));
     return section("Other labels", shown.length ? `<ul class="tags">${shown.map((l) => `<li>${tag(l)}</li>`).join("")}</ul>` : NONE);
   };
   function fields(t) {

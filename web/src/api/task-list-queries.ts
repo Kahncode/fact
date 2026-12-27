@@ -9,7 +9,7 @@ import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
 import type { paths } from "@/api/schema";
 import { LABELS_STALE_MS } from "@/lib/refresh-times";
-import { isFieldLabel } from "@/lib/task-labels";
+import { otherLabels } from "@/lib/task-labels";
 
 // The Tasks tab's lists (docs/spec/ui-tasks.md, Views): the API filters, orders, counts and pages them, and the page
 // loads `TASKS_PAGE` rows at a time. The keys start with `tasks`, so a run hint on the stream refetches them (a run
@@ -126,7 +126,7 @@ export function taskLabelsQuery(project: string) {
         }),
         `could not load the labels of ${project}`,
       );
-      return data.filter((label) => !isFieldLabel(label));
+      return otherLabels(data);
     },
     staleTime: LABELS_STALE_MS,
   });

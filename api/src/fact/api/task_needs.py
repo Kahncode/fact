@@ -27,6 +27,8 @@ def _needs(found: Notification, need: ItemNeed) -> TaskNeeds:
         task_key=found.task_key,
         link=found.link,
         gate_id=gate_id_of(found),
+        held_reason=found.held_reason,
+        review_reasons=found.review_reasons,
         **need._asdict(),
     )
 
