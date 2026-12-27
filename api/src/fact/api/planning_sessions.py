@@ -219,12 +219,6 @@ async def latest_draft(session: AsyncSession, project_id: int, task_key: str) ->
     return Draft(run=run, proposal=await _output(session, run.id, PROPOSAL_KEY), saved=saved)
 
 
-async def latest_proposal(session: AsyncSession, project_id: int, task_key: str) -> dict[str, Any] | None:
-    """Return the stored proposal a continued session starts from: its draft's (`latest_draft`), else None."""
-    draft = await latest_draft(session, project_id, task_key)
-    return draft.proposal if draft is not None else None
-
-
 async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
     """
     Return the first context of a session continuing the committed session of `row`: its conversation, the keys created.

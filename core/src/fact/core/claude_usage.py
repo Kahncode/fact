@@ -8,9 +8,6 @@ Two sources feed the same `ClaudeUsage` model:
 - `parse_rate_limit_info(info)` reads the `rate_limit_event` that `claude -p --output-format stream-json` emits, which
   needs no token and costs nothing extra when a run is already in progress.
 
-`ClaudeUsage.resume_at()` says when everything is below a threshold again, so a caller can sleep (or a workflow
-can start a durable timer) until exactly then.
-
 `ClaudeUsage.full(thresholds)` applies one threshold per window (the scheduler's reserves).
 
 A refused read (`UsageRefusedError`) carries its status and the `Retry-After` it asked for, so the runner reads
@@ -27,7 +24,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
@@ -128,11 +125,6 @@ class ClaudeUsage(BaseModel):
     def full(self, thresholds: Mapping[str, float]) -> tuple[UsageWindow, ...]:
         """Windows at or over their own threshold (0..1; 1.0 for a window not listed), or already rejecting."""
         return tuple(w for w in self.windows if w.is_blocked(thresholds.get(w.name, 1.0)))
-
-    def resume_at(self, threshold: float, margin: timedelta = timedelta(seconds=90)) -> datetime | None:
-        """When every blocked window has reset (plus a margin); None when nothing is blocked."""
-        blocked = self.blocked(threshold)
-        return max(w.resets_at for w in blocked) + margin if blocked else None
 
     def merge(self, newer: ClaudeUsage) -> ClaudeUsage:
         """Windows by name, the newer one winning; windows only in `self` are kept."""

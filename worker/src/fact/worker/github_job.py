@@ -45,7 +45,6 @@ class JobCredentials:
     project: str
     temporal: IssuedJwt
     session: str = field(repr=False)  # the run token
-    session_expires_at: datetime | None = None
 
 
 async def oidc_token(http: httpx.AsyncClient, audience: str, env: Mapping[str, str]) -> str:
@@ -69,7 +68,6 @@ def _credentials(answer: Mapping[str, object]) -> JobCredentials:
         project=str(answer["project"]),
         temporal=IssuedJwt(str(temporal["token"]), datetime.fromisoformat(str(temporal["expires_at"]))),
         session=str(session["token"]),
-        session_expires_at=datetime.fromisoformat(str(session["expires_at"])),
     )
 
 

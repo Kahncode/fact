@@ -33,17 +33,11 @@ SCORERS_DIR = "scorers"  # `.fact/scorers/<name>.py`
 SCORER_TASK_PREFIX = "scorer-"  # a scorer task's name: `scorer-<name>`, its key `fact:<project>/scorer-<name>`
 SCORER_WORKFLOW_PREFIX = "scorer-"  # a scorer's Temporal workflow type: `scorer-<name>`
 NAME_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,62}$"
-_NAME = re.compile(NAME_PATTERN)
 TASK_KEY = re.compile(r"^fact:[^/]+/scorer-([a-z0-9][a-z0-9_-]*)$")
 DEFAULT_BATCH = 10
 MAX_BATCH = 100
 SCORE_NOTE_MAX_CHARS = 4000
 SCORES_KEY = "scores"  # a scoring run's output: the names of the scores it wrote, by scored run
-
-
-def valid_name(name: str) -> bool:
-    """Whether `name` may name a scorer: lowercase letters, digits, `-` and `_`, as a task key and workflow type hold."""
-    return bool(_NAME.fullmatch(name))
 
 
 def scorer_task_name(name: str) -> str:

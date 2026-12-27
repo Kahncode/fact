@@ -9,7 +9,7 @@ from fact.core.activity_contract import RECORD_MESSAGE
 from fact.core.conversation import RecordMessageInput
 from fact.core.gates import SteeringDelivery, SteeringInstruction, SteeringState
 from fact.sdk.base import FactWorkflow
-from fact.sdk.steering import STEER_MAX_CHARS, STEERING_HEADING
+from fact.sdk.steering import STEER_MAX_CHARS, STEERING_HEADING, steering_context
 from temporalio import workflow
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=UTC)
@@ -36,6 +36,11 @@ def _instruction(text: str) -> SteeringInstruction:
     return SteeringInstruction(text=text, author="ada")  # no time: the workflow's clock
 
 
+async def _next_context(flow: FactWorkflow, context: str, stage_id: str) -> str:
+    """Return the context of the next session of `stage_id`, made as an agent step makes it (`fact.sdk.agents`)."""
+    return steering_context(context, await flow.fact_run.human.take_steering(stage_id))
+
+
 async def test_steering_goes_into_the_next_context_once_and_shows_delivered(flow: FactWorkflow) -> None:
     flow.instruct(SteeringInstruction(text="  first  ", author="octo", at=NOW))
     flow.instruct(_instruction("   "))  # blank: ignored
@@ -43,11 +48,10 @@ async def test_steering_goes_into_the_next_context_once_and_shows_delivered(flow
     assert [i.text for i in flow.status().steering] == ["first", "second"]
     assert [i.state for i in flow.status().steering] == [SteeringState.QUEUED] * 2
 
-    human = flow.fact_run.human
-    assert await human.with_steering("fix the tests", "review") == (
+    assert await _next_context(flow, "fix the tests", "review") == (
         f"fix the tests\n\n{STEERING_HEADING}\n\nfirst\n\nsecond"
     )
-    assert await human.with_steering("fix the tests", "learn") == "fix the tests"  # once
+    assert await _next_context(flow, "fix the tests", "learn") == "fix the tests"  # once
     status = flow.status()
     first, second = status.steering
     assert (first.id, first.author, first.state, first.delivery, first.stage_id, first.delivered_at) == (
@@ -68,14 +72,14 @@ async def test_steering_goes_into_the_next_context_once_and_shows_delivered(flow
 
 async def test_steering_alone_is_the_whole_context(flow: FactWorkflow) -> None:
     flow.instruct(_instruction("use the fixture"))
-    assert await flow.fact_run.human.with_steering("", "implement") == f"{STEERING_HEADING}\n\nuse the fixture"
+    assert await _next_context(flow, "", "implement") == f"{STEERING_HEADING}\n\nuse the fixture"
 
 
 async def test_every_instruction_at_the_limit_reaches_the_context_whole(flow: FactWorkflow) -> None:
     texts = [f"{i}" * STEER_MAX_CHARS for i in range(5)]
     for text in texts:
         flow.instruct(_instruction(text))
-    assert await flow.fact_run.human.with_steering("", "implement") == f"{STEERING_HEADING}\n\n" + "\n\n".join(texts)
+    assert await _next_context(flow, "", "implement") == f"{STEERING_HEADING}\n\n" + "\n\n".join(texts)
 
 
 def test_an_instruction_over_the_limit_is_dropped_never_cut(
