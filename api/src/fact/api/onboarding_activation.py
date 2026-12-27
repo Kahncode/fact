@@ -106,14 +106,11 @@ async def activate_if_ready(state: State, session: AsyncSession, project: Projec
     return True
 
 
-async def activate_waiting(state: State, names: list[str] | None = None) -> list[str]:
-    """Make `active` every onboarding project (or those of `names`) whose home is ready; their names."""
-    query = select(Project).where(Project.status == ProjectStatus.ONBOARDING)
-    query = query.order_by(Project.id)
-    if names is not None:
-        query = query.where(Project.name.in_(names))
+async def activate_waiting(state: State, names: list[str]) -> list[str]:
+    """Make `active` the onboarding projects of `names` whose home is ready; their names."""
+    query = select(Project).where(Project.status == ProjectStatus.ONBOARDING, Project.name.in_(names))
     async with state.sessions() as session:
-        projects = list(await session.scalars(query))
+        projects = list(await session.scalars(query.order_by(Project.id)))
         return [project.name for project in projects if await activate_if_ready(state, session, project)]
 
 

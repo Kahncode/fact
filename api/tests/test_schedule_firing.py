@@ -235,7 +235,8 @@ async def test_each_projects_schedules_are_in_its_own_namespace_and_one_out_of_r
         await session.commit()
         temporal = PerNamespace("fact-down")
 
-        await sync_schedules(session, temporal)
+        for name in ("down", "a", "a-b"):
+            await sync_schedules(session, temporal, name)
 
     kept = {n: {i: s.action.args for i, s in c.schedules.items()} for n, c in temporal.clients.items() if c.schedules}
     assert kept == {  # the two share an id, each in its namespace

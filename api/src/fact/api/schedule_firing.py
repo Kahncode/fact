@@ -3,7 +3,7 @@ Each scheduled task's Temporal Schedule, kept in step with its mirror row (`sche
 
 The file is the only source and the Temporal Schedule a derived copy: once the task sync, or a read outside it
 (`fact.api.schedule_reads`), has upserted and deleted the scheduled tasks' rows (`fact.api.sync.schedules`),
-`sync_schedules` makes each active project's Temporal namespace hold one Schedule per row of it,
+`sync_schedules` makes an active project's Temporal namespace hold one Schedule per row of it,
 `fact-schedule-<project>-<name>`, firing on the row's cron in UTC by starting the built-in workflow `fire_schedule` with
 the task's key, which the project's runner serves (`fact.core.builtin_workflows.builtin_queue`). A missing one is created, one whose cron, key or format changed is updated (its note says all three, so a
 Schedule already in step costs one describe, which also says whether it is paused; `SCHEDULE_FORMAT` goes up with any change to the action or spec built
@@ -18,10 +18,9 @@ Temporal out of reach changes nothing, and one project's
 namespace that fails leaves the others' alone; the next pass catches up. A deleted project's go with its namespace. The API never fires anything itself (`docs/spec/scheduling.md`, No timers in the API).
 """
 
-from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 
-from fact.api.projects import paused_projects
+from fact.api.projects import is_paused
 from fact.api.temporal import TemporalConnection, connect_temporal
 from fact.core.activity_contract import FIRE_SCHEDULE
 from fact.core.builtin_workflows import builtin_queue
@@ -84,24 +83,23 @@ class ScheduleSync:
     deleted: list[str] = field(default_factory=list)
 
 
-async def wanted_schedules(session: AsyncSession, project: str | None = None) -> dict[str, dict[str, Wanted]]:
-    """Return, by active project (or of `project` alone), the Schedule each scheduled task's row asks for, by its id."""
-    projects = select(Project.name, Project.paused).where(Project.status == ProjectStatus.ACTIVE).order_by(Project.name)
+async def wanted_schedules(session: AsyncSession, project: str) -> dict[str, Wanted] | None:
+    """Return the Schedule each of the project's scheduled tasks asks for, by its id; None when it is not active."""
+    active = select(Project.paused).where(Project.name == project, Project.status == ProjectStatus.ACTIVE)
+    if (paused := await session.scalar(active)) is None:
+        return None
     rows = select(MirroredTask).where(
+        MirroredTask.project == project,
         MirroredTask.key.startswith(INTERNAL_PREFIX),
         MirroredTask.cron.is_not(None),
         or_(MirroredTask.state.is_(None), MirroredTask.state != "closed"),  # a row kept closed has no Schedule
     )
-    if project is not None:
-        projects, rows = projects.where(Project.name == project), rows.where(MirroredTask.project == project)
-    paused = dict((await session.execute(projects)).all())
-    wanted: dict[str, dict[str, Wanted]] = {name: {} for name in paused}
+    wanted: dict[str, Wanted] = {}
     for row in await session.scalars(rows):
-        if row.project not in wanted or row.cron is None:
+        if row.cron is None:
             continue
-        name = row.key[len(INTERNAL_PREFIX) + len(row.project) + 1 :]
-        schedule_id = temporal_schedule_id(row.project, name)
-        wanted[row.project][schedule_id] = Wanted(row.project, schedule_id, row.key, row.cron, paused[row.project])
+        schedule_id = temporal_schedule_id(project, row.key[len(INTERNAL_PREFIX) + len(project) + 1 :])
+        wanted[schedule_id] = Wanted(project, schedule_id, row.key, row.cron, paused)
     return wanted
 
 
@@ -151,20 +149,9 @@ async def put_schedules(client: Client, wanted: dict[str, Wanted], done: Schedul
                 log.warning("schedule_delete_failed", schedule_id=listed.id, error=str(exc))
 
 
-def _switched(put: dict[str, dict[str, Wanted]], paused: Collection[str]) -> dict[str, dict[str, Wanted]]:
-    """Return what the projects paused or resumed since `put` was read ask for now."""
-    return {
-        name: {key: replace(each, paused=name in paused) for key, each in schedules.items()}
-        for name, schedules in put.items()
-        if any(each.paused != (name in paused) for each in schedules.values())
-    }
-
-
-async def sync_schedules(
-    session: AsyncSession, temporal: TemporalConnection, project: str | None = None
-) -> ScheduleSync | None:
+async def sync_schedules(session: AsyncSession, temporal: TemporalConnection, project: str) -> ScheduleSync | None:
     """
-    Bring each active project's Schedules (or `project`'s alone) in step with its scheduled tasks' rows.
+    Bring the Schedules of `project`, when it is active, in step with its scheduled tasks' rows.
 
     None when Temporal could not be reached; a namespace that fails is logged and left. A project paused or resumed
     while Temporal answered is put again, so of two syncs at once the last to write never leaves the older state.
@@ -172,17 +159,19 @@ async def sync_schedules(
     wanted = await wanted_schedules(session, project)
     await session.commit()  # no transaction stays open while Temporal answers
     done = ScheduleSync()
-    while wanted:
-        for name, schedules in wanted.items():
-            try:
-                await put_schedules(await connect_temporal(temporal, project_namespace(name)), schedules, done)
-            except HTTPException as exc:
-                log.warning("schedule_sync_skipped", error=str(exc.detail))
-                return None
-            except RPCError as exc:
-                log.warning("schedule_sync_project_skipped", project=name, error=str(exc))
-        wanted = _switched(wanted, await paused_projects(session))
+    while wanted is not None:
+        try:
+            await put_schedules(await connect_temporal(temporal, project_namespace(project)), wanted, done)
+        except HTTPException as exc:
+            log.warning("schedule_sync_skipped", project=project, error=str(exc.detail))
+            return None
+        except RPCError as exc:
+            log.warning("schedule_sync_project_skipped", project=project, error=str(exc))
+        paused = await is_paused(session, project)
         await session.commit()
+        if all(each.paused == paused for each in wanted.values()):
+            break
+        wanted = {key: replace(each, paused=paused) for key, each in wanted.items()}
     if done.created or done.updated or done.deleted:
         log.info("schedules_synced", created=done.created, updated=done.updated, deleted=done.deleted)
     return done

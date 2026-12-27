@@ -34,10 +34,11 @@ from fact.api.sync.budget import Deadline
 from fact.api.sync.daily import run_daily
 from fact.api.sync.due import DueProject, awake_projects, due_projects, is_due, look
 from fact.api.sync.first_sync import failed
-from fact.api.sync.hold import Hold, LostHoldError
+from fact.api.sync.hold import Hold
 from fact.api.sync.project_pass import pass_project
 from fact.api.sync.read_and_start import read_left
 from fact.api.sync.read_list import ListReader
+from fact.api.sync.renewal import LostHoldError
 from fact.api.sync.run import SyncReport
 from fact.api.sync.temporal_monitor import check_temporal
 from fact.core.error_monitors import TEMPORAL_CHECK_IN_SECONDS

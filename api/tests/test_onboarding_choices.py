@@ -87,7 +87,7 @@ async def test_going_live_with_github_issues_as_the_tasks_creates_facts_labels(
     await _register(ada)
     github.project_yaml = PROJECT_YAML.replace(TASK_REPO, HOME)  # merged: the home's issues are the tasks
 
-    assert await activate_waiting(app.state) == [NAME]
+    assert await activate_waiting(app.state, [NAME]) == [NAME]
 
     assert any('"fact:ready"' in body for body in github.created)
 
@@ -121,7 +121,7 @@ async def test_activation_sends_project_activated_once_for_its_registrant(
     await _register(ada, CHOICES)
     github.project_yaml = PROJECT_YAML.replace(TASK_REPO, HOME)
 
-    first, again = await activate_waiting(app.state), await activate_waiting(app.state)
+    first, again = await activate_waiting(app.state, [NAME]), await activate_waiting(app.state, [NAME])
 
     assert (first, again) == ([NAME], [])
     ada_id, project_id = await _user_and_project(app, "ada")

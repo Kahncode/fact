@@ -9,7 +9,8 @@ from typing import Any
 import pytest
 from fact.api.sync.catch_up import catch_up
 from fact.api.sync.due import due_projects
-from fact.api.sync.hold import TTL, Hold
+from fact.api.sync.hold import Hold
+from fact.api.sync.renewal import TTL
 from fact.api.sync.run import SyncReport
 from fact.api.sync.service import look_once, pass_all, serve
 from fact.api.sync.temporal_monitor import check_temporal

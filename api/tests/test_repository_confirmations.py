@@ -131,7 +131,7 @@ async def _active(app: FastAPI, github: FakeGitHub, project_yaml: str) -> None:
         assert row is not None
         row.internal = False
     github.project_yaml = project_yaml
-    assert await activate_waiting(app.state) == [NAME]
+    assert await activate_waiting(app.state, [NAME]) == [NAME]
 
 
 async def test_activation_confirms_the_home_and_leaves_another_repository_waiting(

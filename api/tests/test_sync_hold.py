@@ -6,8 +6,9 @@ import asyncio
 from datetime import timedelta
 
 import pytest
-from fact.api.sync import hold as holds
-from fact.api.sync.hold import TTL, Hold, LostHoldError
+from fact.api.sync import renewal
+from fact.api.sync.hold import Hold
+from fact.api.sync.renewal import TTL, LostHoldError
 from fact.api.sync.service import look_once
 from fastapi import FastAPI
 from sync_service_env import SOON, Clock, Passes, add_projects, alone, drain, passes, project_of, service_of  # noqa: F401 - fixtures
@@ -64,7 +65,7 @@ async def test_a_renewal_that_raises_is_tried_again_and_the_project_stays_held(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await add_projects(app, "p")
-    monkeypatch.setattr(holds, "RENEW", timedelta(0))
+    monkeypatch.setattr(renewal, "RENEW", timedelta(0))
     held = FailingRenewals(app, Clock(), failures=1, step=timedelta(seconds=20))
     assert await held.take()
 
@@ -78,7 +79,7 @@ async def test_renewals_failing_until_the_ttl_ran_out_lose_the_project(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await add_projects(app, "p")
-    monkeypatch.setattr(holds, "RENEW", timedelta(0))
+    monkeypatch.setattr(renewal, "RENEW", timedelta(0))
     held = FailingRenewals(app, Clock(), failures=10, step=TTL / 2)
     assert await held.take()
 

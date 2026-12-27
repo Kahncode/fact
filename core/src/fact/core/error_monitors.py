@@ -23,12 +23,7 @@ TEMPORAL_CONFIG: MonitorConfig = {
 }
 
 
-def check_in(
-    monitor: str, status: str, config: MonitorConfig, check_in_id: str | None = None, duration: float | None = None
-) -> str | None:
-    """Send a check-in of `monitor` with its config; return its id, None without Sentry."""
-    if not reporting():
-        return None
-    return capture_checkin(
-        monitor_slug=monitor, check_in_id=check_in_id, status=status, duration=duration, monitor_config=config
-    )
+def check_in(monitor: str, status: str, config: MonitorConfig) -> None:
+    """Send a check-in of `monitor` with its config; nothing without Sentry."""
+    if reporting():
+        capture_checkin(monitor_slug=monitor, status=status, monitor_config=config)

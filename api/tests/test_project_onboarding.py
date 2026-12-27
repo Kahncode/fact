@@ -133,16 +133,16 @@ async def test_nothing_reads_an_onboarding_project_until_its_home_holds_a_valid_
         runners = {p["name"] for p in listed if p["status"] == "active"}  # what a runner loads
         return [{r.name for r in await registry(app.state.sessions)}, scheduled, runners]
 
-    assert await activate_waiting(app.state) == []  # none yet
+    assert await activate_waiting(app.state, [NAME]) == []  # none yet
     github.project_yaml = PROJECT_YAML + "unknown_key: 1\n"  # merged, but it does not load
-    assert await activate_waiting(app.state) == []
+    assert await activate_waiting(app.state, [NAME]) == []
     problem = (await client.get(f"/api/v1/projects/{NAME}/onboarding")).json()["config_problem"]
     assert "unknown_key" in problem  # its page says why it is not live
     assert all(NAME not in names for names in await readers())  # the task sync, the scheduler, the runners
 
     github.project_yaml = PROJECT_YAML
 
-    assert await activate_waiting(app.state) == [NAME]
+    assert await activate_waiting(app.state, [NAME]) == [NAME]
     assert all(NAME in names for names in await readers())
     detail = (await client.get(f"/api/v1/projects/{NAME}")).json()
     assert [(r["full_name"], r["role"]) for r in detail["repositories"]] == [(HOME, "backend")]
