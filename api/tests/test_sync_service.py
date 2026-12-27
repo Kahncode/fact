@@ -242,6 +242,6 @@ async def test_the_service_checks_in_to_the_temporal_monitor_only_once_temporal_
     checked_in: list[str],
 ) -> None:
     with reporting() as sent:
-        await check_temporal(Temporal(health))  # type: ignore[arg-type]
+        await check_temporal(Temporal(health))
 
     assert [(c["monitor_slug"], c["status"]) for c in sent.check_ins] == [("temporal", status) for status in checked_in]

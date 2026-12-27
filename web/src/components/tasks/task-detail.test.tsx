@@ -32,9 +32,15 @@ test("a task held for a human is Done from its Needs you card, not with Run now"
   renderWithRouter(<TaskDetail project="acme" task={HELD} />);
 
   const card = await screen.findByRole("region", { name: "Needs you" });
-  expect(screen.getByRole("button", { name: "Run now" })).toBeDisabled();
-  // the hint is Run now's tooltip only, never a line under it
-  expect(screen.queryByText(/requires your input/)).not.toBeInTheDocument();
+  const runNow = screen.getByRole("button", { name: "Run now" });
+  const wrapper = runNow.parentElement ?? runNow;
+  const why = String(HELD.run_now_refusal);
+  expect(runNow).toBeDisabled();
+  // why, in the API's words: Run now's tooltip only, never a line under it
+  expect(screen.queryByText(why)).not.toBeInTheDocument();
+  fireEvent.focus(wrapper);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(why);
+  fireEvent.blur(wrapper);
   const done = within(card).getByRole("button", { name: "Done" });
   // what the person did, for the task's next run: optional, sent with the release
   fireEvent.change(within(card).getByRole("textbox", { name: /^Instructions \(optional\)/ }), {
@@ -62,8 +68,8 @@ test("a task whose run asks a question is answered on the task's page, as in the
   const needs = {
     notification_id: 3,
     run_id: "r1",
-    notification_type: "gate_waiting",
-    title: "gh:acme/app#1 waits for you at gate needs_human-1",
+    notification_type: "gate_waiting" as const,
+    title: "gh:acme/app#1 needs your answer",
     body: "Ship the plan?",
     task_key: "gh:acme/app#1",
     link: null,
@@ -140,7 +146,12 @@ test("an idea plans or is marked ready as it is, and does not run", async () => 
 });
 
 test("a task with a planning run open shows Planning and opens its chat", async () => {
-  const run = { id: "p1", status: "waiting", outcome: null, created_at: "2026-12-01T09:00:00Z" };
+  const run = {
+    id: "p1",
+    status: "waiting" as const,
+    outcome: null,
+    created_at: "2026-12-01T09:00:00Z",
+  };
   const planning: Schemas["TaskDetail"] = {
     ...HELD,
     state: "running",
@@ -213,7 +224,7 @@ test("the sidebar adds up every run of the task, its unknown costs counted apart
 test("a task holding a planning draft reads Open chat and offers Discard draft, confirmed", async () => {
   const stopped = {
     ...runDetail({ id: "p1", status: "finished", outcome: "stopped" }),
-    trigger: "plan",
+    trigger: "plan" as const,
     started_at: "2026-12-01T09:00:01Z",
   };
   const drafted: Schemas["TaskDetail"] = {

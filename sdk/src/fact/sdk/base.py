@@ -18,6 +18,7 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.change_set_inputs import PRDescription
+    from fact.core.comparison_data import ComparisonData, ComparisonReport
     from fact.core.experiment_stats import ExperimentData
     from fact.core.experiments import Assignment, ExperimentReport
     from fact.core.gates import (
@@ -43,6 +44,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.library_stages import ASKING_STAGES, PLANNING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
     from fact.sdk.outcomes import needs_human
     from fact.sdk.pending_gate import PendingGate
+    from fact.sdk.results_files import write_results
     from fact.sdk.review import Review
     from fact.sdk.run import Run
     from fact.sdk.run_machine import HarnessChooser
@@ -80,10 +82,12 @@ class FactWorkflow:
         """Derive the subclass's stage manifest from its stage declarations and the lifecycle stages."""
         super().__init_subclass__(**kwargs)
         workspace = tuple(s for s in WORKSPACE_STAGES if not (cls.light_workspace and s.id == SETUP_STAGE))
-        if cls.planning:
-            workspace = (*workspace, *PLANNING_STAGES)
         cls.stage_manifest = derive_manifest(
-            declarations(cls), runner=RUNNER_STAGES, workspace=workspace, asking=ASKING_STAGES
+            declarations(cls),
+            runner=RUNNER_STAGES,
+            workspace=workspace,
+            planning=PLANNING_STAGES if cls.planning else (),
+            asking=ASKING_STAGES,
         )
 
     @cached_property
@@ -123,9 +127,17 @@ class FactWorkflow:
         """Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts."""
         return await self.fact_run.experiments.analysed()
 
-    async def record_report(self, report: ExperimentReport) -> None:
-        """Record an experiment's report and recommendation as the run's `report` output (fact's built-in `analyze`)."""
+    async def analysed_comparison(self) -> ComparisonData | None:
+        """Read the comparison the analysis task names (fact's built-in `analyze`); None when it names an experiment."""
+        return await self.fact_run.experiments.analysed_comparison()
+
+    async def record_report(self, report: ExperimentReport | ComparisonReport) -> None:
+        """Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`)."""
         await self.fact_run.experiments.record_report(report)
+
+    async def write_results(self) -> None:
+        """Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`)."""
+        await write_results(self.fact_run)
 
     @property
     def prs(self) -> list[PRRef]:
@@ -269,7 +281,7 @@ def define[W: FactWorkflow](name: str) -> Callable[[type[W]], type[W]]:
             return await self.fact_run.lifecycle.run_lifecycle(run_input)
 
         run.__module__, run.__qualname__ = cls.__module__, f"{cls.__qualname__}.run"  # Temporal: defined on `cls`
-        cls.run = workflow.run(run)  # type: ignore[attr-defined]
+        cls.run = workflow.run(run)  # ty: ignore[missing-attribute] - `FactWorkflow` declares no `run`: this adds it
         return workflow.defn(name=name)(cls)
 
     return apply

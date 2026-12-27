@@ -15,11 +15,12 @@ import contextlib
 import os
 import socket
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from fact.core.db import changed_rows
 from fact.core.logging import get_logger
 from fact.core.models import Project
 from sqlalchemy import ColumnElement, or_, update
@@ -82,12 +83,12 @@ class Hold:
     async def _write(self, *where: ColumnElement[bool], **values: Any) -> bool:  # noqa: ANN401 - columns of `Project`
         async with self._sessions() as session:
             statement = update(Project).where(Project.name == self.name, *where).values(values)
-            done = await session.execute(statement.execution_options(synchronize_session=False))
+            done = await changed_rows(session, statement.execution_options(synchronize_session=False))
             await session.commit()
-            return done.rowcount == 1  # type: ignore[attr-defined]
+            return done == 1
 
     @asynccontextmanager
-    async def held(self) -> AsyncIterator[None]:
+    async def held(self) -> AsyncGenerator[None]:
         """
         Renew the hold every `RENEW` while the block runs; a renewal that finds it lost cancels the block.
 

@@ -47,6 +47,7 @@ from fact.api.starved import starved
 from fact.api.temporal_namespaces import delete_namespace
 from fact.core.budget import DaySpend
 from fact.core.db import byte_order
+from fact.core.enums import ProjectStatus, ProjectVisibility
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Repository
 from fact.core.project_config import project_pools
@@ -99,11 +100,11 @@ def _out(project: Project, repos: list[RepositoryOut], running: int, viewer: Vie
         home_repo=project.home_repo,
         path=path.as_posix() if path else None,
         repositories=repos,
-        status=project.status,
+        status=ProjectStatus(project.status).value,
         paused=project.paused,
         quiet=project.paused and not running,
-        visibility=project.visibility,
-        access=access_of(viewer, project),
+        visibility=ProjectVisibility(project.visibility).value,
+        access=access_of(viewer, project).value,
         held=_held(project),
         open_runs=running,
         config_pushes=pushes_of(settings, project),

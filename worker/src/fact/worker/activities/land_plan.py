@@ -1,7 +1,7 @@
 """
 `land_plan`, the landing half of the planning push activities (`PlanPushActivities` extends this class).
 
-`PlanPushActivities` (`fact.worker.activities.plan_push`) holds the clone, branch and token helpers it uses.
+`PlanClones` (`fact.worker.activities.plan_clones`) holds the clone and token helpers it uses.
 
 `land_plan` is the first part of a planning session's commit (`LandPlanInput`), as a `shell` step in stage `land`: each
 clone commits what it holds, fetches its default branch and merges it into the work branch; a merge conflict pushes
@@ -15,6 +15,7 @@ already, the work adds nothing, so committing again after a later failure pushes
 from fact.core.activity_contract import LAND_PLAN
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.plan_inputs import LandPlanInput, LandPlanResult
+from fact.worker.activities.plan_clones import PlanClones
 from fact.worker.activities.push_common import Clone
 from fact.worker.git_push import PushRejectedError, PushSecretError, push_branch
 from fact.worker.plan_land import (
@@ -31,7 +32,7 @@ from temporalio import activity
 LAND_STAGE = "land"
 
 
-class LandPlanActivities:
+class LandPlanActivities(PlanClones):
     """Merges the default branch into each work branch and pushes it for its PR; `PlanPushActivities` subclasses it."""
 
     @activity.defn(name=LAND_PLAN)

@@ -18,7 +18,7 @@ transport cannot send again is retried here on 502/503/504 for as long.
 
 import asyncio
 import tempfile
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -208,7 +208,7 @@ class StepReporter(StepApi):
         name: str | None = None,
         started_at: datetime | None = None,
         inputs: dict[str, Any] | None = None,
-    ) -> AsyncIterator[StepContext]:
+    ) -> AsyncGenerator[StepContext]:
         """
         Report one step attempt; `started_at` when it started before this activity (a wait over several polls).
 
@@ -276,6 +276,7 @@ class StepReporter(StepApi):
         if ctx.scrubbed or ctx.pushed_secrets:
             await self._notify_scrubbed(ctx)
         result = ctx.result
+        assert result is not None  # noqa: S101 - `finish` above sets it
         ctx.close_log()
         log_ref = None
         if ctx.step_id is not None:

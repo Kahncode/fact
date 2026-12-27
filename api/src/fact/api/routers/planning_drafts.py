@@ -40,7 +40,7 @@ from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
-from fact.core.tasks import draft_branch, is_session_task, parse_key
+from fact.core.tasks import draft_branch, is_results_chat_task, is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
@@ -156,7 +156,7 @@ async def discard(
     """
     run = await _draft_run(session, project_id, key)
     discarded = await end_draft(request, session, run, repos, DISCARDED)
-    task = await find(session, key) if is_session_task(key) else None
+    task = await find(session, key) if is_session_task(key) or is_results_chat_task(key) else None
     if task is not None and task.state == "open":
         await close_session_task(session, task, DROPPED)
     return discarded
@@ -193,6 +193,8 @@ async def discard_draft(project: str, key: str, request: Request, session: Sessi
         parse_key(key)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    if is_results_chat_task(key):  # once it changes files only an admin may: its own route asks
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{key} is a chat on results: Discard on its page ends it")
     row = await session.scalar(select(Project).where(Project.name == project))
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")

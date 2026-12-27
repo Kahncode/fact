@@ -69,8 +69,8 @@ async def test_what_agents_and_people_write_is_stored_scrubbed(app: FastAPI, cli
         assert await session.scalar(select(User.id).where(User.supabase_id == "ada")) == entry.actor
     assert stored.outputs == {"summary": SCRUBBED, "answer": {"notes": [SCRUBBED]}}
     assert entry.detail["note"] == SCRUBBED
-    read = await client.get(f"/api/v1/runs/{run_id}/outputs/proposal")
-    assert read.json()["data"] == {"create": [{"ref": "a", "title": SCRUBBED}]}
+    (read,) = (await client.get(f"/api/v1/runs/{run_id}")).json()["outputs"]
+    assert read["data"] == {"create": [{"ref": "a", "title": SCRUBBED}]}
     (message_out,) = (await client.get(f"/api/v1/runs/{run_id}/conversation")).json()
     assert message_out["body"] == SCRUBBED
 

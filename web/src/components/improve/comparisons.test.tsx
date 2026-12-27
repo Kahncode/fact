@@ -116,7 +116,8 @@ test("the report shows its next step and ranking, and its text on demand", async
   serveComparison({
     ...COMPARISON,
     report: {
-      next_step: "try_on_live_runs",
+      next_step: "try_live",
+      best_variant: "tool",
       summary: "tool costs 35% less.",
       run_id: "analysis1",
       recorded_at: "2026-12-10T19:00:00Z",
@@ -130,13 +131,32 @@ test("the report shows its next step and ranking, and its text on demand", async
   renderWithRouter(<ComparisonView project={PROJECT} id={1} />);
 
   const report = within(await screen.findByRole("region", { name: "Report" }));
-  expect(report.getByText("Try on live runs")).toBeInTheDocument();
+  expect(report.getByText("Try on live runs", { selector: "strong" })).toBeInTheDocument();
   expect(report.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
     "tool Cheaper.",
     "default Dearer.",
   ]);
   fireEvent.click(report.getByRole("button", { name: "Read the report" }));
   expect(report.getByText("Twelve runs on one past task.")).toBeInTheDocument();
+});
+
+test("Analyze asks for a stopped comparison's report, then the page says how many runs are left to score", async () => {
+  const stopped = { ...COMPARISON, state: "stopped" as const, runs_ended: 7 };
+  serveComparison(stopped);
+  server.use(
+    http.post("/api/v1/projects/{project}/comparisons/{comparison_id}/analyze", ({ response }) => {
+      serveComparison({ ...stopped, runs_left_to_score: 4 });
+      return response(201).json({ run_id: null, runs_left_to_score: 4 });
+    }),
+  );
+  renderWithRouter(<ComparisonView project={PROJECT} id={1} />);
+
+  expect(await screen.findByText("No report")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+
+  expect(await screen.findByText(/^4 runs left to score\./)).toBeInTheDocument();
+  expect(screen.queryByText("No report")).toBeNull();
+  expect(screen.getByRole("button", { name: "Analyze" })).toBeDisabled();
 });
 
 test("a benchmark task only a comparison runs says so beside its own state", async () => {

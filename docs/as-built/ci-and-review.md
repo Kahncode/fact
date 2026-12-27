@@ -127,7 +127,7 @@ A round returns at most one event per PR, the first of:
 1. `merged` or `closed`;
 2. `taken_over`: the PR's head is not one the run owns, so the run ends `needs_human` before any review is acted on;
 3. `changes_requested`: an unhandled review that requests changes;
-4. `approved`: an approval of any commit, newer than every change request;
+4. `approved`: an approval of any commit, newer than every change request, unless the run already [holds an approval](change-sets.md#deployment-approvals) of the PR's head for a deployment;
 5. `commented`: an unhandled Comment review with a body or inline comments, newer than every change request;
 6. `approval_settled`: a job that waited for a deployment approval finished.
 
@@ -159,7 +159,7 @@ Each review or comment by anyone else gets one fixed reply from `fact[bot]`, wri
 
 ### An approval
 
-An approval merges that PR alone once CI is green on its head, with the step's `merge_method`, whatever its `auto_merge` says.
+An approval merges that PR alone once CI is green on its head, with the step's `merge_method`, whatever its `auto_merge` says. While a CI job of the PR waits for a deployment approval, the run holds the approval instead ([Deployment approvals](change-sets.md#deployment-approvals)).
 
 It holds through fact's own pushes: base merges, conflict resolutions and CI fixes need no new approval. When several runs land at once, each base merge would otherwise ask for another one, over and over. After the merge, one comment links what fact pushed since the approved commit.
 

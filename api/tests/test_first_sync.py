@@ -56,7 +56,7 @@ async def _project(app: FastAPI) -> Project:
 
 async def _pass(app: FastAPI, github: MirrorGitHub, box: float = 60) -> SyncReport:
     state = app.state
-    return await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(box), project=PROJECT)  # type: ignore[arg-type]
+    return await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(box), project=PROJECT)
 
 
 async def test_a_first_sync_reads_the_issues_with_their_relations(app: FastAPI, github: MirrorGitHub) -> None:
@@ -89,7 +89,7 @@ async def test_an_issue_changed_during_its_first_sync_is_read_again(app: FastAPI
             github.issues[1].updated = int((datetime.now(UTC) - START).total_seconds() // 60) + 1
         return found
 
-    github._open_page = page  # type: ignore[method-assign]  # noqa: SLF001
+    github._open_page = page  # noqa: SLF001
     await _request(app)
 
     assert (await _pass(app, github)).first_synced
@@ -123,7 +123,7 @@ def _fail_second_page(github: MirrorGitHub) -> None:
             return httpx.Response(502, json={"message": "Bad gateway"})
         return real(request)
 
-    github.handle = handle  # type: ignore[method-assign]
+    github.handle = handle
 
 
 @pytest.mark.parametrize("cause", ["failure", "rate floor"])
@@ -158,7 +158,7 @@ async def test_a_first_sync_that_fails_stays_requested_waits_longer_each_time_an
         cursor.budgets = {}  # (the rate budget's reset came)
         await session.commit()
 
-    github.handle = MirrorGitHub.handle.__get__(github)  # type: ignore[method-assign]
+    github.handle = MirrorGitHub.handle.__get__(github)
     github.remaining = 4000
     github.compared.clear()
 

@@ -54,7 +54,8 @@ async def start_run(body: RunStart, request: Request, session: Session, backgrou
     if (resolved := getattr(request.state, "project", None)) is not None:  # none: an operator's start by key alone
         body = body.model_copy(update={"project": resolved.name})
     author = await author_of(request, session)
-    started = await start_task(request.app.state, body, session, user=viewer.user_id, author=author)
+    run_now = body.restart_of is None and not body.scheduled  # the factory's starts have their own refusals
+    started = await start_task(request.app.state, body, session, user=viewer.user_id, author=author, run_now=run_now)
     project_row = await session.scalar(select(Project).where(Project.name == started.project))
     await audit.record(session, request, "run.start", started.run_id, project=project_row)
     await session.commit()

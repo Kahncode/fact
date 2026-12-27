@@ -162,7 +162,7 @@ A pass runs these over its project:
 7. **Access**: people's roles older than their limit ([auth](auth.md)).
 8. **Sweep**: notifications that no longer apply, default branch checks, project problems, slots ended runs still hold.
 9. **Runs**: the database and Temporal brought in step, both ways.
-10. **Starts**: its due benchmark fill and experiment analyses unless it is paused, the [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, then `start_next` for its pools and those of any other project whose tasks an issue it read moved.
+10. **Starts**: its due benchmark fill, its comparisons whose runs are all done, its due experiment analyses (no fill or due analysis while it is paused), the [analyses](experiments-and-benchmarks.md#analysis) whose runs are all scored, then `start_next` for its pools and those of any other project whose tasks an issue it read moved.
 
 An onboarding project has no tasks to read; its pass makes it live once its `.fact/` is valid ([onboarding](onboarding.md)).
 

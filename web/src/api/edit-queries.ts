@@ -26,27 +26,29 @@ function useRefetchEdit() {
   return () => client.invalidateQueries({ queryKey: ["runs"] });
 }
 
+export interface EditMessage {
+  message: string;
+  /** Instead of a message, the answers to what a draft's agent asked. */
+  answers?: QuestionAnswer[];
+}
+
+export function postEdit(project: string, { message, answers = [] }: EditMessage) {
+  return answered(
+    api.POST("/api/v1/projects/{project}/edit", {
+      params: { path: { project } },
+      body: { message, answers },
+    }),
+  );
+}
+
 /**
  * AI edit: start the project's edit, or continue it (a draft resumes; an open PR gets a new session on its branch). The
- * message is the first one (empty: the agent speaks first), or the continued session's instruction.
+ * message is the first one, or the continued session's instruction.
  */
 export function useStartEdit(project: string) {
   const refetch = useRefetchEdit();
   return useMutation({
-    mutationFn: ({
-      message,
-      answers = [],
-    }: {
-      message: string;
-      /** Instead of a message, the answers to what a draft's agent asked. */
-      answers?: QuestionAnswer[];
-    }) =>
-      answered(
-        api.POST("/api/v1/projects/{project}/edit", {
-          params: { path: { project } },
-          body: { message, answers },
-        }),
-      ),
+    mutationFn: (sent: EditMessage) => postEdit(project, sent),
     onSuccess: refetch,
   });
 }

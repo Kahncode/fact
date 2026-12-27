@@ -1,20 +1,40 @@
 """
-Relaxed bounds in a file schema of the SDK API snapshot (`fact.sdk.api_snapshot`): a compatible change.
+Bounds and constraints in a file schema of the SDK API snapshot (`fact.sdk.api_snapshot`).
 
 A project writes `.fact/project.yaml` and its schedule files, and fact reads them: a bound fact loosens on a number
 (`probability > 0` become `probability >= 0`, a maximum raised, a bound dropped) still accepts every file that loaded,
 so it is an addition, as a signature that only adds keyword-only parameters is. `relaxed` gives the published schema
 the live bounds of each such node, so the structural compare (`fact.core.schema_diff`) sees no removal there; a bound
-made tighter stays a breaking change.
+made tighter stays a breaking change. So is a constraint added where there was none (`added_constraints`): the
+structural compare sees only a new key, yet a file that loaded may now be refused.
 """
 
 from typing import Any
+
+from fact.core import schema_diff
 
 type Json = Any
 
 LOWER = ("minimum", "exclusiveMinimum")
 UPPER = ("maximum", "exclusiveMaximum")
 BOUNDS = (*LOWER, *UPPER)
+CONSTRAINTS = (
+    *BOUNDS,
+    "multipleOf",
+    "minLength",
+    "maxLength",
+    "pattern",
+    "format",
+    "enum",
+    "const",
+    "minItems",
+    "maxItems",
+    "uniqueItems",
+    "minProperties",
+    "maxProperties",
+)  # and `additionalProperties: false`
+NAMED = ("properties", "patternProperties", "$defs")  # their keys are names a schema chooses, not keywords
+VALUES = ("default", "examples")  # values, not schemas
 
 
 def _bound(node: dict[str, Json], keys: tuple[str, str]) -> tuple[float, bool] | None:
@@ -56,3 +76,26 @@ def relaxed(published: Json, live: Json) -> Json:
             node |= {key: live[key] for key in BOUNDS if key in live}
         return node
     return published
+
+
+def added_constraints(published: Json, live: Json, path: str) -> list[str]:
+    """
+    List each constraint `live` adds to a node `published` already had, as `fact.core.schema_diff` words an addition.
+
+    A new property or definition brings its own constraints, so it is not walked. Lists (`anyOf`) are not either: the
+    structural compare already counts any change to one of their items as breaking.
+    """
+    if not (isinstance(published, dict) and isinstance(live, dict)):
+        return []
+    added = [key for key in CONSTRAINTS if key in live and key not in published]
+    if live.get("additionalProperties") is False and "additionalProperties" not in published:
+        added.append("additionalProperties")
+    found = [f"added {path}/{key}" for key in added]
+    for key, value in published.items():
+        child = f"{path}/{schema_diff.escape(key)}"
+        if key in NAMED:
+            for name, node in value.items():
+                found += added_constraints(node, live.get(key, {}).get(name), f"{child}/{schema_diff.escape(name)}")
+        elif key not in VALUES:
+            found += added_constraints(value, live.get(key), child)
+    return found

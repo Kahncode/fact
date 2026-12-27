@@ -19,7 +19,7 @@ from fact.core.db import create_engine, database_url, session_factory
 from fact.core.enums import RunStatus
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
-from sqlalchemy import func, select
+from sqlalchemy import NotNullable, func, select
 
 _DURATION = re.compile(r"^(\d+)([smhdw])$")
 _UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days", "w": "weeks"}
@@ -50,7 +50,9 @@ async def _runs(settings: Settings, cutoff: datetime) -> Runs:
         async with session_factory(engine)() as session:
             rows = (
                 await session.execute(
-                    select(Run.id, Run.ended_at).where(Run.status == RunStatus.FINISHED, Run.ended_at.is_not(None))
+                    select(Run.id, NotNullable(Run.ended_at)).where(
+                        Run.status == RunStatus.FINISHED, Run.ended_at.is_not(None)
+                    )
                 )
             ).all()
             open_runs = await session.scalar(

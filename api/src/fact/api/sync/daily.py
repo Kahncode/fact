@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run_files import delete_old_files
 from fact.api.webhooks.deliveries import prune_deliveries
+from fact.core.db import changed_rows
 from fact.core.logging import get_logger
 from fact.core.task_mirror_models import SyncLease
 from sqlalchemy import or_, update
@@ -40,16 +41,17 @@ async def run_daily(state: State, now: datetime, stopped: Callable[[], bool] = l
         elif row.started_at is not None and now - row.started_at < EVERY:
             return row.started_at + EVERY - now
         due = or_(SyncLease.started_at.is_(None), SyncLease.started_at <= now - EVERY)
-        taken = await session.execute(
+        taken = await changed_rows(
+            session,
             update(SyncLease)
             .where(SyncLease.name == DAILY, due)
             .values(started_at=now)
-            .execution_options(synchronize_session=False)
+            .execution_options(synchronize_session=False),
         )
-        if taken.rowcount:  # type: ignore[attr-defined] - one transaction: a failure leaves the day's work due
+        if taken:  # one transaction: a failure leaves the day's work due
             log.info("task_sync_daily_done", pruned_deliveries=await prune_deliveries(session, now))
         await session.commit()
-    if taken.rowcount:  # type: ignore[attr-defined]
+    if taken:
         await _old_files(state, now, stopped)
     return EVERY
 

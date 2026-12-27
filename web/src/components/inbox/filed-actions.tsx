@@ -7,7 +7,7 @@ import { planLabel } from "@/lib/planning-draft";
 import { taskStatus } from "@/lib/task-status";
 
 // A filed task's inbox item (`task_filed`, docs/spec/notifications.md, Notifications) has two actions while
-// its task is an idea or a planned task: Plan, which opens its chat and starts nothing (Open chat once that chat has
+// its task is an idea or a planned task: Plan, which starts its chat (Open chat once that chat has
 // started, as on its page), and Drop. A filed task is mostly an idea nobody asked for: the person turns
 // it into work or clears it there without opening the task. Either resolves the item (a run of the task, or its
 // closing). No other notification type offers them.

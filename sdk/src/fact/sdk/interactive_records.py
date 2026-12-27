@@ -53,6 +53,7 @@ class InteractiveRecords(Component):
         super().__init__(run)
         self._session: Session | None = None
         self._actions: list[SessionAction] = []
+        self._ahead: list[SessionAction] | None = []  # a chat's messages before its step opened; None once it did
         self._messages = 0  # recorded in this run: each message's key
         self._clock: TurnClock | None = None  # the running turn's, from the person's message
         self._saving: asyncio.Task[None] | None = None  # the last turn's checkpoint and check, after its reply

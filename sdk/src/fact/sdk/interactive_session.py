@@ -11,6 +11,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.chat_questions import ChatQuestion
     from fact.core.enums import StepExecutor
     from fact.core.gates import (
+        ALREADY_CHANGES,
         QueuedMessage,
         SessionAction,
         SessionActionType,
@@ -21,6 +22,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import Harness
     from fact.core.types import RunInput
     from fact.sdk.interactive_choices import checked_choices, pick_refusal
+    from fact.sdk.interactive_early import EarlyMessages
     from fact.sdk.interactive_turns import commit_refusal, edit_refusal, missing_commit_title
     from fact.sdk.script import Script
     from fact.sdk.steps import Step
@@ -44,6 +46,10 @@ class Interactive[O: BaseModel](Step):
     passed is on the session's status, and a commit is refused until the last one passed (instead of the agent saying
     its plan is complete). `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
 
+    `discusses_first`: the chat starts as a discussion, whose turns may change no file at all (one that did is undone and
+    pushes nothing), with no check and no commit, and may end as one. The person's `change` (an ending of the chat's,
+    `fact.core.gates.SessionActionType.CHANGE`) makes `paths`, `check` and the commit hold from its own turn on.
+
     `choices` offers the person several harnesses by name, the first the default, instead of one `harness`
     (`fact.sdk.interactive_choices`): each must declare `resume`.
     """
@@ -63,6 +69,7 @@ class Interactive[O: BaseModel](Step):
         check: Script[Any, Any] | None = None,
         commit_label: str = "Commit plan",
         choices: Mapping[str, Harness] | None = None,
+        discusses_first: bool = False,
     ) -> None:
         super().__init__(label, StepExecutor.AGENT)
         self.choices = checked_choices(label, choices, harness)  # by name, the default first; empty: none
@@ -83,6 +90,7 @@ class Interactive[O: BaseModel](Step):
         self.paths = tuple(paths or ())  # the only paths its turns may change; empty: any
         self.check = check  # run after each turn; a commit waits for it to pass
         self.commit_label = commit_label
+        self.discusses_first = discusses_first  # no turn changes a file before the person's `change`
 
     @property
     def prompt(self) -> str:
@@ -96,16 +104,16 @@ class Interactive[O: BaseModel](Step):
 
 
 @dataclass
-class Session:
+class Session[O: BaseModel]:
     """The state of the interactive step the run is in."""
 
-    step: Interactive[Any]
-    apply: Apply[Any] | None
-    commit: Commit[Any] | None = None
+    step: Interactive[O]
+    apply: Apply[O] | None
+    commit: Commit[O] | None = None
     state: SessionState = SessionState.THINKING
     turns: int = 0
     reply: str = ""
-    output: BaseModel | None = None
+    output: O | None = None
     session_id: str | None = None
     applied: dict[str, Any] | None = None  # what the last Apply wrote, when its result is a model
     notes: list[str] = field(default_factory=list)  # for the agent, with the next message: Applies, bad outputs
@@ -121,6 +129,9 @@ class Session:
     check_summary: str | None = None
     phase: SessionPhase | None = None  # where the running turn is (`state` thinking)
     queued: QueuedMessage | None = None  # the message sent while a turn ran: the next turn's, once this one ends
+    # the messages sent before the agent's first reply, which join its first turn; None once it replied, or for a
+    # restored draft, whose agent already did
+    early: EarlyMessages | None = None
     choice: str | None = None  # the step's choice its turns run on (`Interactive.choices`); None: it offers none
     # a planning session's work branch changes files against the default branch, as its last checkpoint read: its
     # proposal then needs a commit subject (`fact.sdk.interactive_turns.missing_commit_title`)
@@ -128,6 +139,7 @@ class Session:
     title_asked: bool = False  # the planner was asked for its commit subject since the person's last message
     saving: bool = False  # the last turn's checkpoint and check run, in the background (`fact.sdk.interactive_saves`)
     fixes: int = 0  # the agent's own turns on a failed check since the person's last message
+    discussing: bool = False  # its turns may change nothing yet (`Interactive.discusses_first`), until a `change`
     fix_due: bool = False  # the last check failed and the agent fixes it next, unless the person writes first
 
     @property
@@ -145,6 +157,8 @@ class Session:
         """Say why the commit cannot run now; None when it can. `run`: the run's input, whose task the plan is about."""
         if self.questions:
             return "the agent asked a question: answer it first"
+        if self.discussing:
+            return "nothing is changed yet: this chat is still a discussion"
         check = self.step.check
         return commit_refusal(
             self.output,
@@ -172,9 +186,11 @@ class Session:
             check_summary=self.check_summary,
             phase=self.phase if self.state == SessionState.THINKING else None,
             queued=self.queued,
+            joins_turn=self.early is not None,
             choice=self.choice,
             saving=self.saving,
             questions=self.questions,
+            discussing=self.discussing,
         )
 
 
@@ -182,7 +198,7 @@ def action_refusal(session: Session, action: SessionAction, run: RunInput) -> st
     """
     Say why the step cannot take `action` now; None when it can. `run`: the run's input (its task, a commit's subject).
 
-    A message while a turn runs is taken (queued, `Session.queued`); Cancel only while one is queued. While the last
+    A message while a turn runs is taken (queued, `Session.queued`, or joining the first turn, `Session.early`); Cancel only while one is queued. While the last
     turn's save runs, a message and an edit are taken, Commit, Pause, Apply and Finish refused. A message's pick
     (`SessionAction.choice`) is checked against the chat's current choice (`fact.sdk.interactive_choices`).
     """
@@ -218,6 +234,10 @@ def _waiting_refusal(session: Session, action: SessionAction, run: RunInput) -> 
     match action.action:
         case SessionActionType.EDIT:
             return edit_refusal(session.step.output, session.step.id, action.output)
+        case SessionActionType.CHANGE if not session.discussing:
+            return ALREADY_CHANGES
+        case SessionActionType.CHANGE if not action.text.strip():
+            return "the change says nothing to do"
         case SessionActionType.COMMIT if session.commit is None:
             return f"{session.step.id} has nothing to commit"
         case SessionActionType.COMMIT:

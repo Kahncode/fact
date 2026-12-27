@@ -49,11 +49,25 @@ test("a failed turn says so and links to its step, with what failed in the backg
       event: "notice",
       notice_type: "background_task",
       text: "Background task started: build (task b1)",
+      background_task: {
+        task_id: "b1",
+        task_type: "command",
+        task_status: "started",
+        description: "build",
+        tool_call_id: "t1",
+      },
     },
     {
       event: "notice",
       notice_type: "background_task",
       text: "Background task failed: build (task b1)",
+      background_task: {
+        task_id: "b1",
+        task_type: "command",
+        task_status: "failed",
+        description: "build",
+        tool_call_id: "t1",
+      },
     },
   ];
   const text = events.map((event) => `${JSON.stringify(event)}\n`).join("");

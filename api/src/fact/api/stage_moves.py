@@ -43,7 +43,7 @@ def _sequence(project_id: int, workflow_type: str, manifest: Manifest, passed_ov
     )
 
 
-def _pairs(sequence: Subquery, boxed: Collection[str]) -> Select[tuple[str, str]]:
+def _pairs(sequence: Subquery, boxed: Collection[str]) -> Select[str, str]:
     source, target = sequence.c.source, sequence.c.target
     return select(source, target).where(
         source.is_not(None), source != target, or_(source.not_in(boxed), target.in_(boxed))

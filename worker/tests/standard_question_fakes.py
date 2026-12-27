@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, field
+from typing import Any
 
 from fact.core.activity_contract import APP_SLUG, WAIT_FOR_ANSWER
 from fact.core.enums import StepOutcome
@@ -13,9 +14,13 @@ SLUG = "sofact-dev"
 HEARTBEAT_S = 0.05
 
 
-def blocked(question: str = "", session: str = "s-1", blocker: str = "", action: str = "") -> StepResult:
+def blocked(
+    question: str = "", session: str = "s-1", blocker: str = "", action: str = "", options: list[dict] | None = None
+) -> StepResult:
     """Return a blocked implement session, asking `question`, the `action` steps, and giving `blocker` (none if empty)."""
-    outputs = {"status": "blocked", "summary": "stuck"}
+    outputs: dict[str, Any] = {"status": "blocked", "summary": "stuck"}
+    if options:
+        outputs["options"] = options
     if question:
         outputs["question"] = question
     if action:
@@ -46,12 +51,12 @@ class FakeQuestionSteps:
 
     @activity.defn(name=APP_SLUG)
     async def app_slug(self, spec: AppSlugInput) -> str:
-        self._call(APP_SLUG, spec)  # type: ignore[attr-defined] - from `FakePRSteps`
+        self._call(APP_SLUG, spec)
         return SLUG
 
     @activity.defn(name=WAIT_FOR_ANSWER)
     async def wait_for_answer(self, spec: WaitForAnswerInput) -> list[Comment]:
-        self._call(WAIT_FOR_ANSWER, spec)  # type: ignore[attr-defined] - from `FakePRSteps`
+        self._call(WAIT_FOR_ANSWER, spec)
         if self.issue_answers:
             return self.issue_answers.pop(0)
         while True:  # nobody answers on the issue: only a cancellation ends it

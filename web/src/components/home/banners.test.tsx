@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { ProblemBanner } from "@/components/home/banners";
+import { EDIT_KEY, serveEditStart } from "@/test/chat-start";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -78,6 +79,7 @@ function serve(problems: Schemas["ProjectProblem"][]) {
 
 test("an admin sees a refused config with no version running as an error banner with Fix with AI", async () => {
   serve([REFUSED, PAUSED]);
+  const sent = serveEditStart();
   const { router } = renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
 
   const banner = await screen.findByRole("status");
@@ -91,10 +93,11 @@ test("an admin sees a refused config with no version running as an error banner 
   });
   fireEvent.click(fix);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/chats/edit");
+    expect(router.state.location.pathname).toBe(
+      `/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`,
+    );
   });
-  const message = router.state.location.state.message ?? "";
-  expect(message).toContain("ImportError: cannot import name 'gate'");
+  expect(sent).toEqual([expect.stringContaining("ImportError: cannot import name 'gate'")]);
 });
 
 test("a member sees the same banner with no action", async () => {
@@ -193,6 +196,29 @@ test("no runner connected leads an admin to connect one", async () => {
   expect(within(banner).getByRole("link", { name: "Connect a runner" })).toHaveAttribute(
     "href",
     "/projects/acme/settings#runners",
+  );
+});
+
+test("a repository GitHub refuses links its Inbox item, for a member too", async () => {
+  serve([
+    projectProblem({
+      case: "access_refused",
+      severity: "error",
+      title: "GitHub refuses fact a repository of acme: nothing in this project runs.",
+      detail: "project acme: cannot read its home example/acme",
+      notification_id: 7,
+      error: "project acme: cannot read its home example/acme",
+      reason: "",
+    }),
+  ]);
+  renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
+  const banner = await screen.findByRole("status");
+  expect(banner).toHaveTextContent(
+    "See the refusal: project acme: cannot read its home example/acme",
+  );
+  expect(within(banner).getByRole("link", { name: "See the refusal" })).toHaveAttribute(
+    "href",
+    "/projects/acme/inbox?item=7",
   );
 });
 

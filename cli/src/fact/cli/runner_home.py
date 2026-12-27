@@ -7,6 +7,7 @@ from typing import Any
 
 import yaml
 from dotenv import dotenv_values
+from fact.core.atomic_files import write_whole
 from fact.core.runner_home import DATA_DIR_VAR
 from fact.core.runner_settings import RunnerSettings
 from fact.core.settings import CONFIG_VAR, reset_settings
@@ -40,8 +41,7 @@ class Home:
     def write(self, data: dict[str, Any]) -> None:
         """Write `fact.yaml` whole, once its `runner` section validates."""
         RunnerSettings.model_validate(data.get("runner", {}))
-        self.folder.mkdir(parents=True, exist_ok=True)
-        _replace(self.config, yaml.safe_dump(data, sort_keys=False))
+        write_whole(self.config, yaml.safe_dump(data, sort_keys=False))
 
     def entries(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         """Return `runner.pools` of `data`, made a list in it."""
@@ -66,8 +66,7 @@ class Home:
         kept = [line for line in lines if not pattern.match(line)]
         if value is not None:
             kept.append(f"{name}={value}")
-        file.parent.mkdir(parents=True, exist_ok=True)
-        _replace(file, "".join(f"{line}\n" for line in kept), private=True)
+        write_whole(file, "".join(f"{line}\n" for line in kept), private=True)
 
     def token(self, entry: dict[str, Any]) -> str | None:
         """Return the token of `entry` (the variable its `token_env` names: `.env`, else the environment)."""
@@ -83,16 +82,6 @@ class Home:
         while TOKEN_VAR.format(n) in used:
             n += 1
         return TOKEN_VAR.format(n)
-
-
-def _replace(path: Path, text: str, *, private: bool = False) -> None:
-    """Write `path` through a temporary file, so a runner reading it never sees half of it; `private`: its owner's only."""
-    temporary = path.with_name(f".{path.name}.tmp")
-    if private and os.name != "nt":  # before the secrets are in it
-        temporary.touch(mode=0o600)
-        temporary.chmod(0o600)
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
 
 
 def use_home(folder: Path) -> None:

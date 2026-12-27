@@ -7,6 +7,7 @@ a light workspace, as a local clone of the read-only repository cache at `/repos
 
 from collections.abc import Mapping, Sequence
 from pathlib import PurePath, PurePosixPath
+from typing import TYPE_CHECKING
 
 from fact.core.logging import get_logger
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
@@ -17,6 +18,9 @@ from fact.worker.runners.local_clones import commit_identity
 from fact.worker.runners.repo_cache import clone
 from fact.worker.runners.workspace_files import SHALLOW_CLONE, WORKSPACE_MD, folder
 
+if TYPE_CHECKING:
+    from fact.worker.runners.docker import DockerRunner
+
 log = get_logger(__name__)
 
 
@@ -24,7 +28,7 @@ class DockerClones:
     """The clones of `DockerRunner`, which subclasses it and runs their git (`_run`, `_git`, `_token_env`)."""
 
     async def _finished_workspace(
-        self, spec: WorkspaceSpec, container: str, root: PurePosixPath = WORKSPACE
+        self: DockerRunner, spec: WorkspaceSpec, container: str, root: PurePosixPath = WORKSPACE
     ) -> WorkspaceHandle | None:
         """
         Read back the handle of a workspace an earlier attempt finished (`WORKSPACE.md` written); None otherwise.
@@ -48,7 +52,7 @@ class DockerClones:
         return self._handle(spec, branches, root, shared)
 
     def _handle(
-        self,
+        self: DockerRunner,
         spec: WorkspaceSpec,
         branches: dict[str, str],
         root: PurePosixPath = WORKSPACE,
@@ -59,7 +63,7 @@ class DockerClones:
             run_id=spec.run_id, root=str(root), task_queue=self.task_queue, repos=repos, branches=branches
         ).model_copy(update={"job_started_at": self.job_started_at, "container": container, "dry": spec.dry})
 
-    async def _clone(self, spec: WorkspaceSpec, repo: RepoCheckout, full_names: Sequence[str]) -> str:
+    async def _clone(self: DockerRunner, spec: WorkspaceSpec, repo: RepoCheckout, full_names: Sequence[str]) -> str:
         """
         Clone in full (LFS included) and check out the task branch: from `origin/<branch>` if pushed, else new.
 
@@ -91,7 +95,7 @@ class DockerClones:
         return repo.branch
 
     async def _worktree(
-        self,
+        self: DockerRunner,
         spec: WorkspaceSpec,
         repo: RepoCheckout,
         blobless: Mapping[str, bool],

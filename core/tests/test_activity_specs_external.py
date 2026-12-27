@@ -59,10 +59,12 @@ INSIDE = {
     names.PAUSE_MISCONFIGURED_POOL,  # its machine's state, as true for a dry run: unpaused, it would meet the error again
     names.RECORD_SCORES,  # the scoring run's own result: scores of its project's runs
     names.RECORD_EXPOSURE,  # the run's own bookkeeping: that it reached an experiment's branch
+    names.READ_COMPARISON,
     names.READ_EXPERIMENT,
     names.CLASSIFY_SIGNALS,
     names.DESCRIBE_CHANGE_SET,
     names.WRITE_CI_LOGS,
+    names.WRITE_RESULTS,
     names.WAIT_FOR_CI,
     names.WAIT_FOR_REVIEW,
     names.RECORD_RUN_STARTED,

@@ -36,6 +36,7 @@ from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
 from fact.core.task_mirror_models import MirroredTask, TaskLinkType
 from fact.core.tasks import GitHubIssuesSource, parse_key
 from fact.core.tasks.events import hold
@@ -114,7 +115,8 @@ async def close_finished_parents(ctx: SyncContext) -> list[str]:
 
 
 def _close(row: MirroredTask) -> None:
-    row.state, row.close_reason = "closed", "completed"
+    if row.state != "closed":  # a webhook may have mirrored it already, with GitHub's own closing time
+        row.close("completed", utcnow())
 
 
 def unreadable_reference(row: MirroredTask, rows: Rows, synced: SyncedRepos) -> str | None:

@@ -52,7 +52,7 @@ class FakeSchedules:
             return SimpleNamespace(schedule=self.temporal.schedules[self.schedule_id])
 
         async def update(self, replace: object) -> None:
-            update: ScheduleUpdate = replace(None)  # type: ignore[operator]
+            update: ScheduleUpdate = replace(None)
             self.temporal.schedules[self.schedule_id] = update.schedule
 
         async def delete(self) -> None:

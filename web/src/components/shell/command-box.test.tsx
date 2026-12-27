@@ -17,7 +17,6 @@ const TASK: Schemas["SearchTask"] = {
   project: "acme",
   state: "ready",
   updated_at: null,
-  can_start: true,
 };
 
 beforeEach(() => {
@@ -94,7 +93,7 @@ test("a closed task found is listed after the open one, marked closed", async ()
     http.get("/api/v1/search", ({ response }) =>
       response(200).json({
         projects: [],
-        tasks: [TASK, { ...closed, can_start: false }],
+        tasks: [TASK, closed],
         runs: [],
       }),
     ),

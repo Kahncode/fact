@@ -148,7 +148,7 @@ def _comment(comment_id: int, comment_type: str, in_reply_to: int | None = None)
         body="Rename it",
         created_at=PUSHED,
         in_reply_to=in_reply_to,
-    )  # type: ignore[arg-type]
+    )
 
 
 async def test_replies_go_in_their_thread_or_on_the_pr_once_each(private_key: str) -> None:

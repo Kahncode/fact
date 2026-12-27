@@ -5,24 +5,22 @@ The repositories the fact GitHub App reaches: every one across its installations
 `installation_token`.
 """
 
-from collections.abc import Callable, Coroutine
-from typing import Any
+from typing import TYPE_CHECKING
 
 import httpx
-from fact.core.github.app_models import InstallationToken, split_full_name
+from fact.core.github.app_models import split_full_name
 from fact.core.github.client import GitHubError
 from fact.core.github.pages import GitHubListTooLongError, pages
 from fact.core.logging import get_logger
+
+if TYPE_CHECKING:
+    from fact.core.github.app import GitHubApp
 
 log = get_logger(__name__)
 
 
 class GitHubAppRepositories:
-    app_jwt: Callable[[], str]
-    api_client: Callable[..., httpx.AsyncClient]
-    installation_token: Callable[[str], Coroutine[Any, Any, InstallationToken]]
-
-    async def is_public(self, full_name: str) -> bool:
+    async def is_public(self: GitHubApp, full_name: str) -> bool:
         """
         Read now whether `owner/repo` is public on GitHub, through an installation token for it; nothing is cached.
 
@@ -34,7 +32,7 @@ class GitHubAppRepositories:
             body = (await client.get(f"/repos/{owner}/{repo}")).json()
         return body.get("private") is False and body.get("visibility", "public") == "public"
 
-    async def reachable_repositories(self) -> list[str]:
+    async def reachable_repositories(self: GitHubApp) -> list[str]:
         """
         List every repository the App can reach, `owner/repo` sorted case-insensitively, across its installations.
 
@@ -56,7 +54,7 @@ class GitHubAppRepositories:
             raise failures[0]
         return sorted(set(names), key=str.lower)
 
-    async def _installation_repositories(self, installation_id: int) -> list[str]:
+    async def _installation_repositories(self: GitHubApp, installation_id: int) -> list[str]:
         async with self.api_client(self.app_jwt()) as client:
             body = {"permissions": {"metadata": "read"}}
             answer = (await client.post(f"/app/installations/{installation_id}/access_tokens", json=body)).json()

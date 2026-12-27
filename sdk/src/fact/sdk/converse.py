@@ -21,6 +21,7 @@ records no checkpoint step.
 from collections.abc import Sequence
 from datetime import datetime
 
+from fact.sdk.run_machine import HarnessChooser
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
@@ -117,14 +118,14 @@ class ConverseSteps(Component):
         review_id: int | None = None,
         mentioning_app: bool = False,
         context: str = "",
-        harness: Harness | None = None,
+        harness: Harness | HarnessChooser | None = None,
     ) -> Conversation:
         """
         Read the people's comments on PR (or issue) `number` since `since`, answer them in one session, post its replies.
 
         `context` goes before the comments in the session's `$context`. With `review_id`, that review's body and
         comments are read whatever `since` says. With `mentioning_app`, only the comments that mention the App. `harness`
-        is the session's (`fact.sdk.harness`); None, the workflow's.
+        is the session's (`fact.sdk.harness`), or a chooser of it; None, the workflow's.
         """
         run_id = self.run.input.run_id
         spec = CollectCommentsInput(

@@ -2,6 +2,7 @@
 
 import os
 import re
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any
 
@@ -37,5 +38,5 @@ def expand_env_vars(obj: Any) -> Any:  # noqa: ANN401
 
 
 class _ExpandingYamlSource(YamlConfigSettingsSource):
-    def _read_file(self, file_path: Path) -> dict[str, Any]:
+    def _read_file(self, file_path: Path | Traversable) -> dict[str, Any]:
         return expand_env_vars(super()._read_file(file_path))

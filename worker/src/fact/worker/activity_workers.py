@@ -37,7 +37,11 @@ type Activity = Callable[..., Any]
 
 def activity_name(fn: Activity) -> str:
     """Return the name `fn` is registered under (its `@activity.defn` name)."""
-    return activity._Definition.must_from_callable(fn).name  # noqa: SLF001 - Temporal has no public accessor
+    name = activity._Definition.must_from_callable(fn).name  # noqa: SLF001 - Temporal has no public accessor
+    if name is None:
+        msg = f"{fn!r} is a dynamic activity: each of fact's has a name"
+        raise ValueError(msg)
+    return name
 
 
 def by_zone(activities: Sequence[Activity]) -> dict[Zone, list[Activity]]:

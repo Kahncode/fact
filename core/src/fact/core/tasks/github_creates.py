@@ -7,13 +7,9 @@ read before it is written, so writing one again changes nothing. A marker (`fact
 only in an issue or a comment the App's bot user wrote: anyone can type one into their own.
 """
 
-from collections.abc import Callable, Coroutine
-from contextlib import AbstractAsyncContextManager
-from typing import Any
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 
-import httpx
-from fact.core.github.access import GitHubAccess
 from fact.core.github.app_models import split_full_name
 from fact.core.github.authorship import app_bodies, by_app
 from fact.core.github.client import GitHubNotFoundError
@@ -21,6 +17,9 @@ from fact.core.github.pages import pages
 from fact.core.logging import get_logger
 from fact.core.tasks.base import parse_key
 from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, PLANNED_LABEL, READY_LABEL, issue_key
+
+if TYPE_CHECKING:
+    from fact.core.tasks.github_issues import GitHubIssuesSource
 
 log = get_logger(__name__)
 
@@ -43,12 +42,7 @@ def _path(key: str) -> tuple[str, str]:
 
 
 class GitHubIssueCreates:
-    repo: str
-    app: GitHubAccess
-    _client: Callable[[str], AbstractAsyncContextManager[httpx.AsyncClient]]
-    _issue: Callable[[str], Coroutine[Any, Any, dict[str, Any] | None]]
-
-    async def find_marked(self, markers: list[str]) -> dict[str, str]:
+    async def find_marked(self: GitHubIssuesSource, markers: list[str]) -> dict[str, str]:
         """
         Key of the issue of this repository whose body holds each marker, open or closed; a marker none holds is left out.
 
@@ -72,7 +66,7 @@ class GitHubIssueCreates:
                     break
         return found
 
-    async def create(self, title: str, body: str, labels: list[str]) -> str:
+    async def create(self: GitHubIssuesSource, title: str, body: str, labels: list[str]) -> str:
         """Create an issue in this repository; return its key."""
         owner, name = split_full_name(self.repo)
         async with self._client(self.repo) as client:
@@ -82,13 +76,13 @@ class GitHubIssueCreates:
         log.info("task_created", task_key=key, labels=labels)
         return key
 
-    async def read_body(self, key: str) -> str:
+    async def read_body(self: GitHubIssuesSource, key: str) -> str:
         """Return the issue's body as it is now."""
         repo, path = _path(key)
         async with self._client(repo) as client:
             return str((await client.get(path)).json().get("body") or "")
 
-    async def edit(self, key: str, *, title: str | None = None, body: str | None = None) -> None:
+    async def edit(self: GitHubIssuesSource, key: str, *, title: str | None = None, body: str | None = None) -> None:
         """Change the issue's title and body; None keeps one."""
         fields = {k: v for k, v in {"title": title, "body": body}.items() if v is not None}
         if not fields:
@@ -98,14 +92,14 @@ class GitHubIssueCreates:
             await client.patch(path, json=fields)
         log.info("task_edited", task_key=key, fields=sorted(fields))
 
-    async def _database_id(self, key: str) -> int:
+    async def _database_id(self: GitHubIssuesSource, key: str) -> int:
         issue = await self._issue(key)
         if issue is None:
             msg = f"GitHub has no issue {key}"
             raise ValueError(msg)
         return int(issue["id"])
 
-    async def set_parent(self, key: str, parent: str) -> None:
+    async def set_parent(self: GitHubIssuesSource, key: str, parent: str) -> None:
         """Make issue `key` a sub-issue of `parent`, moving it from another parent; nothing if it already is."""
         repo, path = _path(key)
         async with self._client(repo) as client:
@@ -122,7 +116,7 @@ class GitHubIssueCreates:
             await client.post(f"{parent_path}/sub_issues", json=payload)
         log.info("task_parent_set", task_key=key, parent=parent)
 
-    async def add_blocker(self, key: str, blocker: str) -> None:
+    async def add_blocker(self: GitHubIssuesSource, key: str, blocker: str) -> None:
         """Mark issue `key` blocked by `blocker`; nothing if it already is."""
         repo, path = _path(key)
         url = f"{path}/dependencies/blocked_by"
@@ -133,7 +127,7 @@ class GitHubIssueCreates:
             await client.post(url, json={"issue_id": await self._database_id(blocker)})
         log.info("task_blocker_added", task_key=key, blocker=blocker)
 
-    async def supersede(self, key: str, comment: str, marker: str) -> None:
+    async def supersede(self: GitHubIssuesSource, key: str, comment: str, marker: str) -> None:
         """
         Close issue `key` as not planned, after a comment (`comment`, holding `marker`) linking what replaces it.
 

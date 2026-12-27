@@ -27,6 +27,7 @@ from fact.core.exposures import RunExposure
 from fact.core.models import Run
 from sqlalchemy import (
     ColumnElement,
+    CompoundSelect,
     Select,
     and_,
     case,
@@ -115,6 +116,12 @@ async def tasks_of(session: AsyncSession, comparison_ids: Sequence[int]) -> dict
     return found
 
 
+async def scope_by_id(session: AsyncSession, comparison_id: int) -> Scope:
+    """Return the comparison's scope over its tasks not left out."""
+    row = await session.get_one(Comparison, comparison_id)
+    return scope_of(row, (await tasks_of(session, [row.id]))[row.id])
+
+
 async def open_scopes(session: AsyncSession, project_id: int) -> dict[int, Scope]:
     """Return the scope of each comparison of the project still going, by id, the oldest first."""
     query = select(Comparison).where(Comparison.project_id == project_id, Comparison.ended_at.is_(None))
@@ -141,7 +148,7 @@ def _of_scope(scope: Scope) -> ColumnElement[bool]:
     return found if scope.ended_at is None else and_(found, Run.created_at <= scope.ended_at)
 
 
-def _placed(scope: Scope, *where: ColumnElement[bool]) -> Select[Any]:
+def _placed(scope: Scope, *where: ColumnElement[bool]) -> Select[int, str, Any, Any]:
     """Select the scope's runs matching `where`, each with its arm and its place among those of its task and arm."""
     place = func.row_number().over(partition_by=(Run.task_key, _ARM), order_by=(Run.created_at, Run.id))
     return (
@@ -152,7 +159,7 @@ def _placed(scope: Scope, *where: ColumnElement[bool]) -> Select[Any]:
     )
 
 
-def counted_ids(scope: Scope) -> Select[Any]:
+def counted_ids(scope: Scope) -> Select[Any, Any, Any]:
     """Select the runs that count for the scope: `scope_id`, `run_id` and `arm`."""
     placed = _placed(scope, _COUNTS).subquery()
     return select(placed.c.scope_id, placed.c.run_id, placed.c.arm).where(placed.c.place <= scope.runs_each)
@@ -194,10 +201,10 @@ async def progress_of(session: AsyncSession, scopes: Sequence[Scope]) -> dict[in
     return {scope.id: found.get(scope.id, Progress()) for scope in scopes}
 
 
-def listed_ids(scope: Scope) -> Select[Any]:
+def listed_ids(scope: Scope) -> CompoundSelect[Any, Any, Any]:
     """Select the runs a comparison lists: those that count, and those stopped since it started."""
     stopped = _placed(scope, ~_COUNTS, Run.created_at >= scope.started_at).subquery()
-    return union_all(counted_ids(scope), select(stopped.c.scope_id, stopped.c.run_id, stopped.c.arm))  # type: ignore[return-value]
+    return union_all(counted_ids(scope), select(stopped.c.scope_id, stopped.c.run_id, stopped.c.arm))
 
 
 def unreached(runs: Sequence[CountedRun]) -> set[str]:

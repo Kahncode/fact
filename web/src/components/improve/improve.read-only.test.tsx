@@ -31,7 +31,7 @@ const VIEWS: [string, ReactElement, string[]][] = [
   [
     "an experiment",
     <ExperimentView project={PROJECT} name="verify_tool" />,
-    ["Run on a task", "Compare", "Analyze", "Ship", "Stop"],
+    ["Run on a task", "Compare", "Analyze", "Ship", "Drop"],
   ],
   ["Scorers", <ScorersView project={PROJECT} />, ["New scorer", "Score past runs"]],
   [
@@ -84,7 +84,7 @@ test("a viewer sees New comparison's fields off, saying why", async () => {
 
 const AI_EDITS: [string, ReactElement, string[]][] = [
   ["Experiments", <ExperimentsView project={PROJECT} />, ["New experiment"]],
-  ["an experiment", <ExperimentView project={PROJECT} name="verify_tool" />, ["Ship", "Stop"]],
+  ["an experiment", <ExperimentView project={PROJECT} name="verify_tool" />, ["Ship", "Drop"]],
   ["Scorers", <ScorersView project={PROJECT} />, ["New scorer"]],
 ];
 

@@ -19,7 +19,7 @@ The scheduler never lists issues here: it picks from the task mirror (`fact.api.
 again with `get` before starting it.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -80,7 +80,7 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
         self._sub_issues: dict[str, list[str]] = {}  # lower-cased key -> keys of its open sub-issues, as last read
 
     @asynccontextmanager
-    async def _client(self, repo: str) -> AsyncIterator[httpx.AsyncClient]:
+    async def _client(self, repo: str) -> AsyncGenerator[httpx.AsyncClient]:
         token = await self.app.installation_token(repo)
         async with self.app.api_client(token.token) as client:
             yield client

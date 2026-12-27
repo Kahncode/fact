@@ -6,6 +6,7 @@ requires-python = ">=3.15"
 dependencies = [
     "fact-core",
     "temporalio>=1.38.0",
+    "ty==1.5.0",  # `fact-check` runs it on a project's `.fact/`, and `uv run ty check` on fact's own code: one version
 ]
 
 [project.scripts]

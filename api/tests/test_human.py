@@ -193,7 +193,7 @@ async def test_answering_a_gate_sends_gate_answered_by_its_person_with_its_need_
         opened = datetime.now(UTC) - timedelta(minutes=10)
         outputs = {"gate_id": GATE_ID, "details": {"human_need": "instruction", "question": "Which port?"}}
         session.add(Step(run_id=run_id, stage_id="needs_human", executor="gate", started_at=opened, outputs=outputs))
-        project_id = (await session.get(Run, run_id)).project_id  # type: ignore[union-attr]
+        project_id = (await session.get(Run, run_id)).project_id
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     headers = cookie_headers(await admin_cookie(app), "http://test")
     async with (

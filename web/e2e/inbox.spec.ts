@@ -30,7 +30,7 @@ test("an agent's question answered from the side pane leaves the unresolved list
   await pane.getByRole("button", { name: /Answer/ }).click();
 
   // the pane, always beside the list, opens the next item once the answer's refetches settle
-  await expect(pane.getByRole("heading", { name: /waits for you at gate/ })).toHaveCount(0);
+  await expect(pane.getByRole("heading", { name: /needs your answer/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /implement asks/ })).toHaveCount(0);
   await expect.poll(count).toBeLessThan(before);
 });

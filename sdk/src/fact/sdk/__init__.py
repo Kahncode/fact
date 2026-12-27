@@ -22,6 +22,8 @@ class Standard(Workflow):
 
 from fact.core.change_set_inputs import ChangeSetFacts, PRDescription
 from fact.core.classification import ClassifierAnswer, ClassifierInput, ClassifyRules
+from fact.core.comparison_context import comparison_context
+from fact.core.comparison_data import ComparisonData, ComparisonReport, ranking_problem
 from fact.core.enums import RunOutcome, StepExecutor
 from fact.core.experiment_context import analysis_context
 from fact.core.experiment_stats import ExperimentData
@@ -31,7 +33,9 @@ from fact.core.harness_spec import Harness, Secret
 from fact.core.hooks import TaskInfo
 from fact.core.payload_text import untrusted_block
 from fact.core.proposal import ApplyResult, Proposal
+from fact.core.results_endings import ResultsAnswer
 from fact.core.types import RunResult
+from fact.sdk.agent_results import AgentResult
 from fact.sdk.base import FactWorkflow as Workflow
 from fact.sdk.base import define as workflow
 from fact.sdk.change_set_step import ChangeSet
@@ -47,7 +51,7 @@ from fact.sdk.runner_configuration import MissingSecretError, RefusedCredentialE
 from fact.sdk.scorers import Score, Scorer, Scores, scorer
 from fact.sdk.script import Script
 from fact.sdk.stages import Stage, StageGroup
-from fact.sdk.steps import Agent, AgentResult
+from fact.sdk.steps import Agent
 
 __all__ = [
     "Agent",
@@ -61,6 +65,8 @@ __all__ = [
     "ClassifierAnswer",
     "ClassifierInput",
     "ClassifyRules",
+    "ComparisonData",
+    "ComparisonReport",
     "ExperimentData",
     "ExperimentReport",
     "GateDecision",
@@ -73,6 +79,7 @@ __all__ = [
     "Proposal",
     "ProposedAnswer",
     "RefusedCredentialError",
+    "ResultsAnswer",
     "Review",
     "RunMachine",
     "RunOutcome",
@@ -91,8 +98,10 @@ __all__ = [
     "analysis_context",
     "claude_code",
     "codex",
+    "comparison_context",
     "harness",
     "pi",
+    "ranking_problem",
     "review_context",
     "route",
     "scorer",

@@ -55,7 +55,7 @@ class _Client:
             msg = "no such version"
             raise RPCError(msg, RPCStatusCode.NOT_FOUND, b"")
         status, drainage = found
-        info = WorkerDeploymentVersionInfo(status=status, drainage_info=VersionDrainageInfo(status=drainage))  # type: ignore[arg-type]
+        info = WorkerDeploymentVersionInfo(status=status, drainage_info=VersionDrainageInfo(status=drainage))
         return DescribeWorkerDeploymentVersionResponse(worker_deployment_version_info=info)
 
     async def describe_namespace(self, request: DescribeNamespaceRequest) -> object:

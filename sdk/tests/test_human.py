@@ -28,7 +28,7 @@ def flow(monkeypatch: pytest.MonkeyPatch) -> FactWorkflow:
 
     monkeypatch.setattr(flow.fact_run, "record", record)
     monkeypatch.setattr(flow.fact_run, "_input", SimpleNamespace(run_id="r1"))  # only its id is read
-    flow.recorded = recorded  # type: ignore[attr-defined]
+    flow.recorded = recorded
     return flow
 
 
@@ -56,7 +56,7 @@ async def test_steering_goes_into_the_next_context_once_and_shows_delivered(flow
         NOW,
     )
     assert (second.id, second.author, second.at) == ("i2", "", NOW)  # the workflow's clock when it came
-    recorded = flow.recorded  # type: ignore[attr-defined]
+    recorded = flow.recorded
     assert [(m.key, m.author, m.source, m.body, m.stage_id) for m in recorded] == [
         ("steering-i1", "octo", "steering", "first", "review"),
         ("steering-i2", "unknown", "steering", "second", "review"),

@@ -54,7 +54,7 @@ async def test_a_starting_runner_removes_the_folders_of_ended_chats_on_its_disk(
     onboarding = await runner.prepare(_spec("run-onboard", chat=False))  # not a chat: left for a person
     _hold(settings, OPEN)
 
-    removed = await LightSessions(settings, SimpleNamespace(docker=[]), []).sweep()  # type: ignore[arg-type]
+    removed = await LightSessions(settings, SimpleNamespace(docker=[]), []).sweep()
 
     assert removed == ["run-ended"]
     left = {p.name: (p / SESSION_MARKER).is_file() for p in settings.workspaces_dir.iterdir() if p.is_dir()}

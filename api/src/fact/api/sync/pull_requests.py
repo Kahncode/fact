@@ -62,7 +62,7 @@ class PrReads:
     budgets: Budgets
 
 
-def finished_open_change_sets(project_id: int | None = None) -> Select[tuple[RunOutputRow]]:
+def finished_open_change_sets(project_id: int | None = None) -> Select[RunOutputRow]:
     """Select the open change sets of finished runs (of one project, given its id), the longest unread first."""
     query = select(RunOutputRow).join(Run, Run.id == RunOutputRow.run_id)
     if project_id is not None:

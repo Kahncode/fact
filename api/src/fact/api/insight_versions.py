@@ -46,7 +46,7 @@ class History:
         first: dict[str, int] = {}
         for version in self.versions:
             for stage in version.manifest:
-                first.setdefault(stage.get("id"), version.number)
+                first.setdefault(stage["id"], version.number)
         return first
 
 
@@ -84,7 +84,7 @@ def _changes(before: Manifest | None, after: Manifest) -> tuple[list[VersionStag
     """Return the stages added and removed from `before` to `after`; none for the first version."""
     if before is None:
         return [], []
-    old, new = {s.get("id") for s in before}, {s.get("id") for s in after}
+    old, new = {s["id"] for s in before}, {s["id"] for s in after}
     return _stages(after, new - old), _stages(before, old - new)
 
 

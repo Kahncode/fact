@@ -19,8 +19,9 @@ outcome (`fact.worker.activities.agent_outcome`); a session that answered also r
 import asyncio
 import json
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Coroutine, Mapping
 from pathlib import Path
+from typing import Any
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP
 from fact.core.enums import StepExecutor, StepOutcome
@@ -60,7 +61,7 @@ from temporalio.exceptions import ApplicationError
 
 __all__ = ["AgentActivities", "AgentStepInput"]
 
-type HarnessCommand = Callable[[AgentStepInput], Awaitable[list[str]]]
+type HarnessCommand = Callable[[AgentStepInput], Coroutine[Any, Any, list[str]]]
 type Secrets = Callable[[], Mapping[str, str]]
 
 

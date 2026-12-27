@@ -96,19 +96,19 @@ export function useOpened(
   // an open gate: what its card's buttons and the keys act on
   const decidable = Boolean(opened?.run_id && gateId && opened.resolved_at === null && writable);
   const need = opened?.human_need;
-  /** Answer the open gate, as its card's buttons do. */
-  const decide = (decision: Decision) => {
-    if (!opened?.run_id || !gateId || !decidable || noteTooLong(note)) {
+  /** Answer the open gate, as its card's buttons do: with the note, or `said` in its place (an option picked). */
+  const decide = (decision: Decision, said = note) => {
+    if (!opened?.run_id || !gateId || !decidable || noteTooLong(said)) {
       return;
     }
-    if (need === "instruction" && !note.trim()) return; // an answer says something
+    if (need === "instruction" && !said.trim()) return; // an answer says something
     const id = opened.id;
     const openNext = () => {
       onSelect(next(id));
     };
     const gate = { runId: opened.run_id, gateId };
     ask(gate, decision, () => {
-      answer.mutate({ ...gate, decision, note: note.trim() }, { onSuccess: openNext });
+      answer.mutate({ ...gate, decision, note: said.trim() }, { onSuccess: openNext });
     });
   };
   /** The inbox's keys on the open gate: `a` its card's primary action, `x` its Stop (a choice's second button). */

@@ -1,0 +1,30 @@
+{
+  "properties": {
+    "next_step": {
+      "type": "string",
+      "enum": ["ship", "try_live", "run_more", "drop"],
+      "description": "ship: make the best variant the code's only path; try_live: give it a share of the live runs; run_more: too few runs to tell; drop: no variant beats the default."
+    },
+    "best_variant": {
+      "type": "string",
+      "description": "The first of `ranking`: a variant's name, or default when none beats it."
+    },
+    "ranking": {
+      "type": "array",
+      "description": "Every variant and the default, each exactly once, the best first.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "variant": { "type": "string", "description": "The variant's name, or default." },
+          "reason": { "type": "string", "description": "Why it stands there, one short sentence." }
+        },
+        "required": ["variant", "reason"]
+      }
+    },
+    "report": {
+      "type": "string",
+      "description": "The whole report in markdown: what was compared, how the arms differ with the figures, whole and per task, the tasks left out, what the transcripts show, how sure and why, the next step."
+    }
+  },
+  "required": ["next_step", "best_variant", "ranking", "report"]
+}

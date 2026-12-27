@@ -13,6 +13,7 @@ While the process starts, it holds only when it `replaces` no older generation: 
 from collections.abc import Callable, Iterator, Mapping, Sequence
 
 from fact.core import generations
+from fact.core.capacity import not_running_hold
 from fact.core.pools import pool_owner
 from fact.core.settings import Settings
 from fact.worker.wake import Wake
@@ -43,7 +44,7 @@ class ServingHolds(Mapping[str, str]):
             return None
         if self._serving is None:
             return None if self._replaces else f"still getting the {project} project ready"
-        return None if self._serving(pool) else f"it could not get the {project} project running, its log says why"
+        return None if self._serving(pool) else not_running_hold(project)
 
     def __getitem__(self, pool: str) -> str:
         """Return why `pool` is held; `KeyError` when it is not."""

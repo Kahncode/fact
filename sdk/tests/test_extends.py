@@ -7,7 +7,7 @@ import pytest
 from fact.sdk.check import main
 from fact.sdk.extends import ExtendsError, checked_tree, combine, combined_version
 
-PROJECT = 'name: acme\nfact: "~0.32"\nrepositories: [{full_name: acme/app, role: app}]\n'
+PROJECT = 'name: acme\nfact: "~0.34"\nrepositories: [{full_name: acme/app, role: app}]\n'
 
 
 def _write(root: Path, files: dict[str, str]) -> Path:

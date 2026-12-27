@@ -34,7 +34,7 @@ Outside a project: `/`, `/inbox` and `/chats` (Home's tabs Overview, Inbox and C
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
 
-What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): AI edit's prefilled message and the notice of a deleted project. It survives a reload and Back, and a copied link does not carry it.
+What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): what a button asked of an AI edit already going, for its field, and the notice of a deleted project. It survives a reload and Back, and a copied link does not carry it.
 
 ## Calling the API
 
@@ -101,6 +101,7 @@ A page's shortcuts come before the global ones. No plain key acts while typing i
 | `c` | Tasks, Chats | New task, New chat |
 | `a`, `x` | Inbox | The open card's main action, its Stop (or a choice's second button) |
 | `1` to `4` | A chat whose agent asks | Pick that option of the question shown |
+| `1` to `4` | A run's question with options, wherever its card shows | Answer the gate with that option |
 
 A shortcut that did not act lets the key keep its default, so Enter on a focused button in the Inbox is the button's.
 
@@ -136,7 +137,7 @@ A query invalidated during its first read is read once more when that read ends 
 
 A change to a task's labels (ready, priority, type, complexity) shows on its page at once (`useSetTaskLabels`, `web/src/api/task-label-queries.ts`). When the save answers, the page takes the labels it returned and drops any read of the task still under way, then reads again. Why: a hint may start a read during the save, and its answer, from before the save, would put the old value back.
 
-In a planning chat, a new chat's first message, one that resumes a draft and a follow-up to a committed plan open what they started as soon as the start answers, not once the task or the lists were read again (`onStarted` in `web/src/api/planning-queries.ts`). A person who left the page before the answer stays where they went (`useWhileMounted`). A task's first message (`TaskFirstMessage`) and AI edit show their run once the page's own read names it.
+In a planning chat, a new chat's first message, one that resumes a draft and a follow-up to a committed plan open what they started as soon as the start answers, not once the task or the lists were read again (`onStarted` in `web/src/api/planning-queries.ts`). A person who left the page before the answer stays where they went (`useWhileMounted`). A task's, a gate's or an AI edit's chat a button started, and a task's or a gate's started from its own page, show their run and its message at once too, from the start's answer kept in memory (`web/src/api/started-chats.ts`). An AI edit started or continued from its own page shows its run once the page's read names it.
 
 ### Hidden tabs and lost streams
 
@@ -157,7 +158,7 @@ What no hint tells is polled, never in a hidden tab:
 | The API's version, the factory's halt, an upgrade | 1 min |
 | Lists and counts, a safety net for a lost hint | 5 min |
 
-Conversations, chat lists, a gate's chat and an AI edit have no fast poll: each recorded message sends its run's hint.
+Conversations, chat lists, a gate's chat, a chat on results and an AI edit have no fast poll: each recorded message sends its run's hint.
 
 ### Only what shows
 

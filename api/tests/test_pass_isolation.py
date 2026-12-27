@@ -83,7 +83,7 @@ async def test_a_pass_reads_no_other_projects_tasks_runs_roles_or_notifications(
     for model in owned:
         event.listen(model, "load", loaded)
     try:
-        await pass_project(app.state, FakeApp(github), Deadline(60), PROJECT)  # type: ignore[arg-type]
+        await pass_project(app.state, FakeApp(github), Deadline(60), PROJECT)
     finally:
         for model in owned:
             event.remove(model, "load", loaded)
@@ -120,7 +120,7 @@ async def test_an_issue_of_another_project_is_read_only_when_a_task_waits_on_it_
             session.add(row)
         await session.commit()
 
-    await pass_project(app.state, FakeApp(github), Deadline(60), PROJECT)  # type: ignore[arg-type]
+    await pass_project(app.state, FakeApp(github), Deadline(60), PROJECT)
 
     async with app.state.sessions() as session:
         rows = {row.key: row for row in await session.scalars(select(MirroredTask))}
@@ -172,7 +172,7 @@ async def test_a_task_stays_its_projects_while_that_projects_config_was_never_re
         session.add(row)
         await session.commit()
 
-    await pass_project(app.state, FakeApp(github), Deadline(60), PROJECT)  # type: ignore[arg-type]
+    await pass_project(app.state, FakeApp(github), Deadline(60), PROJECT)
 
     async with app.state.sessions() as session:
         rows = {row.key: row for row in await session.scalars(select(MirroredTask))}

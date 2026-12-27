@@ -21,7 +21,14 @@ from fact.core.pools import DEFAULT_POOL
 from fact.core.settings import REPO_ROOT, Settings
 from fact.core.types import WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
-from fact.worker.runners.base import ExecOutput, FactGit, RunnerCapabilities, RunnerError, clone_overrides
+from fact.worker.runners.base import (
+    ExecOutput,
+    FactBetterleaks,
+    FactGit,
+    RunnerCapabilities,
+    RunnerError,
+    clone_overrides,
+)
 from fact.worker.runners.local_clones import LocalClones
 from fact.worker.runners.process import build_env, spawn, stream
 from fact.worker.runners.sandbox_tools import host_betterleaks
@@ -83,7 +90,9 @@ class LocalRunner(LocalClones):
         self._factory_root = factory_root
         self.fact_git = FactGit((shutil.which("git") or "git",), clone_overrides(os.devnull))
         self.fact_sh = shutil.which("sh") or "sh"  # unused so far: fact reads and writes local files directly
-        self.fact_betterleaks = functools.partial(host_betterleaks, self.fact_git.command[0])  # for the push check
+        self.fact_betterleaks: Callable[[], FactBetterleaks] = functools.partial(
+            host_betterleaks, self.fact_git.command[0]
+        )  # for the push check
 
     def on_pool(self, pool: str, machine: str | None = None) -> LocalRunner:
         """Return the same runner for runner pool `pool`: its handles name `runner-<pool>-<machine>` (or `runner-<pool>`)."""

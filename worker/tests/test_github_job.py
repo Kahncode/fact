@@ -164,6 +164,30 @@ async def test_the_job_takes_the_projects_actions_secrets_out_of_its_environment
     assert JOB_SECRETS_VAR not in os.environ  # no command the job starts inherits them
 
 
+async def test_the_job_connects_to_its_projects_namespace_with_its_own_credential(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connected: list[dict[str, str]] = []
+
+    async def load(*_: object) -> None:
+        return None
+
+    async def connect(_settings: Settings, **options: str) -> None:
+        connected.append(options)
+        msg = "stop here"
+        raise RuntimeError(msg)
+
+    store = httpx.MockTransport(lambda _: httpx.Response(200, json={"url": "http://store/job.log"}))
+    monkeypatch.setattr(github_job_role, "JobJwts", _Exchange)
+    monkeypatch.setattr(github_job_role, "api_http", lambda *_: httpx.AsyncClient(transport=store))
+    monkeypatch.setattr(github_job_role, "load_version", load)
+    monkeypatch.setattr(github_job_role, "connect", connect)
+
+    await run_github_job(GitHubJobOptions(RUN, "f" * 40, "b" * 40, "acme/home", tmp_path), settings)
+
+    assert connected == [{"api_key": "temporal-jwt", "namespace": "fact-acme"}]
+
+
 @pytest.mark.usefixtures("runs_local")  # the home's pool runs `local`: loaded, then refused as no github pool
 async def test_the_job_loads_its_homes_version_from_its_checkout(
     settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

@@ -96,18 +96,6 @@
     "policy": "project(read, by_artifact(key))"
   },
   {
-    "method": "HEAD",
-    "path": "/api/v1/artifacts/{key:path}",
-    "class": "runner",
-    "policy": "runner"
-  },
-  {
-    "method": "PATCH",
-    "path": "/api/v1/artifacts/{key:path}",
-    "class": "runner",
-    "policy": "runner"
-  },
-  {
     "method": "PUT",
     "path": "/api/v1/artifacts/{key:path}",
     "class": "runner",
@@ -166,12 +154,6 @@
     "path": "/api/v1/github/webhook",
     "class": "webhook",
     "policy": "webhook"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/insights",
-    "class": "user",
-    "policy": "factory_admin"
   },
   {
     "method": "POST",
@@ -312,12 +294,6 @@
     "policy": "project(read, by_project(project), anonymous)"
   },
   {
-    "method": "GET",
-    "path": "/api/v1/projects/{project}/benchmarks/points",
-    "class": "user",
-    "policy": "project(read, by_project(project), anonymous)"
-  },
-  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/benchmarks/run",
     "class": "user",
@@ -408,6 +384,12 @@
     "policy": "project(read, by_project(project), anonymous)"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/comparisons/{comparison_id}/analyze",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/comparisons/{comparison_id}/runs",
     "class": "user",
@@ -466,18 +448,6 @@
     "path": "/api/v1/projects/{project}/experiments/{name}/runs",
     "class": "user",
     "policy": "project(write, by_project(project))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/experiments/{name}/ship",
-    "class": "user",
-    "policy": "project(admin, by_project(project))"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/projects/{project}/experiments/{name}/stop",
-    "class": "user",
-    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "POST",
@@ -568,6 +538,24 @@
     "path": "/api/v1/projects/{project}/repository-setup",
     "class": "user",
     "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/results-chat",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/results-chat",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/results-chat/discard",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
   },
   {
     "method": "POST",
@@ -817,6 +805,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}/comparison",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/runner/runs/{run_id}/experiment",
     "class": "runner",
     "policy": "runner(run)"
@@ -842,6 +836,18 @@
   {
     "method": "POST",
     "path": "/api/v1/runner/runs/{run_id}/github-token",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}/results",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}/results/transcripts/{step_id}",
     "class": "runner",
     "policy": "runner(run)"
   },
@@ -930,6 +936,18 @@
     "policy": "project(read, by_run(run_id), anonymous)"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/ending/change",
+    "class": "user",
+    "policy": "project(admin, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/ending/start",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/exposures/{experiment}",
     "class": "runner",
@@ -974,18 +992,6 @@
   {
     "method": "GET",
     "path": "/api/v1/runs/{run_id}/moves",
-    "class": "user",
-    "policy": "project(read, by_run(run_id), anonymous)"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/runs/{run_id}/outputs",
-    "class": "user",
-    "policy": "project(read, by_run(run_id), anonymous)"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/runs/{run_id}/outputs/{key}",
     "class": "user",
     "policy": "project(read, by_run(run_id), anonymous)"
   },
@@ -1110,12 +1116,6 @@
     "policy": "factory_admin"
   },
   {
-    "method": "GET",
-    "path": "/api/v1/scheduler/active",
-    "class": "service",
-    "policy": "service"
-  },
-  {
     "method": "POST",
     "path": "/api/v1/scheduler/off",
     "class": "user",
@@ -1150,12 +1150,6 @@
     "path": "/api/v1/steps/{step_id}",
     "class": "runner",
     "policy": "runner(run)"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/steps/{step_id}/output/{name}/stream",
-    "class": "user",
-    "policy": "project(read, by_step(step_id))"
   },
   {
     "method": "GET",

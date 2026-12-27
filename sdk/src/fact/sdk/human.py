@@ -26,7 +26,7 @@ from temporalio.exceptions import ActivityError, ApplicationError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import NOTIFY, RECORD_GATE_ANSWERED, RECORD_GATE_OPENED
     from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, NotifyInput
-    from fact.core.enums import HumanNeed, NotificationSeverity, NotificationType, StepOutcome
+    from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome
     from fact.core.gates import (
         APPROVE_LABEL,
         DECLINE_LABEL,
@@ -37,6 +37,7 @@ with workflow.unsafe.imports_passed_through():
         SteeringState,
         WorkflowStatus,
     )
+    from fact.core.notification_titles import gate_need, gate_title, prs_ready_title, task_name
     from fact.core.types import PRRef
     from fact.sdk.pending_gate import PendingGate
     from fact.sdk.steering import SteeringSteps
@@ -124,7 +125,7 @@ class HumanSteps(SteeringSteps):
         workflow.logger.info("gate %s (%s) is open", gate.gate_id, stage_id)
         step_id = await self.record_gate(RECORD_GATE_OPENED, self.opened_input(gate, waits=waits), str)
         await self._notify_gate(gate)
-        await self.run.tasks.report("gate_opened", detail=need or self._gate_need(gate), event_key=gate.gate_id)
+        await self.run.tasks.report("gate_opened", detail=need or gate_need(gate.details), event_key=gate.gate_id)
         return gate, step_id
 
     def gate_answered(self, gate_id: str) -> bool:
@@ -149,6 +150,11 @@ class HumanSteps(SteeringSteps):
         if not self._open_gates:
             await self.run.tasks.report("gate_answered")
         return answer
+
+    @property
+    def task_name(self) -> str:
+        """What a notification calls the run's task."""
+        return task_name(self.run.input.task.key, self.run.input.task.title)
 
     async def notify(  # noqa: PLR0913 - the notification's fields
         self,
@@ -189,8 +195,7 @@ class HumanSteps(SteeringSteps):
 
         The first time for a PR, its review is requested on GitHub too (`fact.sdk.review_requests`).
         """
-        count = f"{len(prs)} PR{'' if len(prs) == 1 else 's'}" if prs else "no PRs"
-        title = f"{self.run.input.task.key}: {count} ready for review"
+        title = prs_ready_title(self.task_name, prs)
         link = prs[0].url if prs else None
         body = body or ", ".join(pr.url for pr in prs)
         if reasons:
@@ -198,21 +203,10 @@ class HumanSteps(SteeringSteps):
         await self.notify(NotificationType.PRS_READY, title, body, link, key)
         await self.run.reviews.request_first_reviews(prs)
 
-    def _gate_need(self, gate: OpenGate) -> str:
-        """Say what a gate no agent asked for needs, for the task's comment: its summary, and its Inbox buttons."""
-        details = gate.details
-        need = str(details.get("summary", "")) or f"gate {gate.gate_id} ({gate.stage})"
-        yes, no = details.get(APPROVE_LABEL), details.get(DECLINE_LABEL)
-        buttons = [yes or "Approve", no or "Decline"]
-        if details.get("human_need") == HumanNeed.RETRY:  # checks out of fixes; `ask_person` words its own comment
-            buttons = ["Try again", "Stop"]
-        named = [f"**{button}**" for button in buttons]
-        return f"{need} (choose {', '.join(named[:-1])} or {named[-1]} in fact's inbox)"
-
     async def _notify_gate(self, gate: OpenGate) -> None:
         """Notify `gate_waiting` with the gate's summary alone: the Inbox card says how to answer it, by its need."""
         body = str(gate.details.get("summary", ""))
-        title = f"{self.run.input.task.key} waits for you at gate {gate.gate_id} ({gate.stage})"
+        title = gate_title(self.task_name, gate.details)
         await self.notify(NotificationType.GATE_WAITING, title, body, key=f"gate:{gate.gate_id}")
 
     def answer(self, answer: GateAnswer) -> None:
@@ -253,7 +247,7 @@ class HumanSteps(SteeringSteps):
 
     def _not_open(self, gate_id: str) -> str:
         if gate_id in self._answers:
-            return f"gate {gate_id!r} is already closed: answered {self._answers[gate_id].decision}"
+            return f"the gate is already closed: answered {self._answers[gate_id].decision}"
         open_ids = ", ".join(self._open_gates) or "none"
         return f"unknown gate {gate_id!r}; open gates: {open_ids}"
 

@@ -35,11 +35,11 @@ async def test_a_call_landing_just_before_the_holder_lets_go_is_not_lost(app: Fa
         turned_away.append(not await AdvisoryLease(app.state.sessions, PROJECT).acquire())
         await let_go()
 
-    holder._let_go = caller_comes_first  # type: ignore[method-assign]  # noqa: SLF001
+    holder._let_go = caller_comes_first  # noqa: SLF001
 
     assert not await holder.release()  # it took the project again to run for that call
     assert turned_away == [True]
-    holder._let_go = let_go  # type: ignore[method-assign]  # noqa: SLF001
+    holder._let_go = let_go  # noqa: SLF001
     assert await holder.release()
 
 

@@ -1,8 +1,8 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 
 import { LIMITS } from "@/api/limits";
 import { Composer } from "@/components/plan/composer";
-import { Conversation } from "@/components/plan/conversation";
+import { Conversation, type TimedRow } from "@/components/plan/conversation";
 import { PlanHeader, type SessionState } from "@/components/plan/plan-header";
 import { PlanLayout } from "@/components/plan/plan-panel";
 import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
@@ -15,8 +15,12 @@ import { useSessionCopy } from "@/lib/session-variant";
 
 // The session page (docs/spec/ui-chats.md, Planning view; AI edit): a full-page conversation beside a
 // live side panel, every action docked beside Send (Discard, Pause, Send, then the commit), each with its icon, and the
-// header holding none. Planning, AI edit and a gate's chat are its variants (`SessionVariantContext`): each gives its panel, its
+// header holding none. Planning, AI edit, a gate's chat and a chat on results are its variants (`SessionVariantContext`): each gives its panel, its
 // commit and its words, the rest is this. Once the run ended, the variant's next actions take the composer's place.
+
+/** The field's words between a chat's start and the agent's first reply. */
+const EARLY = "Add anything it should know…";
+const NO_ROWS: readonly TimedRow[] = [];
 
 interface Frame {
   project: string;
@@ -43,6 +47,7 @@ export function SessionView({
   commit,
   model,
   opening,
+  lead,
   placeholder,
   sendPrimary,
   discardKey,
@@ -52,11 +57,14 @@ export function SessionView({
   empty,
   onPaused,
   actions = {},
+  rows: more = NO_ROWS,
   tail,
 }: Frame & {
   model: SessionModel;
   /** A session task's first message, its body: the conversation starts with it. */
   opening?: string | undefined;
+  /** The conversation's first row (`Conversation`). */
+  lead?: ReactNode;
   placeholder: string;
   /** Send is the bar's main action, until the session may commit. */
   sendPrimary: boolean;
@@ -71,17 +79,24 @@ export function SessionView({
   empty?: ReactNode;
   onPaused?: () => void;
   actions?: ActionOptions;
+  /** Rows of the variant's own, at their time: the ending taken in a chat on results. */
+  rows?: readonly TimedRow[];
   /** What ends the conversation: an AI edit's PR. */
   tail?: ReactNode;
 }) {
   const copy = useSessionCopy();
-  const { live, waiting, pause, actionError: refusal } = model;
+  const { live, waiting, starting, field, pause, actionError: refusal } = model;
+  // a chat just started is ready for what the person wants to add
+  useEffect(() => {
+    if (starting) field.current?.focus();
+  }, [starting, field]);
   const { action, rows, refused } = useActionRows(model, actions);
   const messages = useMemo(
     () => withoutActionMessages(model.messages, model.run, action, copy.commit),
     [model.messages, model.run, action, copy.commit],
   );
   const acting = live?.state === "committing";
+  const before = "Nothing to discard before the first reply";
   const working = `The ${copy.agent.toLowerCase()} is working: pause once it answers`;
   return (
     <PlanLayout
@@ -92,6 +107,7 @@ export function SessionView({
           crumbs={crumbs}
           run={model.run}
           session={live}
+          starting={starting}
           ended={model.going ? undefined : endedState}
         />
       }
@@ -102,11 +118,13 @@ export function SessionView({
           session={live}
           messages={messages}
           opening={opening}
+          lead={lead}
           pending={model.pending}
+          starting={starting}
           cancelling={model.cancel.isPending}
           onCancel={model.onCancel}
           empty={empty && <li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
-          rows={rows}
+          rows={[...rows, ...more]}
           tail={
             <>
               {refused}
@@ -133,7 +151,7 @@ export function SessionView({
             disabled={acting}
             sending={model.send.isPending}
             sendPrimary={sendPrimary}
-            placeholder={placeholder}
+            placeholder={starting ? EARLY : placeholder}
             fieldRef={model.field}
             error={
               refusal ? (
@@ -151,8 +169,8 @@ export function SessionView({
                 <DiscardButton
                   project={project}
                   taskKey={discardKey}
-                  disabled={acting}
-                  why={`${copy.committing}…`}
+                  disabled={acting || starting}
+                  why={acting ? `${copy.committing}…` : before}
                 />
               )
             }
@@ -184,9 +202,8 @@ export function SessionView({
 }
 
 /**
- * A session before its first message (New chat; Plan or Chat on a task or a gate; AI edit opened with a message to
- * send): an empty conversation and a composer whose Send starts the session; Discard, Pause and the commit are off
- * until then.
+ * A session before its first message (New chat; a task's or a gate's chat opened by its link, or discarded): an empty
+ * conversation and a composer whose Send starts the session; Discard, Pause and the commit are off until then.
  */
 export function FirstMessage({
   project,
@@ -202,6 +219,7 @@ export function FirstMessage({
   onSend,
   pending,
   error,
+  lead,
   empty,
   placeholder,
   picker,
@@ -218,8 +236,10 @@ export function FirstMessage({
   onSend: (text: string) => void;
   pending: boolean;
   error: Error | null;
+  /** The conversation's first row (`Conversation`). */
+  lead?: ReactNode;
   /** What the empty conversation says. */
-  empty: ReactNode;
+  empty?: ReactNode;
   placeholder: string;
 }) {
   const copy = useSessionCopy();
@@ -241,8 +261,9 @@ export function FirstMessage({
           run={undefined}
           session={undefined}
           messages={[]}
-          pending={pending ? { text: value, answers: [] } : undefined}
-          empty={<li>{empty}</li>}
+          pending={pending ? [{ text: value, answers: [] }] : undefined}
+          lead={lead}
+          empty={empty && <li>{empty}</li>}
         />
       }
       composer={

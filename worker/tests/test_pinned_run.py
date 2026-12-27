@@ -144,7 +144,7 @@ async def test_run_is_pinned_and_runs_its_activities_on_its_build(tmp_path: Path
 
 def _workflow_worker(client: object, project: ProjectWorkflows) -> Worker:
     return Worker(
-        client,  # type: ignore[arg-type]
+        client,
         task_queue=project.task_queue,
         workflows=list(project.workflows),
         workflow_runner=sandbox_runner(),

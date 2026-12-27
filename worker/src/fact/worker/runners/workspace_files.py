@@ -10,6 +10,7 @@ import stat
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from fact.core.atomic_files import write_whole
 from fact.core.types import WorkspaceSpec
 from fact.worker.runners.base import RunnerError
 from filelock import AsyncFileLock
@@ -106,6 +107,4 @@ def workspace_md(spec: WorkspaceSpec, branches: Mapping[str, str]) -> str:
 
 def write_workspace_md(root: Path, spec: WorkspaceSpec, branches: Mapping[str, str]) -> None:
     """Write `WORKSPACE.md` and rename it into place: its presence marks a finished workspace."""
-    partial = root / f".{WORKSPACE_MD}.partial"
-    partial.write_text(workspace_md(spec, branches), encoding="utf-8", newline="\n")
-    partial.replace(root / WORKSPACE_MD)
+    write_whole(root / WORKSPACE_MD, workspace_md(spec, branches).encode())

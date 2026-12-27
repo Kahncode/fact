@@ -192,8 +192,8 @@ async def _look_until_stopped(svc: Service) -> None:
             except Exception:  # the database cannot be reached, say: the service stays up
                 log.exception("task_sync_service_failed")
             wait = svc.state.settings.task_sync.look_seconds
-            done, _ = await asyncio.wait({stopping, *svc.passes}, timeout=wait, return_when=asyncio.FIRST_COMPLETED)
-            for ended in done - {stopping}:
+            await asyncio.wait({stopping, *svc.passes}, timeout=wait, return_when=asyncio.FIRST_COMPLETED)
+            for ended in [each for each in svc.passes if each.done()]:
                 del svc.passes[ended]
         await _ended(svc)
     finally:

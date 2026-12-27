@@ -18,6 +18,7 @@ from pathlib import Path
 
 import httpx
 from fact.cli.api_follow import VERSION_PATH
+from fact.core.atomic_files import write_whole
 from fact.core.settings import Settings
 from fact.core.settings_sections import PublicTemporalSettings, TemporalSettings
 from pydantic import ValidationError
@@ -65,10 +66,7 @@ def resolved(
 
 def _written(path: Path, text: str) -> Path:
     """Write `text` to `path` whole (a worker may be reading the old one); return it, absolute."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(f".{path.name}.{os.getpid()}")
-    partial.write_text(text, encoding="utf-8")
-    partial.replace(path)
+    write_whole(path, text)
     return path.resolve()
 
 

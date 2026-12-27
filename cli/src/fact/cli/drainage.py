@@ -42,7 +42,11 @@ InUseAnswer = set[Version] | CannotTell
 def in_namespace(base: Client, version: Version) -> Client:
     """Return a client of the namespace of `version`'s project, on `base`'s connection."""
     namespace = deployment_namespace(version[0])
-    return base if namespace == base.namespace else Client(**{**base.config(), "namespace": namespace})
+    if namespace == base.namespace:
+        return base
+    config = base.config()  # a copy
+    config["namespace"] = namespace
+    return Client(**config)
 
 
 def _tls(temporal: TemporalSettings) -> TLSConfig | bool:

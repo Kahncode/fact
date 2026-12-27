@@ -1,12 +1,14 @@
-"""`fact.sdk.asking`: what a blocked answer needs from a person, and the resume context once they answered."""
+"""`fact.sdk.needs`: what a blocked answer needs from a person, and the resume context once they answered."""
 
 import pytest
 from fact.core.enums import HumanNeed, StepOutcome
 from fact.core.gates import GateAnswer, GateDecision
 from fact.core.types import StepResult
-from fact.sdk.asking import Answered, Need, need_of, resume_context
+from fact.sdk.needs import Answered, Need, answer_in_full, gate_details, need_of, resume_context
 
 BLOCKED = "I am blocked and cannot go on: no key\n\nHow should I proceed?"
+V1 = {"label": "v1", "meaning": "What clients call today.", "recommended": False}
+V2 = {"label": "v2", "meaning": "The new one.", "recommended": True}
 ACTION, INSTRUCTION = HumanNeed.ACTION, HumanNeed.INSTRUCTION
 
 
@@ -61,3 +63,42 @@ def test_an_instruction_resumes_with_the_answer() -> None:
     assert context.startswith("## A person answered your question")
     assert "> v1 or v2?" in context
     assert "### Instructions\n\nv2" in context
+
+
+def test_a_questions_options_are_asked_with_it_and_an_actions_are_not() -> None:
+    outputs = {"question": "Which API?", "options": [V1, V2]}
+    asked = need_of(StepResult(outcome=StepOutcome.NEEDS_HUMAN, outputs=outputs))
+    assert asked is not None
+    assert gate_details("implement", asked)["options"] == [V1, V2]
+
+    acts = {"human_need": "action", "action": "Add the secret", "options": [V1, V2]}
+    action = need_of(StepResult(outcome=StepOutcome.NEEDS_HUMAN, outputs=acts))
+    assert action is not None
+    assert "options" not in gate_details("implement", action)
+
+
+def test_options_the_card_cannot_show_are_kept_in_the_questions_text() -> None:
+    outputs = {"question": "Which API?", "options": [V1]}
+    need = need_of(StepResult(outcome=StepOutcome.NEEDS_HUMAN, outputs=outputs))
+
+    assert need is not None
+    assert need.options == []
+    assert "Which API?" in need.text
+    assert "v1: What clients call today." in need.text
+
+
+@pytest.mark.parametrize(
+    ("said", "note"),
+    [
+        ("2", "v2: The new one."),
+        (" 2. ", "v2: The new one."),
+        ("V1", "v1: What clients call today."),
+        ("3", "3"),  # no such option: the person's own words
+        ("2, but keep v1 working", "2, but keep v1 working"),
+    ],
+)
+def test_an_answer_that_only_names_an_option_becomes_its_label_and_line(said: str, note: str) -> None:
+    need = need_of(StepResult(outcome=StepOutcome.NEEDS_HUMAN, outputs={"question": "Which?", "options": [V1, V2]}))
+
+    assert need is not None
+    assert answer_in_full(need, _answered(said).answer).note == note

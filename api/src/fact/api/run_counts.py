@@ -14,7 +14,7 @@ from fact.core.enums import RunEndCause, RunOutcome, RunStatus, RunTrigger, Star
 from fact.core.models import Project, Run
 from fact.core.run_history import RunRecord
 from fact.core.scheduler import KEPT_EVERY, BackgroundTurn, SlotRequest
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, NotNullable, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 ACTIVE = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
@@ -107,7 +107,15 @@ async def background_turn(session: AsyncSession, project: str) -> BackgroundTurn
 async def slot_requests(session: AsyncSession, projects: list[str] | None = None) -> list[SlotRequest]:
     """Return the runs asking for a slot (of `projects`, or every one), oldest first."""
     query = (
-        select(Run.id, Project.name, Run.task_key, Run.wants_slot_at, Run.started_by, Run.created_at, Run.built_in)
+        select(
+            Run.id,
+            Project.name,
+            Run.task_key,
+            NotNullable(Run.wants_slot_at),
+            Run.started_by,
+            Run.created_at,
+            Run.built_in,
+        )
         .join(Project, Project.id == Run.project_id)
         .where(Run.wants_slot_at.is_not(None), Run.holds_slot.is_(False), Run.status != RunStatus.FINISHED)
         .order_by(Run.wants_slot_at, Run.id)

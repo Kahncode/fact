@@ -11,6 +11,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from fact.core.auth_models import SignInCode
+from fact.core.db import changed_rows
 from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -38,10 +39,11 @@ async def redeem(sessions: async_sessionmaker[AsyncSession], code: str, now: dat
     """Use `code`: True only the first time, before it expires."""
     now = now or datetime.now(UTC)
     async with sessions() as session:
-        used = await session.execute(
+        used = await changed_rows(
+            session,
             update(SignInCode)
             .where(SignInCode.code_hash == _hash(code), SignInCode.used_at.is_(None), SignInCode.expires_at > now)
-            .values(used_at=now)
+            .values(used_at=now),
         )
         await session.commit()
-        return used.rowcount == 1  # type: ignore[attr-defined]
+        return used == 1

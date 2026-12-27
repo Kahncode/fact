@@ -15,7 +15,7 @@ import argparse
 import asyncio
 import signal
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx
@@ -69,7 +69,7 @@ def _state(settings: Settings, engine: AsyncEngine, forwarder: Forwarder) -> Sta
 
 
 @asynccontextmanager
-async def _service(settings: Settings, args: argparse.Namespace) -> AsyncIterator[Service]:
+async def _service(settings: Settings, args: argparse.Namespace) -> AsyncGenerator[Service]:
     """Build the service on its own engine and its forwarder of change hints to the API."""
     log = get_logger("fact.api.sync")
     app: GitHubApp | None

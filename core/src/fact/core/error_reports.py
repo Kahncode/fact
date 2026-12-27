@@ -26,16 +26,15 @@ from fact.core.settings import Settings
 from fact.core.version import VERSION
 from sentry_sdk.integrations.logging import LoggingIntegration
 from sentry_sdk.transport import Transport
+from sentry_sdk.types import Breadcrumb, BreadcrumbHint, DataCollectionUserOptions, Event, Hint
 
-type Event = dict[str, Any]
-type Hint = Mapping[str, Any]
 type Keep = Callable[[Event, Hint], bool]  # False: the event is dropped (a runner's filter)
 
 TAGS = ("run_id", "step_id", "request_id", "project", "workflow", "activity")
 _REQUEST_KEPT = ("method", "url")  # of an event's request, all that leaves: no body, query, cookies or headers
 
 # What integrations may collect: nothing of a person, a request's content or a frame's variables
-DATA_COLLECTION: dict[str, Any] = {
+DATA_COLLECTION: DataCollectionUserOptions = {
     "user_info": False,  # `send_default_pii` off
     "cookies": {"mode": "off"},
     "http_headers": {"request": {"mode": "off"}},
@@ -133,7 +132,7 @@ def before_send(held: Callable[[], Held], keep: Keep | None, event: Event, hint:
     return scrub(event, held())
 
 
-def before_breadcrumb(held: Callable[[], Held], crumb: Event, hint: Hint) -> Event | None:
+def before_breadcrumb(held: Callable[[], Held], crumb: Breadcrumb, hint: BreadcrumbHint) -> Breadcrumb | None:
     """Keep a log line's breadcrumb to its event name alone (never its fields: bodies, URLs), scrubbed."""
     record = hint.get("log_record")
     if record is not None and isinstance(record.msg, Mapping):

@@ -15,7 +15,8 @@ from fact.api.auth import USER
 from fact.api.auth.access import listed_ids
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project, by_run
-from fact.api.chats import ChatCount, ChatOut, count_your_turn, list_chats, mark_read
+from fact.api.chat_schemas import ChatCount, ChatOut
+from fact.api.chats import count_your_turn, list_chats, mark_read
 from fact.api.deps import get_session
 from fact.core.models import Project, Run
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status

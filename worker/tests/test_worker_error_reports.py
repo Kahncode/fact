@@ -32,7 +32,7 @@ class _Next:
 
 
 def _fact_bug() -> None:
-    scrub_held(None, {"token": "value"})  # type: ignore[arg-type] - fails inside `fact.core.secrets`
+    scrub_held(None, {"token": "value"})
 
 
 def _project_code() -> None:
@@ -41,7 +41,7 @@ def _project_code() -> None:
 
 
 async def _run_activity(error: Exception) -> None:
-    inbound = ErrorReportInterceptor("acme").intercept_activity(_Next(error))  # type: ignore[arg-type]
+    inbound = ErrorReportInterceptor("acme").intercept_activity(_Next(error))
     env = ActivityEnvironment()
     env.info = dataclasses.replace(env.info, workflow_type="standard", activity_type="run_script")
     input_ = type("ExecuteActivityInput", (), {"args": (_Input("run-7"),)})()

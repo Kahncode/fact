@@ -76,7 +76,7 @@ def rerun_jobs(failed: Failed) -> tuple[list[RerunJob], list[str]]:
 
 
 def with_note(result: StepResult, note: str) -> StepResult:
-    """Return the blocked result with `note` added to what a person is asked (`fact.sdk.asking.need_of`)."""
+    """Return the blocked result with `note` added to what a person is asked (`fact.sdk.needs.need_of`)."""
     outputs = dict(result.outputs)
 
     def text(name: str) -> str:

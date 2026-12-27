@@ -61,7 +61,7 @@ def test_a_system_daemon_is_refused_with_the_rootless_steps_until_docker_is_root
         assert found in [o.value for o in options]
         return found
 
-    person.select = select  # type: ignore[method-assign]
+    person.select = select
     _run(*JOIN, "--type", "docker", "--slots", "1", code=0 if joined else 1)
 
     told = "\n".join(person.told)

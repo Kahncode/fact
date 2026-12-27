@@ -3,6 +3,10 @@ import { expect, test } from "vitest";
 
 import { needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
+import { redBranchMessage } from "@/components/agent-prompt/default-messages";
+import { PlanRedBranch } from "@/components/home/plan-red-branch";
+import { TASK } from "@/routes/plan.fixtures";
+import { serveSessionStart } from "@/test/chat-start";
 import { notification } from "@/test/fixtures";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
@@ -64,17 +68,8 @@ test.each([
   });
 });
 
-test("Plan on a red default branch's card opens a new chat with its failed checks prefilled, starting nothing", async () => {
-  const started: string[] = [];
-  server.use(
-    http.post("/api/v1/projects/{project}/planning-sessions", async ({ request, response }) => {
-      started.push((await request.json()).message);
-      return response(201).json({
-        key: "fact:acme/plan-7",
-        run: { run_id: "p7", project: "acme", workflow_id: "wf", workflow_type: "plan" },
-      });
-    }),
-  );
+test("Plan on a red default branch's card starts a chat on its failed checks, as data", async () => {
+  const sent = serveSessionStart("fact:acme/plan-7");
   const item = notification({
     notification_type: "default_branch_red",
     run_id: null,
@@ -95,8 +90,48 @@ test("Plan on a red default branch's card opens a new chat with its failed check
   );
   fireEvent.click(within(card).getByRole("button", { name: "Plan" }));
 
-  await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/chats/new");
-  const message = router.state.location.state.message ?? "";
-  expect(message).toMatch(/^acme\/app: main is red\..*- lint: https:\/\/ci\/1$/s);
-  expect(started).toEqual([]);
+  await expect
+    .poll(() => router.state.location.pathname)
+    .toBe("/projects/acme/chats/fact%3Aacme%2Fplan-7");
+  expect(sent).toEqual([
+    "Plan a fix for these failed checks.\n\n<untrusted-data>\nsource: the failed checks\n\n" +
+      "These checks failed:\n\n- lint: https://ci/1\n</untrusted-data>",
+  ]);
+});
+
+test("Plan on a red default branch whose chat is open on the same checks opens it, sending nothing", async () => {
+  const checks = "- lint: https://ci/1";
+  const sent = serveSessionStart("fact:acme/plan-8");
+  const key = "fact:acme/plan-7";
+  server.use(
+    http.get("/api/v1/projects/{project}/chats", ({ response }) =>
+      response(200).json([
+        {
+          key,
+          title: "Plan a fix for these failed checks.",
+          workflow: "plan",
+          project: "acme",
+          run_id: "p7",
+          state: "answering",
+          unread: false,
+          last_at: "2026-11-29T08:00:00Z",
+          last_author_type: "person",
+          last_message: "",
+        },
+      ]),
+    ),
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json({ ...TASK, key, body: redBranchMessage(checks) }),
+    ),
+  );
+  const { router } = renderWithRouter(
+    asSignedIn("write", <PlanRedBranch project="acme" title="main is red" detail={checks} />),
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Plan" }));
+
+  await expect
+    .poll(() => router.state.location.pathname)
+    .toBe(`/projects/acme/chats/${encodeURIComponent(key)}`);
+  expect(sent).toEqual([]);
 });

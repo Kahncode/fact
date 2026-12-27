@@ -195,7 +195,6 @@
   "scripts/tests/test_temporal_jwt_check.py": 0.2,
   "sdk/tests/test_activities.py": 0.6,
   "sdk/tests/test_api_snapshot.py": 0.5,
-  "sdk/tests/test_asking.py": 0.0,
   "sdk/tests/test_base_sync.py": 0.0,
   "sdk/tests/test_change_set.py": 0.0,
   "sdk/tests/test_check.py": 0.3,

@@ -16,6 +16,7 @@ A failed notification never fails a run.
 | --- | --- | --- |
 | `gate_waiting` | A gate opens | warning |
 | `prs_ready` | The PRs are green and the change set needs a person's review | info |
+| `deployment_approval` | An approved PR's merge waits for a person to approve a deployment | warning |
 | `run_failed` | A run ended `failed` or `needs_human` | error |
 | `run_finished` | A run a person started ended in any other way | info |
 | `task_held` | A run's end left its task held with `fact:needs-human`, or a human task is due | warning |
@@ -25,6 +26,8 @@ A failed notification never fails a run.
 | `secret_scrubbed` | A secret was scrubbed from something a step published | warning |
 | `error` | The factory refused something a person must fix, such as a project version | error |
 | The project problems | Something stops or weakens the project ([project-problems.md](project-problems.md)) | by case |
+
+A title names the task by its title, then says what happened or what it needs from the person: "Export runs needs your answer", "Export runs: PR #7 is ready for your review". It never shows a gate's id, a stage or an outcome's value. Why: on a device the title is most of what the person reads, and it must be enough to decide whether to open fact.
 
 The sender may give another severity. The Inbox sorts and filters on it.
 
@@ -56,6 +59,7 @@ Nothing resolves a notification by hand, in the UI or through the API. It resolv
 | --- | --- |
 | `gate_waiting` | Its gate is answered or its run ends |
 | `prs_ready` | A review answers it: approved, changes requested, a PR merged or closed. Also when the change set is merged or closed after its run ended |
+| `deployment_approval` | The job finishes, the PR is merged or closed, or the run ends |
 | `run_failed` | It is read, its run ends stopped, or a later run of the task starts |
 | `chat_open` | Someone writes in the chat, the chat is settled, or the task starts or is no longer ready |
 | `task_held` | A later run of the task starts, a chat's aside, its `fact:needs-human` is removed, or the task is closed |
@@ -88,7 +92,7 @@ Why one rule: a setting per device or per notification type is a thing to keep i
 
 **Notify this device**, in the user menu, turns it on for that browser, all or nothing. It is off until the person turns it on, and the browser's permission is asked then. On an iPhone, which allows it only for an app on the Home Screen, the switch first says how to add fact there.
 
-**They never pile up.** However many things wait, the device holds one notification: "fact: 3 need you", with what they are under it. With one thing waiting it says which.
+**They never pile up.** However many things wait, the device holds one notification: "fact: 3 need you", with what they are under it. With one thing waiting it says which, and what a gate asks.
 
 - What arrives next updates that notification in place, and what is dealt with elsewhere lowers its number. It goes once nothing waits.
 - The browser replaces a notification of the same tag. On an iPhone this is [reported not to work](https://bugs.webkit.org/show_bug.cgi?id=258922), so there they may pile up; fact does nothing special about it yet.

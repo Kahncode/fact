@@ -179,7 +179,7 @@ test("a stage says its session was resumed past a limit while the next stretch r
   rerender(
     <RunGraph
       manifest={MANIFEST}
-      run={{ status: "failed", steps: [...steps.slice(0, 1), ended] }}
+      run={{ status: "finished", steps: [...steps.slice(0, 1), ended] }}
       now={NOW}
       onSelect={vi.fn()}
     />,

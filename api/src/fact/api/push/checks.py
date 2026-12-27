@@ -28,6 +28,7 @@ WAITING_TYPES: frozenset[NotificationType] = frozenset(
     {
         NotificationType.GATE_WAITING,
         NotificationType.PRS_READY,
+        NotificationType.DEPLOYMENT_APPROVAL,
         NotificationType.TASK_HELD,
         NotificationType.ERROR,
         # the project problems that stop a project

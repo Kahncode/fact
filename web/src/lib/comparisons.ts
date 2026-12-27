@@ -4,9 +4,9 @@ import type { Schemas } from "@/api/client";
 
 export type ComparisonRow = Schemas["ComparisonRow"];
 
-export const NEXT_STEPS: Record<Schemas["NextStep"], string> = {
+export const NEXT_STEPS: Record<Schemas["ComparisonVerdict"]["next_step"], string> = {
   ship: "Ship",
-  try_on_live_runs: "Try on live runs",
+  try_live: "Try on live runs",
   run_more: "Run more",
   drop: "Drop",
 };
@@ -14,6 +14,11 @@ export const NEXT_STEPS: Record<Schemas["NextStep"], string> = {
 /** It has not ended: it waits for a turn or its runs go. */
 export function isGoing({ state }: Pick<ComparisonRow, "state">): boolean {
   return state === "waiting" || state === "running";
+}
+
+/** It was stopped or ended early: no report is written by itself. */
+export function isHalted({ state }: Pick<ComparisonRow, "state">): boolean {
+  return state === "stopped" || state === "ended_early";
 }
 
 /** `1 task`, `3 tasks`. */

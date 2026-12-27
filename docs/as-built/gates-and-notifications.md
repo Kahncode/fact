@@ -47,7 +47,7 @@ Opening a gate reports `gate_opened` to the task's source, and answering the las
 The gate's `details` say what it needs, and the API reads it back from the gate's step. It is never stored on the notification.
 
 - `human_need: action`: work only a person can do, then Done.
-- `human_need: instruction`: a decision or information, as the answer to a question.
+- `human_need: instruction`: a decision or information, as the answer to a question. The question may offer `options`, 2 to 4 of the chats' own (`fact.core.chat_questions.ChatQuestionOption`). The API returns them beside the `human_need`, the card lists them, and the issue's comment and the gate's chat number them. Options the card could not show (a single one, two with one label, two recommended) are written into the question's text instead, so what the agent wrote is never lost.
 - `human_need: retry`: checks out of fixes. The buttons are Try again, with optional instructions, and Stop, which is the run page's Stop, so the run ends `stopped`.
 - No `human_need`: a choice. The buttons are Approve and Decline, or the names the workflow gives with `self.gate(..., approve="Deploy", decline="Don't deploy")`.
 
@@ -88,12 +88,15 @@ The key carries the run's state, so an activity retry, a replay or a second call
 
 A notification belongs to its run's project, else to the `project` named, else to none. Its severity is its notification type's default unless the sender gives one. Title and key hold at most 300 characters.
 
+The titles of the framework's own notifications are written in one place, `fact.core.notification_titles`: the task's title (its key when it has none), then what happened or what is needed. A gate's follows its `human_need`. The web reads why a task is held out of a `task_held`'s title, after "is held:".
+
 ### Notification types
 
 | Notification type | Default severity | Sent when |
 | --- | --- | --- |
 | `gate_waiting` | warning | a gate opens, once per gate; its body is the gate's summary alone |
 | `prs_ready` | info | a change set needs a review, once per review round; also when a run ends `succeeded` with its change set open |
+| `deployment_approval` | warning | an approval is held until a person approves a deployment ([change sets](change-sets.md#deployment-approvals)) |
 | `run_failed` | error | a run ends `failed` or `needs_human` |
 | `run_finished` | info | a run a person started ends another way; `nothing_to_do` always sends it, as a warning |
 | `task_held` | warning | a task is held for a person (below) |
@@ -179,6 +182,7 @@ Each rule fires on the change of state, not on a state recorded again, and stamp
 | --- | --- |
 | `gate_waiting` | its gate step finishes, or its run ends |
 | `prs_ready` | its review round ends on an approval, a change request, a merge or a close (a Comment review leaves it open), or the change set is recorded `merged` or `closed` |
+| `deployment_approval` | its job finishes, its PR merges or closes or its head moves, a newer one for the PR arrives, its run ends, or the change set is recorded `merged` or `closed` |
 | `run_failed` | read, its run ends `stopped`, or a later run of the task is created (not a planning run) |
 | `task_held` | the task loses `fact:needs-human` or closes, or a later run of it is created (a planning run's start resolves none); one without a run also once a run of the task sends its own |
 | `chat_open` | a message is recorded in a run of the task, a run of it is created, its planning run succeeds, its draft is discarded or settled by an answer on the task, or the sweep finds the chat settled or the task no longer ready |

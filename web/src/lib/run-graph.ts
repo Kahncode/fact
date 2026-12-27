@@ -55,7 +55,8 @@ export const NODE_DOTS: Record<NodeStatus, Status> = {
 export interface GraphNode {
   stage: string;
   label: string;
-  executor: string;
+  /** Undefined for a stage the manifest does not name and that never ran. */
+  executor: Schemas["StepExecutor"] | undefined;
   /** Undefined when drawn without a run. */
   status?: NodeStatus;
   attempts: Step[]; // in attempt order
@@ -225,7 +226,7 @@ export function buildGraph(
     const node: GraphNode = {
       stage,
       label: declared?.label ?? latest?.name ?? stage,
-      executor: declared?.executor ?? latest?.executor ?? "",
+      executor: declared?.executor ?? latest?.executor,
       attempts,
       seconds: secondsOf(attempts, now),
       warnings: latest ? foldedWarnings(recorded, latest, owners) : [],

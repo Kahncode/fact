@@ -26,14 +26,14 @@ test("a run waiting for review asks for the review on its page and in its step's
     repo: "o/r",
     number: 7,
     url: "https://github.com/o/r/pull/7",
-    state: "open",
+    state: "open" as const,
     merge_review: null,
   };
   const needs = {
     notification_id: 9,
     run_id: "r1",
-    notification_type: "prs_ready",
-    title: "gh:o/r#12: 1 PR ready for review",
+    notification_type: "prs_ready" as const,
+    title: "gh:o/r#12: PR #7 is ready for your review",
     body: pr.url,
     task_key: "gh:o/r#12",
     link: pr.url,
@@ -64,7 +64,12 @@ test("a run waiting for review asks for the review on its page and in its step's
 
 test("a merged change set says beside its PRs how it merged; assumptions show, and no classification", async () => {
   serve();
-  const pr = { repo: "o/r", number: 7, url: "https://github.com/o/r/pull/7", state: "merged" };
+  const pr = {
+    repo: "o/r",
+    number: 7,
+    url: "https://github.com/o/r/pull/7",
+    state: "merged" as const,
+  };
   const classify = step({
     id: "s4",
     stage_id: "label_prs",
@@ -154,4 +159,41 @@ test("the task's newest run, failed, starts the task again with Run now", async 
       project: "demo",
       instructions: "The flaky test is fixed on main.",
     });
+});
+
+test("a run held for a deployment approval says where to give it, never asks for a review", async () => {
+  serve();
+  const job = {
+    check: "plan",
+    environment: "production",
+    url: "https://github.com/o/r/actions/runs/9",
+    pr: "https://github.com/o/r/pull/7",
+  };
+  const held = step({
+    id: "s4",
+    stage_id: "wait_for_review",
+    executor: "gate",
+    status: "waiting",
+    outcome: null,
+    harness: null,
+    outputs: { gate_id: "wait_for_review-1", details: { awaiting_approval: [job] } },
+  });
+  const needs = {
+    notification_id: 9,
+    run_id: "r1",
+    notification_type: "deployment_approval" as const,
+    title: "gh:o/r#12: PR #7 waits for a deployment approval",
+    body: "",
+    task_key: "gh:o/r#12",
+    link: job.url,
+    gate_id: null,
+  };
+  const waiting = { ...RUN, status: "waiting" as const, steps: [...RUN.steps, held], needs };
+  server.use(http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(waiting)));
+  renderWithRouter(<RunPage runId="r1" project="demo" onStepChange={() => undefined} />);
+
+  const link = await screen.findByRole("link", { name: "Approve production" });
+  expect(link).toHaveAttribute("href", job.url);
+  expect(screen.getByText(/^Waiting for a deployment approval: production on/)).toBeVisible();
+  expect(screen.queryByText(/waits? for (your|a) review/i)).toBeNull();
 });

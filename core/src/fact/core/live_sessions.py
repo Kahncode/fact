@@ -30,6 +30,7 @@ import time
 from pathlib import Path
 
 import psutil
+from fact.core.atomic_files import write_whole
 from fact.core.process_records import process_alive
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -90,12 +91,7 @@ def read_record(path: Path) -> LiveRecord | None:
 
 def write_record(path: Path, record: LiveRecord) -> None:
     """Write `record` whole, readable by its owner only (it holds the token)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(f"{path.name}.partial")
-    partial.write_text(record.model_dump_json(), encoding="utf-8")
-    with contextlib.suppress(OSError):
-        partial.chmod(0o600)
-    partial.replace(path)
+    write_whole(path, record.model_dump_json(), private=True)
 
 
 def end_process(pid: int) -> None:

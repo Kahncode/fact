@@ -9,6 +9,7 @@ Clones commit as the App's bot user (`commit_identity`), else as the settings' f
 
 from collections.abc import Sequence
 from pathlib import Path, PurePath
+from typing import TYPE_CHECKING
 
 import httpx
 from fact.core.logging import get_logger
@@ -20,6 +21,9 @@ from fact.worker.runners.dry_clone import dry_clone
 from fact.worker.runners.process import build_env, spawn, stream
 from fact.worker.runners.repo_cache import CachedCheckout, HostCache, cache_name, check_out, refresh
 from fact.worker.runners.workspace_files import SHALLOW_CLONE, cache_lock
+
+if TYPE_CHECKING:
+    from fact.worker.runners.local import LocalRunner
 
 log = get_logger(__name__)
 
@@ -41,7 +45,7 @@ async def commit_identity(github: RunGitHub | None, settings: Settings) -> tuple
 class LocalClones:
     """The clones and git of `LocalRunner`, which subclasses it and sets `remote_url`, `_github` and `_settings`."""
 
-    async def _clone(self, repo: RepoCheckout, clone: Path, *, shallow: bool = False) -> str:
+    async def _clone(self: LocalRunner, repo: RepoCheckout, clone: Path, *, shallow: bool = False) -> str:
         """
         Clone the repository (LFS included) and check out its task branch: from `origin/<branch>` if pushed, else new.
 
@@ -63,7 +67,7 @@ class LocalClones:
         log.info("repo_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
         return repo.branch
 
-    async def _worktree(self, repo: RepoCheckout, worktree: Path, *, blobless: bool) -> str:
+    async def _worktree(self: LocalRunner, repo: RepoCheckout, worktree: Path, *, blobless: bool) -> str:
         """Check the task branch out in a clone of the repository cache sharing its objects, after a fetch (`repo_cache`)."""
         cache = self._settings.data_dir / REPO_CACHE / cache_name(repo.full_name)
         cache.parent.mkdir(parents=True, exist_ok=True)
@@ -76,7 +80,7 @@ class LocalClones:
         log.info("repo_cache_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed, cache=str(cache))
         return repo.branch
 
-    async def _dry_worktree(self, repo: RepoCheckout, worktree: Path) -> str:
+    async def _dry_worktree(self: LocalRunner, repo: RepoCheckout, worktree: Path) -> str:
         """Refresh the repository cache, then clone only its base SHA's history, with no remote (`dry_clone`)."""
         cache = self._settings.data_dir / REPO_CACHE / cache_name(repo.full_name)
         cache.parent.mkdir(parents=True, exist_ok=True)
@@ -91,7 +95,7 @@ class LocalClones:
         log.info("repo_dry_cloned", repo=repo.full_name, branch=repo.branch, base=repo.base_sha)
         return repo.branch
 
-    async def _install_lfs(self, clone: Path, *, skip_smudge: bool = False) -> None:
+    async def _install_lfs(self: LocalRunner, clone: Path, *, skip_smudge: bool = False) -> None:
         """Set the clone's LFS filters, even where `git lfs install` never ran; fail saying so without git LFS."""
         skip = ("--skip-smudge",) if skip_smudge else ()  # a light clone downloads no LFS object
         try:
@@ -100,14 +104,14 @@ class LocalClones:
             msg = f"git LFS is missing on the worker's host: install it from https://git-lfs.com ({exc})"
             raise RunnerError(msg) from exc
 
-    async def _git_ok(self, *args: str, cwd: Path) -> bool:
+    async def _git_ok(self: LocalRunner, *args: str, cwd: Path) -> bool:
         try:
             await self._git(*args, cwd=cwd)
         except RunnerError:
             return False
         return True
 
-    async def _git(self, *args: str, cwd: Path) -> str:
+    async def _git(self: LocalRunner, *args: str, cwd: Path) -> str:
         proc = await spawn(["git", *args], cwd, build_env(_GIT_ENV))
         lines = [item.text async for item in stream(proc, GIT_TIMEOUT) if isinstance(item, ExecLine)]
         out = "\n".join(lines)

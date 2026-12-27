@@ -3,7 +3,7 @@ from fact.core.activity_inputs import CheckResult
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.payload_text import CUT_MARKER, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from fact.core.types import PRRef, StepResult
-from fact.sdk import Agent, Checks, Stage, StageGroup, claude_code, workflow
+from fact.sdk import Agent, Checks, Interactive, Proposal, Stage, StageGroup, claude_code, workflow
 from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, failure_context
 from fact.sdk.failures import ci_failure_context
 from fact.sdk.step_defaults import HARNESS
@@ -54,6 +54,18 @@ def test_an_agent_with_then_is_an_alternative_path_off_the_stage_declared_before
     assert paths["polish"] == ("alternative_path", "fact_check", "build")
     assert paths["ship"] == ("main_path", None, None)
     assert graph(StartsWithThen)["build"] == ("main_path", None, None)
+
+
+def test_a_planning_commits_stages_follow_the_declared_ones() -> None:
+    class Planner(FactWorkflow):
+        light_workspace = True
+        planning = True
+        plan = Interactive("Plan", prompt="plan", output=Proposal)
+        report = Agent("Report")  # an agent step, so the asking stages join
+
+    ids = [s["id"] for s in Planner.manifest()]
+    planned = ["prepare", "checkpoint", "plan", "report", "land", "plan_pr", "merge_plan"]
+    assert ids == [*planned, "needs_human", "answer", "follow_ups"]
 
 
 def test_a_subclass_inherits_its_bases_stages() -> None:

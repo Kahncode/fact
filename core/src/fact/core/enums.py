@@ -72,7 +72,8 @@ class OutputType(StrEnum):
     RESULT = "result"  # a dry run's result: its commits since the base, as one git bundle per repository
     SCORES = "scores"  # a scoring run's: the names of the scores it wrote, by scored run (`fact.core.scorers`)
     ACTION = "action"  # a session's last action (Commit plan, Open PR): its steps and PRs (`fact.core.action_steps`)
-    REPORT = "report"  # an experiment's analysis: its recommendation (`fact.core.experiments.ExperimentReport`)
+    ENDING = "ending"  # the ending of a results chat its person took (`fact.core.results_endings.TakenEnding`)
+    REPORT = "report"  # an analysis: its recommendation (`ExperimentReport`) or next step (`ComparisonReport`)
 
 
 class ChangeSetState(StrEnum):
@@ -160,6 +161,8 @@ class HumanNeed(StrEnum):
 class NotificationType(StrEnum):
     GATE_WAITING = "gate_waiting"  # a run waits at a gate for a person's answer
     PRS_READY = "prs_ready"  # a run's PRs are open and green, ready for review
+    # an approved PR's merge waits for a person to approve the deployment its CI job waits for
+    DEPLOYMENT_APPROVAL = "deployment_approval"
     RUN_FAILED = "run_failed"  # a run ended badly: failed, or gave up and needs a person
     RUN_FINISHED = "run_finished"  # a run ended any other way worth telling a person about
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
@@ -210,6 +213,7 @@ class NotificationSeverity(StrEnum):
 DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.GATE_WAITING: NotificationSeverity.WARNING,
     NotificationType.PRS_READY: NotificationSeverity.INFO,
+    NotificationType.DEPLOYMENT_APPROVAL: NotificationSeverity.WARNING,
     NotificationType.RUN_FAILED: NotificationSeverity.ERROR,
     NotificationType.RUN_FINISHED: NotificationSeverity.INFO,
     NotificationType.TASK_HELD: NotificationSeverity.WARNING,

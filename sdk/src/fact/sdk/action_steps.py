@@ -9,7 +9,7 @@ it, given in the session's status (`SessionStatus.action`) until the next one st
 are the PRs it opened: a webhook about one wakes the run (`fact.api.webhooks.wake`).
 """
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
@@ -44,7 +44,7 @@ class ActionSteps(Component):
             await self._record()
 
     @asynccontextmanager
-    async def step(self, step_id: str) -> AsyncIterator[None]:
+    async def step(self, step_id: str) -> AsyncGenerator[None]:
         """
         Run the step `step_id`: running now, passed at the end of the block unless `done` or `skip` said otherwise.
 

@@ -181,7 +181,7 @@ async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
     async with AsyncExitStack() as stack:
         stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(live.run()))
         project = await load_version(settings, credentials, options)
-        namespace = project_namespace(settings.temporal, credentials.project)  # the run's: its JWT reaches only it
+        namespace = project_namespace(credentials.project)  # the run's: its JWT reaches only it
         client = await connect(settings, api_key=credentials.temporal.token, namespace=namespace)
         refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, credentials.temporal))
         stack.push_async_callback(stop_task, refreshing)

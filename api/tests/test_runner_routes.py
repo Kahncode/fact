@@ -38,8 +38,6 @@ def _scoped(run_id: str, step_id: int) -> list[Call]:
         ("POST", f"/api/v1/runs/{run_id}/steps", STEP),
         ("PATCH", f"/api/v1/steps/{step_id}", {"status": "running"}),
         ("PUT", log, None),
-        ("PATCH", f"{log}?offset=0", None),
-        ("HEAD", log, None),
         ("POST", "/api/v1/artifact-urls", {"key": log.removeprefix("/api/v1/artifacts/"), "method": "PUT"}),
         ("POST", "/api/v1/artifact-writes", {"key": log.removeprefix("/api/v1/artifacts/")}),
         ("POST", f"/api/v1/runner/runs/{run_id}/github-token", {"access": "read", "repositories": ["Kahncode/fact"]}),
@@ -79,7 +77,7 @@ async def run_and_step(client: AsyncClient) -> tuple[str, int]:
 
 async def _send(client: AsyncClient, call: Call, headers: dict[str, str]) -> int:
     method, path, body = call
-    content = b"log" if body is None and method in {"PUT", "PATCH"} else None
+    content = b"log" if body is None and method == "PUT" else None
     response = await client.request(method, path, json=body, content=content, headers=headers)
     return response.status_code
 

@@ -4,3 +4,4 @@
 - Stages are declared once, as class attributes: `Stage(label, executor)` or a step type (`Agent`, `Checks`, `Script`, `ChangeSet`, `Interactive`, ...); a stage's id is its attribute name. There is no `@stages` decorator. A step is called as `await self.<stage>(...)`.
 - Workflow code is deterministic: no file, network or clock access, no randomness or threads in it. Every side effect is a step.
 - Every relative path a `Script` step runs in the checkout exists.
+- The check reads the types of every workflow, scorer and hook file with ty: a field or a step option that does not exist, a missing or wrong argument, a wrong return and a value used without ruling out `None` (an `Agent`'s `answer` may be one) refuse the version. Correct the line it names. Only where ty is wrong about it, end the line with `# ty: ignore[<rule>]`, the rule the error names; `# type: ignore` has no effect.

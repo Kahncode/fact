@@ -75,11 +75,12 @@ export function splitTaskKeys(text: string, repo?: string): TextPart[] {
 }
 
 /**
- * A planning session task, the internal task New task creates (`fact:<project>/plan-<n>`): its page is its planning
- * view, and once closed it stays as the record of its session.
+ * A session task, as `fact.core.tasks.is_session_task` reads it: the internal task New task creates
+ * (`fact:<project>/plan-<n>`) or an AI edit's (`fact:<project>/edit-<n>`, `isEditKey`). Its page is its chat, and once
+ * closed it stays as the record of its session.
  */
 export function isSessionTaskKey(taskKey: string): boolean {
-  return /^fact:[^/]+\/plan-[1-9]\d*$/.test(taskKey);
+  return /^fact:[^/]+\/(?:plan|edit)-[1-9]\d*$/.test(taskKey);
 }
 
 /** A scorer's own task (`fact:<project>/scorer-<name>`), whose runs are its scoring runs: it is in no list. */

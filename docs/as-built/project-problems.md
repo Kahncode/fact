@@ -12,6 +12,7 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | --- | --- | --- |
 | `config_refused` | a worker refused the project's `.fact/`, or the API cannot parse it | error, or warning while a previous version runs |
 | `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
+| `access_refused` | GitHub refuses fact the project's home or its base: an open `access` refusal | error, or warning while a runner runs the project |
 | `no_runner` | no runner of any of its pools is connected; a project with `github` pools alone, or a [quiet one](scheduler.md#a-quiet-project), never has this | error |
 | `runner_problem` | a runner holds its slots (Docker down, the project not running on it) or refused the project; one per machine | error, or warning while another runner of its pools can work |
 | `pool_misconfigured` | fact paused one of its pools: a step found its machine not set up for its work ([runner pools](runner-pools.md#runner-configuration-errors)), or a workflow's code raised an error ([run lifecycle](run-lifecycle.md#workflow-code-errors)); one per pool | error |
@@ -25,6 +26,8 @@ The list orders errors, then warnings, then info, and within a severity the orde
 
 The API's own read of `.fact/project.yaml` counts for `config_refused` only when the file is missing, does not parse or does not validate, and only while no worker's refusal says it already. A read that fails because GitHub is unreachable neither raises nor clears it.
 
+`access_refused` says that GitHub refuses fact a repository, and its banner links to the refusal's Inbox item, which leads to Settings, before the error. A runner that holds its slots only because no version of the project runs on it is then not listed as a `runner_problem`: its hold says to read its log, while the refusal has the cause. A hold for another reason, such as Docker down, is still listed.
+
 A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner and Inbox card show **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.
 
 Two more cases have names in the model, `repository_to_confirm` and `deprecated_config`, but nothing produces them: they are never listed.
@@ -37,7 +40,7 @@ A refused version's file is linked at the refused commit, or on the home's defau
 
 `ProblemBanner` (`web/src/components/home/banners.tsx`) shows the first problem on one line and "+2 more" for the others; which is open lives in the page only. Every page banner is a `Callout` with `banner`, whose line (`ui/banner-line.tsx`) measures whether its text is cut and is a button only then, or while a phone hides its second action.
 
-A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It opens a new chat with the failed checks prefilled and sends nothing; the Inbox card has the same one (`home/plan-red-branch.tsx`).
+A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It starts a chat on the failed checks with the click, or opens the one still open on the same checks; the Inbox card has the same one (`home/plan-red-branch.tsx`).
 
 ## Their Inbox items
 

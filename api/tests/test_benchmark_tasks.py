@@ -237,7 +237,6 @@ async def test_points_report_medians_of_cost_machine_time_and_each_score_and_the
     await _point_with_runs(app, key)
 
     points = (await client.get(f"{URL}/tasks/{key}/points")).json()
-    latest = (await client.get(f"{URL}/points")).json()
 
     assert len(points) == 1
     point = points[0]
@@ -256,7 +255,6 @@ async def test_points_report_medians_of_cost_machine_time_and_each_score_and_the
         ("b1", "succeeded"),
         ("b2", "succeeded"),
     ]
-    assert latest == points
 
 
 async def test_the_list_and_a_timeline_read_a_tasks_newest_points_only(app: FastAPI, client: AsyncClient) -> None:

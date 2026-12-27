@@ -48,3 +48,14 @@ class PreparedPlanning(LightPlanning):
     """A planning chat in a light workspace, as `fact.prepare_session` prepares one before its first message."""
 
     planning = True
+
+
+@workflow("draft-planning")
+class DraftPlanning(PreparedPlanning):
+    """A planning session: it ends with its commit, and restores a draft's own agent session."""
+
+    async def steps(self) -> None:
+        await self.plan("an idea", commit=self.commit)
+
+    async def commit(self, proposal: Proposal) -> str:
+        return f"committed {', '.join(proposal.tasks)}"

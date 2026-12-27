@@ -209,7 +209,8 @@ async def test_output_replays_from_offset_follows_uploads_and_ends_with_the_step
     await client.put(f"/api/v1/artifacts/{key}", content=b"hello world")
     presigned = await client.post("/api/v1/artifact-urls", json={"key": key, "method": "PUT"})
 
-    async with open_stream(app, f"/api/v1/steps/{step['id']}/output/log/stream?offset=6") as stream:
+    path = f"/api/v1/runs/{run['id']}/stages/implement/attempts/1/output/log/stream"
+    async with open_stream(app, f"{path}?offset=6") as stream:
         replay = await stream.next()
         assert (replay.event, json.loads(replay.data), replay.id) == ("output", {"offset": 11, "text": "world"}, "11")
 
@@ -242,5 +243,5 @@ async def test_output_reads_only_its_own_attempt_even_if_the_row_points_elsewher
 
 
 async def test_output_of_an_unknown_step_is_404(app: FastAPI) -> None:
-    async with open_stream(app, "/api/v1/steps/nope/output/log/stream") as stream:
+    async with open_stream(app, "/api/v1/runs/nope/stages/implement/attempts/1/output/log/stream") as stream:
         assert stream.status == HTTPStatus.NOT_FOUND

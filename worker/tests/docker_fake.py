@@ -105,7 +105,7 @@ def fake_docker(monkeypatch: pytest.MonkeyPatch) -> FakeDocker:
 
     async def refresh(spec: WorkspaceSpec, image: str, pool: object, *_args: object, **_kw: object) -> tuple:  # noqa: ARG001
         names = [repo.full_name for repo in spec.repos]
-        return repos_volume(pool.name, names), dict.fromkeys(names, True)  # type: ignore[attr-defined]
+        return repos_volume(pool.name, names), dict.fromkeys(names, True)
 
     async def tools(*_args: object) -> str:
         return "fact-tools-betterleaks"

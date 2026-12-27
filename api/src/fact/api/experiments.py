@@ -28,7 +28,7 @@ from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.text_artifacts import text_tail
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -57,7 +57,8 @@ async def exposed_names(session: AsyncSession, project: Project) -> list[str]:
     return sorted(await session.scalars(query))
 
 
-def _exposed(project: Project, name: str) -> list:
+def ended_exposed(project: Project, name: str) -> list[ColumnElement[bool]]:
+    """Match the project's live runs that were exposed to experiment `name` and ended (joined with `RunExposure`)."""
     return [
         Run.project_id == project.id,
         RunExposure.experiment == name,
@@ -75,7 +76,7 @@ async def exposed_runs(session: AsyncSession, project: Project, name: str) -> li
         select(Run, RunExposure, MirroredTask.work_type)
         .join(RunExposure, RunExposure.run_id == Run.id)
         .outerjoin(MirroredTask, MirroredTask.id == Run.task_id)
-        .where(*_exposed(project, name))
+        .where(*ended_exposed(project, name))
         .order_by(Run.ended_at, Run.id)
     )
     rows = (await session.execute(query)).all()
@@ -191,19 +192,19 @@ async def sampled_transcripts(
         last = (await session.execute(query)).first()
         if last is None:
             continue
-        text = await _tail(store, last.transcript_ref)
+        text = await transcript_end(store, last.transcript_ref, TRANSCRIPT_MAX_BYTES)
         if text is not None:
             found.append(TranscriptSample(run_id=run.run_id, variant=run.variant, stage_id=last.stage_id, text=text))
     return found
 
 
-async def _tail(store: ArtifactStore, key: str) -> str | None:
-    """Return the end of artifact `key`, cut to `TRANSCRIPT_MAX_BYTES` with a notice naming it; None when unreadable or gone."""
+async def transcript_end(store: ArtifactStore, key: str, max_bytes: int) -> str | None:
+    """Return the end of artifact `key`, cut to `max_bytes` with a notice naming it; None when unreadable or gone."""
     try:
-        data, size = await asyncio.to_thread(text_tail, store, key, TRANSCRIPT_MAX_BYTES)
+        data, size = await asyncio.to_thread(text_tail, store, key, max_bytes)
     except (OSError, KeyError, ValueError) as exc:
         log.info("experiment_transcript_unread", key=key, error=str(exc))
         return None
     if size == 0:  # deleted with its run's files (`fact.api.sync.run_files`): a missing file has no bytes
         return None
-    return cut_text(data.decode("utf-8", errors="replace"), TRANSCRIPT_MAX_BYTES, tail=True, whole=key, total=size)
+    return cut_text(data.decode("utf-8", errors="replace"), max_bytes, tail=True, whole=key, total=size)

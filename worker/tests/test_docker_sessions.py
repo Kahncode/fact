@@ -45,7 +45,7 @@ def _spec(run_id: str, full_name: str = "acme/widget") -> WorkspaceSpec:
 
 
 async def _exec(runner: DockerRunner, handle: object, cwd: str) -> None:
-    async for _ in runner.exec(handle, ["git", "status"], cwd=cwd):  # type: ignore[arg-type]
+    async for _ in runner.exec(handle, ["git", "status"], cwd=cwd):
         pass
 
 

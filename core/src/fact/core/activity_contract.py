@@ -45,6 +45,7 @@ __all__ = [
     "PREPARE_CHAT",
     "PREPARE_WORKSPACE",
     "PUSH_BRANCH",
+    "READ_COMPARISON",
     "READ_EXPERIMENT",
     "READ_OPEN_TASKS",
     "READ_POOL_HOLD",
@@ -81,6 +82,7 @@ __all__ = [
     "WORKTREE_STATES",
     "WRITE_CI_LOGS",
     "WRITE_HANDOFF",
+    "WRITE_RESULTS",
     "github_runner_queue",
     "machine_of",
     "machine_queue",
@@ -131,6 +133,7 @@ RECORD_SCORES = "record_scores"  # a scoring run's scores, each scored run's thr
 # the run reached an experiment's branch (`self.experiment`): its arm and stage, once per experiment (`fact.core.exposures`)
 RECORD_EXPOSURE = "record_exposure"
 # what an analysis run analyses: its experiment's description, exposed runs per arm and sampled transcripts
+READ_COMPARISON = "read_comparison"
 READ_EXPERIMENT = "read_experiment"
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
 LAND_PLAN = "land_plan"  # a planning session's commit: its work branches merged with the default branch and pushed
@@ -143,6 +146,8 @@ OPEN_CHANGE_SET = "open_change_set"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
 # the failed jobs' whole logs, from the artifact store into the run's workspace, for the CI fix to read
 WRITE_CI_LOGS = "write_ci_logs"
+# the runs a results chat is about and their transcripts, into its workspace (`fact.core.results_files`)
+WRITE_RESULTS = "write_results"
 # the failed jobs of the head commit's Actions runs, re-run once for a cause outside the change (`fact.sdk.ci_reruns`)
 RERUN_CI = "rerun_ci"
 DESCRIBE_CHANGE_SET = "describe_change_set"
