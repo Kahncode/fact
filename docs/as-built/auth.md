@@ -75,7 +75,7 @@ Why the job's token: there is no secret to store, renew or leak, and GitHub vouc
 
 Whoever may not read a project gets 404, never 403, with the same text as for one that does not exist: a 403 would tell a probe that a private name exists. Whoever reads it but has too low a role gets 403.
 
-A resolver finds the project from the project's name, a run id, a task key, a gate or step through its run, an artifact key's `runs/<run>/` prefix, or a start's body. A nested resource of another project than the path's is 404.
+A resolver finds the project from the project's name, a run id, a task key, a gate through its run, an artifact key's `runs/<run>/` prefix, or a start's body. A nested resource of another project than the path's is 404.
 
 An artifact key with an empty, `.` or `..` segment names no run. Why: the store would resolve `runs/a/../b/x` to run `b` while the prefix reads `a`, so the check would guard the wrong project.
 
