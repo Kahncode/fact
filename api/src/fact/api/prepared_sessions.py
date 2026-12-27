@@ -65,7 +65,7 @@ def person(user_id: int | None) -> int:
 
 
 def _fresh(row: PreparedSession, now: datetime) -> bool:
-    return now - row.created_at.replace(tzinfo=row.created_at.tzinfo or UTC) < PREPARED_TTL
+    return now - row.created_at < PREPARED_TTL
 
 
 async def _found(

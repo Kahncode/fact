@@ -15,8 +15,9 @@ from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
 from fact.api.experiments import transcript_end
+from fact.api.lookups import run_or_404
 from fact.api.results_files import results_runs, results_step
-from fact.core.models import Project, Run
+from fact.core.models import Project
 from fact.core.results_files import TRANSCRIPT_BYTES, ResultsRuns
 from fact.core.tasks import ResultsChatKey, results_chat_of
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -30,9 +31,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 async def _chat(run_id: str, request: Request, session: AsyncSession) -> tuple[Project, ResultsChatKey]:
     """Return the project and the subject of results chat run `run_id`; 404 for any other run."""
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     chat = results_chat_of(run.task_key) if run.built_in else None
     project = await session.get(Project, run.project_id) if chat is not None else None

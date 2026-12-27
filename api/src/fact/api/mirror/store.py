@@ -86,11 +86,6 @@ async def link_runs(session: AsyncSession, rows: Iterable[MirroredTask]) -> None
     )
 
 
-def aware(value: datetime | None) -> datetime | None:
-    """SQLite gives naive datetimes back: read them as UTC."""
-    return value.replace(tzinfo=UTC) if value is not None and value.tzinfo is None else value
-
-
 def minimal_row(key: str) -> MirroredTask:
     """Return a new minimal row for issue `key`, its state not read yet."""
     return MirroredTask(

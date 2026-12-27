@@ -26,6 +26,7 @@ from fact.api.auth.policy import github_job, runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
 from fact.api.github_jobs import JobRefusedError, job_run, runner_workflows
+from fact.api.lookups import run_or_404
 from fact.api.pools import run_pools
 from fact.api.temporal_jwt import TemporalJwtSigner
 from fact.core.enums import RunStatus
@@ -98,8 +99,6 @@ class RunnerRunStatus(BaseModel):
 @router.get("/runner/runs/{run_id}/status", dependencies=[RUNNER, runner(run=True)])
 async def runner_run_status(run_id: str, request: Request, session: Session) -> RunnerRunStatus:
     """Return the run's status, for a runner of its pool or its own job; 404 for a run that does not exist."""
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     return RunnerRunStatus(run_id=run.id, status=run.status)

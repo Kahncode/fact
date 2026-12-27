@@ -9,7 +9,7 @@ workflow records through `record_message` (`PUT /runs/{id}/messages/{key}`, `run
 Discard, which ends a planning session and deletes its draft, is a task's route (`fact.api.routers.planning_drafts`).
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Any
 
 from fact.api import analytics_tasks, audit
@@ -20,6 +20,7 @@ from fact.api.auth.scope import require_run_pool
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
+from fact.api.lookups import run_or_404
 from fact.api.notification_resolve import message_recorded
 from fact.api.push.delivery import deliver_soon
 from fact.api.question_answers import Answers, message_text
@@ -123,7 +124,7 @@ async def act(request: Request, session: AsyncSession, run_id: str, action: Sess
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("session_action", run_id=run.id, action=action.action, chars=len(action.text))
-    return run, ack or SessionAck()  # an older workflow answers nothing
+    return run, ack
 
 
 @router.post("/runs/{run_id}/session/messages", dependencies=[USER, project("write", by_run())])
@@ -248,9 +249,7 @@ async def record_message(  # noqa: PLR0913 - the route's parameters
     A new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it
     once the session waits). It is on the devices of who wrote in the chat at once (`fact.api.push`).
     """
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     row = await _message(session, run_id, key)
     if row is None:
@@ -274,9 +273,7 @@ async def record_message(  # noqa: PLR0913 - the route's parameters
 @router.get("/runs/{run_id}/conversation", dependencies=[USER, project("read", by_run(), anonymous=True)])
 async def conversation(run_id: str, session: Session) -> list[MessageOut]:
     """Read the run's task's whole conversation, across all its runs, oldest first."""
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     query = (
         select(TaskMessage)
         .where(TaskMessage.project_id == run.project_id, TaskMessage.task_key == run.task_key)
@@ -290,6 +287,4 @@ async def _message(session: AsyncSession, run_id: str, key: str) -> TaskMessage 
 
 
 def _out(row: TaskMessage) -> MessageOut:
-    out = MessageOut.model_validate(row)
-    at = out.at if out.at.tzinfo else out.at.replace(tzinfo=UTC)  # SQLite drops the zone; fact writes UTC only
-    return out.model_copy(update={"at": at.astimezone(UTC)})
+    return MessageOut.model_validate(row)

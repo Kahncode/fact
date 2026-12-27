@@ -1,6 +1,5 @@
 import type { Schemas } from "@/api/client";
 import { apiDate } from "@/lib/format";
-import { heldReason } from "@/lib/holds";
 import type { IconName } from "@/lib/icons";
 import { priorityRank } from "@/lib/tasks-search";
 
@@ -27,7 +26,6 @@ export const NOTIFICATION_TYPE_ICONS: Record<NotificationType, { icon: IconName;
   task_held: { icon: "needsHuman", tone: "bg-status-waiting/15 text-status-waiting" },
   chat_open: { icon: "ai", tone: "bg-status-waiting/15 text-status-waiting" },
   task_filed: { icon: "planned", tone: "bg-sage-soft text-sage-ink" },
-  draft_saved: { icon: "ai", tone: "bg-sage-soft text-sage-ink" },
   run_finished: { icon: "done", tone: "bg-status-passed/10 text-status-passed" },
   step_notice: { icon: "info", tone: "bg-paper-sunken text-ink-muted" },
   secret_scrubbed: { icon: "secret", tone: "bg-status-waiting/15 text-status-waiting" },
@@ -138,21 +136,6 @@ export const NOTIFICATION_TYPE_FILTERS = {
 
 export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
 
-/**
- * The notification types that only inform (`fact.core.enums.INFORMATIONAL_NOTIFICATION_TYPES`): read, they leave the
- * inbox. A failed run asks nothing: the scheduler retries a failure, and a hold asks what a person must do; a scrubbed
- * secret went out scrubbed, and rotating a real one happens outside fact; a task a run filed is news, triaged from the
- * Tasks tab.
- */
-export const INFORMS: ReadonlySet<string> = new Set<NotificationType>([
-  "run_finished",
-  "step_notice",
-  "run_failed",
-  "secret_scrubbed",
-  "task_filed",
-  "budget_warning",
-]);
-
 /** Each notification type in a few words, for the pane's line of what is asked. */
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   gate_waiting: "Gate",
@@ -163,7 +146,6 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   task_held: "Held",
   chat_open: "Chat open",
   task_filed: "Idea",
-  draft_saved: "Draft saved",
   run_finished: "Run finished",
   step_notice: "Notice",
   secret_scrubbed: "Secret scrubbed",
@@ -247,7 +229,7 @@ export function askOf(item: Notification): string {
     }
     case "task_held":
       // a run-less hold (a task a person does) says what it needs in its body
-      return heldReason(item.title) ?? (body || "reschedule it, or mark it done");
+      return item.held_reason ?? (body || "reschedule it, or mark it done");
     case "task_filed":
       return "a run filed it";
     default:
@@ -255,35 +237,8 @@ export function askOf(item: Notification): string {
   }
 }
 
-const GATE_KEY = ":gate:";
-
-/** The gate a `gate_waiting` notification asks about, from its key `<run id>:gate:<gate id>`. */
-export function gateOf(item: Notification): string | undefined {
-  if (item.notification_type !== "gate_waiting" || !item.run_id) {
-    return undefined;
-  }
-  const at = item.dedupe_key.indexOf(GATE_KEY);
-  return at < 0 ? undefined : item.dedupe_key.slice(at + GATE_KEY.length) || undefined;
-}
-
 /** A gate id's stage and attempt (`<stage>-<attempt>`), as the framework names gates. */
 export function gateStage(gateId: string): { stage: string; attempt: number } | undefined {
   const match = /^(.+)-(\d+)$/.exec(gateId);
   return match?.[1] && match[2] ? { stage: match[1], attempt: Number(match[2]) } : undefined;
-}
-
-const REASONS_HEADING = "Why a review:";
-
-/** A `prs_ready` notification's classification reasons: the list under "Why a review:" in its body. */
-export function reviewReasons(body: string): string[] {
-  const at = body.indexOf(REASONS_HEADING);
-  if (at < 0) {
-    return [];
-  }
-  return body
-    .slice(at + REASONS_HEADING.length)
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith("- "))
-    .map((line) => line.slice(2));
 }

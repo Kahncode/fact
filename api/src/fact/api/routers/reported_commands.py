@@ -14,10 +14,11 @@ from fact.api.auth.policy import project, runner
 from fact.api.auth.resolvers import by_project
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
+from fact.api.lookups import project_or_404, run_or_404
 from fact.core.command_models import ReportedCommands
 from fact.core.harness_commands import AgentCommand
 from fact.core.model_columns import utcnow
-from fact.core.models import Project, Repository, Run
+from fact.core.models import Repository
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -51,9 +52,7 @@ class ProjectCommands(BaseModel):
 )
 async def report_commands(run_id: str, body: CommandsReport, request: Request, session: Session) -> Response:
     """Keep the commands the run's harness reported for one of its project's repositories, replacing the last ones."""
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     full_name = body.repository.lower()
     known = await session.scalar(
@@ -78,9 +77,7 @@ async def report_commands(run_id: str, body: CommandsReport, request: Request, s
 @router.get("/projects/{project}/commands", dependencies=[USER, project("read", by_project())])
 async def project_commands(project: str, session: Session, harness: str | None = None) -> ProjectCommands:
     """Return the last commands reported for the project's home repository: `harness`'s, else the latest."""
-    home = await session.scalar(select(Project.home_repo).where(Project.name == project))
-    if home is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    home = (await project_or_404(session, project)).home_repo
     query = select(ReportedCommands).where(ReportedCommands.full_name == home.lower())
     if harness is not None:
         query = query.where(ReportedCommands.harness == harness)

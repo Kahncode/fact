@@ -40,10 +40,6 @@ class Runs:
     open: int  # runs not ended, never touched
 
 
-def _utc(value: datetime) -> datetime:
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)  # SQLite returns naive UTC
-
-
 async def _runs(settings: Settings, cutoff: datetime) -> Runs:
     engine = create_engine(database_url(settings))
     try:
@@ -60,7 +56,7 @@ async def _runs(settings: Settings, cutoff: datetime) -> Runs:
             )
     finally:
         await engine.dispose()
-    ended = sorted(run_id for run_id, ended_at in rows if _utc(ended_at) < cutoff)
+    ended = sorted(run_id for run_id, ended_at in rows if ended_at < cutoff)
     return Runs(ended, open_runs or 0)
 
 

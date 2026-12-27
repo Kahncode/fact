@@ -19,7 +19,6 @@ from fact.api.events import ChangeEvent, ChangeType, Publisher
 from fact.api.mirror import store
 from fact.api.mirror.derived import refresh
 from fact.api.mirror.links import load_links, references
-from fact.api.run_counts import ACTIVE
 from fact.core.access_models import ProjectAccess
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
@@ -27,6 +26,7 @@ from fact.core.audit_models import AuditEntry, PoolAuditEntry
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
+from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.exposures import RunExposure
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -61,7 +61,9 @@ class DeletedProject:
 
 async def open_runs(session: AsyncSession, project_ids: list[int]) -> dict[int, int]:
     """Count each project's runs queued, running or waiting, its built-in workflows' included; none: not listed."""
-    query = select(Run.project_id, func.count(Run.id)).where(Run.project_id.in_(project_ids), Run.status.in_(ACTIVE))
+    query = select(Run.project_id, func.count(Run.id)).where(
+        Run.project_id.in_(project_ids), Run.status.in_(OPEN_RUN_STATUSES)
+    )
     return dict((await session.execute(query.group_by(Run.project_id))).all())
 
 

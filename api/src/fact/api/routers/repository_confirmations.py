@@ -19,9 +19,9 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.home_admin import CONCURRENCY, github_login
+from fact.api.lookups import project_or_404
 from fact.api.project_access.github import AccessUnresolvedError, is_repository_admin
 from fact.api.repository_confirmations import confirm, is_confirmed, waiting
-from fact.api.routers.projects import find_project
 from fact.core.access_models import User
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
@@ -68,7 +68,7 @@ async def _refusal(settings: Settings, login: str | None, full_name: str) -> str
 @router.get("/projects/{project}/repository-confirmations", dependencies=[project("admin", by_project())])
 async def get_repository_confirmations(project: str, request: Request, session: Session) -> RepositoryConfirmations:
     """List the repositories waiting for an admin of them to confirm them, and whether the viewer may; reads GitHub."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     rows = await waiting(session, row)
     login = await github_login(session, request.state.viewer)
     gate = asyncio.Semaphore(CONCURRENCY)
@@ -101,7 +101,7 @@ async def confirm_repository(
     project: str, owner: str, name: str, request: Request, session: Session
 ) -> ConfirmedRepository:
     """Record the viewer as having confirmed the repository, once GitHub says they are `admin` on it; else 403."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     repo = await _repository(session, row, f"{owner}/{name}")
     viewer = request.state.viewer
     if not is_confirmed(repo, row.home_repo):

@@ -3,7 +3,8 @@
 from datetime import datetime
 
 from fact.core.db import Base
-from sqlalchemy import DateTime, Integer, String, UniqueConstraint
+from fact.core.model_columns import UTCDateTime
+from sqlalchemy import Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -25,4 +26,4 @@ class PreparedSession(Base):
     workflow: Mapped[str] = mapped_column(String(20))  # `plan`, `edit` or `chat`
     task_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
     pool: Mapped[str | None] = mapped_column(String(200), nullable=True)  # the key of the pool it is prepared on
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())

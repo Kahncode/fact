@@ -31,7 +31,7 @@ from fact.api.slots import clear
 from fact.api.stopped_run import hold_and_stop
 from fact.api.sync.lost_runs import record_lost
 from fact.api.temporal import connect_temporal, run_client
-from fact.core.enums import RunStatus
+from fact.core.enums import OPEN_RUN_STATUSES, RunStatus
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.types import RunResult
@@ -45,7 +45,6 @@ from temporalio.service import RPCError, RPCStatusCode
 log = get_logger(__name__)
 
 GRACE = timedelta(minutes=5)  # a run younger than this may not have reached Temporal (or recorded its end) yet
-OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 ENDED_BADLY = frozenset(
     {
         WorkflowExecutionStatus.FAILED,
@@ -63,7 +62,7 @@ async def record_closed_runs(state: State) -> list[str]:
         cutoff = now - GRACE
         query = (
             select(Run.id)
-            .where(Run.status.in_(OPEN), Run.created_at < cutoff)
+            .where(Run.status.in_(OPEN_RUN_STATUSES), Run.created_at < cutoff)
             .where(Run.waiting_start.is_(None))  # not started yet: Temporal has no workflow of it
             .order_by(Run.created_at)
         )
@@ -100,7 +99,7 @@ async def _reconcile(state: State, run_id: str, now: datetime) -> _Ended | None:
     """Record the run's end if its workflow closed or is gone; what ended, or None when it is still open (or unknown)."""
     async with state.sessions() as session:
         run = await session.get(Run, run_id)
-        if run is None or run.status not in OPEN:
+        if run is None or run.status not in OPEN_RUN_STATUSES:
             return None
         client = await run_client(state.temporal, session, run)  # its project's namespace
         handle = client.get_workflow_handle(run.workflow_id, result_type=RunResult)
@@ -163,7 +162,7 @@ async def _record_finished(session: AsyncSession, run: Run, result: RunResult, e
         await save_output(session, run.id, output.key, body)
     await lock_run(session, run.id)
     await session.refresh(run)
-    if run.status not in OPEN:  # its own `record_run_finished` got through meanwhile
+    if run.status not in OPEN_RUN_STATUSES:  # its own `record_run_finished` got through meanwhile
         await session.commit()
         return False
     was = run.status

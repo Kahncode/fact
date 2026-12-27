@@ -5,7 +5,6 @@ import type { Decision, GateControls } from "@/components/needs-you/gate-fields"
 import { ItemLinks } from "@/components/inbox/item-links";
 import { stageOf } from "@/components/inbox/item-stage";
 import {
-  INFORMS,
   lookOf,
   type Notification,
   type NotificationType,
@@ -92,7 +91,7 @@ function Asked(props: PaneProps) {
   const narrow = useNarrow();
   const taskKey = keyOf(props);
   const open = item.resolved_at === null;
-  const asks = open && !INFORMS.has(item.notification_type);
+  const asks = open && !item.informs;
   const at = stageOf(item, run);
   const filed = item.notification_type === "task_filed";
   // the card shows a gate's question, a review's reasons and a hold's why itself, and a problem's message as sent
@@ -152,7 +151,7 @@ function Asked(props: PaneProps) {
           }}
         />
       )}
-      {!open && !INFORMS.has(item.notification_type) && (
+      {!open && !item.informs && (
         <p className="text-sm text-muted-foreground">Done: it left the inbox by itself.</p>
       )}
     </section>

@@ -88,9 +88,7 @@ class DockerSessions:
             return await self._token_env(spec.run_id, full_names)
 
         locks = self._settings.workspaces_dir
-        cache, blobless = await docker_cache.refresh(
-            spec, image, self._pool, self.remote_url, token_env, lock_dir=locks
-        )
+        cache = await docker_cache.refresh(spec, image, self._pool, self.remote_url, token_env, lock_dir=locks)
         tools = await sandbox_tools.ensure_volume(self._settings, image)
         harness = await sandbox_harness.ensure_volume(self._settings, image, self._harness_sha)
         args = docker_run_args.light_run_args(
@@ -110,9 +108,7 @@ class DockerSessions:
         try:
             await self._run(container, [SH, "-c", _NEW_FOLDER, str(root), SESSION_MARKER], WORKSPACE, {})
             async with docker_cache.lock(locks, cache):  # clones of the cache volume, while no refresh resets it
-                branches = {
-                    repo.full_name: await self._worktree(spec, repo, blobless, container, root) for repo in spec.repos
-                }
+                branches = {repo.full_name: await self._worktree(repo, container, root) for repo in spec.repos}
             await self._write(container, root / WORKSPACE_MD, workspace_md(spec, branches))
         except BaseException:
             try:

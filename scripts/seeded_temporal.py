@@ -17,7 +17,16 @@ import seeded_chats
 import seeded_edit
 import seeded_planning
 from fact.api.app import create_app
-from fact.core.gates import ANSWER_GATE, SEND_MESSAGE, STATUS, GateAnswer, GateDecision, SessionAction, WorkflowStatus
+from fact.core.gates import (
+    ANSWER_GATE,
+    SEND_MESSAGE,
+    STATUS,
+    GateAnswer,
+    GateDecision,
+    SessionAck,
+    SessionAction,
+    WorkflowStatus,
+)
 from fact.core.hooks import HOOK_WORKFLOW, ROUTE, HookInput, HookOutput
 from fact.core.settings import Settings
 from fact.core.types import RunInput
@@ -32,14 +41,14 @@ class _SeededHandle:
         self._app = app
         self._workflow_id = workflow_id
 
-    async def execute_update(self, name: str, answer: GateAnswer | SessionAction, **_: object) -> None:
+    async def execute_update(self, name: str, answer: GateAnswer | SessionAction, **_: object) -> SessionAck | None:
         if name == SEND_MESSAGE and isinstance(answer, SessionAction):
             async with _client(self._app) as client:
                 if seeded_edit.owns(self._workflow_id):
                     await seeded_edit.act(client, self._workflow_id, answer)
                 else:
                     await seeded_planning.act(client, self._workflow_id, answer)
-            return
+            return SessionAck()
         if name != ANSWER_GATE or not isinstance(answer, GateAnswer):
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
         async with _client(self._app) as client:
@@ -56,6 +65,7 @@ class _SeededHandle:
             await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "running"})
             if answer.decision == GateDecision.APPROVE:
                 await _move_on(client, run_id, step["stage_id"])
+        return None
 
     async def cancel(self, **_: object) -> None:
         """Cancel the run's workflow (Abandon): a planning session ends `stopped`, as the `plan` workflow would."""

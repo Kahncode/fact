@@ -21,7 +21,7 @@ from http import HTTPStatus
 
 from fact.api.mirror import store as mirror_store
 from fact.api.results_rights import changes_files
-from fact.core.models import Project, Run, Step
+from fact.core.models import Project, Run
 from fact.core.tasks import is_edit_task, is_internal, parse_key
 from fastapi import HTTPException, Request
 from sqlalchemy import select
@@ -42,7 +42,6 @@ class By(StrEnum):
     TASK = "task"
     GATE = "gate"
     ARTIFACT = "artifact"
-    STEP = "step"
     START = "start"
 
 
@@ -77,8 +76,6 @@ class Resolver:
             found = _plain(await _by_name(session, value))
         elif self.by is By.TASK:
             found = _plain(await _by_task(session, value, named))
-        elif self.by is By.STEP:
-            found = await _by_step(session, value)
         elif self.by is By.START:
             named_by_body = await _by_start(request, session, self.param)
             if named_by_body is None:
@@ -129,11 +126,6 @@ async def _by_run(session: AsyncSession, run_id: str) -> Resolved | None:
         return None
     admins = run.built_in and (is_edit_task(run.task_key) or await changes_files(session, run.task_key))
     return Resolved(project, admin_writes=admins)
-
-
-async def _by_step(session: AsyncSession, step_id: str) -> Resolved | None:
-    step = await session.get(Step, step_id) if step_id else None
-    return None if step is None else await _by_run(session, step.run_id)
 
 
 async def _by_task(session: AsyncSession, key: str, named: str | None) -> Project | None:
@@ -211,10 +203,6 @@ def by_gate(param: str = "gate_id", run_param: str = "run_id") -> Resolver:
 
 def by_artifact(param: str = "key") -> Resolver:
     return Resolver(By.ARTIFACT, param)
-
-
-def by_step(param: str = "step_id") -> Resolver:
-    return Resolver(By.STEP, param)
 
 
 def by_start(key_field: str = "task_key") -> Resolver:

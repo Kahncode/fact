@@ -38,6 +38,7 @@ test("a run waiting for review asks for the review on its page and in its step's
     task_key: "gh:o/r#12",
     link: pr.url,
     gate_id: null,
+    review_reasons: ["touches the API"],
   };
   const waiting = {
     ...RUN,
@@ -53,6 +54,9 @@ test("a run waiting for review asks for the review on its page and in its step's
   for (const where of [panel, screen.getByRole("main")]) {
     const card = within(where).getAllByRole("region", { name: "Needs you" })[0];
     if (!card) throw new Error("no Needs you card");
+    expect(within(card).getByRole("list", { name: "Why a review" })).toHaveTextContent(
+      "touches the API",
+    );
     expect(within(card).getByRole("link", { name: /Review PR #7/ })).toHaveAttribute(
       "href",
       pr.url,

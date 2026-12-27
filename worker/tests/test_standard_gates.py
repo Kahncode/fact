@@ -17,7 +17,7 @@ from fact.core.activity_contract import (
     WAIT_FOR_ANSWER,
 )
 from fact.core.enums import RunOutcome, StepOutcome
-from fact.core.gates import STATUS, STEER, GateDecision, WorkflowStatus
+from fact.core.gates import INSTRUCT, STATUS, GateDecision, SteeringInstruction, WorkflowStatus
 from fact.core.types import RunResult
 from fact.sdk.steering import STEERING_HEADING
 from fact.worker.loader import sandbox_runner
@@ -48,7 +48,7 @@ async def test_approve_resumes_the_blocked_session_with_the_note() -> None:
             "needs_human",
             1,
         )
-        assert gate.details["question"] == QUESTION
+        assert gate.details.question == QUESTION
         await answer(handle, gate.gate_id, GateDecision.APPROVE, "v2")
         result: RunResult = await handle.result()
         history = await handle.fetch_history()
@@ -99,8 +99,8 @@ async def test_blocked_with_a_blocker_and_no_question_asks_the_blocker_at_the_sa
     async with started_standard(fakes, "run-blocker-asked") as (_, handle):
         gate = await open_gate(handle)
         assert gate.stage == "needs_human"
-        assert gate.details["human_need"] == "instruction"
-        assert "the sandbox has no Docker" in gate.details["question"]
+        assert gate.details.human_need == "instruction"
+        assert "the sandbox has no Docker" in gate.details.question
         await answer(handle, gate.gate_id, GateDecision.APPROVE, "Skip the measurement.")
         result: RunResult = await handle.result()
 
@@ -147,7 +147,7 @@ async def test_steering_reaches_the_next_agent_session_only() -> None:
     async with started_standard(fakes, "run-gate-steer") as (_, handle):
         gate = await open_gate(handle)
         sessions_before = len(fakes.of(AGENT_STEP))
-        await handle.signal(STEER, "  use the widget fixture  ")
+        await handle.signal(INSTRUCT, SteeringInstruction(text="  use the widget fixture  ", author="octo"))
         await answer(handle, gate.gate_id, GateDecision.APPROVE, "v2")
         result: RunResult = await handle.result()
 

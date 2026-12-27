@@ -13,6 +13,7 @@ import httpx
 from fact.api.sync.budget import Budgets
 from fact.api.sync.pull_requests import PrReads, finished_open_change_sets, record_if_ended
 from fact.api.webhooks.payloads import Payload, repository
+from fact.core.change_set_data import change_set_prs
 from fact.core.gates import wake_target
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
@@ -35,9 +36,7 @@ def closed_pr(event: str, payload: Payload) -> tuple[str, int] | None:
 
 def _holds(row: RunOutputRow, repo: str, number: int) -> bool:
     wanted = wake_target(repo, number)
-    return any(
-        wake_target(str(pr.get("repo", "")), int(pr.get("number", 0))) == wanted for pr in row.data.get("prs", [])
-    )
+    return any(wake_target(pr.repo, pr.number) == wanted for pr in change_set_prs(row.data))
 
 
 async def record_change_set_ends(state: State, event: str, payload: Payload) -> list[str]:

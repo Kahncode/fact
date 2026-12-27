@@ -12,6 +12,7 @@ import {
   THEMES,
   withSystemTheme,
 } from "./theme-helpers";
+import { appendArtifact } from "./run-steps";
 
 // The light and dark themes (docs/design/foundations.md, Dark theme) against the seeded API: the key pages render
 // in both themes (choosing one is `themes-choice.spec.ts`'s): every page the scenarios visit, the login page, AI edit's chat, Admin's Danger zone halted and not
@@ -129,7 +130,7 @@ for (const theme of THEMES) {
     seededApi,
   }) => {
     const errors = await withSystemTheme(page, theme);
-    // `task:seed-live`'s log (`scripts/seeded_live.py`) gets lines as the worker appends them
+    // `task:seed-live`'s log (`scripts/seeded_live.py`) gets lines as a worker's uploads add them
     const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
     await page.goto("/projects/demo/runs");
     await page
@@ -143,13 +144,8 @@ for (const theme of THEMES) {
     });
     await output.getByRole("tab", { name: "log" }).click();
     const runId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
-    const append = async (text: string) => {
-      const url = `/api/v1/artifacts/runs/${runId}/implement/1/output.log`;
-      const size = Number((await request.head(url)).headers()["content-length"]);
-      expect((await request.patch(`${url}?offset=${String(size)}`, { data: text })).ok()).toBe(
-        true,
-      );
-    };
+    const append = (text: string) =>
+      appendArtifact(request, `runs/${runId}/implement/1/output.log`, text);
     const lines = (from: number, to: number) =>
       Array.from({ length: to - from + 1 }, (_, i) => `line ${String(from + i)}\n`).join("");
     await append(lines(1, 200));

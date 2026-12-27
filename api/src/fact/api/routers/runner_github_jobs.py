@@ -27,6 +27,7 @@ from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.deps import get_session
 from fact.api.github_jobs import WORKFLOWS_DIR, DispatchConflictError, record_dispatch, runner_workflows
+from fact.api.lookups import run_or_404
 from fact.api.pools import run_pools
 from fact.api.routers.runner_github import _app, _run_repositories
 from fact.core.enums import RunStatus
@@ -79,10 +80,7 @@ async def _checked(request: Request, session: AsyncSession, run_id: str, reposit
     allowed = await _run_repositories(request, session, run_id, "control")  # 404, 403, 409 past the grace
     if repository.lower() not in allowed:
         raise HTTPException(HTTPStatus.FORBIDDEN, f"not a repository of the run's project: {repository}")
-    run = await session.get(Run, run_id)
-    if run is None:  # checked above
-        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
-    return run
+    return await run_or_404(session, run_id)
 
 
 async def _job(request: Request, session: AsyncSession, run_id: str, body: GitHubJobIn) -> Run:

@@ -45,14 +45,8 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def aware(moment: datetime | None) -> datetime | None:
-    """SQLite drops the zone: every moment stored here is UTC."""
-    return moment.replace(tzinfo=UTC) if moment is not None and moment.tzinfo is None else moment
-
-
 def expired(row: ApiToken, now: datetime) -> bool:
-    found = aware(row.expires_at)
-    return found is not None and found <= now
+    return row.expires_at <= now
 
 
 async def create(  # noqa: PLR0913 - the token's fields
@@ -114,7 +108,7 @@ async def use(sessions: async_sessionmaker[AsyncSession], token: str, now: datet
         row, supabase_id = found
         if row.revoked_at is not None or expired(row, now):
             return None
-        used = aware(row.last_used_at)
+        used = row.last_used_at
         if used is None or now - used >= TOUCH_EVERY:
             row.last_used_at = now
             await session.commit()

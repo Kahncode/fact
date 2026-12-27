@@ -18,27 +18,21 @@ from fact.core.action_steps import ActionProgress
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS
 from fact.core.enums import StepOutcome
+from fact.core.gate_details import GateDetails
 from pydantic import BaseModel, ConfigDict, Field
 
 ANSWER_GATE = "answer_gate"  # update: `GateAnswer` in, nothing out; refused if the gate is not open
 STATUS = "status"  # query: `WorkflowStatus`
-STEER = "steer"  # signal: a person's instruction (str), as `instruct` without its author; what an older API sends
-# signal: a person's instruction (`SteeringInstruction`) for the agent session that is running, else the next one; the
-# API sends `steer` instead to a run of a fact version before `INSTRUCT_SINCE`, whose workflow has no such handler
+# signal: a person's instruction (`SteeringInstruction`) for the agent session that is running, else the next one
 INSTRUCT = "instruct"
-INSTRUCT_SINCE = "0.17.1"
 # signal: the pool (`fact.core.slot_grants.GrantedPool`) in which `start_next` gave the run asking for a slot one
 SLOT_GRANTED = "slot_granted"
 GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a PR or issue: a wait on it polls now
-# update: `SessionAction` in, `SessionAck` out (None from an older workflow), accepted at once; refused unless an
+# update: `SessionAction` in, `SessionAck` out, accepted at once; refused unless an
 # interactive step waits for the person, but a `send` while a turn runs is queued as its next message
 SEND_MESSAGE = "send_message"
 # what a session answers a `change` with once it took one: the API reads it as taken
 ALREADY_CHANGES = "this chat already changes files"
-
-# in a gate's `details`: the names its workflow gave its two buttons (`self.gate(..., approve=, decline=)`)
-APPROVE_LABEL = "approve_label"
-DECLINE_LABEL = "decline_label"
 
 NOTE_MAX_CHARS = 4000
 STEER_MAX_CHARS = 8000
@@ -81,7 +75,7 @@ class OpenGate(_Model):
     stage: str  # the gate's stage id, such as `needs_human` or `plan_approval`
     stage_id: str  # the gate's step is this stage, at `attempt`
     attempt: int
-    details: dict[str, Any] = Field(default_factory=dict)  # small and JSON-serializable, for the person deciding
+    details: GateDetails = Field(default_factory=GateDetails)
     opened_at: datetime
 
 
@@ -89,7 +83,7 @@ class SteeringInstruction(_Model):
     """What Add instruction sends a run (`instruct`): the text, who sent it and when (the API's clock)."""
 
     text: str
-    author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)
+    author: str = Field(max_length=AUTHOR_MAX_CHARS)
     at: datetime | None = None  # None: when the workflow got it
 
 
@@ -104,7 +98,7 @@ class SteeringDelivery(StrEnum):
 
 
 class SteeringStatus(_Model):
-    """One instruction a person sent the run (`instruct`, `steer`) and where it is: queued, or delivered to which session."""
+    """One instruction a person sent the run (`instruct`) and where it is: queued, or delivered to which session."""
 
     id: str  # unique within the run, in the order they came (`i1`, `i2`, ...)
     text: str
@@ -244,7 +238,6 @@ class WorkflowStatus(_Model):
     gate: OpenGate | None = None  # the gate waiting for an answer, if any
     waiting: str | None = None  # why the run waits without a gate, such as waiting for a free slot
     outcomes: list[StageOutcome] = Field(default_factory=list)  # every step that ended, in order
-    instructions: list[str] = Field(default_factory=list)  # steering still queued (no session has it), oldest first
     steering: list[SteeringStatus] = Field(
         default_factory=list
     )  # every instruction sent, queued or delivered, in order

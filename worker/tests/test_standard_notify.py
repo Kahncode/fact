@@ -69,7 +69,7 @@ async def test_blocked_agent_notifies_the_run_failed_and_its_task_held() -> None
         (NotificationType.RUN_FAILED, "run-1:run_failed"),
     ]
     held: NotifyInput = fakes.of(NOTIFY)[0]
-    assert "needs you" in held.title
+    assert held.held_reason == "the run needs you"
     assert "Reschedule" in held.body  # how to release it
 
 

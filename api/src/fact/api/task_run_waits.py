@@ -19,6 +19,7 @@ from typing import Any
 from fact.api.run_schemas import CurrentStage
 from fact.core.activity_contract import WAIT_FOR_CI, WAIT_FOR_REVIEW
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
+from fact.core.gate_details import gate_details
 from fact.core.models import Run, Step
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -61,7 +62,7 @@ async def _latest(session: AsyncSession, run_ids: list[str]) -> dict[str, Any]:
     latest: dict[str, Any] = {}
     for row in rows:
         moment = row.started_at or row.queued_at or floor
-        key = (row.status != StepStatus.FINISHED, moment if moment.tzinfo else moment.replace(tzinfo=UTC))
+        key = (row.status != StepStatus.FINISHED, moment)
         if row.run_id not in latest or key >= latest[row.run_id][0]:
             latest[row.run_id] = (key, row)
     return {run_id: row for run_id, (_, row) in latest.items()}
@@ -73,7 +74,7 @@ async def _held(session: AsyncSession, steps: Sequence[Any]) -> set[str]:
     if not ids:
         return set()
     rows = await session.execute(select(Step.run_id, Step.outputs).where(Step.id.in_(ids)))
-    return {run_id for run_id, outputs in rows if ((outputs or {}).get("details") or {}).get("awaiting_approval")}
+    return {run_id for run_id, outputs in rows if gate_details(outputs).awaiting_approval}
 
 
 async def manifests(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:

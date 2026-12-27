@@ -85,7 +85,7 @@ async def _closed_webhook(app: FastAPI, number: int) -> None:
 
 async def _state(client: AsyncClient, run_id: str) -> tuple[str, int]:
     """Return the change set's state and how many of the run's notifications are left in the inbox."""
-    outputs = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()
+    outputs = (await client.get(f"/api/v1/runs/{run_id}")).json()["outputs"]
     items = (await client.get("/api/v1/notifications")).json()["items"]
     return outputs[0]["state"], len([n for n in items if n["run_id"] == run_id])
 
@@ -104,7 +104,7 @@ async def test_prs_ready_resolves_once_every_pr_ended_on_github(
     github.pulls[6] = ended
     await (_closed_webhook(app, 6) if via == "webhook" else _sync(app, github))
     assert await _state(client, run_id) == (ended, 0)
-    merge_review = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()[0]["data"].get("merge_review")
+    merge_review = (await client.get(f"/api/v1/runs/{run_id}")).json()["outputs"][0]["data"].get("merge_review")
     assert merge_review == ("human_review" if ended == "merged" else None)  # a person merged it, outside the run
 
 
@@ -126,7 +126,7 @@ async def test_a_change_set_naming_another_projects_repository_is_never_read(
 
 
 async def _merge_review(client: AsyncClient, run_id: str) -> tuple[str, str | None]:
-    output = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()[0]
+    output = (await client.get(f"/api/v1/runs/{run_id}")).json()["outputs"][0]
     return output["state"], output["data"].get("merge_review")
 
 

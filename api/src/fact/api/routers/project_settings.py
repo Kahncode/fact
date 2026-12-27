@@ -31,6 +31,7 @@ from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import whole_file
 from fact.api.deps import get_session
 from fact.api.github_runner_check import GitHubRunnerCheck, runner_check
+from fact.api.lookups import project_or_404
 from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import ref_of
 from fact.api.repository_confirmations import project_repositories
@@ -125,13 +126,6 @@ async def _public(app: github_app.GitHubApp, full_name: str) -> bool:
         return False
 
 
-async def _project(session: AsyncSession, name: str) -> Project:
-    project = await session.scalar(select(Project).where(Project.name == name))
-    if project is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {name}")
-    return project
-
-
 def _workflow_out(files: WorkflowFiles, name: str, file: str, config: WorkflowConfig | None = None) -> WorkflowOut:
     stages = [] if config is None else [WorkflowStageOut(stage=s, **c.model_dump()) for s, c in config.stages.items()]
     return WorkflowOut(name=name, path=files.path_of(file), base=files.base_of(file), stages=stages)
@@ -140,7 +134,7 @@ def _workflow_out(files: WorkflowFiles, name: str, file: str, config: WorkflowCo
 @router.get("/projects/{project}/workflows", dependencies=[project("read", by_project(), anonymous=True)])
 async def get_project_workflows(project: str, request: Request, session: Session) -> ProjectWorkflows:
     """List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time)."""
-    row = await _project(session, project)
+    row = await project_or_404(session, project)
     settings: Settings = request.app.state.settings
     ref = ref_of(row)
     if project_path(ref) is not None:
@@ -190,7 +184,7 @@ async def set_project_visibility(
     project: str, body: VisibilityChange, request: Request, session: Session
 ) -> ProjectOut:
     """Make the project public (409 while any repository is not public on GitHub now, or it is internal) or private."""
-    row = await _project(session, project)
+    row = await project_or_404(session, project)
     if body.visibility is ProjectVisibility.PUBLIC:
         if row.internal:
             raise HTTPException(status.HTTP_409_CONFLICT, f"{project} is in a dev environment: it is never public")
@@ -233,7 +227,7 @@ async def check_github_access(project: str, request: Request, session: Session) 
 
     On a `github` pool, also whether the App can dispatch the runner workflow (`runner`).
     """
-    row = await _project(session, project)
+    row = await project_or_404(session, project)
     names = await project_repositories(session, row)
     app = github_app.shared_app(request.app.state.settings)
     try:
@@ -253,7 +247,7 @@ async def check_github_access(project: str, request: Request, session: Session) 
 @router.post("/projects/{project}/labels/sync", dependencies=[project("admin", by_project())])
 async def sync_project_labels(project: str, request: Request, session: Session) -> LabelSync:
     """Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues)."""
-    row = await _project(session, project)
+    row = await project_or_404(session, project)
     settings = request.app.state.settings
     try:
         config = await project_settings(settings, ref_of(row))

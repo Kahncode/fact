@@ -143,7 +143,6 @@ class ConverseSteps(Component):
         step, answer = parse_conversation(step, decisions)
         if answer is not None and (replies := answer.to_post(comments)):
             key = f"{run_id}:{stage_id}-{self.run.attempts(stage_id)}"
-            step_id = step.outputs.get("step_id")
             post = PostRepliesInput(
                 run_id=run_id,
                 repo=repo,
@@ -151,8 +150,8 @@ class ConverseSteps(Component):
                 comments=comments,
                 replies=replies,
                 key=key,
-                step_id=step_id if isinstance(step_id, str) else None,
-                step_outputs={k: v for k, v in step.outputs.items() if k != "step_id"},
+                step_id=step.step_id,
+                step_outputs=step.outputs,
             )
             try:
                 await self.run.activity(POST_REPLIES, post, int)

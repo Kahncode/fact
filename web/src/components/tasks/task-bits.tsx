@@ -1,5 +1,6 @@
 import type { Task } from "@/api/task-queries";
 import { TaskLink } from "@/components/links";
+import { otherLabels } from "@/lib/task-labels";
 import { taskStatus } from "@/lib/task-status";
 import { Tag } from "@/components/ui/chip";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -27,12 +28,9 @@ export function TaskCell({ project, task }: { project: string; task: Task }) {
   );
 }
 
-/** Labels that repeat what the columns say (fact's own, and the type, priority and complexity labels). */
-const FIELD_LABEL = /^(fact|type|priority|complexity):/i;
-
-/** The task's other labels, as plain muted pills; none when it has only fact's. */
+/** The task's other labels, as plain muted pills; none when the columns say them all. */
 export function OtherLabels({ labels }: { labels: readonly string[] }) {
-  const shown = labels.filter((label) => !FIELD_LABEL.test(label));
+  const shown = otherLabels(labels);
   if (shown.length === 0) return null;
   return (
     <ul aria-label="Labels" className="flex flex-wrap gap-1">

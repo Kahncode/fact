@@ -8,8 +8,7 @@ Benchmarks' routes (`docs/spec/benchmarks.md`, Benchmarks; `fact.core.benchmarks
   where it stands (`fact.api.benchmark_progress`) and its newest points;
   `GET .../benchmarks/tasks/{key}` one; `DELETE` deletes it (`project(write)`, audited `benchmark.delete`), its runs
   and points kept as history.
-- `GET .../benchmarks/tasks/{key}/points`: its newest points, oldest first (`fact.api.benchmark_points`);
-  `GET .../benchmarks/points` each task's latest point.
+- `GET .../benchmarks/tasks/{key}/points`: its newest points, oldest first (`fact.api.benchmark_points`).
 - `GET .../benchmarks/fill`: how far the project's fill going is, null without one.
 - `POST .../benchmarks/run` (**Run**, audited `benchmark.run`): fill the current key's point of one task or every one;
   it answers the project's open fill (`fact.api.benchmark_fills`), 409 without a current key or a benchmark task, and
@@ -47,8 +46,7 @@ from fact.api.benchmark_tasks import (
 )
 from fact.api.comparison_reads import using
 from fact.api.deps import get_session
-from fact.api.projects import registered
-from fact.api.routers.projects import find_project
+from fact.api.lookups import project_or_404, ref_or_404
 from fact.api.scheduler import start_ready
 from fact.api.task_ref import TaskReadError, project_files
 from fact.core.config_files import ConfigError
@@ -73,9 +71,7 @@ TASK_WRITE = [USER, project_policy("write", by_task())]
 
 async def benchmark_config(settings: Settings, session: AsyncSession, project: Project) -> ProjectConfig:
     """Return the project's config; refused with the reason when it cannot be read."""
-    ref = next((r for r in await registered(session) if r.name == project.name), None)
-    if ref is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project.name}")
+    ref = await ref_or_404(session, project.name, onboarding=False)
     try:
         config, _ = await project_files(settings, ref)
     except ConfigError as exc:
@@ -109,7 +105,7 @@ async def _copy(request: Request, session: AsyncSession, project: Project, body:
 @router.post("/projects/{project}/benchmarks", status_code=status.HTTP_201_CREATED, dependencies=WRITE)
 async def add_benchmark_task(project: str, body: BenchmarkAdd, request: Request, session: Session) -> BenchmarkTaskOut:
     """Add a benchmark task: a copy of a task of the project, or written by hand."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     bench = await add_benchmark(session, row, await _copy(request, session, row, body))
     await audit.record(session, request, "benchmark.add", bench.task_key, project=row)
     await session.commit()
@@ -119,7 +115,7 @@ async def add_benchmark_task(project: str, body: BenchmarkAdd, request: Request,
 @router.get("/projects/{project}/benchmarks", dependencies=READ)
 async def list_benchmark_tasks(project: str, session: Session) -> list[BenchmarkTaskRow]:
     """Return the project's benchmark tasks, oldest first, each with where it stands and its newest points."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     tasks = await benchmark_tasks(session, row)
     keys = [bench.task_key for bench, _ in tasks]
     recent = await recent_points(session, row.id, keys, limit=RECENT_POINTS)
@@ -136,17 +132,8 @@ async def list_benchmark_tasks(project: str, session: Session) -> list[Benchmark
 @router.get("/projects/{project}/benchmarks/fill", dependencies=READ)
 async def read_benchmark_fill(project: str, session: Session) -> FillProgress | None:
     """Return how far the project's fill still going is; null without one."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     return await fill_progress(session, row.id)
-
-
-@router.get("/projects/{project}/benchmarks/points", dependencies=READ)
-async def latest_benchmark_points(project: str, session: Session) -> list[PointOut]:
-    """Return each benchmark task's latest point, in task order; a task with none is left out."""
-    row = await find_project(session, project)
-    keys = [bench.task_key for bench, _ in await benchmark_tasks(session, row)]
-    recent = await recent_points(session, row.id, keys, limit=1)
-    return [point for key in keys for point in recent.get(key, [])]
 
 
 @router.get("/projects/{project}/benchmarks/tasks/{key:path}/points", dependencies=TASK_READ)
@@ -154,7 +141,7 @@ async def benchmark_task_points(
     project: str, key: str, session: Session, limit: Annotated[int, Query(ge=1, le=MAX_POINTS)] = MAX_POINTS
 ) -> list[PointOut]:
     """Return the benchmark task's `limit` newest points, oldest first: its timeline."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     await benchmark_task(session, row, key)
     return await task_points(session, row.id, key, limit=limit)
 
@@ -162,7 +149,7 @@ async def benchmark_task_points(
 @router.get("/projects/{project}/benchmarks/tasks/{key:path}", dependencies=TASK_READ)
 async def read_benchmark_task(project: str, key: str, session: Session) -> BenchmarkTaskOut:
     """Return the benchmark task with where it stands; 404 for none or a deleted one."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     bench, task = await benchmark_task(session, row, key)
     recent = await recent_points(session, row.id, [bench.task_key], limit=RECENT_POINTS)
     progress = await tasks_progress(session, row.id, recent, [bench.task_key])
@@ -173,7 +160,7 @@ async def read_benchmark_task(project: str, key: str, session: Session) -> Bench
 @router.delete("/projects/{project}/benchmarks/tasks/{key:path}", dependencies=TASK_WRITE)
 async def delete_benchmark_task(project: str, key: str, request: Request, session: Session) -> BenchmarkTaskOut:
     """Delete the benchmark task: it runs no more, and its runs and points stay as history."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     out = BenchmarkTaskOut.of(*await benchmark_task(session, row, key))
     await delete_benchmark(session, row, key)
     await audit.record(session, request, "benchmark.delete", key, project=row)
@@ -186,7 +173,7 @@ async def run_benchmarks(
     project: str, body: BenchmarkRunAsk, request: Request, session: Session, background: BackgroundTasks
 ) -> FillOut:
     """Fill the current key's point of one benchmark task, or of every one; a full point is never run again."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     if body.task_key is not None:
         await benchmark_task(session, row, body.task_key)
     config = await benchmark_config(request.app.state.settings, session, row)

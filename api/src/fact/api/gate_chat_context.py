@@ -14,8 +14,8 @@ import json
 from fact.api.gate_chats import Gate
 from fact.api.mirror.store import find
 from fact.api.question_answers import said_in
+from fact.core.change_set_data import change_set_prs
 from fact.core.conversation_models import TaskMessage
-from fact.core.gates import APPROVE_LABEL, DECLINE_LABEL
 from fact.core.models import Run, RunOutputRow, Step
 from fact.core.payload_text import untrusted_block
 from sqlalchemy import func, select
@@ -69,13 +69,11 @@ def _conversation(heading: str, messages: list[TaskMessage]) -> list[str]:
 
 
 def _gate(gate: Gate) -> list[str]:
-    need = gate.human_need or "a choice: approve or decline"
+    need = gate.details.human_need or "a choice: approve or decline"
     lines = ["## The gate", "", f"Gate `{gate.gate_id}`, at stage `{gate.step.stage_id}`. It needs: {need}."]
-    if not gate.human_need:
-        approve, decline = gate.label(APPROVE_LABEL) or "Approve", gate.label(DECLINE_LABEL) or "Decline"
+    if not gate.details.human_need:
+        approve, decline = gate.details.approve_label or "Approve", gate.details.decline_label or "Decline"
         lines.append(f"Its two buttons: `{approve}` (`approve`) and `{decline}` (`reject`).")
-    if card := gate.details.get("card"):
-        lines.append(f"Its card: `{card}` (onboarding's {card} step).")
     question = gate.question.strip() or "(it says nothing more)"
     return [
         *lines,
@@ -112,8 +110,5 @@ async def _outputs(session: AsyncSession, run: Run) -> list[str]:
         lines.append(
             f"- `{row.key}` ({row.output_type}){f', {row.state}' if row.state else ''}{f': {row.url}' if row.url else ''}"
         )
-        prs = (row.data or {}).get("prs", []) if isinstance(row.data, dict) else []
-        lines.extend(
-            f"  - PR {pr.get('repo')}#{pr.get('number')}: {pr.get('url')}" for pr in prs if isinstance(pr, dict)
-        )
+        lines.extend(f"  - PR {pr.repo}#{pr.number}: {pr.url}" for pr in change_set_prs(row.data))
     return [*lines, ""]

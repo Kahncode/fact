@@ -25,6 +25,7 @@ from fact.api.authors import author_of
 from fact.api.benchmark_fills import RUN, NoKeyError, fill
 from fact.api.comparison_asks import start
 from fact.api.comparison_steps import settle
+from fact.api.counted_runs import last_open_or_started
 from fact.api.deps import get_session
 from fact.api.gate_chat_ends import end_chats
 from fact.api.planning_sessions import COMPLETED, close_session_task
@@ -38,13 +39,12 @@ from fact.api.results_chat_schemas import (
 from fact.api.results_chats import can_take, chat_state, proposed_ending, taken_ending
 from fact.api.results_endings import Worked, work_out
 from fact.api.routers.interactive import act
-from fact.api.routers.planning_drafts import last_run, mark_proposal
+from fact.api.routers.planning_drafts import mark_proposal
 from fact.api.routers.results_chats import chat_of, start_chat_run
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.scheduler import start_ready
 from fact.core.conversation import AuthorType, MessageSource
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import OutputType
+from fact.core.enums import OPEN_RUN_STATUSES, OutputType
 from fact.core.gates import ALREADY_CHANGES, SessionAction, SessionActionType
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -76,7 +76,7 @@ async def _open_task(session: AsyncSession, project: Project, run: Run, name: En
         .options(undefer(MirroredTask.body))
     )
     task = await session.scalar(query.with_for_update())
-    newest = await last_run(session, project.id, run.task_key)
+    newest = await last_open_or_started(session, run.task_key, project_id=project.id)
     if task is None or task.state != "open" or newest is None or newest.id != run.id:
         _refuse("This chat has ended or gone on in another run: open it again")
     if not can_take(await taken_ending(session, run.task_key), name):
@@ -193,7 +193,7 @@ async def change_ending(run_id: str, body: EndingChangeIn, request: Request, ses
             status.HTTP_422_UNPROCESSABLE_CONTENT, f"{LABELS[body.name]} starts runs: it changes no file"
         )
     run, project, task, worked = await _worked(request, session, run_id, body.name)
-    author, open_now, key = await author_of(request, session), run.status in ACTIVE_STATUSES, run.task_key
+    author, open_now, key = await author_of(request, session), run.status in OPEN_RUN_STATUSES, run.task_key
     taken = TakenEnding(name=body.name, variants=list(worked.variants), by=author)
     now = await chat_state(session, project.name, task)
     again = await taken_ending(session, key) is not None  # an earlier click's, which the session may have taken

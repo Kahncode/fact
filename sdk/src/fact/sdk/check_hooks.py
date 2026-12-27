@@ -25,8 +25,7 @@ from fact.sdk.check_source import HOOKS_DIR, WORKFLOWS, Problem, hook_files, imp
 from fact.sdk.hooks import Hook, HookError, hooks_in, route_answer
 
 ROUTE_FILE = f"{HOOKS_DIR}/{ROUTE}.py"
-ONBOARD: TaskType = "onboard"  # no project's tasks have it: nothing routes it
-WORK_TYPES: tuple[TaskType, ...] = tuple(t for t in get_args(TaskType) if t != ONBOARD)
+WORK_TYPES: tuple[TaskType, ...] = get_args(TaskType)
 
 
 def _package(name: str, path: Path) -> ModuleType:

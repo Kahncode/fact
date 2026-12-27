@@ -29,8 +29,8 @@ from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.experiments import declared, experiment_data, exposed_names
 from fact.api.forced_runs import ForcedRun, forced_runs
+from fact.api.lookups import project_or_404
 from fact.api.projects import ref_of
-from fact.api.routers.projects import find_project
 from fact.api.scheduler import start_ready
 from fact.core.experiment_stats import ArmRun, ArmSummary
 from fact.core.experiments import NAME_PATTERN, Confidence, ExperimentConfig, Recommendation
@@ -111,15 +111,10 @@ async def _found(request: Request, session: AsyncSession, project: Project, name
     return detail
 
 
-async def experiment_project(session: AsyncSession, name: str) -> Project:
-    """Return the project whose experiments a route reads."""
-    return await find_project(session, name)
-
-
 @router.get("/projects/{project}/experiments", dependencies=[project_policy("read", by_project(), anonymous=True)])
 async def list_experiments(project: str, request: Request, session: Session) -> list[ExperimentOut]:
     """List the project's experiments, declared ones first in config order, then ended ones by name."""
-    row = await experiment_project(session, project)
+    row = await project_or_404(session, project)
     names = list((await declared(request.app.state.settings, ref_of(row))) or {})
     names += [name for name in await exposed_names(session, row) if name not in names]
     details = [await _detail(request, session, row, name) for name in names]
@@ -135,7 +130,7 @@ async def list_experiments(project: str, request: Request, session: Session) -> 
 )
 async def read_experiment(project: str, name: Name, request: Request, session: Session) -> ExperimentDetail:
     """Read one experiment, with its exposed runs, its forced runs and every report."""
-    row = await experiment_project(session, project)
+    row = await project_or_404(session, project)
     found = await _found(request, session, row, name)
     left = await runs_left(request.app.state.settings, session, row, name)
     return found.model_copy(update={"forced_runs": await forced_runs(session, row, name), "runs_left_to_score": left})
@@ -150,7 +145,7 @@ async def analyze_experiment(
     project: str, name: Name, request: Request, session: Session, background: BackgroundTasks
 ) -> AnalysisAsked:
     """Have the experiment's scorers score the ended runs they never did, then analyse it; 409 while one is going."""
-    row = await experiment_project(session, project)
+    row = await project_or_404(session, project)
     found = await _found(request, session, row, name)
     state, user = request.app.state, request.state.viewer.user_id
     asked = await request_analysis(state, session, row, name, found.scorers, user=user)

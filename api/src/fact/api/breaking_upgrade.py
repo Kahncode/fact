@@ -21,8 +21,9 @@ call this API. Every time is the API's.
 
 from datetime import datetime
 
-from fact.api.upgrade_hold import CARRIED_OUT, aware, is_open, latest
-from fact.api.upgrade_restarts import BREAKING, OPEN, REASONS, ask_to_stop, cancel, move_on, pending
+from fact.api.upgrade_hold import CARRIED_OUT, is_open, latest
+from fact.api.upgrade_restarts import BREAKING, REASONS, ask_to_stop, cancel, move_on, pending
+from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Run
@@ -63,8 +64,8 @@ def upgrade_out(row: BreakingUpgrade) -> UpgradeOut:
         factory_sha=row.factory_sha,
         from_sha=row.from_sha,
         reasons=row.reasons.splitlines(),
-        prepared_at=aware(row.prepared_at),
-        ended_at=None if row.ended_at is None else aware(row.ended_at),
+        prepared_at=row.prepared_at,
+        ended_at=row.ended_at,
         outcome=row.outcome,
     )
 
@@ -72,7 +73,7 @@ def upgrade_out(row: BreakingUpgrade) -> UpgradeOut:
 async def state_of(session: AsyncSession) -> UpgradeStateOut:
     row = await latest(session)
     now = utcnow()
-    open_runs = await session.scalar(select(func.count()).select_from(Run).where(Run.status.in_(OPEN)))
+    open_runs = await session.scalar(select(func.count()).select_from(Run).where(Run.status.in_(OPEN_RUN_STATUSES)))
     pending = await session.scalar(
         select(func.count()).where(UpgradeRestart.cause == BREAKING, UpgradeRestart.done_at.is_(None))
     )
@@ -108,7 +109,7 @@ async def prepare(state: State, factory_sha: str, from_sha: str, reasons: list[s
 async def _stop_open(state: State, session: AsyncSession) -> None:
     """Record each open run the upgrade has not yet, then ask it to stop: a run is recorded before it is stopped."""
     recorded = select(UpgradeRestart.run_id).where(UpgradeRestart.cause == BREAKING, UpgradeRestart.done_at.is_(None))
-    query = select(Run.id).where(Run.status.in_(OPEN), Run.id.not_in(recorded))
+    query = select(Run.id).where(Run.status.in_(OPEN_RUN_STATUSES), Run.id.not_in(recorded))
     for run_id in list(await session.scalars(query)):
         row = await session.get(UpgradeRestart, run_id)
         if row is None:

@@ -29,14 +29,15 @@ from dataclasses import dataclass
 from typing import Literal
 
 import httpx
+from fact.api.counted_runs import last_open_or_started
 from fact.api.edit_prs import OpenPR, open_prs
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.planning_sessions import Draft, latest_draft, next_session_name
 from fact.api.question_answers import said_in
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.builtin_workflows import EDIT_WORKFLOW
+from fact.core.change_set_data import change_set_prs
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import ChangeSetState, OutputType
+from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, OutputType
 from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -87,18 +88,6 @@ async def current_task(session: AsyncSession, project: str) -> MirroredTask | No
     return next((row for row in await session.scalars(query) if is_edit_task(row.key)), None)
 
 
-async def _last_run(session: AsyncSession, key: str) -> Run | None:
-    """Return the task's newest run that is open or started (a start that never reached Temporal is skipped)."""
-    query = (
-        select(Run)
-        .where(func.lower(Run.task_key) == key.lower())
-        .where(Run.status.in_(ACTIVE_STATUSES) | Run.started_at.is_not(None))
-        .order_by(Run.created_at.desc(), Run.id.desc())
-        .limit(1)
-    )
-    return await session.scalar(query)
-
-
 async def current_edit(session: AsyncSession, project: str) -> Edit:
     """Read the project's current edit (module docstring): running, a draft, an open PR, or none."""
     task = await current_task(session, project)
@@ -107,11 +96,11 @@ async def current_edit(session: AsyncSession, project: str) -> Edit:
 
 async def open_edit(session: AsyncSession, project: str, task: MirroredTask) -> Edit:
     """Read where the open `task` of `project` is, an AI edit's or a results chat's: running, a draft, an open PR, or none."""
-    run = await _last_run(session, task.key)
+    run = await last_open_or_started(session, task.key)
     owner = await session.scalar(select(Project).where(Project.name == project))
     prs = (await open_prs(session, owner, task.key))[0] if owner is not None else []
     pr = prs[0] if prs else None
-    if run is not None and run.status in ACTIVE_STATUSES:
+    if run is not None and run.status in OPEN_RUN_STATUSES:
         return Edit("running", task, run, pr)
     if await draft_of(session, task.key) is not None:
         return Edit("draft", task, run, pr)
@@ -138,7 +127,7 @@ async def edit_of(session: AsyncSession, project: str, key: str) -> Edit | None:
 
 async def ended_edit(session: AsyncSession, task: MirroredTask) -> Edit:
     """Read a task that has ended, an AI edit's or a results chat's: its last run, and its PR, merged or closed."""
-    run = await _last_run(session, task.key)
+    run = await last_open_or_started(session, task.key)
     found = await _last_pr(session, task.key)
     if found is None:
         return Edit("ended", task, run)
@@ -155,10 +144,9 @@ async def _last_pr(session: AsyncSession, key: str) -> tuple[OpenPR, ChangeSetSt
         .order_by(RunOutputRow.updated_at.desc(), RunOutputRow.id.desc())
     )
     for row in await session.scalars(query):
-        for pr in (row.data or {}).get("prs", []):
-            if isinstance(pr, dict) and "repo" in pr and "number" in pr:
-                found = OpenPR(pr["repo"], int(pr["number"]), str(pr.get("url", "")))
-                return found, ChangeSetState(row.state or ChangeSetState.OPEN)
+        if prs := change_set_prs(row.data):
+            found = OpenPR(prs[0].repo, prs[0].number, prs[0].url)
+            return found, ChangeSetState(row.state or ChangeSetState.OPEN)
     return None
 
 

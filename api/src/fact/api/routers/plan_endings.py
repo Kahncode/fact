@@ -38,11 +38,11 @@ from fact.api.authors import LOCAL_AUTHOR
 from fact.api.deps import get_session
 from fact.api.edit_prs import close_prs, open_prs
 from fact.api.gate_chats import find_gate
+from fact.api.lookups import project_or_404
 from fact.api.routers.human import run_handle, send_answer, touch
 from fact.api.routers.project_task_drop import _refuse_unless_droppable, _working
 from fact.api.routers.project_task_ready import _write_through, human_refusal
 from fact.api.routers.project_tasks import _check_key, _read, _source
-from fact.api.routers.projects import find_project
 from fact.api.routers.tasks import RUN_WRITE
 from fact.api.temporal import run_client
 from fact.core.conversation import AuthorType
@@ -206,7 +206,7 @@ async def end_plan_subject(  # noqa: PLR0913 - the route's parameters
         reason = WAITS_STOP if body.subject == SubjectFate.WAITS else REPLACED_STOP
         ended.stopped = await _stop_gated(request, session, project, key, reason)
     if body.subject == SubjectFate.REPLACED:
-        prs, refused = await open_prs(session, await find_project(session, project), key)
+        prs, refused = await open_prs(session, await project_or_404(session, project), key)
         closed, errors = await close_prs(request.app.state.settings, prs)
         if errors:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, "; ".join(errors))

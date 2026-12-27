@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { notificationQuery, runQuery } from "@/api/queries";
 import { useInboxActions, type Decision } from "@/components/inbox/actions";
-import { gateOf, type Notification } from "@/components/inbox/model";
+import { type Notification } from "@/components/inbox/model";
 import { usePlanConfirm } from "@/components/needs-you/use-plan-confirm";
 import { noteTooLong } from "@/lib/gate-note";
 
@@ -92,7 +92,7 @@ export function useOpened(
     answer.reset();
     onSelect(item.id, fromList);
   };
-  const gateId = opened ? gateOf(opened) : undefined;
+  const gateId = opened?.gate_id;
   // an open gate: what its card's buttons and the keys act on
   const decidable = Boolean(opened?.run_id && gateId && opened.resolved_at === null && writable);
   const need = opened?.human_need;

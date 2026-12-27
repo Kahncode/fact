@@ -12,7 +12,6 @@ How a run stops to ask a person, how the API reaches a running workflow, and how
 | `send_message` | update | a person's action in an [interactive session](interactive-sessions.md) |
 | `status` | query | the workflow's own view (`WorkflowStatus`) |
 | `instruct` | signal | an instruction with its author and time |
-| `steer` | signal | the instruction's text alone, sent to a run whose fact version is before `INSTRUCT_SINCE` (0.17.1) |
 | `slot_granted` | signal | the scheduler gave the run the slot it asked for, in the pool it names |
 | `github_event` | signal | a webhook delivery about a PR or issue: a wait on it polls at once |
 
@@ -26,15 +25,13 @@ A gate waits on workflow state alone, with no timer and no activity. It costs no
 
 A gate is a long wait: the run gives back its slot and its workspace first ([Run lifecycle](run-lifecycle.md)).
 
-`self.open_gate(stage, details)` opens a gate beside the run's other stages and returns a `PendingGate`. The run stays `running`, and the answer is recorded as soon as it comes. `await pending.wait()` returns the answer, and takes the long wait if it has not come yet.
-
 The validator of `answer_gate` refuses a gate that is unknown or already closed, naming the open gates or the answer given. A refusal never enters the workflow's history, so a wrong or late answer comes back to its caller as an error instead of doing nothing silently.
 
 In a dry run no gate opens: needing a person ends the run `needs_human`.
 
 ### Recording a gate
 
-`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run, closes the gate's chat, stops its run and discards a plan it did not commit ([built-in workflows](builtin-workflows.md#how-it-ends)). A gate opened beside other stages leaves the run's status alone. Both activities are idempotent, and the second creates the step if the first was not recorded.
+`record_gate_opened` creates the gate's step, marks it `waiting` and moves the run to `waiting`. `record_gate_answered` finishes the step, `passed` for approve and `needs_human` for reject, and moves the run back to `running`. A finished gate step, or the end of its run, closes the gate's chat, stops its run and discards a plan it did not commit ([built-in workflows](builtin-workflows.md#how-it-ends)). Both activities are idempotent, and the second creates the step if the first was not recorded.
 
 Recording is best effort: a failure logs a warning and the gate still holds the run. The answer lives in workflow state, so an API outage costs the UI a step row and neither holds nor fails the run.
 
@@ -45,6 +42,8 @@ Opening a gate reports `gate_opened` to the task's source, and answering the las
 ### What a gate asks
 
 The gate's `details` say what it needs, and the API reads it back from the gate's step. It is never stored on the notification.
+
+Their known keys are the fields of `GateDetails` (`core/src/fact/core/gate_details.py`), which the SDK writes and the API reads with `gate_details(step.outputs)`. A project's gate may add its own keys. A known key given in another shape is stored as given and read as absent, so a gate with a malformed `human_need` is a choice.
 
 - `human_need: action`: work only a person can do, then Done.
 - `human_need: instruction`: a decision or information, as the answer to a question. The question may offer `options`, 2 to 4 of the chats' own (`fact.core.chat_questions.ChatQuestionOption`). The API returns them beside the `human_need`, the card lists them, and the issue's comment and the gate's chat number them. Options the card could not show (a single one, two with one label, two recommended) are written into the question's text instead, so what the agent wrote is never lost.
@@ -88,7 +87,7 @@ The key carries the run's state, so an activity retry, a replay or a second call
 
 A notification belongs to its run's project, else to the `project` named, else to none. Its severity is its notification type's default unless the sender gives one. Title and key hold at most 300 characters.
 
-The titles of the framework's own notifications are written in one place, `fact.core.notification_titles`: the task's title (its key when it has none), then what happened or what is needed. A gate's follows its `human_need`. The web reads why a task is held out of a `task_held`'s title, after "is held:".
+The titles of the framework's own notifications are written in one place, `fact.core.notification_titles`: the task's title (its key when it has none), then what happened or what is needed. A gate's follows its `human_need`. Why a task is held and why PRs need a review are also recorded apart, by the sender, in `held_reason` and `review_reasons`, for the web to show. The API derives `gate_id` (from the key) and `informs` (from the type). The web parses none of these four out of a sentence, so a title or a body can be reworded freely.
 
 ### Notification types
 
@@ -107,7 +106,6 @@ The titles of the framework's own notifications are written in one place, `fact.
 | `error` | error | a project version or the factory's setup was refused, or a project's config cannot be read |
 | `no_runner`, `runner_problem`, `pool_paused`, `budget_reached`, `project_paused`, `default_branch_red` | varies | [project problems](project-problems.md), kept from state |
 | `budget_warning` | warning | a project's spend of the day reaches 80% of its daily budget, once a day ([runner pools](runner-pools.md#daily-budget)) |
-| `draft_saved` | info | never: retired, kept for older rows |
 
 The framework's lifecycle sends the run-end notification, never the workflow. These ends send none: a change set fact merged itself, a planning run that stopped (its draft waits in Chats), an AI edit that opened its PR, and a run the scheduler started that ended well.
 

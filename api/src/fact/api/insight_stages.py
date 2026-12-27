@@ -8,7 +8,6 @@ run's `RunFacts` (`fact.api.run_predicates`), which the Runs list filters by.
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import UTC, datetime
 from decimal import Decimal
 
 from fact.api.insight_schemas import AttemptRuns, StageInsight
@@ -24,10 +23,6 @@ CENT_FRACTION = Decimal("0.000001")  # the precision `steps.cost_usd` stores
 
 def per(total: Decimal, count: int) -> Decimal:
     return (total / count).quantize(CENT_FRACTION) if count else Decimal(0)
-
-
-def utc(moment: datetime) -> datetime:
-    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _order(stage_ids: Iterable[str], runs: Sequence[Run]) -> list[str]:

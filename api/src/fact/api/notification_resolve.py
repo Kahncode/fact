@@ -17,8 +17,6 @@ The API resolves them where it records the event, whoever caused it, so a workfl
 - `chat_open` (`fact.api.chat_open_notifications`): a message recorded in a run of the task (`message_recorded`), a
   run of it created, its planning run committed (`run_changed`) or its draft discarded (`draft_resolved`); the task no
   longer ready, or its chat no longer open, by the sweep (`fact.api.chat_open_notifications.resolve_settled`).
-- `draft_saved` (retired 13 Dec 2026: nothing sends it, a draft waits in Chats; one sent before): a later run of the
-  same task was created (a message resumed the draft), or its draft was discarded (`draft_resolved`).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
   wrote it (`fact.api.mirror.save`); a run-less one also once one of the task's runs sends its own.
@@ -64,6 +62,7 @@ from fact.core.enums import (
     StepExecutor,
     StepStatus,
 )
+from fact.core.gate_details import gate_details
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Run, Step
 from fact.core.review_inputs import ANSWERING_REVIEW_EVENTS
@@ -72,7 +71,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 ENDED_CHANGE_SET = (ChangeSetState.MERGED, ChangeSetState.CLOSED)
 OPEN_PRS_TYPES = (NotificationType.PRS_READY, NotificationType.DEPLOYMENT_APPROVAL)  # they ask about open PRs
-RELEASED_BY_A_NEW_RUN = (NotificationType.RUN_FAILED, NotificationType.TASK_HELD, NotificationType.DRAFT_SAVED)
+RELEASED_BY_A_NEW_RUN = (NotificationType.RUN_FAILED, NotificationType.TASK_HELD)
 REFUSAL_PREFIX = "version_refused:"
 
 
@@ -140,8 +139,7 @@ async def notification_created(session: AsyncSession, notification: Notification
 
 def answers_review(step: Step) -> bool:
     """Whether a finished `wait_for_review` step answered the run's review request: not a Comment review alone."""
-    details = (step.outputs or {}).get("details") or {}
-    return any(event in ANSWERING_REVIEW_EVENTS for event in details.get("review_event_types") or ())
+    return any(event in ANSWERING_REVIEW_EVENTS for event in gate_details(step.outputs).review_event_types)
 
 
 async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None:
@@ -206,8 +204,8 @@ async def run_created(session: AsyncSession, run: Run) -> None:
     earlier = select(Run.id).where(Run.project_id == run.project_id, Run.task_key == run.task_key, Run.id != run.id)
     run_less = and_(Notification.run_id.is_(None), func.lower(Notification.task_key) == run.task_key.lower())
     about = or_(Notification.run_id.in_(earlier), run_less)
-    released = (NotificationType.DRAFT_SAVED,) if run.trigger == RunTrigger.PLAN else RELEASED_BY_A_NEW_RUN
-    await resolve(session, about, Notification.notification_type.in_(released))
+    if run.trigger != RunTrigger.PLAN:
+        await resolve(session, about, Notification.notification_type.in_(RELEASED_BY_A_NEW_RUN))
     await resolve(
         session,
         Notification.notification_type.in_((NotificationType.TASK_FILED, NotificationType.CHAT_OPEN)),
@@ -216,9 +214,8 @@ async def run_created(session: AsyncSession, run: Run) -> None:
 
 
 async def draft_resolved(session: AsyncSession, task_key: str) -> None:
-    """Resolve the task's `draft_saved` and `chat_open`: its draft was discarded."""
-    settled = (NotificationType.DRAFT_SAVED, NotificationType.CHAT_OPEN)
-    await resolve(session, of_task(task_key), Notification.notification_type.in_(settled))
+    """Resolve the task's `chat_open`: its draft was discarded."""
+    await resolve(session, of_task(task_key), Notification.notification_type == NotificationType.CHAT_OPEN)
 
 
 async def message_recorded(session: AsyncSession, task_key: str) -> None:

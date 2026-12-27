@@ -13,8 +13,8 @@ from typing import Any
 from fact.api.mirror.compute import labels_name
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.links import has_link
-from fact.api.run_counts import ACTIVE
 from fact.core import benchmarks, scorers
+from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask, TaskLinkType
@@ -68,7 +68,7 @@ def is_background() -> Condition:
 
 def running() -> Condition:
     """Whether the task has a run queued, running or waiting."""
-    active = select(func.lower(Run.task_key)).where(Run.status.in_(ACTIVE))
+    active = select(func.lower(Run.task_key)).where(Run.status.in_(OPEN_RUN_STATUSES))
     return func.lower(MirroredTask.key).in_(active)
 
 

@@ -29,11 +29,6 @@ CARRIED_OUT = "carried_out"  # the outcome of an upgrade whose version is in pla
 SHORT = 12  # the characters of a commit the detail names
 
 
-def aware(value: datetime) -> datetime:
-    """SQLite gives back naive times: every time stored here is UTC."""
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
-
-
 class UpgradeHoldOut(BaseModel):
     """An open breaking upgrade: the commit it puts in place, since when, and when it withdraws itself."""
 
@@ -55,7 +50,7 @@ async def latest(session: AsyncSession) -> BreakingUpgrade | None:
 
 def is_open(upgrade: BreakingUpgrade | None, now: datetime) -> bool:
     """Whether `upgrade` holds the factory at `now`: not ended, and prepared less than `EXPIRY` ago."""
-    return upgrade is not None and upgrade.ended_at is None and now - aware(upgrade.prepared_at) < EXPIRY
+    return upgrade is not None and upgrade.ended_at is None and now - upgrade.prepared_at < EXPIRY
 
 
 async def open_upgrade(session: AsyncSession) -> BreakingUpgrade | None:
@@ -65,7 +60,7 @@ async def open_upgrade(session: AsyncSession) -> BreakingUpgrade | None:
 
 
 def hold_out(upgrade: BreakingUpgrade) -> UpgradeHoldOut:
-    prepared = aware(upgrade.prepared_at)
+    prepared = upgrade.prepared_at
     return UpgradeHoldOut(factory_sha=upgrade.factory_sha, prepared_at=prepared, expires_at=prepared + EXPIRY)
 
 
@@ -87,10 +82,10 @@ async def project_hold(session: AsyncSession, project: str) -> str | None:
     upgrade = await latest(session)
     if upgrade is None or upgrade.outcome != CARRIED_OUT or upgrade.ended_at is None:
         return None
-    if utcnow() - aware(upgrade.prepared_at) >= EXPIRY:
+    if utcnow() - upgrade.prepared_at >= EXPIRY:
         return None
     served = await session.scalar(select(Project.served_at).where(Project.name == project))
-    if served is not None and aware(served) >= aware(upgrade.ended_at):
+    if served is not None and served >= upgrade.ended_at:
         return None
     return f"fact upgraded to {upgrade.factory_sha[:SHORT]}: no runner of {project} runs that version yet"
 

@@ -125,7 +125,7 @@ class AgentActivities:
         if step.result is None:
             msg = "step ended without a result"
             raise RuntimeError(msg)
-        outputs = step.result.outputs if step.step_id is None else {**step.result.outputs, "step_id": step.step_id}
+        outputs = step.result.outputs
         if progress.timings is not None:  # an interactive turn's: the workflow completes and records them
             timings = progress.timing.finished(progress.timings)  # the step ended now, its outcome recorded
             outputs = {**outputs, TIMINGS_KEY: timings.model_dump(mode="json", exclude_none=True)}

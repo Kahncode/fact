@@ -101,7 +101,7 @@ async def test_an_oversized_answer_fails_the_step(env: Env, monkeypatch: pytest.
     got = await env.run(FakeHarness())
     assert got.outcome == StepOutcome.FAILED_ERROR
     assert "byte limit" in got.summary
-    assert got.outputs.keys() == {"step_id"}
+    assert got.outputs == {}
 
 
 async def test_the_windows_a_session_saw_reach_the_runners_usage_watch(env: Env) -> None:

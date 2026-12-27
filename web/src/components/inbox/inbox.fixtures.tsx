@@ -130,6 +130,8 @@ export function serveFiled(fields: Partial<Schemas["TaskDetail"]>) {
   const filed = notification({
     id: 4,
     notification_type: "task_filed",
+    informs: true,
+    gate_id: null,
     severity: "info",
     title: "Plan the login",
     body: "Filed by a run.",
