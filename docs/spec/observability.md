@@ -49,7 +49,7 @@ An interactive turn goes faster, since a person is reading: its events are pushe
 | Machine time | Step attempt, run | An activity's start to its finish |
 | Human wait time | Gate, run | Opened to answered, kept apart from machine time |
 | Queue time | Step | Scheduled to started. Shows a saturated worker |
-| Tokens and cost in USD | Step attempt, run, project, day | From the harness only |
+| Tokens and cost in USD | Step attempt, run, project, day | Tokens from the harness only. The cost too, except Codex's, which is [estimated](harnesses.md#configured-per-step-in-project-code) |
 | Turns and peak context | Step attempt, run | Turns are model calls over the session. Peak context is the input of its largest turn, and a run shows its largest step |
 | Interactive turn timings | Interactive turn | How the agent started (`warm`, `cold_start`, `cold_resume`) and each phase from the person's message: slot wait, workspace, session restore, agent start, first token, model, checkpoint, total |
 | Attempts and loops | Step, run | For example, implementation ran 3 times before tests passed |
@@ -59,7 +59,7 @@ An interactive turn goes faster, since a person is reading: its events are pushe
 | Outcome | Run | `succeeded`, `nothing_to_do`, `failed`, `needs_human` or `stopped`, whatever the workflow: [runs](runs.md) |
 | Outputs | Run | What the run produced: a change set, a deployment and its URL, tasks, a proposal, a project |
 
-A cost the harness did not report is unknown, never estimated. Why: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
+A cost is what the harness reported, else an estimate marked as one, for Codex alone. Without either it is unknown, never 0. Why: [A cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
 A change set's open, merged and closed are states of that output, not outcomes of the run.
 

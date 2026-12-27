@@ -45,7 +45,9 @@ Code is the one place. No YAML file of a project names a harness or a model, and
 
 Pointing Claude Code at another endpoint is only its environment (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_DEFAULT_*_MODEL`), so fact has no model of providers or accounts.
 
-What a harness reports for cost is what is recorded, right or wrong. fact never corrects it, and an unreported cost stays unknown: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
+What a harness reports for cost is what is recorded, right or wrong, and fact never corrects it.
+
+Codex reports tokens and no price, so fact estimates its cost from a table of OpenAI's standard API prices in fact's code, by the model served, and marks it as estimated. Each model call is priced on its own, since a call over the model's long context limit costs more. A model the table does not have keeps an unknown cost. Why: [A cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
 ### Chosen during a run
 

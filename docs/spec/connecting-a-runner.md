@@ -159,7 +159,7 @@ What to configure?
 1. its slots, the current number as the default;
 2. which harnesses it runs, those signed in already ticked, and their installs as `join` offers them;
 3. for each harness ticked, a subscription or an API key and its sign-in, as `join` asks them, kept for every pool: a secret in the shared `.env`, a Codex login in the runner home. A sign-in the machine has already is named, and kept unless the person replaces it. It does not ask which projects a sign-in is for: one given here is for every pool;
-4. for each harness that then signs in with a subscription, its [usage reserve](runner-pools.md#the-usage-reserve): the share of the five-hour window and of the weekly one left to the person, in percent, the current ones as the defaults. Each question says at what use the runner pauses, such as 90% for a reserve of 10%. A harness with an API key has no window, so it is not asked.
+4. for each harness that then signs in with a subscription, its [usage reserve](runner-pools.md#the-usage-reserve): the share of each of its provider's windows left to the person, in percent, the current ones as the defaults: five-hour and weekly for Claude Code, five-hour, weekly and monthly for Codex. Each question says at what use the runner pauses, such as 90% for a reserve of 10%. A harness with an API key has no window, so it is not asked.
 
 `join` does not ask the reserves: the defaults suit a first runner, and it names `configure` as what changes them.
 
