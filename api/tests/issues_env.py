@@ -50,21 +50,22 @@ def _actor(login: str, bots: frozenset[str]) -> dict[str, str]:
     return {"__typename": "Bot" if login in bots else "User", "login": login}
 
 
-def history(
+def history(  # noqa: PLR0913, PLR0917 - what an issue's history is made of
     author: str,
     labeled_by: str | None,
     edits: list[tuple[str, int]],
     bots: frozenset[str] = frozenset({BOT}),
     labeled_at: int = 1,
+    labels: Collection[str] = ("fact:ready",),
 ) -> dict[str, Any]:
     """
     Return the GraphQL history fields of an issue: `fact:ready` applied at `labeled_at`, edits `(editor, minute)`.
 
     `labeled_by` None: the timeline shows no label event yet, as GitHub serves an issue created with its labels before
-    it fills the issue's timeline.
+    it fills the issue's timeline. `labels` without `fact:ready`: nobody marked the issue ready, so there is none either.
     """
     label = {"__typename": "LabeledEvent", "createdAt": _iso(labeled_at), "label": {"name": "fact:ready"}}
-    events = [] if labeled_by is None else [{**label, "actor": _actor(labeled_by, bots)}]
+    events = [] if labeled_by is None or "fact:ready" not in labels else [{**label, "actor": _actor(labeled_by, bots)}]
     return {
         "author": _actor(author, bots),
         "timelineItems": {"nodes": events},

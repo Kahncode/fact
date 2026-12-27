@@ -7,6 +7,10 @@ edited its body after that label event are trusted actors: a maintainer of the t
 and `Distrust` says by whom and how (`author`, `label` or `edit`); a `fact:ready` label event or an edit history fact
 could not read whole counts as untrusted, naming nobody.
 
+An issue nobody ever marked ready, which a person may start all the same (Run on a task), has no maintainer's label
+standing behind its text: its author and everyone who ever renamed or edited it are to be trusted. Whether a start needs
+the label is the start's rule (`fact.api.run_now_rule`), not this one's.
+
 A permission lookup that fails decides nothing: `decide` raises, and the caller neither runs nor holds the issue. So
 does an issue labeled `fact:ready` whose history shows no `fact:ready` label event yet (`LabelEventMissingError`): GitHub
 fills an issue's timeline after the issue itself, so one created with the label can be read before its event exists,
@@ -31,7 +35,8 @@ EVENTS = 100
 EDITS = 100
 _ACTOR = "{ __typename login }"
 HISTORY_FIELDS = f"""author {_ACTOR}
-    timelineItems(last: {EVENTS}, itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT]) {{ nodes {{
+    timelineItems(last: {EVENTS}, itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT]) {{
+      pageInfo {{ hasPreviousPage }} nodes {{
       __typename
       ... on LabeledEvent {{ createdAt actor {_ACTOR} label {{ name }} }}
       ... on RenamedTitleEvent {{ createdAt actor {_ACTOR} }}
@@ -79,11 +84,13 @@ class IssueHistory:
     readied: Act | None  # the latest `fact:ready` label event; None when none was read
     changes: tuple[Act, ...]  # title renames and body edits
     edits_complete: bool = True  # False: the issue has more body edits than were read
+    events_complete: bool = True  # False: the issue has older label and rename events than were read
 
     @classmethod
     def parse(cls, node: dict[str, Any]) -> IssueHistory:
         """Read the history of an `Issue` node selected with `HISTORY_FIELDS`."""
-        events = [e for e in (node.get("timelineItems") or {}).get("nodes") or [] if e]
+        timeline = node.get("timelineItems") or {}
+        events = [e for e in timeline.get("nodes") or [] if e]
         ready = [
             Act(_actor(e.get("actor")), _time(e["createdAt"]))
             for e in events
@@ -102,6 +109,7 @@ class IssueHistory:
             readied=max(ready, key=lambda a: a.at, default=None),
             changes=tuple(sorted([*renames, *edits], key=lambda a: a.at)),
             edits_complete=int(edits_node.get("totalCount") or 0) <= len(edits),
+            events_complete=not (timeline.get("pageInfo") or {}).get("hasPreviousPage"),
         )
 
 
@@ -120,7 +128,7 @@ async def decide(history: IssueHistory, trusts: Trusts, *, ready: bool) -> Distr
     Return why the issue is untrusted, None when it is trusted; a failed lookup in `trusts` raises.
 
     `ready`: the issue carries `fact:ready` now, so a history without its label event is one GitHub has not filled yet
-    (`LabelEventMissingError`, raised), not one nobody marked ready.
+    (`LabelEventMissingError`, raised), not one nobody marked ready, whose every change counts.
     """
 
     async def ok(actor: Actor | None) -> bool:
@@ -131,10 +139,12 @@ async def decide(history: IssueHistory, trusts: Trusts, *, ready: bool) -> Distr
     readied = history.readied
     if readied is None and ready:
         raise LabelEventMissingError
-    if readied is None or not await ok(readied.actor):
-        return Distrust("label", readied.actor.login if readied and readied.actor else None)
+    if readied is None and not history.events_complete:
+        return Distrust("label", None)  # an older event may be the label's, or a stranger's rename
+    if readied is not None and not await ok(readied.actor):
+        return Distrust("label", readied.actor.login if readied.actor else None)
     for change in history.changes:
-        if change.at > readied.at and not await ok(change.actor):
+        if (readied is None or change.at > readied.at) and not await ok(change.actor):
             return Distrust("edit", change.actor.login if change.actor else None)
     if not history.edits_complete:
         return Distrust("edit", None)
@@ -164,8 +174,11 @@ def describe(distrust: Distrust) -> str:
             return f"its latest `{READY_LABEL}` was applied by {who}, who is not a maintainer of this repository"
         case _:
             if distrust.login is None:
-                return f"fact cannot read every edit made to its title or body since `{READY_LABEL}` was applied"
-            return f"its title or body was edited by {who}, who is not a maintainer, after `{READY_LABEL}` was applied"
+                return "fact cannot read who made every edit to its title or body"
+            return (
+                f"its title or body was edited by {who}, who is not a maintainer, and no maintainer has applied "
+                f"`{READY_LABEL}` since"
+            )
 
 
 def untrusted_text(key: str, distrust: Distrust) -> str:
