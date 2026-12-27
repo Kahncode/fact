@@ -98,7 +98,7 @@ The table is sorted by what needs you. A row shows:
 - the project's name over its home repository;
 - its state: Active, Onboarding or Paused;
 - how many of its tasks need you, its runs going and next up;
-- over the last 7 days: change sets merged (the line, the count, the last merge), failed runs and cost.
+- over the last 7 days: change sets merged (the line, the count, the last merge) and cost.
 
 An onboarding project's row says it is onboarding instead of its numbers. The row opens its setup, any other row the project.
 

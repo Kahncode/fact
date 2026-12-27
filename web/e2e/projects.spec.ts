@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { expectNoSidewaysScroll, openFilters, PHONE } from "./phone";
 
-// Projects and New project against the seeded API (`scripts/seeded_api.py`): `demo` has six runs, two failed, `widgets`
+// Projects and New project against the seeded API (`scripts/seeded_api.py`): `demo` has six runs, `widgets`
 // is onboarding and `empty` has nothing in it; its fake GitHub App also reaches `example/shop` and `example/no-config`.
 // `vault` is listed only to its own people (`roles.spec.ts`).
 // Creating a project is in `new-project.spec.ts`.
@@ -13,8 +13,8 @@ test("the projects list shows each project's state and numbers of the last 7 day
 
   const demo = page.getByRole("row", { name: /demo/ });
   await expect(demo).toContainText("Paused");
-  // the seeded runs: two of the six failed, the change set is still open
-  await expect(demo.getByRole("cell").nth(5)).toHaveText("2");
+  // the seeded runs' cost
+  await expect(demo.getByRole("cell").nth(5)).toContainText("$");
   await expect(page.getByRole("button", { name: /^Paused/ })).toContainText("1");
   await expect(page.getByRole("row", { name: /widgets/ })).toContainText("Onboarding");
   await expect(page.getByRole("row", { name: /empty/ })).toContainText("Active");
@@ -53,7 +53,7 @@ test.describe("on a phone", () => {
     const list = page.getByRole("list", { name: "Projects", exact: true });
     await expectNoSidewaysScroll(page, list);
     const items = list.getByRole("listitem");
-    await expect(items.filter({ hasText: "demo" })).toContainText(/Paused.*need you.*2 failed/);
+    await expect(items.filter({ hasText: "demo" })).toContainText(/Paused.*need you.*\$/);
 
     const filters = await openFilters(page);
     await filters.getByLabel("Order").selectOption("name");
