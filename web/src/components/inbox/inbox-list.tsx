@@ -45,7 +45,7 @@ export function InboxList({
   rows: readonly InboxRow[];
   taskOf: ReturnType<typeof useInboxTasks>;
   empty: string;
-  /** Projects with a problem to fix already fill the list above: no quiet line under them. */
+  /** Projects with a problem to fix fill the list above, or are not read: no quiet line under them. */
   hideEmpty: boolean;
   /** The starved projects' rows, undefined when none shows: after the open rows, above the resolved ones. */
   starved: ReactNode | undefined;

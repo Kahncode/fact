@@ -121,6 +121,8 @@ A runner sends its refusals through `POST /api/v1/runner/notifications`, with it
 
 A `machine` refusal becomes a `runner_problem` item of the project whose pool the refusal names, keyed `machine_refused:<project>:<machine id>:<cause>`. When it names none of the runner's pools, each project of its pools gets one, since every project's members must see it in their own banner.
 
+A refused machine can serve several pools of the project. It takes no work of the pool its refusal names and of the pools its heartbeat holds, and counts as working in its others: Docker down on a machine that also serves a `local` pool stops only its Docker pool. When the refusal names no pool and the machine holds none, it takes no work of any.
+
 A machine that disconnects with its refusal open is in no pool's list any more. Its problem is judged on the pool the refusal names; when it names none, it is an error only while no runner of any of the project's pools can work.
 
 ### Resolving a refusal

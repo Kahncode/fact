@@ -2,6 +2,7 @@
 
 from http import HTTPStatus
 
+import pytest
 from fact.api.auth import pool_tokens
 from fact.api.project_problem_model import ProblemState
 from fact.api.project_problem_runners import runner_problems
@@ -62,6 +63,35 @@ def test_a_gone_machine_refused_for_no_named_pool_is_an_error_only_while_no_pool
         return problem.severity
 
     assert (severity(), severity(works)) == ("error", "warning")
+
+
+@pytest.mark.parametrize(
+    ("named", "held", "others", "expected"),
+    [
+        ("fact/docker", True, True, ("warning", "fact/docker")),
+        ("fact/docker", False, True, ("warning", "fact/docker")),  # its heartbeat does not say it yet
+        (None, True, True, ("warning", "fact/docker")),
+        ("fact/docker", True, False, ("error", "fact/docker")),
+        (None, False, True, ("error", "fact/local")),  # nothing says which: every pool of the machine
+    ],
+)
+def test_a_refused_machine_still_works_in_the_pools_its_refusal_does_not_name_and_it_does_not_hold(
+    *, named: str | None, held: bool, others: bool, expected: tuple[str, str]
+) -> None:
+    def runner(machine: str, hold: str | None = None) -> RunnerSeen:
+        return RunnerSeen(machine_id=machine, slots=1, free=1, last_seen=utcnow(), hold=hold)
+
+    def pool(name: str, *runners: RunnerSeen) -> PoolLoad:
+        return PoolLoad(pool=name, project="fact", pool_type="runner", max_concurrent_runs=1, runners=list(runners))
+
+    refusal = {"class": "machine", "machine_id": "m1", "pool": named}
+    refused = Notification(dedupe_key="machine_refused:fact:m1:docker", title="Docker", body="", refusal=refusal)
+    docker = [runner("m1", "Docker is down" if held else None), *([runner("m2")] if others else [])]
+    pools = [pool("fact/docker", *docker), pool("fact/local", runner("m1"))]
+
+    (problem,) = runner_problems(ProblemState("fact", pools=pools, notifications=[refused]))
+
+    assert (problem.severity, problem.pool) == expected
 
 
 async def test_a_project_runners_machine_refusal_is_the_projects_and_not_the_factorys(

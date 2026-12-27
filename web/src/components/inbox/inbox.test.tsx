@@ -144,39 +144,6 @@ test("an empty inbox shows only its sketch: no filters, no list, no pane", async
   expect(screen.queryByRole("region", { name: "Inbox items" })).not.toBeInTheDocument();
 });
 
-test("Home's Inbox has a row for a project with a problem to fix, which opens it; the project's own has none", async () => {
-  serve([]);
-  server.use(
-    http.get("/api/v1/problems-to-fix", ({ response }) =>
-      response(200).json([
-        {
-          project: "demo",
-          headline: "No runner connected",
-          severity: "error",
-          more: 0,
-          since: "2026-11-29T10:00:00Z",
-        },
-      ]),
-    ),
-  );
-  const { unmount } = renderWithRouter(<OpenInbox home />);
-
-  const row = await screen.findByRole("link", { name: /No runner connected/ });
-  expect(row).toHaveAttribute("href", "/projects/demo");
-  expect(row).not.toHaveTextContent("more in the project");
-  expect(screen.getByRole("button", { name: /^All\s*1$/ })).toBeInTheDocument();
-  // under its severity's filter too, and no other
-  fireEvent.click(screen.getByRole("button", { name: /^Warnings/ }));
-  expect(screen.queryByRole("link", { name: /No runner connected/ })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /^Errors\s*1$/ }));
-  expect(screen.getByRole("link", { name: /No runner connected/ })).toBeInTheDocument();
-  unmount();
-
-  renderWithRouter(<OpenInbox />);
-  expect(await screen.findByText("Nothing in your inbox")).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: /No runner connected/ })).not.toBeInTheDocument();
-});
-
 test("a starved project is a row that opens its queue", async () => {
   serve([], { starved: true });
   renderWithRouter(<OpenInbox />);

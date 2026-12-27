@@ -24,7 +24,7 @@ Open items are grouped in one row per task, sorted by the task's priority as the
 
 The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, then errors, warnings and info by the item's `severity`; `filterOf` (`inbox/model.ts`) puts each item under exactly one. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
 
-In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), linking to the project. It is counted and shown under All and its severity's filter. The API decides which projects do.
+In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), linking to the project. It is counted and shown under All and its severity's filter. The API decides which projects do. Until that read answers the page never says the inbox is empty: it shows Loading when nothing else is listed, and an error with Try again above the list when the read fails (`inbox/use-problems-to-fix.ts`).
 
 A [starved](projects.md#a-starved-project) project the viewer may write to also has a row, **Nothing is running**, linking to its queue. It is counted and shown under All and Warnings, after the open rows. The page only filters the list of projects on `starved`. The row follows a run's or a notification's change within about 10 seconds ([live updates](web-app.md#live-updates)).
 
