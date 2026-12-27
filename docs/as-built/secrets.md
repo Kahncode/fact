@@ -96,7 +96,7 @@ A held secret in an added line or in a commit message refuses the push. The step
 
 A betterleaks finding alone is pushed with a warning and a `secret_scrubbed` notification, since a rule's finding may be a false positive.
 
-In a merge commit only a line new to every parent counts: what a parent brought is read in that parent's own commits.
+In a merge commit the held secrets are looked for only in lines new to every parent: what a parent brought is read in that parent's own commits. betterleaks leaves merge commits out ([pushes](pushes.md#the-secret-check)).
 
 A check that cannot run fails the push: nothing is pushed unchecked. The rest of a push is in [pushes](pushes.md).
 
