@@ -19,7 +19,7 @@ from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import ExecLine, RunnerError
 from fact.worker.runners.dry_clone import dry_clone
 from fact.worker.runners.process import build_env, spawn, stream
-from fact.worker.runners.repo_cache import CachedCheckout, HostCache, cache_name, check_out, refresh
+from fact.worker.runners.repo_cache import CachedCheckout, HostCache, cache_name, check_out, pushed, refresh
 from fact.worker.runners.workspace_files import cache_lock
 
 if TYPE_CHECKING:
@@ -55,8 +55,7 @@ class LocalClones:
         url = self.remote_url(repo.full_name)
         await self._git("clone", "--no-checkout", url, str(clone), cwd=clone.parent)
         await self._install_lfs(clone)  # before the checkout, which then downloads the LFS files
-        remote_branch = f"refs/remotes/origin/{repo.branch}"
-        resumed = await self._git_ok("rev-parse", "--verify", "--quiet", remote_branch, cwd=clone)
+        resumed = await pushed(self._git_at, f"refs/remotes/origin/{repo.branch}", clone)
         start = f"origin/{repo.branch}" if resumed else f"origin/{repo.default_branch}"
         await self._git("checkout", "--no-track", "-B", repo.branch, start, cwd=clone)
         name, email = await commit_identity(self._github, self._settings)
@@ -70,11 +69,8 @@ class LocalClones:
         cache = self._settings.data_dir / REPO_CACHE / cache_name(repo.full_name)
         cache.parent.mkdir(parents=True, exist_ok=True)
 
-        async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:  # noqa: ARG001
-            return await self._git(*args, cwd=Path(cwd))  # the host's git credentials, as a clone's
-
         checkout = CachedCheckout(repo, cache, worktree, self.remote_url(repo.full_name))
-        resumed = await check_out(git, checkout, await commit_identity(self._github, self._settings))
+        resumed = await check_out(self._git_at, checkout, await commit_identity(self._github, self._settings))
         log.info("repo_cache_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed, cache=str(cache))
         return repo.branch
 
@@ -83,13 +79,10 @@ class LocalClones:
         cache = self._settings.data_dir / REPO_CACHE / cache_name(repo.full_name)
         cache.parent.mkdir(parents=True, exist_ok=True)
 
-        async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:  # noqa: ARG001
-            return await self._git(*args, cwd=Path(cwd))  # the host's git credentials, for the cache's refresh
-
         checkout = CachedCheckout(repo, cache, worktree, self.remote_url(repo.full_name))
         async with cache_lock(cache):
-            await refresh(HostCache(git), checkout)
-            await dry_clone(git, checkout, await commit_identity(self._github, self._settings))
+            await refresh(HostCache(self._git_at), checkout)
+            await dry_clone(self._git_at, checkout, await commit_identity(self._github, self._settings))
         log.info("repo_dry_cloned", repo=repo.full_name, branch=repo.branch, base=repo.base_sha)
         return repo.branch
 
@@ -101,18 +94,22 @@ class LocalClones:
             msg = f"git LFS is missing on the worker's host: install it from https://git-lfs.com ({exc})"
             raise RunnerError(msg) from exc
 
-    async def _git_ok(self: LocalRunner, *args: str, cwd: Path) -> bool:
-        try:
-            await self._git(*args, cwd=cwd)
-        except RunnerError:
-            return False
-        return True
+    async def _git_at(
+        self: LocalRunner,
+        args: Sequence[str],
+        cwd: PurePath,
+        *,
+        network: bool = False,  # noqa: ARG002 - the host's git has its credentials already
+        answers: Sequence[int] = (),
+    ) -> str:
+        """Return a `repo_cache.Git`: the host's git and credentials in `cwd`."""
+        return await self._git(*args, cwd=Path(cwd), answers=answers)
 
-    async def _git(self: LocalRunner, *args: str, cwd: Path) -> str:
+    async def _git(self: LocalRunner, *args: str, cwd: Path, answers: Sequence[int] = ()) -> str:
         proc = await spawn(["git", *args], cwd, build_env(_GIT_ENV))
         lines = [item.text async for item in stream(proc, GIT_TIMEOUT) if isinstance(item, ExecLine)]
         out = "\n".join(lines)
-        if proc.returncode != 0:
+        if proc.returncode != 0 and (proc.returncode not in answers or out.strip()):
             log.warning("git_failed", args=list(args), exit_code=proc.returncode, output=out)
             msg = f"git {' '.join(args)} failed ({proc.returncode}): {out}"
             raise RunnerError(msg)

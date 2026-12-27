@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import structlog
 from docker_env import BASE_IMAGE, needs_docker
 from fact.core.factory_sha import UNKNOWN
 from fact.core.runner_settings import RunnerPool
@@ -112,17 +113,20 @@ async def test_the_sandbox_cannot_write_the_cache_and_its_own_clone_commits_and_
 
 
 async def test_a_second_run_finds_the_cache_fact_filled(runner: DockerRunner, run_id: str) -> None:
-    first = await runner.prepare(_spec(run_id))
-    await runner.teardown(first)
-    second_id = f"{run_id}-2"
-    try:
-        second = await runner.prepare(_spec(second_id))
-        code, out = await _exit(runner, second, "git log -1 --format=%s origin/main; cat README.md")
-    finally:
-        _run("docker", "rm", "--force", container_name(second_id), cache_container(second_id), check=False)
-        _run("docker", "volume", "rm", "--force", volume_name(second_id), check=False)
+    with structlog.testing.capture_logs() as logs:
+        first = await runner.prepare(_spec(run_id))
+        await runner.teardown(first)
+        second_id = f"{run_id}-2"
+        try:
+            second = await runner.prepare(_spec(second_id))
+            code, out = await _exit(runner, second, "git log -1 --format=%s origin/main; cat README.md")
+        finally:
+            _run("docker", "rm", "--force", container_name(second_id), cache_container(second_id), check=False)
+            _run("docker", "volume", "rm", "--force", volume_name(second_id), check=False)
 
     assert (code, out.splitlines()) == (0, ["init", "hello"])
+    # the task branch is on nobody's remote: git's "no" is an answer, not a failed command
+    assert not [e for e in logs if e["event"] == "container_command_failed"]
 
 
 async def test_the_clone_in_the_sandbox_runs_holding_the_cache_volume_s_lock(

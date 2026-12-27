@@ -20,7 +20,7 @@ so a refresh cut short forgets nothing, and fetches everything again (`--refetch
 
 Then `clone`, in the run's sandbox, reads the cache and writes only the run's own clone: `git clone --shared` (its
 objects borrowed through `objects/info/alternates`, so nothing is copied), `origin` pointed at GitHub, the cache's
-`origin/*` refs copied, LFS smudging skipped, the task branch checked out from `origin/<branch>` when pushed, else
+`origin/*` refs copied, LFS smudging skipped, the task branch checked out from `origin/<branch>` when pushed (`pushed`), else
 from the default branch, and the commit identity set. The clone registers nothing in the cache: runs of one project
 on `docker` share the cache and the same path, `/workspace/<repo>`, in their own containers (#318). The cache only
 grows through fetches, and git prunes an unreachable object only after two weeks, far longer than a light workspace
@@ -43,17 +43,28 @@ from fact.core.types import RepoCheckout
 from fact.worker.runners.base import RunnerError, lfs_hooks
 from fact.worker.runners.workspace_files import cache_lock, make_writable_and_retry
 
+NO = 1  # git's exit code for an answer of no (`rev-parse --verify --quiet` on a ref the repository lacks)
+
 
 class Git(Protocol):
-    """Run `git <args>` in `cwd`, with a read token when `network`; its output, or `RunnerError` unless it exits 0."""
+    """
+    Run `git <args>` in `cwd`, with a read token when `network`; its output, or `RunnerError` unless it exits 0.
 
-    async def __call__(self, args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str: ...
+    A command asking a question gets `answers`: the other exit codes that are its answer when it printed nothing,
+    logged nowhere and raised not at all; the same code with output is a failure like any other (`pushed`).
+    """
+
+    async def __call__(
+        self, args: Sequence[str], cwd: PurePath, *, network: bool = False, answers: Sequence[int] = ()
+    ) -> str: ...
 
 
 class CacheHost(Protocol):
     """Where fact's own refresh of the cache runs: its git, and the reset of what git would read from the cache."""
 
-    async def git(self, args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str: ...
+    async def git(
+        self, args: Sequence[str], cwd: PurePath, *, network: bool = False, answers: Sequence[int] = ()
+    ) -> str: ...
 
     async def reset(self, cache: PurePath) -> None:
         """Delete the cache's `config` and alternates and make `hooks/` an empty folder, the cache's folder too."""
@@ -87,6 +98,18 @@ async def _ok(git: Git, args: Sequence[str], cwd: PurePath, *, network: bool = F
     except RunnerError:
         return False
     return True
+
+
+async def pushed(git: Git, ref: str, cwd: PurePath) -> bool:
+    """
+    Whether the clone at `cwd` has `ref` (a task branch on its origin): git answers `NO` for no, and prints nothing.
+
+    Exit 1 with output is no answer but a failure (a broken ref's warning, `docker exec` on a container that is gone):
+    any other failure is the command's (`RunnerError` with its output), since read as "not pushed" the clone would
+    start from the default branch without the earlier work.
+    """
+    found = await git(["rev-parse", "--verify", "--quiet", ref], cwd, answers=(NO,))
+    return bool(found.strip())
 
 
 def hooks_off(cache: PurePath) -> list[str]:
@@ -152,7 +175,7 @@ async def clone(git: Git, checkout: CachedCheckout, identity: tuple[str, str]) -
         raise RunnerError(msg) from exc
     copy = ["fetch", "--quiet", "--no-tags", str(cache), "+refs/remotes/origin/*:refs/remotes/origin/*"]
     await git(copy, path)  # local: the objects are the cache's already
-    resumed = await _ok(git, ["rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{repo.branch}"], path)
+    resumed = await pushed(git, f"refs/remotes/origin/{repo.branch}", path)
     start = f"origin/{repo.branch}" if resumed else f"origin/{repo.default_branch}"
     await git(["checkout", "--quiet", "--no-track", "-B", repo.branch, start], path)
     name, email = identity
@@ -167,8 +190,10 @@ class HostCache:
 
     git_command: Git
 
-    async def git(self, args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
-        return await self.git_command(args, cwd, network=network)
+    async def git(
+        self, args: Sequence[str], cwd: PurePath, *, network: bool = False, answers: Sequence[int] = ()
+    ) -> str:
+        return await self.git_command(args, cwd, network=network, answers=answers)
 
     async def reset(self, cache: PurePath) -> None:
         await asyncio.to_thread(_reset_on_disk, Path(cache))

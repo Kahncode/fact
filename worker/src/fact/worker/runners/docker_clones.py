@@ -15,7 +15,7 @@ from fact.worker.runners import docker_cache, docker_cli
 from fact.worker.runners.base import RunnerError, lfs_hooks
 from fact.worker.runners.docker_cli import WORKSPACE, container_name
 from fact.worker.runners.local_clones import commit_identity
-from fact.worker.runners.repo_cache import clone
+from fact.worker.runners.repo_cache import Git, clone, pushed
 from fact.worker.runners.workspace_files import WORKSPACE_MD, folder
 
 if TYPE_CHECKING:
@@ -25,7 +25,7 @@ log = get_logger(__name__)
 
 
 class DockerClones:
-    """The clones of `DockerRunner`, which subclasses it and runs their git (`_run`, `_git`, `_token_env`)."""
+    """The clones of `DockerRunner`, which subclasses it and runs their git (`DockerCommands`)."""
 
     async def _finished_workspace(
         self: DockerRunner, spec: WorkspaceSpec, container: str, root: PurePosixPath = WORKSPACE
@@ -76,12 +76,7 @@ class DockerClones:
         argv = ["clone", "--no-checkout", url, str(clone)]
         await self._git(container, argv, WORKSPACE, await self._token_env(run_id, full_names))
         await self._git(container, [*lfs_hooks(clone), "lfs", "install", "--local"], clone)
-        remote_branch = f"refs/remotes/origin/{repo.branch}"
-        try:
-            await self._git(container, ["rev-parse", "--verify", "--quiet", remote_branch], clone)
-            resumed = True
-        except RunnerError:
-            resumed = False
+        resumed = await pushed(self._cache_git(container), f"refs/remotes/origin/{repo.branch}", clone)
         start = f"origin/{repo.branch}" if resumed else f"origin/{repo.default_branch}"
         checkout = ["checkout", "--no-track", "-B", repo.branch, start]
         await self._git(container, checkout, clone, await self._token_env(run_id, full_names))  # LFS smudges here
@@ -94,11 +89,22 @@ class DockerClones:
     async def _worktree(self: DockerRunner, repo: RepoCheckout, container: str, root: PurePosixPath = WORKSPACE) -> str:
         """Check the task branch out in a clone of the read-only cache at `/repos` sharing its objects (`repo_cache`)."""
 
-        async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:  # noqa: ARG001
-            return await self._git(container, args, PurePosixPath(cwd))  # the cache's objects: nothing from GitHub
-
         identity = await commit_identity(self._github, self._settings)
         checkout = docker_cache.cached_checkout(repo, self.remote_url(repo.full_name), root)
-        resumed = await clone(git, checkout, identity)
+        resumed = await clone(self._cache_git(container), checkout, identity)
         log.info("repo_cache_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
         return repo.branch
+
+    def _cache_git(self: DockerRunner, container: str) -> Git:
+        """Return a `repo_cache.Git` in `container`: fact's own git, and nothing from GitHub (the cache's objects)."""
+
+        async def git(
+            args: Sequence[str],
+            cwd: PurePath,
+            *,
+            network: bool = False,  # noqa: ARG001 - nothing comes from GitHub: the cache's objects
+            answers: Sequence[int] = (),
+        ) -> str:
+            return await self._git(container, args, PurePosixPath(cwd), answers=answers)
+
+        return git

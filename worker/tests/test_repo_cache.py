@@ -69,11 +69,17 @@ async def test_a_light_workspace_shares_the_cache_s_objects_and_the_next_one_fet
     await runner.teardown(second)
 
 
-async def _host_git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:  # noqa: ARG001
+async def _host_git(
+    args: Sequence[str],
+    cwd: PurePath,
+    *,
+    network: bool = False,  # noqa: ARG001
+    answers: Sequence[int] = (),
+) -> str:
     # a fetch's maintenance goes on in the background, its lock files coming and going under a test that walks the cache
     argv = ["git", "-c", "maintenance.auto=false", *args]
     result = await asyncio.to_thread(subprocess.run, argv, cwd=cwd, capture_output=True, text=True, check=False)
-    if result.returncode != 0:
+    if result.returncode not in (0, *answers):
         raise RunnerError(result.stderr)
     return result.stdout.strip()
 
@@ -154,9 +160,11 @@ class _Recorded:
         self.calls = calls
         self.host = HostCache(_host_git)
 
-    async def git(self, args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
+    async def git(
+        self, args: Sequence[str], cwd: PurePath, *, network: bool = False, answers: Sequence[int] = ()
+    ) -> str:
         self.calls.append(tuple(args))
-        return await self.host.git(args, cwd, network=network)
+        return await self.host.git(args, cwd, network=network, answers=answers)
 
     async def reset(self, cache: PurePath) -> None:
         self.calls.append(("reset",))
@@ -253,7 +261,9 @@ async def test_the_clone_runs_holding_the_cache_s_lock(remote: Path, tmp_path: P
     (tmp_path / "workspace").mkdir()
     held: list[bool] = []
 
-    async def watched_clone(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
+    async def watched_clone(
+        args: Sequence[str], cwd: PurePath, *, network: bool = False, answers: Sequence[int] = ()
+    ) -> str:
         if args[0] == "clone":
             lock = cache_lock(cache)
             try:
@@ -263,7 +273,7 @@ async def test_the_clone_runs_holding_the_cache_s_lock(remote: Path, tmp_path: P
             else:
                 await lock.release()
                 held.append(False)
-        return await _host_git(args, cwd, network=network)
+        return await _host_git(args, cwd, network=network, answers=answers)
 
     identity = ("fact", "fact@example.com")
     await check_out(watched_clone, _checkout(remote, cache, tmp_path / "workspace" / "a", BRANCH), identity)
