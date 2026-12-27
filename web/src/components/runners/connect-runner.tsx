@@ -177,14 +177,7 @@ export function ConnectRunner({
   steps.push({
     id: "waiting",
     title: runner ? "Your runner is connected" : "Waiting for your runner",
-    content: (
-      <RunnerWaiting
-        connected={runner && { machine: runner.machine_id, slots: runner.slots }}
-        where={where}
-        account={account}
-        runType={runType}
-      />
-    ),
+    content: <RunnerWaiting connected={runner} where={where} account={account} runType={runType} />,
   });
 
   return (

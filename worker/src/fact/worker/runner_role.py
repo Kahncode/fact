@@ -56,7 +56,6 @@ import httpx
 from fact.core import generations
 from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.logging import configure_logging, get_logger
-from fact.core.pools import pool_owner
 from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import default_machine_id, runner_headers
 from fact.core.settings import Settings, get_settings
@@ -84,7 +83,7 @@ from fact.worker.runner_rounds import config_rounds
 from fact.worker.runners import LocalRunner
 from fact.worker.sandbox_refresh import refresh_served
 from fact.worker.secrets import runner_secrets
-from fact.worker.serving_holds import ServingHolds, replaces_older
+from fact.worker.serving_holds import holds_of, replaces_older, serving_of
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
 from fact.worker.usage_watch import UsageWatch, bills_api
 from fact.worker.version_workers import Machine, VersionWorkers
@@ -193,7 +192,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool (no new run then)
         pools = runner_pools(settings, clients, options, generation=generation, holds=holds)
         machine_ = Machine(machine_id, pools.slots, pools=pools.pools)
-        unserved = ServingHolds(pools.served, replaces=replaces_older(settings, generation))
+        unserved = holds_of(pools, replaces=replaces_older(settings, generation))
         run_github = await api_github(http, settings.api_url, settings.github_api_url)  # None: the API has no App
         await start_runner_reports(settings, http, stack, run_github)  # fact's own bugs to the factory's Sentry
         local = LocalRunner(settings, github=run_github)
@@ -215,6 +214,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             machine_.slots,
             usage,
             holds=ChainMap(holds, pools.switching, unserved),  # ty: ignore[invalid-argument-type] - only its first mapping is ever written
+            serving_state=lambda pool: None if pool in holds or pool in pools.switching else unserved.state(pool),
             pools=pools.pools,
             harnesses=lambda: pools.settings.runner.harnesses,  # as read last
             record=heartbeat_path(settings.data_dir, generation),
@@ -254,9 +254,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
         await _make_current(clients, served, http, settings)
         await builtins.sync()  # each project's built-in workflows, whether its own load or not
-        unserved.started(
-            lambda pool: versions.workers.serves(pool_owner(pool)) and workers.serves(pool), advertiser.woken
-        )
+        unserved.started(serving_of(versions, workers), advertiser.woken)
         if generation is not None:  # through its start: `fact dev` keeps it, and stops what no run needs any more
             generations.mark_started(generations.generations_dir(settings.data_dir), generation)
         _log_started(settings, generation, machine_, served.projects)

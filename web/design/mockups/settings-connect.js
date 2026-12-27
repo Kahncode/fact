@@ -69,7 +69,12 @@ docker info --format '{{.SecurityOptions}}' | grep -q rootless`;
   }
 
   function waiting(where, o) {
-    if (o.connected) return callout("success", "passed", "Connected: <code>build-01</code>, 4 slots.");
+    if (o.connected) {
+      const connected = callout("success", "passed", "Connected: <code>build-01</code>, 4 slots.");
+      if (o.load === "loading") return `${connected}<p class="fx-waitline" role="status"><span class="ring" aria-hidden="true"></span>Loading the project on it. Building a sandbox image takes a few minutes.</p>`;
+      if (o.load === "failed") return `${connected}${callout("error", "failed", `it could not get the ${DATA.project} project running, and tries again shortly: docker build failed: no space left on device`)}`;
+      return connected;
+    }
     const server = where === "A Linux server";
     const items = [
       `Run <code>fact runner status</code>${server ? " as <code>fact</code>" : ""}: it says whether the runner is running and what it misses. <code>fact runner start</code> starts it.`,
@@ -103,6 +108,8 @@ docker info --format '{{.SecurityOptions}}' | grep -q rootless`;
     "Token error": { token: "error" },
     Troubleshooting: { where: "A Linux server", trouble: true },
     Connected: { where: "A Linux server", connected: true },
+    "Connected, loading the project": { where: "A Linux server", connected: true, load: "loading" },
+    "Connected, load failed": { where: "A Linux server", connected: true, load: "failed" },
     "Replacing a token": { replaces: true },
   };
 

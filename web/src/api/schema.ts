@@ -6647,6 +6647,7 @@ export interface components {
             pool: string;
             /** Runs */
             runs?: string[];
+            serving_state?: components["schemas"]["ServingState"] | null;
             /**
              * Shared
              * @default false
@@ -8034,6 +8035,7 @@ export interface components {
             name: string | null;
             /** Runs */
             runs?: components["schemas"]["HeldRun"][];
+            serving_state?: components["schemas"]["ServingState"] | null;
             /**
              * Shared
              * @default false
@@ -8145,6 +8147,7 @@ export interface components {
             machine_id: string;
             /** Runs */
             runs?: string[];
+            serving_state?: components["schemas"]["ServingState"] | null;
             /**
              * Shared
              * @default false
@@ -8501,6 +8504,12 @@ export interface components {
             /** Factory Sha */
             factory_sha: string;
         };
+        /**
+         * ServingState
+         * @description Why a runner holds a pool whose project it does not run (`fact.worker.serving_holds`).
+         * @enum {string}
+         */
+        ServingState: "loading" | "failed" | "stopped";
         /** SessionIn */
         SessionIn: {
             /** Choice */

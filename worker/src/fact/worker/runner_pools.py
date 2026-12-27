@@ -101,6 +101,7 @@ class RunnerPools:
         self.docker: list[str] = []  # the `docker` ones, which it holds while Docker is unavailable
         self.switching: dict[str, str] = {}  # a pool changing its type, and why it is on hold
         self._next: dict[str, RunnerPool] = {}  # the entry each of those changes to
+        self.on_left: Callable[[str], None] = lambda _pool: None  # called with each pool left
 
     def _machine_size(self) -> int:
         return self._size or self.settings.runner.slots or 1
@@ -136,6 +137,7 @@ class RunnerPools:
         self.served.remove(key)
         self._forget_switch(key)
         _set(self.docker, key, present=False)
+        self.on_left(key)
 
     def _change(self, key: str, entry: RunnerPool) -> None:
         """Run `key` as `entry` says now: its limits at once, its `type` once no run here needs the old one."""

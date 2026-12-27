@@ -20,6 +20,7 @@ SCRUBBED = frozenset({
     "pool_pauses.reason",
     "reported_commands.commands",  # the descriptions of a repository's skills, from its files
     "projects.chat_choices",  # names and labels from the project's code
+    "runner_heartbeats.hold",  # why a runner has no free slot, with a load error from the project's code
     "run_outputs.url",
     "run_outputs.data",  # outputs and proposals
     "run_scores.note",  # a judge's reason
@@ -173,7 +174,7 @@ EXEMPT: dict[str, str] = {
     "run_tokens.token_hash": _HASH,
     "runner_heartbeats.pool": _NAME,
     "runner_heartbeats.machine_id": _NAME,
-    "runner_heartbeats.hold": "fact's own text: why a runner has no free slot",
+    "runner_heartbeats.serving_state": _ENUM,
     "runner_heartbeats.type": _ENUM,  # docker or local
     "runner_heartbeats.runs": "the ids of the runs holding a slot",
     "runner_heartbeats.version": "fact's version",
