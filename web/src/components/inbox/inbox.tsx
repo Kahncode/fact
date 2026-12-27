@@ -178,7 +178,8 @@ function Opened({
 
 /**
  * From `lg`: the sidebar, level with the title, then the list and the opened item side by side, in columns whose widths
- * never follow what they hold: switching filters, loading or an empty list moves nothing.
+ * never follow what they hold: switching filters, loading or an empty list moves nothing. The title's row keeps its own
+ * height: a sidebar taller than a short list grows the list's row, never the gap above the list.
  */
 function Panes({
   title,
@@ -193,7 +194,7 @@ function Panes({
   children: ReactNode;
 }) {
   return (
-    <div className="relative grid w-full grid-cols-[13rem_clamp(min(16rem,40%),30%,23.75rem)_minmax(0,1fr)] items-start gap-6 min-[108rem]:grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)]">
+    <div className="relative grid w-full grid-cols-[13rem_clamp(min(16rem,40%),30%,23.75rem)_minmax(0,1fr)] grid-rows-[auto_1fr] items-start gap-6 min-[108rem]:grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)]">
       <SidebarSlot className="col-start-1 row-span-2 row-start-1 lg:w-auto min-[108rem]:w-52">
         {sidebar}
       </SidebarSlot>
