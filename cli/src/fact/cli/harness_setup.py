@@ -100,9 +100,16 @@ def find(command: str) -> str | None:
 
 
 def _run(argv: Sequence[str], env: Mapping[str, str] | None = None) -> int:
-    """Run `argv` in this terminal, `env` over this process's environment; return its exit code."""
+    """
+    Run `argv` in this terminal, `env` over this process's environment; return its exit code.
+
+    It runs in the user's home, never the folder the person is in: after `su`, the account may not be able to read that
+    one, and an installer that calls `find` then fails.
+    """
     try:
-        return subprocess.run(list(argv), check=False, env={**os.environ, **(env or {})}).returncode  # noqa: S603 - an argument list
+        return subprocess.run(  # noqa: S603 - an argument list
+            list(argv), check=False, cwd=Path.home(), env={**os.environ, **(env or {})}
+        ).returncode
     except OSError:
         return 127
 
