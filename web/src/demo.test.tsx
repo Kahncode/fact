@@ -40,6 +40,7 @@ function serve(demo: Schemas["DemoOut"] | null) {
       response(200).json({
         fact_version: "0.24.0",
         factory_sha: "abc",
+        local_factory: false,
         open: [],
         telemetry: NO_TELEMETRY,
         agents: AGENTS,

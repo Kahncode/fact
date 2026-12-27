@@ -21,6 +21,7 @@ from pathlib import Path
 from fact.cli import processes, temporal_admin
 from fact.cli.dev_commands import temporal_argv, temporal_endpoint
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock, record_pin
+from fact.cli.dev_setup import TEMPORAL_MISSING, find_temporal
 from fact.cli.processes import Child, ChildSpec, RunDir
 from fact.cli.removal import Report
 from fact.cli.supervisor import port_open
@@ -54,9 +55,8 @@ def _executable(settings: Settings, runs: RunDir) -> str:
     if NAME in live_records(runs.path):
         msg = "its process runs but does not answer"
         raise _NotStartedError(msg)
-    if (exe := shutil.which("temporal")) is None:
-        msg = "`temporal` is not on PATH"
-        raise _NotStartedError(msg)
+    if (exe := find_temporal()) is None:
+        raise _NotStartedError(TEMPORAL_MISSING)
     return exe
 
 

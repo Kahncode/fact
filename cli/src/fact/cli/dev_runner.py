@@ -1,11 +1,15 @@
 """
-`fact dev`'s runner: it serves the pools `runner.pools` names, each with its pool token, like any other runner.
+`fact dev`'s runner: it serves the pools joined with `fact runner join --dev`, each with its pool token, like any other.
 
 A pool is a project's, and its token is made in the project's Settings, Runners: the factory's own credential is never
 a runner credential (`docs/spec/runner-pools.md`, A runner decides how it runs a pool). `fact dev` reads the settings
 again each time its supervisor asks (`fact.cli.processes.ChildSpec.prepare`), so its runner starts by itself once a
 pool and its token are there; until then it says once what is missing, and a generation with no runner to wait for
 counts as started: it holds up no upgrade.
+
+The runner reads its pools itself, from the `fact.local.yaml` and `.env` of the checkout it runs from (its pin's copies,
+`fact.cli.use.copy_to_pins`), and again as soon as one changes (`fact.worker.runner_config`). None is given in its
+environment, which would win over those files at each later read: a pool joined later would need a restart.
 """
 
 from collections.abc import Callable
@@ -13,12 +17,12 @@ from collections.abc import Callable
 import yaml
 from fact.core import generations
 from fact.core.generations import Generation
-from fact.core.runner_auth import runner_env, token_problem
+from fact.core.runner_auth import API_URL_VAR, token_problem
 from fact.core.settings import Settings
 
 NO_POOLS = (
-    "no runner: `runner.pools` names no pool. Make a pool token in a project's Settings, Runners, put it in .env "
-    "and name the pool in fact.yaml: `- {pool: <project>/<pool>, token_env: FACT_POOL_TOKEN_1}`"
+    "no runner: no pool is joined. In a project's Settings, Runners, press Connect a runner and run the command it "
+    "gives in this checkout: the runner then starts by itself"
 )
 
 
@@ -53,4 +57,4 @@ class DevRunner:
             return NO_POOLS, None
         if problem := token_problem(fresh):
             return f"no runner: {problem}", None
-        return "", runner_env(fresh)
+        return "", {API_URL_VAR: fresh.api_url}

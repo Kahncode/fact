@@ -27,7 +27,7 @@ ALLOWED = frozenset(
     {
         "core/src/fact/core/release_download.py",
         "core/src/fact/core/betterleaks.py",
-        "testing/temporal_cli.py",
+        "core/src/fact/core/temporal_cli.py",
         "testing/temporal_test_server.py",
         "scripts/release_downloads.py",
         "scripts/tests/test_release_downloads.py",

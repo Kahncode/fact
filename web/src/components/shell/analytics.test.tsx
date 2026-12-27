@@ -49,6 +49,7 @@ function serve(telemetry: Schemas["TelemetryOut"], userId: number | null) {
       response(200).json({
         fact_version: "0.23.0",
         factory_sha: "abc",
+        local_factory: false,
         open: [],
         telemetry,
         agents: AGENTS,

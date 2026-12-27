@@ -1,7 +1,7 @@
 """
 The factory versions `fact runner` runs from a checkout of fact: a pin per version, without its UI.
 
-A version is checked out as `fact use` does (`pinned_dir/factory/<sha>`, a detached worktree, `.env` copied, `uv sync
+A version is checked out as `fact use` does (`pinned_dir/factory/<sha>`, a detached worktree, `.env` and `fact.local.yaml` copied, `uv sync
 --locked`), but neither its LFS files nor its UI are built: a worker needs neither. A later `fact use` of the same SHA
 keeps the checkout and adds them. The versions are fetched from this checkout's `origin`. A drained version's
 checkout is removed by the supervisor's cleanup (`fact.cli.leftovers`).

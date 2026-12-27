@@ -17,7 +17,7 @@ What counts as used: a public name the project's workflows import (`sdk/api-snap
 
 - Read what is already known: `docs/adr/`, and the reasons in the `docs/spec/` and `docs/as-built/` pages of the area. You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop what a decision keeps on purpose, and say so in one line.
 - Before you say that the spec and the code disagree or that a decision is open, search every page of `docs/spec/` for the rule: another page may settle it.
-- These were reviewed and stay: `POST /projects/{project}/github/check` (the only check of a project's GitHub runner workflow file), and the `projects` list of `fact.yaml` (it registers the fact project after a local database is reset).
+- This was reviewed and stays: `POST /projects/{project}/github/check` (the only check of a project's GitHub runner workflow file).
 - Verify each candidate you keep yourself, with your own search. A claim from a subagent you have not confirmed is dropped. Say how sure you are.
 
 ## The report (your `summary`)

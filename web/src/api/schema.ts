@@ -9828,6 +9828,8 @@ export interface components {
             fact_version: string;
             /** Factory Sha */
             factory_sha: string;
+            /** Local Factory */
+            local_factory: boolean;
             /** Open */
             open: components["schemas"]["OpenVersionOut"][];
             telemetry: components["schemas"]["TelemetryOut"];

@@ -104,6 +104,7 @@ def agents(factory_sha: str, settings: Settings) -> AgentsOut:
 class VersionOut(BaseModel):
     fact_version: str  # the API's `fact.core.version.VERSION`
     factory_sha: str  # the commit the API runs (`FACT_FACTORY_SHA`, else its checkout's HEAD), or `unknown`
+    local_factory: bool  # run by `fact dev` on a person's machine: Connect a runner gives its command, `join --dev`
     open: list[OpenVersionOut]  # every version with open runs, oldest first, the API's own included when it has some
     telemetry: TelemetryOut  # where the UI and the runners report their errors and analytics
     temporal: PublicTemporalOut | None = None  # None: a runner connects where its own settings say
@@ -162,6 +163,7 @@ async def version(
     return VersionOut(
         fact_version=fact_version,
         factory_sha=factory_sha,
+        local_factory=settings.is_dev_environment(),
         open=found,
         telemetry=telemetry(settings),
         temporal=None if public is None else PublicTemporalOut(**public.model_dump()),

@@ -345,14 +345,14 @@ The table has a row per runner: its machine id over its token's name, version an
 
 ### ConnectRunner
 
-`runners/connect-runner`. One card, the same in Settings (with its `CloseButton`) and at onboarding's last step (without). It has numbered steps, each a mono number in a bordered square and a subsection title. The first decides the others:
+`runners/connect-runner`. One card, the same in Settings (with its `CloseButton`) and at onboarding's last step (without). It has numbered steps, each a mono number in a bordered square and a subsection title. On a hosted factory the first decides the others:
 
-1. Where will it run?: `RadioCards`, and a `Checkbox` under them to run tasks without a sandbox.
-2. Which agents will it run?: a `Checkbox` per agent, the project's own disabled, and a `Select` for Pi's provider.
-3. What the machine needs: on a computer, `ContentTabs` for Windows, macOS and Linux; on a server, the account's `Field` and the block of `sudo` commands. No such step for a machine that already runs a runner.
-4. The command, under the runner's name in a `Field`.
-5. The secrets, with the file they go in on that system.
-6. The wait: a spinner line, with a **Nothing after a minute?** disclosure under it, which turns into a `success` `Callout` once the runner connects.
+1. Where will it run?: `RadioCards`.
+2. What the machine needs: on a computer, `ContentTabs` for Windows, macOS and Linux; on a server, the account's `Field` and the block of `sudo` commands. No such step for a machine that already runs a runner.
+3. The command, with the runner's name.
+4. The wait: a spinner line, with a **Troubleshooting** disclosure under it, which turns into a `success` `Callout` once the runner connects.
+
+On a local factory only the last two are there, as steps 1 and 2.
 
 Each command is in a sunken `CopyBox`, under the line saying where and as whom to run it. What each step asks is in [Connect a runner](../spec/ui-settings.md#connect-a-runner).
 

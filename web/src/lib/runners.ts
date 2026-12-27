@@ -24,7 +24,12 @@ export function installCommand(sha: string): string {
   return `uv tool install "fact-cli @ git+${FACT_REPOSITORY}@${sha}#subdirectory=cli"`;
 }
 
-/** The join line: `--type local` only for a machine running the pool without a sandbox (`docker` is the default). */
+/** `--type local` only for a machine running the pool without a sandbox (`docker` is the default). */
+function typeOption(runType: RunType): string {
+  return runType === "local" ? " --type local" : "";
+}
+
+/** The join line of a hosted factory. */
 export function joinCommand({
   api,
   pool,
@@ -36,8 +41,20 @@ export function joinCommand({
   token: string;
   runType: RunType;
 }): string {
-  const type = runType === "local" ? " --type local" : "";
-  return `fact runner join --api ${api} --pool ${pool} --token ${token}${type}`;
+  return `fact runner join --api ${api} --pool ${pool} --token ${token}${typeOption(runType)}`;
+}
+
+/** The join line of a local factory: `fact dev`'s own runner takes the pool, from the checkout it is run in. */
+export function localJoinCommand({
+  pool,
+  token,
+  runType,
+}: {
+  pool: string;
+  token: string;
+  runType: RunType;
+}): string {
+  return `uv run fact runner join --dev --pool ${pool} --token ${token}${typeOption(runType)}`;
 }
 
 /** The OS this browser runs on: the machine to connect is often this one. */
