@@ -5,7 +5,7 @@ A scheduled task is off while its mirror row carries `fact:planned`, on otherwis
 internal task source on its row, its truth, and the schedule sync leaves it alone. An off task ignores its fires
 (`POST /tasks/{key}/fire`), and turning it off drops a fire no run consumed (`due_since`), so turning it on again starts
 nothing at once. Turning it on records when (`switched_on_at`), so a resume of a paused project does not count the fires
-before it as missed (`fact.api.missed_fires`). `enabled: false` in the schedule's file stays the off switch in code, and removes the task.
+before it as missed (`fact.api.missed_fires`).
 """
 
 from datetime import UTC, datetime
