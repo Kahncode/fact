@@ -38,7 +38,7 @@ A pool with a `runner.pools` entry runs as the entry says: `type` `docker` (the 
 
 A runner reads its settings again within a second of a change to its home's files (and every minute whatever their times say), and wakes its heartbeat, and its config round for a pool added, so a pool joined is advertised and loaded at once, and the versions already running start their workers on it in the same round (`worker/src/fact/worker/joined_pools.py`); no change needs a restart, and one made while the runner still loads its first projects is read once they are loaded ([the runner home](runner-setup.md#the-runner-home)). Settings that do not read change nothing.
 
-New slots and sandbox limits apply at once, the limits to the containers started from then on.
+New slots, sandbox limits and [usage reserves](runner-pools.md#the-reserve) apply at once, the limits to the containers started from then on.
 
 A pool whose `type` changed takes no new run until its runs on the machine have ended, then runs the new way at the next config round (`pool_switch.py`). A pool going from `local` to `docker` first gets the sandbox images of the versions served; while they do not build, the pool stays on hold and says why. No worker is stopped: the runner a version's activities hold follows the pool's entry (`PoolRunner`).
 
