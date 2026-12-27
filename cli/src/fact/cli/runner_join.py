@@ -37,7 +37,6 @@ from fact.core.settings import get_settings
 DEV_WAIT_S = 90.0
 JOIN_WAIT_S = 15.0  # how long `join` waits for a running runner to connect its pool: it reads the home within a second
 NOTHING_GIVEN = "without a terminal to ask in, name what to change: --slots, --type or --env-file"
-ALL_POOLS = Option[str | None](None, "All pools", "slots, harnesses, sign-ins and usage reserves shared by every pool")
 NO_API = "Missing option '--api' (the factory API's URL), or --dev for the factory `fact dev` runs here"
 DEV_REFUSES = (
     "--dev takes no --api, --env-file or --no-service: it uses this factory's API and `fact dev`'s runner, and each "
@@ -197,7 +196,7 @@ def configure(
         if pool is not None or run_type is not None or env_file is not None:
             pool = _joined(home, pool)
         elif not given:
-            pool = PROMPTS().select("What to configure?", [ALL_POOLS, *_pool_options(home)], None)
+            pool = PROMPTS().select("What to configure?", [_all_pools(home), *_pool_options(home)], None)
         if not given and pool is None:
             machine = MachineSetup(home, PROMPTS()).ask()
         elif not given and pool is not None:
@@ -214,6 +213,11 @@ def configure(
         raise typer.Exit(1) from None
     applied = "The runner applies it now." if runner_running(home.data_dir) else "`fact runner start` runs it."
     typer.echo(f"Saved. {applied}")
+
+
+def _all_pools(home: Home) -> Option[str | None]:
+    shared = "slots, harnesses, sign-ins" if home.dev else "slots, harnesses, sign-ins and usage reserves"
+    return Option(None, "All pools", f"{shared} shared by every pool")
 
 
 def _pool_options(home: Home) -> list[Option[str | None]]:

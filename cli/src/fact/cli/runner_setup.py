@@ -39,7 +39,8 @@ class MachineSetup:
         slots = self.ask_slots(in_docker="docker" in run_types)
         picked = self.pick_harnesses([h for h in HARNESSES if self._runs(h)])
         self.sign_in(picked, SignInSetup(self.home, None, self.prompts), local="local" in run_types)
-        return Machine(slots, [h.id for h in picked], ask_reserves(self.home, self.prompts, picked))
+        reserves = {} if self.home.dev else ask_reserves(self.home, self.prompts, picked)  # there the settings files'
+        return Machine(slots, [h.id for h in picked], reserves)
 
     def recorded(self) -> list[Harness] | None:
         """Return the harnesses the machine runs; None: it was never asked."""
@@ -110,7 +111,7 @@ class PoolSetup:
         picked = self._machine.pick_harnesses(self._machine.recorded() or [])
         sign_ins = SignInSetup(self.home, None if self.home.dev else self.pool, self.prompts)
         self._machine.sign_in(picked, sign_ins, local=run_type == "local")
-        if any(subscribed(self.home, h, self.pool) for h in picked):
+        if not self.home.dev and any(subscribed(self.home, h, self.pool) for h in picked):
             self.prompts.say(
                 "fact pauses before it uses up a subscription, to leave you a share: "
                 f"`{self.home.configure}`, All pools, changes how much."

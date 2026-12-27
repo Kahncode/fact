@@ -56,11 +56,12 @@ It removes the entry first, waits up to 150 s until no heartbeat lists the pool 
 
 ## Setting up `fact dev`'s runner
 
-With `--dev`, `join` and `configure` set up `fact dev`'s own runner. They ask the same questions, but write to the checkout they run from (`runner_dev_home.py`): the pools, slots, harnesses and usage reserves to `fact.local.yaml`, the tokens and secrets to `.env`. In `fact.local.yaml` only the `runner` section is written again, and in `claude.reserve` and `codex.reserve` only the values that change; every other line stays as it is, comments included. The reserves offered are those in use, `fact.yaml`'s where `fact.local.yaml` sets none, and `fact dev`'s running runner applies a change without a restart. Codex's login stays in the runner home's folder, where every runner of the account reads it.
+With `--dev`, `join` and `configure` set up `fact dev`'s own runner. They ask the same questions, the usage reserves apart, but write to the checkout they run from (`runner_dev_home.py`): the pools, slots and harnesses to `fact.local.yaml`, the tokens and secrets to `.env`. Only the `runner` section of `fact.local.yaml` is written again; its other lines stay as they are, comments included. Codex's login stays in the runner home's folder, where every runner of the account reads it.
 
 They differ from the plain commands so:
 
 - the API is the settings' own, and no service is installed or started: `join` waits up to 90 s for the pool to connect, as `fact dev` starts its runner for the first one, which takes a minute more without a GitHub App;
 - `fact dev` must be running, from this same checkout (its lock file names it), and `FACT_ENV` must be `local`, the only one that reads `fact.local.yaml`; otherwise they say so and change nothing. Why the same checkout: each write replaces the pins' copies, so another worktree's `.env` would take the place of the factory's;
-- a sign-in is for every local project, so `--env-file` is refused and for one pool `configure --dev` asks only how it runs;
+- a sign-in is for every local project, so `--env-file` is refused and `configure --dev` asks only how a pool runs;
+- the usage reserves are neither asked nor shown: its runner reads them from the settings files;
 - any Docker is taken, a system daemon on Linux included.

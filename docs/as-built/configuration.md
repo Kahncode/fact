@@ -20,7 +20,7 @@ From lowest to highest priority:
 
 `FACT_ENV` (`local`, `test`, `dev`, `production`) picks the overlay file and defaults to `local`. The hosted factory's overlay is `fact.production.yaml`.
 
-The `local` overlay, `fact.local.yaml`, is git-ignored: it holds what is one machine's own, its runner's pools, slots, harnesses and usage reserves and any setting its owner overrides. `fact runner join --dev` and `configure --dev` write it, and no command writes `fact.yaml`, which holds only the defaults every factory shares. A pin has its own copy ([pinning](factory-cli.md#pinning-the-factory)).
+The `local` overlay, `fact.local.yaml`, is git-ignored: it holds what is one machine's own, its runner's pools, slots and harnesses, and any setting its owner overrides. `fact runner join --dev` and `configure --dev` write its `runner` section, and no command writes `fact.yaml`, which holds only the defaults every factory shares. A pin has its own copy ([pinning](factory-cli.md#pinning-the-factory)).
 
 `FACT_CONFIG` names another `fact.yaml`. The overlay and `.env` are read from the same folder, whichever file is used. Tests unset it, so they always read the checkout's own file.
 

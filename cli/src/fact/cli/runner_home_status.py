@@ -92,7 +92,7 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
         *([f"Service: {service}"] if service is not None else []),
         f"Runner: {'running' if running else 'not running'}",
         f"Slots: {(data.get('runner') or {}).get('slots') or 1}, shared by its pools",
-        *reserve_lines(home),
+        *([] if home.dev else reserve_lines(home)),
         f"Error reports: {error_reports(data)}",
     ]
     if not entries:

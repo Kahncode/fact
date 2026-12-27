@@ -26,8 +26,8 @@ concurrency:
 # Runner-local: read by `fact runner` on the machine that runs the agents, never by the API. A
 # runner on another machine reads its own checkout's settings, not the hosted factory's: set it there, or
 # with FACT_CLAUDE__RESERVE__FIVE_HOUR, FACT_CLAUDE__USAGE_SOURCE and the like (a variable wins over the files).
-# `fact runner configure`, All pools, asks the reserves and writes them to the runner home's fact.yaml (with --dev, to
-# this checkout's fact.local.yaml); a running runner applies them within seconds.
+# `fact runner configure`, All pools, asks the reserves and writes them to the runner home's fact.yaml; a
+# running runner applies a change within seconds.
 # Once a window of its Claude or Codex account reaches 1 - that account's reserve (the share left to you: the five-hour
 # window at 90%, the weekly ones at 95%), the runner pauses every pool it serves until that window resets (plus 90 s): the scheduler starts no new task there, runs going on finish. It learns the windows from its agent
 # steps' streams (`usage_source: stream`) or, with `usage_source: login`, also from the usage endpoint read with this
