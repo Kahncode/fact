@@ -89,8 +89,8 @@ async def test_each_step_runs_its_own_harness_value(env: Env) -> None:
     for fake in (glm, kimi):
         fake.folder.mkdir()
     env.pool_env = {
-        "ZAI_API_KEY": "zai-secret-value-123456",  # pragma: allowlist secret
-        "OPENROUTER_API_KEY": "or-secret-value-654321",  # pragma: allowlist secret
+        "ZAI_API_KEY": "zai-secret-value-123456",
+        "OPENROUTER_API_KEY": "or-secret-value-654321",
     }
     values = {
         "glm": harness_value(
@@ -122,7 +122,7 @@ async def test_each_step_runs_its_own_harness_value(env: Env) -> None:
     assert glm_record["env"]["ANTHROPIC_AUTH_TOKEN"] == "zai-secret-value-123456"  # noqa: S105 - a test value
     assert "OPENROUTER_API_KEY" not in glm_record["env"]  # a secret goes to the command that references it alone
     assert (kimi.requests[0].model, kimi.requests[0].tools) == ("moonshotai/kimi-k2", ["read", "grep"])
-    assert kimi_record["env"]["OPENROUTER_API_KEY"] == "or-secret-value-654321"  # pragma: allowlist secret
+    assert kimi_record["env"]["OPENROUTER_API_KEY"] == "or-secret-value-654321"
     assert "ANTHROPIC_AUTH_TOKEN" not in kimi_record["env"]
     steps = (await env.client.get(f"/api/v1/runs/{env.handle.run_id}")).json()["steps"]
     assert sorted((s["attempt"], s["model"]) for s in steps) == [(1, "glm-4.6"), (2, "moonshotai/kimi-k2")]

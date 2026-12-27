@@ -99,7 +99,7 @@ class DockerRunner(DockerClones, DockerSessions, DockerMounts):
         self._clock = clock  # when a shared light container was last used (`docker_light`)
 
     def capabilities(self) -> RunnerCapabilities:
-        return RunnerCapabilities(name=PROFILE, isolation="container", runs_as_user=False, supports_resume=True)
+        return RunnerCapabilities(name=PROFILE, isolation="container")
 
     def _image(self, spec: WorkspaceSpec) -> str:
         tag = self._images.get(spec.sandbox or "")

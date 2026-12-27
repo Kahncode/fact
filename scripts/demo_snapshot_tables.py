@@ -11,7 +11,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-# table -> the columns kept; the rows kept are the project's (`_project_rows`)
+# table -> the columns kept; the rows kept are the project's (`_PROJECT_ROWS`)
 KEPT: dict[str, frozenset[str]] = {
     "alembic_version": frozenset({"version_num"}),
     # `path` is the server's (the bundle's home), `organization_id` too: the demo's start gives it `default`

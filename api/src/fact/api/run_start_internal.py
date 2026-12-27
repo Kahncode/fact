@@ -20,7 +20,6 @@ from fact.api.task_ref import TaskCheck, TaskReadError, project_files
 from fact.core.builtin_workflows import builtin_root, is_builtin_workflow
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
-from fact.core.logging import get_logger
 from fact.core.models import Project, Repository, Run
 from fact.core.project_config import ProjectConfig, RepositoryConfig
 from fact.core.settings import Settings, project_path
@@ -30,8 +29,6 @@ from fact.core.tasks import branch_name, gate_of_chat, is_analyze_task, opens_ow
 from fact.core.workflow_config import WorkflowConfig, load_workflow_configs
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-log = get_logger(__name__)
 
 HOME_ROLE = "home"  # an AI edit's one repository, its project's home, when its config does not say its role
 DEFAULT_BRANCH = "main"  # its default branch when neither its registered row nor its config says

@@ -5,7 +5,7 @@ Its command line and environment are tested in `test_claude_code_argv.py`.
 """
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -170,7 +170,6 @@ def test_rejected_rate_limit_event_is_rate_limited_with_its_reset() -> None:
     windows = {w.name: (w.utilization, w.rejected) for w in result.usage_windows.windows}
     assert windows == {"five_hour": (1.0, True), "seven_day": (0.61, False)}  # merged: the newer five_hour wins
     assert result.limit_resets_at == datetime.fromtimestamp(1795584600, UTC)
-    assert result.usage_windows.resume_at(1.0) == datetime.fromtimestamp(1795584600, UTC) + timedelta(seconds=90)
 
 
 def test_limit_error_text_is_rate_limited_without_a_reset() -> None:

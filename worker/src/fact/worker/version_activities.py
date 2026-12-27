@@ -18,7 +18,6 @@ from pathlib import Path
 import httpx
 from fact.core.github import GitHubAccess
 from fact.core.held_secrets import held_from_settings
-from fact.core.logging import get_logger
 from fact.core.settings import Settings
 from fact.worker.activities.agent import AgentActivities, Secrets
 from fact.worker.activities.answer_wait import AnswerWaitActivities
@@ -63,8 +62,6 @@ from fact.worker.runners import Runner
 from fact.worker.secrets import MACHINE_LOGINS, Logins, runner_secrets
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import OnUsage
-
-log = get_logger(__name__)
 
 
 @dataclass(frozen=True)
