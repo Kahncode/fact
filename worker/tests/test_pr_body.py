@@ -206,7 +206,7 @@ def test_the_comparison_shows_what_is_missing(classification: Classification, ro
 
 async def test_a_pr_body_over_githubs_limit_fails_rather_than_being_cut() -> None:
     with pytest.raises(ApplicationError) as failed:
-        await update_pr_body(None, "acme/widget", 1, "x" * (BODY_MAX_CHARS + 1))  # type: ignore[arg-type]
+        await update_pr_body(None, "acme/widget", 1, "x" * (BODY_MAX_CHARS + 1))
     assert (failed.value.type, failed.value.non_retryable) == (PR_BODY_TOO_LONG, True)
 
 

@@ -64,9 +64,6 @@
 .fx-node .n { display: flex; gap: 6px; align-items: center; font-weight: 500; } .fx-node .m { font: 12px var(--font-mono); color: var(--ink-muted); }
 .fx-node.passed { border-color: var(--status-passed); } .fx-node.running { border-color: var(--status-running); box-shadow: var(--shadow-popover); } .fx-node.failed { border-color: var(--status-failed); } .fx-node.waiting { border-color: var(--status-waiting); }
 .fx-node.todo { border-style: dashed; }
-.fx-graph { display: flex; align-items: center; gap: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--graph-bg, var(--paper-raised)); background-image: radial-gradient(var(--graph-dot) 1px, transparent 1px); background-size: 16px 16px; overflow-x: auto; }
-.fx-edge { width: 28px; height: 0; border-top: 2px solid var(--graph-taken); flex: none; } .fx-edge.untaken { border-top: 2px dashed var(--graph-untaken); }
-.fx-log { margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font: 12px/18px var(--font-mono); overflow-x: auto; }
 .fx-bars { display: flex; align-items: flex-end; gap: 6px; height: 96px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .fx-bars i { flex: 1; border-radius: 2px 2px 0 0; display: block; }
 .fx-bar-focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }

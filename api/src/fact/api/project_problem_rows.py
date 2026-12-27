@@ -87,6 +87,7 @@ async def _stored(session: AsyncSession, names: Mapping[int, str]) -> dict[int, 
             item.id,
             item.notification_type,
             item.dedupe_key,
+            item.refusal["class"].as_string(),
             item.severity,
             item.title,
             item.created_at,
@@ -96,8 +97,10 @@ async def _stored(session: AsyncSession, names: Mapping[int, str]) -> dict[int, 
     )
     found: dict[int, list[Stored]] = defaultdict(list)
     machines: set[tuple[int, str]] = set()
-    for project_id, item_id, notification_type, key, severity, title, since in await session.execute(query):
-        case = case_of(notification_type, key)
+    for project_id, item_id, notification_type, key, refusal_class, severity, title, since in await session.execute(
+        query
+    ):
+        case = case_of(notification_type, key, refusal_class)
         if case == ProblemCase.RUNNER_PROBLEM:
             machine = (project_id, machine_of(key) or key)
             if machine in machines:

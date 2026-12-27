@@ -11,11 +11,14 @@ test("one list holds every item, the filters narrow it by what each needs, and R
       id: 5,
       notification_type: "task_held",
       title: "gh:Kahncode/fact#30 is held: 3 failed runs in a row",
+      held_reason: "3 failed runs in a row",
       created_at: new Date().toISOString(),
     }),
     notification({
       id: 6,
       notification_type: "run_failed",
+      informs: true,
+      gate_id: null,
       task_key: "gh:Kahncode/fact#31",
       title: "gh:Kahncode/fact#31 failed",
       created_at: new Date(Date.now() - 60_000).toISOString(),
@@ -72,11 +75,14 @@ test.each([false, true])(
         id: 5,
         notification_type: "task_held",
         title: "gh:Kahncode/fact#30 is held: 3 failed runs in a row",
+        held_reason: "3 failed runs in a row",
         created_at: new Date(Date.now() - 120_000).toISOString(),
       }),
       notification({
         id: 6,
         notification_type: "run_failed",
+        informs: true,
+        gate_id: null,
         task_key: "gh:Kahncode/fact#31",
         title: "gh:Kahncode/fact#31 failed",
         created_at: new Date().toISOString(),
@@ -127,3 +133,85 @@ test.each([false, true])(
       ]);
   },
 );
+
+test("every row is under exactly one filter, by its need, then its severity; a starved project is a warning", async () => {
+  const item = (id: number, fields: Parameters<typeof notification>[0]) =>
+    notification({
+      id,
+      run_id: `r${String(id)}`,
+      gate_id: null,
+      task_key: `gh:Kahncode/fact#${String(id)}`,
+      created_at: "2026-11-29T09:00:00Z",
+      ...fields,
+    });
+  serve(
+    [
+      item(41, { notification_type: "gate_waiting", human_need: "action", severity: "warning" }),
+      item(42, { notification_type: "task_held", severity: "warning" }),
+      item(43, { notification_type: "prs_ready", severity: "info" }),
+      item(44, { notification_type: "run_failed", severity: "error" }),
+      item(45, { notification_type: "secret_scrubbed", severity: "error" }),
+      item(46, { notification_type: "secret_scrubbed", severity: "warning" }),
+      item(47, { notification_type: "task_filed", severity: "info" }),
+      item(48, {
+        notification_type: "prs_ready",
+        severity: "info",
+        resolved_at: "2026-11-29T10:00:00Z",
+      }),
+    ],
+    { starved: true },
+  );
+  renderWithRouter(<OpenInbox />);
+  const show = await screen.findByRole("group", { name: "Show" });
+  const starved = () => screen.queryByRole("link", { name: /Nothing is running/ });
+
+  await within(show).findByRole("button", { name: "All 8" });
+  expect(
+    within(show)
+      .getAllByRole("button")
+      .map((each) => each.textContent),
+  ).toEqual([
+    "All 8",
+    "Needs human action 1",
+    "Needs instruction 1",
+    "Reviews 1",
+    "Errors 2",
+    "Warnings 2",
+    "Info 1",
+  ]);
+  for (const [name, shown] of [
+    ["Needs human action 1", false],
+    ["Needs instruction 1", false],
+    ["Reviews 1", false],
+    ["Errors 2", false],
+    ["Warnings 2", true],
+    ["Info 1", false],
+    ["All 8", true],
+  ] as const) {
+    fireEvent.click(within(show).getByRole("button", { name }));
+    expect(starved() !== null, name).toBe(shown);
+  }
+
+  // after the open rows, above the resolved ones
+  fireEvent.click(screen.getByRole("switch", { name: "Resolved" }));
+  await screen.findByRole("list", { name: "Resolved items" });
+  const items = screen.getByRole("region", { name: "Inbox items" });
+  expect(
+    within(items)
+      .getAllByRole("list")
+      .map((list) => list.getAttribute("aria-label")),
+  ).toEqual(["Items", "Starved projects", "Resolved items"]);
+});
+
+test("a starved project read after the items leaves their rows mounted", async () => {
+  const project = { starved: false };
+  serve([notification({ id: 1, created_at: "2026-11-29T09:00:00Z" })], project);
+  const { client } = renderWithRouter(<OpenInbox />);
+  const row = await within(await unresolvedList()).findByRole("button");
+
+  project.starved = true;
+  await client.invalidateQueries({ queryKey: ["projects"] });
+
+  expect(await screen.findByRole("link", { name: /Nothing is running/ })).toBeInTheDocument();
+  expect(row).toBeInTheDocument();
+});

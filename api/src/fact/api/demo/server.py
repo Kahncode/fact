@@ -82,7 +82,7 @@ class DemoServer:
         self._bundle, self._ui_dist = bundle, ui_dist
         self._work: tempfile.TemporaryDirectory[str] | None = None
         self._app: FastAPI | None = None
-        self._lifespan: AbstractAsyncContextManager[None] | None = None
+        self._lifespan: AbstractAsyncContextManager[object] | None = None
 
     @property
     def project_path(self) -> str:

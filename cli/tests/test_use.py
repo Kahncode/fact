@@ -113,14 +113,16 @@ def test_use_needs_pnpm_and_git_lfs(
 
 
 @pytest.mark.usefixtures("synced")
-def test_pin_copies_dotenv_each_time(settings: Settings, source: Path) -> None:
+def test_pin_copies_the_machines_own_files_each_time(settings: Settings, source: Path) -> None:
     (source / ".env").write_text("FACT_GITHUB_APP_ID=1", encoding="utf-8")
     checkout = use.pin(settings, "main", "uv", repo=source)
     assert (checkout / ".env").read_text(encoding="utf-8") == "FACT_GITHUB_APP_ID=1"
 
     (source / ".env").write_text("FACT_GITHUB_APP_ID=2", encoding="utf-8")
+    (source / "fact.local.yaml").write_text("runner: {slots: 2}\n", encoding="utf-8")
     use.pin(settings, "main", "uv", repo=source)  # same SHA: the checkout is kept, the secret still refreshed
     assert (checkout / ".env").read_text(encoding="utf-8") == "FACT_GITHUB_APP_ID=2"
+    assert (checkout / "fact.local.yaml").read_text(encoding="utf-8") == "runner: {slots: 2}\n"
 
 
 def test_pin_is_idempotent_and_accepts_a_sha(
@@ -192,12 +194,10 @@ def test_pin_recreates_broken_checkout(
     assert [cwd for _, cwd in synced] == [checkout, checkout]
 
 
-def test_remote_head_and_changed_paths(source: Path, tmp_path: Path) -> None:
-    head = use.remote_head(str(tmp_path / "origin.git"), source)  # the project-home check, against a local remote
-    use.latest("main", source)
+def test_changed_paths(source: Path) -> None:
+    head = use.latest("main", source)
     old = _git("rev-parse", "HEAD", cwd=source)
 
-    assert head == use.resolve_ref(source, "main")
     assert use.changed(source, old, head, ["README.md"])
     assert not use.changed(source, old, head, ["cli/"])
 

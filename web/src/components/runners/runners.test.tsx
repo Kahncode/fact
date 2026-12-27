@@ -10,6 +10,7 @@ import {
   type State,
 } from "@/components/runners/runners.fixtures";
 import { RunnersSection } from "@/components/runners/runners-section";
+import { serveEditStart } from "@/test/chat-start";
 import { projectProblem } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -130,7 +131,8 @@ test("a config fact cannot read leaves no pool: the section says so and leads to
       ]),
     ),
   );
-  const { router } = renderWithRouter(<RunnersSection project={PROJECT} />);
+  const sent = serveEditStart();
+  renderWithRouter(<RunnersSection project={PROJECT} />);
 
   expect(await screen.findByText("No runner pool yet")).toBeInTheDocument();
   const fix = await screen.findByRole("button", { name: "Fix with AI" });
@@ -138,8 +140,8 @@ test("a config fact cannot read leaves no pool: the section says so and leads to
   fireEvent.click(fix);
 
   await expect
-    .poll(() => router.state.location.state.message)
-    .toContain("task_source.type: Field required");
+    .poll(() => sent)
+    .toEqual([expect.stringContaining("task_source.type: Field required")]);
 });
 
 test("a runner whose slots other projects use too says so, without naming them", async () => {

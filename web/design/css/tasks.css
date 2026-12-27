@@ -28,7 +28,6 @@
 .fx-tform { display: flex; flex-direction: column; gap: 8px; padding: 12px; } .fx-tform textarea.fx-field { width: 100%; height: auto; padding: 8px 12px; }
 .fx-needcard { display: flex; flex-direction: column; gap: 8px; width: 100%; } .fx-needcard .why { display: flex; align-items: center; gap: 8px; } .fx-needcard .why .fx-icon { width: 20px; height: 20px; color: var(--status-waiting); } .fx-needcard textarea.fx-field { width: 100%; height: auto; padding: 8px 12px; } .fx-needcard .note { font-size: 14px; color: var(--ink-muted); }
 .fx-callout.attention > .fx-needcard { flex: 1; }
-.fx-refresh { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-foreground); } .fx-refresh .fx-dot { width: 8px; height: 8px; }
 .fx-callout.error.tiny { padding: 4px 8px; font-size: 12px; line-height: 16px; } .fx-callout.tiny a { color: inherit; font-weight: 500; }
 .fx-pick { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font: 500 14px var(--font-sans); color: var(--ink); } .fx-pick .fx-icon { color: var(--ink-muted); } .fx-pick .fx-icon:last-child { margin-left: auto; }
 .fx-pmore { width: 44px; height: 44px; padding: 0; justify-content: center; }

@@ -41,6 +41,7 @@ class TaskView:
     parent: str | None = None
     sub_issues: tuple[str, ...] = ()
     url: str | None = None
+    waits_on_hidden: bool = False  # it waits on a linked issue fact cannot see, which `blocked_by` cannot name
 
 
 def is_running(key: str, running: Collection[str]) -> bool:
@@ -57,12 +58,14 @@ def open_state(  # noqa: PLR0913 - one flag per fact the state is decided from
     blocked_by: Collection[str],
     idea: bool = False,
     human_waits: bool = False,
+    waits_on_hidden: bool = False,
 ) -> TaskState:
     """
     Decide a task's state, in this order: closed, needs_human, running, idea and planned (not `ready`), blocked, ready.
 
     `human_waits`: a human task (`type:human`) not due yet, a dependency still open or an ancestor not ready: it is
     planned until then, never held (`docs/spec/planning.md`, Human tasks). A human task is never `ready`.
+    `waits_on_hidden`: it waits on a linked issue fact cannot see, which blocks it as one of `blocked_by` does.
     """
     if closed:
         return TaskState.closed
@@ -72,4 +75,4 @@ def open_state(  # noqa: PLR0913 - one flag per fact the state is decided from
         return TaskState.running
     if not ready:
         return TaskState.idea if idea else TaskState.planned
-    return TaskState.blocked if blocked_by else TaskState.ready
+    return TaskState.blocked if blocked_by or waits_on_hidden else TaskState.ready

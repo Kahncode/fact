@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
@@ -13,9 +12,9 @@ import { sentence } from "@/lib/format";
 import { homeBranch } from "@/lib/github";
 
 // A refusal's card in the Inbox (docs/spec/project-problems.md, Refusals): whose problem it is and how to fix it, by its
-// `refusal.class`. Access leads to the project's Settings. A `factory` problem says no change in a project fixes it and
+// `refusal.class`. A `factory` problem says no change in a project fixes it and
 // who does, and never sends a project's maintainers into its `.fact/` for it, but for a harness the project could name
-// another of. A `machine` problem's fix is on that machine. A `project` one is in its project's banner alone.
+// another of. A `machine` problem's fix is on that machine. A `project` or an `access` one is in its project's banner alone.
 
 type Refusal = Schemas["Refusal"];
 type Project = Schemas["ProjectOut"];
@@ -53,21 +52,6 @@ function refusalCause(key: string | undefined): { cause: string; subject: string
     return { cause: parts[1] ?? "", subject: parts.slice(2).join(":") };
   if (parts[0] === "machine_refused") return { cause: parts.at(-1) ?? "", subject: "" };
   return { cause: "", subject: "" };
-}
-
-function AccessRefusal({ project }: { project: string | undefined }) {
-  return (
-    <NeedsYouCard reason="GitHub does not let fact reach one of the project's repositories. Check the GitHub App's access to them.">
-      {project && (
-        <Button size="sm" asChild>
-          <Link to="/projects/$project/settings" params={{ project }}>
-            <Icon name="settings" />
-            Check access
-          </Link>
-        </Button>
-      )}
-    </NeedsYouCard>
-  );
 }
 
 /** A factory setting's problem in a few words, and the fixes whoever runs the factory has. */
@@ -186,9 +170,8 @@ export function RefusalCard({
 }) {
   switch (refusal.class) {
     case "project":
-      return null; // no Inbox holds it: the project's banner does
     case "access":
-      return <AccessRefusal project={project} />;
+      return null; // no Inbox holds it: the project's banner does
     case "factory":
       return <FactoryRefusal refusal={refusal} refusalKey={refusalKey} />;
     case "machine":

@@ -76,7 +76,7 @@ async def _roles(app: FastAPI) -> dict[str, str]:
             .join(User, User.id == ProjectAccess.user_id)
             .where(User.github_login == "ada")
         )
-        return dict((await session.execute(query)).all())  # type: ignore[arg-type]
+        return dict((await session.execute(query)).all())
 
 
 async def _deliver(client: AsyncClient, event: str, delivery: str, payload: dict[str, Any]) -> None:
@@ -207,13 +207,13 @@ async def test_a_lost_removal_is_corrected_by_the_sync_once_the_row_is_past_the_
     del github.roles[HOME, "ada"]  # no delivery came
     state = app.state
     reads = github.permission_reads()
-    await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))
     assert (await _roles(app), github.permission_reads()) == ({"app": "member"}, reads)  # fresh: not read
     past_ttl = datetime.now(UTC) - state.settings.access.ttl - timedelta(minutes=1)
     async with state.sessions() as session:
         await session.execute(update(ProjectAccess).values(checked_at=past_ttl))
         await session.commit()
-    await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))
     assert await _roles(app) == {}
 
 
@@ -234,12 +234,12 @@ async def test_the_sync_reads_a_home_once_per_pass_and_stops_at_the_rate_floor(
     state = app.state
     await _age_rows(app)
     homes, reads = github.home_reads(), github.permission_reads()
-    report = await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    report = await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))
     assert report.access is not None
     assert (len(report.access.resolved), github.home_reads() - homes, github.permission_reads() - reads) == (2, 1, 2)
     await _age_rows(app)
     github.rate_remaining, reads = 0, github.permission_reads()  # under `task_sync.rate_floor` once GitHub says so
-    report = await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    report = await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))
     assert report.access is not None
     assert (github.permission_reads() - reads, len(report.access.rate_floor), report.finished) == (1, 1, False)
 

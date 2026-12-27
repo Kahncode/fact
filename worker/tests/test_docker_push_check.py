@@ -27,7 +27,6 @@ from fact.worker.reporting import StepReporter
 from fact.worker.runners import DockerRunner, ExecExit, ExecLine
 from fact.worker.runners.docker_cli import container_name, volume_name
 from fact.worker.runners.docker_run_args import run_args
-from fact.worker.runners.sandbox_git import ENV, SAFE_PATH
 from fact.worker.runners.sandbox_tools import docker_betterleaks
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
@@ -49,10 +48,7 @@ def test_the_container_mounts_the_tools_volume_read_only_and_fact_starts_its_bet
 
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]
     assert "type=volume,source=fact-tools-betterleaks-1-linux-x64,target=/opt/fact-runner/tools,readonly" in mounts
-    tool = docker_betterleaks()
-    assert tool.command[:2] == (ENV, f"PATH={SAFE_PATH}")  # the git it starts is /usr/bin/git, not the agent's
-    assert tool.command[-1] == "/opt/fact-runner/tools/betterleaks"
-    assert tool.null == "/dev/null"
+    assert docker_betterleaks().command == ("/opt/fact-runner/tools/betterleaks",)
 
 
 def _run(*args: str, cwd: Path | None = None, check: bool = True) -> str:

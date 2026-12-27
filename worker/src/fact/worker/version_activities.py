@@ -18,7 +18,6 @@ from pathlib import Path
 import httpx
 from fact.core.github import GitHubAccess
 from fact.core.held_secrets import held_from_settings
-from fact.core.logging import get_logger
 from fact.core.settings import Settings
 from fact.worker.activities.agent import AgentActivities, Secrets
 from fact.worker.activities.answer_wait import AnswerWaitActivities
@@ -43,6 +42,7 @@ from fact.worker.activities.plan_pr import PlanPRActivities
 from fact.worker.activities.prepared import PreparedActivities
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.result import ResultActivities
+from fact.worker.activities.results_files import ResultsFileActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.activities.scoring import CheckoutActivities, ScoringActivities
 from fact.worker.activities.script import ScriptActivities
@@ -62,8 +62,6 @@ from fact.worker.runners import Runner
 from fact.worker.secrets import MACHINE_LOGINS, Logins, runner_secrets
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import OnUsage
-
-log = get_logger(__name__)
 
 
 @dataclass(frozen=True)
@@ -159,7 +157,7 @@ def _control_activities(c: _Control) -> list[Activity]:
 def _workspace_activities(
     runner: Runner, reporter: StepReporter, default_sandbox: str | None, slots: Slots | None, extra: dict
 ) -> list[Activity]:
-    """Return every workspace activity of a version (`extra`: `on_usage`, `secrets`, `logins`, the push's GitHub and held, settings)."""
+    """Return every workspace activity of a version (`extra`: `on_usage`, `secrets`, `logins`, the push's GitHub and held, settings, http)."""
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
     held = {"secrets": extra["secrets"], "logins": extra["logins"]}  # what the pool supplies
     agent = AgentActivities(reporter, runner, extra["on_usage"], base_root=extra["base_root"], **held)
@@ -193,6 +191,7 @@ def _workspace_activities(
         prepared.discard_prepared,
         DescribeActivities(runner, extra["base_root"]).describe_change_set,
         CILogActivities(runner, reporter).write_ci_logs,
+        ResultsFileActivities(runner, extra["settings"].api_url, extra["http"]).write_results,
         ResultActivities(runner, reporter, extra["held"]).store_result,  # no stored commit may carry them
         CheckoutActivities(runner, reporter).checkout_result,
     ]
@@ -250,8 +249,14 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         )
 
     default_sandbox = project.default_sandbox if project else None
-    extra = {"on_usage": on_usage, "secrets": secrets, "logins": logins, "run_github": run_github, "held": runner_held}
-    extra["settings"] = settings
+    extra: dict = {
+        "on_usage": on_usage,
+        "secrets": secrets,
+        "logins": logins,
+        "run_github": run_github,
+        "held": runner_held,
+    }
+    extra |= {"settings": settings, "http": http}
     # a version extending a base: a prompt or template its home's clone lacks comes from the combined `.fact/`; fact's
     # built-in workflows': their runs' prompts come from the folder they were loaded from
     own_folder = project is not None and (project.base is not None or project.built_in)

@@ -4,7 +4,7 @@ What each number on the Insights pages counts, how a workflow's versions are num
 
 ## Windows
 
-`GET /projects/{project}/insights?from&to` counts a project's runs created in the window: the 30 days to now by default, at most 366. `GET /insights` counts every project's together, for a factory admin. Days are UTC, and empty ones are listed.
+`GET /projects/{project}/insights?from&to` counts a project's runs created in the window: the 30 days to now by default, at most 366. Days are UTC, and empty ones are listed.
 
 The numbers are computed in Python over the window's runs, steps and outputs. A window is a few hundred runs, so loading them is cheap, and each definition stays one readable function. Python also keeps SQLite and Postgres identical, without percentile functions of their own.
 
@@ -14,7 +14,7 @@ Why: those unused columns are about 85% of a step row, which made Insights one o
 
 An open page, and a project's Home, refresh the numbers at most once every 5 minutes, and only when a run changed ([live updates](web-app.md#live-updates)).
 
-A project's numbers count all its runs, those of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat) included, with their cost. One workflow's numbers count that workflow's runs alone.
+A project's numbers count all its runs, those of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat, a chat on results) included, with their cost. One workflow's numbers count that workflow's runs alone.
 
 ## What a run counts as
 

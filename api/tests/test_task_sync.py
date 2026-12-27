@@ -45,7 +45,7 @@ async def _sync(
     app: FastAPI, github: MirrorGitHub, *, seconds: float = 60, clock: Callable[[], float] | None = None
 ) -> SyncReport:
     deadline = Deadline(seconds, clock) if clock else Deadline(seconds)
-    return await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), deadline)  # type: ignore[arg-type]
+    return await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), deadline)
 
 
 async def _rows(app: FastAPI) -> dict[str, MirroredTask]:
@@ -169,7 +169,7 @@ async def test_a_closed_task_is_read_by_no_pass_until_it_changes_and_comes_back_
     await _sync(app, github)
     assert (await _rows(app))[key(2)].state == "closed"
     real, asked = github.node, []
-    github.node = lambda n: (asked.append(n), real(n))[1]  # type: ignore[method-assign]
+    github.node = lambda n: (asked.append(n), real(n))[1]
 
     await changed_since(app, START + timedelta(minutes=11))
     await ask_comparison(app)
@@ -209,7 +209,9 @@ async def test_a_finished_parent_without_a_work_type_is_closed(app: FastAPI, git
     assert report.closed_parents == [key(1)]
     assert github.comments == [(1, PARENT_CLOSED)]
     assert (github.issues[1].state, github.issues[1].reason) == ("closed", "completed")
-    assert (await _rows(app))[key(1)].state == "closed"
+    parent = (await _rows(app))[key(1)]
+    assert parent.state == "closed"
+    assert parent.closed_at is not None  # at once, before GitHub's version is mirrored
 
 
 async def test_a_task_waiting_on_an_unsynced_repository_is_held_once(app: FastAPI, github: MirrorGitHub) -> None:

@@ -80,6 +80,7 @@ Some of its routes reach a little wider, never outside the run's project:
 - the task writes (`POST /api/v1/tasks/{key}/labels`, `/close`, `/hydrate`) take the project's internal tasks and the issues of its task repository;
 - `POST /api/v1/projects/{project}/tasks/{key}/plan-ending` takes the task the token's own planning run is about. For a gate's chat that is the gated run's task, and the route may answer that run's gate or stop the run ([planning](planning.md#what-becomes-of-the-sessions-task));
 - `GET /api/v1/projects/{project}/open-tasks` and `/started-tasks` take its own project;
+- `GET /api/v1/runner/runs/{run_id}/results` and `/results/transcripts/{step_id}` give a [chat on results](builtin-workflows.md#a-chat-on-results) its subject's newest runs and the end of their agent transcripts; 404 for any other run;
 - `PUT /api/v1/runs/{run_id}/scores` takes any run of its project, ended or not, since a scoring run scores others. The token's run is recorded as the scoring run.
 
 A dry run's token writes no task. No run token passes `POST /api/v1/tasks/{key}/fire`, which takes a pool token.
@@ -112,9 +113,9 @@ A `write` token is minted fresh for each push and revoked when the push ends ([p
 
 `GET /api/v1/runner/github-identity` gives the App's bot user, the author of a runner's commits.
 
-`POST /api/v1/runner/projects/{project}/base-token` mints a `contents: read` token for the repository a project extends. It is refused (403) unless the App reaches that repository through the installation of the home's own account, so a project never reads another account's private repository through fact.
+`POST /api/v1/runner/projects/{project}/base-token` mints a `contents: read` token for the project's home or the repository it extends. It is refused (403) unless the App reaches that repository through the installation of the home's own account, so a project never reads another account's private repository through fact, or when GitHub refuses to mint it for good. A rate limit or an outage is a 502, which the runner tries again.
 
-The runner asks for a base token only after git was refused without one. A public base needs none.
+The runner asks for it only after GitHub refused git without one. A public repository needs none.
 
 ## A project's control activities use the project's credentials
 

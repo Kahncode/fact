@@ -12,7 +12,6 @@ from collections.abc import Collection, Sequence
 from datetime import UTC, datetime
 
 from fact.api.insight_schemas import EdgeRuns, StageMove
-from fact.api.insight_stages import utc
 from fact.core.enums import StagePlace
 from fact.core.models import Run, Step
 from fact.core.stage_manifest_models import Manifest, shape_hash
@@ -43,7 +42,7 @@ def _sequence(project_id: int, workflow_type: str, manifest: Manifest, passed_ov
     )
 
 
-def _pairs(sequence: Subquery, boxed: Collection[str]) -> Select[tuple[str, str]]:
+def _pairs(sequence: Subquery, boxed: Collection[str]) -> Select[str, str]:
     source, target = sequence.c.source, sequence.c.target
     return select(source, target).where(
         source.is_not(None), source != target, or_(source.not_in(boxed), target.in_(boxed))
@@ -64,7 +63,7 @@ async def version_moves(
 
 
 def _began(step: Step) -> tuple[datetime, int]:
-    return utc(step.started_at) if step.started_at else datetime.max.replace(tzinfo=UTC), step.attempt
+    return step.started_at or datetime.max.replace(tzinfo=UTC), step.attempt
 
 
 def edge_runs(runs: Collection[str], steps: Sequence[Step], manifest: Manifest) -> list[EdgeRuns]:

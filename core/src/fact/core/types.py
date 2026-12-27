@@ -19,7 +19,7 @@ from fact.core.step_defaults import StepDefaultsConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ArtifactRef = str  # key in the artifact store
-TaskType = Literal["feature", "chore", "bug", "onboard"]  # `onboard`: a project's onboarding (the factory's)
+TaskType = Literal["feature", "chore", "bug"]
 Complexity = Literal["trivial", "standard", "complex"]
 COMPLEXITIES: tuple[Complexity, ...] = get_args(Complexity)
 # the work types a `type:*` label may name (an `incident` runs as a bug: `github_fields.TYPE_ALIASES`)
@@ -69,7 +69,6 @@ class WorkspaceSpec(_Model):
     repos: list[RepoCheckout]
     sandbox: str | None = None  # the workflow's sandbox (`.fact/sandboxes/<name>/`); None: its version's pool default
     sandbox_args: list[str] = Field(default_factory=list)  # the workflow's extra `docker run` arguments
-    shallow: bool = False  # clone each repository shallow and blobless (`--depth 1 --filter=blob:none`)
     # a light workspace: each repository a worktree of the runner's repository cache, after a fetch, never a fresh
     # clone; prepared past the pool's cap (`past_cap_queue`), since a person waits on it
     light: bool = False
@@ -137,6 +136,7 @@ class StepResult(_Model):
     outcome: StepOutcome
     summary: str = Field(default="")
     outputs: dict[str, Any] = Field(default_factory=dict)
+    step_id: str | None = None  # the step's row, to correct it; None when it could not be created
     log_ref: ArtifactRef | None = None
     transcript_ref: ArtifactRef | None = None
     usage: Usage = Field(default_factory=Usage)
@@ -255,6 +255,7 @@ class RunInput(_Model):
     # the start's own context for the workflow's first session, built by the API rather than said by a person: an AI
     # edit continuing its open PR gets the conversation, the PR and its review comments (`fact.api.ai_edit.continuation`)
     opening_context: str = ""
+    changes_files: bool = False  # a chat that discusses first, whose person took an ending that changes files already
     # a dry run: it touches nothing outside the run and starts at each repository's `base_sha` (`fact.core.dry_run`)
     dry: bool = False
     scores_runs: list[str] = Field(default_factory=list)  # a scoring run's: the runs it scores (`fact.core.scorers`)

@@ -2,8 +2,8 @@
 What the push activities share (`fact.worker.activities.plan_push`, `fact.worker.activities.push`).
 
 A clone's task branch as a checkpoint reads it (`Branch`), a planning run's clone (`Clone`), the revocation of a push's
-token (`revoke_push_token`), the end of a checkpoint refused for a secret the runner holds (`secret_refused`), and
-whether an activity runs its last attempt (`last_attempt`).
+token (`revoke_push_token`), the push of one branch of a checkpoint and what ends the checkpoint there
+(`push_checkpoint_branch`), and whether an activity runs its last attempt (`last_attempt`).
 """
 
 from dataclasses import dataclass
@@ -14,7 +14,7 @@ from fact.core.git_inputs import CheckpointResult
 from fact.core.github import GitHubError
 from fact.core.logging import get_logger
 from fact.core.types import RepoCheckout
-from fact.worker.git_push import PushSecretError
+from fact.worker.git_push import PushRejectedError, PushSecretError, push_branch
 from fact.worker.reporting import StepContext
 from fact.worker.run_github import RunGitHub
 from fact.worker.workspace_git import WorkspaceGit
@@ -52,11 +52,44 @@ class Clone:
     git: WorkspaceGit
 
 
-def secret_refused(repo: str, exc: PushSecretError, pushed: dict[str, str], step: StepContext) -> CheckpointResult:
-    """End a checkpoint whose push `repo`'s commits refused for a secret the runner holds: `needs_human`, as a foreign push."""
-    secret = f"{repo}: {exc}"
-    step.finish(StepOutcome.NEEDS_HUMAN, secret, outputs={"pushed": pushed, "secret": secret})
-    return CheckpointResult(pushed=pushed, recorded=True, secret=secret)
+async def push_checkpoint_branch(  # noqa: PLR0913 - the push's options are keyword-only
+    branch: Branch,
+    pushed: dict[str, str],
+    step: StepContext,
+    *,
+    url: str,
+    token: str | None,
+    held: dict[str, str],
+) -> CheckpointResult | None:
+    """
+    Push one branch of a checkpoint and record its new head in `pushed`; None when the checkpoint goes on.
+
+    A branch taken over (`foreign`) or commits holding a secret the runner holds (`secret`) end the checkpoint: the step
+    finishes `needs_human` and the checkpoint's result is returned, never retried. Any other `PushError` is the caller's.
+    """
+    repo = branch.repo.full_name
+    step.log(f"## {repo}: {branch.name} at {branch.head[:12]}")
+    try:
+        pushed[repo] = await push_branch(
+            branch.git,
+            branch.name,
+            url=url,
+            default_branch=branch.repo.default_branch,
+            token=token,
+            log=step.log,
+            held=held,
+            found=step.pushed_secrets.extend,
+        )
+    except PushRejectedError as exc:
+        foreign = f"{repo}: {exc}; the branch was taken over"
+        step.log(foreign)
+        step.finish(StepOutcome.NEEDS_HUMAN, foreign, outputs={"pushed": pushed, "foreign": foreign})
+        return CheckpointResult(pushed=pushed, recorded=True, foreign=foreign)
+    except PushSecretError as exc:  # the commits keep it
+        secret = f"{repo}: {exc}"
+        step.finish(StepOutcome.NEEDS_HUMAN, secret, outputs={"pushed": pushed, "secret": secret})
+        return CheckpointResult(pushed=pushed, recorded=True, secret=secret)
+    return None
 
 
 def last_attempt() -> bool:

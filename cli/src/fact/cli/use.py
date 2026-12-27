@@ -3,7 +3,7 @@
 
 Fetch the factory repository (the source tree this CLI runs from), resolve `<ref>` (`origin/<ref>` first), check that
 SHA out as a detached worktree at `pinned_dir/factory/<sha>` with its git LFS files, copy the source tree's git-ignored
-`.env` into it, `uv sync --locked` in it, build its UI (`pnpm install --frozen-lockfile` and `pnpm build` in `web/`,
+`.env` and `fact.local.yaml` into it, `uv sync --locked` in it, build its UI (`pnpm install --frozen-lockfile` and `pnpm build` in `web/`,
 which the API then serves from `web/dist`), and write the SHA to `pinned_dir/current`. The pinned checkout is then self-contained: it
 reads its own committed `fact.yaml`, so config always matches the code that reads it. Agents never work there: their
 worktrees live under `workspaces_dir`.
@@ -20,10 +20,12 @@ from typing import Annotated
 
 import typer
 from fact.cli.removal import make_writable_and_retry
+from fact.core.atomic_files import write_whole
 from fact.core.pins import CURRENT_FILE, FACTORY_SUBDIR
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
 DOTENV = ".env"
+LOCAL_CONFIG = "fact.local.yaml"  # this machine's own settings
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 FETCH_TIMEOUT_S = 120.0
 # never wait on a credential prompt (terminal or Git Credential Manager's window): fail, and the caller retries
@@ -203,20 +205,6 @@ def fact_version(sha: str, repo: Path = REPO_ROOT) -> str:
     return version
 
 
-def github_url(full_name: str) -> str:
-    return f"https://github.com/{full_name}.git"
-
-
-def remote_head(url: str, cwd: Path) -> str:
-    """Return the SHA the remote's `HEAD` (its default branch) points at, as the worker resolves a project's home."""
-    for line in _run(["git", "ls-remote", url, "HEAD"], cwd, timeout=FETCH_TIMEOUT_S).splitlines():
-        sha, _, ref = line.partition("	")
-        if ref.strip() == "HEAD" and _SHA.match(sha):
-            return sha
-    msg = f"{url} has no default branch (empty repository?)"
-    raise PinError(msg)
-
-
 def changed(repo: Path, old: str, new: str, paths: list[str]) -> bool:
     """Return whether any of `paths` differs between commits `old` and `new` (both fetched into `repo`)."""
     try:
@@ -227,10 +215,21 @@ def changed(repo: Path, old: str, new: str, paths: list[str]) -> bool:
 
 
 def copy_secrets(repo: Path, checkout: Path) -> None:
-    """Copy `repo/.env` into `checkout` on every pin, so a changed secret reaches the next pin; none, nothing."""
-    source = repo / DOTENV
-    if source.is_file():
-        shutil.copyfile(source, checkout / DOTENV)
+    """
+    Copy `repo`'s git-ignored `.env` and `fact.local.yaml` into `checkout`, on every pin; one it lacks is left alone.
+
+    Each whole, as a runner reads them again while it runs; `.env` first, so a pool's token is there before its entry.
+    """
+    for name in (DOTENV, LOCAL_CONFIG):
+        source = repo / name
+        if source.is_file():
+            write_whole(checkout / name, source.read_bytes(), private=name == DOTENV)
+
+
+def copy_to_pins(settings: Settings, repo: Path) -> None:
+    """Copy `repo`'s `.env` and `fact.local.yaml` into every pin, so a change reaches the versions running now."""
+    for marker in (settings.pinned_dir / FACTORY_SUBDIR).glob("*/pyproject.toml"):
+        copy_secrets(repo, marker.parent)
 
 
 def prepare(settings: Settings, ref: str, uv: str, repo: Path = REPO_ROOT) -> Path:
@@ -248,7 +247,7 @@ def prepare(settings: Settings, ref: str, uv: str, repo: Path = REPO_ROOT) -> Pa
 
 
 def set_current(settings: Settings, sha: str) -> None:
-    current_file(settings).write_text(f"{sha}\n", encoding="utf-8", newline="\n")
+    write_whole(current_file(settings), f"{sha}\n".encode())
 
 
 def pin(settings: Settings, ref: str, uv: str, repo: Path = REPO_ROOT) -> Path:

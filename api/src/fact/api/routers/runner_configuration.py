@@ -19,10 +19,11 @@ from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
+from fact.api.lookups import run_or_404
 from fact.api.pools import run_pools
 from fact.api.project_problem_inbox import keep_soon
 from fact.api.routers.pool_pauses import PAUSE_REASON_MAX_CHARS
-from fact.core.models import Project, Run
+from fact.core.models import Project
 from fact.core.pool_pause import PoolPause, machine_reason
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -47,9 +48,7 @@ async def pause_misconfigured_pool(
     run_id: str, body: RunnerConfigurationErrorIn, request: Request, session: Session, background: BackgroundTasks
 ) -> PoolPause:
     """Pause the run's pool until a person resumes it: a machine of it is not set up, or its workflow's code failed."""
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     project = await session.get_one(Project, run.project_id)
     settings = request.app.state.settings

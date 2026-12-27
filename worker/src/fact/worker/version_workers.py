@@ -19,7 +19,7 @@ which the process registers before it serves the version when its Temporal acces
 JWT: `fact dev`'s).
 """
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -154,6 +154,12 @@ class VersionWorkers:
         found = [v for v in self.on_pools.values() if v[0].project == pool_owner(pool)]
         return all(stacks.running(on_pool(v, pool, self.machine)) for v, stacks in found)
 
+    def failure(self, pool: str) -> str | None:
+        """Return why a version of the pool's project has no workers on it, if its start or their end says."""
+        found = [v for v in self.on_pools.values() if v[0].project == pool_owner(pool)]
+        reasons = (stacks.failure(on_pool(v, pool, self.machine)) for v, stacks in found)
+        return next((why for why in reasons if why is not None), None)
+
     def scripts_missing(self, pool: str) -> list[str]:
         """Return the secrets the `Script` steps of the pool's project's versions running here need and it lacks."""
         found = [v for v, _ in self.on_pools.values() if v.project == pool_owner(pool)]
@@ -190,7 +196,7 @@ class VersionWorkers:
         )
 
     @asynccontextmanager
-    async def run(self, project: ProjectWorkflows) -> AsyncIterator[None]:
+    async def run(self, project: ProjectWorkflows) -> AsyncGenerator[None]:
         """Run the workers of one project version until the context exits."""
         if not self.settings.temporal.jwt:  # a runner's JWT cannot register a namespace
             await register_namespace(self.clients, self.settings.temporal, project.project)
@@ -213,7 +219,7 @@ class VersionWorkers:
         stack.callback(self.on_pools.pop, key, None)
 
     @asynccontextmanager
-    async def run_pool(self, project: ProjectWorkflows) -> AsyncIterator[None]:
+    async def run_pool(self, project: ProjectWorkflows) -> AsyncGenerator[None]:
         """Run the workers of the version's workspace activities on its pool alone until the context exits."""
         async with AsyncExitStack() as stack:
             for worker in self._pool_workers(project):

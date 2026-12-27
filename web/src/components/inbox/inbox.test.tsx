@@ -40,6 +40,8 @@ test("an open item the list does not hold still opens by its id", async () => {
     notification({
       id: 4,
       notification_type: "run_failed",
+      informs: true,
+      gate_id: null,
       title: "gh:Kahncode/fact#30 failed",
       created_at: new Date().toISOString(),
     }),
@@ -64,6 +66,8 @@ test("a resolved item is never opened by its id: an empty inbox shows empty", as
     notification({
       id: 4,
       notification_type: "run_failed",
+      informs: true,
+      gate_id: null,
       title: "gh:Kahncode/fact#30 failed",
       resolved_at: "2026-11-29T09:00:00Z",
     }),
@@ -80,6 +84,8 @@ test("answering an item opens the next one; a type that hides the opened item op
     notification({
       id: 2,
       notification_type: "run_failed",
+      informs: true,
+      gate_id: null,
       task_key: "gh:Kahncode/fact#31",
       title: "gh:Kahncode/fact#31 failed",
       dedupe_key: "r2:run_failed",
@@ -159,6 +165,11 @@ test("Home's Inbox has a row for a project with a problem to fix, which opens it
   expect(row).toHaveAttribute("href", "/projects/demo");
   expect(row).not.toHaveTextContent("more in the project");
   expect(screen.getByRole("button", { name: /^All\s*1$/ })).toBeInTheDocument();
+  // under its severity's filter too, and no other
+  fireEvent.click(screen.getByRole("button", { name: /^Warnings/ }));
+  expect(screen.queryByRole("link", { name: /No runner connected/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /^Errors\s*1$/ }));
+  expect(screen.getByRole("link", { name: /No runner connected/ })).toBeInTheDocument();
   unmount();
 
   renderWithRouter(<OpenInbox />);

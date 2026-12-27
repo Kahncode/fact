@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.33.0"
+version = "0.36.0"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -83,13 +83,6 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 "core/migrations/*" = [
     "INP001",
 ] # Alembic env and versions are scripts, not packages
-".claude/skills/*/*.py" = [
-    "INP001",
-    "T201",
-    "S603",
-    "S607",
-    "PLW1510",
-] # standalone skill scripts
 ".fact/workflows/*.py" = [
     "INP001",
 ] # project workflows are loaded by path, not imported as a package
@@ -109,9 +102,27 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
     "INP001",
 ] # Railway's IaC file, evaluated by path by the Railway CLI
 
+[tool.ty.src]
+# The code each package ships, checked by `uv run ty check` in CI's `lint` and `scripts/check.py lint`: not the tests
+# nor scripts/
+include = ["api/src", "core/src", "worker/src", "sdk/src", "cli/src", "harness/src"]
+
+[tool.ty.environment]
+python-platform = "linux" # the same answer on every machine; the few calls only Windows has say so where they are
+
+[tool.ty.analysis]
+respect-type-ignore-comments = false # an ignore is `# ty: ignore[<rule>] - <reason>`, never a bare `type: ignore`
+
+[tool.ty.rules]
+blanket-ignore-comment = "error" # an ignore names its rule
+unused-ignore-comment = "error" # an ignore goes once ty finds nothing on its line
+
+[tool.ty.terminal]
+error-on-warning = true
+
 [tool.importlinter]
-# Package boundaries from docs/as-built/README.md (Package Dependencies), checked by `uv run lint-imports` in pre-commit
-# and CI. Project workflows (.fact/workflows/) are loaded by path, so `python -m fact.sdk.check .fact` checks their
+# Package boundaries from docs/as-built/README.md (Package Dependencies), checked by
+# `uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml` in pre-commit and CI (no import loops: that second file). Project workflows (.fact/workflows/) are loaded by path, so `python -m fact.sdk.check .fact` checks their
 # imports.
 root_packages = [
     "fact.core",
@@ -172,3 +183,7 @@ asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 # A deadlocked test fails with every thread's stack instead of hanging the run; the slowest test takes about 5 s.
 timeout = 60
+strict_markers = true
+markers = [
+    "real_betterleaks: scan with the real betterleaks; without it a scan finds only the held secrets (testing/scans.py)",
+]

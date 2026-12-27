@@ -22,6 +22,7 @@ REFUSED = {"class": "project", "home_sha": "a" * 40}
 PROBLEMS = {
     "config_unreadable:fact": ("error", True),
     "version_refused:fact:abc:": ("warning", True),
+    "version_refused:fact:access": ("error", True),
     "factory_held:fact": ("error", False),
     "no_runner:fact": ("error", True),
     "machine_refused:fact:m1:docker": ("error", True),
@@ -43,6 +44,7 @@ async def _store(app: FastAPI, *keys: str, project: str | None = "fact", **field
         for key in keys:
             name = key.split(":")[0]
             refusal = REFUSED if name == "version_refused" else None
+            refusal = {"class": "access"} if key.endswith(":access") else refusal
             values = {"severity": PROBLEMS.get(key, ("error",))[0], "title": key, "refusal": refusal} | fields
             notification_type = TYPES.get(name, name)
             session.add(Notification(project_id=owner, notification_type=notification_type, dedupe_key=key, **values))

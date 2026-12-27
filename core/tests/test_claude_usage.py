@@ -2,7 +2,7 @@ import http.client
 import json
 import time
 import urllib.error
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Self
 
@@ -56,13 +56,10 @@ def test_parse_rate_limit_info() -> None:
     assert parse_rate_limit_info({}).windows == ()
 
 
-def test_blocked_and_resume_at() -> None:
+def test_blocked_windows_are_those_at_the_threshold() -> None:
     usage = parse_oauth_usage(OAUTH)
     assert usage.blocked(0.9) == ()
-    assert usage.resume_at(0.9) is None
     assert [w.name for w in usage.blocked(0.5)] == ["five_hour"]
-    assert usage.resume_at(0.5, margin=timedelta(0)) == usage.windows[0].resets_at
-    assert usage.resume_at(0.3, margin=timedelta(minutes=1)) == usage.windows[1].resets_at + timedelta(minutes=1)
 
 
 def test_rejected_window_is_blocked_below_threshold() -> None:
@@ -168,7 +165,7 @@ def test_a_refused_read_says_its_status_and_retry_after(
     monkeypatch: pytest.MonkeyPatch, header: str | None, retry_after: float | None
 ) -> None:
     headers = {"Retry-After": header} if header else {}
-    _stub_urlopen(monkeypatch, urllib.error.HTTPError("https://x", 429, "Too Many Requests", headers, None))  # type: ignore[arg-type]
+    _stub_urlopen(monkeypatch, urllib.error.HTTPError("https://x", 429, "Too Many Requests", headers, None))
     with pytest.raises(UsageRefusedError) as info:
         fetch_claude_usage("secret-token")
     assert (info.value.status, info.value.retry_after) == (429, retry_after)
@@ -177,7 +174,7 @@ def test_a_refused_read_says_its_status_and_retry_after(
 @pytest.mark.parametrize(
     "outcome",
     [
-        urllib.error.HTTPError("https://x", 401, "unauthorized", {}, None),  # type: ignore[arg-type]
+        urllib.error.HTTPError("https://x", 401, "unauthorized", {}, None),
         urllib.error.URLError("no route"),
         ConnectionResetError("reset"),
         TimeoutError(),

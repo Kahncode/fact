@@ -174,30 +174,3 @@ export function useRunExperiment(project: string, name: string) {
     onSuccess: refetch,
   });
 }
-
-/**
- * Ship (keeping `variant`) or Drop: start the project's AI edit seeded with the experiment's latest report.
- */
-export function useDecideExperiment(project: string, name: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      decision,
-      variant,
-    }: {
-      decision: "ship" | "drop";
-      variant?: string | undefined;
-    }) => {
-      const path = { params: { path: { project, name } } };
-      return answered(
-        decision === "ship"
-          ? api.POST("/api/v1/projects/{project}/experiments/{name}/ship", {
-              ...path,
-              body: { variant: variant ?? null },
-            })
-          : api.POST("/api/v1/projects/{project}/experiments/{name}/drop", path),
-      );
-    },
-    onSuccess: () => client.invalidateQueries({ queryKey: ["runs"] }),
-  });
-}

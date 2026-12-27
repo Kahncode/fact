@@ -16,7 +16,7 @@ A push is not scrubbed but checked (`fact.worker.push_check`): a betterleaks fin
 and the step that pushed gets the same warning and notification (`push_warning`, `pushed_notification`), with the step's key.
 """
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -132,8 +132,8 @@ async def report_scrubbed(  # noqa: PLR0913 - the step, what it posted, and the 
         return
     warning = scrub_warning(fields)
     earlier = step_outputs.get("warning")
-    outputs = {k: v for k, v in step_outputs.items() if k != "step_id"}
-    outputs["warning"] = f"{earlier}\n{warning}" if earlier and warning not in str(earlier) else warning
+    said = f"{earlier}\n{warning}" if earlier and warning not in str(earlier) else warning
+    outputs = {**step_outputs, "warning": said}
     url = api_path(api_url, f"/steps/{step_id}")
     try:
         (await http.patch(url, json={"outputs": outputs})).raise_for_status()
@@ -145,7 +145,7 @@ async def report_scrubbed(  # noqa: PLR0913 - the step, what it posted, and the 
 @asynccontextmanager
 async def notify_scrubbed(
     http: httpx.AsyncClient | None, api_url: str | None, run_id: str, source: str
-) -> AsyncIterator[list[ScrubbedField]]:
+) -> AsyncGenerator[list[ScrubbedField]]:
     """
     Collect what the posts of the block scrubbed; then send the run's one `secret_scrubbed` for `source`.
 

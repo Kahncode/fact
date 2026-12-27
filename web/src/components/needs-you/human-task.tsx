@@ -1,3 +1,4 @@
+import { TASK_WORDS } from "@/lib/answer-words";
 import { useState, type ReactNode } from "react";
 
 import { useReleaseTask } from "@/api/task-queries";
@@ -82,12 +83,12 @@ export function HumanTaskCard({
           else done();
         }}
       >
-        <Icon name="done" />
-        Done
+        <Icon name={TASK_WORDS.done.icon} />
+        {TASK_WORDS.done.label}
       </Button>
       {confirming && (
         <DiscardPlan
-          action="Done"
+          action={TASK_WORDS.done.label}
           runFollows={false}
           pending={release.isPending}
           onConfirm={done}

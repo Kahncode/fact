@@ -17,10 +17,9 @@ from collections.abc import Collection, Sequence
 
 from fact.api.mirror.reads import offering
 from fact.api.project_problem_items import holds_runs
-from fact.api.run_counts import ACTIVE
 from fact.api.task_facts import run_held
 from fact.api.task_groups import startable
-from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, ProjectStatus
+from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, OPEN_RUN_STATUSES, ProjectStatus
 from fact.core.models import Notification, Project, Run
 from fact.core.refusals import FACTORY_REFUSED
 from sqlalchemy import and_, exists, not_, or_, select
@@ -34,7 +33,7 @@ async def _running(session: AsyncSession, ids: Collection[int]) -> set[int]:
         Notification.resolved_at.is_(None),
         Notification.notification_type.not_in(sorted(INFORMATIONAL_NOTIFICATION_TYPES)),
     )
-    query = select(Run.project_id).where(Run.project_id.in_(ids), Run.status.in_(ACTIVE), not_(asks))
+    query = select(Run.project_id).where(Run.project_id.in_(ids), Run.status.in_(OPEN_RUN_STATUSES), not_(asks))
     return set(await session.scalars(query.distinct()))
 
 

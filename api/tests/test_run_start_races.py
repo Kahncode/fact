@@ -44,7 +44,7 @@ class RacingClient(FailingClient):
 @pytest.mark.parametrize("scheduled", [False, True], ids=["by hand", "the scheduler"])
 async def test_two_starts_of_a_task_at_once_give_one_run(app: FastAPI, client: AsyncClient, *, scheduled: bool) -> None:
     racing = RacingClient()
-    app.state.temporal = Connection(racing)  # type: ignore[arg-type]
+    app.state.temporal = Connection(racing)
     await connect_runner(app.state)
 
     async def one(name: str, **body: Any) -> tuple[str, Any]:  # noqa: ANN401

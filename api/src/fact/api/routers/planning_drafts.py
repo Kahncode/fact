@@ -7,7 +7,7 @@ run when one is open (reason `discarded`; that run pushes nothing more, `fact.sd
 end, since a checkpoint push already under way finishes and would recreate the branch; then it deletes the work
 branch in each of the project's repositories where it exists, through the App
 (`fact.api.draft_branches`), marks the run's `proposal` output `discarded` (after which `latest_draft` finds none and
-Plan starts afresh), closes a session task `dropped` and resolves a `draft_saved` sent before it was retired. The runs and the
+Plan starts afresh), closes a session task `dropped` and resolves its `chat_open`. The runs and the
 conversation stay, as history.
 
 The work branch is the draft's own (`fact.core.tasks.draft_branch`): a planning session's `fact/plan/<...>`, never
@@ -23,27 +23,28 @@ from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
+from fact.api.counted_runs import last_open_or_started
 from fact.api.deps import get_session
 from fact.api.draft_branches import delete_branches, open_prs
 from fact.api.events import ChangeType, changed
+from fact.api.lookups import project_or_404
 from fact.api.mirror.store import find
 from fact.api.notification_resolve import draft_resolved
 from fact.api.planning_sessions import DROPPED, close_session_task, proposal_settled
 from fact.api.repository_confirmations import project_repositories
 from fact.api.routers.human import rpc_error
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.temporal import run_client
-from fact.core.enums import OutputType, RunOutcome, RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, OutputType, RunOutcome, RunTrigger
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
-from fact.core.models import Project, Run, RunOutputRow
+from fact.core.models import Run, RunOutputRow
 from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
-from fact.core.tasks import draft_branch, is_session_task, parse_key
+from fact.core.tasks import draft_branch, is_results_chat_task, is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 from temporalio.client import WorkflowFailureError
@@ -63,21 +64,9 @@ class DraftDiscarded(BaseModel):
     deleted_branches: list[str]  # the repositories the work branch was deleted from
 
 
-async def last_run(session: AsyncSession, project_id: int, key: str) -> Run | None:
-    """Return the task's newest run that is open or started; a start that never reached Temporal is skipped."""
-    query = (
-        select(Run)
-        .where(Run.project_id == project_id, func.lower(Run.task_key) == key.lower())
-        .where(or_(Run.status.in_(ACTIVE_STATUSES), Run.started_at.is_not(None)))
-        .order_by(Run.created_at.desc(), Run.id.desc())
-        .limit(1)
-    )
-    return await session.scalar(query)
-
-
 async def _draft_run(session: AsyncSession, project_id: int, key: str) -> Run:
     """Return the run holding the task's draft; 409 when its last run is not an uncommitted planning run."""
-    run = await last_run(session, project_id, key)
+    run = await last_open_or_started(session, key, project_id=project_id)
     if run is None or run.trigger != RunTrigger.PLAN or run.outcome == RunOutcome.SUCCEEDED:
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"{key} has no planning draft: its last run is no uncommitted plan"
@@ -156,7 +145,7 @@ async def discard(
     """
     run = await _draft_run(session, project_id, key)
     discarded = await end_draft(request, session, run, repos, DISCARDED)
-    task = await find(session, key) if is_session_task(key) else None
+    task = await find(session, key) if is_session_task(key) or is_results_chat_task(key) else None
     if task is not None and task.state == "open":
         await close_session_task(session, task, DROPPED)
     return discarded
@@ -172,7 +161,7 @@ async def end_draft(request: Request, session: AsyncSession, run: Run, repos: li
     key = run.task_key
     branch, app = draft_branch(key), _app(request)
     await _refuse_open_pr(app, repos, branch)  # before anything changes
-    cancelled = run.status in ACTIVE_STATUSES
+    cancelled = run.status in OPEN_RUN_STATUSES
     if cancelled:  # and ended, before the branch goes, so no checkpoint pushes after it
         await cancel_run(request.app.state, session, run, state)
     try:
@@ -193,9 +182,9 @@ async def discard_draft(project: str, key: str, request: Request, session: Sessi
         parse_key(key)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    row = await session.scalar(select(Project).where(Project.name == project))
-    if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    if is_results_chat_task(key):  # once it changes files only an admin may: its own route asks
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{key} is a chat on results: Discard on its page ends it")
+    row = await project_or_404(session, project)
     discarded = await discard(request, session, row.id, key, await project_repositories(session, row))
     detail = {"run_id": discarded.run_id, "deleted": discarded.deleted_branches}
     await audit.record(session, request, "task.discard", key, detail=detail)

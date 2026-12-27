@@ -5,11 +5,12 @@ Its failures surface as `TaskReadError`.
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 import httpx
+from fact.api.mirror.repos import link_repos
 from fact.api.project_home import HomeError, project_settings
 from fact.api.workflow_files import project_workflows
 from fact.core.github import GitHubError
@@ -20,6 +21,7 @@ from fact.core.tasks import TaskSource, dependency_key, source_for
 from fact.core.tasks.issue_trust import Distrust
 from fact.core.types import Task
 from fact.core.workflow_config import WorkflowConfig, load_workflow_configs
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class TaskReadError(RuntimeError):
@@ -34,6 +36,7 @@ class TaskCheck:
     missing_deps: list[str]
     gated_by: str | None = None  # the nearest ancestor not marked ready
     closed: bool = False  # closed in its source (`TaskSource.is_closed`): no run starts
+    waits_on_hidden: bool = False  # waits on a linked issue fact cannot see (`TaskSource.waits_on_hidden`)
     untrusted: Distrust | None = None  # why its text may not reach an agent (`TaskSource.untrusted`): no run starts
 
 
@@ -62,7 +65,9 @@ async def project_files(settings: Settings, ref: ProjectRef) -> tuple[ProjectCon
 
 
 @asynccontextmanager
-async def project_tasks(settings: Settings, ref: ProjectRef) -> AsyncIterator[ProjectTasks | None]:
+async def project_tasks(
+    settings: Settings, session: AsyncSession, ref: ProjectRef
+) -> AsyncGenerator[ProjectTasks | None]:
     """
     Open the project's task source; None when its `.fact/project.yaml` names none (internal tasks only).
 
@@ -71,7 +76,7 @@ async def project_tasks(settings: Settings, ref: ProjectRef) -> AsyncIterator[Pr
     """
     config, workflows = await project_files(settings, ref)
     try:
-        source = source_for(config, settings)
+        source = source_for(config, settings, link_repos=await link_repos(session))
         if source is None:
             yield None
             return
@@ -98,6 +103,14 @@ async def check_task(source: TaskSource, key: str, *, trust: bool = True) -> Tas
         if not await source.deps_done(task.model_copy(update={"depends_on": [d]}))
     ]
     gated_by = await source.not_ready_ancestor(task.key)
+    hidden = await source.waits_on_hidden(task.key)
     closed = await source.is_closed(task.key)
     untrusted = await source.untrusted(task.key) if trust and not closed else None
-    return TaskCheck(task=task, missing_deps=missing, gated_by=gated_by, closed=closed, untrusted=untrusted)
+    return TaskCheck(
+        task=task,
+        missing_deps=missing,
+        gated_by=gated_by,
+        closed=closed,
+        waits_on_hidden=hidden,
+        untrusted=untrusted,
+    )

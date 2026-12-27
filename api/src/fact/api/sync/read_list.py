@@ -26,7 +26,7 @@ from fact.api.mirror import store, to_read
 from fact.api.mirror.conflicts import committed, is_conflict
 from fact.api.mirror.graphql import BATCH, Wanted, read_batch, read_one
 from fact.api.mirror.issue import Issue
-from fact.api.mirror.repos import SyncedRepos, synced_repos
+from fact.api.mirror.repos import SyncedRepos, link_repos, synced_repos
 from fact.api.mirror.save import Saved, save_issues
 from fact.api.mirror.to_read import Listed
 from fact.api.mirror.trust import judge
@@ -155,6 +155,7 @@ async def _read_and_save(reader: ListReader, repo: str, items: list[Listed], bud
     async with reader.sessions() as session:
         synced = await synced_repos(session, reader.settings, refs, reader.app)
         rows = await store.find_many(session, [item.key for item in items])
+        links = await link_repos(session)
     follows_all = synced.project_of(repo) is not None
     wanted = [
         Wanted(item.key, row.node_id if row else None)
@@ -162,7 +163,7 @@ async def _read_and_save(reader: ListReader, repo: str, items: list[Listed], bud
         if (row := rows.get(item.key)) is not None or follows_all
     ]
     asked_at = utcnow()
-    issues = await _from_github(reader, repo, wanted, budgets) if wanted else {}
+    issues = await _from_github(reader, repo, wanted, budgets, links) if wanted else {}
     reads = [_Read(item, issues[item.key]) for item in items if item.key in issues]
     unfollowed = [item for item in items if item.key not in issues]
     async with reader.sessions() as session:
@@ -176,10 +177,10 @@ async def _read_and_save(reader: ListReader, repo: str, items: list[Listed], bud
 
 
 async def _from_github(
-    reader: ListReader, repo: str, wanted: list[Wanted], budgets: Budgets
+    reader: ListReader, repo: str, wanted: list[Wanted], budgets: Budgets, links: list[str]
 ) -> dict[str, Issue | None]:
     """Read the issues from GitHub, each judged, by lower-cased key; a failed read raises."""
-    async with repo_client(reader.app, repo, budgets) as client:
+    async with repo_client(reader.app, repo, budgets, links) as client:
         batch = await read_batch(client, wanted)
         for key in [key for key, issue in batch.items() if issue is None]:
             batch[key] = await read_one(client, key)  # not returned: asked for alone before it goes

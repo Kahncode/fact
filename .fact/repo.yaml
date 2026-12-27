@@ -1,8 +1,8 @@
 setup:
   # one script: pnpm must run from web/ (scripts/setup.py says why), which an argv entry cannot do
   - [uv, run, python, scripts/setup.py]
-# Only the checks the change needs, chosen from its diff as CI's `paths` job does (scripts/check.py); CI alone runs the
-# full suite.
+# Only what the change's diff needs (scripts/check.py): for tests, the changed files and a few that check the whole codebase.
+# CI alone runs the full suite.
 lint:
   - [uv, run, python, scripts/check.py, lint]
 test:

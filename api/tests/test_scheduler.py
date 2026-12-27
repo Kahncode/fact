@@ -33,7 +33,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 @pytest.fixture(autouse=True)
 async def mirrored(app: FastAPI, acme_app: FakeApp) -> None:
     """Mirror acme's issues, as the task sync does."""
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
 
 
 async def _ready(app: FastAPI) -> ReadyTasks:
@@ -141,7 +141,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     client: AsyncClient, checkout: Path
 ) -> None:
     """The range is read from the API's checkout, not the mirror."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.33"', 'fact: "~0.0"')})
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.36"', 'fact: "~0.0"')})
 
     preview = (await client.get(PREVIEW)).json()
     assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}
@@ -153,7 +153,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
 
 async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(client: AsyncClient, checkout: Path) -> None:
     """A range only a newer fact satisfies: no change in the project fixes it, so its tasks send the person to Home."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.33"', 'fact: ">=99.0"')})
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.36"', 'fact: ">=99.0"')})
 
     preview = (await client.get(PREVIEW)).json()
     assert {(p["hold"], p["detail"]) for p in preview["tasks"]} == {("factory", "held by a factory problem: see Home")}
@@ -161,12 +161,6 @@ async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(client
     held = [t for t in tasks if t["queue"] == "held" and t["task_hold"] is None]
     assert held
     assert {(t["hold"], t["hold_detail"]) for t in held} == {("factory", "held by a factory problem: see Home")}
-
-
-async def test_active_runs(client: AsyncClient) -> None:
-    await add_run(client, 1, "gh:acme/app#6", status="waiting")  # waiting at a gate: counts
-    await add_run(client, 2, "gh:acme/app#4", **FAILED)
-    assert (await client.get("/api/v1/scheduler/active")).json() == {"active": 1}
 
 
 async def test_a_project_the_newest_worker_generation_refused_starts_nothing(app: FastAPI, client: AsyncClient) -> None:

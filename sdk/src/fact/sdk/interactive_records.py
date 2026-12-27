@@ -53,6 +53,7 @@ class InteractiveRecords(Component):
         super().__init__(run)
         self._session: Session | None = None
         self._actions: list[SessionAction] = []
+        self._ahead: list[SessionAction] | None = []  # a chat's messages before its step opened; None once it did
         self._messages = 0  # recorded in this run: each message's key
         self._clock: TurnClock | None = None  # the running turn's, from the person's message
         self._saving: asyncio.Task[None] | None = None  # the last turn's checkpoint and check, after its reply
@@ -93,18 +94,18 @@ class InteractiveRecords(Component):
 
     async def _record_timings(self, clock: TurnClock, result: StepResult) -> None:
         """Record the turn's timings on its agent step (`outputs.timings`), with the agent step's own part."""
-        step_id, agent = result.outputs.get("step_id"), result.outputs.get(TIMINGS_KEY)
-        if not isinstance(step_id, str) or not isinstance(agent, dict):  # no step row, or the harness never answered
+        step_id, agent = result.step_id, result.outputs.get(TIMINGS_KEY)
+        if step_id is None or not isinstance(agent, dict):  # no step row, or the harness never answered
             return
         run = self.run
         timings = clock.timings(TurnTimings.model_validate(agent))
-        recorded = {k: v for k, v in result.outputs.items() if k not in {"step_id", TIMINGS_KEY}}
+        recorded = {k: v for k, v in result.outputs.items() if k != TIMINGS_KEY}
         spec = StepOutcomeInput(
             run_id=run.input.run_id, step_id=step_id, outputs=recorded, timings=timings, project=run.input.project
         )
         await run.record(RECORD_STEP_OUTCOME, spec)
         last = run.last_step
-        if last is not None and last.outputs.get("step_id") == step_id:  # a later patch (an Apply's tasks) keeps them
+        if last is not None and last.step_id == step_id:  # a later patch (an Apply's tasks) keeps them
             outputs = {**last.outputs, TIMINGS_KEY: timings.model_dump(mode="json", exclude_none=True)}
             run.last_step = last.model_copy(update={"outputs": outputs})
 

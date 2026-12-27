@@ -5,7 +5,7 @@ A runner holds no GitHub App key and no service token: `checked_settings` refuse
 (`fact.core.runner_auth.factory_secrets_held`). `read_again` serves the pools its settings name now: a pool
 `fact runner join` added to the runner home is served from then on, with its token on every call, and one `leave`
 removed is served no more (`runner_pools.py`), without a restart. `keep_reading` looks at the modification times of the
-home's `fact.yaml`, `.env` and `pools/*.env` every `LOOK_S` (stats alone: nothing is read while they stay the same)
+home's `fact.yaml`, `fact.local.yaml` (a checkout's, under `fact dev`), `.env` and `pools/*.env` every `LOOK_S` (stats alone: nothing is read while they stay the same)
 and reads the settings again once one changed, a file added or removed included, and every `READ_AGAIN_S` whatever
 they say. A read that changed the runner's settings wakes its heartbeat (`capacity.Advertiser`), and one that added a
 pool its config round too (`config_versions.ConfigVersions`): a pool joined is advertised and its project loaded within
@@ -38,6 +38,9 @@ READ_AGAIN_S = 60.0  # how often the runner reads its settings again whatever th
 LOOK_S = 1.0  # how often it looks at their files' times: a pool joined or left is taken within about a second
 
 
+CREDENTIAL_HEADERS = ("Authorization", POOL_TOKENS_HEADER, MACHINE_HEADER)
+SETTINGS_FILES = ("fact.yaml", "fact.local.yaml", ".env")
+
 type Reissue = Callable[[], Awaitable[None]]
 type Stamp = dict[str, tuple[int, int]]  # each home file present, by name, to its modification time and size
 
@@ -51,9 +54,9 @@ class Wakes:
 
 
 def home_stamp(home: Path) -> Stamp:
-    """Return the modification time and size of the home's `fact.yaml`, `.env` and `pools/*.env`, those present."""
+    """Return the modification time and size of the home's settings files and `pools/*.env`, those present."""
     stamp: Stamp = {}
-    for path in [home / "fact.yaml", home / ".env", *(home / POOLS_DIR).glob("*.env")]:
+    for path in [*(home / name for name in SETTINGS_FILES), *(home / POOLS_DIR).glob("*.env")]:
         try:
             info = path.stat()
         except OSError:  # absent (or gone meanwhile): its absence is the stamp
@@ -80,7 +83,7 @@ class HomeWatch:
 
 def set_credential(http: httpx.AsyncClient, settings: Settings, machine_id: str) -> None:
     """Make every later call of `http` carry `settings`' pool tokens (`runner_headers`), and no token it dropped."""
-    for header in ("Authorization", POOL_TOKENS_HEADER, MACHINE_HEADER):
+    for header in CREDENTIAL_HEADERS:
         http.headers.pop(header, None)
     http.headers.update(runner_headers(settings, machine_id))
 
@@ -109,8 +112,10 @@ async def read_again(  # noqa: PLR0913 - the runner's pools, credential and the 
     if problem := token_problem(fresh):
         logger.warning("runner_settings_unread", error=problem)
         return False
-    before = pools.settings
-    if fresh.runner == before.runner and runner_headers(fresh, machine_id) == runner_headers(before, machine_id):
+    headers = runner_headers(fresh, machine_id)
+    # against what it sends: the settings it had read their tokens from `.env` now, so a token replaced there is no change
+    same_credential = all(http.headers.get(name) == headers.get(name) for name in CREDENTIAL_HEADERS)
+    if fresh.runner == pools.settings.runner and same_credential:
         return False
     set_credential(http, fresh, machine_id)
     added, left = pools.reread(fresh)
@@ -132,12 +137,17 @@ async def keep_reading(  # noqa: PLR0913
     *,
     reissue: Reissue | None = None,
     wakes: Wakes | None = None,
-    home: Path | None = None,
+    watch: HomeWatch | None = None,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> None:
-    """`read_again` once a file of `home` (the settings' folder) changed, or `READ_AGAIN_S` passed, until canceled."""
-    watch = HomeWatch(home or config_file().parent, clock())
+    """
+    `read_again` once a settings file changed, or `READ_AGAIN_S` passed, until canceled.
+
+    `watch` is the one made before the settings were first read (default: from now): the runner loads its projects
+    in between, for minutes at times, and a pool joined meanwhile is then read at the first look.
+    """
+    watch = watch or HomeWatch(config_file().parent, clock())
     while True:
         await sleep(LOOK_S)
         if not watch.due(clock()):

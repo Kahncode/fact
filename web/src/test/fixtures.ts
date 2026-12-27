@@ -18,6 +18,8 @@ export function notification(
     read_at: null,
     resolved_at: null,
     dedupe_key: "r1:gate:needs_human-1",
+    informs: false,
+    gate_id: "needs_human-1",
     task_key: "gh:Kahncode/fact#30",
     ...fields,
   };
@@ -152,6 +154,7 @@ export function task(fields: Partial<Schemas["TaskOut"]>): Schemas["TaskOut"] {
     hold_detail: "",
     task_hold_detail: "",
     failed_runs: 0,
+    waits_on_hidden: false,
     ...fields,
   };
 }

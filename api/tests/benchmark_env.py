@@ -52,7 +52,7 @@ async def hold_issues(app: FastAPI, keep: int | None = None) -> None:
 
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     app.state.temporal = FakeTemporal()
     await connect_runner(app.state)
     return app.state.temporal

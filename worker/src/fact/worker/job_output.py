@@ -14,7 +14,7 @@ import logging
 import os
 import re
 import sys
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TextIO
@@ -73,7 +73,7 @@ class PublicLog(logging.Handler):
 
 
 @contextmanager
-def job_output(log_path: Path, env: str) -> Iterator[TextIO]:
+def job_output(log_path: Path, env: str) -> Generator[TextIO]:
     """Send every output of the process to `log_path` until the block ends; yield the job's real stdout."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
     for stream in (sys.stdout, sys.stderr):

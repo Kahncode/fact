@@ -11,15 +11,13 @@ the starts given since, until its next heartbeat says again. A runner that says 
 
 A runner's slots are its machine's, shared by every pool it serves, and starts are per pool: two pools may each be
 given the last one, and the second run waits on that machine for the next (`fact.worker.machine_slots`).
-
-Times are compared in Python, not SQL: SQLite returns them naive (UTC).
 """
 
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated
 
-from fact.core.capacity import GONE_AFTER, RunnerSeen, SignIn
+from fact.core.capacity import GONE_AFTER, RunnerSeen, ServingState, SignIn
 from fact.core.runner_models import RunnerHeartbeat
 from fact.core.runner_settings import RunType
 from pydantic import BaseModel, Field, StringConstraints
@@ -40,6 +38,7 @@ class PoolSlots(BaseModel):
     slots: int = Field(ge=0, le=MAX_SLOTS)  # the workspaces the runner holds at most, of any pool
     free: int = Field(ge=0, le=MAX_SLOTS)  # how many it takes now
     hold: str | None = Field(default=None, max_length=2000)  # why it takes none (Docker down)
+    serving_state: ServingState | None = None  # when the hold is that the runner does not run the pool's project
     type: RunType | None = None  # how the runner runs the pool, `docker` or `local`, as its heartbeat says
     version: str | None = Field(default=None, max_length=64)  # the runner's fact version
     runs: list[RunId] = Field(default_factory=list, max_length=MAX_SLOTS)  # the runs holding one of its slots
@@ -48,12 +47,8 @@ class PoolSlots(BaseModel):
     shared: bool = False  # other pools use the runner's slots too
 
 
-def _aware(at: datetime) -> datetime:
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
-
-
 def _connected(row: RunnerHeartbeat, now: datetime) -> bool:
-    return not row.stopped and now - _aware(row.last_seen) < GONE_AFTER
+    return not row.stopped and now - row.last_seen < GONE_AFTER
 
 
 def _seen(row: RunnerHeartbeat) -> RunnerSeen:
@@ -61,8 +56,9 @@ def _seen(row: RunnerHeartbeat) -> RunnerSeen:
         machine_id=row.machine_id,
         slots=row.slots,
         free=max(row.free - row.taken, 0),
-        last_seen=_aware(row.last_seen),
+        last_seen=row.last_seen,
         hold=row.hold,
+        serving_state=row.serving_state,
         type=row.type,
         version=row.version,
         runs=[str(r) for r in row.runs or []],
@@ -117,7 +113,7 @@ async def record(session: AsyncSession, machine_id: str, pools: list[PoolSlots],
         row.slots, row.free, row.taken = slots.slots, 0 if slots.hold else min(slots.free, slots.slots), 0
         row.last_seen, row.hold, row.type = now, slots.hold, slots.type
         row.version, row.runs, row.harness_sign_ins = slots.version, slots.runs, dict(slots.harness_sign_ins)
-        row.shared, row.stopped = slots.shared, False
+        row.shared, row.stopped, row.serving_state = slots.shared, False, slots.serving_state
     await session.commit()
     return [name for name in names if before[name] == 0 and _advertised(rows, name, now) > 0]
 

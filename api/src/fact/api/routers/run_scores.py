@@ -14,11 +14,11 @@ from fact.api.auth.resolvers import by_run
 from fact.api.auth.scope import caller_run, refuse_pool_token, require_project_run
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
+from fact.api.lookups import run_or_404
 from fact.api.run_schemas import ScoreIn, ScoreOut
 from fact.core.model_columns import utcnow
-from fact.core.models import Run
 from fact.core.score_models import RunScore
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Body, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,8 +37,7 @@ async def record_scores(run_id: str, body: Scores, request: Request, session: Se
     A run token records only about a run of its own project, and is the scoring run of what it writes. Returns every
     score of the run.
     """
-    if (run := await session.get(Run, run_id)) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_project_run(request, session, run)
     writer, project_id = caller_run(request), run.project_id  # read now: a rollback in `_save` expires `run`
     for score in _last_of_each(body):
@@ -50,8 +49,7 @@ async def record_scores(run_id: str, body: Scores, request: Request, session: Se
 @router.get("/runs/{run_id}/scores", dependencies=[USER, project("read", by_run(), anonymous=True)])
 async def list_scores(run_id: str, session: Session) -> list[ScoreOut]:
     """Read the run's scores, by name then scorer."""
-    if await session.get(Run, run_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    await run_or_404(session, run_id)
     return await _scores(session, run_id)
 
 

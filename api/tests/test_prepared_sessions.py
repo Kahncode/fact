@@ -50,7 +50,7 @@ async def _prepare(client: AsyncClient, key: str | None = None) -> bool:
 
 
 def _prepares(temporal: FakeTemporal) -> list[PrepareInput]:
-    return [spec for wf_type, spec in temporal.started if wf_type == PREPARE_WORKFLOW]  # type: ignore[misc]
+    return [spec for wf_type, spec in temporal.started if wf_type == PREPARE_WORKFLOW]
 
 
 async def _runs(app: FastAPI) -> int:

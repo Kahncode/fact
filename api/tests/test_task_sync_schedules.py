@@ -1,4 +1,4 @@
-"""Scheduled tasks in the task sync: each enabled `.fact/schedules/<name>.yaml` is a mirror row `fact:<project>/<name>`."""
+"""Scheduled tasks in the task sync: each `.fact/schedules/<name>.yaml` is a mirror row `fact:<project>/<name>`."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -17,7 +17,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
-from mirror_github import FakeApp, MirrorGitHub
+from mirror_github import START, FakeApp, MirrorGitHub
 from scheduler_env import write_config
 from sqlalchemy import select
 from task_repo import PROJECT, write
@@ -82,11 +82,7 @@ async def test_labels_survive_a_pass_the_off_switch_included(app: FastAPI, check
     assert row.labels == ["fact:planned", "fact:needs-human"]
 
 
-@pytest.mark.parametrize("change", ["delete", "disable"])
-async def test_a_file_gone_or_disabled_closes_a_row_its_runs_reference_and_releases_it(
-    app: FastAPI, checkout: Path, change: str
-) -> None:
-    path = checkout / ".fact/schedules/a.yaml"
+async def test_a_file_gone_closes_a_row_its_runs_reference_and_releases_it(app: FastAPI, checkout: Path) -> None:
     write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
     row = await _row(app)
     assert row is not None
@@ -107,10 +103,7 @@ async def test_a_file_gone_or_disabled_closes_a_row_its_runs_reference_and_relea
         )
         await session.commit()
 
-    if change == "delete":
-        path.unlink()
-    else:
-        path.write_text(SCHEDULE + "enabled: false\n", encoding="utf-8")
+    (checkout / ".fact/schedules/a.yaml").unlink()
 
     gone = await _row(app)  # a run references it: kept, closed, never unlinked
     assert gone is not None
@@ -126,6 +119,21 @@ async def test_a_file_gone_or_disabled_closes_a_row_its_runs_reference_and_relea
             (await wanted_schedules(session)).values()
         )  # a kept row has no Temporal Schedule: it never fires again
     assert gone.due_since is None
+
+
+async def test_a_kept_row_whose_file_comes_back_is_open_without_a_closing_time(app: FastAPI, checkout: Path) -> None:
+    write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
+    await _row(app)
+    async with app.state.sessions() as session:
+        row = await store.find(session, KEY)
+        assert row is not None
+        row.close("deleted", START)  # as its file gone leaves a row a run references
+        await session.commit()
+
+    row = await _row(app)
+
+    assert row is not None
+    assert (row.state, row.close_reason, row.closed_at) == ("open", None, None)
 
 
 async def test_an_invalid_file_keeps_its_row(app: FastAPI, checkout: Path) -> None:
@@ -185,10 +193,10 @@ async def test_a_project_without_a_checkout_reads_its_home() -> None:
     github = HomeSchedules()
     github.files = {"a.yaml": SCHEDULE, "notes.md": "not a schedule"}
 
-    files = await read_schedules(REMOTE, FakeApp(github))  # type: ignore[arg-type]
+    files = await read_schedules(REMOTE, FakeApp(github))
 
     assert [(f.name, f.path, f.config is not None) for f in files] == [("a", ".fact/schedules/a.yaml", True)]
 
 
 async def test_a_home_without_a_schedules_folder_has_none() -> None:
-    assert await read_schedules(REMOTE, FakeApp(HomeSchedules())) == []  # type: ignore[arg-type]
+    assert await read_schedules(REMOTE, FakeApp(HomeSchedules())) == []

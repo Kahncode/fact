@@ -42,11 +42,10 @@
    */
   function ask({ at = 1, of = 1, text, options = [], several, all = true }, off = false) {
     const pager = of > 1 ? `<span class="n">${at} of ${of}</span>${btn("", { variant: "ghost", size: "icon-sm", icon: "back", aria: "Previous question", disabled: at === 1 })}` : "";
-    const words = ([label, why, pick]) => `<span class="t"><b>${label}</b>${pick ? ` <span class="pick">recommended</span>` : ""}<small>${why}</small></span>`;
     const row = (option, i) =>
       several
-        ? `<label class="opt">${kbd(i + 1)}<input class="fx-check" type="checkbox"${several.includes(i) ? " checked" : ""}${off ? " disabled" : ""}>${words(option)}</label>`
-        : `<button type="button" class="opt"${off ? " disabled" : ""}>${kbd(i + 1)}${words(option)}</button>`;
+        ? `<label class="opt">${kbd(i + 1)}<input class="fx-check" type="checkbox"${several.includes(i) ? " checked" : ""}${off ? " disabled" : ""}>${askWords(option)}</label>`
+        : askOption(option, i, off);
     const acts = [
       of > 1 ? btn("Skip", { variant: "tertiary", size: "sm", disabled: off || several?.length > 0 }) : "",
       of > 1 && all ? btn("Take every recommendation", { variant: "tertiary", icon: "approve", size: "sm", disabled: off }) : "",

@@ -9,16 +9,15 @@ names nothing internal: no gate id, stage or outcome value.
 Plain functions of data only, so workflow code (`fact.sdk`) can import this module.
 """
 
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Sequence
 
 from fact.core.enums import ChangeSetState, HumanNeed, RunOutcome
-from fact.core.gates import APPROVE_LABEL, DECLINE_LABEL
+from fact.core.gate_details import GateDetails
 from fact.core.types import PRRef
 
 NAME_MAX_CHARS = 200  # of a task's title: a notification's title holds 300, and what is needed comes last
 
-_GATE_NEEDS: dict[str | None, str] = {
+_GATE_NEEDS: dict[HumanNeed | None, str] = {
     HumanNeed.ACTION: "needs you to do something",
     HumanNeed.INSTRUCTION: "needs your answer",
     HumanNeed.RETRY: "is stuck: the checks still fail",
@@ -42,16 +41,16 @@ def task_name(key: str, title: str | None) -> str:
     return name if len(name) <= NAME_MAX_CHARS else f"{name[: NAME_MAX_CHARS - 1]}…"
 
 
-def gate_title(name: str, details: Mapping[str, Any]) -> str:
+def gate_title(name: str, details: GateDetails) -> str:
     """Say what a gate needs, from its details' `human_need`; a gate with none is a choice (a project's own)."""
-    return f"{name} {_GATE_NEEDS.get(details.get('human_need'), 'needs your decision')}"
+    return f"{name} {_GATE_NEEDS.get(details.human_need, 'needs your decision')}"
 
 
-def gate_need(details: Mapping[str, Any]) -> str:
+def gate_need(details: GateDetails) -> str:
     """Say what a gate no agent asked for needs, for the task's comment: its summary, and its Inbox buttons."""
-    need = str(details.get("summary", "")) or "it needs your decision"
-    buttons = [details.get(APPROVE_LABEL) or "Approve", details.get(DECLINE_LABEL) or "Decline"]
-    if details.get("human_need") == HumanNeed.RETRY:  # checks out of fixes; `ask_person` words its own comment
+    need = details.summary or "it needs your decision"
+    buttons = [details.approve_label or "Approve", details.decline_label or "Decline"]
+    if details.human_need == HumanNeed.RETRY:  # checks out of fixes; `ask_person` words its own comment
         buttons = ["Try again", "Stop"]
     return f"{need} (choose **{buttons[0]}** or **{buttons[1]}** in fact's inbox)"
 
@@ -60,6 +59,10 @@ def prs_ready_title(name: str, prs: Sequence[PRRef]) -> str:
     if len(prs) == 1:
         return f"{name}: PR #{prs[0].number} is ready for your review"
     return f"{name}: {len(prs)} PRs are ready for your review" if prs else f"{name} is ready for your review"
+
+
+def deployment_approval_title(name: str, pr: PRRef) -> str:
+    return f"{name}: PR #{pr.number} waits for a deployment approval"
 
 
 def merge_refused_title(name: str, pr: PRRef) -> str:

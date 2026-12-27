@@ -20,13 +20,10 @@ from fact.core.github import (
     split_full_name,
 )
 from fact.core.github import app as github_app
-from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
 from fact.core.onboarding import OnboardingChoices
 from fact.core.settings import Settings
 from sqlalchemy.ext.asyncio import AsyncSession
-
-log = get_logger(__name__)
 
 NEEDED = {"contents": "write", "pull_requests": "write"}  # what fact needs to push the branch and open the PR
 HOME_ROLE = "home"  # the role of an onboarding project's one repository until its config names its own

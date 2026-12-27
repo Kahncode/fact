@@ -11,7 +11,7 @@ CLEAR = ClassifyAnswer(risk="low", risk_reason="small", door="two_way", door_rea
 
 
 def _signal(name: str) -> ClassifySignal:
-    return ClassifySignal(name=name, paths=[ChangedPath(repo="acme/widget", path="api/openapi.json")])  # type: ignore[arg-type]
+    return ClassifySignal(name=name, paths=[ChangedPath(repo="acme/widget", path="api/openapi.json")])
 
 
 def test_all_clear_is_auto_merge() -> None:

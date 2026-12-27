@@ -8,7 +8,6 @@ run's `RunFacts` (`fact.api.run_predicates`), which the Runs list filters by.
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import UTC, datetime
 from decimal import Decimal
 
 from fact.api.insight_schemas import AttemptRuns, StageInsight
@@ -26,16 +25,12 @@ def per(total: Decimal, count: int) -> Decimal:
     return (total / count).quantize(CENT_FRACTION) if count else Decimal(0)
 
 
-def utc(moment: datetime) -> datetime:
-    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
-
-
 def _order(stage_ids: Iterable[str], runs: Sequence[Run]) -> list[str]:
     """Order the stages by manifest (the newest run's first), then the ones no manifest names, by id."""
     order: dict[str, int] = {}
     for run in sorted(runs, key=lambda r: r.created_at, reverse=True):
         for stage in run.manifest or []:
-            order.setdefault(stage.get("id"), len(order))
+            order.setdefault(stage["id"], len(order))
     return sorted(set(stage_ids), key=lambda s: (order.get(s, len(order)), s))
 
 
@@ -44,7 +39,7 @@ def _labels(runs: Sequence[Run]) -> dict[str, str]:
     for run in sorted(runs, key=lambda r: r.created_at, reverse=True):
         for stage in run.manifest or []:
             if isinstance(stage.get("label"), str):
-                labels.setdefault(stage.get("id"), stage["label"])
+                labels.setdefault(stage["id"], stage["label"])
     return labels
 
 

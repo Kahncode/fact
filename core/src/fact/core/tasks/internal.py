@@ -78,10 +78,10 @@ class InternalTaskSource:
         del task
         return True
 
-    async def list_open(self, running: Collection[str] = ()) -> list[TaskView]:
-        """Return nothing: internal tasks are listed from the task mirror, never through their source."""
-        del running
-        return []
+    async def waits_on_hidden(self, key: str) -> bool:
+        """Return False: an internal task has no links."""
+        del key
+        return False
 
     async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
         found = await self._tasks.read(key)

@@ -22,12 +22,12 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import AGENT_STEP, RECORD_STEP_INSTRUCTIONS
     from fact.core.enums import HumanNeed, StepOutcome
-    from fact.core.gates import GateDecision
+    from fact.core.gates import GateDecision, SteeringInstruction
     from fact.core.harness_spec import LIVE_SESSION, RESUME, STEER, Harness
     from fact.core.step_inputs import AgentStepInput, StepInstructionsInput
     from fact.core.types import StepResult, WorkspaceHandle
-    from fact.sdk.asking import need_of, resume_context, stopped_by, superseded
     from fact.sdk.component import Component
+    from fact.sdk.needs import need_of, resume_context, stopped_by, superseded
     from fact.sdk.run_instructions import received, with_run_instructions
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.session_calls import Call, Options, Turn, past_limit, waited
@@ -48,6 +48,7 @@ with workflow.unsafe.imports_passed_through():
 if TYPE_CHECKING:
     from fact.sdk.run import Run
 
+NOTE_AUTHOR = "unknown"  # who wrote a gate's note queued as an instruction: a gate's answer does not say
 NOTHING_TO_DO = "nothing_to_do"  # an answer's `status` when nothing in the repositories needs changing
 
 
@@ -114,7 +115,8 @@ class AgentSteps(Component):
             await (self.run.workspace() if set_up else self.run.checkout())
             if supersede_on_base_merge and self.run.base_sync.base_merges > merges:
                 workflow.logger.info("%s: the branch took the base since the question; not resuming", stage_id)
-                self.run.human.steer(answered.answer.note)  # an empty note queues nothing
+                note = SteeringInstruction(text=answered.answer.note, author=NOTE_AUTHOR)
+                self.run.human.steer(note)  # an empty note queues nothing
                 return superseded(need)
             reply = resume_context(need, answered)
             over = f"{context}\n\n{reply}"  # no session to resume: start it over, answered
@@ -233,6 +235,9 @@ class AgentSteps(Component):
         limits = resolve(run.step_defaults).agent
         # an interactive turn keeps its agent alive for the step's idle window, where the harness can
         live = options.turn is not None and harness.can(LIVE_SESSION)
+        early = options.turn.early if options.turn else None
+        if early is not None:  # a message sent while the session got ready joins the prompt first
+            early.check()
         # any other session takes a person's instructions while it runs, where the harness can
         steering = options.turn is None and harness.can(STEER)
         attempt = self.run.next_attempt(stage_id)
@@ -270,6 +275,8 @@ class AgentSteps(Component):
         )
         duration = activity_duration(limits)
         running = self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)
+        if early is not None:
+            running = early.watch(self.run, running)
         result = await (self.run.human.while_running(spec, running, duration) if steering else running)
         if result.session_id is not None:
             self._ran_on[result.session_id] = harness
@@ -282,11 +289,10 @@ class AgentSteps(Component):
     async def _record_instructions(self, spec: AgentStepInput, result: StepResult) -> None:
         """Record on the step's row the instructions its session took while it ran, after those of its context."""
         during = self.run.human.delivered_while_running(spec.stage_id, spec.attempt)
-        step_id = result.outputs.get("step_id")
-        if not during or not isinstance(step_id, str):
+        if not during or result.step_id is None:
             return
         instructions = [*spec.instructions, *during]
         await self.run.record(
             RECORD_STEP_INSTRUCTIONS,
-            StepInstructionsInput(run_id=spec.run_id, step_id=step_id, instructions=instructions),
+            StepInstructionsInput(run_id=spec.run_id, step_id=result.step_id, instructions=instructions),
         )

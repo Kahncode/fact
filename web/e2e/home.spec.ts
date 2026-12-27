@@ -28,13 +28,13 @@ test("a project's Home shows its banner, what needs you, its queue and its numbe
   await expect(page.getByRole("heading", { name: /^Recently finished/ })).toBeVisible();
 });
 
-test("Home at / shows what needs you, then your projects, each a link to it", async ({ page }) => {
+test("Home at / shows your projects, each a link to it, then what needs you", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-    /^Needs you \d+/,
     "Your projects",
+    /^Needs you \d+/,
   ]);
   const needs = page.getByRole("region", { name: /^Needs you/ });
   await expect(needs.getByRole("listitem")).toHaveCount(5);

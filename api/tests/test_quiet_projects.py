@@ -59,7 +59,7 @@ async def _pause(app: FastAPI) -> None:
 
 
 async def _pass(app: FastAPI, github: MirrorGitHub) -> None:
-    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
 
 
 async def _state(app: FastAPI) -> str | None:
@@ -76,7 +76,7 @@ async def test_the_full_pass_asks_github_and_temporal_nothing_for_a_quiet_projec
     github.requests.clear()
     app.state.temporal = temporal = FakeTemporal()
 
-    await sync_and_start(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_and_start(app.state, FakeApp(github), Deadline(60))
 
     assert github.requests == []
     assert [n for n in temporal.namespaces if n and PROJECT in n] == []

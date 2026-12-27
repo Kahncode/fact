@@ -76,7 +76,7 @@ It starts nothing and files nothing. Why: an issue filed per failed job would st
 - A commit with no check at all is green, once it is a couple of minutes old; a fresh push lists none yet.
 - It follows the failed checks from one red commit to the next, goes once the branch is green, and comes back when it turns red again.
 
-fact keeps a record of each repository's default branch, updated on GitHub's webhooks for checks, statuses and pushes. Each task sync also reads the branches whose record is out of date, so a lost webhook, or a factory without webhooks, settles within minutes. Showing the problem never calls GitHub.
+fact keeps a record of each repository's default branch, updated on GitHub's webhooks for checks, statuses and pushes. Each of the foreman's passes also reads the branches whose record is out of date, so a lost webhook, or a factory without webhooks, settles within minutes. Showing the problem never calls GitHub.
 
 **Plan**, for whoever may write, opens a new chat with the failed checks as its first message, [sent with the click](planning-sessions.md#starting).
 
@@ -141,6 +141,8 @@ GitHub refuses the factory one of the project's repositories, as when the App lo
 ### A `machine` refusal
 
 Docker missing or stopped, no network to GitHub, a disk or file-system error, or a harness input missing on that machine. It is tried again at each round and notified only once it lasts ([sandboxes.md](sandboxes.md)).
+
+**A runner still loading the project is no problem.** Its first load, which may build a sandbox image, shows as progress in Settings and Connect a runner. A load that fails, or workers that stop, show as the runner's problem with the cause and that it is tried again.
 
 **A runner of a project's pool is the project's problem.** Every member sees it in the project's banner, which names the machine and the fix on it ("Runner `studio-mac`: Docker is not running. Start it there."), with **Open Runners** for an admin. It is case 5 above.
 

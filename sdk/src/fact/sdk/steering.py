@@ -6,7 +6,7 @@ is queued in workflow state with its author and time. While an agent step whose 
 (`while_running`), each queued one is handed to that session through `deliver_steering`, which returns once the
 session took it; the step's end settles what was handed but not confirmed from the attempt's events file
 (`steering_delivered`), so a worker restart neither loses nor repeats one. What no running session took goes at the end
-of the next session's context (`with_steering`). Either way it is recorded once in the task's conversation (source
+of the next session's context (`take_steering`, `steering_context`). Either way it is recorded once in the task's conversation (source
 `steering`) and shows as delivered in the `status` query.
 """
 
@@ -45,7 +45,6 @@ if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 STEERING_HEADING = "## Additional instructions"
-UNKNOWN_AUTHOR = "unknown"  # the conversation's author of an instruction an older API sent without one
 
 
 def steering_context(context: str, instructions: Sequence[StepInstruction]) -> str:
@@ -98,7 +97,7 @@ class _Instruction:
             else InstructionDelivery.CONTEXT
         )
         return StepInstruction(
-            author=self.author or UNKNOWN_AUTHOR,
+            author=self.author,
             at=self.at,
             source=InstructionSource.ADD_INSTRUCTION,
             delivery=delivery,
@@ -128,15 +127,13 @@ class SteeringSteps(Component):
         super().__init__(run)
         self._steering: list[_Instruction] = []  # every instruction sent, in order
 
-    def steer(self, instruction: SteeringInstruction | str) -> None:
+    def steer(self, instruction: SteeringInstruction) -> None:
         """
         Queue a person's instruction: the running agent session takes it (`while_running`), else the next one.
 
         The API refuses a text over `STEER_MAX_CHARS`; one that reaches the workflow some other way is dropped with a
         warning, never queued in part. A signal handler must not raise into the workflow task.
         """
-        if isinstance(instruction, str):
-            instruction = SteeringInstruction(text=instruction)
         text = instruction.text.strip()
         if not text:
             return
@@ -153,14 +150,6 @@ class SteeringSteps(Component):
     def _queued(self) -> list[_Instruction]:
         """Return the instructions no session has and none is being handed, oldest first."""
         return [i for i in self._steering if i.state == SteeringState.QUEUED and i.handed is None]
-
-    async def with_steering(self, context: str, stage_id: str, attempt: int | None = None) -> str:
-        """
-        Append every queued instruction, whole and oldest first, to the context of stage `stage_id`'s next session.
-
-        Each is then delivered (`next_session`) and recorded in the task's conversation.
-        """
-        return steering_context(context, await self.take_steering(stage_id, attempt))
 
     async def take_steering(self, stage_id: str, attempt: int | None = None) -> list[StepInstruction]:
         """
@@ -281,7 +270,7 @@ class SteeringSteps(Component):
                 run_id=self.run.input.run_id,
                 key=f"steering-{each.id}",
                 author_type=AuthorType.PERSON,
-                author=each.author or UNKNOWN_AUTHOR,
+                author=each.author,
                 source=MessageSource.STEERING,
                 body=each.text,
                 stage_id=each.stage_id,

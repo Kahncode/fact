@@ -15,10 +15,11 @@ image a target of the same bake file given to it as a named context (`sandbox_ba
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
 from fact.core.logging import get_logger
+from fact.core.model_columns import as_utc
 from fact.core.sandbox_contract import STOCK_ARG
 from fact.core.sandboxes import (
     LABEL_NAME,
@@ -141,7 +142,7 @@ def parse_created(text: str) -> datetime | None:
         created = datetime.fromisoformat(text)
     except ValueError:
         return None
-    return created.astimezone(UTC) if created.tzinfo is not None else created.replace(tzinfo=UTC)
+    return as_utc(created)
 
 
 async def image_created(tag: str, cwd: Path) -> datetime | None:
@@ -178,6 +179,13 @@ def build_args(build: SandboxBuild, cache: str | None, *, no_cache: bool = False
     return [*args, str(build.folder)]
 
 
+def _cause(tail: list[str]) -> str:
+    """Return the output line saying why a build failed: its last `ERROR:` one, else its last one."""
+    lines = [line for line in tail if line.strip()]
+    errors = [line for line in lines if line.startswith("ERROR:")]
+    return next(reversed(errors or lines), "no output")
+
+
 async def run_build(build: SandboxBuild, args: list[str]) -> None:
     """Run `docker <args>` for `build`, its output to the log; raise `SandboxError` when it fails."""
     log.info("sandbox_build_started", project=build.owner, sandbox=build.name, tag=build.tag)
@@ -191,6 +199,7 @@ async def run_build(build: SandboxBuild, args: list[str]) -> None:
         elif isinstance(out, ExecExit):
             code = out.exit_code
     if code != 0:
-        msg = f"project {build.owner}: sandbox {build.name!r} failed to build (exit {code}): " + "\n".join(tail)
-        raise SandboxError(msg, build.name)
+        head = f"project {build.owner}: sandbox {build.name!r} failed to build (exit {code})"
+        # the cause on the first line, which is all a runner's hold says (`serving_holds.py`)
+        raise SandboxError("\n".join([f"{head}: {_cause(tail)}", *tail]), build.name)
     log.info("sandbox_built", project=build.owner, sandbox=build.name, tag=build.tag)

@@ -30,12 +30,13 @@ from fact.api.comparison_schemas import ComparedRun, ComparisonAsk, ComparisonOu
 from fact.api.comparison_steps import settle
 from fact.api.comparison_stop import stop_unneeded
 from fact.api.deps import get_session
+from fact.api.lookups import project_or_404
 from fact.api.routers.benchmarks import benchmark_config
 from fact.api.routers.experiments import AnalysisAsked
-from fact.api.routers.projects import find_project
 from fact.api.routers.runs import TOTAL_HEADER
 from fact.api.scheduler import start_ready
 from fact.core.comparisons import Comparison, ComparisonEnding
+from fact.core.db import changed_rows
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
@@ -61,7 +62,7 @@ def _total(what: str) -> dict[int | str, dict[str, object]]:
 
 async def _found(session: AsyncSession, project: str, comparison_id: int) -> tuple[Project, Comparison]:
     """Return the project's comparison; 404 for none, or another project's."""
-    owner = await find_project(session, project)
+    owner = await project_or_404(session, project)
     row = await session.get(Comparison, comparison_id)
     if row is None or row.project_id != owner.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Project {project} has no comparison {comparison_id}")
@@ -73,7 +74,7 @@ async def preview_comparison(
     project: str, ask: Annotated[ComparisonAsk, Query()], request: Request, session: Session
 ) -> ComparisonPreview:
     """Say how many runs the comparison would make, how many are done already, how many are left and what they cost."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     config = await benchmark_config(request.app.state.settings, session, row)
     return await preview(session, (await asked(session, row, config, ask)).scope)
 
@@ -83,7 +84,7 @@ async def start_comparison(
     project: str, body: ComparisonAsk, request: Request, session: Session, background: BackgroundTasks
 ) -> ComparisonOut:
     """Start a comparison: only the runs it misses are run, and one that misses none is finished at once."""
-    owner = await find_project(session, project)
+    owner = await project_or_404(session, project)
     settings = request.app.state.settings
     config = await benchmark_config(settings, session, owner)
     row = await start(session, await asked(session, owner, config, body), request.state.viewer.user_id)
@@ -107,7 +108,7 @@ async def list_comparisons(  # noqa: PLR0913, PLR0917 - the route's parameters
     experiment: Annotated[str | None, Query(max_length=100)] = None,
 ) -> list[ComparisonRow]:
     """Return the project's comparisons, or an experiment's, newest first: a page of `limit` after `offset`."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     rows, total = await comparison_rows(session, row, experiment, limit=limit, offset=offset)
     response.headers[TOTAL_HEADER] = str(total)
     return rows
@@ -142,8 +143,8 @@ async def stop_comparison(project: str, comparison_id: int, request: Request, se
     owner, row = await _found(session, project, comparison_id)
     going = (Comparison.id == row.id, Comparison.ended_at.is_(None))  # one that ended meanwhile keeps its own end
     values = {"ended_at": utcnow(), "ending": ComparisonEnding.STOPPED, "stopped_by_user": request.state.viewer.user_id}
-    stopped = await session.execute(update(Comparison).where(*going).values(**values))
-    if stopped.rowcount:
+    stopped = await changed_rows(session, update(Comparison).where(*going).values(**values))
+    if stopped:
         await audit.record(session, request, "comparison.stop", str(row.id), project=owner)
     await session.commit()
     try:

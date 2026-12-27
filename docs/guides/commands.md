@@ -25,19 +25,20 @@ fact's sandbox image already has the last three. A test never downloads them: wi
 | Run the checks the change needs | `uv run python scripts/check.py` (`lint` or `test` alone; `--paths <path> ...`) |
 | Lint Python, fixing what it can | `uv run ruff check . --fix` |
 | Format Python | `uv run ruff format .` |
-| Check package boundaries | `uv run lint-imports` |
+| Check types (each package's `src/`) | `uv run ty check` |
+| Check package boundaries and import loops | `uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml` |
 | Check the 300-line limit | `uv run python scripts/file_lengths.py` |
 | Check the size of `AGENTS.md` (32 KiB) | `uv run python scripts/agents_size.py` |
 | Check that nothing reads `docs/` | `uv run python scripts/docs_inert.py` |
 | Check that liveness is only `process_alive` | `uv run python scripts/process_liveness.py` |
 
-`scripts/check.py` is what a run's `Checks` step runs (`.fact/repo.yaml`). It reads the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked files, and chooses as CI's `paths` job does:
+`scripts/check.py` is what a run's `Checks` step runs (`.fact/repo.yaml`). It reads the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked files. Lint follows the paths as CI's `paths` job does; the tests are a short list, and CI alone runs the full suite:
 
 - A change of only docs runs nothing, but `agents_size.py` for a changed `AGENTS.md`.
-- Python paths run ruff, the formatter, `lint-imports`, `docs_inert.py` and `process_liveness.py`; `.fact/`, `builtin/.fact/` and `sdk/` also run `fact.sdk.check`; what the docs for agents are written from (`core/`, `api/`, `sdk/`, the authoring rules, their sources) also runs `agent_docs.py --check`.
-- A package runs its own tests and its dependents': `core` runs all six, `sdk` also runs `worker`. A changed test file runs itself, and `scripts/` its own tests.
-- Anything else outside docs (`pyproject.toml`, `uv.lock`, `conftest.py`, `.fact/`) runs the full suite.
-- `web/`, `api/openapi.json` and `core/src/fact/core/rootless_docker/` (the setup steps the UI shows) run `pnpm lint:fix`, `format`, `typecheck` and `test` in `web/`.
+- Python paths run ruff, the formatter, `ty check`, `lint-imports` (package boundaries and import loops), `docs_inert.py` and `process_liveness.py`; `.fact/`, `builtin/.fact/` and `sdk/` also run `fact.sdk.check`; what the docs for agents are written from (`core/`, `api/`, `sdk/`, the authoring rules, their sources) also runs `agent_docs.py --check`.
+- Any path outside docs, `web/` and `site/` runs the test files the change adds or edits, and the few that check the whole codebase (`WHOLE_CODEBASE_TESTS` in the script: the routes, the models, the migrations, the SDK, the demo). It does not guess which other tests the change could break: whoever wrote it runs those, by file name, and CI the rest.
+- `web/`, `api/openapi.json` and `core/src/fact/core/rootless_docker/` (the setup steps the UI shows) run `pnpm lint:fix`, `format` and `typecheck` in `web/`, and the tests: those that import a changed file (`vitest related`) when only `web/src/` changed, else all of them.
+- A committed pencil mask (`web/public/brand/pencil/`, `site/src/assets/pencil/`) runs `pencil_masks.py --check`.
 - Any change but docs runs `file_lengths.py`, last.
 
 It prints each command as `$ ...`, and a failure does not stop the others. Its `lint` fixes what it can; CI's never fixes. Put the mode before `--paths`, which takes every argument after it.
@@ -98,7 +99,7 @@ CI fails on a stale generated file, the site's figures aside. Never edit one by 
 
 Move fact's [version](development.md#versions) before `sdk_snapshot.py`: it refuses while the version has not moved far enough. Run `agent_docs.py` last, after the other snapshots, which it reads.
 
-The pre-commit hook runs `pencil_masks.py` when a source or the script changes, and fails when a mask changed: commit again with the masks.
+The pre-commit hook runs `pencil_masks.py` when a source or the script changes, and fails when a mask changed: commit again with the masks. It does not run when only a mask changes: `scripts/check.py lint` and CI's `lint` job check that each mask matches its source.
 
 ## Run the factory
 
@@ -107,6 +108,7 @@ Never start, stop or re-pin the running factory while developing, unless the per
 | Do | Command |
 | --- | --- |
 | Run Temporal, the API, the runner and the UI from the source tree | `uv run fact dev` |
+| Change what `fact dev` asked at its first start, the GitHub App | `uv run fact dev --configure` (also with `--pinned`, `--follow`) |
 | Pin a version | `uv run fact use <ref>` |
 | Run the pinned version | `uv run fact dev --pinned` |
 | Run pinned, and upgrade each time `main` moves | `uv run fact dev --follow main` |
@@ -124,7 +126,7 @@ The scheduler is on unless `fact scheduler off` turned it off; an API restart ke
 
 `fact cleanup` is safe at any time, with the factory running or stopped, and never touches an open run. It deletes the artifacts, step logs and workspaces of every ended run and keeps their database rows, so costs stay. `--older-than` only keeps what more recent runs left.
 
-`fact reset` refuses while `fact dev` runs. `.env`, the source tree and GitHub's labels stay, so a `fact:needs-human` issue stays held.
+`fact reset` refuses while `fact dev` runs. `.env`, `fact.local.yaml`, the source tree and GitHub's labels stay, so a `fact:needs-human` issue stays held.
 
 ## Runners
 
@@ -134,6 +136,8 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | --- | --- |
 | Join a pool from this machine | `fact runner join --api <url> --pool <project>/<pool> --token <token>` (`--type docker\|local`, `--slots <n>`, `--env-file <path>`, `--no-service`, `--yes` to ask nothing) |
 | Change what all pools share (slots, harnesses, sign-ins), or how this machine runs one pool and its own sign-ins | `fact runner configure [<project>/<pool>]` (`--slots <n>` for the machine; `--type docker\|local`, `--env-file <path>` for a pool) |
+| Connect a project of the local factory, run in its checkout while `fact dev` runs | `uv run fact runner join --dev --pool <project>/<pool> --token <token>` (`--type`, `--slots`, `--yes`) |
+| Change what the local factory's runner was told | `uv run fact runner configure --dev [<project>/<pool>]` (`--slots`, `--type`) |
 | Leave a pool, revoking its token | `fact runner leave <project>/<pool>` (`--force`) |
 | See the service and each pool | `fact runner status` |
 | Start or stop the service | `fact runner start`, `fact runner stop` |
@@ -156,6 +160,8 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | Migrate the factory database to head and exit | `uv run python -m fact.core.migrate` |
 | Build the API image | `docker build -f docker/api.Dockerfile -t fact-api .` |
 | Check the built API image | `uv run --no-project python scripts/image_smoke.py fact-api` |
+| Build the demo image | `docker build -f docker/demo.Dockerfile -t fact-demo .` |
+| Check the built demo image, on a tiny bundle the check writes | `uv run --no-project python scripts/image_smoke.py --demo fact-demo` |
 
 An API migrates its database when it starts, so never point one at the running factory's data folder. To try a change on real data, copy the database into a folder of its own and set `FACT_DATA_DIR` to it.
 
@@ -197,4 +203,4 @@ VS Code has launch configurations for `fact dev`, the cloud runner, the seeded f
 | Pause a project's new runs | **Pause project** in its Settings tab |
 | Check a repository's setup, create fact's labels | **Repository setup** in the project's Settings tab |
 
-**Run now** is on when a task is ready and its dependencies are done; it takes optional instructions for the run. Through the API, `override_deps` on `POST /api/v1/runs` starts it anyway.
+**Run now** is on when a task is ready, not held and its dependencies are done; it takes optional instructions for the run. When it is off, it says why ([the rule](../as-built/task-holds.md#run-now)). Through the API, a factory admin's `override_deps` on `POST /api/v1/runs` ignores a parent not ready and unfinished dependencies, never a hold.

@@ -3,12 +3,13 @@
 from datetime import datetime
 from typing import Literal
 
+from fact.api.run_now_rule import run_now_refusal
 from fact.api.run_schemas import CurrentStage, RunOut, RunPR, TaskNeeds
 from fact.api.task_filter import QueueGroup, ShownState
 from fact.api.task_queue import MirroredView, TaskQueue
 from fact.api.task_run_waits import RunWait
 from fact.api.task_totals import TaskTotals
-from fact.core.enums import RunTrigger
+from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.scheduler import Hold
 from fact.core.tasks import TaskState, TaskView
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,8 +21,8 @@ class TaskRun(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
-    status: str
-    outcome: str | None
+    status: RunStatus
+    outcome: RunOutcome | None
     created_at: datetime
     trigger: RunTrigger | None = None  # `plan` for a planning run: the UI shows its task `Planning` while it goes
     prs: list[RunPR] = Field(default_factory=list)
@@ -93,6 +94,8 @@ class TaskOut(BaseModel):
     task_hold_detail: str = ""
     totals: TaskTotals | None = None
     waiting_on: list[str] = Field(default_factory=list)  # its dependencies not done (from the mirror)
+    # it waits on a linked issue GitHub shows it has but not which, in a repository fact cannot see: no key names it
+    waits_on_hidden: bool = False
     gated_by: str | None = None  # its nearest ancestor not marked ready (from the mirror)
     failed_runs: int = 0  # its failed runs in a row, toward the failure cap, while it is in the scheduler's preview
     max_failed_runs: int | None = None  # the failure cap, with `failed_runs`
@@ -108,6 +111,8 @@ class TaskOut(BaseModel):
     after: list[str] = Field(default_factory=list)  # with `optimistic_position`: the tasks it comes after
     blocks: list[str] = Field(default_factory=list)  # the project's open tasks that wait on it, in the list or its page
     related: list[RelatedTask] = Field(default_factory=list)  # those of `blocked_by` and `blocks` the mirror holds
+    # why a person may not start it now, in the words `POST /runs` refuses it with; None when Run now may
+    run_now_refusal: str | None = None
 
     @classmethod
     def of(cls, view: TaskView) -> TaskOut:
@@ -126,6 +131,16 @@ class TaskOut(BaseModel):
             parent=view.parent,
             sub_issues=list(view.sub_issues),
             url=view.url,
+            waits_on_hidden=view.waits_on_hidden,
+            run_now_refusal=run_now_refusal(
+                task.key,
+                view.labels,
+                closed=view.state == TaskState.closed,
+                running=view.state == TaskState.running,
+                gated_by=None,  # a source's view names its gate first in `blocked_by`
+                waiting_on=view.blocked_by,
+                waits_on_hidden=view.waits_on_hidden,
+            ),
         )
 
     @classmethod
@@ -154,11 +169,13 @@ _FROM_MIRROR = (
     "failed_runs",
     "max_failed_runs",
     "waiting_on",
+    "waits_on_hidden",
     "gated_by",
     "optimistic_position",
     "after",
     "blocks",
     "related",
+    "run_now_refusal",
 )
 
 

@@ -7,6 +7,7 @@ Merges and closes, approvals on any commit, unhandled change requests, comment r
 
 from datetime import UTC, datetime
 
+import pytest
 from fact.core.review_inputs import AwaitedApproval
 from wait_for_review_env import CLOSED, HEAD, MERGED, OPEN, FakeGitHub, _event_types, _note, _pr, _review, _wait
 
@@ -138,3 +139,25 @@ async def test_a_review_comes_before_a_settled_approval() -> None:
     events = await _wait(fake, [_pr(7)], awaiting=(AwaitedApproval(pr=_pr(7), checks=["plan"]),))
 
     assert _event_types(events) == [(7, "approved")]
+
+
+@pytest.mark.parametrize(
+    ("held_head", "extra", "expected"),
+    [
+        (HEAD, [], "approval_settled"),  # the second approval of the held head is no event
+        (HEAD, [_review(2, "COMMENTED") | {"body": "why?"}], "commented"),  # nor does it overtake a comment
+        (HEAD, [_review(2, "CHANGES_REQUESTED")], "changes_requested"),
+        ("head1", [], "approved"),  # held on an older head
+    ],
+)
+async def test_an_approval_of_a_head_held_for_a_deployment_is_not_taken_twice(
+    held_head: str, extra: list[dict], expected: str
+) -> None:
+    reviews = [*extra, _review(3, "APPROVED", at="2026-11-02T11:00:00Z")]
+    fake = FakeGitHub(polls={7: [OPEN]}, reviews={7: reviews}, check_runs=[[_plan("completed", "success")]])
+    held = _pr(7).model_copy(update={"head_sha": held_head})
+    awaiting = (AwaitedApproval(pr=held, checks=["plan"]),)
+
+    events = await _wait(fake, [_pr(7)], awaiting=awaiting, held=(held,))
+
+    assert _event_types(events) == [(7, expected)]

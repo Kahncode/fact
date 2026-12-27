@@ -21,16 +21,16 @@
     opened: "c-13",
     head: { ...ABOUT[about], facts, state },
     rows,
-    composer: M.composer({ placeholder: o.placeholder ?? PLACEHOLDER, pauseOff: o.busy, model: "closed", sendPrimary: true, sendOff: true }),
+    composer: M.composer({ placeholder: o.placeholder ?? PLACEHOLDER, pauseOff: o.busy, model: false, sendPrimary: true, sendOff: true }),
     panel: "",
-    phone: { tabs: false, composer: M.phoneComposer({ placeholder: o.placeholder ?? PLACEHOLDER, commit: "" }) },
+    phone: { tabs: false, composer: M.phoneComposer({ model: false, placeholder: o.placeholder ?? PLACEHOLDER, commit: "" }) },
   });
   /** An ending proposed: the panel says what it does, the button beside Send does it. button: [label, icon, variant]. */
   const proposed = (about, facts, rows, answer, [label, glyph, variant = "default"]) => ({
     ...talk(about, YOURS, facts, rows),
-    composer: M.composer({ placeholder: PLACEHOLDER, model: "closed", after: btn(label, { variant, icon: glyph }) }),
+    composer: M.composer({ placeholder: PLACEHOLDER, model: false, after: btn(label, { variant, icon: glyph }) }),
     panel: M.answer({ ...answer, fixed: true }),
-    phone: { tabs: TABS, composer: M.phoneComposer({ placeholder: PLACEHOLDER, sendPrimary: false, commit: btn(label, { size: "sm", variant, icon: glyph }) }) },
+    phone: { tabs: TABS, composer: M.phoneComposer({ model: false, placeholder: PLACEHOLDER, sendPrimary: false, commit: btn(label, { size: "sm", variant, icon: glyph }) }) },
   });
 
   const HELP = ask("Help me decide what to do with these results.");
@@ -45,9 +45,9 @@
   const CHANGE = { path: ".fact/project.yaml", stat: "+1 −1", lines: ["@@ -31,5 +31,5 @@ experiments:", "   sonnet_review:", "     variants:", "       default: {}", "-      sonnet: { probability: 0 }", "+      sonnet: { probability: 0.2 }", "       haiku: { probability: 0 }"] };
   const changed = () => ({
     ...talk("comparison", YOURS, "2 turns · $0.29", [...TRY_ROWS, M.action("done", "Try on live runs", [["ok", "Told the agent to go on"]]), M.edited([[CHANGE.path, CHANGE.stat]]), said(["sonnet now takes 20% of the live runs. The project's checks pass.", "Open the PR when it reads right to you."], "just now", "Worked 31s · ran 3 commands · edited 1 file")]),
-    composer: M.composer({ placeholder: "Ask for another change…", model: "closed", after: M.commit({ label: "Open PR", glyph: "pr", ready: true }) }),
+    composer: M.composer({ placeholder: "Ask for another change…", model: false, after: M.commit({ label: "Open PR", glyph: "pr", ready: true }) }),
     panel: M.edit({ live: "done", ...CHANGE }),
-    phone: { tabs: [["Chat"], ["Changes", 1]], composer: M.phoneComposer({ placeholder: "Ask for another change…", sendPrimary: false, commit: btn("Open PR", { size: "sm", variant: "default", icon: "pr" }) }) },
+    phone: { tabs: [["Chat"], ["Changes", 1]], composer: M.phoneComposer({ model: false, placeholder: "Ask for another change…", sendPrimary: false, commit: btn("Open PR", { size: "sm", variant: "default", icon: "pr" }) }) },
   });
 
   const MORE_ROWS = [ask("Run more."), said(["With 1 run each, one lucky run decides everything. 3 runs each would tell sonnet from the default.", "haiku is far enough behind that I would leave it out, which saves 6 runs."], "just now", "Worked 15s")];

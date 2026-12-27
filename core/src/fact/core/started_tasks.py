@@ -68,8 +68,8 @@ class StartedTasksInput(BaseModel):
 def checked_keys(proposal: Proposal, task_key: str | None) -> list[str]:
     """Return the tasks committing `proposal` would edit, replace, make wait or drop: what `started_refusal` needs the runs of."""
     keys = [edit.key for edit in proposal.edit]
-    if _ends(proposal, task_key) or _drops(proposal, task_key):
-        keys.append(task_key)  # type: ignore[arg-type] - both checked it
+    if task_key is not None and (_ends(proposal, task_key) or _drops(proposal, task_key)):
+        keys.append(task_key)
     return list(dict.fromkeys(keys))
 
 
@@ -98,7 +98,7 @@ def started_refusal(
         if task_key in edited and not any(run.open for run in runs[task_key]):
             problems.append(f"{task_key}'s run ended: replace it, or make it wait for new tasks, rather than update it")
     working = next((r for r in runs.get(task_key or "", []) if r.open and not r.waiting), None)
-    if _ends(proposal, task_key) and working is not None:
+    if _ends(proposal, task_key) and proposal.subject is not None and working is not None:
         problems.append(
             f"{task_key} cannot be {_ENDED[proposal.subject]} while its run {_run_label(working)} is working: send the run "
             "an instruction, or stop it before committing again"

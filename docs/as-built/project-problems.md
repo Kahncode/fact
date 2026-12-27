@@ -12,8 +12,9 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | --- | --- | --- |
 | `config_refused` | a worker refused the project's `.fact/`, or the API cannot parse it | error, or warning while a previous version runs |
 | `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
+| `access_refused` | GitHub refuses fact the project's home or its base: an open `access` refusal | error, or warning while a runner runs the project |
 | `no_runner` | no runner of any of its pools is connected; a project with `github` pools alone, or a [quiet one](scheduler.md#a-quiet-project), never has this | error |
-| `runner_problem` | a runner holds its slots (Docker down, the project not running on it) or refused the project; one per machine | error, or warning while another runner of its pool can work |
+| `runner_problem` | a runner holds its slots (Docker down, the project failed or stopped on it) or refused the project; one per machine | error, or warning while another runner of its pool can work |
 | `pool_misconfigured` | fact paused one of its pools: a step found its machine not set up for its work ([runner pools](runner-pools.md#runner-configuration-errors)), or a workflow's code raised an error ([run lifecycle](run-lifecycle.md#workflow-code-errors)); one per pool | error |
 | `pool_reserve` | a runner paused one of its pools for its usage; one per pool | warning |
 | `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
@@ -24,6 +25,10 @@ The list orders errors, then warnings, then info, and within a severity the orde
 `project_paused` carries how many runs and chats are still open (`open_runs`, `open_chats`), which its banner says and links to. A chat counts by its open planning run.
 
 The API's own read of `.fact/project.yaml` counts for `config_refused` only when the file is missing, does not parse or does not validate, and only while no worker's refusal says it already. A read that fails because GitHub is unreachable neither raises nor clears it.
+
+`access_refused` says that GitHub refuses fact a repository, and its banner links to **Check access** in the project's Settings, before the error. A runner that holds its slots only because it could not load the project is then not listed as a `runner_problem`: the refusal has the cause. A hold for another reason, such as Docker down, is still listed.
+
+A runner that does not run a pool's project says which of three states it is in (`serving_state` in its heartbeat, `fact.worker.serving_holds`): `loading` (its first load has not ended: no problem, and no free slot), `failed` (the hold carries the first line of the load's error, from the first failure on, and says it is tried again) or `stopped` (its workers ran and stopped, with why). A runner sending no state is listed as any other hold. Which pools were served is kept in the process alone, so after a restart a pool loads again.
 
 A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner shows **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.
 
@@ -37,7 +42,7 @@ A refused version's file is linked at the refused commit, or on the home's defau
 
 `ProblemBanner` (`web/src/components/home/banners.tsx`) shows the first problem on one line and "+2 more" for the others; which is open lives in the page only. Every page banner is a `Callout` with `banner`, whose line (`ui/banner-line.tsx`) measures whether its text is cut and is a button only then, or while a phone hides its second action.
 
-A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It opens a new chat with the failed checks prefilled and sends nothing (`home/plan-red-branch.tsx`).
+A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It starts a chat on the failed checks with the click, or opens the one still open on the same checks (`home/plan-red-branch.tsx`).
 
 ## Stored as notifications
 
@@ -60,8 +65,6 @@ A worker's refusal is its own notification. A `factory_held` problem of a refusa
 
 **One severity.** The stored title and severity are the computed `headline` and `severity`, for a worker's refusal too (`keep_notifications`), whatever it was sent with. So a refused version is stored as a warning while the previous one runs, and a runner's problem as an error once no runner of its pool can work.
 
-An `access` refusal stays in the Inbox: its case, `repository_to_confirm`, has no source yet, so no banner says it.
-
 Every task sync pass brings the stored problems of every project that is not [quiet](scheduler.md#a-quiet-project) up to date; a project that fails is logged and does not stop the others. A project that fell quiet with `no_runner` or a runner's own hold open is kept once more, since its runners rightly stop serving it. Some events do it at once for their project:
 
 - a project or pool paused or resumed;
@@ -77,7 +80,7 @@ The same pass sends the daily budget's warning: once a project's spend of the da
 
 `GET /api/v1/problems-to-fix` returns one row for each project the person's pages list that has a problem to fix, the most severe project first: the headline and severity of its most severe one, how many more problems the project has, and since when. `fact.api.project_problems.has_row` alone decides which problems count as one to fix, beside the rule for their severity. "More" counts every other problem, a pause included, as the banner's "+2 more" does.
 
-It takes three queries at most, whatever the number of projects (`fact.api.project_problem_rows`). Home's Overview and Home's Inbox show the rows first, in the Inbox under **All** alone, and count each as one. The row links to the project.
+It takes three queries at most, whatever the number of projects (`fact.api.project_problem_rows`). Home's Overview and Home's Inbox show the rows first, in the Inbox under **All** and its severity's filter, and count each as one. The row links to the project.
 
 A device is told of the same rows ([On a device](gates-and-notifications.md#on-a-device)).
 

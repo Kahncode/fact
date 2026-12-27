@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 import httpx
 from fact.api.repository_confirmations import outside_project
+from fact.core.change_set_data import change_set_prs
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
 from fact.core.github import app as github_app
@@ -47,10 +48,8 @@ async def open_prs(session: AsyncSession, project: Project, key: str) -> tuple[l
     )
     found: dict[tuple[str, int], OpenPR] = {}
     for data in await session.scalars(query):
-        for pr in (data or {}).get("prs", []):
-            if isinstance(pr, dict) and "repo" in pr and "number" in pr:
-                each = OpenPR(str(pr["repo"]), int(pr["number"]), str(pr.get("url", "")))
-                found[(each.repo, each.number)] = each
+        for pr in change_set_prs(data):
+            found[pr.repo, pr.number] = OpenPR(pr.repo, pr.number, pr.url)
     outside = await outside_project(session, project, [pr.repo for pr in found.values()])
     refused = [pr for pr in found.values() if pr.repo in outside]
     for pr in refused:

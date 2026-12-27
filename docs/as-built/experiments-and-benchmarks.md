@@ -175,9 +175,7 @@ The experiment's page reads how many runs are left (`runs_left_to_score`, null w
 
 **Analyze**, a member's, asks for one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while its pools are full. A paused project's is not tried until it is resumed. One analysis of an experiment is asked for at a time: Analyze answers 409 while its scoring or its run is going, and a partial unique index keeps one of two asked at the same moment.
 
-**Ship** and **Drop** are an admin's. Each starts the project's AI edit with an instruction and the latest report. Ship makes a variant the only path and removes the experiment; Drop removes the branch, the declaration, and a file that overrode the base's only for the experiment.
-
-Both answer 409 while the project has an edit going, rather than queueing a second. Ship needs the variant named only when there are several.
+**Ship** and **Drop** are an admin's, taken in the experiment's [chat](builtin-workflows.md#a-chat-on-results). Ship makes a variant the only path and removes the experiment; Drop removes the branch, the declaration, and a file that overrode the base's only for the experiment. The buttons on its page open that chat with the request sent.
 
 An experiment that left the config keeps its history in its runs' exposures and shows as ended.
 
@@ -185,7 +183,7 @@ An experiment that left the config keeps its history in its runs' exposures and 
 
 **Run on a task**, on an experiment's page, is `POST /projects/<project>/experiments/<name>/runs` (`fact.api.routers.experiment_runs`): a member's, audited `experiment.run`. It takes a task's key and one of the experiment's variants, and starts a live run through `start_task` as Run now does, with that variant forced. The project's other experiments are assigned as usual.
 
-It takes any open task of the project, marked ready or not, and a person's start's refusals stand: a run going, an unfinished dependency, an ancestor not ready, text not trusted, a task for a person, a closed task. An experiment the project does not declare is 404, a variant it does not have 422. The UI's form shows the refusal; once started, the run opens.
+It takes any open task of the project, marked ready or not, and a person's start's refusals stand: a run going, an unfinished dependency, an ancestor not ready, text not trusted, a task for a person, a closed task. A held task and an idea start too, unlike Run now, and a hold's label stays. An experiment the project does not declare is 404, a variant it does not have 422. The UI's form shows the refusal; once started, the run opens.
 
 The run records the forced variant (`runs.forced_experiment`, `runs.forced_variant`), as a comparison's runs do. Only fact's own restarts force it again (`RunStart.restart_of`, `fact.api.forced_starts`): a lost run, a breaking upgrade and the cloud upgrade's drain. A restart whose project no longer declares the variant is assigned as usual, never refused. Every other start of the task, the scheduler's after a failure included, is assigned afresh.
 
@@ -280,6 +278,6 @@ A comparison forces a variant on its runs, as [Run on a task](#run-on-a-task) do
 
 ## Who reads and writes them
 
-Every reader of a project reads its benchmarks, comparisons, experiments and scorers, an anonymous visitor of a public project included. A comparison's preview needs a signed-in reader. Their other routes need write access, a comparison's stop included, and an experiment's Ship and Drop an admin.
+Every reader of a project reads its benchmarks, comparisons, experiments and scorers, an anonymous visitor of a public project included. A comparison's preview needs a signed-in reader. Their other routes need write access, a comparison's stop included, and Ship, Try on live runs and Drop, in a [chat on results](builtin-workflows.md#a-chat-on-results), an admin.
 
 `GET /api/v1/projects/{project}/improve-counts` counts the project's benchmark tasks, comparisons, experiments and scorers for the Improve sidebar. The sidebar does not read the lists, which work out every item's points, arms and costs.

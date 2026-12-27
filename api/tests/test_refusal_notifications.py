@@ -29,12 +29,11 @@ PROJECT |= {"file": ".fact/project.yaml", "line": 3}
 
 
 async def test_a_refusal_is_listed_with_its_class_and_every_other_notification_with_none(client: AsyncClient) -> None:
-    refusal = {**PROJECT, "class": "access"}  # no banner shows it yet, so the Inbox does
+    refusal = {**PROJECT, "class": "factory", "project": "fact"}  # a project's own is in its banner alone
     refused = {
         "notification_type": "error",
-        "project": "fact",
         "title": "refused",
-        "dedupe_key": "version_refused:fact:a:",
+        "dedupe_key": "factory_refused:harness:codex",
     }
     assert (
         await client.post("/api/v1/notifications", json={**refused, "refusal": refusal})
@@ -44,7 +43,7 @@ async def test_a_refusal_is_listed_with_its_class_and_every_other_notification_w
 
     listed = (await client.get("/api/v1/notifications")).json()["items"]
 
-    assert {n["dedupe_key"]: n["refusal"] for n in listed} == {"version_refused:fact:a:": refusal, "other": None}
+    assert {n["dedupe_key"]: n["refusal"] for n in listed} == {"factory_refused:harness:codex": refusal, "other": None}
 
 
 async def test_a_factory_problem_sent_again_after_it_was_resolved_is_back_in_the_inbox(

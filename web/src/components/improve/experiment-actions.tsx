@@ -6,12 +6,13 @@ import { useAnalyzeExperiment } from "@/api/improve-queries";
 import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
 import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { Icon } from "@/components/icons";
+import { ResultsChatButton } from "@/components/results-chat/results-chat-button";
 import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 
 // An experiment's actions, for its header (docs/spec/experiments.md, Experiments): Analyze, the main one, which has the
 // experiment's scorers score the runs they never did, then starts a run of fact's built-in `analyze`, in fact or with
-// the person's agent (`AgentSplitButton`); Compare, which opens New comparison with the experiment chosen; and Run on a
+// the person's agent (`AgentSplitButton`); Chat, on its results; Compare, which opens New comparison with the experiment chosen; and Run on a
 // task. Ship and Drop are beside the report (`Decide`).
 
 type Detail = Schemas["ExperimentDetail"];
@@ -60,6 +61,10 @@ export function useExperimentActions({
     ),
     more: (
       <>
+        <ResultsChatButton
+          project={project}
+          about={{ subject: "experiment", name: experiment.name }}
+        />
         <Button
           writes
           variant="secondary"

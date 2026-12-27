@@ -6,6 +6,8 @@ The rules are the GitHub Issues source's (`fact.core.tasks.github_issues`), read
 - A task's dependencies are its blocked-by links and `Depends on` lines, its open sub-issues, and every ancestor's
   blocked-by links and `Depends on` lines. One is done when its row is closed as completed (or with no reason); a
   dependency the mirror lacks, or has not read yet, is not done. An internal task's `waiting_on` is as stored.
+- `waits_on_hidden`: the issue has a blocker or sub-issue GitHub does not show fact, or an ancestor such a blocker. No
+  key can name it, so it blocks the task beside `waiting_on`.
 - An issue's `gated_by` is its nearest ancestor not marked ready (`not_ready_ancestor`): its label gates the issue.
 - `waits_on_open` and `waits_on_sub_issues` say of `waiting_on` what a query cannot read of a JSON list: whether one of
   them is still open, and whether all are the task's own open sub-issues.
@@ -22,11 +24,19 @@ from fact.api.mirror.links import MAX_ANCESTORS
 from fact.core.benchmarks import is_benchmark_task
 from fact.core.scorers import is_scorer_task
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import is_analyze_task, is_gate_chat_task, is_internal, is_issue, is_session_task
+from fact.core.tasks import (
+    is_analyze_task,
+    is_gate_chat_task,
+    is_internal,
+    is_issue,
+    is_results_chat_task,
+    is_session_task,
+)
 from fact.core.tasks.github_fields import READY_LABEL, is_human_task, unique_keys
 from sqlalchemy import ColumnElement, String, cast, func, or_
 
 Rows = dict[str, MirroredTask]  # by lower-cased key
+HELD_FOR_HIDDEN = "hidden"  # a row's `held_for` when it was held for a link GitHub does not show, not for a key
 
 
 def seen(row: MirroredTask | None) -> tuple[object, ...] | None:
@@ -34,7 +44,8 @@ def seen(row: MirroredTask | None) -> tuple[object, ...] | None:
     if row is None:
         return None
     labels = sorted(row.labels or [])
-    return row.project, row.state, labels, list(row.waiting_on or []), row.gated_by, row.priority, row.trust
+    waiting = list(row.waiting_on or []), row.waits_on_hidden
+    return row.project, row.state, labels, waiting, row.gated_by, row.priority, row.trust
 
 
 def has_label(row: MirroredTask, name: str) -> bool:
@@ -57,7 +68,8 @@ def is_marked_ready(row: MirroredTask) -> bool:
             return False
         if is_analyze_task(row.key):  # started by Analyze or its experiment's cron alone (`fact.api.analyses`)
             return False
-        if is_gate_chat_task(row.key):  # started by Chat on its gate's card alone (`fact.api.gate_chats`)
+        # started by Chat alone, on its gate's card or its subject's page (`fact.api.gate_chats`, `results_chats`)
+        if is_gate_chat_task(row.key) or is_results_chat_task(row.key):
             return False
         return (row.cron is None and not is_session_task(row.key)) or row.due_since is not None
     return is_issue(row.key) and not is_human(row) and has_label(row, READY_LABEL)
@@ -118,7 +130,7 @@ def human_waits_on(row: MirroredTask, rows: Rows) -> list[str]:
 
 def human_waits(row: MirroredTask, rows: Rows) -> bool:
     """Whether the row is a human task not due yet: it shows planned, and sends no `task_held` until it is due."""
-    return is_human(row) and bool(human_waits_on(row, rows))
+    return is_human(row) and (bool(row.waits_on_hidden) or bool(human_waits_on(row, rows)))
 
 
 def closed_unfinished(row: MirroredTask, rows: Rows) -> list[str]:
@@ -143,21 +155,35 @@ def computed_waiting_on(row: MirroredTask, rows: Rows) -> list[str]:
     return [d for d in dependencies(row, rows) if not is_done(rows.get(d.lower()))]
 
 
+def waits_on_hidden(row: MirroredTask, rows: Rows) -> bool:
+    """Whether the row has a hidden blocker or sub-issue, or an ancestor a hidden blocker (never its sub-issue)."""
+    if row.hidden_blocker or row.hidden_sub_issue:
+        return True
+    return any((above := rows.get(a.lower())) is not None and above.hidden_blocker for a in ancestors(row, rows))
+
+
 def open_subs(row: MirroredTask, rows: Rows) -> list[str]:
     """Return the row's sub-issues not closed; one the mirror lacks counts as open."""
     return [k for k in row.sub_issues if (sub := rows.get(k.lower())) is None or sub.state != "closed"]
 
 
 def set_blocking(row: MirroredTask, rows: Rows) -> None:
-    """Set what blocks the row (`waiting_on`, `gated_by`, `waits_on_*`), assigning only values that changed."""
+    """
+    Set what blocks the row (`waiting_on`, `gated_by`, `waits_on_*`), assigning only values that changed.
+
+    A row no longer waiting on a hidden link forgets it was held for one: another, later, holds it again.
+    """
     waiting = computed_waiting_on(row, rows)
-    subs = {k.lower() for k in open_subs(row, rows)}
+    subs, hidden = {k.lower() for k in open_subs(row, rows)}, waits_on_hidden(row, rows)
     values = {
         "waiting_on": waiting,
         "gated_by": not_ready_ancestor(row, rows) if is_issue(row.key) else None,
-        "waits_on_open": any((dep := rows.get(k.lower())) is None or dep.state != "closed" for k in waiting),
-        "waits_on_sub_issues": bool(waiting) and all(k.lower() in subs for k in waiting),
+        "waits_on_hidden": hidden,
+        "waits_on_open": hidden or any((dep := rows.get(k.lower())) is None or dep.state != "closed" for k in waiting),
+        "waits_on_sub_issues": bool(waiting) and not hidden and all(k.lower() in subs for k in waiting),
     }
+    if not hidden and row.held_for == HELD_FOR_HIDDEN:
+        values["held_for"] = None
     for name, value in values.items():
         if getattr(row, name) != value:
             setattr(row, name, value)

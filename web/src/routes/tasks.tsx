@@ -121,7 +121,7 @@ export function TasksPage({
   );
 }
 
-/** One task's page at `/<project>/tasks/<key>`; its header is the task's own (`TaskDetail`). A session task's is its planning view. */
+/** One task's page at `/<project>/tasks/<key>`; its header is the task's own (`TaskDetail`). A session task's is its chat. */
 export function TaskPage({ project, taskKey }: { project: string; taskKey: string }) {
   if (isSessionTaskKey(taskKey)) {
     return (

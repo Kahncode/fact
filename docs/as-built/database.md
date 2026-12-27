@@ -22,7 +22,7 @@ Only types both databases have are used: strings, text, integers, floats, `Numer
 
 Timestamps are aware UTC. The models' shared `UTCDateTime` column reads them back so, because SQLite drops the zone.
 
-Enums are stored as plain strings with no database check (`core/src/fact/core/enums.py`), so a value the code retires stays readable on old rows.
+Enums are stored as plain strings with no database check (`core/src/fact/core/enums.py`), so a value the code retires stays on old rows. The API's answers give most of them as enums, and fail on a stored value outside its enum: before retiring a value, read [The published API](api.md#the-published-api).
 
 Runs and steps have random hex ids; most other tables have integer ids. Constraints follow a naming convention, which keeps migrations predictable on both databases.
 
@@ -124,7 +124,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 ### Run
 
 - `workflow_id`: the Temporal workflow's id, unique.
-- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat). Never scored, in an experiment or benchmarked.
+- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat, a chat on results). Never scored, in an experiment or benchmarked.
 - `trigger`: `manual`, `scheduler`, `plan`, `restart`, `score` or `benchmark`. A manual start resets the scheduler's failure count; a restart does not.
 - `started_by`, `started_by_user`: `person` or `scheduler` (the factory itself, a restart included), and which person.
 - `worker_version`, `home_sha`, `fact_version`, `config_version`: the version that ran it, down to the tree hash of its `.fact/`.
@@ -158,13 +158,14 @@ A project's Temporal namespace is not stored: it derives from the name.
 ### Output
 
 - `key`: unique within the run, such as `change_set`.
-- `output_type`: a change set, a deployment, tasks, a proposal, a project, a saved session, a dry run's result, scores or a report.
+- `output_type`: a change set, a deployment, tasks, a proposal, a project, a saved session, a dry run's result, scores, a report, a session's last action or the ending a person took in a [chat on results](builtin-workflows.md#its-endings).
 - `state`, `pushed`, `url`, `data`: a change set's state is `open`, `merged` or `closed`, and its pull requests are in `data`.
 
 ### Notification
 
 - `notification_type`, `severity`: each type has a default severity its sender may override.
 - `dedupe_key`: unique, so one notification exists per run state however often it is sent.
+- `held_reason`, `review_reasons`: why a `task_held` holds its task and why a `prs_ready` needs a review, apart from the text; empty on the others, and when the sender gave none.
 - `run_id`, `project_id`, `task_key`: what it is about; each may be empty.
 - `read_at`, `resolved_at`: a person saw it, and what it asked for no longer applies ([gates and notifications](gates-and-notifications.md)).
 
@@ -185,6 +186,7 @@ Why a table of its own: `audit_log.actor` is a person and never empty, and makin
 - `shared`, `stopped`: whether other pools share its slots, and whether it said it stopped.
 - `slots`, `free`, `taken`: what it advertised, and the starts given to it since, so capacity is `free - taken` until the next heartbeat.
 - `hold`: why it advertises no free slot, such as Docker being down.
+- `serving_state`: `loading`, `failed` or `stopped` when the hold is that the pool's project does not run on it, else NULL.
 - `harness_sign_ins`: by harness the machine runs, `subscription`, `api key` or `missing`, never a value.
 - `missing_secrets`: unused, and kept because dropping a column is a breaking migration.
 
@@ -220,6 +222,6 @@ Migrations are additive, because two worker generations share one database durin
 
 ## Tests on Postgres
 
-The tests run on SQLite. With `FACT_TEST_DATABASE_URL` naming a Postgres server, each core and API database test gets a database of its own there, dropped afterwards, as in CI's `postgres` job (3 shards, `testing/shard.py`).
+The tests run on SQLite. With `FACT_TEST_DATABASE_URL` naming a Postgres server, each core and API database test gets a database of its own there, dropped afterwards, as in CI's `postgres` job (2 shards, `testing/shard.py`).
 
 API tests get a copy of a database migrated once per session: copying a template is much faster than migrating each time. Tests of one engine's own mechanics run only on that engine.

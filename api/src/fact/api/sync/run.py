@@ -49,8 +49,7 @@ from fact.api.chat_open_notifications import notify_open_chats
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.human_tasks import notify_due
 from fact.api.mirror.conflicts import committed, is_conflict
-from fact.api.mirror.repos import synced_repos
-from fact.api.mirror.store import aware
+from fact.api.mirror.repos import links_reach_all, synced_repos
 from fact.api.mirror.to_read import due_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.project_access import Limits, Refreshed, refresh_pairs, stale_pairs
@@ -148,7 +147,7 @@ async def _by_last_comparison(ctx: SyncContext) -> list[str]:
     await ctx.session.commit()  # no transaction is open while GitHub answers
     repos = [repo for repo, _ in ctx.synced.github.values() if repo.lower() not in ctx.synced.asleep]
     never = datetime.min.replace(tzinfo=UTC)
-    return sorted(repos, key=lambda repo: aware(compared.get(repo)) or never)
+    return sorted(repos, key=lambda repo: compared.get(repo) or never)
 
 
 async def _compare(ctx: SyncContext, report: SyncReport) -> None:
@@ -184,9 +183,11 @@ async def _github(
     await _changes(ctx, report)
     await _compare(ctx, report)
     await ctx.claim("")  # no repository is listed past here
+    # asked before the list is read; a pass about one project does not know every repository the others sync
+    links_whole = only is None and await links_reach_all(ctx.session, ctx.synced)
     await _read_list(ctx, report, reader, all_due=only is None)
     report.closed_parents = await close_finished_parents(ctx.session, ctx.app, ctx.synced)
-    report.held = await hold_unreadable(ctx.session, ctx.app, ctx.synced)
+    report.held = await hold_unreadable(ctx.session, ctx.app, ctx.synced, links_whole=links_whole)
     report.held += await hold_untrusted(ctx.session, ctx.app, ctx.synced)
     report.pull_requests = await read_pull_requests(ctx, skip)
     report.finished &= report.pull_requests.finished

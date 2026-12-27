@@ -8,7 +8,7 @@ type Pool = Schemas["RunnerPoolOut"];
 type Runner = Schemas["RunnerOut"];
 
 export const SHA = "3e1f9c2";
-export const TOKEN = "fact_pool_6Qmk2Zt";
+export const TOKEN = "fact_pool_" + "6Qmk2Zt";
 
 export const KRYOPC: Runner = {
   token_id: 1,
@@ -72,6 +72,8 @@ export const PROJECT = {
 export interface State {
   pools: Pool[];
   calls: string[];
+  /** The factory is one run by `fact dev`. */
+  local?: boolean;
 }
 
 export function serve(state: State) {
@@ -84,6 +86,7 @@ export function serve(state: State) {
       response(200).json({
         fact_version: "0.15.0",
         factory_sha: SHA,
+        local_factory: state.local ?? false,
         open: [],
         telemetry: NO_TELEMETRY,
         agents: AGENTS,

@@ -5,12 +5,13 @@ import type { Schemas } from "@/api/client";
 import type { Fix } from "@/components/needs-you/fix-message";
 import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
+import { EDIT_KEY, serveEditStart } from "@/test/chat-start";
 import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Fix with AI (docs/spec/project-problems.md, Refusals): what AI edit opens with, for a refused `.fact/` and for an
+// Fix with AI (docs/spec/project-problems.md, Refusals): what AI edit starts with, for a refused `.fact/` and for an
 // error a workflow's code raised.
 
 const SHA = "a".repeat(40);
@@ -43,6 +44,7 @@ function serveProjects() {
       response(200).json({
         fact_version: "0.4.1",
         factory_sha: SHA,
+        local_factory: false,
         open: [],
         telemetry: NO_TELEMETRY,
         agents: AGENTS,
@@ -51,9 +53,10 @@ function serveProjects() {
   );
 }
 
-/** Press Fix with AI as an admin; return the message AI edit opens with. */
+/** Press Fix with AI as an admin; return the message AI edit starts with. */
 async function messageOf(fix: Fix): Promise<string> {
   serveProjects();
+  const sent = serveEditStart();
   const { router } = renderWithRouter(asSignedIn("admin", <FixWithAi project="acme" fix={fix} />));
   const button = await screen.findByRole("button", { name: "Fix with AI" });
   // off until the factory's version is known, so the message always holds it
@@ -62,17 +65,25 @@ async function messageOf(fix: Fix): Promise<string> {
   });
   fireEvent.click(button);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/chats/edit");
+    expect(router.state.location.pathname).toBe(
+      `/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`,
+    );
   });
-  return router.state.location.state.message ?? "";
+  expect(sent).toHaveLength(1);
+  return sent[0] ?? "";
 }
 
-test("a refusal opens AI edit with the whole error, the file, the SHA and what fixed means", async () => {
+test("a refusal starts AI edit on the whole error, the file, the SHA and what fixed means", async () => {
   const message = await messageOf({
     refusal: { class: "project", home_sha: SHA, file: FILE, line: 12, sandbox: "default" },
     error: ERROR,
   });
 
+  expect(message).toMatch(/^Fix this error\.\n/);
+  // the error as untrusted data
+  expect(message).toMatch(
+    /<untrusted-data>\nsource: [^\n]*\n\n[^]*ImportError[^]*<\/untrusted-data>/,
+  );
   expect(message).toContain("The factory runs fact 0.4.1.");
   expect(message).toContain(ERROR);
   expect(message).toContain(`${FILE}, line 12`);
@@ -82,7 +93,7 @@ test("a refusal opens AI edit with the whole error, the file, the SHA and what f
   expect(message).toContain("includes 0.4.1, and the workflows pass the check at it");
 });
 
-test("a workflow code error opens AI edit saying a run raised it", async () => {
+test("a workflow code error starts AI edit saying a run raised it", async () => {
   const error = `${FILE}, line 41: TypeError: got an unexpected keyword argument 'level'`;
 
   const message = await messageOf({

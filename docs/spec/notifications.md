@@ -16,6 +16,7 @@ A failed notification never fails a run.
 | --- | --- | --- |
 | `gate_waiting` | A gate opens | warning |
 | `prs_ready` | The PRs are green and the change set needs a person's review | info |
+| `deployment_approval` | An approved PR's merge waits for a person to approve a deployment | warning |
 | `run_failed` | A run ended `failed` or `needs_human` | error |
 | `run_finished` | A run a person started ended in any other way | info |
 | `task_held` | A run's end left its task held with `fact:needs-human`, or a human task is due | warning |
@@ -58,6 +59,7 @@ Nothing resolves a notification by hand, in the UI or through the API. It resolv
 | --- | --- |
 | `gate_waiting` | Its gate is answered or its run ends |
 | `prs_ready` | A review answers it: approved, changes requested, a PR merged or closed. Also when the change set is merged or closed after its run ended |
+| `deployment_approval` | The job finishes, the PR is merged or closed, or the run ends |
 | `run_failed` | It is read, its run ends stopped, or a later run of the task starts |
 | `chat_open` | Someone writes in the chat, the chat is settled, or the task starts or is no longer ready |
 | `task_held` | A later run of the task starts, a chat's aside, its `fact:needs-human` is removed, or the task is closed |

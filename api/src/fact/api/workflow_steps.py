@@ -159,15 +159,6 @@ def _resolved(
     return steps
 
 
-def change_set_settings(source: str) -> dict[str, list[ChangeSetSettings]]:
-    """
-    Return each workflow's `ChangeSet` steps declared in one workflow file's source, by workflow name.
-
-    A file that does not parse declares nothing here (`fact.sdk.check` reports it).
-    """
-    return {name: code.change_sets for name, code in workflow_change_sets({"": source}).items()}
-
-
 def workflow_change_sets(sources: Mapping[str, str]) -> dict[str, WorkflowCode]:
     """
     Return every workflow the files' sources (by file name) declare, by workflow name, with its `ChangeSet` steps.

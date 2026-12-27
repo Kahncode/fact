@@ -41,7 +41,7 @@ async def test_a_restarted_runner_still_holds_its_workspaces_until_their_runs_cl
     Slots(POOL, MachineSlots(2), path).claim("r2", "wf-2")
     temporal = _Temporal({"wf-1": WorkflowExecutionStatus.FAILED, "wf-2": WorkflowExecutionStatus.RUNNING})
 
-    restarted = Slots(POOL, MachineSlots(2), path, [temporal])  # type: ignore[list-item]
+    restarted = Slots(POOL, MachineSlots(2), path, [temporal])
     assert restarted.free() == 0
     await restarted.reconcile()  # r1 failed without a teardown: its files stay, its slot goes
 
@@ -56,7 +56,7 @@ async def test_a_held_run_is_looked_for_in_each_namespace_its_pools_runs_live_in
     project = _Temporal({"wf-own": WorkflowExecutionStatus.RUNNING})
     factory = _Temporal({"wf-edit": WorkflowExecutionStatus.RUNNING})  # an AI edit on the pool: the factory's
 
-    restarted = Slots(POOL, MachineSlots(3), path, [project, factory])  # type: ignore[list-item]
+    restarted = Slots(POOL, MachineSlots(3), path, [project, factory])
     await restarted.reconcile()
 
     assert restarted.held == {"edit": "wf-edit", "own": "wf-own"}  # only the one no namespace has is freed
@@ -67,7 +67,7 @@ async def test_a_closed_run_s_slot_is_freed_at_the_next_check_while_others_are_f
     now = [0.0]
     machine = MachineSlots(5, clock=lambda: now[0])
     closed = _Temporal({"wf-1": WorkflowExecutionStatus.FAILED})
-    slots = Slots(POOL, machine, tmp_path / "slots.json", [closed])  # type: ignore[list-item]
+    slots = Slots(POOL, machine, tmp_path / "slots.json", [closed])
     await machine.reconcile_when_due()
     slots.claim("r1", "wf-1")
 

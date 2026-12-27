@@ -48,7 +48,7 @@
     {
       state: "Needs instruction",
       row: { key: "#245", look: "instruction", ask: "Which login provider comes first?", priority: "medium", age: "4 min", unread: true },
-      pane: { stage: "Plan", attempt: 1, title: "Add a second login provider needs your answer", run: run("waiting", "waiting at Plan", "run_01JF3S2A"), card: (o) => gateCard("instruction", "Which login provider comes first? Google covers most of the sign-ups we saw; GitLab is what two teams asked for.", { choices: ["Google first", "GitLab first"], ...o }) },
+      pane: { stage: "Plan", attempt: 1, title: "Add a second login provider needs your answer", run: run("waiting", "waiting at Plan", "run_01JF3S2A"), card: (o) => gateCard("instruction", "Which login provider comes first? Google covers most of the sign-ups we saw; GitLab is what two teams asked for.", o) },
     },
     {
       state: "Checks out of fixes",

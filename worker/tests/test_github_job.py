@@ -91,6 +91,7 @@ async def test_in_job_mode_command_output_and_a_logged_token_reach_only_the_jobs
     assert all(line in kept for line in (f"compiled {TOKEN}", f"warning {TOKEN}", f"a stray print {TOKEN}"))
 
 
+@pytest.mark.real_betterleaks
 def test_a_public_value_holding_a_token_is_never_printed() -> None:
     # identifier-shaped: only the scan finds it
     token = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"
@@ -107,6 +108,7 @@ class _Exchange:
         return JobCredentials(RUN, "acme", jwt, "fact_run_session")
 
 
+@pytest.mark.real_betterleaks
 async def test_a_job_that_fails_unexpectedly_exits_1_and_uploads_why_never_printing_it(
     settings: Settings, tmp_path: Path, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -162,6 +164,30 @@ async def test_the_job_takes_the_projects_actions_secrets_out_of_its_environment
 
     assert seen[0].secrets == actions  # its version is checked and its harnesses filled from them
     assert JOB_SECRETS_VAR not in os.environ  # no command the job starts inherits them
+
+
+async def test_the_job_connects_to_its_projects_namespace_with_its_own_credential(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connected: list[dict[str, str]] = []
+
+    async def load(*_: object) -> None:
+        return None
+
+    async def connect(_settings: Settings, **options: str) -> None:
+        connected.append(options)
+        msg = "stop here"
+        raise RuntimeError(msg)
+
+    store = httpx.MockTransport(lambda _: httpx.Response(200, json={"url": "http://store/job.log"}))
+    monkeypatch.setattr(github_job_role, "JobJwts", _Exchange)
+    monkeypatch.setattr(github_job_role, "api_http", lambda *_: httpx.AsyncClient(transport=store))
+    monkeypatch.setattr(github_job_role, "load_version", load)
+    monkeypatch.setattr(github_job_role, "connect", connect)
+
+    await run_github_job(GitHubJobOptions(RUN, "f" * 40, "b" * 40, "acme/home", tmp_path), settings)
+
+    assert connected == [{"api_key": "temporal-jwt", "namespace": "fact-acme"}]
 
 
 @pytest.mark.usefixtures("runs_local")  # the home's pool runs `local`: loaded, then refused as no github pool

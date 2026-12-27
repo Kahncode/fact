@@ -30,5 +30,5 @@ export const SCHEDULE = {
 } satisfies Task["schedule"];
 
 export const held = (fields: Partial<Task>) => task({ queue: "held", position: null, ...fields });
-export const ended = (outcome: string, fields: Partial<Run> = {}) =>
+export const ended = (outcome: Schemas["RunOutcome"], fields: Partial<Run> = {}) =>
   run({ status: "finished", outcome, ...fields });

@@ -75,8 +75,8 @@ async def record_agent(
         inputs["warnings"] = warnings
         for warning in warnings:
             step.log(f"warning: {warning}")
-    instructions = [each.model_dump(mode="json") for each in spec.instructions]
-    await step.record_inputs(inputs, instructions)
+    given = [each.model_dump(mode="json") for each in spec.instructions]
+    await step.record_inputs(inputs, given)
 
 
 async def record_script(step: StepContext, spec: ScriptStepInput) -> None:

@@ -21,7 +21,8 @@ jobs:
     # What a PR touches, so each job below runs only for what it checks. A push to `main` and a run by hand always run
     # every job: the deploy needs them all green. A change that is only docs (docs/, AGENTS.md, CLAUDE.md, READMEs:
     # inert files for agents) runs none, and `ci-ok` passes at once, but for `lint` when it changes AGENTS.md, whose
-    # size `lint` checks (scripts/agents_size.py).
+    # size `lint` checks (scripts/agents_size.py). `lint` also runs for a committed pencil mask, which it checks against
+    # its source (scripts/pencil_masks.py).
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -29,6 +30,7 @@ jobs:
     outputs:
       python: ${{ github.event_name != 'pull_request' || steps.filter.outputs.python == 'true' }}
       agents: ${{ github.event_name != 'pull_request' || steps.touched.outputs.agents == 'true' }}
+      masks: ${{ github.event_name != 'pull_request' || steps.touched.outputs.masks == 'true' }}
       web: ${{ github.event_name != 'pull_request' || steps.touched.outputs.web == 'true' }}
       temporal: ${{ github.event_name != 'pull_request' || steps.touched.outputs.temporal == 'true' }}
       windows: ${{ github.event_name != 'pull_request' || steps.touched.outputs.windows == 'true' }}
@@ -66,6 +68,9 @@ jobs:
           filters: |
             agents:
               - "AGENTS.md"
+            masks:
+              - "web/public/brand/pencil/**"
+              - "site/src/assets/pencil/**"
             web:
               - "web/**"
               - "api/**"
@@ -76,6 +81,7 @@ jobs:
               - "pyproject.toml"
               - "uv.lock"
               - ".github/workflows/ci.yaml"
+              - ".github/actions/web/**"
             temporal:
                 - "docker/temporal.Dockerfile"
                 - "deploy/temporal/**"
@@ -114,14 +120,15 @@ jobs:
           tools: betterleaks
       - name: Scan the added commits
         env:
-          RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || github.event_name == 'push' && format('{0}..{1}', github.event.before, github.sha) || '-1' }}
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || github.event_name == 'push' && format('{0}..{1}', github.event.before, github.sha) || 'HEAD^!' }}
         run: |
-          mkdir -p "$RUNNER_TEMP/no-ignore"
-          ~/.fact/tools/betterleaks/*/linux_x64/betterleaks git . --log-opts="$RANGE" --config .github/betterleaks.toml             --ignore-gitleaks-allow --gitleaks-ignore-path "$RUNNER_TEMP/no-ignore" --redact --no-banner --verbose
+          git rev-list "$RANGE" > "$RUNNER_TEMP/commits"
+          ~/.fact/tools/betterleaks/*/linux_x64/betterleaks git . --commit-list-file="$RUNNER_TEMP/commits" \
+            --config .github/betterleaks.toml --no-allow-signatures --redact --no-banner
 
   lint:
     needs: paths
-    if: needs.paths.outputs.python == 'true' || needs.paths.outputs.agents == 'true'
+    if: needs.paths.outputs.python == 'true' || needs.paths.outputs.agents == 'true' || needs.paths.outputs.masks == 'true'
     # The Python checks but the tests, once, on Linux: none of them depends on the OS. The tests are `test` and
     # `test-windows`, below.
     runs-on: ubuntu-latest
@@ -141,7 +148,10 @@ jobs:
       # --no-fix: pyproject.toml's `fix = true` would fix a violation in the runner and pass
       - run: uv run ruff check --no-fix .
       - run: uv run ruff format --check .
-      - run: uv run lint-imports
+      # the types of each package's `src/` ([tool.ty] in pyproject.toml), warnings included
+      - run: uv run ty check
+      # package boundaries, and no import loops inside a package
+      - run: uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml
       # no code file over 300 lines (AGENTS.md, Quality gates); the `web` and `site` jobs run it too
       - run: uv run python scripts/file_lengths.py
       # the root AGENTS.md within 32 KiB (AGENTS.md, Quality gates), on a change of AGENTS.md alone too
@@ -157,7 +167,7 @@ jobs:
       - run: uv run python scripts/pencil_masks.py --check
       # fact's own workflows against this checkout's SDK; projects use .github/actions/check (fact `main` via uvx)
       - run: uv run python -m fact.sdk.check .fact
-      # fact's built-in workflows (edit, analyze, chat), which ship here and every runner serves for its projects
+      # fact's built-in workflows (edit, analyze, chat, results), which ship here and every runner serves for its projects
       - run: uv run python -m fact.sdk.check builtin/.fact
       # the docs for agents match the SDK, the API and the rules, and each example passes fact-check (core/README.md)
       - run: uv run python scripts/agent_docs.py --check
@@ -172,7 +182,7 @@ jobs:
     strategy:
       fail-fast: false  # every shard reports its failures
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2]
     steps:
       # the assets are in git LFS (.gitattributes): check their files out, not their pointers
       - uses: actions/checkout@v4
@@ -196,8 +206,8 @@ jobs:
       # pytest-timeout fails a single deadlocked test after 60 s (pyproject.toml), but only once the test's thread is
       # back in Python: a test stuck past 120 s (in native code, say) gets every thread's stack dumped to the log by
       # pytest's faulthandler, so the hang has a cause. `timeout-minutes` caps anything still stuck, which otherwise
-      # runs until GitHub's 6 h job limit. With 2 shards the slower one took up to 6 min on a slow runner; a hang
-      # still ends the run within 10 min.
+      # runs until GitHub's 6 h job limit: a hang still ends the run within 10 min. A shard's pytest takes about 4 min;
+      # no more shards than needed, as jobs past GitHub's limit at once wait for a runner.
       - run: uv run pytest -n 4 --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30 -o faulthandler_timeout=120
         timeout-minutes: 6
 
@@ -214,7 +224,7 @@ jobs:
     strategy:
       fail-fast: false  # every shard reports its failures
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4]
     steps:
       # the assets are in git LFS (.gitattributes): check their files out, not their pointers
       - uses: actions/checkout@v4
@@ -234,7 +244,7 @@ jobs:
       - uses: ./.github/actions/tools
         with:
           tools: betterleaks temporal-cli temporal-test-server
-      # As `test`'s, with Windows' slower tests: a shard's pytest takes 3.5 to 4 min (more shards rather than a longer
+      # As `test`'s, with Windows' slower tests: a shard's pytest takes about 4 min (more shards rather than a longer
       # cap keep the run within 10 min); `--durations=30` names the slowest tests in the log.
       - run: uv run pytest -n 4 --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30 -o faulthandler_timeout=120
         timeout-minutes: 7
@@ -250,7 +260,7 @@ jobs:
     strategy:
       fail-fast: false  # every shard reports its failures
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2]
     services:
       postgres:
         image: postgres:17
@@ -286,8 +296,8 @@ jobs:
   web:
     needs: paths
     if: needs.paths.outputs.web == 'true'
-    # The UI's checks: lint, types, unit tests, the generated API types against api/openapi.json, the build, and
-    # the Playwright scenarios against a seeded API (scripts/seeded_api.py, hence uv).
+    # The UI's checks in three jobs, as one after the other they were every pull request's longest wait: here lint, types,
+    # the generated API types against api/openapi.json and the build; `web-tests` and `web-e2e` below.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -305,40 +315,57 @@ jobs:
           prune-cache: false
           save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: uv sync --locked
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      # corepack installs the pnpm version web/package.json pins
-      - run: corepack enable
-      # pnpm's store from GitHub's cache, per lockfile, so an unchanged one downloads no package: a pull request only
-      # reads it, `main` writes it on a miss
-      - id: pnpm-store
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - id: pnpm-cache
-        uses: actions/cache/restore@v6
-        continue-on-error: true
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-web-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
-      - run: pnpm install --frozen-lockfile
-      - if: steps.pnpm-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v6
-        continue-on-error: true
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-web-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+      - uses: ./.github/actions/web
       # no code file over 300 lines (AGENTS.md, Quality gates), for a change under web/ alone
       - run: uv run --no-project python ../scripts/file_lengths.py
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
       # Fails when api/openapi.json changed without `pnpm gen:api`
       - run: pnpm gen:api:check
       # Fails when web/design/tokens.json changed without `scripts/design_system.py` (the `lint` job skips a change
       # under web/ alone)
       - run: uv run python ../scripts/design_system.py --check
       - run: pnpm build
-      # The browser download is most of this job's time: cache it per Playwright version (a new one is a new key; a
+
+  web-tests:
+    needs: paths
+    if: needs.paths.outputs.web == 'true'
+    # The UI's unit and component tests (Vitest).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      # the assets are in git LFS (.gitattributes): check their files out, not their pointers
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: ./.github/actions/web
+      - run: pnpm test
+
+  web-e2e:
+    needs: paths
+    if: needs.paths.outputs.web == 'true'
+    # The Playwright scenarios against a seeded API (scripts/seeded_api.py, hence uv).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      # the assets are in git LFS (.gitattributes): check their files out, not their pointers
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+          # the wheels too (by default it keeps only what it built), so an unchanged uv.lock downloads no package; a
+          # pull request only reads the cache, `main` writes it
+          prune-cache: false
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - run: uv sync --locked
+      - uses: ./.github/actions/web
+      # The browser download is slow: cache it per Playwright version (a new one is a new key; a
       # miss is a normal install). The system libraries are installed on every run. A pull request only reads the
       # cache, `main` writes it.
       - id: playwright
@@ -448,8 +475,8 @@ jobs:
       - run: pnpm build
 
   images:
-    # The Railway images (docs/guides/deploy.md) build, and the api image migrates and serves /health and the UI on
-    # SQLite. Layers come from GitHub's build cache, so a rebuild costs only what changed. A pull request only reads
+    # The Railway images (docs/guides/deploy.md) build: the api image migrates and serves /health and the UI on
+    # SQLite, and the demo image (docs/guides/deploy-demo.md) serves a tiny bundle read only. Layers come from GitHub's build cache, so a rebuild costs only what changed. A pull request only reads
     # it (its layers would serve no other PR): `main` writes it.
     needs: paths
     if: needs.paths.outputs.images == 'true'
@@ -474,6 +501,17 @@ jobs:
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=api,mode=max,ignore-error=true' || '' }}
       - run: uv run --no-project python scripts/image_smoke.py fact-api:ci
         timeout-minutes: 5
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/demo.Dockerfile
+          build-args: FACT_FACTORY_SHA=${{ github.sha }}
+          tags: fact-demo:ci
+          load: true
+          cache-from: type=gha,scope=demo
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=demo,mode=max,ignore-error=true' || '' }}
+      - run: uv run --no-project python scripts/image_smoke.py --demo fact-demo:ci
+        timeout-minutes: 5
 
   temporal-image:
     # The Temporal server with fact's authorizer; its build runs the authorizer's Go tests (5 minutes uncached, and
@@ -496,7 +534,7 @@ jobs:
     # The one check a branch ruleset requires: it always runs, and passes when every job it waits on passed or was
     # skipped by `paths`. A required job that is skipped never reports, so none of them can be required itself.
     if: always()
-    needs: [paths, secrets, lint, test, test-windows, postgres, web, site, images, temporal-image]
+    needs: [paths, secrets, lint, test, test-windows, postgres, web, web-tests, web-e2e, site, images, temporal-image]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
@@ -528,7 +566,7 @@ jobs:
     # Applies the pushed commit's .railway/ (configuration only, every change waiting since the last deploy), then
     # deploys it to `api` and `sync` with `railway redeploy --commit`, which Railway builds and deploys (migrations
     # first, `api`'s preDeploy), and waits until the API runs it. `temporal` is deployed only when its image changed.
-    needs: [changes, lint, test, postgres, web, images, temporal-image]
+    needs: [changes, lint, test, postgres, web, web-tests, web-e2e, images, temporal-image]
     if: needs.changes.outputs.version == 'true'
     runs-on: ubuntu-latest
     environment: production  # holds the RAILWAY_TOKEN and SUPABASE_ACCESS_TOKEN secrets, the SUPABASE_PROJECT_REF variable

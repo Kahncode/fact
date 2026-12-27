@@ -4,14 +4,15 @@ from collections.abc import Sequence
 from typing import Annotated
 
 from fact.api import analytics_runs
-from fact.api.auth import RUNNER, USER
-from fact.api.auth.policy import project, runner
-from fact.api.auth.resolvers import by_run
+from fact.api.auth import RUNNER
+from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
+from fact.api.lookups import run_or_404
 from fact.api.notification_resolve import output_recorded
 from fact.api.repository_confirmations import outside_project
 from fact.api.run_schemas import OutputIn, OutputOut
+from fact.core.change_set_data import named_repositories
 from fact.core.enums import OutputType
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, RunOutputRow
@@ -46,8 +47,7 @@ async def record_output(run_id: str, key: Key, body: OutputIn, request: Request,
     A change set recorded `merged` or `closed` resolves the run's `prs_ready`. One naming a repository that is none of
     the project's is refused (403): a run gets no token to open a PR there.
     """
-    if (run := await session.get(Run, run_id)) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     if outside := await outside_repositories(session, run, body):
         detail = f"not a repository of the run's project: {', '.join(outside)}"
@@ -57,8 +57,7 @@ async def record_output(run_id: str, key: Key, body: OutputIn, request: Request,
 
 async def outside_repositories(session: AsyncSession, run: Run, body: OutputIn) -> list[str]:
     """Return the repositories a change set's PRs name that are none of the run's project's; [] for another output."""
-    prs = body.data.get("prs") if body.output_type == OutputType.CHANGE_SET else None
-    repos = [str(pr["repo"]) for pr in prs if isinstance(pr, dict) and "repo" in pr] if isinstance(prs, list) else []
+    repos = named_repositories(body.data) if body.output_type == OutputType.CHANGE_SET else []
     owner = await session.get(Project, run.project_id) if repos else None
     return await outside_project(session, owner, repos) if owner is not None else []
 
@@ -92,24 +91,6 @@ async def save_output(session: AsyncSession, run_id: str, key: str, body: Output
     await analytics_runs.change_set_merged(session, row, was)
     await session.commit()
     return row
-
-
-@router.get("/runs/{run_id}/outputs", dependencies=[USER, project("read", by_run(), anonymous=True)])
-async def list_outputs(run_id: str, session: Session) -> list[OutputOut]:
-    if await session.get(Run, run_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
-    return (await outputs_by_run(session, [run_id])).get(run_id, [])
-
-
-@router.get("/runs/{run_id}/outputs/{key}", dependencies=[USER, project("read", by_run(), anonymous=True)])
-async def get_output(run_id: str, key: Key, session: Session) -> OutputOut:
-    """Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none."""
-    if await session.get(Run, run_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
-    row = await _output(session, run_id, key)
-    if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Run {run_id} has no output {key!r}")
-    return OutputOut.model_validate(row)
 
 
 async def _output(session: AsyncSession, run_id: str, key: str) -> RunOutputRow | None:

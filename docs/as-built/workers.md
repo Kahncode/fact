@@ -36,7 +36,7 @@ A runner serves exactly the pools of its `runner.pools` settings and its `--pool
 
 A pool with a `runner.pools` entry runs as the entry says: `type` `docker` (the default) or `local`, and for `docker` the limits `memory`, `cpus`, `pids`, `run_args` and `allow_unsafe_sandbox_args` (a workflow's `sandbox_args` that weaken the isolation pass, [sandboxes](sandboxes.md)). A `local` entry that sets one of these limits is refused. A bare `--pool` runs `docker` with fact's default limits.
 
-A runner reads its settings again within a second of a change to its home's files (and every minute whatever their times say), and wakes its heartbeat, and its config round for a pool added, so a pool joined is advertised and loaded at once, and the versions already running start their workers on it in the same round (`worker/src/fact/worker/joined_pools.py`); no change needs a restart ([the factory CLI](factory-cli.md), The runner home). Settings that do not read change nothing.
+A runner reads its settings again within a second of a change to its home's files (and every minute whatever their times say), and wakes its heartbeat, and its config round for a pool added, so a pool joined is advertised and loaded at once, and the versions already running start their workers on it in the same round (`worker/src/fact/worker/joined_pools.py`); no change needs a restart, and one made while the runner still loads its first projects is read once they are loaded ([the runner home](runner-setup.md#the-runner-home)). Settings that do not read change nothing.
 
 New slots and sandbox limits apply at once, the limits to the containers started from then on.
 
@@ -141,6 +141,8 @@ None of the `record_*` activities, `notify`, `report_status` and `write_handoff`
 A failure to record a run's start or end is a warning, never the run's failure. `record_output` and `record_message` write by key, so a retry is harmless.
 
 `record_step_outcome` corrects a step after its activity reported it: the outcome and outputs of a `Script` whose result does not match its output model, the tasks an Apply filed, or an interactive turn's timings, which it also logs as one `interactive_turn_timing` event.
+
+Both `record_step_*` activities find the row by `StepResult.step_id`, which the worker sets on every reported step's result, apart from its `outputs`. It is `None` when the API could not create the row, and the correction is then skipped.
 
 `record_step_instructions` replaces a step's list of instructions with every one its session received, its context's and then those taken while it ran. It is called once the step ended, only when some reached the running session.
 

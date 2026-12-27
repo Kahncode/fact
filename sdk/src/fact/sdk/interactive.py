@@ -18,6 +18,8 @@ acts through the `send_message` update (`fact.core.gates.SessionAction`):
   last valid one is the step's current output.
 - **Edit**: the person's whole new output (validated against the step's `output` model) replaces the current one; the
   agent hears of it with the next message, as it heard of its own.
+- **Change**, on a step that discusses first (`Interactive(discusses_first=True)`): the ending the person took, as the next
+  turn's prompt; that turn is the first that may change files.
 - **Pause**: a planning session's run ends at once, as after `idle_stop` (below), with the reason `paused`; any other
   step releases its slot and workspace (the long wait) and waits, and the next message resumes the session on a fresh
   workspace.
@@ -36,8 +38,9 @@ into the work branch sends the agent a turn to resolve it. Such a step takes nei
 - **Finish**: the step ends and returns the last output (None if the agent never gave one).
 
 One action at a time (`fact.sdk.interactive_actions`): while a turn, an Apply or a commit runs, the update is refused,
-but a message: one sent while a turn runs is held (`SessionStatus.queued`, one at most: another replaces it, and the
-update's `SessionAck` says so) and is the next turn's; Cancel drops it. The turn ends with its reply: its checkpoint
+but a message: one sent before the first reply joins the first turn (`fact.sdk.interactive_early`), a later one is held
+(`SessionStatus.queued`, one at most: another replaces it, and the update's `SessionAck` says so) and is the next
+turn's; Cancel drops it. The turn ends with its reply: its checkpoint
 and check run in the background (`fact.sdk.interactive_saves`), the session `waiting` with `saving` on its status. A
 message sent then is recorded at once and its turn starts once they ended; Commit, Pause, Apply and Finish are
 refused until then. A check that failed starts the agent's own turn on it, twice at most per message of the person
@@ -69,7 +72,7 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.conversation import AuthorType
+    from fact.core.conversation import AuthorType, MessageSource
     from fact.core.gates import SessionAction, SessionActionType, SessionPhase, SessionState, SessionStatus
     from fact.core.harness_spec import INSTRUCTIONS
     from fact.sdk import interactive_turns as turns
@@ -77,7 +80,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive_actions import InteractiveActionSteps
     from fact.sdk.interactive_choices import opening_choice
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
-    from fact.sdk.interactive_prompts import opening_prompt, turn_message, with_task_branch
+    from fact.sdk.interactive_early import EarlyMessages
+    from fact.sdk.interactive_prompts import early_heading, opening_prompt, turn_message, with_task_branch
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session
     from fact.sdk.turn_clock import TurnClock
 
@@ -88,16 +92,17 @@ class InteractiveSteps(InteractiveActionSteps):
     ) -> O | None:
         """Run the opening turn, then each action of the person's until Finish or a commit; return the last output."""
         session = Session(step=step, apply=apply, commit=commit, choice=opening_choice(step, self.run.input))
+        session.discussing = step.discusses_first and not self.run.input.changes_files
         self._session = session
-        message = self.run.input.resume_message  # the person's message that resumed a draft, if any
         # the opening turn answers the request that started the run: its draft's restore counts in it
         opening = TurnClock(workflow.info().workflow_start_time)
         self._clock = opening
-        context = await self._opening(session, context)
+        if self.run.input.resumed_session is None:  # a restored draft's agent has already replied: a message is queued
+            takes = self.run.harness(session.harness).can(INSTRUCTIONS)
+            session.early = EarlyMessages(early_heading(self.run.input, takes=takes))
         try:
-            if message is not None:
-                author = message.author or "person"
-                await self._message(session, AuthorType.PERSON, author, message.text, answers=message.answers)
+            await self._first_messages(session)  # before a draft's restore: a message sent during it is taken as sent
+            context = await self._opening(session, context)
             await self._turn(session, context, opening)
             while True:
                 action = await self._next(session)
@@ -106,10 +111,10 @@ class InteractiveSteps(InteractiveActionSteps):
                     continue
                 session.commit_error = None
                 if action.action == SessionActionType.FINISH:
-                    return session.output  # type: ignore[return-value] - always validated as `step.output`
+                    return session.output
                 if action.action == SessionActionType.COMMIT:
                     if await self._commit(session):
-                        return session.output  # type: ignore[return-value] - always validated as `step.output`
+                        return session.output
                     continue
                 if action.action == SessionActionType.APPLY:
                     await self._apply(session)
@@ -141,9 +146,14 @@ class InteractiveSteps(InteractiveActionSteps):
         session.choice = action.choice or session.choice  # its pick runs from its own turn on
         clock = TurnClock(workflow.now())  # the turn is timed from here (`fact.sdk.turn_clock`)
         author = action.author or "person"
-        recorded = self._record_soon(session, AuthorType.PERSON, author, action.text, answers=action.answers)
+        changes = action.action == SessionActionType.CHANGE
+        said, source = (
+            (action.label or action.text, MessageSource.ENDING) if changes else (action.text, MessageSource.SESSION)
+        )
+        recorded = self._record_soon(session, AuthorType.PERSON, author, said, source, answers=action.answers)
         try:
             await self._settle(clock)
+            session.discussing = session.discussing and not changes  # once the last turn's save, read-only, ended
             session.fixes, session.fix_due = 0, False  # a failed check goes with the message: its fixes start over
             session.title_asked = False
             prompt, rules = turn_message(session.notes, action.text, session.instructions)
@@ -159,12 +169,11 @@ class InteractiveSteps(InteractiveActionSteps):
         on every turn (`Session.instructions`).
         """
         run = self.run
-        restored = False
+        takes, restored = run.harness(session.harness).can(INSTRUCTIONS), False
         if session.commit is not None:  # a continued planning session starts from its stored proposal
             context = with_task_branch(run.input, context)  # the branch a run of its task worked on, to read
             session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
             restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
-        takes = run.harness(session.harness).can(INSTRUCTIONS)
         session.instructions = context if takes else None
         return opening_prompt(run.input, context, takes=takes, restored=restored)
 

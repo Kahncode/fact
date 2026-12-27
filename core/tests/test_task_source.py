@@ -16,12 +16,13 @@ from fact.core.tasks import (
     source_for,
 )
 from fact.core.types import Task
+from fake_github_issues import FakeApp, FakeGitHub, issue
 
 
 def _config(*, github: bool = True) -> ProjectConfig:
     fields: dict[str, object] = {
         "name": "p",
-        "fact": "~0.33",
+        "fact": "~0.36",
         "repositories": [{"full_name": "acme/app", "role": "app"}],
     }
     if github:
@@ -116,3 +117,15 @@ def test_source_for_github_needs_a_configured_app() -> None:
     settings = Settings(github_app_id=None, github_app_private_key_path=None)
     with pytest.raises(GitHubAppConfigError):
         source_for(_config(), settings)
+
+
+async def test_a_run_reads_links_with_its_own_token_alone() -> None:
+    github = FakeGitHub()
+    github.add(issue(12), repo="acme/tasks")
+    app = FakeApp(github)
+
+    source = source_for(_config(), Settings(), app=app, link_repos=["acme/other"])
+
+    assert source is not None
+    assert await source.get("gh:acme/tasks#12") is not None
+    assert set(app.token_repos) == {"acme/tasks"}

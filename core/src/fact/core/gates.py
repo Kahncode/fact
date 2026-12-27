@@ -18,25 +18,21 @@ from fact.core.action_steps import ActionProgress
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS
 from fact.core.enums import StepOutcome
+from fact.core.gate_details import GateDetails
 from pydantic import BaseModel, ConfigDict, Field
 
 ANSWER_GATE = "answer_gate"  # update: `GateAnswer` in, nothing out; refused if the gate is not open
 STATUS = "status"  # query: `WorkflowStatus`
-STEER = "steer"  # signal: a person's instruction (str), as `instruct` without its author; what an older API sends
-# signal: a person's instruction (`SteeringInstruction`) for the agent session that is running, else the next one; the
-# API sends `steer` instead to a run of a fact version before `INSTRUCT_SINCE`, whose workflow has no such handler
+# signal: a person's instruction (`SteeringInstruction`) for the agent session that is running, else the next one
 INSTRUCT = "instruct"
-INSTRUCT_SINCE = "0.17.1"
 # signal: the pool (`fact.core.slot_grants.GrantedPool`) in which `start_next` gave the run asking for a slot one
 SLOT_GRANTED = "slot_granted"
 GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a PR or issue: a wait on it polls now
-# update: `SessionAction` in, `SessionAck` out (None from an older workflow), accepted at once; refused unless an
+# update: `SessionAction` in, `SessionAck` out, accepted at once; refused unless an
 # interactive step waits for the person, but a `send` while a turn runs is queued as its next message
 SEND_MESSAGE = "send_message"
-
-# in a gate's `details`: the names its workflow gave its two buttons (`self.gate(..., approve=, decline=)`)
-APPROVE_LABEL = "approve_label"
-DECLINE_LABEL = "decline_label"
+# what a session answers a `change` with once it took one: the API reads it as taken
+ALREADY_CHANGES = "this chat already changes files"
 
 NOTE_MAX_CHARS = 4000
 STEER_MAX_CHARS = 8000
@@ -79,7 +75,7 @@ class OpenGate(_Model):
     stage: str  # the gate's stage id, such as `needs_human` or `plan_approval`
     stage_id: str  # the gate's step is this stage, at `attempt`
     attempt: int
-    details: dict[str, Any] = Field(default_factory=dict)  # small and JSON-serializable, for the person deciding
+    details: GateDetails = Field(default_factory=GateDetails)
     opened_at: datetime
 
 
@@ -87,7 +83,7 @@ class SteeringInstruction(_Model):
     """What Add instruction sends a run (`instruct`): the text, who sent it and when (the API's clock)."""
 
     text: str
-    author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)
+    author: str = Field(max_length=AUTHOR_MAX_CHARS)
     at: datetime | None = None  # None: when the workflow got it
 
 
@@ -102,7 +98,7 @@ class SteeringDelivery(StrEnum):
 
 
 class SteeringStatus(_Model):
-    """One instruction a person sent the run (`instruct`, `steer`) and where it is: queued, or delivered to which session."""
+    """One instruction a person sent the run (`instruct`) and where it is: queued, or delivered to which session."""
 
     id: str  # unique within the run, in the order they came (`i1`, `i2`, ...)
     text: str
@@ -128,6 +124,9 @@ class SessionActionType(StrEnum):
     EDIT = "edit"  # the person's edit of the current output: it replaces it, and the agent hears of it next turn
     COMMIT = "commit"  # a planning session's Commit plan: land the spec, write the tasks, end the step
     PAUSE = "pause"  # a planning session's run ends `stopped`, keeping its draft; another step takes the long wait
+    # the person took an ending that changes files, in a step that discusses first (`Interactive(discusses_first=True)`):
+    # its turns may change files from this one on, whose prompt is `text`; the conversation shows `label`
+    CHANGE = "change"
     CANCEL = "cancel"  # drop the message queued while a turn runs (`SessionStatus.queued`): it never runs
 
 
@@ -136,6 +135,7 @@ class SessionAction(_Model):
 
     action: SessionActionType
     text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a `send`'s message
+    label: str = Field(default="", max_length=100)  # a `change`'s name, as its button said it
     author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)  # who, as the API knows them
     output: dict[str, Any] | None = None  # an `edit`'s whole new output, as JSON data
     # a `send`'s pick among the step's choices (`fact.core.chat_choices`), from its turn on; None: the chat's current one
@@ -218,6 +218,7 @@ class SessionStatus(_Model):
     check_passed: bool | None = None
     check_summary: str | None = None  # what the last check said; None before the first
     phase: SessionPhase | None = None  # while a turn runs (`thinking`): where it is; None otherwise
+    joins_turn: bool = False  # no reply yet: a message sent now joins the running turn, the first, never queued
     queued: QueuedMessage | None = None  # the message sent during the turn, its next one; Cancel drops it
     choice: str | None = None  # the step's choice the chat runs on (`Interactive(choices=...)`); None: it offers none
     # the running action's steps (Commit plan, Open PR), or the last one's until the next starts (`fact.core.action_steps`)
@@ -227,6 +228,8 @@ class SessionStatus(_Model):
     saving: bool = False
     # what the agent asked and the person has not answered: open until their next message; Commit (Open PR) waits for it
     questions: list[ChatQuestion] = Field(default_factory=list)
+    # a step that discusses first has changed nothing yet, and may not before the person's `change`
+    discussing: bool = False
 
 
 class WorkflowStatus(_Model):
@@ -235,7 +238,6 @@ class WorkflowStatus(_Model):
     gate: OpenGate | None = None  # the gate waiting for an answer, if any
     waiting: str | None = None  # why the run waits without a gate, such as waiting for a free slot
     outcomes: list[StageOutcome] = Field(default_factory=list)  # every step that ended, in order
-    instructions: list[str] = Field(default_factory=list)  # steering still queued (no session has it), oldest first
     steering: list[SteeringStatus] = Field(
         default_factory=list
     )  # every instruction sent, queued or delivered, in order

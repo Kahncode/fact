@@ -32,6 +32,7 @@ from fact.core.harness_protocol import (
     ToolResultEvent,
     UsageEvent,
 )
+from fact.core.model_columns import as_utc
 from fact.core.types import Usage
 from fact.harness.notices import UnknownTypes
 from fact.harness.pi.extension import SUBMIT_TOOL
@@ -79,7 +80,7 @@ def limit_resets_at(text: str, now: datetime) -> datetime | None:
         except ValueError:
             at = None
         if at is not None:
-            return at if at.tzinfo else at.replace(tzinfo=UTC)
+            return as_utc(at)
     if (match := _RELATIVE_RE.search(text)) is not None:
         seconds = sum(float(n) * _SECONDS[unit[0].lower()] for n, unit in _DURATION_RE.findall(match.group(1)))
         return now + timedelta(seconds=seconds)

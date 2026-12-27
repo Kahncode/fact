@@ -17,7 +17,6 @@ Each is one file, `.fact/schedules/<name>.yaml`, in the project's home repositor
 | `priority` | Default `high`. At equal priority a due scheduled task goes before every other task ([order](scheduling.md#order)) |
 | `type` | The work type, default `chore` |
 | `complexity` | Default `standard` |
-| `enabled` | Default true; false removes the task, as code |
 
 Why `high`: people rely on a scheduled task coming at its time, and a busy project never reaches its low tasks. They cannot pile up, as each has one run at a time.
 
@@ -25,7 +24,7 @@ It runs on the project's runner pool. `fact.sdk.check` validates each file: the 
 
 Its key is `fact:<project>/<name>`, where `<name>` is the file's stem. Renaming a file makes a new task.
 
-Deleting the file, or `enabled: false`, removes the task from the mirror. A row a run references stays, closed. A file whose key a task fact created already holds is skipped until it is renamed.
+Deleting the file removes the task from the mirror. A row a run references stays, closed. A file whose key a task fact created already holds is skipped until it is renamed.
 
 ## Switching one off
 
@@ -33,7 +32,9 @@ A person turns a scheduled task off and on in the UI, with no commit. Off is `fa
 
 An off task ignores its fires. Nothing becomes due, so turning it on again starts nothing at once.
 
-Why both a switch and `enabled`: the file is the definition, and a toggle in the UI must not need a commit. `enabled: false` stays the off switch in code.
+`fact:planned` on the row is the only switch. A new scheduled task is on.
+
+Why no off switch in the file: two switches can disagree, and a task the file turned off was missing from the UI, where nobody could see it or run it by hand.
 
 ## The mirror row
 
@@ -49,7 +50,7 @@ A fire starts `fire_schedule`, a [built-in workflow](project-config.md#built-in-
 
 A project with no runner connected fires nothing. Its tasks could not run anyway, and a fire missed is caught up as any other ([Due](#due)).
 
-Why Temporal: [the API has no timers](scheduling.md#no-timers-in-the-api), the task sync's hourly pass is too coarse. Temporal times it durably.
+Why Temporal: [the API has no timers](scheduling.md#no-timers-in-the-api), the foreman's hourly pass is too coarse. Temporal times it durably.
 
 Temporal never starts the project's workflow itself, because that would bypass `start_next`, its slots and its caps.
 

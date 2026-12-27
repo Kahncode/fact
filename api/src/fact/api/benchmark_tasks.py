@@ -66,7 +66,7 @@ async def copy_task(  # noqa: PLR0913 - where the task is read from, each a keyw
     if refused is not None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, refused)
     try:
-        found = await find_task(settings, await registered(session), key, project.name, trust=False)
+        found = await find_task(settings, session, await registered(session), key, project.name, trust=False)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     task = found.check.task
@@ -150,6 +150,6 @@ async def delete_benchmark(session: AsyncSession, project: Project, key: str) ->
     """Delete the benchmark task: its row closed `deleted`, its runs and points kept; commits."""
     bench, row = await benchmark_task(session, project, key)
     bench.deleted_at = utcnow()
-    row.state, row.close_reason, row.closed_at = "closed", DELETED, utcnow()
+    row.close(DELETED, utcnow())
     await refresh(session, [key])
     await session.commit()

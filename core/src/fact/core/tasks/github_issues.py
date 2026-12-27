@@ -1,8 +1,8 @@
 """
 GitHub Issues task source: open issues labeled `fact:ready` in one repository are tasks (`gh:owner/repo#12`).
 
-Write-backs (labels, comments, status, closing) are in `github_writes`, the
-Tasks page's listing and views in `github_views`, what applying a planning proposal writes in `github_creates`; the
+An issue's links (parent, blockers, sub-issues) are read in `github_links`; write-backs (labels, comments, status, closing) are in `github_writes`, the
+view of one task in `github_views`, what applying a planning proposal writes in `github_creates`; the
 issue's fields (type, complexity, priority, acceptance criteria, `Depends on` lines) are read in `github_fields`.
 
 - Dependencies come from GitHub's blocked-by links, from `Depends on #n` lines in the body and from the issue's open
@@ -19,7 +19,7 @@ The scheduler never lists issues here: it picks from the task mirror (`fact.api.
 again with `get` before starting it.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -27,7 +27,6 @@ import httpx
 from fact.core.github.access import GitHubAccess
 from fact.core.github.app_models import split_full_name
 from fact.core.github.client import GitHubError, GitHubNotFoundError
-from fact.core.github.pages import pages
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.tasks.base import GITHUB_PREFIX, dependency_key, parse_key
@@ -37,7 +36,6 @@ from fact.core.tasks.github_fields import (
     acceptance_criteria,
     complexity,
     depends_on_lines,
-    has_label,
     is_done,
     issue_key,
     label_names,
@@ -45,6 +43,7 @@ from fact.core.tasks.github_fields import (
     task_type,
     unique_keys,
 )
+from fact.core.tasks.github_links import GitHubIssueLinks, LinksToken
 from fact.core.tasks.github_views import GitHubIssueViews
 from fact.core.tasks.github_writes import GitHubIssueWrites
 from fact.core.tasks.issue_trust import HISTORY_FIELDS, Distrust, IssueHistory, decide, trusted_actors
@@ -59,28 +58,33 @@ HISTORY_QUERY = (
     "  repository(owner: $owner, name: $name) { issue(number: $number) {\n"
     "    labels(first: 100) { nodes { name } }\n    " + HISTORY_FIELDS + "\n  } }\n}"
 )
-MAX_ANCESTORS = 16  # GitHub nests sub-issues 8 levels deep; the bound only guards against a cycle
 
 
-class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates):
+class GitHubIssuesSource(GitHubIssueLinks, GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates):
     """
     Issues of `repo` ("owner/repo") read and written with the App's installation token. Implements `TaskSource`.
+
+    `links` gives the token an issue's parent, blockers and sub-issues are read with: GitHub shows only the linked issues
+    of the repositories a token reaches (`GitHubApp.links_token`).
 
     Issue states, parent and blocked-by links fetched by one instance are reused by it: keep an instance for one read
     (one request or one start), which then asks GitHub for each issue's parent and blockers at most once.
     """
 
-    def __init__(self, repo: str, app: GitHubAccess) -> None:
+    def __init__(self, repo: str, app: GitHubAccess, links: LinksToken | None = None) -> None:
         split_full_name(repo)
         self.repo = repo
         self.app = app
+        self._links = links  # the token links are read with; None: the repository's own (a run's access)
         self._issues: dict[str, dict[str, Any]] = {}  # lower-cased key -> issue, as fetched
         self._parents: dict[str, str | None] = {}  # lower-cased key -> its parent's key; None: a top-level issue
         self._blockers: dict[str, list[str]] = {}  # lower-cased key -> keys of its blocked-by issues
         self._sub_issues: dict[str, list[str]] = {}  # lower-cased key -> keys of its open sub-issues, as last read
+        self._hidden: set[str] = set()  # lower-cased keys of the issues with a blocker GitHub does not show
+        self._hidden_subs: set[str] = set()  # and of those with such a sub-issue
 
     @asynccontextmanager
-    async def _client(self, repo: str) -> AsyncIterator[httpx.AsyncClient]:
+    async def _client(self, repo: str) -> AsyncGenerator[httpx.AsyncClient]:
         token = await self.app.installation_token(repo)
         async with self.app.api_client(token.token) as client:
             yield client
@@ -106,64 +110,6 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
         self._issues[key.lower()] = issue
         return issue
 
-    async def _parent(self, key: str) -> str | None:
-        """Key of issue `key`'s parent (whose issue is remembered), asked once per instance; None without one."""
-        if key.lower() in self._parents:
-            return self._parents[key.lower()]
-        parsed = parse_key(key)
-        assert parsed.repo is not None  # noqa: S101 - a gh key always has one
-        owner, name = split_full_name(parsed.repo)
-        parent: str | None = None
-        try:
-            async with self._client(parsed.repo) as client:
-                parent = self._remember(
-                    (await client.get(f"/repos/{owner}/{name}/issues/{parsed.id}/parent")).json(), parsed.repo
-                )
-        except GitHubNotFoundError:  # a top-level issue, or one on a repository the App cannot read
-            pass
-        self._parents[key.lower()] = parent
-        return parent
-
-    async def _ancestors(self, key: str) -> list[str]:
-        """Keys of issue `key`'s ancestors, nearest first (each one's issue remembered); none for another key."""
-        if parse_key(key).prefix != "gh":
-            return []
-        chain: list[str] = []
-        seen = {key.lower()}
-        current = key
-        for _ in range(MAX_ANCESTORS):
-            parent = await self._parent(current)
-            if parent is None or parent.lower() in seen:
-                break
-            seen.add(parent.lower())
-            chain.append(parent)
-            current = parent
-        return chain
-
-    async def not_ready_ancestor(self, key: str) -> str | None:
-        """Return the nearest ancestor of issue `key` without `fact:ready`; None when all have it, or for another key."""
-        for ancestor in await self._ancestors(key):
-            if not has_label(self._issues.get(ancestor.lower(), {}), READY_LABEL):
-                return ancestor
-        return None
-
-    async def _blocked_by(self, key: str) -> list[str]:
-        """Keys of the issues blocking issue `key`, asked once per instance; none if its repository is unreadable."""
-        if (cached := self._blockers.get(key.lower())) is not None:
-            return cached
-        parsed = parse_key(key)
-        assert parsed.repo is not None  # noqa: S101 - a gh key always has one
-        owner, name = split_full_name(parsed.repo)
-        url = f"/repos/{owner}/{name}/issues/{parsed.id}/dependencies/blocked_by"
-        blockers: list[str] = []
-        try:
-            async with self._client(parsed.repo) as client:
-                blockers = [self._remember(issue, parsed.repo) for issue in await pages(client, url)]
-        except GitHubNotFoundError:  # an ancestor on a repository the App cannot read
-            log.warning("task_blockers_unreadable", task_key=key)
-        self._blockers[key.lower()] = blockers
-        return blockers
-
     async def _own_dependencies(self, key: str, issue: dict[str, Any]) -> list[str]:
         """Return the issue's blocked-by links and `Depends on` lines (not its sub-issues)."""
         body = str(issue.get("body") or "")
@@ -177,32 +123,14 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
                 deps.extend(await self._own_dependencies(ancestor, issue))
         return deps
 
-    async def _open_sub_issues(self, client: httpx.AsyncClient, issue: dict[str, Any]) -> list[str]:
-        """Keys of the issue's open sub-issues; each one's parent is known from here on, without asking GitHub."""
-        own = issue_key(issue, self.repo)
-        summary = issue.get("sub_issues_summary")
-        if isinstance(summary, dict) and not summary.get("total"):
-            self._sub_issues[own.lower()] = []
-            return []  # GitHub says it has none: skip the request
-        owner, name = split_full_name(self.repo)
-        url = f"/repos/{owner}/{name}/issues/{issue['number']}/sub_issues"
-        keys = []
-        for sub in await pages(client, url):
-            key = self._remember(sub, self.repo)
-            self._parents[key.lower()] = own
-            if sub.get("state") == "open":
-                keys.append(key)
-        self._sub_issues[own.lower()] = keys
-        return keys
-
-    async def _task(self, client: httpx.AsyncClient, issue: dict[str, Any]) -> Task:
+    async def _task(self, issue: dict[str, Any]) -> Task:
         body = str(issue.get("body") or "").replace("\r\n", "\n")
         labels = label_names(issue)
         number = int(issue["number"])
         own = f"{GITHUB_PREFIX}{self.repo}#{number}"
         deps = [
             *await self._own_dependencies(own, issue),
-            *await self._open_sub_issues(client, issue),
+            *await self._open_sub_issues(issue),
             *await self._inherited_dependencies(own),
         ]
         return Task(
@@ -233,8 +161,7 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
         issue = await self._issue(key)
         if issue is None or "pull_request" in issue:
             return None
-        async with self._client(self.repo) as client:
-            return await self._task(client, issue)
+        return await self._task(issue)
 
     async def untrusted(self, key: str) -> Distrust | None:
         """

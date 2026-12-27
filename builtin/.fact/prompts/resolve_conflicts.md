@@ -30,4 +30,5 @@ End with the structured answer:
 - `summary`: which files conflicted, and how you resolved each.
 - `blocker`: when blocked, what stopped you and what would unblock it.
 - `question`: when blocked because you need information or a decision only a person can give (the task is unclear, two readings change what gets built): the question to ask them, self-contained, as you would ask it on the issue. fact asks it on the task and resumes this session with the answer. Leave it out for any other blocker.
+- `options`: with a `question` whose answer is one of a few known ones: those 2 to 4, each a short `label` with its `meaning` in a line, and `recommended` on the one you would take. The person answers with one click, or in their own words. Leave it out when the question is open: never invent options to fill it.
 - `retryable`: when blocked, `true` only if the cause was temporary and outside your control (network, rate limit, a flaky service). A conflict that needs a person's choice is never retryable.

@@ -2,7 +2,7 @@
 What `fact runner join`, `configure` and `status` say of this machine's Docker (`connecting-a-runner.md`).
 
 An installed runner on Linux runs a `docker` pool only on rootless Docker or Docker Desktop: a system daemon is as
-powerful as root on the machine. On macOS and Windows Docker always runs in a virtual machine, so any passes.
+powerful as root on the machine. `fact dev`'s runner takes any. On macOS and Windows Docker always runs in a virtual machine, so any passes.
 """
 
 import getpass
@@ -64,10 +64,10 @@ def limits_notice(docker: MachineDocker | None) -> str:
     )
 
 
-def check_docker_pool(pool: str) -> MachineDocker | None:
+def check_docker_pool(pool: str, *, any_docker: bool = False) -> MachineDocker | None:
     """Return this machine's Docker (None: it does not answer); `HomeError`, with the steps, when it is refused."""
     docker = machine_size.docker()
-    if refused(docker):
+    if refused(docker) and not any_docker:
         msg = (
             f"{pool} cannot run in Docker on this machine yet.\n{rootless_steps()}\n\nThen run the same command again."
         )
@@ -75,7 +75,7 @@ def check_docker_pool(pool: str) -> MachineDocker | None:
     return docker
 
 
-def status_notices(docker: MachineDocker | None) -> list[str]:
+def status_notices(docker: MachineDocker | None, *, any_docker: bool = False) -> list[str]:
     """Return what `status` adds once, after the pools: the steps for a refused Docker, or for limits it misses."""
-    notice = rootless_steps() if refused(docker) else limits_notice(docker)
+    notice = rootless_steps() if refused(docker) and not any_docker else limits_notice(docker)
     return ["", *notice.splitlines()] if notice else []

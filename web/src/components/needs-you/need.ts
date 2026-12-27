@@ -1,12 +1,14 @@
 import { createContext } from "react";
 
 import type { Schemas } from "@/api/client";
-import { gateOf, needOfItem, type Notification } from "@/components/inbox/model";
+import { needOfItem, type Notification, type NotificationType } from "@/components/inbox/model";
 
 // What a task or run needs from a person (`TaskNeeds`: its newest open inbox item asking for something), the one input
 // of the Needs you card wherever it shows.
 
-export type Need = Schemas["TaskNeeds"] & {
+export type Need = Omit<Schemas["TaskNeeds"], "notification_type"> & {
+  /** Any text: an inbox item's may be one fact no longer has. */
+  notification_type: string;
   /** A refused version's: whose problem it is (an inbox item's `refusal`). */
   refusal?: Schemas["Refusal"] | null;
   /** Its notification's key: a factory problem's cause and subject. */
@@ -14,7 +16,7 @@ export type Need = Schemas["TaskNeeds"] & {
 };
 
 /** The notification types whose message their Needs you card shows as it was sent (the others write their own). */
-export const MESSAGE_IN_CARD: ReadonlySet<string> = new Set(["error"]);
+export const MESSAGE_IN_CARD: ReadonlySet<string> = new Set<NotificationType>(["error"]);
 
 /** The need a Needs you card is about, for its message, its icon and its line's first words (`NeedsYou` provides it). */
 export const NeedContext = createContext<
@@ -31,7 +33,9 @@ export function needOf(item: Notification): Need {
     body: item.body,
     task_key: item.task_key ?? null,
     link: item.link ?? null,
-    gate_id: gateOf(item) ?? null,
+    gate_id: item.gate_id ?? null,
+    held_reason: item.held_reason ?? null,
+    review_reasons: item.review_reasons ?? null,
     refusal: item.refusal ?? null,
     dedupe_key: item.dedupe_key,
     // a gate's as the API says it (none: a choice, its buttons named below); a hold's from what held it, as the API reads it
@@ -41,6 +45,7 @@ export function needOf(item: Notification): Need {
         : (needOfItem(item) ?? null),
     approve_label: item.approve_label ?? null,
     decline_label: item.decline_label ?? null,
+    options: item.options ?? null,
   };
 }
 

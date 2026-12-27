@@ -33,7 +33,9 @@ from fact.core.harness_spec import Harness, Secret
 from fact.core.hooks import TaskInfo
 from fact.core.payload_text import untrusted_block
 from fact.core.proposal import ApplyResult, Proposal
+from fact.core.results_endings import ResultsAnswer
 from fact.core.types import RunResult
+from fact.sdk.agent_results import AgentResult
 from fact.sdk.base import FactWorkflow as Workflow
 from fact.sdk.base import define as workflow
 from fact.sdk.change_set_step import ChangeSet
@@ -41,7 +43,6 @@ from fact.sdk.checks import Checks
 from fact.sdk.harnesses import claude_code, codex, harness, pi, secret
 from fact.sdk.hooks import route
 from fact.sdk.interactive import Interactive
-from fact.sdk.pending_gate import PendingGate
 from fact.sdk.redescribe import ChangeDescription
 from fact.sdk.review import Review, review_context
 from fact.sdk.run_machine import HarnessChooser, RunMachine
@@ -49,7 +50,7 @@ from fact.sdk.runner_configuration import MissingSecretError, RefusedCredentialE
 from fact.sdk.scorers import Score, Scorer, Scores, scorer
 from fact.sdk.script import Script
 from fact.sdk.stages import Stage, StageGroup
-from fact.sdk.steps import Agent, AgentResult
+from fact.sdk.steps import Agent
 
 __all__ = [
     "Agent",
@@ -73,10 +74,10 @@ __all__ = [
     "Interactive",
     "MissingSecretError",
     "PRDescription",
-    "PendingGate",
     "Proposal",
     "ProposedAnswer",
     "RefusedCredentialError",
+    "ResultsAnswer",
     "Review",
     "RunMachine",
     "RunOutcome",

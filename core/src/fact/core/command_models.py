@@ -1,10 +1,11 @@
-"""ORM model of the commands each repository's sessions last reported, per harness (`fact.api.reported_commands`)."""
+"""ORM model of the commands each repository's sessions last reported, per harness (`fact.api.routers.reported_commands`)."""
 
 from datetime import datetime
 from typing import Any
 
 from fact.core.db import Base
-from sqlalchemy import JSON, DateTime, String
+from fact.core.model_columns import UTCDateTime
+from sqlalchemy import JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -23,4 +24,4 @@ class ReportedCommands(Base):
     commands: Mapped[list[dict[str, Any]]] = mapped_column(
         JSON, default=list
     )  # `fact.core.harness_commands.AgentCommand`
-    reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reported_at: Mapped[datetime] = mapped_column(UTCDateTime())

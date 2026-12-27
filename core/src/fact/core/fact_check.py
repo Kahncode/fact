@@ -5,8 +5,8 @@ In fact's own repository (the home repository whose role is `factory`) it is the
 the SDK and the workflows that use it pass together. Any other project runs it with `uvx` from fact `main`, the
 version a change targets until 1.0 (there are no tags before then), as its CI does through `.github/actions/check`.
 
-The factory's own sessions (AI edit's `Script` steps) run `fact-check` and `fact-scaffold` by name
-instead (`FACT_TOOLS`): the run's worker resolves them to its own fact version's, installed on the runner ahead
+The factory's own sessions (AI edit's `Script` steps) run `fact-check` by name
+instead (`FACT_TOOLS`): the run's worker resolves it to its own fact version's, installed on the runner ahead
 (`fact.worker.fact_tools`), never fetched during a turn.
 
 A person's own coding agent, in its own repository, runs it with nothing of fact installed: `check_line` is the one
@@ -21,11 +21,11 @@ FACT_GIT = "https://github.com/Kahncode/fact"
 FACT_REF = "main"
 PYTHON = "3.15"
 # fact's SDK commands a `Script` names alone (`run=["fact-check", ".fact"]`): run at the worker's own fact version
-FACT_TOOLS = frozenset({"fact-check", "fact-scaffold"})
+FACT_TOOLS = frozenset({"fact-check"})
 
 
 def sdk_source(ref: str) -> str:
-    """Return the requirement installing `fact-sdk` (`fact-check`, `fact-scaffold`) from fact's repository at `ref`."""
+    """Return the requirement installing `fact-sdk` (`fact-check`) from fact's repository at `ref`."""
     return f"fact-sdk @ git+{FACT_GIT}@{ref}#subdirectory=sdk"
 
 

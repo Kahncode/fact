@@ -128,7 +128,7 @@ test.describe("at 390 px", () => {
     await page.setViewportSize({ width: 390, height: 420 });
     await page.goto("/inbox");
     const items = page.getByRole("region", { name: "Inbox items" });
-    // the list whole: the starved project above it, and the tasks' titles and priorities, which order it
+    // the list whole: the starved project after the items, and the tasks' titles and priorities, which order it
     await expect(items.getByRole("link", { name: /Nothing is running/ })).toBeVisible();
     await expect(items.getByRole("button").first()).toContainText("Wire the settings form");
     const row = items.getByRole("button").last();

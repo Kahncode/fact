@@ -44,7 +44,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
 
 
 async def _pass(app: FastAPI, github: MirrorGitHub, box: Deadline | None = None) -> SyncReport:
-    return await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), box or Deadline(60))  # type: ignore[arg-type]
+    return await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), box or Deadline(60))
 
 
 async def _compared(app: FastAPI, github: MirrorGitHub) -> dict[str, list[str]]:
@@ -104,7 +104,7 @@ async def test_an_issue_moved_to_another_repository_leaves_the_mirror(app: FastA
     moved = {"number": 7, "repository": {"nameWithOwner": "acme/elsewhere"}}
     kept = real(1)
     assert kept is not None
-    github.node = lambda n: {**kept, "id": "I_2", **moved} if n == 2 else real(n)  # type: ignore[method-assign]  # noqa: PLR2004
+    github.node = lambda n: {**kept, "id": "I_2", **moved} if n == 2 else real(n)  # noqa: PLR2004
 
     assert await _compared(app, github) == {key(2): ["transferred"]}
 
@@ -157,7 +157,7 @@ async def test_a_comparison_that_finds_nothing_writes_no_task(app: FastAPI, gith
     finally:
         event.remove(engine, "after_cursor_execute", record)
 
-    assert (await _cursor(app)).compared_at >= just  # type: ignore[operator]
+    assert (await _cursor(app)).compared_at >= just
     assert [s for s in written if " tasks " in s or "task_links" in s or "tasks_to_read" in s] == []
 
 
@@ -215,7 +215,7 @@ async def test_an_issue_read_since_the_page_was_asked_for_keeps_what_was_read(
         github.issues[1].blocked_by = []
         return real(labels, after)
 
-    github._open_page = page  # type: ignore[method-assign]  # noqa: SLF001 - GitHub's answer has no link
+    github._open_page = page  # noqa: SLF001 - GitHub's answer has no link
     async with app.state.sessions() as session:  # a webhook's read of a link added since, saved before the page is
         row = (await load(session))[key(1)]
         row.blockers, row.synced_at = [key(2)], datetime.now(UTC) + timedelta(minutes=1)
@@ -238,7 +238,7 @@ async def test_a_repository_the_token_cannot_see_does_not_read_as_its_issues_gon
             return httpx.Response(200, json={"data": {"repository": None}})
         return handle(request)
 
-    github.handle = handle_without_repository  # type: ignore[method-assign]
+    github.handle = handle_without_repository
     await ask_comparison(app)
 
     assert (await _pass(app, github)).compared == []

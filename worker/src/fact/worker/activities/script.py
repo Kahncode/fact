@@ -13,7 +13,7 @@ worker's fact version (`fact.worker.fact_tools`); without one the step fails `fa
 
 The result comes back as JSON data in `outputs["result"]`: the workflow validates it against the step's output model
 (`fact.sdk.script`), which only it knows, and records `failed_error` on the step (`record_step_outcome`, by the
-`step_id` returned in `outputs`) when it does not match. The events' outputs and notifications come back in
+result's `step_id`) when it does not match. The events' outputs and notifications come back in
 `outputs["outputs"]` and `outputs["notices"]` for the workflow to record and send; progress lines go to the log as
 they are read.
 """
@@ -77,10 +77,7 @@ class ScriptActivities:
         if step.result is None:
             msg = "step ended without a result"
             raise RuntimeError(msg)
-        if step.step_id is None:
-            return step.result
-        # the row's id, for the workflow to correct its outcome when the result does not match the output model
-        return step.result.model_copy(update={"outputs": {**step.result.outputs, "step_id": step.step_id}})
+        return step.result
 
     async def _run(self, spec: ScriptStepInput, step: StepContext) -> None:
         cwd = self._cwd(spec)
@@ -109,7 +106,7 @@ class ScriptActivities:
         env = own | protocol_env(self._runner, folder)
         code, timed_out = await self._exec(spec, argv, cwd or folder, env, step=step, tail=tail)
         events = await self._events(spec, folder, step)
-        outputs = {
+        outputs: dict[str, object] = {
             "exit_code": code,
             "outputs": [o.model_dump(mode="json") for o in events.outputs],
             "notices": [n.model_dump(mode="json") for n in events.notices],

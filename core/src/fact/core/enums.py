@@ -10,6 +10,10 @@ class RunStatus(StrEnum):
     FINISHED = "finished"
 
 
+# an open run's statuses: every one before it ends
+OPEN_RUN_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
+
+
 class ProjectStatus(StrEnum):
     """Where a project stands (`docs/spec/onboarding.md`)."""
 
@@ -72,6 +76,7 @@ class OutputType(StrEnum):
     RESULT = "result"  # a dry run's result: its commits since the base, as one git bundle per repository
     SCORES = "scores"  # a scoring run's: the names of the scores it wrote, by scored run (`fact.core.scorers`)
     ACTION = "action"  # a session's last action (Commit plan, Open PR): its steps and PRs (`fact.core.action_steps`)
+    ENDING = "ending"  # the ending of a results chat its person took (`fact.core.results_endings.TakenEnding`)
     REPORT = "report"  # an analysis: its recommendation (`ExperimentReport`) or next step (`ComparisonReport`)
 
 
@@ -160,6 +165,8 @@ class HumanNeed(StrEnum):
 class NotificationType(StrEnum):
     GATE_WAITING = "gate_waiting"  # a run waits at a gate for a person's answer
     PRS_READY = "prs_ready"  # a run's PRs are open and green, ready for review
+    # an approved PR's merge waits for a person to approve the deployment its CI job waits for
+    DEPLOYMENT_APPROVAL = "deployment_approval"
     RUN_FAILED = "run_failed"  # a run ended badly: failed, or gave up and needs a person
     RUN_FINISHED = "run_finished"  # a run ended any other way worth telling a person about
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
@@ -167,7 +174,6 @@ class NotificationType(StrEnum):
     CHAT_OPEN = "chat_open"
     TASK_FILED = "task_filed"  # a run created a task on its own (a `report`, a follow-up): news, not a request
     STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
-    DRAFT_SAVED = "draft_saved"  # retired (13 Dec 2026): nothing sends it, a draft waits in Chats; kept for older rows
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
     # a secret was scrubbed from what a step posted to GitHub: rotate a real one
     SECRET_SCRUBBED = "secret_scrubbed"  # noqa: S105
@@ -210,13 +216,13 @@ class NotificationSeverity(StrEnum):
 DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.GATE_WAITING: NotificationSeverity.WARNING,
     NotificationType.PRS_READY: NotificationSeverity.INFO,
+    NotificationType.DEPLOYMENT_APPROVAL: NotificationSeverity.WARNING,
     NotificationType.RUN_FAILED: NotificationSeverity.ERROR,
     NotificationType.RUN_FINISHED: NotificationSeverity.INFO,
     NotificationType.TASK_HELD: NotificationSeverity.WARNING,
     NotificationType.CHAT_OPEN: NotificationSeverity.WARNING,
     NotificationType.TASK_FILED: NotificationSeverity.INFO,
     NotificationType.STEP_NOTICE: NotificationSeverity.INFO,
-    NotificationType.DRAFT_SAVED: NotificationSeverity.INFO,
     NotificationType.ERROR: NotificationSeverity.ERROR,
     NotificationType.SECRET_SCRUBBED: NotificationSeverity.WARNING,  # its sender says error for a secret fact holds
     NotificationType.NO_RUNNER: NotificationSeverity.ERROR,

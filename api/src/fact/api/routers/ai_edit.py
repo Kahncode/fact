@@ -6,7 +6,7 @@ has: a draft resumes (its run gets the message, if any, as its first prompt, `Ru
 whose PR is open starts a new session on the same task and work branch, its first context the conversation, the PR's
 link and its review comments (`RunInput.opening_context`; the task's body stays the person's first message) and the
 message as an instruction; otherwise a new edit task of the project, `fact:<project>/edit-<n>`, the message its body
-(empty: the agent speaks first). The run is a person's start (`start_task` with `plan`): fact's built-in `edit`
+(422 when blank). The run is a person's start (`start_task` with `plan`): fact's built-in `edit`
 workflow, a run of the project on its runner pool, at its cost. 409 while an edit runs, and while AI edit is not
 offered (`offered`): the project's `.fact/project.yaml` does not read, or no runner of its pool is connected.
 
@@ -39,6 +39,7 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.authors import author_of
 from fact.api.deps import get_session
+from fact.api.lookups import project_or_404
 from fact.api.planning_sessions import session_not_started
 from fact.api.projects import is_onboarding
 from fact.api.question_answers import Answers, message_text
@@ -50,11 +51,9 @@ from fact.core.chat_questions import QuestionAnswer
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import ChangeSetState
 from fact.core.logging import get_logger
-from fact.core.models import Project
 from fact.core.tasks import parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -64,7 +63,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 class EditIn(BaseModel):
-    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # the first message; empty: the agent speaks first
+    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # the first message; may be empty to resume a draft
     answers: Answers  # instead of a message, to what a draft's agent asked
 
 
@@ -100,13 +99,6 @@ def _current(edit: Edit) -> CurrentEdit:
         run_id=edit.run.id if edit.run is not None else None,
         pr=pr,
     )
-
-
-async def _project(session: AsyncSession, name: str) -> Project:
-    row = await session.scalar(select(Project).where(Project.name == name))
-    if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {name}")
-    return row
 
 
 async def start_session(  # noqa: PLR0913 - the start's own parts
@@ -147,7 +139,7 @@ async def start_session(  # noqa: PLR0913 - the start's own parts
 async def start_edit(project: str, body: EditIn, request: Request, session: Session) -> EditStarted:
     """Start or continue the project's AI edit (module docstring); 409 while it runs."""
     message = message_text(body.message, body.answers)
-    row = await _project(session, project)
+    row = await project_or_404(session, project)
     if is_onboarding(row):
         detail = f"{row.name} is onboarding: its first .fact/ is written by your own agent, from its onboarding page"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
@@ -170,6 +162,8 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
             request, session, edit.task.key, instructions=message, opening_context=context, prepared=prepared
         )
         started = EditStarted(key=edit.task.key, run=run, resumed=True)
+    elif not message.strip():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     else:
         task = edit.task or await create_task(session, row.name, message)
         if edit.task is not None:  # an open edit task that never ran: it takes this message
@@ -198,7 +192,7 @@ async def read_edit(project: str, session: Session, key: str | None = None) -> C
     With `key`, its edit of that task (a chat's own page): the current one, or one that ended, with its PR merged or
     closed; 404 when the project has no edit of that task.
     """
-    row = await _project(session, project)
+    row = await project_or_404(session, project)
     if key is None:
         return _current(await current_edit(session, row.name))
     edit = await edit_of(session, row.name, key)
@@ -215,7 +209,7 @@ async def discard_edit(project: str, request: Request, session: Session) -> Draf
     Its run is cancelled if open, its work branch deleted from the home and its session task closed `dropped`; 409
     with no draft or with its PR open.
     """
-    row = await _project(session, project)
+    row = await project_or_404(session, project)
     edit = await current_edit(session, row.name)
     if edit.task is None or edit.state not in {"draft", "running"}:
         raise HTTPException(status.HTTP_409_CONFLICT, f"{row.name} has no AI edit draft to discard")

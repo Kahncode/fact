@@ -35,7 +35,7 @@ from fact.sdk.stages import declarations
 
 type Logins = Callable[[str], Path | None]  # the login file the machine holds, by its path in the runner home
 
-JOB_SECRETS_VAR = "FACT_SECRETS"  # pragma: allowlist secret
+JOB_SECRETS_VAR = "FACT_SECRETS"
 # each harness fact ships and what it can sign in with, the preferred first; Pi with any provider's key
 SHIPPED_SIGN_INS: dict[str, tuple[Secret | LoginFile, ...]] = {
     "claude-code": claude_code().sign_ins,
@@ -94,8 +94,9 @@ def missing_secrets(harness: Harness, secrets: Mapping[str, str], logins: Logins
     """Return the names the harness lacks, sorted; empty: it can sign in. Without any sign-in, its first secret's."""
     missing = missing_references(harness.environment, secrets)
     if harness.sign_ins and _sign_in(harness.sign_ins, secrets, logins) is None:
-        ways = [s.secret for s in harness.sign_ins if isinstance(s, Secret)]
-        missing.add(ways[0] if ways else str(harness.sign_ins[0].login_file))
+        secret_names = [s.secret for s in harness.sign_ins if isinstance(s, Secret)]
+        login_files = [str(s.login_file) for s in harness.sign_ins if isinstance(s, LoginFile)]
+        missing.add([*secret_names, *login_files][0])
     return sorted(missing)
 
 

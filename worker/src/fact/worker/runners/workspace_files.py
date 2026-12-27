@@ -10,16 +10,13 @@ import stat
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from fact.core.atomic_files import write_whole
 from fact.core.types import WorkspaceSpec
 from fact.worker.runners.base import RunnerError
 from filelock import AsyncFileLock
 
 WORKSPACE_MD = "WORKSPACE.md"
 _RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-
-# a light workspace's clone (`WorkspaceSpec.shallow`): the tip of every branch, its files fetched as they are read,
-# so a resumed task branch is found and a repository of any size clones in seconds
-SHALLOW_CLONE = ("--depth", "1", "--no-single-branch", "--filter=blob:none")
 
 
 def folder(full_name: str) -> str:
@@ -106,6 +103,4 @@ def workspace_md(spec: WorkspaceSpec, branches: Mapping[str, str]) -> str:
 
 def write_workspace_md(root: Path, spec: WorkspaceSpec, branches: Mapping[str, str]) -> None:
     """Write `WORKSPACE.md` and rename it into place: its presence marks a finished workspace."""
-    partial = root / f".{WORKSPACE_MD}.partial"
-    partial.write_text(workspace_md(spec, branches), encoding="utf-8", newline="\n")
-    partial.replace(root / WORKSPACE_MD)
+    write_whole(root / WORKSPACE_MD, workspace_md(spec, branches).encode())

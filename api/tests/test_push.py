@@ -33,7 +33,7 @@ from run_start_env import finish
 from sqlalchemy import func, select
 from task_repo import PROJECT
 
-IN = {"gate_waiting", "prs_ready", "task_held", "error"}
+IN = {"gate_waiting", "prs_ready", "deployment_approval", "task_held", "error"}
 # a project's problems and what each is stored as: those with a row on Home first, then those without
 TO_FIX = {"no_runner:acme": "error", "pool_paused:acme:acme/docker:pool_misconfigured": "error"}
 TO_FIX |= {"default_branch_red:acme:acme/app": "warning", "runner_problem:acme:m1": "error"}

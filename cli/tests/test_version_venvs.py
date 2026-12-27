@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 import pytest
-from fact.cli import drained_cleanup, relaunch, runner, runner_credential, runner_follow, version_venvs
+from fact.cli import drained_cleanup, relaunch, runner_credential, runner_follow, runner_run, version_venvs
 from fact.cli import generations as cli_generations
 from fact.cli.api_follow import ApiFollower
 from fact.cli.dev_lock import try_lock
@@ -228,9 +228,9 @@ def test_the_installed_fact_runs_the_runner_from_the_current_versions_venv(
         return type("Done", (), {"returncode": 0})()
 
     monkeypatch.setattr(relaunch.subprocess, "run", run)
-    monkeypatch.setattr(runner, "follow_api", lambda *_a, **_k: pytest.fail("not supervised here"))
+    monkeypatch.setattr(runner_run, "follow_api", lambda *_a, **_k: pytest.fail("not supervised here"))
 
-    assert runner.launch_runner(settings, ["--slots", "2"], None) == 0
+    assert runner_run.launch_runner(settings, ["--slots", "2"], None) == 0
 
     ((argv, env),) = ran
     assert argv[:5] == [str(version / ".venv" / "bin" / "python"), "-m", "fact.cli.main", "runner", "--slots"]

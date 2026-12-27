@@ -6,7 +6,7 @@ the workflow its file names, never routed, with its body, or its prompt file's t
 fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
 its project's `route` hook routes it, its runs share its branch and get the handoff note. A task is found in its
 project's task source by `fact.api.run_start_search`. A workspace holds only the repositories the API admitted
-(`admitted_workspace`, `fact.api.repository_admins.admitted`), never one a refused version adds on the default branch.
+(`admitted_workspace`, `fact.api.repository_confirmations.admitted`), never one a refused version adds on the default branch.
 
 A task of a built-in workflow (AI edit's `fact:<project>/edit-<n>`, an analysis's, a gate's chat's) runs it on
 `builtin-<project>`, as a run of its project (`FoundTask.built_in`, `runs.built_in`): on its pool, at its cost. AI edit's
@@ -26,7 +26,7 @@ from fact.api.repository_confirmations import admitted
 from fact.api.task_ref import TaskCheck
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.benchmarks import Forced
-from fact.core.enums import RunStatus, StartedBy
+from fact.core.enums import OPEN_RUN_STATUSES, RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
 from fact.core.models import Project, Run
 from fact.core.pools import RunnerPoolSettings
@@ -36,7 +36,7 @@ from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import branch_name, planning_branch, safe_key
 from fact.core.types import RepoCheckout, RunInput, SavedSession
 from fact.core.workflow_config import WorkflowConfig, workflow_stages
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -127,24 +127,16 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
     return key if await asyncio.to_thread(store.exists, key := handoff_key(run_id)) else None
 
 
-ACTIVE_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
-
-
 async def active_run_id(session: AsyncSession, project: str, task_key: str) -> str | None:
     """Id of the task's active run (queued, running or waiting), if any: a task has at most one at a time."""
     query = (
         select(Run.id)
         .join(Project, Project.id == Run.project_id)
-        .where(Project.name == project, Run.task_key == task_key, Run.status.in_(ACTIVE_STATUSES))
+        .where(Project.name == project, Run.task_key == task_key, Run.status.in_(OPEN_RUN_STATUSES))
         .order_by(Run.created_at.desc(), Run.id.desc())
         .limit(1)
     )
     return await session.scalar(query)
-
-
-def counts_as_run() -> ColumnElement[bool]:
-    """Match the runs that count: all but a start that never reached Temporal (see `_mark_start_failed`)."""
-    return or_(Run.status != RunStatus.FINISHED, Run.started_at.is_not(None), Run.ended_at.is_not(None))
 
 
 def temporal_link(settings: Settings, namespace: str, wf_id: str) -> str:
@@ -217,6 +209,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         for r in sorted(workspace, key=lambda r: r.merge_order)
     ]
     holding = found.ref.home.lower()
+    given: dict[str, Any] = {} if idle_stop is None else {"idle_stop": idle_stop}
     return RunInput(
         run_id=run_id,
         project=found.ref.name,
@@ -242,7 +235,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         reviewers=found.config.reviewers,
         proposal=proposal,
         resumed_session=resumed_session,
-        **({} if idle_stop is None else {"idle_stop": idle_stop}),
+        **given,
     )
 
 

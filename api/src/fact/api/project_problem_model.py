@@ -19,6 +19,7 @@ class ProblemCase(StrEnum):
 
     CONFIG_REFUSED = "config_refused"
     FACTORY_HELD = "factory_held"
+    ACCESS_REFUSED = "access_refused"
     REPOSITORY_TO_CONFIRM = "repository_to_confirm"  # #750: no source yet
     NO_RUNNER = "no_runner"
     RUNNER_PROBLEM = "runner_problem"

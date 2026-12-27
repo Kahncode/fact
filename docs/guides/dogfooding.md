@@ -8,11 +8,13 @@ Set up the machine first: [Development](development.md).
 
 ## Pin a version and run it
 
-1. Pin `main`, or any branch, tag or SHA: `uv run fact use main`. It checks the version out apart from your source tree, builds its environment and UI, and copies this tree's `.env` into it.
+1. Pin `main`, or any branch, tag or SHA: `uv run fact use main`. It checks the version out apart from your source tree, builds its environment and UI, and copies this tree's `.env` and `fact.local.yaml` into it.
 2. Run it: `uv run fact dev --pinned`.
 3. Open the URL `fact dev` prints.
 
-The pinned factory reads the pin's own `fact.yaml` and the copy of `.env`. After changing `.env` or `fact.yaml`, pin again.
+The pinned factory reads the pin's own `fact.yaml` and its copies of `.env` and `fact.local.yaml`. After changing one by hand, pin again. `uv run fact runner join --dev`, `configure --dev` and `uv run fact dev --configure`, run in this tree, update the pins themselves.
+
+Connect fact's own project as any local one ([Set up](development.md#set-up)): its pool is `fact/docker`.
 
 After merging a change to fact, run `uv run fact use main` again: a running `fact dev --pinned` picks the new pin up by itself, and runs already going finish on their own version.
 
@@ -80,7 +82,7 @@ Killing `fact dev` alone leaves its processes running, and the next one adopts t
 
 1. Stop its run on the run's page, with a reason.
 2. Pin the new version: `uv run fact use main`.
-3. Press **Run now** on the task's page.
+3. Press **Done** on the Needs you card of the task's page. The stop held the task, and Run now is off while it is held. The scheduler then starts it; **Run now** starts it sooner.
 
 No work is lost. The new run resumes the task branch, reuses the open PR and gets the stopped run's handoff note, which names the last commit pushed. What a session left uncommitted is pushed as one `wip:` commit, except by a step under a path limit.
 

@@ -12,12 +12,15 @@ SCRUBBED = frozenset({
     "lost_runs.note",  # a refused restart's error
     "notifications.title",
     "notifications.body",
+    "notifications.held_reason",
+    "notifications.review_reasons",  # a classifier's reasons, an agent's words
     "notifications.refusal",  # a refused version's error, from the project's code
     "pending_instructions.body",
     "pool_audit_log.detail",  # what a machine lacks, in a workflow's words
     "pool_pauses.reason",
     "reported_commands.commands",  # the descriptions of a repository's skills, from its files
     "projects.chat_choices",  # names and labels from the project's code
+    "runner_heartbeats.hold",  # why a runner has no free slot, with a load error from the project's code
     "run_outputs.url",
     "run_outputs.data",  # outputs and proposals
     "run_scores.note",  # a judge's reason
@@ -171,7 +174,7 @@ EXEMPT: dict[str, str] = {
     "run_tokens.token_hash": _HASH,
     "runner_heartbeats.pool": _NAME,
     "runner_heartbeats.machine_id": _NAME,
-    "runner_heartbeats.hold": "fact's own text: why a runner has no free slot",
+    "runner_heartbeats.serving_state": _ENUM,
     "runner_heartbeats.type": _ENUM,  # docker or local
     "runner_heartbeats.runs": "the ids of the runs holding a slot",
     "runner_heartbeats.version": "fact's version",
@@ -250,7 +253,7 @@ EXEMPT: dict[str, str] = {
     "tasks.effective_priority": _ENUM,
     "tasks.waiting_on": "task keys",
     "tasks.gated_by": _ID,
-    "tasks.held_for": "task keys",
+    "tasks.held_for": "a task key, or `hidden`",
     "tasks.trust": _ENUM,
     "tasks.untrusted_by": _LOGIN,
     "tasks.untrusted_how": _ENUM,

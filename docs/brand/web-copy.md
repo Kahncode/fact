@@ -56,6 +56,7 @@ The card reads "Needs you." then the sentences below, with its actions beside it
 | `gate.tsx` | the run's agent asked a question; the question is in the card. Buttons: Answer, Stop | the agent asks a question. | The agent has a question. |
 | `needs-you.tsx`, error | a worker or version problem (`error` item). Button: Open what to fix | fix what it says; it ends by itself once fixed. | Fix what the error says. It clears by itself once fixed. |
 | `needs-you.tsx`, review | a change set waits for review. Buttons: the PRs, Open the run | the pull request waits for your review. | The pull request waits for your review. |
+| `needs-you.tsx`, deployment | an approved PR waits for a deployment approval. Buttons: Approve `<environment>`, Open the run | (none) | The approved pull request waits for a deployment approval. |
 | `refusal.tsx` | GitHub refuses the factory a repository. Button: Check access | GitHub refuses the factory one of the project's repositories: check ... | GitHub does not let fact reach one of the project's repositories. Check the GitHub App's access to them. |
 
 ## 5. What changed

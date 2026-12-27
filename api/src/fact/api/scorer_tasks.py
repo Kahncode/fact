@@ -67,7 +67,7 @@ async def _open_task(session: AsyncSession, project: str, spec: ScorerSpec) -> N
         )
         return
     if task.state != "open":
-        task.state, task.close_reason, task.closed_at = "open", None, None
+        task.reopen()
         await refresh(session, [task.key])
         await session.commit()
 
@@ -75,5 +75,5 @@ async def _open_task(session: AsyncSession, project: str, spec: ScorerSpec) -> N
 async def _close_task(session: AsyncSession, key: str) -> None:
     task = await find(session, key)
     if task is not None and task.state == "open":
-        task.state, task.close_reason, task.closed_at = "closed", DELETED, utcnow()
+        task.close(DELETED, utcnow())
         await refresh(session, [key])

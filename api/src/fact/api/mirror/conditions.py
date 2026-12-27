@@ -8,11 +8,13 @@ shows; `api/tests/test_task_states.py` checks that both agree over the same rows
 (`gated_by`, `waiting_on`, `waits_on_open`: `compute.set_blocking`), so no condition walks other tasks; whether it has sub-issues is a lookup in its links.
 """
 
+from typing import Any
+
 from fact.api.mirror.compute import labels_name
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.links import has_link
-from fact.api.run_counts import ACTIVE
 from fact.core import benchmarks, scorers
+from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask, TaskLinkType
@@ -25,16 +27,23 @@ from fact.core.tasks.base import (
     SESSION_TASK_KEY,
 )
 from fact.core.tasks.github_fields import HUMAN_LABEL, IDEA_LABEL, READY_LABEL
+from fact.core.tasks.results_keys import RESULTS_CHAT_KEY
 from fact.core.types import PRIORITIES
-from sqlalchemy import ColumnElement, String, and_, case, cast, func, not_, or_, select
+from sqlalchemy import ColumnElement, SQLColumnExpression, String, and_, case, cast, func, not_, or_, select
 
 Condition = ColumnElement[bool]
 
 # the internal tasks fact runs by itself: no list shows them and the scheduler never offers them
-_BACKGROUND_KEYS = (scorers.TASK_KEY, benchmarks.TASK_KEY, ANALYZE_TASK_KEY, GATE_CHAT_TASK_KEY)
+_BACKGROUND_KEYS = (
+    scorers.TASK_KEY,
+    benchmarks.TASK_KEY,
+    ANALYZE_TASK_KEY,
+    GATE_CHAT_TASK_KEY,
+    RESULTS_CHAT_KEY,
+)
 
 
-def empty(column: ColumnElement[object]) -> Condition:
+def empty(column: SQLColumnExpression[Any]) -> Condition:
     """Whether a JSON list column is empty: stored `[]` (or null, which the rules read as empty)."""
     return or_(column.is_(None), cast(column, String).in_(["[]", "null"]))
 
@@ -53,13 +62,13 @@ def is_session() -> Condition:
 
 
 def is_background() -> Condition:
-    """Whether the row is a task fact runs by itself: a scorer's, a benchmark's, an analysis's or a gate's chat's."""
+    """Whether the row is a task fact runs by itself: a scorer's, a benchmark's, an analysis's or a chat's on a gate or results."""
     return and_(is_internal(), or_(*(MirroredTask.key.regexp_match(key.pattern) for key in _BACKGROUND_KEYS)))
 
 
 def running() -> Condition:
     """Whether the task has a run queued, running or waiting."""
-    active = select(func.lower(Run.task_key)).where(Run.status.in_(ACTIVE))
+    active = select(func.lower(Run.task_key)).where(Run.status.in_(OPEN_RUN_STATUSES))
     return func.lower(MirroredTask.key).in_(active)
 
 
@@ -73,8 +82,8 @@ def idea() -> Condition:
 
 
 def waits() -> Condition:
-    """Whether the row waits on a dependency not done."""
-    return not_(empty(MirroredTask.waiting_on))
+    """Whether the row waits on a dependency not done, or on a link GitHub does not show."""
+    return or_(not_(empty(MirroredTask.waiting_on)), MirroredTask.waits_on_hidden.is_(True))
 
 
 def blocked() -> Condition:
@@ -125,7 +134,7 @@ def task_state() -> ColumnElement[str]:
     )
 
 
-def start_order_sql() -> list[ColumnElement[object]]:
+def start_order_sql() -> list[SQLColumnExpression[Any]]:
     """
     `fact.core.start_queue.start_order` in SQL: priority, a due scheduled task first, another internal task after every issue, then the key.
 

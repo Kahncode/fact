@@ -91,7 +91,7 @@ async def test_learn_checkpoints_limited_to_the_docs_from_its_start() -> None:
 async def test_a_learn_touching_another_path_fails_and_the_run_goes_on() -> None:
     outside = {REPO: ["src/widget.py"]}
     refused = CheckpointResult(recorded=True, refused="outside the allowed paths, nothing was pushed", outside=outside)
-    learn = StepResult(outcome=StepOutcome.PASSED, summary="docs", outputs={**LEARNED, "step_id": "step-learn"})
+    learn = StepResult(outcome=StepOutcome.PASSED, summary="docs", outputs=LEARNED, step_id="step-learn")
     fakes = FakeActivities(learn=learn, checkpoints=[CheckpointResult(), refused])
     result, _ = await run_standard(fakes, "run-learn-outside")
 
@@ -99,7 +99,6 @@ async def test_a_learn_touching_another_path_fails_and_the_run_goes_on() -> None
     (corrected,) = fakes.of(RECORD_STEP_OUTCOME)
     assert (corrected.step_id, corrected.outcome) == ("step-learn", StepOutcome.FAILED_ERROR)
     assert corrected.outputs["outside_paths"] == outside
-    assert "step_id" not in corrected.outputs
     pr_spec = fakes.of(DESCRIBE_CHANGE_SET)[0]  # what the PR opens with
     assert (pr_spec.title, pr_spec.summary) == (IMPLEMENT_TITLE, "implement done")
 

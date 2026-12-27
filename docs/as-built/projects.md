@@ -22,6 +22,8 @@ No name a person chooses starts with `_` (422): that prefix is for what fact nam
 
 ### Projects listed in `fact.yaml`
 
+The committed `fact.yaml` lists none: a new local factory starts with no project, and a person adds each in the UI.
+
 At start, in a development environment only, the API imports each project `fact.yaml` still lists whose name the registry lacks, and logs a deprecation warning. Elsewhere the list is ignored.
 
 An existing project is never changed by the import, so one edited through the API keeps its values. A deleted project that `fact.yaml` still lists comes back at the next start.
@@ -80,7 +82,7 @@ Pausing a pool is separate ([runner pools](runner-pools.md)).
 
 Each reads only the projects the ones before left, so the list costs a fixed number of queries.
 
-What holds runs is a stored problem that is an error, an `access` refusal, or any pause (`fact.api.project_problem_items.holds_runs`). A problem's severity is [the banner's](project-problems.md#stored-as-notifications), so a refused version does not hold a project while the previous one runs, nor a runner's problem while another runner of its pool works.
+What holds runs is a stored problem that is an error, or any pause (`fact.api.project_problem_items.holds_runs`). A problem's severity is [the banner's](project-problems.md#stored-as-notifications), so a refused version does not hold a project while the previous one runs, nor a runner's problem while another runner of its pool works.
 
 ## Visibility
 

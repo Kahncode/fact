@@ -23,6 +23,7 @@ SHOWN = (
     "parent",
     "links",
     "waiting_on",
+    "waits_on_hidden",
     "gated_by",
     "trust",
     "route_held_for",

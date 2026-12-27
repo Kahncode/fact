@@ -1,0 +1,37 @@
+# Install the web UI's packages for a CI job (`web`, `web-tests` and `web-e2e` of ci.yaml), after `actions/checkout`:
+#
+#   - uses: ./.github/actions/web
+#
+# pnpm's store comes from GitHub's cache, per lockfile, so an unchanged one downloads no package. A pull request only
+# reads the cache; `main` (a push, a run by hand) writes it on a miss. A cache that cannot be reached is a miss, never a
+# failure: the packages are downloaded instead.
+name: fact web
+description: Install Node, pnpm and the web UI's packages from the cache.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+    # corepack installs the pnpm version web/package.json pins
+    - shell: bash
+      run: corepack enable
+    - id: store
+      shell: bash
+      working-directory: web
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+    - id: restore
+      uses: actions/cache/restore@v6
+      continue-on-error: true
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-web-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+    - shell: bash
+      working-directory: web
+      run: pnpm install --frozen-lockfile
+    - if: steps.restore.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v6
+      continue-on-error: true
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-web-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}

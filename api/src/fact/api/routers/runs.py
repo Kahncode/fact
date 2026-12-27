@@ -9,6 +9,7 @@ from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_artifacts, get_session
 from fact.api.gate_chat_ends import answered_gate_chats, closing_chats, end_chats
 from fact.api.insight_schemas import StageMove
+from fact.api.lookups import project_or_404, run_or_404
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.routers.run_outputs import outputs_by_run
@@ -25,7 +26,7 @@ from fact.api.run_schemas import (
     StepOut,
     StepUpdate,
 )
-from fact.api.run_totals import close_running_steps, lock_run, recompute_totals
+from fact.api.run_totals import close_running_steps, recompute_totals
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
 from fact.api.stage_moves import version_moves
@@ -45,20 +46,6 @@ router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 Store = Annotated[ArtifactStore, Depends(get_artifacts)]
-
-
-async def _run_or_404(session: AsyncSession, run_id: str) -> Run:
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
-    return run
-
-
-async def _locked_run_or_404(session: AsyncSession, run_id: str) -> Run:
-    """Return the run, its row locked until the transaction ends (`fact.api.run_totals.lock_run`)."""
-    if not await lock_run(session, run_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
-    return await _run_or_404(session, run_id)
 
 
 async def _step_or_404(session: AsyncSession, step_id: str) -> Step:
@@ -98,9 +85,7 @@ async def _commit_unique(session: AsyncSession, detail: str) -> None:
 
 @router.post("/run-records", dependencies=[SERVICE, service()], status_code=status.HTTP_201_CREATED)
 async def create_run(body: RunCreate, session: Session) -> RunOut:
-    project = await session.scalar(select(Project).where(Project.name == body.project))
-    if project is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {body.project}")
+    project = await project_or_404(session, body.project)
     run = Run(project_id=project.id, **body.model_dump(exclude={"project"}))
     session.add(run)
     await _commit_unique(session, f"Run already exists for workflow_id {body.workflow_id}")
@@ -116,7 +101,7 @@ async def update_run(
 
     The notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).
     """
-    run = await _run_or_404(session, run_id)
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     was = run.status
     reached(run)
@@ -140,7 +125,7 @@ async def update_run(
 
 
 TOTAL_HEADER = "X-Total-Count"
-TOTAL = {
+TOTAL: dict[int | str, dict[str, Any]] = {
     status.HTTP_200_OK: {
         "headers": {TOTAL_HEADER: {"description": "How many runs the filters match.", "schema": {"type": "integer"}}}
     }
@@ -198,7 +183,7 @@ async def list_project_runs(  # noqa: PLR0913 - the route's parameters
 @router.get("/runs/{run_id}", dependencies=[USER, project("read", by_run(), anonymous=True)])
 async def get_run(run_id: str, request: Request, session: Session, store: Store) -> RunDetail:
     """Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links."""
-    run = await _run_or_404(session, run_id)
+    run = await run_or_404(session, run_id)
     order = (Step.queued_at, Step.started_at, Step.stage_id, Step.attempt)
     steps = (await session.scalars(select(Step).where(Step.run_id == run_id).order_by(*order))).all()
     outputs = (await outputs_by_run(session, [run_id])).get(run_id, [])
@@ -219,7 +204,7 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
 @router.get("/runs/{run_id}/moves", dependencies=[USER, project("read", by_run(), anonymous=True)])
 async def get_run_moves(run_id: str, session: Session) -> list[StageMove]:
     """Every move a run of this run's workflow version ever made: what its graph draws beside its declarations."""
-    run = await _run_or_404(session, run_id)
+    run = await run_or_404(session, run_id)
     await session.refresh(run, ["manifest"])
     return await version_moves(session, run.project_id, run.workflow_type, run.manifest)
 
@@ -231,8 +216,8 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
 
     An activity retried after its worker died posts the same step again: it takes the row over and finishes it.
     """
-    await require_run_pool(request, session, await _run_or_404(session, run_id))
-    run = await _locked_run_or_404(session, run_id)
+    await require_run_pool(request, session, await run_or_404(session, run_id))
+    run = await run_or_404(session, run_id, lock=True)
     existing = await existing_step(session, run_id, body)
     if existing is None:
         step = Step(run_id=run_id, status=initial_status(body), **step_fields(run, body))
@@ -241,7 +226,7 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
             await session.commit()
         except IntegrityError:  # the same step posted at the same moment: take over the row that won
             await session.rollback()
-            run = await _locked_run_or_404(session, run_id)  # the rollback expired it and let the lock go
+            run = await run_or_404(session, run_id, lock=True)  # the rollback expired it and let the lock go
             existing = await existing_step(session, run_id, body)
             if existing is None:
                 raise
@@ -262,9 +247,9 @@ async def update_step(
     step_id: str, body: StepUpdate, session: Session, request: Request, background: BackgroundTasks
 ) -> StepOut:
     step = await _step_or_404(session, step_id)
-    await require_run_pool(request, session, await _run_or_404(session, step.run_id))
+    await require_run_pool(request, session, await run_or_404(session, step.run_id))
     require_own_refs(step.run_id, body)
-    run = await _locked_run_or_404(session, step.run_id)
+    run = await run_or_404(session, step.run_id, lock=True)
     await session.refresh(step)  # as it stands now the run is ours: a writer we waited for may have changed it
     was = step.status
     changes = _changes(body, STEP_NULLABLE)

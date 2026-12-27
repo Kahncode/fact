@@ -39,6 +39,7 @@ function serveProjects() {
       response(200).json({
         fact_version: "0.4.1",
         factory_sha: SHA,
+        local_factory: false,
         open: [],
         telemetry: NO_TELEMETRY,
         agents: AGENTS,
@@ -65,14 +66,6 @@ function show(item: Schemas["NotificationOut"], project?: string) {
   renderWithRouter(<NeedsYou need={needOf(item)} project={project} />);
   return screen.findByRole("region", { name: "Needs you" });
 }
-
-test("an access refusal leads to the project's Settings", async () => {
-  const card = await show(refused({ class: "access" }), "acme");
-  expect(within(card).getByRole("link", { name: "Check access" })).toHaveAttribute(
-    "href",
-    "/projects/acme/settings",
-  );
-});
 
 test("a missing harness is the factory's: no project fixes it, both fixes, and the project's config as a second link", async () => {
   const item = refused(

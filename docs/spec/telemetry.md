@@ -33,7 +33,7 @@ A step's typed outcome is never one: a red check, an agent that failed or was re
 | Source | What it reports |
 | --- | --- |
 | `api` | Unhandled exceptions in a request, with the request's id, and logged errors that carry an exception |
-| `sync` | Exceptions that escape a pass, and logged errors that carry an exception |
+| `foreman` | Exceptions that escape a pass, and logged errors that carry an exception |
 | Runners, on users' machines | The same, for fact's runner code only. Never anything of the project's code, its commands or its agents |
 | Web UI | Uncaught errors, unhandled rejections, and API calls that failed with a 5xx or a network error. A 4xx is a refusal the page shows, not a bug |
 
@@ -63,7 +63,7 @@ The API's version route gives the Sentry address and environment, and PostHog's 
 
 ### Tracing
 
-Tracing is light at first: one in ten of the hosted API's requests and of the sync job's project passes (`sentry.traces_sample_rate`), each with its database queries as spans. The sync job's look for due work, every few seconds, is never traced: thousands of traces a day that show nothing.
+Tracing is light at first: one in ten of the hosted API's requests and of the foreman's project passes (`sentry.traces_sample_rate`), each with its database queries as spans. The foreman's look for due work, every few seconds, is never traced: thousands of traces a day that show nothing.
 
 Runners trace nothing. Their errors still report, and what they cost the factory shows on the API's side. Spans from users' machines would spend the plan's shared span quota.
 
@@ -79,11 +79,11 @@ The API answers that route from what it can see:
 | --- | --- |
 | `database` | The database answers |
 | `temporal` | Temporal answers its health check within about 3 seconds |
-| `sync` | No live project is more than 30 minutes past due for its [sync pass](task-mirror.md#the-sync-job). With no live project it is up |
+| `sync` | No live project is more than 30 minutes past due for its [pass](task-mirror.md#the-foreman). With no live project it is up |
 
 All up answers 200. Any part down answers 503. The body names each part with `ok` or `down`, and nothing else: no time, version or error. The route is public, so any uptime checker can call it without a secret, a self-hosted factory's included.
 
-Why one probe that the API answers, rather than check-ins from each service: the free plan has one cron and one uptime monitor, and the API can read every part itself. The `sync` part reads when each project's last pass started, which the database keeps, so a stopped sync job shows without it sending anything. A request reads one indexed value and calls Temporal once, so a probe a minute costs nearly nothing.
+Why one probe that the API answers, rather than check-ins from each service: the free plan has one cron and one uptime monitor, and the API can read every part itself. The `sync` part reads when each project's last pass started, which the database keeps, so a stopped foreman shows without it sending anything. A request reads one indexed value and calls Temporal once, so a probe a minute costs nearly nothing.
 
 `/health` stays shallow, always 200 while the API serves. It is Railway's deploy check, and a late sync must not fail a deploy of an API that has nothing wrong with it.
 
@@ -111,7 +111,7 @@ A day with nothing new starts no agent and ends `nothing_to_do`.
 
 ### The error quota
 
-Errors, spans and logs each have their own monthly quota (5,000 errors, 5M spans and 5 GB of logs on Sentry's free plan). Every source shares the errors' quota: the API, the sync job, the UI and the runners on users' machines. Once it is used up, Sentry drops the rest until the month resets. A burst of one bug can fill it, but that bug is then already seen, and the error report files it.
+Errors, spans and logs each have their own monthly quota (5,000 errors, 5M spans and 5 GB of logs on Sentry's free plan). Every source shares the errors' quota: the API, the foreman, the UI and the runners on users' machines. Once it is used up, Sentry drops the rest until the month resets. A burst of one bug can fill it, but that bug is then already seen, and the error report files it.
 
 ## Sanity reports
 

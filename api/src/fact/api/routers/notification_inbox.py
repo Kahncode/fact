@@ -15,7 +15,7 @@ one to fix.
 """
 
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated
 
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.auth import USER
@@ -32,7 +32,7 @@ from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Run
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Select, String, cast, false, func, not_, or_, select
+from sqlalchemy import ColumnElement, Select, String, cast, false, func, literal, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
@@ -95,7 +95,7 @@ def _visible(viewer: Viewer) -> ColumnElement[bool] | None:
     return or_(Notification.project_id.in_(ids), unaddressed)
 
 
-def _filtered(query: Select[Any], scope: NotificationFilter, visible: ColumnElement[bool] | None) -> Select[Any]:
+def _filtered[*Ts](query: Select[*Ts], scope: NotificationFilter, visible: ColumnElement[bool] | None) -> Select[*Ts]:
     query = query.where(not_(is_problem()))
     if visible is not None:
         query = query.where(visible)
@@ -143,7 +143,9 @@ async def needs_you_counts(request: Request, session: Session) -> list[NeedsYouC
     run's items together), and what only informs not at all.
     """
     task = func.coalesce(Notification.task_key, Run.task_key)
-    row = func.coalesce("task:" + func.lower(task), "run:" + Notification.run_id, cast(Notification.id, String))
+    row = func.coalesce(
+        "task:" + func.lower(task), literal("run:") + Notification.run_id, cast(Notification.id, String)
+    )
     query = (
         select(Project.name, func.count(row.distinct()))
         .select_from(Notification)

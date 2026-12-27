@@ -31,11 +31,16 @@ Filters, each with its count:
 | Filter | Holds |
 | --- | --- |
 | All | Everything open |
-| Needs human action | An agent's action gate, and a hold no run made |
+| Needs human action | An agent's action gate, a deployment to approve, and a hold no run made |
 | Needs instruction | An agent's question, a hold after a run's end, checks out of fixes, and a gate that names no need |
 | Reviews | PRs to review |
-| Ideas | Tasks a run filed |
-| Failures | Failed runs, and in Home's Inbox the factory's problems |
+| Errors | Every other error: a failed run, a refused project version, a factory problem |
+| Warnings | Every other warning: a scrubbed secret, a chat that keeps a task from starting, a project where [nothing is running](ui-home.md#homes-inbox) |
+| Info | Everything else: a task a run filed (an idea), a finished run, a step's notice |
+
+Each row is under exactly one filter besides All, so their counts add up to All's. The last three go by the notification's [severity](notifications.md).
+
+Why severity only sorts what waits on no answer: a gate is a warning and a review is info, so by severity alone what a person must do would be mixed with news.
 
 The list is sorted by priority or by newest. The **Resolved** switch adds the resolved items, dimmed, below the open ones.
 
@@ -95,6 +100,7 @@ Every button says what it does. The actions by situation:
 | Checks out of fixes | Needs instruction | **Try again**, with instructions (optional); **Stop** |
 | A project's own gate, a choice | Needs instruction | **Approve** and **Decline**, or the names its workflow gave them, with a note (optional) |
 | PRs wait for a review | none | **Review PR #n**: the review happens on GitHub |
+| An approved PR waits for a [deployment approval](change-sets.md#a-deployment-approval) | Needs human action | **Approve `<environment>`**, one per Actions run to approve: the approval happens on GitHub; **Open the run** |
 | A held task no run held | Needs human action | **Done**; **Chat** |
 | A task held by a run's end | Needs instruction | **Reschedule**; **Open the last run**; **Open the step**; **Chat** |
 | A forgotten chat keeps a ready task from starting | none | **Open chat**; **Discard chat**, which lets the task start |

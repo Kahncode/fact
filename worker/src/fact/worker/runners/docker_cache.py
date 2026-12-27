@@ -76,12 +76,10 @@ def lock(lock_dir: Path, volume: str) -> AsyncFileLock:
     return cache_lock(lock_dir / volume)
 
 
-def cached_checkout(
-    spec: WorkspaceSpec, repo: RepoCheckout, url: str, root: PurePosixPath = docker_cli.WORKSPACE
-) -> CachedCheckout:
+def cached_checkout(repo: RepoCheckout, url: str, root: PurePosixPath = docker_cli.WORKSPACE) -> CachedCheckout:
     """Return a light workspace's repository: its cache under `/repos` and the run's clone under `root`."""
     cache, clone = docker_cli.REPOS / cache_name(repo.full_name), root / folder(repo.full_name)
-    return CachedCheckout(repo, cache, clone, url, blobless=spec.shallow)
+    return CachedCheckout(repo, cache, clone, url)
 
 
 async def refresh(  # noqa: PLR0913 - the run's parts, then where its lock is
@@ -92,24 +90,25 @@ async def refresh(  # noqa: PLR0913 - the run's parts, then where its lock is
     token_env: TokenEnv,
     *,
     lock_dir: Path,
-) -> tuple[str, dict[str, bool]]:
+) -> str:
     """
     Create (or find) the cache volume of exactly the run's repositories (`repos_volume`) and refresh it.
 
-    Each repository's cache is refreshed in the run's cache container, removed after; return the volume and whether
-    each repository (`owner/repo`) is blobless. Refreshes of one volume take turns on its lock under `lock_dir`
+    Each repository's cache is refreshed in the run's cache container, removed after; return the volume. Refreshes of one volume take turns on its lock under `lock_dir`
     (`lock`): a refresh deletes the config it, a concurrent one and a clone read.
     """
     full_names = [repo.full_name for repo in spec.repos]
     volume = repos_volume(pool.name, full_names)
     await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_REPOS}=true", volume])
-    checkouts = [cached_checkout(spec, repo, remote_url(repo.full_name)) for repo in spec.repos]
+    checkouts = [cached_checkout(repo, remote_url(repo.full_name)) for repo in spec.repos]
     container = docker_cli.cache_container(spec.run_id)
     async with lock(lock_dir, volume):
         await docker_cli.docker_ok(["rm", "--force", container])  # an earlier attempt's
         await docker_cli.docker_run(docker_run_args.cache_run_args(spec.run_id, image, pool, volume))
         try:
             host = ContainerCache(container, token_env)
-            return volume, {checkout.repo.full_name: await refresh_cache(host, checkout) for checkout in checkouts}
+            for checkout in checkouts:
+                await refresh_cache(host, checkout)
         finally:
             await docker_cli.docker_ok(["rm", "--force", container])
+    return volume

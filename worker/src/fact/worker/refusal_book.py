@@ -34,11 +34,13 @@ class RefusalBook:
         self._notified: dict[str, str] = {}  # project name (or key) to the refusal last notified
         self._failures: dict[str | None, tuple[str | None, int]] = {}  # project name to (SHA, rounds in a row)
         self._open: dict[str, set[str]] = {}  # a refusal sent by key to the projects failing on it
-        self._settled: dict[str, str] = {}  # project name to the key of the refusal its settled SHA got
+        self._settled: dict[str, Refused] = {}  # project name to the refusal its settled SHA got
+        self.failed: dict[str, Refused] = {}  # project name to why its newest load failed, sent or not
         self._round: set[str] = set()  # the keys failing transiently this round, notified or not yet
 
     async def refuse(self, item: Refused) -> None:
         """Send the `error` notification, once per project and refusal however often a retry fails the same way."""
+        self.note(item)
         key = self._key(item)
         if item.refusal_class != RefusalClass.PROJECT:  # resolved by key once no project fails on it
             self._open.setdefault(key, set()).add(item.project or "")
@@ -46,6 +48,11 @@ class RefusalBook:
         if self._notified.get(item.project or key) != sent:
             self._notified[item.project or key] = sent
             await self._send(item)
+
+    def note(self, item: Refused) -> None:
+        """Remember why the project's newest load failed, until a version of it loads (`serving_holds.py`)."""
+        if item.project is not None:
+            self.failed[item.project] = item
 
     def failing(self) -> set[str]:
         """Return the keys of the refusals sent by key still open, and of the failures this round retries."""
@@ -72,6 +79,7 @@ class RefusalBook:
 
     async def transient(self, item: Refused) -> None:
         """Log a failure tried again next round; notify it once the same SHA failed `TRANSIENT_ROUNDS` in a row."""
+        self.note(item)
         self._round.add(self._key(item))
         sha, rounds = self._failures.get(item.project, (None, 0))
         rounds = rounds + 1 if sha == item.home_sha else 1
@@ -83,7 +91,8 @@ class RefusalBook:
     def settle(self, item: Refused) -> None:
         """Remember the refusal a commit settled for the project's SHA: it stays open until its next commit."""
         self._failures.pop(item.project, None)
-        self._settled[item.project or ""] = self._key(item)
+        self._settled[item.project or ""] = item
+        self.note(item)
 
     async def passed(self, project: str, *, settled: bool = False) -> None:
         """
@@ -91,7 +100,12 @@ class RefusalBook:
 
         Resolve each no other project fails on.
         """
-        keep = self._settled.get(project) if settled else None
+        item = self._settled.get(project) if settled else None
+        keep = None if item is None else self._key(item)
+        if item is not None:
+            self.note(item)
+        elif settled:  # its settled SHA loaded: what failed since has passed
+            self.failed.pop(project, None)
         for key, projects in list(self._open.items()):
             if key == keep or project not in projects:
                 continue
@@ -105,6 +119,7 @@ class RefusalBook:
         """Forget the project's refusals: its version at its new SHA loads."""
         self._failures.pop(project, None)
         self._settled.pop(project, None)
+        self.failed.pop(project, None)
         await self.passed(project)
 
     def current(self, project: str) -> None:
@@ -113,6 +128,6 @@ class RefusalBook:
 
     async def forget(self, project: str) -> None:
         """Forget a deleted project, and resolve what it alone failed on."""
-        for known in (self._notified, self._failures, self._settled):
+        for known in (self._notified, self._failures, self._settled, self.failed):
             known.pop(project, None)
         await self.passed(project)

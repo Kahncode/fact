@@ -79,6 +79,8 @@ The second case is a fix session's question answered after a long wait: the fres
 
 The loop sees the moved branch through a counter on the run, not through the slot's return value, so it covers a project's own `ci_fix` callable too. It stays bounded: each uncounted round needs a fresh workspace and a base that moved.
 
+The step's outputs are the model `CIOutputs` (`core/src/fact/core/ci_outputs.py`): `wait_for_ci` writes it and the loop, the re-runs and the fix's context read it. The row holds only the fields set by the way the wait ended: a conflict has no `failures`.
+
 ### Re-running CI that failed outside the change
 
 The run's `ci_reruns` component (`sdk/src/fact/sdk/ci_reruns.py`) holds the re-runs. Before each fix, the loop arms it with the failed CI, and the default `ci_fix` slot gives the session its `hand_back`, which sees a blocked answer before it is resumed or asked about ([Agent sessions](agent-sessions.md)). A blocked answer with a `temporary_cause` (`core/src/fact/core/ci_reruns.py`):
@@ -127,7 +129,7 @@ A round returns at most one event per PR, the first of:
 1. `merged` or `closed`;
 2. `taken_over`: the PR's head is not one the run owns, so the run ends `needs_human` before any review is acted on;
 3. `changes_requested`: an unhandled review that requests changes;
-4. `approved`: an approval of any commit, newer than every change request;
+4. `approved`: an approval of any commit, newer than every change request, unless the run already [holds an approval](change-sets.md#deployment-approvals) of the PR's head for a deployment;
 5. `commented`: an unhandled Comment review with a body or inline comments, newer than every change request;
 6. `approval_settled`: a job that waited for a deployment approval finished.
 
@@ -159,7 +161,7 @@ Each review or comment by anyone else gets one fixed reply from `fact[bot]`, wri
 
 ### An approval
 
-An approval merges that PR alone once CI is green on its head, with the step's `merge_method`, whatever its `auto_merge` says.
+An approval merges that PR alone once CI is green on its head, with the step's `merge_method`, whatever its `auto_merge` says. While a CI job of the PR waits for a deployment approval, the run holds the approval instead ([Deployment approvals](change-sets.md#deployment-approvals)).
 
 It holds through fact's own pushes: base merges, conflict resolutions and CI fixes need no new approval. When several runs land at once, each base merge would otherwise ask for another one, over and over. After the merge, one comment links what fact pushed since the approved commit.
 

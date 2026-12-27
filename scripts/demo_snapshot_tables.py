@@ -11,7 +11,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-# table -> the columns kept; the rows kept are the project's (`_project_rows`)
+# table -> the columns kept; the rows kept are the project's (`_PROJECT_ROWS`)
 KEPT: dict[str, frozenset[str]] = {
     "alembic_version": frozenset({"version_num"}),
     # `path` is the server's (the bundle's home), `organization_id` too: the demo's start gives it `default`
@@ -24,6 +24,7 @@ KEPT: dict[str, frozenset[str]] = {
         "id", "key", "project", "repo", "node_id", "minimal", "title", "state", "close_reason", "closed_at",
         "created_at", "labels", "priority", "work_type", "parent", "sub_issues", "blockers", "depends_on",
         "effective_priority", "depth", "waiting_on", "gated_by", "waits_on_open", "waits_on_sub_issues",
+        "hidden_blocker", "hidden_sub_issue", "waits_on_hidden",
         "updated_at", "synced_at", "relations_synced_at", "held_for",
         "trust", "untrusted_by", "untrusted_how", "trust_held_for", "route_held_for", "route_held_build", "body",
         "prompt", "complexity", "cron", "workflow", "source_path", "due_since", "onboarding_choices",
@@ -49,7 +50,7 @@ KEPT: dict[str, frozenset[str]] = {
     }),
     "notifications": frozenset({
         "id", "run_id", "project_id", "task_key", "notification_type", "severity", "title", "body", "link",
-        "created_at", "read_at", "resolved_at", "dedupe_key", "refusal",
+        "created_at", "read_at", "resolved_at", "dedupe_key", "refusal", "held_reason", "review_reasons",
     }),
     "task_messages": frozenset({
         "id", "project_id", "task_key", "run_id", "key", "stage_id", "author_type", "author", "source", "body",

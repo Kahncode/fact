@@ -47,7 +47,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitH
 
 async def _mirror(app: FastAPI, github: MirrorGitHub) -> None:
     """Mirror the fake GitHub's issues, as the task sync does: the list reads only the mirror."""
-    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
 
 
 async def _add_run(client: AsyncClient, n: int, task: str, trigger: str = "manual", **update: str) -> str:

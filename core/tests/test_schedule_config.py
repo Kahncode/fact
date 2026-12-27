@@ -27,7 +27,6 @@ def test_a_file_loads_by_its_stem_with_the_defaults(tmp_path: Path) -> None:
             priority="high",
             type="chore",
             complexity="standard",
-            enabled=True,
         )
     }
 

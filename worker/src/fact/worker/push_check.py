@@ -6,10 +6,10 @@ The check before every push (`docs/spec/secrets.md`, Pushes): no commit leaves t
 remote for a new branch), in two ways, through `Runner.exec` like every git command of fact's:
 
 - **betterleaks** (`Runner.fact_betterleaks`: the host's pinned binary, or the read-only one of a `docker` sandbox)
-  over that range in git mode, with fact's config in its environment (every other way of naming a config emptied),
-  `--ignore-gitleaks-allow`, an empty file as its ignore file and the clone's git directory as what it scans (it reads
-  an ignore file in that folder too, so never the worktree): a repository's `.betterleaks.toml`, `.betterleaksignore`
-  or `betterleaks:allow` comment, all the agent's to write, change nothing. A finding is a rule's
+  over those commits, listed by fact's git, in git mode, with fact's config in its environment (every other setting it
+  reads there turned off) and `--no-allow-signatures`: a repository's `.betterleaks.toml`, `.betterleaksignore` or
+  `betterleaks:allow` comment, all the agent's to write, change nothing. It reads the clone's objects itself, those the
+  clone borrows from the shared cache too (`--allow-external-objects`), and no merge's changes. A finding is a rule's
   (`PushFinding.held` false): the push goes on with a warning (`fact.worker.reporting`).
 - **The exact values** in `held` (the secrets the runner holds for the run, by name), each in its encoded forms
   (`fact.core.secrets.find_held`), in the lines the commits add (`git log -p -U0`) and in their messages. A merge's
@@ -22,7 +22,6 @@ Each finding names the commit, the file and line (or the message's line) and the
 value. A check that cannot run raises `PushCheckError`: nothing is pushed unchecked.
 """
 
-import json
 import re
 import time
 from dataclasses import dataclass, field
@@ -30,11 +29,12 @@ from typing import Any
 
 from fact.core import secrets
 from fact.core.betterleaks import BetterleaksError
+from fact.core.betterleaks_scan import ENV_OFF, FLAGS, read_report
 from fact.core.payload_text import cut_text
 from fact.worker.runners.base import ExecExit, ExecLine
 from fact.worker.runners.process import DROPPED_LINE
 from fact.worker.runners.sandbox_git import TOKEN_ENV
-from fact.worker.workspace_git import GIT_ENV, GIT_TIMEOUT_S, WorkspaceGit
+from fact.worker.workspace_git import GIT_TIMEOUT_S, WorkspaceGit
 
 COMMIT_PREFIX = "fact-commit "
 # every message line indented by one space (`%w`), so no line of a message reads as the next commit's header
@@ -43,7 +43,7 @@ LOG_ARGS = (
     "--unified=0", f"--format={COMMIT_PREFIX}%H%n%w(0,1,1)%B", "-p", "--cc",
 )  # fmt: skip
 CONFIG_ENV = "BETTERLEAKS_CONFIG_TOML"  # fact's config, as text
-OTHER_CONFIG_ENV = ("BETTERLEAKS_CONFIG", "GITLEAKS_CONFIG", "GITLEAKS_CONFIG_TOML")  # emptied: each would win over it
+MAX_BLOB_MIB = 512  # a larger file is skipped, as git shows no diff of one (`core.bigFileThreshold`)
 # `@@ -a,b +c,d @@`, or a merge's combined `@@@ -a,b -c,d +e,f @@@` (one `@` and one `-` range more per parent)
 _HUNK = re.compile(r"^(@@+) ((?:-\d+(?:,\d+)? )+)\+(\d+)(?:,(\d+))? \1")
 _RANGE = re.compile(r"-\d+(?:,(\d+))?")
@@ -105,17 +105,19 @@ async def _betterleaks(git: WorkspaceGit, revisions: list[str]) -> list[PushFind
     except (BetterleaksError, OSError) as exc:
         msg = f"betterleaks cannot run here: {exc}"
         raise PushCheckError(msg) from exc
+    commits = await _git_lines(git, "rev-list", *revisions)
+    git_dir = (await _git_lines(git, "rev-parse", "--absolute-git-dir"))[0].strip()
     argv = [
-        *tool.command, "git", f"--log-opts={' '.join(revisions)}", "--ignore-gitleaks-allow",
-        "--gitleaks-ignore-path", tool.null, "--report-format", "json", "--report-path", "-", "--exit-code", "0",
-        "--no-banner", "--no-color", "--log-level", "error", await _git_dir(git),
+        *tool.command, "git", "--commit-list-file=-", "--allow-external-objects",
+        f"--git-max-blob-mib={MAX_BLOB_MIB}", *FLAGS, git_dir,
     ]  # fmt: skip
     # no read token for it (`TOKEN_ENV` given), and fact's config the only one it can find
-    env = {**GIT_ENV, **tool.env, TOKEN_ENV: "", **dict.fromkeys(OTHER_CONFIG_ENV, ""), CONFIG_ENV: config}
+    env = {**ENV_OFF, TOKEN_ENV: "", CONFIG_ENV: config}
+    listed = "\n".join(commits).encode()
     out: list[str] = []
     err: list[str] = []
     code = -1
-    stream = git.runner.exec(git.handle, argv, git.worktree, env, GIT_TIMEOUT_S, merge_stderr=False)
+    stream = git.runner.exec(git.handle, argv, git.worktree, env, GIT_TIMEOUT_S, stdin=listed, merge_stderr=False)
     async for item in stream:
         if isinstance(item, ExecLine):
             (err if item.stderr else out).append(item.text)
@@ -125,29 +127,25 @@ async def _betterleaks(git: WorkspaceGit, revisions: list[str]) -> list[PushFind
         msg = f"betterleaks exited {code}: {cut_text(' '.join(err), secrets.STDERR_MAX_BYTES)}"
         raise PushCheckError(msg)
     try:
-        return [_rule_finding(found) for found in json.loads("\n".join(out) or "[]") or []]
+        return [_rule_finding(found) for found in read_report("\n".join(out))]
     except (ValueError, KeyError, TypeError) as exc:
         msg = f"betterleaks wrote a report fact cannot read: {type(exc).__name__}"
         raise PushCheckError(msg) from exc
 
 
-async def _git_dir(git: WorkspaceGit) -> str:
-    """
-    Return the clone's git directory, the folder betterleaks scans.
-
-    Never the worktree: betterleaks reads a `.betterleaksignore` in the folder it scans whatever its ignore path says,
-    and the worktree holds the files the agent committed.
-    """
-    code, lines = await git("rev-parse", "--absolute-git-dir")
-    if code != 0 or not lines:
-        msg = f"git rev-parse --absolute-git-dir failed ({code})"
+async def _git_lines(git: WorkspaceGit, *args: str) -> list[str]:
+    code, lines = await git(*args)
+    if code != 0:
+        msg = f"git {args[0]} failed ({code})"
         raise PushCheckError(msg)
-    return lines[0].strip()
+    return lines
 
 
 def _rule_finding(found: dict[str, Any]) -> PushFinding:
-    """One betterleaks finding by its commit, file, line and rule: its `Secret` and `Match` are never read."""
-    return PushFinding(str(found["Commit"]), str(found["File"]), int(found["StartLine"]), str(found["RuleID"]))
+    """One betterleaks finding by its commit, file, line and rule: its `match`, which holds the secret, is never read."""
+    place = found["location"]
+    commit = str(found["attributes"]["git.sha"])
+    return PushFinding(commit, str(place["path"]), int(place["start_line"]), str(found["rule_id"]))
 
 
 async def _held(git: WorkspaceGit, revisions: list[str], held: secrets.Held) -> list[PushFinding]:

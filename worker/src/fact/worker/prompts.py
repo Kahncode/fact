@@ -2,12 +2,12 @@
 
 import json
 import re
-from pathlib import Path
 from string import Template
 from typing import Any
 
+from fact.core.chat_questions import OPTIONS_MAX, ChatQuestionOption
 from fact.core.enums import HumanNeed
-from fact.core.shared_prompts import shared_file, shared_placeholders
+from fact.core.shared_prompts import shared_file
 from fact.core.types import Task
 from fact.sdk.api_snapshot import dump, live_snapshot
 
@@ -78,6 +78,16 @@ BASE_OUTPUT_SCHEMA: dict[str, Any] = {
                 " otherwise."
             ),
         },
+        "options": {
+            "type": "array",
+            "items": ChatQuestionOption.model_json_schema(),
+            "maxItems": OPTIONS_MAX,
+            "description": (
+                "With human_need instruction, when the choice is between a few known answers: 2 to 4 options, each"
+                " with its own label, at most one recommended. One click or its number answers `question` with it. Leave"
+                " out for an open question."
+            ),
+        },
         "retryable": {
             "type": "boolean",
             "description": (
@@ -110,10 +120,6 @@ def shared_path(placeholder: str) -> str:
 
 def missing_shared(placeholder: str, where: object) -> PromptError:
     return PromptError(f"${placeholder} names a shared text not found at {shared_path(placeholder)} in {where}")
-
-
-def prompt_path(repo_root: Path, name: str) -> Path:
-    return repo_root / prompt_file(name)
 
 
 # The task's own placeholders before the task block replaced them: a prompt still naming one is told what to change.
@@ -173,48 +179,6 @@ def render(template: str, values: dict[str, str]) -> str:
 def first_prompt(template: str, values: dict[str, str], task: Task, handoff: str = "") -> str:
     """Render a new session's first prompt: the task block, then the step's template rendered with `values`."""
     return task_block(task, handoff) + render(template, values)
-
-
-def render_prompt(  # noqa: PLR0913, PLR0917
-    repo_root: Path, name: str, task: Task, context: str, workspace: str, stage_id: str = "", handoff: str = ""
-) -> str:
-    """Render `.fact/prompts/<name>.md` of a repository on this machine (`render_template` for the text itself)."""
-    path = prompt_path(repo_root, name)
-    try:
-        template = path.read_text(encoding="utf-8")
-    except FileNotFoundError as exc:
-        msg = f"prompt {name!r} not found at {path}"
-        raise PromptError(msg) from exc
-    except (OSError, UnicodeDecodeError) as exc:
-        msg = f"cannot read prompt {name!r} at {path}: {exc}"
-        raise PromptError(msg) from exc
-    texts: dict[str, str] = {}
-    for placeholder in shared_placeholders(template):
-        shared = repo_root / shared_path(placeholder)
-        if not shared.is_file():
-            raise missing_shared(placeholder, repo_root)
-        texts[placeholder] = shared.read_text(encoding="utf-8").strip()
-    return first_prompt(template, {**variables(context, workspace, stage_id), **texts}, task, handoff)
-
-
-def render_template(  # noqa: PLR0913, PLR0917
-    template: str, task: Task, context: str, workspace: str, stage_id: str = "", handoff: str = ""
-) -> str:
-    """Render a new session's first prompt from a template's text (`first_prompt`)."""
-    return first_prompt(template, variables(context, workspace, stage_id), task, handoff)
-
-
-def output_schema(repo_root: Path, name: str) -> dict[str, Any]:
-    """`merge_schema` of the prompt's `.schema.json` in a repository on this machine."""
-    path = repo_root / schema_file(name)
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return BASE_OUTPUT_SCHEMA
-    except OSError as exc:
-        msg = f"cannot read output schema {path}: {exc}"
-        raise PromptError(msg) from exc
-    return merge_schema(text, str(path))
 
 
 def merge_schema(text: str | None, source: str) -> dict[str, Any]:

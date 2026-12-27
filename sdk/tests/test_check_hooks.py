@@ -60,7 +60,8 @@ def test_a_route_raising_on_a_sample_task_fails_naming_the_task(tmp_path: Path) 
 )
 def test_a_route_returning_no_workflow_of_the_version_fails(tmp_path: Path, returned: str) -> None:
     other = "from fact.sdk import TaskInfo, Workflow, route\n\n\n@route\ndef route(task: TaskInfo) -> type[Workflow]:\n"
-    messages = _messages(write_project(tmp_path, route=f"{other}    return {returned}\n"))
+    returns = f"    return {returned}  # ty: ignore[invalid-explicit-return]\n"  # what the sample tasks say, alone
+    messages = _messages(write_project(tmp_path, route=other + returns))
 
     assert messages
     assert all("which is not a workflow of this version" in m for m in messages)

@@ -42,7 +42,7 @@ Every start, by `start_next` or by hand, re-reads its task and is refused once t
 - a pool's pause or a project's daily budget hold [ending by itself](#a-hold-that-ends-by-itself);
 - a person's action.
 
-Each project's [sync pass](task-mirror.md#the-sync-job) ends by calling it. That is the safety net for an event that was missed.
+Each project's [pass](task-mirror.md#the-foreman) ends by calling it. That is the safety net for an event that was missed.
 
 Calls are serialized per project by a database lock, a Postgres advisory lock when hosted, so two never grant the same slot, even with several API replicas. Nothing is kept in process memory.
 
@@ -54,7 +54,7 @@ Why the heartbeat: it already comes every 30 seconds, so nothing new polls the d
 
 ### No timers in the API
 
-The API never schedules work on an in-process timer, neither a sleep until a due time nor a periodic loop. Time-based work is started from outside it: by the task sync, a service of its own, or by Temporal.
+The API never schedules work on an in-process timer, neither a sleep until a due time nor a periodic loop. Time-based work is started from outside it: by [the foreman](task-mirror.md#the-foreman), a service of its own, or by Temporal.
 
 Why: the API runs as several instances, so each would fire, and long-lived tasks in its event loop starve its requests.
 
@@ -72,7 +72,7 @@ The pick reads a page of a project's tasks at a time in this order, with what ho
 
 Priority comes only from the tracker. There is no manual reordering.
 
-Priority only orders which ready task starts next. It never preempts a run and never bypasses a cap or a pool's pause. **Run now** starts anything by hand.
+Priority only orders which ready task starts next. It never preempts a run and never bypasses a cap or a pool's pause. **Run now** starts a task by hand, where [its rule](ui-tasks.md#run-now) allows.
 
 Projects are ordered independently. A [runner pool](runner-pools.md) belongs to one project and serves no other, so projects never compete. The factory has no pool of its own.
 
@@ -85,6 +85,8 @@ An issue runs only when every issue it depends on is done. A dependency is done 
 **A [human task](planning.md#human-tasks) is a dependency like any other.** It is never a candidate itself. What depends on it starts once a person closed it as completed.
 
 **A blocker fact cannot read holds its dependent.** A dependency or parent in a repository no project syncs cannot be known done, so fact adds `fact:needs-human` to the dependent and comments which reference it is.
+
+**A link into a private repository counts like any other.** A task waits on a blocker, a parent or a sub-issue in another repository whether that repository is public or private. fact reads a task's links with access to every repository its projects sync under the same GitHub account, not to the task's own alone. When GitHub shows that a task has a blocker fact cannot see, the task is held in the same way, and the comment says a blocker is hidden rather than naming it. A hidden link is never read as no link: the task would start before the work it waits on.
 
 ## Parent issues and sub-issues
 
@@ -164,7 +166,7 @@ A run in a long wait keeps no workspace and stays one run and one Temporal workf
 
 A run already under way always goes before new work.
 
-A slot held by a run that ended, or that Temporal no longer shows running, is freed by the task sync pass.
+A slot held by a run that ended, or that Temporal no longer shows running, is freed by the foreman's pass.
 
 ### Caps
 

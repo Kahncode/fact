@@ -3,7 +3,7 @@ AI edit (`docs/spec/ui-chats.md`, AI edit): a project's edit, an interactive ses
 
 A project's edit is its *edit task*: an internal task of the project, `fact:<project>/edit-<n>`
 (`fact.core.tasks.is_edit_task`), a session task as planning's whose workflow is `edit`. Its body is the person's first
-message (empty: the agent speaks first); its runs are the project's own (`runs.built_in`: on its pool, counted in its
+message; its runs are the project's own (`runs.built_in`: on its pool, counted in its
 Insights, seen and acted on by its people). A project has one edit at a time, its newest open edit task
 (`current_task`), which is in one of these states (`CurrentEdit`):
 
@@ -29,14 +29,15 @@ from dataclasses import dataclass
 from typing import Literal
 
 import httpx
+from fact.api.counted_runs import last_open_or_started
 from fact.api.edit_prs import OpenPR, open_prs
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.planning_sessions import Draft, latest_draft, next_session_name
 from fact.api.question_answers import said_in
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.builtin_workflows import EDIT_WORKFLOW
+from fact.core.change_set_data import change_set_prs
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import ChangeSetState, OutputType
+from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, OutputType
 from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -87,28 +88,19 @@ async def current_task(session: AsyncSession, project: str) -> MirroredTask | No
     return next((row for row in await session.scalars(query) if is_edit_task(row.key)), None)
 
 
-async def _last_run(session: AsyncSession, key: str) -> Run | None:
-    """Return the task's newest run that is open or started (a start that never reached Temporal is skipped)."""
-    query = (
-        select(Run)
-        .where(func.lower(Run.task_key) == key.lower())
-        .where(Run.status.in_(ACTIVE_STATUSES) | Run.started_at.is_not(None))
-        .order_by(Run.created_at.desc(), Run.id.desc())
-        .limit(1)
-    )
-    return await session.scalar(query)
-
-
 async def current_edit(session: AsyncSession, project: str) -> Edit:
     """Read the project's current edit (module docstring): running, a draft, an open PR, or none."""
     task = await current_task(session, project)
-    if task is None:
-        return Edit("none")
-    run = await _last_run(session, task.key)
+    return await open_edit(session, project, task) if task is not None else Edit("none")
+
+
+async def open_edit(session: AsyncSession, project: str, task: MirroredTask) -> Edit:
+    """Read where the open `task` of `project` is, an AI edit's or a results chat's: running, a draft, an open PR, or none."""
+    run = await last_open_or_started(session, task.key)
     owner = await session.scalar(select(Project).where(Project.name == project))
     prs = (await open_prs(session, owner, task.key))[0] if owner is not None else []
     pr = prs[0] if prs else None
-    if run is not None and run.status in ACTIVE_STATUSES:
+    if run is not None and run.status in OPEN_RUN_STATUSES:
         return Edit("running", task, run, pr)
     if await draft_of(session, task.key) is not None:
         return Edit("draft", task, run, pr)
@@ -130,7 +122,12 @@ async def edit_of(session: AsyncSession, project: str, key: str) -> Edit | None:
     task = await session.scalar(query)
     if task is None or not is_edit_task(task.key):
         return None
-    run = await _last_run(session, task.key)
+    return await ended_edit(session, task)
+
+
+async def ended_edit(session: AsyncSession, task: MirroredTask) -> Edit:
+    """Read a task that has ended, an AI edit's or a results chat's: its last run, and its PR, merged or closed."""
+    run = await last_open_or_started(session, task.key)
     found = await _last_pr(session, task.key)
     if found is None:
         return Edit("ended", task, run)
@@ -147,10 +144,9 @@ async def _last_pr(session: AsyncSession, key: str) -> tuple[OpenPR, ChangeSetSt
         .order_by(RunOutputRow.updated_at.desc(), RunOutputRow.id.desc())
     )
     for row in await session.scalars(query):
-        for pr in (row.data or {}).get("prs", []):
-            if isinstance(pr, dict) and "repo" in pr and "number" in pr:
-                found = OpenPR(pr["repo"], int(pr["number"]), str(pr.get("url", "")))
-                return found, ChangeSetState(row.state or ChangeSetState.OPEN)
+        if prs := change_set_prs(row.data):
+            found = OpenPR(prs[0].repo, prs[0].number, prs[0].url)
+            return found, ChangeSetState(row.state or ChangeSetState.OPEN)
     return None
 
 
@@ -161,7 +157,7 @@ async def draft_of(session: AsyncSession, key: str) -> Draft | None:
 
 
 async def create_task(session: AsyncSession, project: str, message: str) -> MirroredTask:
-    """Create `project`'s next edit task, its body `message` (empty: the agent speaks first); commit."""
+    """Create `project`'s next edit task, its body `message`, the first one; commit."""
     return await _create(session, project, message, EDIT_TITLE, EDIT_WORKFLOW)
 
 
@@ -185,32 +181,38 @@ async def _create(session: AsyncSession, project: str, message: str, title: str,
 
 async def continuation(settings: Settings, session: AsyncSession, task: MirroredTask, pr: OpenPR) -> str:
     """
-    Return the first context of a new session on an edit whose PR is open: the conversation, the PR, its reviews.
+    Return the first context of a new session on an edit (or a results chat) whose PR is open: the conversation, the PR, its reviews.
 
     The conversation is the task's body (the person's first message, never rewritten) and its messages; the person's
     new message is the run's instruction, which the session gets after this context.
     """
-    query = (
-        select(TaskMessage)
-        .where(func.lower(TaskMessage.task_key) == task.key.lower())
-        .order_by(TaskMessage.at, TaskMessage.id)
-    )
-    messages = (await session.scalars(query)).all()
     opening = (
-        f"Continues this AI edit, whose PR is open: {pr.url} ({pr.repo}#{pr.number}). You are on its work branch:"
+        f"Continues this chat, whose PR is open: {pr.url} ({pr.repo}#{pr.number}). You are on its work branch:"
         " what you commit and push now updates that PR. Read its review comments below and answer them in `.fact/`."
     )
-    lines = [
-        opening,
-        "",
-        "## Its conversation so far",
-        "",
-        *([f"**person**: {task.body}", ""] if (task.body or "").strip() else []),
-    ]
-    for each in messages:
-        lines += [f"**{each.author_type}** ({each.author}): {said_in(each)}", ""]
-    lines += ["## The PR's review comments", "", await review_comments(settings, pr)]
-    return "\n".join(lines)
+    reviews = await review_comments(settings, pr)
+    return "\n".join(
+        [
+            opening,
+            "",
+            *await conversation(session, task.key, task.body or ""),
+            "## The PR's review comments",
+            "",
+            reviews,
+        ]
+    )
+
+
+async def conversation(session: AsyncSession, key: str, body: str = "") -> list[str]:
+    """Return the conversation of task `key` so far as markdown lines, its `body` (the person's first message) first."""
+    query = (
+        select(TaskMessage)
+        .where(func.lower(TaskMessage.task_key) == key.lower())
+        .order_by(TaskMessage.at, TaskMessage.id)
+    )
+    said = [f"**{each.author_type}** ({each.author}): {said_in(each)}" for each in await session.scalars(query)]
+    first = [f"**person**: {body}"] if body.strip() else []
+    return ["## Its conversation so far", "", *(line for each in [*first, *said] for line in (each, ""))]
 
 
 async def review_comments(settings: Settings, pr: OpenPR) -> str:

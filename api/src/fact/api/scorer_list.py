@@ -28,7 +28,7 @@ from fact.core.scorers import SCORERS_DIR, ScorerRow
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import NotNullable, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -79,7 +79,7 @@ async def _scores(
 ) -> tuple[dict[str, list[str]], dict[str, int]]:
     """Each of `scorers`' score names, and how many of the project's runs it scored."""
     query = (
-        select(RunScore.scorer, RunScore.name, func.count(func.distinct(RunScore.run_id)))
+        select(NotNullable(RunScore.scorer), RunScore.name, func.count(func.distinct(RunScore.run_id)))
         .join(Run, Run.id == RunScore.run_id)
         .where(Run.project_id == project.id, RunScore.scorer.in_(scorers))
         .group_by(RunScore.scorer, RunScore.name)
@@ -88,7 +88,7 @@ async def _scores(
     for scorer, name, _ in await session.execute(query):
         names.setdefault(scorer, []).append(name)
     runs = (
-        select(RunScore.scorer, func.count(func.distinct(RunScore.run_id)))
+        select(NotNullable(RunScore.scorer), func.count(func.distinct(RunScore.run_id)))
         .join(Run, Run.id == RunScore.run_id)
         .where(Run.project_id == project.id, RunScore.scorer.in_(scorers))
         .group_by(RunScore.scorer)

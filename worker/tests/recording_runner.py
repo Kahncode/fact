@@ -16,7 +16,7 @@ class RecordingRunner(LocalRunner):
         self.argvs: list[list[str]] = []
         self.timeouts: list[float | None] = []
 
-    async def exec(  # type: ignore[override]
+    async def exec(
         self,
         handle: WorkspaceHandle,  # noqa: ARG002
         argv: Sequence[str],

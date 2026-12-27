@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
-from fact.cli import runner, runner_credential, runner_follow
+from fact.cli import runner_credential, runner_follow, runner_run
 from fact.cli.main import app
 from fact.core.generations import Generation
 from fact.core.runner_auth import (
@@ -34,7 +34,7 @@ def test_no_follow_runs_the_runner_with_the_api_its_pools_and_their_tokens(
 ) -> None:
     ran: list[tuple[list[str], dict[str, str]]] = []
     monkeypatch.delenv("FACT_SERVICE_TOKEN", raising=False)
-    monkeypatch.setattr(runner, "run_until_drained", lambda argv, env: ran.append((argv, env)) or 0)
+    monkeypatch.setattr(runner_run, "run_until_drained", lambda argv, env: ran.append((argv, env)) or 0)
     args = ["runner", "--api", API, "--pool", "fact/docker", "--token", TOKEN, "--pool", "beta/docker"]
     result = CliRunner().invoke(app, [*args, "--token", OTHER, "--machine-id", "pc", "--no-follow"])
     assert result.exit_code == 0, result.output
@@ -52,9 +52,9 @@ def test_no_follow_runs_the_runner_with_the_api_its_pools_and_their_tokens(
 def test_the_settings_slots_go_to_the_version_run(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     entry = RunnerPool(pool="fact/docker", token=TOKEN)
     configured = settings.model_copy(update={"runner": RunnerSettings(slots=4, pools=[entry])})
-    monkeypatch.setattr(runner, "get_settings", lambda: configured)
+    monkeypatch.setattr(runner_run, "get_settings", lambda: configured)
     ran: list[list[str]] = []
-    monkeypatch.setattr(runner, "run_until_drained", lambda argv, _env: ran.append(argv) or 0)
+    monkeypatch.setattr(runner_run, "run_until_drained", lambda argv, _env: ran.append(argv) or 0)
     CliRunner().invoke(app, ["runner", "--no-follow"])
     assert ran[0][-2:] == ["--slots", "4"]
 

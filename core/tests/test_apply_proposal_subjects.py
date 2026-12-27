@@ -5,8 +5,8 @@ from fact.core.gates import ProposedAnswer
 from fact.core.github import GitHubError
 from fact.core.plan_subjects import AnswerAction, TaskAnswer
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit
+from fact.core.proposal_apply import apply
 from fact.core.subject_refusal import subject_refusal
-from fact.core.tasks.proposals import apply
 from fake_github_tracker import REPO, FakeTracker, source
 
 RUN = "run-1"

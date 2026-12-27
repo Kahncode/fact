@@ -15,7 +15,8 @@ token reaches only its own pool (a runner sending several, theirs) and names its
 which must be the body's; a token's first heartbeat binds it to that machine (`pool_tokens.bind`), and from then on a
 call with it from another machine is refused (403).
 A machine not connected to a pool before (its first heartbeat there, or back after `GONE_AFTER`) sends a `project` hint
-of the pool's project down `/stream`, so Settings' Runners and Connect a runner see it connect at once.
+of the pool's project down `/stream`, so Settings' Runners and Connect a runner see it connect at once; so does a
+change of its `serving_state` (its project loaded, failed, or its workers stopped).
 
 `DELETE /api/v1/runner/heartbeat`: the runner stopped (`fact runner stop`), so it shows disconnected at once instead of
 after `GONE_AFTER`; its next heartbeat connects it again.
@@ -89,6 +90,17 @@ async def _check_caller(request: Request, session: AsyncSession, body: RunnerHea
         raise HTTPException(HTTPStatus.FORBIDDEN, str(pool_tokens.OtherMachineError(token.name, token.pool)))
 
 
+def _changed(body: RunnerHeartbeatIn, before: dict[str, list[RunnerSeen]]) -> list[str]:
+    """Return the pools this machine was not connected to, or whose project it now loads, serves or lost."""
+    states = {
+        pool: runner.serving_state
+        for pool, runners in before.items()
+        for runner in runners
+        if runner.machine_id == body.machine_id
+    }
+    return [p.pool for p in body.pools if p.pool not in states or states[p.pool] != p.serving_state]
+
+
 async def _holds_ended(
     session: AsyncSession, pools: list[str], before: dict[str, list[RunnerSeen]], now: datetime
 ) -> set[str]:
@@ -120,8 +132,7 @@ async def runner_heartbeat(
     now = utcnow()
     before = await capacity.connected(session, now)
     woke = await capacity.record(session, body.machine_id, body.pools, now)
-    arrived = [p.pool for p in body.pools if body.machine_id not in {r.machine_id for r in before.get(p.pool, [])}]
-    await _hint_changed(request, session, arrived)
+    await _hint_changed(request, session, _changed(body, before))
     ended = await _holds_ended(session, [p.pool for p in body.pools], before, now)
     for owner in sorted({pool_owner(p) for p in woke} | ended):
         background.add_task(start_ready, request.app.state, owner)

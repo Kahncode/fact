@@ -9,6 +9,7 @@ that holds a token still succeeds.
 from datetime import UTC, datetime
 from http import HTTPStatus
 
+import pytest
 from fact.api import scrubbed_columns, scrubbing
 from fact.core.access_models import User
 from fact.core.audit_models import AuditEntry
@@ -44,6 +45,7 @@ def test_a_new_text_column_in_neither_list_is_caught() -> None:
     assert scrubbing.unlisted(notes.columns) == ["notes.body", "notes.meta"]
 
 
+@pytest.mark.real_betterleaks
 async def test_what_agents_and_people_write_is_stored_scrubbed(app: FastAPI, client: AsyncClient) -> None:
     run_id = (await client.post("/api/v1/run-records", json=RUN)).json()["id"]
     step = {"stage_id": "implement", "executor": "agent", "attempt": 1, "queued_at": AT, "started_at": AT}
@@ -69,8 +71,8 @@ async def test_what_agents_and_people_write_is_stored_scrubbed(app: FastAPI, cli
         assert await session.scalar(select(User.id).where(User.supabase_id == "ada")) == entry.actor
     assert stored.outputs == {"summary": SCRUBBED, "answer": {"notes": [SCRUBBED]}}
     assert entry.detail["note"] == SCRUBBED
-    read = await client.get(f"/api/v1/runs/{run_id}/outputs/proposal")
-    assert read.json()["data"] == {"create": [{"ref": "a", "title": SCRUBBED}]}
+    (read,) = (await client.get(f"/api/v1/runs/{run_id}")).json()["outputs"]
+    assert read["data"] == {"create": [{"ref": "a", "title": SCRUBBED}]}
     (message_out,) = (await client.get(f"/api/v1/runs/{run_id}/conversation")).json()
     assert message_out["body"] == SCRUBBED
 

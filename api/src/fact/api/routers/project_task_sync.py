@@ -15,19 +15,18 @@ from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
+from fact.api.lookups import project_or_404, ref_or_404
 from fact.api.project_home import HomeError, project_settings
-from fact.api.projects import ref_of, registered_ref
+from fact.api.projects import ref_of
 from fact.api.routers.project_tasks import Session, _check_key
 from fact.api.routers.tasks import refresh_mirror
 from fact.api.sync.changes import cursor_of
 from fact.api.sync.compare import ask
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
-from fact.core.models import Project
 from fact.core.tasks import is_issue
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from pydantic import BaseModel
-from sqlalchemy import select
 
 log = get_logger(__name__)
 
@@ -45,8 +44,7 @@ async def sync_task(
 ) -> TaskSynced:
     """Re-read the issue and its relations from GitHub into the mirror now."""
     _check_key(key)
-    if await registered_ref(session, project) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    await ref_or_404(session, project)
     if not is_issue(key):
         detail = f"{key} is not an issue: an internal task's row is its truth, there is nothing to sync"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
@@ -62,9 +60,8 @@ class ComparisonAsked(BaseModel):
 @router.post("/projects/{project}/task-comparison", dependencies=[project("admin", by_project())])
 async def ask_task_comparison(project: str, request: Request, session: Session) -> ComparisonAsked:
     """Compare the project's open tasks at GitHub with the mirror's at the next sync pass, correcting what differs."""
-    row = await session.scalar(select(Project).where(Project.name == project))
-    if row is None or await registered_ref(session, project, onboarding=False) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    await ref_or_404(session, project, onboarding=False)
+    row = await project_or_404(session, project)
     try:
         source = (await project_settings(request.app.state.settings, ref_of(row))).task_source
     except HomeError as exc:

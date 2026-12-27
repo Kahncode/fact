@@ -23,8 +23,8 @@ from functools import partial
 from fact.api.mirror import to_read
 from fact.api.mirror.conflicts import committed
 from fact.api.mirror.graphql import OpenPage, read_open, task_labels
+from fact.api.mirror.repos import link_repos
 from fact.api.mirror.save import Saved, save_issues
-from fact.api.mirror.store import aware
 from fact.api.mirror.trust import judge
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.changes import cursor_of
@@ -54,7 +54,7 @@ class Compared:
 
 def due(cursor: TaskCursor, now: datetime, asked_at: datetime | None = None) -> bool:
     """Whether a comparison is going on, or the last one ended over a day ago, before `asked_at`, or never did."""
-    done = aware(cursor.compared_at)
+    done = cursor.compared_at
     if cursor.compare_started_at is not None or done is None:
         return True
     return now - done >= COMPARE_EVERY or (asked_at is not None and done < asked_at)
@@ -78,22 +78,23 @@ async def compare_repo(ctx: SyncContext, repo: str, asked_at: datetime | None = 
         await session.commit()
         found.skipped, found.finished = True, False
         return found
-    started = aware(cursor.compare_started_at)
+    started = cursor.compare_started_at
     if started is None or now - started >= COMPARE_EVERY:  # one going on for a day starts again: its page is stale
         ask(cursor, now)
     if cursor.since is None:
         cursor.since = now
     first, after = cursor.compared_at is None, cursor.compare_after
+    links = await link_repos(session)
     await session.commit()  # no transaction is open while GitHub answers
-    await _pages(ctx, found, after, first=first)
+    await _pages(ctx, found, after, links, first=first)
     log.info("task_sync_compared", **vars(found), first=first)
     return found
 
 
-async def _pages(ctx: SyncContext, found: Compared, after: str | None, *, first: bool) -> None:
+async def _pages(ctx: SyncContext, found: Compared, after: str | None, links: list[str], *, first: bool) -> None:
     """Read and save the pages from `after` on, until the last one, the time box or the rate floor."""
     repo = found.repo
-    async with repo_client(ctx.app, repo, ctx.budgets) as client:
+    async with repo_client(ctx.app, repo, ctx.budgets, links) as client:
         labels = await task_labels(client, repo)
         while True:
             asked = utcnow()
@@ -121,7 +122,7 @@ async def _save(ctx: SyncContext, repo: str, page: OpenPage, asked: datetime) ->
     saved = await save_issues(session, page.issues, ctx.synced, asked, mark_unchanged=False)
     upto = max((issue.created_at for issue in page.issues if issue.created_at), default=None)
     listed = [issue.key.lower() for issue in page.issues]
-    span = _span(aware(cursor.compare_created_after), None if last else upto)
+    span = _span(cursor.compare_created_after, None if last else upto)
     unlisted = await _unlisted(session, repo, listed, asked, span)
     await to_read.add(session, unlisted, by_comparison=True)
     cursor.compare_after, cursor.compare_created_after = page.after, upto or cursor.compare_created_after

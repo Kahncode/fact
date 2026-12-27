@@ -10,6 +10,8 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
   const failed = notification({
     id: 2,
     notification_type: "run_failed",
+    informs: true,
+    gate_id: null,
     severity: "error",
     title: "gh:Kahncode/fact#30 failed",
     dedupe_key: "r1:run_failed",
@@ -18,8 +20,8 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
   serve([failed]);
   const steps = [
     runDetail({}).steps,
-    { ...STEP, id: "s1", outcome: "passed" },
-    { ...STEP, id: "s2", outcome: "failed_checks" },
+    { ...STEP, id: "s1", outcome: "passed" as const },
+    { ...STEP, id: "s2", outcome: "failed_checks" as const },
   ].flat();
   const read: number[] = [];
   server.use(
@@ -55,6 +57,8 @@ test("a row keeps its task's title while the tasks of a changed list are read", 
   const failed = notification({
     id: 2,
     notification_type: "run_failed",
+    informs: true,
+    gate_id: null,
     task_key: "gh:Kahncode/fact#31",
     title: "gh:Kahncode/fact#31 failed",
     dedupe_key: "r2:run_failed",
@@ -86,6 +90,8 @@ test("a scrubbed secret only informs: its type and where, no answer, and read it
   const scrubbed = notification({
     id: 3,
     notification_type: "secret_scrubbed",
+    informs: true,
+    gate_id: null,
     severity: "error",
     title: "A secret was scrubbed from the PR body on Kahncode/fact#7",
     body: "fact posted the PR body on Kahncode/fact#7 with `[scrubbed]` where a secret was.",

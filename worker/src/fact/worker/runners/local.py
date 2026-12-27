@@ -6,7 +6,6 @@ A light workspace's repositories are local clones of the runner's repository cac
 """
 
 import asyncio
-import functools
 import os
 import shutil
 import sysconfig
@@ -21,7 +20,14 @@ from fact.core.pools import DEFAULT_POOL
 from fact.core.settings import REPO_ROOT, Settings
 from fact.core.types import WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
-from fact.worker.runners.base import ExecOutput, FactGit, RunnerCapabilities, RunnerError, clone_overrides
+from fact.worker.runners.base import (
+    ExecOutput,
+    FactBetterleaks,
+    FactGit,
+    RunnerCapabilities,
+    RunnerError,
+    clone_overrides,
+)
 from fact.worker.runners.local_clones import LocalClones
 from fact.worker.runners.process import build_env, spawn, stream
 from fact.worker.runners.sandbox_tools import host_betterleaks
@@ -83,7 +89,7 @@ class LocalRunner(LocalClones):
         self._factory_root = factory_root
         self.fact_git = FactGit((shutil.which("git") or "git",), clone_overrides(os.devnull))
         self.fact_sh = shutil.which("sh") or "sh"  # unused so far: fact reads and writes local files directly
-        self.fact_betterleaks = functools.partial(host_betterleaks, self.fact_git.command[0])  # for the push check
+        self.fact_betterleaks: Callable[[], FactBetterleaks] = host_betterleaks  # for the push check
 
     def on_pool(self, pool: str, machine: str | None = None) -> LocalRunner:
         """Return the same runner for runner pool `pool`: its handles name `runner-<pool>-<machine>` (or `runner-<pool>`)."""
@@ -98,7 +104,7 @@ class LocalRunner(LocalClones):
         )
 
     def capabilities(self) -> RunnerCapabilities:
-        return RunnerCapabilities(name=PROFILE, isolation="none", runs_as_user=True, supports_resume=True)
+        return RunnerCapabilities(name=PROFILE, isolation="none")
 
     def _root(self, run_id: str) -> Path:
         """Return the run folder, derived from the id so a handle can never point teardown elsewhere."""
@@ -168,9 +174,9 @@ class LocalRunner(LocalClones):
                 if spec.dry:
                     branches[repo.full_name] = await self._dry_worktree(repo, clone)
                 elif spec.light:
-                    branches[repo.full_name] = await self._worktree(repo, clone, blobless=spec.shallow)
+                    branches[repo.full_name] = await self._worktree(repo, clone)
                 else:
-                    branches[repo.full_name] = await self._clone(repo, clone, shallow=spec.shallow)
+                    branches[repo.full_name] = await self._clone(repo, clone)
             write_workspace_md(root, spec, branches)
         except BaseException:
             await self._remove(root)

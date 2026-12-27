@@ -32,6 +32,7 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
 from fact.api.authors import author_of
 from fact.api.deps import get_session
+from fact.api.lookups import ref_or_404
 from fact.api.mirror.store import find
 from fact.api.planning_sessions import (
     COMPLETED,
@@ -41,7 +42,6 @@ from fact.api.planning_sessions import (
     reopen_session_task,
     session_not_started,
 )
-from fact.api.projects import registered_ref
 from fact.api.question_answers import Answers, message_text
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.start_pools import Prepared
@@ -50,7 +50,7 @@ from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.logging import get_logger
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import is_session_task, parse_key
+from fact.core.tasks import is_results_chat_task, is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,11 +77,6 @@ class PlanIn(BaseModel):
 class PlanningStarted(BaseModel):
     key: str  # the task the planning run works on: a new session task `fact:<project>/plan-<n>` for New task
     run: RunStarted  # its planning run
-
-
-async def _known(session: AsyncSession, project: str) -> None:
-    if await registered_ref(session, project) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
 
 
 async def _plan(  # noqa: PLR0913 - the chat's message, pick and prepared session
@@ -145,7 +140,7 @@ async def new_session(project: str, body: SessionIn, request: Request, session: 
     """Start a planning session (New task): its session task, the person's first message as its body, and its run."""
     if not body.message.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
-    await _known(session, project)
+    await ref_or_404(session, project)
     started = await _start_new(request, session, project, body.message, choice=body.choice)
     await audit.record(session, request, "task.new", started.key, detail={"run_id": started.run.run_id})
     if (run := await session.get(Run, started.run.run_id)) is not None:  # its first message
@@ -204,7 +199,9 @@ async def plan_task(
         parse_key(key)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    await _known(session, project)
+    if is_results_chat_task(key):  # once it changes files only an admin may: its own route asks
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{key} is a chat on results: its page continues it")
+    await ref_or_404(session, project)
     row = await _closed_session(session, project, key)
     if row is None:
         prepared = await prepared_sessions.take(session, project, request.state.viewer.user_id, "plan", key)

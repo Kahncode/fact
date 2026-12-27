@@ -4,8 +4,11 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 
+from fact.core.logging import get_logger
 from fact.worker.generation import Refused
 from fact.worker.loader import ProjectWorkflows
+
+log = get_logger(__name__)
 
 
 @dataclass(frozen=True)
@@ -13,7 +16,7 @@ class VersionOps:
     """What the manager does to the outside world, one callable each, so a test can stand in for Temporal and git."""
 
     start: Callable[[ProjectWorkflows], AbstractAsyncContextManager[object]]  # run the version's Temporal workers
-    head: Callable[[str], Awaitable[str]]  # a home's default-branch SHA now
+    head: Callable[[str, str], Awaitable[str]]  # a project's home's default-branch SHA now
     tree: Callable[[ProjectWorkflows, str], Awaitable[str]]  # the `.fact/` tree hash at a SHA, in a version's clone
     load: Callable[[str, str, str], Awaitable[ProjectWorkflows]]  # load (and check) a project, home, at a SHA
     make_current: Callable[[ProjectWorkflows], Awaitable[None]]
@@ -41,3 +44,20 @@ def base_sha_of(version: ProjectWorkflows) -> str | None:
 def pin(sha: str, base: str | None) -> str:
     """Return what a round settles a project at: its home SHA, with its repository base's SHA when it has one."""
     return sha if base is None else f"{sha}+{base}"
+
+
+async def pin_now(ops: VersionOps, project: str, sha: str) -> str:
+    """Return the pin of `sha` on the project's repository base as the load just named it (its round's head)."""
+    try:
+        return pin(sha, await ops.base(project) if ops.base is not None else None)
+    except Exception:  # noqa: BLE001 - unreadable now: settled at the home SHA alone
+        return sha
+
+
+async def same_tree(ops: VersionOps, current: ProjectWorkflows, sha: str) -> bool:
+    """Return whether `.fact/` at `sha` is the current version's; False when unreadable (the load then says why)."""
+    try:
+        return await ops.tree(current, sha) == current.fact_tree
+    except Exception as exc:  # noqa: BLE001
+        log.warning("config_tree_unreadable", project=current.project, home_sha=sha, error=str(exc))
+        return False

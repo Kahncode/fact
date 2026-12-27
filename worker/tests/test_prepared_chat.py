@@ -49,11 +49,11 @@ def runner(settings: Settings, remote: Path) -> LocalRunner:
 
 def _spec(branch: str) -> WorkspaceSpec:
     repo = RepoCheckout(full_name="acme/widget", default_branch="main", branch=branch)
-    return WorkspaceSpec(run_id=RUN, task_key="fact:acme/plan-1", repos=[repo], light=True, chat=True, shallow=True)
+    return WorkspaceSpec(run_id=RUN, task_key="fact:acme/plan-1", repos=[repo], light=True, chat=True)
 
 
 def _activities(runner: LocalRunner, settings: Settings) -> PreparedActivities:
-    agent = AgentActivities(None, runner)  # type: ignore[arg-type] - no agent step runs here
+    agent = AgentActivities(None, runner)
     return PreparedActivities(runner, settings, agent, dict)
 
 
@@ -93,7 +93,7 @@ async def test_a_prepared_workspace_no_run_took_is_removed_and_one_a_run_holds_i
 async def test_a_runner_that_starts_removes_a_prepared_workspace(runner: LocalRunner, settings: Settings) -> None:
     handle = await _activities(runner, settings).prepare_chat(_spec(PREPARED_BRANCH))
 
-    removed = await LightSessions(settings, SimpleNamespace(docker=[]), []).sweep()  # type: ignore[arg-type]
+    removed = await LightSessions(settings, SimpleNamespace(docker=[]), []).sweep()
 
     assert removed == [RUN]
     assert not Path(handle.root).exists()

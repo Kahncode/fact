@@ -55,7 +55,7 @@ class MachineSetup:
     def sign_in(self, harnesses: list[Harness], sign_ins: SignInSetup, *, local: bool) -> None:
         """Ask how each harness signs in, after its install where a `local` pool runs it: a sandbox image has them all."""
         for harness in harnesses if local else []:
-            offer_install(self.prompts, harness)
+            offer_install(self.prompts, harness, self.home.configure)
         for harness in harnesses:
             sign_ins.ask(harness, installed=local)
 
@@ -64,7 +64,7 @@ class MachineSetup:
         others = {str(e.get("pool")) for e in self.home.entries(self.home.read())} - {pool}
         self.prompts.say(
             f"This machine takes {held} run(s) at once, shared fairly by every pool it serves"
-            f"{f' ({len(others)} other)' if others else ''}. `fact runner configure --slots <n>` changes it."
+            f"{f' ({len(others)} other)' if others else ''}. `{self.home.configure} --slots <n>` changes it."
         )
 
     def held_slots(self) -> int | None:
@@ -83,7 +83,7 @@ class MachineSetup:
     def pick_harnesses(self, ticked: list[Harness]) -> list[Harness]:
         picked = self.prompts.pick("Which harnesses will it run?", [Option(h, h.name) for h in HARNESSES], ticked)
         if not picked:
-            self.prompts.say("No harness ticked: no agent can run here until `fact runner configure` adds one.")
+            self.prompts.say(f"No harness ticked: no agent can run here until `{self.home.configure}` adds one.")
         return picked
 
 
@@ -107,12 +107,12 @@ class PoolSetup:
         elif slots is None:
             slots = self._machine.ask_slots(in_docker=run_type == "docker")
         picked = self._machine.pick_harnesses(self._machine.recorded() or [])
-        sign_ins = SignInSetup(self.home, self.pool, self.prompts)
+        sign_ins = SignInSetup(self.home, None if self.home.dev else self.pool, self.prompts)
         self._machine.sign_in(picked, sign_ins, local=run_type == "local")
         return run_type, Machine(slots, [h.id for h in picked])
 
     def ask(self) -> RunType:
-        """Ask how a joined pool runs, and its own sign-ins; what is the machine's stays."""
+        """Ask how a joined pool runs, and its own sign-ins (`fact dev`'s has none); what is the machine's stays."""
         run_type = self._run_type(None)
         local = run_type == "local"
         sign_ins = SignInSetup(self.home, self.pool, self.prompts, alone=True)
@@ -120,10 +120,10 @@ class PoolSetup:
         if harnesses is None:  # never asked: it runs those that sign in
             harnesses = [h for h in HARNESSES if sign_ins.held(h)]
         if not harnesses:
-            self.prompts.say("This machine runs no harness yet: `fact runner configure`, All pools, adds one.")
+            self.prompts.say(f"This machine runs no harness yet: `{self.home.configure}`, All pools, adds one.")
         for harness in harnesses if local else []:
-            offer_install(self.prompts, harness)
-        for harness in harnesses:
+            offer_install(self.prompts, harness, self.home.configure)
+        for harness in harnesses if not self.home.dev else []:  # there each is every project's
             sign_ins.ask_own(harness, installed=local)
         return run_type
 
@@ -147,7 +147,7 @@ class PoolSetup:
             refused = False
             if run_type == "docker":
                 docker = machine_size.docker()
-                refused = runner_docker.refused(docker)
+                refused = not self.home.dev and runner_docker.refused(docker)
                 if docker is not None and not refused:
                     self._say_docker(docker)
                     return run_type

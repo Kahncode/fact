@@ -42,14 +42,14 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> PoolWorkers:
 
 def _runner(*pools: str) -> VersionWorkers:
     entries = {pool: RunnerPool(pool=pool, type="local") for pool in pools}
-    machine = Machine("m1", dict.fromkeys(pools), pools=entries)  # type: ignore[arg-type] - no slot is taken here
+    machine = Machine("m1", dict.fromkeys(pools), pools=entries)
     settings = Settings(temporal={"jwt": True})  # it registers no namespace
-    return VersionWorkers(None, settings, None, None, machine, None)  # type: ignore[arg-type] - never reached
+    return VersionWorkers(None, settings, None, None, machine, None)
 
 
 def _join(workers: VersionWorkers, pool: str, pool_type: Literal["local", "docker"] = "local") -> None:
-    workers.machine.slots[pool] = None  # type: ignore[index] - the runner's own dict, as `RunnerPools` fills it
-    workers.machine.pools[pool] = RunnerPool(pool=pool, type=pool_type)  # type: ignore[index]
+    workers.machine.slots[pool] = None
+    workers.machine.pools[pool] = RunnerPool(pool=pool, type=pool_type)
 
 
 async def test_a_version_runs_on_each_of_its_projects_pools_and_no_others(fake: PoolWorkers) -> None:
@@ -88,6 +88,7 @@ async def test_a_joined_pool_whose_images_fail_is_tried_again_and_the_others_go_
         _join(workers, SPARE, "docker")
         await join_pools(workers)
         assert fake.running == [PC]
+        assert workers.failure(SPARE) == "the image does not build"
 
         failing = False
         await join_pools(workers)

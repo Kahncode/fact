@@ -6,7 +6,7 @@ Fail closed (`docs/spec/access.md`, Access comes from GitHub, one way): a `membe
 `viewer` row keeps its last known role. No role deletes the row.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from fact.core.access_models import ProjectAccess
 from fact.core.enums import AccessRole, AccessSource
@@ -18,15 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 MAX_AGE = AccessSettings().max_age
 
 
-def aware(moment: datetime) -> datetime:
-    """Read a stored moment as UTC: SQLite gives it back without its zone (fact writes only UTC)."""
-    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
-
-
 def effective_role(row: ProjectAccess, now: datetime, max_age: timedelta = MAX_AGE) -> AccessRole | None:
     """Return the role `row` grants at `now`: None for a `member` or `admin` row older than `max_age`."""
     role = AccessRole(row.role)
-    if role is AccessRole.VIEWER or now - aware(row.checked_at) <= max_age:
+    if role is AccessRole.VIEWER or now - row.checked_at <= max_age:
         return role
     return None
 

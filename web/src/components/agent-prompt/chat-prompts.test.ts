@@ -1,10 +1,7 @@
 import { expect, test } from "vitest";
 
-import {
-  chatPrompt,
-  type ChatSubject,
-  type PromptFacts,
-} from "@/components/agent-prompt/chat-prompts";
+import { chatPrompt, type ChatSubject } from "@/components/agent-prompt/chat-prompts";
+import type { PromptFacts } from "@/components/agent-prompt/prompt-parts";
 
 // Each chat's prompt holds what the chat in fact would have started from, and links this factory's docs only
 // (docs/spec/ui-chats.md, In fact or with your agent).
@@ -151,6 +148,17 @@ const CASES: [string, ChatSubject, Partial<PromptFacts>, string[]][] = [
       "/runs/<run_id>/scores",
       "the right **Read**",
       `${DOCS}api.md`,
+    ],
+  ],
+  [
+    "Run more on a comparison",
+    { chat: "results", subject: "comparison", name: "7", ask: "Run more." },
+    {},
+    [
+      "https://fact.example/api/v1/projects/widgets/comparisons/7`",
+      "/runs/<run_id>",
+      "Run more.",
+      "the right **Read**",
     ],
   ],
   [

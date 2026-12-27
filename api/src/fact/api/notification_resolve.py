@@ -9,15 +9,14 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   step of the run finished on an approval, a change request, a PR merged or closed (`answers_review`, from the
   step's `details.review_event_types`). A Comment review's reply-only round leaves it open: the PRs still wait for a
   review. A round asking for review again sends its own (`fact.sdk.change_set_flow`, one ask per review round).
+- `deployment_approval`: `fact.api.deployment_resolve`, and its run ended or its change set merged or closed.
 - `run_failed`: its run ended `stopped`.
-- `run_failed` and `task_held`: a later run of the same task was created (Run now releases a hold), but for a
+- `run_failed` and `task_held`: a later run of the same task was created, but for a
   planning run: a chat never releases a hold (`docs/spec/planning-sessions.md`, Starting), so its start resolves
   neither, only its `task_filed` and `chat_open`.
 - `chat_open` (`fact.api.chat_open_notifications`): a message recorded in a run of the task (`message_recorded`), a
   run of it created, its planning run committed (`run_changed`) or its draft discarded (`draft_resolved`); the task no
   longer ready, or its chat no longer open, by the sweep (`fact.api.chat_open_notifications.resolve_settled`).
-- `draft_saved` (retired 13 Dec 2026: nothing sends it, a draft waits in Chats; one sent before): a later run of the
-  same task was created (a message resumed the draft), or its draft was discarded (`draft_resolved`).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
   wrote it (`fact.api.mirror.save`); a run-less one also once one of the task's runs sends its own.
@@ -47,6 +46,7 @@ asks for are a runner's of the refusals it sent (`POST /runner/refusals/resolve`
 """
 
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved
+from fact.api.deployment_resolve import ended_by, moved_past, older_of
 from fact.api.events import ChangeType, changed
 from fact.api.push.checks import check_now
 from fact.core.activity_contract import WAIT_FOR_REVIEW
@@ -61,6 +61,7 @@ from fact.core.enums import (
     StepExecutor,
     StepStatus,
 )
+from fact.core.gate_details import gate_details
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Run, Step
 from fact.core.review_inputs import ANSWERING_REVIEW_EVENTS
@@ -68,7 +69,8 @@ from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 ENDED_CHANGE_SET = (ChangeSetState.MERGED, ChangeSetState.CLOSED)
-RELEASED_BY_A_NEW_RUN = (NotificationType.RUN_FAILED, NotificationType.TASK_HELD, NotificationType.DRAFT_SAVED)
+OPEN_PRS_TYPES = (NotificationType.PRS_READY, NotificationType.DEPLOYMENT_APPROVAL)  # they ask about open PRs
+RELEASED_BY_A_NEW_RUN = (NotificationType.RUN_FAILED, NotificationType.TASK_HELD)
 REFUSAL_PREFIX = "version_refused:"
 
 
@@ -112,8 +114,13 @@ async def notification_created(session: AsyncSession, notification: Notification
 
     A project's newer refusal resolves its older ones (`version_refused:<project>:`); a run's `task_held` resolves its
     task's run-less one.
+
+    A run's newer `deployment_approval` for a PR resolves that PR's older ones.
     """
     key, notification_type = notification.dedupe_key, notification.notification_type
+    if notification_type == NotificationType.DEPLOYMENT_APPROVAL and (older := older_of(notification)):
+        await resolve(session, *older)
+        return
     if notification_type == NotificationType.ERROR and key.startswith(REFUSAL_PREFIX):
         project = key.removeprefix(REFUSAL_PREFIX).split(":", 1)[0]
         older = key_prefix(f"{REFUSAL_PREFIX}{project}:")
@@ -131,8 +138,7 @@ async def notification_created(session: AsyncSession, notification: Notification
 
 def answers_review(step: Step) -> bool:
     """Whether a finished `wait_for_review` step answered the run's review request: not a Comment review alone."""
-    details = (step.outputs or {}).get("details") or {}
-    return any(event in ANSWERING_REVIEW_EVENTS for event in details.get("review_event_types") or ())
+    return any(event in ANSWERING_REVIEW_EVENTS for event in gate_details(step.outputs).review_event_types)
 
 
 async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None:
@@ -140,9 +146,17 @@ async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None
     Resolve what a gate step that just finished answered.
 
     Its `gate_waiting` (key `<run id>:gate:<gate id>`), and for a `wait_for_review` step a review answered
-    (`answers_review`) the run's `prs_ready`.
+    (`answers_review`) the run's `prs_ready`. A `wait_for_review` step opened or finished resolves the deployment
+    approvals it moved past or ended.
     """
-    if step.executor != StepExecutor.GATE or step.status != StepStatus.FINISHED or was == StepStatus.FINISHED:
+    if step.executor != StepExecutor.GATE:
+        return
+    if step.stage_id == WAIT_FOR_REVIEW and step.status != was:
+        moved = moved_past(step) if step.status == StepStatus.WAITING else None
+        ended = ended_by(step) if step.status == StepStatus.FINISHED else None
+        if where := moved or ended:
+            await resolve(session, *where)
+    if step.status != StepStatus.FINISHED or was == StepStatus.FINISHED:
         return
     if step.stage_id == WAIT_FOR_REVIEW and answers_review(step):
         await resolve(
@@ -166,7 +180,7 @@ async def run_changed(session: AsyncSession, run: Run, was: str) -> None:
     """Resolve an ended run's gates; a stopped run's failure; a committed planning run's `chat_open`."""
     if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED:  # recorded again: nothing new happened
         return
-    notification_types: tuple[str, ...] = (NotificationType.GATE_WAITING,)
+    notification_types: tuple[str, ...] = (NotificationType.GATE_WAITING, NotificationType.DEPLOYMENT_APPROVAL)
     if run.outcome == RunOutcome.STOPPED:
         notification_types += (NotificationType.RUN_FAILED,)
     await resolve(session, Notification.run_id == run.id, Notification.notification_type.in_(notification_types))
@@ -189,8 +203,8 @@ async def run_created(session: AsyncSession, run: Run) -> None:
     earlier = select(Run.id).where(Run.project_id == run.project_id, Run.task_key == run.task_key, Run.id != run.id)
     run_less = and_(Notification.run_id.is_(None), func.lower(Notification.task_key) == run.task_key.lower())
     about = or_(Notification.run_id.in_(earlier), run_less)
-    released = (NotificationType.DRAFT_SAVED,) if run.trigger == RunTrigger.PLAN else RELEASED_BY_A_NEW_RUN
-    await resolve(session, about, Notification.notification_type.in_(released))
+    if run.trigger != RunTrigger.PLAN:
+        await resolve(session, about, Notification.notification_type.in_(RELEASED_BY_A_NEW_RUN))
     await resolve(
         session,
         Notification.notification_type.in_((NotificationType.TASK_FILED, NotificationType.CHAT_OPEN)),
@@ -199,9 +213,8 @@ async def run_created(session: AsyncSession, run: Run) -> None:
 
 
 async def draft_resolved(session: AsyncSession, task_key: str) -> None:
-    """Resolve the task's `draft_saved` and `chat_open`: its draft was discarded."""
-    settled = (NotificationType.DRAFT_SAVED, NotificationType.CHAT_OPEN)
-    await resolve(session, of_task(task_key), Notification.notification_type.in_(settled))
+    """Resolve the task's `chat_open`: its draft was discarded."""
+    await resolve(session, of_task(task_key), Notification.notification_type == NotificationType.CHAT_OPEN)
 
 
 async def message_recorded(session: AsyncSession, task_key: str) -> None:
@@ -224,8 +237,6 @@ def read_resolves(notification: Notification) -> bool:
 
 
 async def output_recorded(session: AsyncSession, run_id: str, output_type: str, state: str | None) -> None:
-    """Resolve the run's `prs_ready` once its change set's PRs all merged or closed."""
+    """Resolve the run's `prs_ready` and `deployment_approval` once its change set's PRs all merged or closed."""
     if output_type == OutputType.CHANGE_SET and state in ENDED_CHANGE_SET:
-        await resolve(
-            session, Notification.run_id == run_id, Notification.notification_type == NotificationType.PRS_READY
-        )
+        await resolve(session, Notification.run_id == run_id, Notification.notification_type.in_(OPEN_PRS_TYPES))

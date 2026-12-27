@@ -6,11 +6,11 @@ How fact reads a project's tasks and reports back to them: the task source inter
 
 Every caller reaches a project's tasks through the async `TaskSource` protocol (`core/src/fact/core/tasks/base.py`). The caller never knows which tracker a task lives in.
 
-`source_for(project_config, settings, app=)` returns a `GitHubIssuesSource` for `task_source: {type: github, repo: owner/repo}` in `.fact/project.yaml`. It returns None when the project names no `task_source`: such a project has only internal tasks.
+`source_for(project_config, settings, app=)` (`core/src/fact/core/tasks/sources.py`) returns a `GitHubIssuesSource` for `task_source: {type: github, repo: owner/repo}` in `.fact/project.yaml`. It returns None when the project names no `task_source`: such a project has only internal tasks.
 
 A GitHub source uses the access passed as `app` (a run's control activities pass their run-scoped access), else the process's shared App. An App that is not configured raises `GitHubAppConfigError`.
 
-`source_for` never returns the internal source. `key_source` (`api/src/fact/api/task_sources.py`) routes a key to its source, whichever it is, for the holds, Run now's release and a forced stop.
+`source_for` never returns the internal source. `key_source` (`api/src/fact/api/task_sources.py`) routes a key to its source, whichever it is, for the holds and a forced stop.
 
 No source lists tasks for the scheduler. The scheduler picks from the mirror, then reads each candidate from its source before starting it.
 
@@ -63,9 +63,13 @@ A dependency closed as not planned or duplicate is not done: the work did not ha
 
 A dependency GitHub answers 404 for is not done, and `task_issue_unreadable` is logged: the task waits rather than start on work fact cannot verify. An ancestor's blocked-by list GitHub answers 404 for counts as empty and logs `task_blockers_unreadable`.
 
+Parents, blockers and sub-issues in another private repository count like any other. In the API the source reads them with the [links token](github.md#tokens); a run's source reads them with its run's own, which reaches its own project's repositories alone.
+
+A blocker GitHub still does not show is noticed from a null in the list, or from the issue's `issue_dependencies_summary`: more blockers counted (`total_blocked_by`, open and closed) than listed. A sub-issue is noticed from a null alone. `waits_on_hidden` answers whether the issue has either, or an ancestor such a blocker, and every start but one overriding dependencies is then refused (409), as for a dependency not done. What the mirror does with it, and what cannot be noticed, is in [hidden links](task-mirror.md#hidden-links).
+
 ### Parents
 
-A parent's label gates its sub-issues through every level. A task is held while any ancestor lacks `fact:ready`; `not_ready_ancestor` names the nearest one. The walk stops after 16 levels, a guard against a cycle.
+A parent's label gates its sub-issues through every level. A task is held while any ancestor lacks `fact:ready`; `not_ready_ancestor` names the nearest one. The walk stops after 16 levels, a guard against a cycle. A parent GitHub does not show answers 404, as no parent does, so it gates nothing.
 
 A parent with a work type runs like any task once its sub-issues are closed. A parent without one never runs: the [task sync](task-mirror.md) closes it once it is ready with nothing left to wait on.
 
@@ -153,7 +157,7 @@ It never raises. The status is only shown to people, so fact decides nothing fro
 
 ## Applying a proposal
 
-`apply` (`core/src/fact/core/tasks/proposals.py`) writes a [planning](planning.md) proposal through the source's `TaskWriter`, which only GitHub implements. A repeated ref, an unknown one or a cycle is refused.
+`apply` (`core/src/fact/core/proposal_apply.py`) writes a [planning](planning.md) proposal through the source's `TaskWriter`, which only GitHub implements. A repeated ref, an unknown one or a cycle is refused.
 
 Tasks are created in dependency order: each after its parent and its blockers, with its labels, then its parent link, its blocked-by links and its status (Backlog when planned, Todo when ready, none for an idea). Edits to existing tasks come after.
 

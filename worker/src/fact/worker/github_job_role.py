@@ -30,6 +30,7 @@ from fact.core.activity_contract import github_runner_queue
 from fact.core.api_paths import api_path
 from fact.core.held_secrets import held_from_settings
 from fact.core.logging import get_logger
+from fact.core.model_columns import as_utc
 from fact.core.runner_auth import default_machine_id
 from fact.core.settings import Settings, get_settings
 from fact.core.temporal_namespaces import project_namespace
@@ -111,7 +112,7 @@ def job_started(environ: Mapping[str, str], now: datetime) -> datetime:
         recorded = datetime.fromisoformat(environ.get(JOB_STARTED_VAR, ""))
     except ValueError:
         return now
-    return recorded if recorded.tzinfo is not None else recorded.replace(tzinfo=UTC)
+    return as_utc(recorded)
 
 
 def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built from
@@ -181,7 +182,7 @@ async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
     async with AsyncExitStack() as stack:
         stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(live.run()))
         project = await load_version(settings, credentials, options)
-        namespace = project_namespace(settings.temporal, credentials.project)  # the run's: its JWT reaches only it
+        namespace = project_namespace(credentials.project)  # the run's: its JWT reaches only it
         client = await connect(settings, api_key=credentials.temporal.token, namespace=namespace)
         refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, credentials.temporal))
         stack.push_async_callback(stop_task, refreshing)

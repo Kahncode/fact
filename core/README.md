@@ -47,9 +47,10 @@ uv run alembic -c core/alembic.ini upgrade head
 ### Models
 
 - Import a new model module in `fact.core.models`, which `migrations/env.py` reads, or autogenerate does not see its table.
-- Use only column types SQLite and Postgres both have, and `_ts` (`UTCDateTime`) for every timestamp.
+- Use only column types SQLite and Postgres both have, and `_ts` (`UTCDateTime`) for every timestamp, so it reads back as aware UTC on SQLite too (`tests/test_timestamp_columns.py` fails on a plain `DateTime`). Convert only outside input (a request parameter, a file, another tool's text), with `as_utc`.
 - A new text or JSON column goes in the scrubbed or the exempt list of `api/src/fact/api/scrubbed_columns.py`.
 - An unknown cost is NULL, never 0, and usage is only what a harness reported.
+- How many rows an `UPDATE` or a `DELETE` changed is `changed_rows(session, statement)` (`fact.core.db`), which runs it; the caller commits. `AsyncSession.execute` is typed to return a `Result`, which has no `rowcount`.
 
 ### Types and payloads
 
@@ -105,7 +106,11 @@ fact's docs for a person's own coding agent (`docs/spec/site.md`, Docs) are Mark
 ### Secrets
 
 - Text is scrubbed when it is written, never when it is read, and a scan that fails writes nothing.
-- A scan never loads a repository's betterleaks configuration and never validates a finding with a vendor (no `--unsafe-auto-load-config`, no `--validation`).
+- A scan never loads a repository's betterleaks configuration and never validates a finding with a vendor (no `-v`, `--validate`, `-a` or `--analyze`; `fact.core.betterleaks_scan` holds the flags and the environment of every scan).
+
+### Files
+
+- A file another process reads is written with `fact.core.atomic_files.write_whole`, never in place or through a temporary file of your own; one that holds a secret with `private=True`.
 
 ### Processes
 

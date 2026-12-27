@@ -13,7 +13,8 @@ from enum import StrEnum
 
 from fact.api import analytics
 from fact.api.analytics import AnalyticsEvent
-from fact.core.enums import ChangeSetState, HumanNeed, OutputType, RunStatus, StepExecutor
+from fact.core.enums import ChangeSetState, OutputType, RunStatus, StepExecutor
+from fact.core.gate_details import gate_details
 from fact.core.gates import GateDecision
 from fact.core.model_columns import utcnow
 from fact.core.models import Run, RunOutputRow, Step
@@ -135,11 +136,9 @@ async def gate_answered(
     if not analytics.enabled():
         return
     gate = await _gate_step(session, run.id, gate_id)
-    details = (gate.outputs or {}).get("details") if gate is not None else None
-    need = details.get("human_need") if isinstance(details, dict) else None
     properties = {
         "run_id": run.id,
-        "need": need if need in set(HumanNeed) else None,
+        "need": gate_details(gate.outputs).human_need if gate is not None else None,
         "answer": decision,
         "seconds_open": seconds_between(gate.started_at if gate is not None else None, utcnow()),
     }

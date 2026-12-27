@@ -77,7 +77,7 @@ async def api() -> AsyncIterator[tuple[httpx.AsyncClient, list[tuple[str, dict, 
 
 def _watch(http: httpx.AsyncClient, clock: Clock, source: str = "stream", **kwargs: object) -> UsageWatch:
     claude = ClaudeSettings(usage_source=source)  # the default reserve: five_hour 10%, weekly 5%
-    return UsageWatch(http, "http://api.test", "pc-1", POOLS, claude, clock=clock, **kwargs)  # type: ignore[arg-type]
+    return UsageWatch(http, "http://api.test", "pc-1", POOLS, claude, clock=clock, **kwargs)
 
 
 @pytest.mark.parametrize(("window", "full"), [("five_hour", 0.90), ("seven_day", 0.95), ("seven_day_opus", 0.95)])

@@ -1,17 +1,16 @@
 """
-A project's scheduled tasks in the mirror: its `.fact/schedules/` read whole, one row per enabled file.
+A project's scheduled tasks in the mirror: its `.fact/schedules/` read whole, one row per file.
 
 Each sync pass reads every active project's folder; a project going live and a push touching its `.fact/` read its own at
 once (`fact.api.schedule_reads`).
 
-Each enabled schedule file is the internal task `fact:<project>/<name>`, its row the task's truth
+Each schedule file is the internal task `fact:<project>/<name>`, its row the task's truth
 (`docs/spec/scheduled-tasks.md`, Scheduled tasks): the file gives its title, priority, type, complexity, cron, workflow,
-body or prompt and path; its labels and whether it is due are fact's own and left as they are. A file gone or set
-`enabled: false` removes the row through `store.remove` (kept, closed, when a run references it) and resolves its `task_held`. A file
-that does not parse leaves its row as it was; one whose name makes no valid key, or whose key a task fact created
-already holds, is skipped. A folder that cannot be
-read changes nothing, nor does a home without a checkout while the pass has no App or the home's rate budget seen last
-is under `task_sync.rate_floor`.
+body or prompt and path; its labels and whether it is due are fact's own and left as they are. A file gone removes the
+row through `store.remove` (kept, closed, when a run references it) and resolves its `task_held`. A file that does not
+parse leaves its row as it was; one whose name makes no valid key, or whose key a task fact created already holds, is
+skipped. A folder that cannot be read changes nothing, nor does a home without a checkout while the pass has no App or
+the home's rate budget seen last is under `task_sync.rate_floor`.
 """
 
 from datetime import UTC, datetime
@@ -38,7 +37,8 @@ log = get_logger(__name__)
 
 def _fill(row: MirroredTask, file: ScheduleFile, config: ScheduleConfig, project: str, now: datetime) -> None:
     row.project, row.repo, row.minimal = project, None, False
-    row.title, row.state, row.close_reason = config.title, "open", None
+    row.reopen()  # every pass: a row already open is unchanged
+    row.title = config.title
     row.priority, row.work_type, row.complexity = config.priority, config.type, config.complexity
     row.cron, row.workflow, row.body, row.prompt = config.cron, config.workflow, config.body, config.prompt
     row.source_path = file.path
@@ -91,7 +91,7 @@ async def _remote_skipped(session: AsyncSession, settings: Settings, ref: Projec
 async def read_schedules_into_mirror(
     session: AsyncSession, settings: Settings, ref: ProjectRef, app: GitHubApp | None = None
 ) -> set[str]:
-    """Mirror the project's enabled scheduled tasks and settle them; return the keys of the rows written or removed."""
+    """Mirror the project's scheduled tasks and settle them; return the keys of the rows written or removed."""
     if await _remote_skipped(session, settings, ref, app):
         return set()
     try:
@@ -111,8 +111,6 @@ async def read_schedules_into_mirror(
             existing.pop(key.lower(), None)
             log.warning("task_sync_schedule_invalid", project=ref.name, path=file.path, error=file.error)
             continue
-        if not file.config.enabled:
-            continue
         if key.lower() in created:  # a created task holds the name: the schedule waits for it to be renamed
             log.warning("task_sync_schedule_name_taken", project=ref.name, path=file.path, task_key=key)
             continue
@@ -123,7 +121,7 @@ async def read_schedules_into_mirror(
         _fill(row, file, file.config, ref.name, now)
         written.append(row)
         changed.add(key)
-    for gone in existing.values():  # deleted, renamed or disabled: its hold goes with it
+    for gone in existing.values():  # deleted or renamed: its hold goes with it
         changed.add(gone.key)
         await task_released(session, gone.key)
         await remove(session, gone)

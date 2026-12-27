@@ -14,7 +14,7 @@ A hold is the reason a ready task waits. It is shown, never hidden: the preview,
 | `incompatible` | its project's `fact` range excludes this version, or its settings cannot be read | the project changes it |
 | `needs_human` | it carries `fact:needs-human` | a person releases it, or a routing hold's cause is fixed |
 | `parent` | an ancestor is not marked ready | the ancestor is |
-| `dependency` | a dependency is not done | it is |
+| `dependency` | a dependency is not done, or a [hidden link](task-mirror.md#hidden-links) stands for one | it is, or the link is gone or readable |
 | `chat_open` | a [chat is open on it](#a-chat-open-on-a-ready-task) | the chat is committed, answered or discarded, or a person starts the task |
 | `failure_cap` | its last runs failed | a person starts it, or releases it |
 | `pool_paused`, `runners`, `cap` | its [runner pool](runner-pools.md) takes no new run | the pool does again |
@@ -22,7 +22,17 @@ A hold is the reason a ready task waits. It is shown, never hidden: the preview,
 
 A project's hold is read before the task's own. The page shows both, so a paused project does not hide what its task waits for.
 
-Run now is refused for a parent not ready or a dependency not done, unless the person overrides it. Both say "not before the plan says so", which a person may knowingly bypass. An incompatible project and the halt refuse every start.
+An incompatible project and the halt refuse every start.
+
+## Run now
+
+`fact.api.run_now_rule` is the one rule saying why a person may not start a task by hand, and its words. `POST /runs` answers 409 with them, and every task's answer carries them as `run_now_refusal` (null: it may), so the web shows Run now from it and keeps no rule of its own. A list decides it from the rows it already read.
+
+It refuses a task that is closed, a planning session's, a gate's chat, a chat on results or a person's, held (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency or a [hidden link](task-mirror.md#hidden-links), or with an active run. A task at the failure cap whose label a person removed, one with a chat open and one in a paused project are not refused.
+
+`override_deps` skips the ancestor and the dependencies. Plan and Chat are refused neither for a hold nor for an idea. The factory's own starts (the scheduler, restarts, dry, scoring and benchmark runs) and Run on a task have their own refusals: `start_task` applies this rule's hold, idea and ready checks only with `run_now`, which `POST /runs` sets unless the body is a scheduled start or a restart.
+
+Why the API's own trust check still runs: the answer reads the mirror's verdict, the start reads GitHub's history again.
 
 ## The label is the hold
 
@@ -36,7 +46,7 @@ Adding the hold never removes `fact:ready`. `fact.core.tasks.events.hold` adds t
 - The run that reaches the [failure cap](#failure-cap).
 - A [routing failure](#routing-holds) of a scheduled start.
 - Text that is [not trusted](#only-trusted-text-runs).
-- A parent or dependency in a repository no project syncs.
+- A parent or dependency in a repository no project syncs, or a [hidden link](task-mirror.md#hidden-links).
 - An open gate, until it is answered.
 - A person, or a planning session, that puts the label on.
 
@@ -58,7 +68,7 @@ A [human task](#human-tasks) gets its run-less `task_held` only once it is due, 
 
 A release settles the task's open chat first, from the card or from the chat, which can propose Done or Reschedule itself ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)). A plan committed in the chat can release the hold too, when its task goes on or waits for the tasks created ([what becomes of the session's task](planning.md#what-becomes-of-the-sessions-task)).
 
-In the UI Run now is off while a task is held. Run now through the API, when a person makes it, removes the label first. A planning run's start (Plan, Chat, a message that resumes a draft) never does, nor does it resolve the task's `task_held` or `run_failed` (`fact.api.notification_resolve.run_created`): the held card stays in the Inbox while the chat goes, its Chat reading Open chat, and a paused or discarded chat leaves the task held.
+A person's start never removes the label: a hold is answered on its card. Run now is refused on a held task, in the UI and the API alike ([Run now](#run-now)). Run on a task of an experiment may still start one, and leaves the label. fact's own restart of a run removes it, as the run's stop added it: an upgrade's restart needs no person. A planning run's start (Plan, Chat, a message that resumes a draft) does not resolve the task's `task_held` or `run_failed` (`fact.api.notification_resolve.run_created`): the held card stays in the Inbox while the chat goes, its Chat reading Open chat, and a paused or discarded chat leaves the task held.
 
 Why: talking about a task does not do what it asks. A hold the chat released left nothing in the Inbox once the person walked away, and let the scheduler start a task nobody had answered ([planning sessions](../spec/planning-sessions.md#starting)).
 
@@ -80,7 +90,7 @@ A human task is an issue labeled `type:human`, with `fact:needs-human`: a step o
 
 It is never ready, whatever else it carries, `fact:ready` included: `fact.api.mirror.compute.is_marked_ready` says no, so the scheduler never offers it. Mark ready and the sidebar's Ready field refuse it (409), and so does every start but Chat's (`fact.api.run_start_find.task_to_start`, 409). The sidebar shows its Ready switch off and disabled, with the reason. The Type field leaves `type:human` alone, as it does `type:epic`.
 
-It is due once everything it depends on is closed and every ancestor is ready (`compute.human_waits_on`). A dependency closed without completing counts too, so the person decides whether the task still makes sense. Until then its state is `planned`, with what it waits on in `blocked_by` (`fact.core.tasks.views.open_state`'s `human_waits`), and it has no `task_held`.
+It is due once everything it depends on is closed, no [link is hidden](task-mirror.md#hidden-links) and every ancestor is ready (`compute.human_waits`). A dependency closed without completing counts too, so the person decides whether the task still makes sense. Until then its state is `planned`, with what it waits on in `blocked_by` (`fact.core.tasks.views.open_state`'s `human_waits`), and it has no `task_held`.
 
 `fact.api.human_tasks.notify_due` sends its one `task_held` once it is due. It runs after each hydrate (`fact.api.mirror.hydrate`) and each batch of the to-read list, over the rows its [save](task-mirror.md#saving-issues) read, every one the change can move with the ancestors and dependencies its rules read, so a write-through closing its last blocker brings it in at once, and in each sync pass's sweep, which reads the held tasks, their ancestors and their dependencies, never the whole mirror. `held_notifications.notify_held` sends none for a human task unless `notify_due` asks. A dependency closed without completing is named in the body.
 
@@ -94,7 +104,7 @@ The Needs you card of a human task is `HumanTaskCard` (`web/src/components/needs
 
 A task whose runs fail is started again, until `concurrency.max_failed_runs` (3) failed in a row. Only `failed` is retried: it is often transient, such as an infrastructure error or a flaky check. Every other end needs a person, and a retry would repeat or undo their decision.
 
-The count goes back from the newest run. It stops at a run that did not fail, and at the newest run a person started, which is itself counted. Run now is therefore the reset; a [restart](scheduler.md#slots) is the factory's start and resets nothing. A start that never reached Temporal does not count, and a run a [workflow code error](run-lifecycle.md#workflow-code-errors) ended is passed over: its failure says nothing of the task.
+The count goes back from the newest run. It stops at a run that did not fail, and at the newest run a person started, which is itself counted. Run now is therefore the reset, on a task that is not [held](#run-now); a [restart](scheduler.md#slots) is the factory's start and resets nothing. A start that never reached Temporal does not count, and a run a [workflow code error](run-lifecycle.md#workflow-code-errors) ended is passed over: its failure says nothing of the task.
 
 The run that reaches the cap holds the task once: the label, a comment, the label on the mirror row, and a `task_held` on that run. The notification is the record that the streak was held, so nothing else needs to be stored.
 
@@ -167,7 +177,7 @@ It reads the task afresh and accepts only an open idea, planned or ready task. I
 | whose change set is open | close or merge the PR on GitHub |
 | closed | nothing to do |
 | scheduled | switch it off |
-| of a planning session | discard the session |
+| of a planning session or a chat on results | discard the session or the chat |
 
 The task's chat can answer with Drop (`chat` in the body): the task's hold and the chat's planning run then refuse nothing. Dropping settles the task's open chat first, wherever it is asked ([Planning](planning.md#how-a-chat-on-a-task-ends-with-an-answer)).
 

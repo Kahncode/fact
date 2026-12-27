@@ -42,7 +42,7 @@ Every reader takes both, through `core/src/fact/core/text_artifacts.py`:
 - Offsets and sizes count the text's bytes, never the stored ones.
 - A reader that takes a compressed file in pieces fetches it once, keeps it compressed in memory while it reads, and decompresses each piece when it is sent.
 
-`ArtifactStore.open`, `stat` and `read` give the stored bytes, and so does a presigned `GET`, on both stores: the runner's `download` decompresses. `GET /api/v1/artifacts/{key}` answers with the text, and `HEAD` with the text's size, which takes reading a compressed file whole.
+`ArtifactStore.open`, `stat` and `read` give the stored bytes, and so does a presigned `GET`, on both stores: the runner's `download` decompresses. `GET /api/v1/artifacts/{key}` answers with the text.
 
 ### Retention
 
@@ -103,13 +103,11 @@ An interactive turn is faster, because a person is reading it. Its runner reads 
 
 What is uploaded is a scrubbed copy ([secrets](secrets.md)); the files the agent and the commands wrote stay on the runner's disk.
 
-`PATCH /api/v1/artifacts/{key}?offset=N` appends on the local store only, and answers 501 on S3. Bytes already written are skipped, and an offset past the end is 409 with the current size. Runners do not use it.
-
 Steps never depend on the API being up: a report that still fails after its retries is logged and dropped, and the step's log stays on disk.
 
 ## Following a step's output
 
-`GET /api/v1/runs/{run}/stages/{stage}/attempts/{attempt}/output/{log|transcript|raw_transcript}/stream?offset=N` sends the file from a byte offset, then what is added to it. It is the one path the UI reads output through. `GET /api/v1/steps/{id}/output/{name}/stream` is the same by step id, for signed-in people only.
+`GET /api/v1/runs/{run}/stages/{stage}/attempts/{attempt}/output/{log|transcript|raw_transcript}/stream?offset=N` sends the file from a byte offset, then what is added to it. It is the one path the UI reads output through.
 
 | Event | Meaning |
 | --- | --- |
@@ -155,6 +153,8 @@ A subscriber 1000 hints behind is ended, so it reconnects and reads again. Both 
 ### How hints are made
 
 The API's session class collects the runs, steps, notifications, projects and mirrored tasks a transaction changed, and publishes them in the process after the commit. Hooking the session rather than each route means a new write path cannot forget, and a rolled-back write says nothing.
+
+SQLAlchemy runs the `after_commit` hook when a savepoint is released too, so `session.begin_nested()` publishes the hints collected so far before the transaction commits: a page may then read the rows as they were. The routes that record a message and a notification therefore insert with a plain `flush` and roll back the whole transaction when another request took the key.
 
 A task's hint (`fact.api.task_hints`, its `id` the task's key) is sent only when a column a list or its page shows changed. A sync that stamps a row it found unchanged says nothing.
 

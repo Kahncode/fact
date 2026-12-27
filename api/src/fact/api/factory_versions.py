@@ -12,7 +12,7 @@ the runs are pinned to, so a worker on an empty disk serves them again until the
 from datetime import datetime
 
 from fact.core.agent_docs import docs_url
-from fact.core.enums import RunStatus
+from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.fact_check import FACT_REF, check_line
 from fact.core.factory_sha import UNKNOWN as UNKNOWN_SHA
 from fact.core.generations import SHORT_SHA
@@ -21,11 +21,9 @@ from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from fact.core.version_models import FactoryVersion
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import NotNullable, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 
 
 class PinnedOut(BaseModel):
@@ -106,6 +104,7 @@ def agents(factory_sha: str, settings: Settings) -> AgentsOut:
 class VersionOut(BaseModel):
     fact_version: str  # the API's `fact.core.version.VERSION`
     factory_sha: str  # the commit the API runs (`FACT_FACTORY_SHA`, else its checkout's HEAD), or `unknown`
+    local_factory: bool  # run by `fact dev` on a person's machine: Connect a runner gives its command, `join --dev`
     open: list[OpenVersionOut]  # every version with open runs, oldest first, the API's own included when it has some
     telemetry: TelemetryOut  # where the UI and the runners report their errors and analytics
     temporal: PublicTemporalOut | None = None  # None: a runner connects where its own settings say
@@ -139,9 +138,9 @@ async def version(
     """Return the API's version and every version with open runs, with the project versions they are pinned to."""
     rows = (
         await session.execute(
-            select(Project.name, Run.worker_version, Run.home_sha, Run.config_version, Run.built_in)
+            select(Project.name, NotNullable(Run.worker_version), Run.home_sha, Run.config_version, Run.built_in)
             .join(Project, Project.id == Run.project_id)
-            .where(Run.status.in_(OPEN), Run.worker_version.is_not(None))
+            .where(Run.status.in_(OPEN_RUN_STATUSES), Run.worker_version.is_not(None))
         )
     ).all()
     known = await _recorded(session, {row.worker_version.partition("+")[0] for row in rows})
@@ -164,6 +163,7 @@ async def version(
     return VersionOut(
         fact_version=fact_version,
         factory_sha=factory_sha,
+        local_factory=settings.is_dev_environment(),
         open=found,
         telemetry=telemetry(settings),
         temporal=None if public is None else PublicTemporalOut(**public.model_dump()),

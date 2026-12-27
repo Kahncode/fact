@@ -2,29 +2,42 @@
 A planning run's `checkpoint` on `LocalRunner` against a local bare remote: it pushes the work branch, never `main`.
 
 It commits what the clone holds and records what the branch changes against `main`, each file with its diff.
+A branch taken over or a held secret stops for a person; any other failure is retried, then a warning on the step.
 """
 
+import dataclasses
+import shutil
 from pathlib import Path
 
 import httpx
+import pytest
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
 from fact.core.types import RepoCheckout, WorkspaceHandle
 from fact.worker.activities.push import PushActivities
+from fact.worker.git_push import PushError
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
+from fact.worker.runners.workspace_files import make_writable_and_retry
 from planning_git import BRANCH, REPO, commit, git, handle, head_of, other, remote, reporter, repos, runner
+from temporalio.common import RetryPolicy
 from temporalio.testing import ActivityEnvironment
 
 __all__ = ["handle", "other", "remote", "reporter", "repos", "runner"]  # fixtures
 
 
-async def _checkpoint(
-    push: PushActivities, handle: WorkspaceHandle, repos: list[RepoCheckout], attempt: int = 1, pushed: tuple = ()
+async def _checkpoint(  # noqa: PLR0913 - the activity's input, spelled out
+    push: PushActivities,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    attempt: int = 1,
+    pushed: tuple = (),
+    *,
+    env: ActivityEnvironment | None = None,
 ) -> CheckpointResult:
     spec = CheckpointInput(
         run_id=handle.run_id, handle=handle, repos=repos, attempt=attempt, planning=True, pushed_heads=list(pushed)
     )
-    return await ActivityEnvironment().run(push.checkpoint, spec)
+    return await (env or ActivityEnvironment()).run(push.checkpoint, spec)
 
 
 async def _checkpoint_steps(client: httpx.AsyncClient, run_id: str) -> list[dict]:
@@ -71,7 +84,7 @@ async def test_a_session_limited_to_paths_that_changed_another_is_restored_and_p
 ) -> None:
     clone = Path(handle.repos[REPO])
     start = git("rev-parse", "HEAD", cwd=clone)
-    commit(clone, ".fact/project.yaml", "fact: '~0.33'\n")
+    commit(clone, ".fact/project.yaml", "fact: '~0.36'\n")
     (clone / "app.py").write_text("print()\n", encoding="utf-8")  # AI edit's turns may change `.fact/**` only
     spec = CheckpointInput(
         run_id=handle.run_id,
@@ -89,3 +102,79 @@ async def test_a_session_limited_to_paths_that_changed_another_is_restored_and_p
     assert git("rev-parse", "HEAD", cwd=clone) == start  # the turn's `.fact/` commit goes too
     assert not (clone / "app.py").exists()
     assert git("ls-remote", "--heads", str(remote), BRANCH, cwd=clone) == ""
+
+
+async def test_a_work_branch_taken_over_stops_for_a_person_and_is_never_forced_over(  # noqa: PLR0913, PLR0917
+    runner: LocalRunner,
+    reporter: StepReporter,
+    client: httpx.AsyncClient,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remote: Path,
+    other: Path,
+) -> None:
+    git("checkout", "-b", BRANCH, cwd=other)
+    theirs = commit(other, "theirs.md")
+    git("push", "origin", BRANCH, cwd=other)
+    ours = commit(Path(handle.repos[REPO]), "ours.md")
+
+    result = await _checkpoint(PushActivities(runner, None, reporter), handle, repos)
+
+    assert result.foreign is not None
+    assert theirs in result.foreign
+    assert result == CheckpointResult(recorded=True, foreign=result.foreign, heads={REPO: ours})
+    assert head_of(remote, BRANCH) == theirs
+    (step,) = await _checkpoint_steps(client, handle.run_id)
+    assert step["outcome"] == "needs_human"
+    assert step["outputs"] == {"pushed": {}, "foreign": result.foreign}
+
+
+async def test_a_work_branch_holding_a_held_secret_is_not_pushed_and_stops_for_a_person(  # noqa: PLR0913, PLR0917
+    runner: LocalRunner,
+    reporter: StepReporter,
+    client: httpx.AsyncClient,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remote: Path,
+) -> None:
+    value = "made-up-value-" * 3
+    ours = commit(Path(handle.repos[REPO]), "docs/note.md", f"{value}\n")
+    push = PushActivities(runner, None, reporter, held=lambda: {"Example token": value})
+
+    result = await _checkpoint(push, handle, repos)
+
+    assert result.secret is not None
+    assert "docs/note.md, line 1: Example token" in result.secret
+    assert value not in result.secret
+    assert result == CheckpointResult(recorded=True, secret=result.secret, heads={REPO: ours})
+    assert head_of(remote, BRANCH) is None
+    (step,) = await _checkpoint_steps(client, handle.run_id)
+    assert step["outcome"] == "needs_human"
+    assert step["outputs"] == {"pushed": {}, "secret": result.secret}
+
+
+async def test_another_push_failure_retries_then_warns_on_the_last_attempt(  # noqa: PLR0913, PLR0917
+    runner: LocalRunner,
+    reporter: StepReporter,
+    client: httpx.AsyncClient,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remote: Path,
+) -> None:
+    push = PushActivities(runner, None, reporter)
+    ours = commit(Path(handle.repos[REPO]), "ours.md")
+    shutil.rmtree(remote, onexc=make_writable_and_retry)  # the remote is gone
+
+    env = ActivityEnvironment()
+    env.info = dataclasses.replace(env.info, attempt=1, retry_policy=RetryPolicy(maximum_attempts=5))
+    with pytest.raises(PushError):
+        await _checkpoint(push, handle, repos, env=env)
+
+    env.info = dataclasses.replace(env.info, attempt=5)
+    result = await _checkpoint(push, handle, repos, env=env)
+
+    assert result.warning is not None
+    assert result == CheckpointResult(recorded=True, warning=result.warning, heads={REPO: ours})
+    (step,) = await _checkpoint_steps(client, handle.run_id)
+    assert step["outcome"] == "failed_error"
+    assert step["outputs"] == {"warning": result.warning}

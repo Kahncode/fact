@@ -15,12 +15,13 @@ import shutil
 import socket
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 from fact.cli import processes, temporal_admin
 from fact.cli.dev_commands import temporal_argv, temporal_endpoint
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock, record_pin
+from fact.cli.dev_setup import TEMPORAL_MISSING, find_temporal
 from fact.cli.processes import Child, ChildSpec, RunDir
 from fact.cli.removal import Report
 from fact.cli.supervisor import port_open
@@ -54,9 +55,8 @@ def _executable(settings: Settings, runs: RunDir) -> str:
     if NAME in live_records(runs.path):
         msg = "its process runs but does not answer"
         raise _NotStartedError(msg)
-    if (exe := shutil.which("temporal")) is None:
-        msg = "`temporal` is not on PATH"
-        raise _NotStartedError(msg)
+    if (exe := find_temporal()) is None:
+        raise _NotStartedError(TEMPORAL_MISSING)
     return exe
 
 
@@ -73,7 +73,7 @@ def _wait_until_it_answers(child: Child, settings: Settings) -> None:
 
 
 @contextlib.contextmanager
-def _server(settings: Settings, exe: str, db: Path, runs: RunDir) -> Iterator[Settings]:
+def _server(settings: Settings, exe: str, db: Path, runs: RunDir) -> Generator[Settings]:
     """Run Temporal alone on `db` and yield the settings that reach it; its process has ended on return."""
     port = _free_port()
     spec = ChildSpec(NAME, [*temporal_argv(exe, db, port), "--headless"], port=port, graceful=False)
@@ -88,7 +88,7 @@ def _server(settings: Settings, exe: str, db: Path, runs: RunDir) -> Iterator[Se
 
 
 @contextlib.contextmanager
-def _on_the_database(settings: Settings, exe: str, runs: RunDir) -> Iterator[Settings]:
+def _on_the_database(settings: Settings, exe: str, runs: RunDir) -> Generator[Settings]:
     lock = DevLock(settings.data_dir / LOCK_NAME, HOLDER)
     try:
         lock.acquire()
@@ -103,7 +103,7 @@ def _on_the_database(settings: Settings, exe: str, runs: RunDir) -> Iterator[Set
 
 
 @contextlib.contextmanager
-def _on_a_copy(settings: Settings, exe: str) -> Iterator[Settings]:
+def _on_a_copy(settings: Settings, exe: str) -> Generator[Settings]:
     if DevLock(settings.data_dir / LOCK_NAME).held():
         msg = "`fact dev` is running or starting"
         raise _NotStartedError(msg)
@@ -123,7 +123,7 @@ def _needed(settings: Settings) -> bool:
 
 
 @contextlib.contextmanager
-def temporal_to_ask(settings: Settings, runs: RunDir, report: Report) -> Iterator[Settings]:
+def temporal_to_ask(settings: Settings, runs: RunDir, report: Report) -> Generator[Settings]:
     """Yield the settings that reach a Temporal: `settings` while it runs (or none can be started), else cleanup's own."""
     if not _needed(settings):
         yield settings

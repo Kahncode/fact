@@ -16,7 +16,7 @@ import httpx
 import pytest
 from fact.api.app import create_app
 from fact.api.mirror import store
-from fact.core.gates import WorkflowStatus
+from fact.core.gates import SessionAck, WorkflowStatus
 from fact.core.github import Installation, InstallationToken, github_client
 from fact.core.github import app as github_app
 from fact.core.models import RunOutputRow
@@ -82,8 +82,9 @@ class FakeTemporal(FakeRoute):
             self.fake.cancelled.append((self.workflow_id, reason))
             self.fake.cancelling.set()
 
-        async def execute_update(self, _name: str, action: object, **_kwargs: object) -> None:
+        async def execute_update(self, _name: str, action: object, **_kwargs: object) -> SessionAck:
             self.fake.updates.append((self.workflow_id, action))
+            return SessionAck()
 
         async def query(self, _name: str, **_kwargs: object) -> WorkflowStatus:
             if self.workflow_id not in self.fake.statuses:
@@ -142,7 +143,7 @@ async def planning_app(settings: Settings, temporal: FakeTemporal) -> AsyncItera
     """Run the API with `temporal` as its Temporal client."""
     application = create_app(settings)
     async with application.router.lifespan_context(application):
-        application.state.temporal = Connection(temporal)  # type: ignore[arg-type]
+        application.state.temporal = Connection(temporal)
         yield application
 
 

@@ -16,7 +16,7 @@ A runner also says how fact runs its own git, shell and betterleaks in its works
 
 Which runner serves a pool is the runner machine's choice, made by its `runner.pools` entry ([workers](workers.md), Pools and settings read again). A version on a `local` entry builds no sandbox image.
 
-An installed runner on Linux gets a `docker` pool only on rootless Docker or Docker Desktop: `fact runner join` and `configure` check it ([the CLI](factory-cli.md#joining-and-leaving-a-pool)). The runner itself takes any Docker, but never runs a task's container without its limits ([sandboxes](sandboxes.md#hardening)).
+An installed runner on Linux gets a `docker` pool only on rootless Docker or Docker Desktop: `fact runner join` and `configure` check it ([setting up a runner](runner-setup.md#joining-and-leaving-a-pool)). With `--dev`, for `fact dev`'s runner, they take any. The runner itself takes any Docker, but never runs a task's container without its limits ([sandboxes](sandboxes.md#hardening)).
 
 ## The local runner
 
@@ -70,11 +70,9 @@ A workspace left behind holds only what was never committed: each step that writ
 
 A teardown ends a live agent session's process first, then deletes the folder in a thread, as a large tree can take minutes.
 
-## Light, shallow and dry workspaces
+## Light and dry workspaces
 
-A light workspace (a workflow's `light_workspace`: planning, AI edit, a gate's chat) clones the runner's repository cache instead of GitHub, as a person waits for it ([sandboxes](sandboxes.md), The repository cache).
-
-A shallow workspace (`shallow_clone`) holds the tip of every branch. Its files are fetched as they are read, and LFS files stay pointers. A resumed branch is still found, and a repository of any size clones in seconds.
+A light workspace (a workflow's `light_workspace`: planning, AI edit, a gate's chat, a chat on results) clones the runner's repository cache instead of GitHub, as a person waits for it ([sandboxes](sandboxes.md), The repository cache).
 
 A dry workspace holds only what the run's base commit reaches, with no remote ([experiments and benchmarks](experiments-and-benchmarks.md)).
 
@@ -116,7 +114,7 @@ Each generation's runner has the whole number of slots, so during an upgrade a m
 
 Every 30 s, and after each agent step, a runner sends a heartbeat: its machine id, and per pool how it runs it, the machine's slots, the free ones, whether other pools share them (never which), the ids of the pool's runs holding them, its fact version and how each harness the machine runs signs in for the pool (`harness_sign_ins`: `subscription`, `api key` or `missing`, never a value).
 
-The harnesses are `runner.harnesses` of its `fact.yaml`, the ones ticked in `fact runner join`. A machine never asked (joined with `--yes`) names each harness fact ships that it can sign in, and none as missing. The sign-in is the one a session would use, the subscription first (`fact.worker.secrets.sign_ins_held`), so a pool with secrets of its own may differ from the others.
+The harnesses are `runner.harnesses` of its `fact.yaml` (`fact.local.yaml` under `fact dev`), the ones ticked in `fact runner join`. A machine never asked (joined with `--yes`) names each harness fact ships that it can sign in, and none as missing. The sign-in is the one a session would use, the subscription first (`fact.worker.secrets.sign_ins_held`), so a pool with secrets of its own may differ from the others.
 
 A pool on hold advertises no free slot, with the reason. Its slots then poll for no run, past-cap claims included.
 

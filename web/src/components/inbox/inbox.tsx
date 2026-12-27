@@ -7,6 +7,7 @@ import { InboxSideNav, type NotificationTypeChoice } from "@/components/inbox/in
 import { InboxList, Truncated } from "@/components/inbox/inbox-list";
 import { ItemPage, ItemPane } from "@/components/inbox/item-pane";
 import {
+  filterOfProblem,
   NOTIFICATION_TYPE_FILTERS,
   type NotificationTypeFilter,
   type ProblemRow,
@@ -32,8 +33,9 @@ const NO_COUNTS: Record<NotificationTypeFilter, undefined> = {
   action: undefined,
   instruction: undefined,
   prs_ready: undefined,
-  run_failed: undefined,
-  task_filed: undefined,
+  error: undefined,
+  warning: undefined,
+  info: undefined,
 };
 
 function emptyText(notificationType: NotificationTypeChoice): string {
@@ -75,7 +77,7 @@ export function Inbox(props: InboxProps) {
       </>
     );
   }
-  const sidebar = <Controls inbox={inbox} problems={problems.length} />;
+  const sidebar = <Controls inbox={inbox} starved={starved.length} problems={problems} />;
   const items = <Items {...{ inbox, project, selected, starved, problems }} />;
   if (narrow) {
     return (
@@ -91,18 +93,31 @@ export function Inbox(props: InboxProps) {
   );
 }
 
+/**
+ * The sidebar. A project with a problem to fix is a row too, which All and its severity count; so is a starved one, a
+ * warning.
+ */
 function Controls({
   inbox: { controls, found },
+  starved,
   problems,
 }: {
   inbox: InboxState;
-  problems: number;
+  starved: number;
+  problems: readonly ProblemRow[];
 }) {
+  const { counts, total } = found;
+  const errors = problems.filter((each) => filterOfProblem(each) === "error").length;
+  const warnings = problems.length - errors + starved;
   return (
     <InboxSideNav
       value={controls.notificationType}
-      counts={found.counts ?? NO_COUNTS}
-      total={found.total === undefined ? undefined : found.total + problems}
+      counts={
+        counts
+          ? { ...counts, error: counts.error + errors, warning: counts.warning + warnings }
+          : NO_COUNTS
+      }
+      total={total === undefined ? undefined : total + problems.length + starved}
       onChange={controls.setNotificationType}
       sort={controls.sort}
       onSort={controls.setSort}
@@ -113,7 +128,7 @@ function Controls({
   );
 }
 
-/** The list: the projects with a problem to fix (one of All alone), the starved ones, then every row; across projects each names its own. */
+/** The list: the projects with a problem to fix, then every row, the starved projects (a warning) after the open ones; across projects each names its own. */
 function Items({
   inbox: { controls, found, stored, cursor, open, nameOf },
   project,
@@ -129,16 +144,24 @@ function Items({
 }) {
   const { notificationType, setNotificationType } = controls;
   const all = notificationType === "all";
+  const starvedShown = starved.length > 0 && (all || notificationType === "warning");
+  const problemsShown = problems.filter(
+    (each) => all || filterOfProblem(each) === notificationType,
+  );
   return (
     <section aria-label="Inbox items" className="flex min-w-0 flex-col gap-3">
-      {all && <ProblemRows problems={problems} />}
-      <StarvedProjectRows projects={starved} showProject={project === undefined} />
+      <ProblemRows problems={problemsShown} />
       <InboxList
         list={found.list}
         rows={found.rows}
         taskOf={found.taskOf}
         empty={emptyText(notificationType)}
-        hideEmpty={starved.length + problems.length > 0 && all}
+        hideEmpty={problemsShown.length > 0}
+        starved={
+          starvedShown ? (
+            <StarvedProjectRows projects={starved} showProject={project === undefined} />
+          ) : undefined
+        }
         onClear={
           all
             ? undefined
