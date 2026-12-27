@@ -57,13 +57,10 @@ test("a list shorter than the sidebar starts right under the title when nothing 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/projects/demo/inbox");
-  await page
-    .getByRole("navigation", { name: "Inbox" })
-    .getByRole("group", { name: "Show" })
-    .getByRole("button", { name: /^Info/ })
-    .click();
-  await expect(page.getByRole("complementary", { name: "Inbox item" })).toHaveCount(0);
+  // its one row is a starved project's, a link: there is no item to open
+  await page.goto("/projects/empty/inbox");
+  await expect(page.getByRole("link", { name: /Nothing is running/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Inbox" })).toBeVisible();
 
   const title = await page.getByRole("heading", { level: 1, name: "Inbox" }).boundingBox();
   const list = await page.getByRole("region", { name: "Inbox items" }).boundingBox();
