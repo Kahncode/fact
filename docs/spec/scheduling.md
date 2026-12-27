@@ -86,6 +86,8 @@ An issue runs only when every issue it depends on is done. A dependency is done 
 
 **A blocker fact cannot read holds its dependent.** A dependency or parent in a repository no project syncs cannot be known done, so fact adds `fact:needs-human` to the dependent and comments which reference it is.
 
+**A link into a private repository counts like any other.** A task waits on a blocker, a parent or a sub-issue in another repository whether that repository is public or private. fact reads a task's links with access to every repository its projects sync under the same GitHub account, not to the task's own alone. When GitHub shows that a task has a blocker fact cannot see, the task is held in the same way, and the comment says a blocker is hidden rather than naming it. A hidden link is never read as no link: the task would start before the work it waits on.
+
 ## Parent issues and sub-issues
 
 A *parent* is an issue that has ever had sub-issues, closed ones included.
