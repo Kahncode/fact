@@ -29,7 +29,7 @@ Why the projects first: with many projects running, their cards are the best pla
 - its runs going and next up;
 - the change sets merged in the last 7 days, with a 7-day line and when it last merged.
 
-The heading's **All projects** opens `/projects`.
+The heading is a link to `/projects`, like the other Home sections' headings.
 
 **Needs you** shows the first 5 of what waits on the person across projects, and how many more there are: a row for each project with a [problem to fix](project-problems.md), then the rows of the inbox by priority, and after them the chats whose turn it is, newest first. Rows carry no action buttons.
 

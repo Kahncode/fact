@@ -1,28 +1,23 @@
-import { Link } from "@tanstack/react-router";
-
+import { HomeSection } from "@/components/home/section";
 import { ProjectCard, ProjectListRow } from "@/components/projects/project-summary";
 import { useProjectSummaries } from "@/components/projects/summary";
 import { Empty, ErrorState, Loading } from "@/components/states";
-import { Section } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
 import { useNarrow } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
-// The user home's Your projects (docs/spec/ui-home.md, Home): each card, a row of one list on a narrow
-// window, goes to its project.
+// The user home's Your projects (docs/spec/ui-home.md, Home): its heading opens the list of every project, and each
+// card, a row of one list on a narrow window, goes to its project.
 
 export function YourProjects({ summaries }: { summaries: ReturnType<typeof useProjectSummaries> }) {
   const narrow = useNarrow();
   const { projects, summaries: yours } = summaries;
   return (
-    <Section
+    <HomeSection
       id="your-projects"
       title="Your projects"
-      actions={
-        <Link to="/projects" className="text-sm font-medium text-sage-ink hover:underline">
-          All projects →
-        </Link>
-      }
+      count={null}
+      link={{ to: "/projects" }}
     >
       {projects.isPending && <Loading label="Loading the projects…" />}
       {projects.isError && (
@@ -51,6 +46,6 @@ export function YourProjects({ summaries }: { summaries: ReturnType<typeof usePr
           ))}
         </div>
       )}
-    </Section>
+    </HomeSection>
   );
 }

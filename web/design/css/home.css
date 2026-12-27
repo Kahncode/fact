@@ -23,9 +23,6 @@
 .fx-hsec > h2 { display: inline-flex; align-items: baseline; gap: 4px; margin: 0; font: 600 18px/28px var(--font-heading); }
 .fx-hsec > h2 b { font: 700 16px var(--font-mono); } .fx-hsec > h2 .fx-icon { align-self: center; color: var(--ink-muted); }
 .fx-hsec > h2[data-go]:hover { color: var(--sage-ink); }
-.fx-hsec > .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.fx-hsec > .head h2 { margin: 0; font: 600 18px/28px var(--font-heading); }
-.fx-hsec > .head a { font-size: 14px; font-weight: 500; color: var(--sage-ink); text-decoration: none; }
 
 /* Needs you's rows (`needs-you.tsx`): the notification type's tinted square, the title over its line, priority and age */
 .fx-nlist { display: flex; flex-direction: column; flex-grow: 1; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }

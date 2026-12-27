@@ -20,8 +20,7 @@
     loading: () => H.hsec("Needs you", "–", ["home-inbox"], loading("Loading the inbox…")),
     error: () => H.hsec("Needs you", "–", ["home-inbox"], errorBox("Could not load the inbox: the API did not answer.")),
   };
-  const allLink = `<a href="#"${go("projects")}>All projects →</a>`;
-  const projectsSection = (body) => `<section class="fx-hsec"><div class="head"><h2>Your projects</h2>${allLink}</div>${body}</section>`;
+  const projectsSection = (body) => H.hsec("Your projects", null, ["projects"], body);
   const PROJECTS = {
     full: () => projectsSection(`<div class="fx-projs">${yours.map(H.projCard).join("")}</div>`),
     loading: () => projectsSection(loading("Loading the projects…")),
@@ -66,7 +65,7 @@
     const projects = { Loading: () => loading("Loading the projects…"), Error: () => errorBox("Could not load the projects: the API did not answer.") }[state]?.() ?? list(yours.map(projectItem));
     const top = state === "A project was deleted" ? deleted : "";
     const count = state === "Nothing needs you" ? 0 : ["Loading", "Error"].includes(state) ? "–" : needsCount + (state === "A deployment approval" ? 1 : 0);
-    return `${top}${h}<div class="row" style="justify-content:space-between"><h3 style="font-size:18px;line-height:28px">Your projects</h3>${allLink}</div>${projects}${phoneHead("Needs you", count, "home-inbox")}${needs}`;
+    return `${top}${h}${phoneHead("Your projects", null, "projects")}${projects}${phoneHead("Needs you", count, "home-inbox")}${needs}`;
   }
 
   screen({
