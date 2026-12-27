@@ -11,7 +11,6 @@ dashboard, and a private bucket. Like the local store it scrubs each text artifa
 import asyncio
 import tempfile
 from collections.abc import AsyncIterable, Collection
-from pathlib import Path
 from typing import BinaryIO, cast
 
 import boto3
@@ -74,9 +73,6 @@ class S3ArtifactStore:
     def put_bytes(self, key: str, data: bytes) -> None:
         validate_key(key)
         self.client.put_object(Bucket=self.bucket, Key=key, Body=scrubbed(data, self.held))
-
-    def put_file(self, key: str, path: Path) -> None:
-        self.put_bytes(key, path.read_bytes())
 
     async def put_stream(self, key: str, chunks: AsyncIterable[bytes], *, scrub: bool = True) -> None:
         """Upload a stream; readers see the object only once it is whole, as with the local store."""

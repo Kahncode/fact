@@ -223,7 +223,7 @@ async def test_the_pools_read_shows_each_runner_from_its_heartbeat_and_a_token_n
         await session.commit()
     token = await _token(app, FACT_POOL)
     waiting = (await client.post("/api/v1/pools/fact/docker/tokens", json={"name": "Runner 2"})).json()["record"]
-    value = "sk-secret-value"  # pragma: allowlist secret
+    value = "sk-secret-value"
     assert await _beat(client, token, harness_sign_ins={"codex": value}) == HTTPStatus.UNPROCESSABLE_CONTENT
     sign_ins = {"claude-code": "subscription", "codex": "missing"}
     beat = {"runs": [run_id], "version": "0.9.0", "harness_sign_ins": sign_ins, "type": "local"}

@@ -34,7 +34,8 @@ api:
 # Webhooks keep the mirror current, wake waiting runs to poll at once and record config pushes; the runs' polls keep
 # their pace (`docs/guides/deploy-accounts.md`, The GitHub App)
 github_webhooks: true
-# The hourly Railway cron runs one pass stopping after 55 minutes, so two never overlap
+# The task sync service starts a full pass an hour after the last one started; each stops after 55 minutes, before the
+# next is due
 task_sync:
   max_seconds: 3300
 worker:

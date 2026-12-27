@@ -35,7 +35,7 @@ from fact.sdk.stages import declarations
 
 type Logins = Callable[[str], Path | None]  # the login file the machine holds, by its path in the runner home
 
-JOB_SECRETS_VAR = "FACT_SECRETS"  # pragma: allowlist secret
+JOB_SECRETS_VAR = "FACT_SECRETS"
 # each harness fact ships and what it can sign in with, the preferred first; Pi with any provider's key
 SHIPPED_SIGN_INS: dict[str, tuple[Secret | LoginFile, ...]] = {
     "claude-code": claude_code().sign_ins,

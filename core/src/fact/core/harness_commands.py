@@ -16,7 +16,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 CommandOrigin = Literal["skill", "session"]  # a skill the session loaded, or the agent's own command
-COMMAND_ORIGINS: tuple[CommandOrigin, ...] = ("skill", "session")
 _COMMAND = re.compile(r"/([A-Za-z0-9][\w:.-]*)(?=\s|$)")  # `/compact`, `/fact-diagnose`, Pi's `/skill:hello`
 
 

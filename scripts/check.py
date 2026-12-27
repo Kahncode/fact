@@ -54,6 +54,7 @@ WEB = ("web/", "web/design/", "api/openapi.json")
 WEB_SOURCES = "web/src/"
 WEB_TEXTS = "core/src/fact/core/rootless_docker/"  # shown by the UI word for word
 NOT_PYTHON = ("web/", "site/")
+MASKS = ("web/public/brand/pencil/", "site/src/assets/pencil/")  # committed, made by scripts/pencil_masks.py
 FACT_DIRS = (".fact/", "builtin/.fact/", "sdk/")
 # What the docs for agents are written from (scripts/agent_docs.py), and the pages themselves (in core/).
 AGENT_DOCS = ("builtin/.fact/prompts/shared/", "sdk/", "core/", "api/", "scripts/agent_docs", "pyproject.toml")
@@ -125,6 +126,8 @@ def lint_commands(paths: list[str]) -> list[Command]:
             ]
         if any(path.startswith(AGENT_DOCS) for path in paths):
             commands.append(uv("python", "scripts/agent_docs.py", "--check"))
+    if any(path.startswith(MASKS) for path in paths):
+        commands.append(uv("python", "scripts/pencil_masks.py", "--check"))
     if any(is_web(path) for path in paths):
         commands += [pnpm("lint:fix"), pnpm("format"), pnpm("typecheck")]
     return commands + lengths

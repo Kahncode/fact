@@ -34,15 +34,6 @@ def test_round_trip(tmp_path: Path) -> None:
         assert f.read() == b"hello"
 
 
-def test_put_file(tmp_path: Path) -> None:
-    src = tmp_path / "src.txt"
-    src.write_bytes(b"data")
-    store = LocalArtifactStore(tmp_path / "art")
-    store.put_file("a/b.txt", src)
-    with store.open("a/b.txt") as f:
-        assert f.read() == b"data"
-
-
 @pytest.mark.parametrize("key", BAD_KEYS)
 def test_bad_keys_rejected(tmp_path: Path, key: str) -> None:
     store = LocalArtifactStore(tmp_path / "art")
@@ -87,12 +78,8 @@ async def test_failed_stream_leaves_nothing(tmp_path: Path) -> None:
         assert not list((tmp_path / ".tmp").glob("*"))
 
 
-def test_bad_keys_on_put_file_and_open(tmp_path: Path) -> None:
-    src = tmp_path / "s"
-    src.write_bytes(b"x")
+def test_bad_key_on_open(tmp_path: Path) -> None:
     store = LocalArtifactStore(tmp_path / "art")
-    with pytest.raises(InvalidArtifactKeyError):
-        store.put_file("../x", src)
     with pytest.raises(InvalidArtifactKeyError):
         store.open("../x")
 

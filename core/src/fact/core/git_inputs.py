@@ -59,7 +59,7 @@ class StepChanges(_Input):
 
 class CheckpointInput(_Input):
     """
-    Push each repository's task branch that has commits the run has not pushed (`fact.worker.activities.checkpoint`).
+    Push each repository's task branch that has commits the run has not pushed (`fact.worker.activities.push`).
 
     `repos` are the run's repositories (each pushed on the branch `handle.branches` names, never its default branch);
     `pushed_heads` every commit the run pushed so far. `attempt` is the attempt of stage `checkpoint` it records,

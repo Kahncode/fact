@@ -1,4 +1,4 @@
-"""ORM model of the commands each repository's sessions last reported, per harness (`fact.api.reported_commands`)."""
+"""ORM model of the commands each repository's sessions last reported, per harness (`fact.api.routers.reported_commands`)."""
 
 from datetime import datetime
 from typing import Any

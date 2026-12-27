@@ -4,7 +4,7 @@ How to make a snapshot of the project `fact` and serve it at `demo.sofact.dev`: 
 
 It is one Railway service, `demo`, in a Railway environment of its own, also named `demo`, with the snapshot (a *bundle*) on its volume. It needs no secret, no Supabase, no bucket, no Temporal and no GitHub App, and calls none of them.
 
-Code and snapshot are deployed by hand, together. The demo is not in `.railway/railway.py`, which describes `production` alone: an apply never touches it, and CI never deploys it.
+Code and snapshot are deployed by hand, together. The demo is not in `.railway/railway.py`, which describes `production` alone: an apply never touches it, and CI never deploys it. CI's `images` job does build and start the image (`scripts/image_smoke.py --demo`), so a break fails the PR.
 
 ## Make the snapshot
 
