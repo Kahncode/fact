@@ -9,12 +9,15 @@ tokens, the harness credential) are scrubbed as betterleaks' findings are.
 import gzip
 from pathlib import Path
 
+import pytest
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.worker.live_output import LiveOutput
 from fact.worker.reporting import TRANSCRIPT_NAME, StepReporter
 from fact.worker.scrubbed_output import ScrubbedCopy
 from fastapi import FastAPI
 from httpx import AsyncClient
+
+pytestmark = pytest.mark.real_betterleaks
 
 BASE = "http://test"
 TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # a token shape betterleaks knows

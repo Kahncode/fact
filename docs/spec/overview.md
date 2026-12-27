@@ -35,7 +35,7 @@ flowchart LR
     SB -->|push| GH
 ```
 
-- **The control plane** is the API, the task sync, Temporal, the database and the artifact store. It does no compute and runs no workflow: every run is a project's, on its runners ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
+- **The control plane** is the API, the foreman, Temporal, the database and the artifact store. It does no compute and runs no workflow: every run is a project's, on its runners ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
 - **Runners** give runs their compute. They host their projects' workflows and fact's built-in ones, run every step that touches a workspace, and connect out to the factory, never in ([runners](runners.md)).
 - **The UI** is the product: everything fact does for a person happens there, over the API ([ui](ui.md)). The `fact` command only operates the machine a local factory or a runner runs on.
 
@@ -44,6 +44,19 @@ The same parts run hosted ([hosting](hosting.md)) or on one machine for developi
 Temporal is the engine because durable state, retries, timeouts and waits on a person come built in. Why: [Temporal as the engine](../adr/2026-11-24-temporal-as-the-engine.md).
 
 Picking up work is not a Temporal workflow, and nothing ticks: the API starts the next task when an event makes it possible ([scheduling](scheduling.md)).
+
+## Code depends one way
+
+Inside a package, no two parts import each other, directly or through others. A lint rule refuses a loop in any package, with no list of exceptions. Imports used only for types do not count, as they never run.
+
+Why: parts in a loop cannot be changed, tested or understood apart, and agents write most of the code, so a rule nothing checks erodes within days.
+
+In the API package, from the outside in:
+
+- **The routes** are the front door. They call the rest and only the app imports them, so what a route shares with other code lives outside the routes.
+- **[The foreman](task-mirror.md#the-foreman)** closes, restarts and starts runs. It uses the sync; the sync never uses it.
+- **The sync** reads the outside world into the database: tasks, PRs, schedules, people's access. It never starts a run, so starting one may use it.
+- **The mirror's writes** save a task's change and send the notifications it causes. **Notifications** read the mirror. **The mirror's reads**, the stored tasks and what is computed from them, use neither.
 
 ## Scale
 

@@ -81,6 +81,7 @@ jobs:
               - "pyproject.toml"
               - "uv.lock"
               - ".github/workflows/ci.yaml"
+              - ".github/actions/web/**"
             temporal:
                 - "docker/temporal.Dockerfile"
                 - "deploy/temporal/**"
@@ -180,7 +181,7 @@ jobs:
     strategy:
       fail-fast: false  # every shard reports its failures
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     steps:
       # the assets are in git LFS (.gitattributes): check their files out, not their pointers
       - uses: actions/checkout@v4
@@ -204,8 +205,8 @@ jobs:
       # pytest-timeout fails a single deadlocked test after 60 s (pyproject.toml), but only once the test's thread is
       # back in Python: a test stuck past 120 s (in native code, say) gets every thread's stack dumped to the log by
       # pytest's faulthandler, so the hang has a cause. `timeout-minutes` caps anything still stuck, which otherwise
-      # runs until GitHub's 6 h job limit. With 3 shards the slowest one passed 6 min on a slow runner, as each
-      # betterleaks scan costs CPU and the tests start thousands; a hang still ends the run within 10 min.
+      # runs until GitHub's 6 h job limit: a hang still ends the run within 10 min. A shard's pytest takes about 4 min;
+      # no more shards than needed, as jobs past GitHub's limit at once wait for a runner.
       - run: uv run pytest -n 4 --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30 -o faulthandler_timeout=120
         timeout-minutes: 6
 
@@ -222,7 +223,7 @@ jobs:
     strategy:
       fail-fast: false  # every shard reports its failures
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4]
     steps:
       # the assets are in git LFS (.gitattributes): check their files out, not their pointers
       - uses: actions/checkout@v4
@@ -242,7 +243,7 @@ jobs:
       - uses: ./.github/actions/tools
         with:
           tools: betterleaks temporal-cli temporal-test-server
-      # As `test`'s, with Windows' slower tests: a shard's pytest takes 3.5 to 4 min (more shards rather than a longer
+      # As `test`'s, with Windows' slower tests: a shard's pytest takes about 4 min (more shards rather than a longer
       # cap keep the run within 10 min); `--durations=30` names the slowest tests in the log.
       - run: uv run pytest -n 4 --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30 -o faulthandler_timeout=120
         timeout-minutes: 7
@@ -258,7 +259,7 @@ jobs:
     strategy:
       fail-fast: false  # every shard reports its failures
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2]
     services:
       postgres:
         image: postgres:17
@@ -294,8 +295,8 @@ jobs:
   web:
     needs: paths
     if: needs.paths.outputs.web == 'true'
-    # The UI's checks: lint, types, unit tests, the generated API types against api/openapi.json, the build, and
-    # the Playwright scenarios against a seeded API (scripts/seeded_api.py, hence uv).
+    # The UI's checks in three jobs, as one after the other they were every pull request's longest wait: here lint, types,
+    # the generated API types against api/openapi.json and the build; `web-tests` and `web-e2e` below.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -313,40 +314,57 @@ jobs:
           prune-cache: false
           save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: uv sync --locked
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      # corepack installs the pnpm version web/package.json pins
-      - run: corepack enable
-      # pnpm's store from GitHub's cache, per lockfile, so an unchanged one downloads no package: a pull request only
-      # reads it, `main` writes it on a miss
-      - id: pnpm-store
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - id: pnpm-cache
-        uses: actions/cache/restore@v6
-        continue-on-error: true
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-web-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
-      - run: pnpm install --frozen-lockfile
-      - if: steps.pnpm-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v6
-        continue-on-error: true
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-web-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+      - uses: ./.github/actions/web
       # no code file over 300 lines (AGENTS.md, Quality gates), for a change under web/ alone
       - run: uv run --no-project python ../scripts/file_lengths.py
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
       # Fails when api/openapi.json changed without `pnpm gen:api`
       - run: pnpm gen:api:check
       # Fails when web/design/tokens.json changed without `scripts/design_system.py` (the `lint` job skips a change
       # under web/ alone)
       - run: uv run python ../scripts/design_system.py --check
       - run: pnpm build
-      # The browser download is most of this job's time: cache it per Playwright version (a new one is a new key; a
+
+  web-tests:
+    needs: paths
+    if: needs.paths.outputs.web == 'true'
+    # The UI's unit and component tests (Vitest).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      # the assets are in git LFS (.gitattributes): check their files out, not their pointers
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: ./.github/actions/web
+      - run: pnpm test
+
+  web-e2e:
+    needs: paths
+    if: needs.paths.outputs.web == 'true'
+    # The Playwright scenarios against a seeded API (scripts/seeded_api.py, hence uv).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      # the assets are in git LFS (.gitattributes): check their files out, not their pointers
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+          # the wheels too (by default it keeps only what it built), so an unchanged uv.lock downloads no package; a
+          # pull request only reads the cache, `main` writes it
+          prune-cache: false
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - run: uv sync --locked
+      - uses: ./.github/actions/web
+      # The browser download is slow: cache it per Playwright version (a new one is a new key; a
       # miss is a normal install). The system libraries are installed on every run. A pull request only reads the
       # cache, `main` writes it.
       - id: playwright
@@ -515,7 +533,7 @@ jobs:
     # The one check a branch ruleset requires: it always runs, and passes when every job it waits on passed or was
     # skipped by `paths`. A required job that is skipped never reports, so none of them can be required itself.
     if: always()
-    needs: [paths, secrets, lint, test, test-windows, postgres, web, site, images, temporal-image]
+    needs: [paths, secrets, lint, test, test-windows, postgres, web, web-tests, web-e2e, site, images, temporal-image]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
@@ -547,7 +565,7 @@ jobs:
     # Applies the pushed commit's .railway/ (configuration only, every change waiting since the last deploy), then
     # deploys it to `api` and `sync` with `railway redeploy --commit`, which Railway builds and deploys (migrations
     # first, `api`'s preDeploy), and waits until the API runs it. `temporal` is deployed only when its image changed.
-    needs: [changes, lint, test, postgres, web, images, temporal-image]
+    needs: [changes, lint, test, postgres, web, web-tests, web-e2e, images, temporal-image]
     if: needs.changes.outputs.version == 'true'
     runs-on: ubuntu-latest
     environment: production  # holds the RAILWAY_TOKEN and SUPABASE_ACCESS_TOKEN secrets, the SUPABASE_PROJECT_REF variable

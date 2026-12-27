@@ -8,6 +8,8 @@ import pytest
 from fact.core import secrets
 from fact.core.secrets import MARKER, Finding, SecretsError, scan, scrub, scrub_held, scrub_held_head, scrub_texts
 
+pytestmark = pytest.mark.real_betterleaks
+
 # Made-up samples, built from parts so no scanner mistakes this file for a leak
 _BODY = "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"
 # 43 URL-safe characters, as fact mints

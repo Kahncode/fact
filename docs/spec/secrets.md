@@ -6,7 +6,7 @@ Where each credential lives, which tokens a run gets, and how fact keeps a secre
 
 | Credential | Held by |
 | --- | --- |
-| The GitHub App's private key | The API and the task sync, in the cloud only |
+| The GitHub App's private key | The API and the foreman, in the cloud only |
 | The service token, the signing keys, the database passwords | The factory's services, as Railway variables |
 | Pool tokens | The runner, in its `.env`; the factory keeps only their hashes |
 | A harness's credentials | The environment the pool supplies: fact stores none |

@@ -26,7 +26,7 @@ Why: the project needs a config fact can read and nothing else, so one rule cove
 
 Valid means that the file parses and its `fact` range includes this version. Workflows of its own that do not load are then a refused version, as in any project.
 
-While onboarding, a project is a name and a home. Nothing of its config is loaded, the scheduler and the task sync skip it, and every page under `/projects/<project>` opens its setup.
+While onboarding, a project is a name and a home. Nothing of its config is loaded, the scheduler and the foreman skip it, and every page under `/projects/<project>` opens its setup.
 
 fact reads the file again at each push to the home's default branch, so the page moves on at once, and at each sync pass. Without webhooks, as on a local factory, the page has **Check again**.
 

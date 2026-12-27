@@ -12,7 +12,7 @@ The hosted factory upgrades itself, with nobody at a runner's machine, and never
 
 1. **What is green deploys within the hour.** Every hour the newest commit of `main` whose CI is green is deployed, unless production already runs it or a later one. A version bump deploys as soon as its CI is green, a patch included, without waiting for the hour. How a deploy is chosen and ordered: [Deploys](#deploys), below.
 
-   A deploy updates the API and the task sync, migrations first. `temporal` deploys only when its image changed.
+   A deploy updates the API and the foreman, migrations first. `temporal` deploys only when its image changed.
 
    A `.fact/` change needs no deploy: it is a config version.
 
@@ -20,7 +20,7 @@ The hosted factory upgrades itself, with nobody at a runner's machine, and never
 
 2. **Runners follow the API.** Every runner reads the API's version every minute. When it moves, each starts the new version next to the one it runs, so no worker runs ahead of the database. A runner's machine only has to be on.
 
-3. **Only workers run two versions.** The API, the UI, the database, Temporal and the task sync always run the newest version, and the API stays compatible with the old workers. New runs start on the new version.
+3. **Only workers run two versions.** The API, the UI, the database, Temporal and the foreman always run the newest version, and the API stays compatible with the old workers. New runs start on the new version.
 
    The old version lives on only on the runners, for their projects' runs, [built-in workflows](project-config.md#built-in-workflows) included. The factory hosts no worker.
 

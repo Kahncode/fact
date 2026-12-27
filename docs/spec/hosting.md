@@ -17,7 +17,7 @@ flowchart LR
     end
     subgraph RW["Railway project, one environment"]
         API["api: FastAPI + UI, start_next, webhooks"]
-        SY["sync (always on)"]
+        SY["foreman (always on)"]
         T["temporal (TLS, JWT authorizer)"]
         TDB[("temporal-db")]
         TUI["temporal-ui"]
@@ -48,7 +48,7 @@ flowchart LR
 | Piece | Where | What it does |
 | --- | --- | --- |
 | `api` | Railway, `app.sofact.dev` for browsers, `api.sofact.dev` for the webhook, runners and CI, both proxied by Cloudflare | Serves the UI and the API, runs `start_next`, takes GitHub's webhooks. Migrations are its pre-deploy command |
-| `sync` | Railway, private, always on, one instance | The [task sync](task-mirror.md#the-sync-job): a pass for each project every hour, spread over the hour, and the first sync of a new project |
+| `foreman` | Railway, private, always on, one instance | [What fact does without being asked](task-mirror.md#the-foreman): a pass for each project every hour, spread over the hour, and the first sync of a new project |
 | `temporal` | Railway, `temporal.sofact.dev` | The Temporal server: one namespace per project |
 | `temporal-db` | Railway Postgres, private, with backups | Temporal's own database. Nothing else uses it |
 | `temporal-ui` | Railway, private, `temporal-admin.sofact.dev` through a Cloudflare Tunnel and Cloudflare Access | For admins only, by an email allowlist |
@@ -58,7 +58,7 @@ flowchart LR
 
 Several `api` replicas are safe: `start_next` holds a database lock per pool.
 
-There is no worker of the factory's own. Only the API and the task sync hold the GitHub App key. Why: every run is a project's, on its own runners: [fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md).
+There is no worker of the factory's own. Only the API and the foreman hold the GitHub App key. Why: every run is a project's, on its own runners: [fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md).
 
 Supabase is reached through its pooler in session mode, because Railway has no outbound IPv6 and Supabase's direct connection is IPv6 only.
 
@@ -104,7 +104,7 @@ The server's schemas are brought up to date at every start, and the API register
 
 The public frontend serves TLS and checks a JWT whose `permissions` claim is `<namespace>:<role>`, against the keys fact's API publishes.
 
-The internal frontend has neither TLS nor an authorizer. It serves the API, the task sync, the Temporal UI and the server itself on Railway's private network, and is never proxied. The private network is the trust boundary.
+The internal frontend has neither TLS nor an authorizer. It serves the API, the foreman, the Temporal UI and the server itself on Railway's private network, and is never proxied. The private network is the trust boundary.
 
 ### The authorizer is fact's own
 

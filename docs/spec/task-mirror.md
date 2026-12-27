@@ -43,7 +43,7 @@ How a delivery is verified is in [GitHub](github.md#webhooks).
 The to-read list holds the keys of the issues to read again, in the database. Webhooks and the hourly check only add to it; nothing they carry is taken as the task's state.
 
 - A webhook is answered once its issues are on the list. An issue already on it is not added twice.
-- The API reads the list right after the answer, in batches of up to 100 issues of one repository, one batch per repository at a time. The sync job reads what is left there, after a restart or a failure.
+- The API reads the list right after the answer, in batches of up to 100 issues of one repository, one batch per repository at a time. The foreman reads what is left there, after a restart or a failure.
 - Each issue read is compared with its row. Only what differs is written, with what the change moves on other tasks, in one transaction. An issue that did not change writes nothing.
 - An issue leaves the list once it is saved. One added again while it was being read stays, and is read again.
 - `start_next` is then called for each project where something it reads changed.
@@ -60,9 +60,9 @@ A task is re-read from the tracker, with its relations, before every start and w
 
 A task GitHub confirms deleted leaves the mirror, unless a run references it: that row stays, closed `deleted`.
 
-### The sync job
+### The foreman
 
-The sync job is a service that is always on. It does what no event starts: it gives each project a pass every hour, and a new project its [first sync](#the-first-sync). It is part of the API package, not of the CLI: the `fact` command is for a development machine and never runs in the cloud.
+The foreman is a service that is always on. It does what no event starts: it runs the task sync, closes and restarts runs, and starts the next ones. It gives each project a pass every hour, and a new project its [first sync](#the-first-sync). It is part of the API package, not of the CLI: the `fact` command is for a development machine and never runs in the cloud.
 
 **Each project has its own time.** A project is due an hour after its last pass started, give or take a few minutes at random. The service takes the projects that are due, the longest due first, a few at once, and one pass is about one project alone. There is no pass over every project and no fixed minute.
 
@@ -117,7 +117,7 @@ Going live marks the project due and its first sync wanted, in the same transact
 
 The mark is cleared only once the project was read whole. A restart, a failure or a low rate budget leaves it, and the next pass goes on from where the last one stopped, waiting longer after each failure.
 
-Why the database and not a call to the sync job: a call fails while the service restarts, which every deploy makes it do, and would need the mark saved anyway to survive. It would save only the few seconds. It does not go through Temporal either, since the sync job is what repairs the factory after Temporal is lost.
+Why the database and not a call to the foreman: a call fails while the service restarts, which every deploy makes it do, and would need the mark saved anyway to survive. It would save only the few seconds. It does not go through Temporal either, since the foreman is what repairs the factory after Temporal is lost.
 
 Until the mark is cleared, the project's [Tasks tab](ui-tasks.md#tasks) says that its tasks are being read.
 
