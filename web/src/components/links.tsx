@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
+import type { IconName } from "@/lib/icons";
 import { MERGE_REVIEW_LABELS } from "@/lib/merge-review";
 import { shortKey, trackerUrl } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
@@ -108,12 +109,14 @@ const PR_LOOKS = {
   open: { icon: "pr", tone: "text-pr-open", word: "open" },
   merged: { icon: "pr", tone: "text-pr-merged", word: "merged" },
   closed: { icon: "pr", tone: "text-pr-closed", word: "closed" },
-} as const;
+} as const satisfies Record<
+  Schemas["ChangeSetState"],
+  { icon: IconName; tone: string; word: string }
+>;
 
 /** One PR: its state's icon and its number (with its repository's name when the run has PRs in several). */
 export function PullRequestLink({ pr, withRepo = false }: { pr: PR; withRepo?: boolean }) {
-  const state = pr.state && pr.state in PR_LOOKS ? (pr.state as keyof typeof PR_LOOKS) : "open";
-  const look = PR_LOOKS[state];
+  const look = PR_LOOKS[pr.state ?? "open"];
   const title = [
     `${pr.repo}#${String(pr.number)}`,
     pr.state && look.word,

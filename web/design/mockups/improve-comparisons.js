@@ -27,7 +27,7 @@
   const action = (who) => I.act("New comparison", who, { icon: "compare", variant: "default", to: ["improve-comparisons-new"] });
 
   const body = (state, phone) =>
-    ({ Empty: () => empty("cups", "No comparisons yet", "Two cups, one winner.", phone ? "section" : "page"), Loading: () => loading("Loading the comparisons…"), Error: () => errorBox("Could not load the comparisons.") })[state]?.() ?? (phone ? listRows() : rows(I.viewer(state)));
+    ({ Empty: () => empty("cups", "No comparisons yet", "Two cups, one winner.", phone ? "section" : "page"), Loading: () => loading("Loading the comparisons…"), Error: () => errorBox("Could not load the comparisons: the API did not answer.") })[state]?.() ?? (phone ? listRows() : rows(I.viewer(state)));
   screen({
     id: "improve-comparisons",
     area: "Improve",
@@ -71,7 +71,7 @@
     const tasks = [...TASKS, ...(state === "A past task added" ? [["Show a run's cost by step", "#187", 0]] : [])];
     const checked = (i) => !blank && i !== 3;
     const [sum, start] = total(state);
-    const error = state === "Refused" ? `<p role="alert" style="margin:0;font-size:14px;color:var(--status-failed)">Could not start the comparison: sonnet_review no longer declares the variant haiku.</p>` : "";
+    const error = state === "Refused" ? actionError("Could not start the comparison: sonnet_review no longer declares the variant haiku.") : "";
     const part = (title, html) => `<div class="stack" style="gap:4px">${label(title)}${html}</div>`;
     return `<form class="fx-form" aria-label="New comparison" style="max-width:720px;gap:20px">
       ${part("Experiment", `<div style="display:flex">${select(blank ? "Choose an experiment" : "sonnet_review", { size: "", width: 280 })}</div>` + (blank ? "" : help("Review with Sonnet instead of Opus. Expect a lower cost per review at the same number of review rounds.")))}

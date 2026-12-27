@@ -1,9 +1,8 @@
 """
 A new project's starter `.fact/`: `project.yaml` extending the stock and `repo.yaml` (`docs/spec/onboarding.md`).
 
-Onboarding's prompt gives them to the person's agent written out (`fact.api.routers.project_onboarding`), and
-`fact-scaffold` writes them where a clone's `.fact/` lacks them (`fact.sdk.scaffold`). `project.yaml` has `extends:
-stock` (the project's workflows, hooks and prompts are fact's own, `docs/spec/project-config.md`, Shared workflows) and
+Onboarding's prompt gives them to the person's agent written out (`fact.api.routers.project_onboarding`).
+`project.yaml` has `extends: stock` (the project's workflows, hooks and prompts are fact's own, `docs/spec/project-config.md`, Shared workflows) and
 New project's choices: the home its one repository, its issues the tasks or none, one runner pool `default` with no
 type (how it runs is its runners' own), `workflows.plan: plan`, the default `planning.direct_paths` and an empty
 `classify:`. `repo.yaml` is `starter/repo.yaml`, beside this module: the commands, empty, for the agent to fill in.

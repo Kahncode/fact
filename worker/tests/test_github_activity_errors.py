@@ -64,9 +64,10 @@ async def test_without_a_github_app_it_is_not_retried(call: Call) -> None:
     assert caught.value.non_retryable
 
 
+@pytest.mark.parametrize("status", [403, 404])
 @pytest.mark.parametrize("call", ACTIVITIES)
-async def test_a_pr_not_found_is_not_retried_and_hides_the_token(call: Call) -> None:
+async def test_a_refused_pr_is_not_retried_and_hides_the_token(call: Call, status: int) -> None:
     with pytest.raises(ApplicationError) as caught:
-        await call(_refusing_github(404))
+        await call(_refusing_github(status))
     assert caught.value.non_retryable
     assert TOKEN not in str(caught.value)

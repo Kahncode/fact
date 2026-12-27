@@ -1,8 +1,15 @@
-import type { Schemas } from "@/api/client";
 import { gateSection } from "@/components/agent-prompt/gate-prompt";
-import type { ChoiceLabels } from "@/components/needs-you/gate-choice";
+import type { ChoiceLabels } from "@/lib/answer-words";
 import { fixMessage, type Fix } from "@/components/needs-you/fix-message";
-import { agentDocUrl, type AgentPage } from "@/lib/agent-docs";
+import {
+  calling,
+  docs,
+  factoryUrl,
+  opening,
+  type PromptFacts,
+} from "@/components/agent-prompt/prompt-parts";
+import { resultsPrompt, type ResultsSubject } from "@/components/agent-prompt/results-prompt";
+import type { AgentPage } from "@/lib/agent-docs";
 import { homeBranch } from "@/lib/github";
 import { trackerUrl } from "@/lib/task-key";
 import { UNTRUSTED_NOTE, UNTRUSTED_OPEN, untrustedBlock } from "@/lib/untrusted";
@@ -35,41 +42,10 @@ export type ChatSubject =
       /** A choice's own button names. */
       labels?: ChoiceLabels | undefined;
     }
-  | { chat: "analyze"; experiment: string; description: string; variants: string[] };
-
-/** What every prompt is written from: the project, and this factory's version, docs and check. */
-export interface PromptFacts {
-  project: Schemas["ProjectDetail"];
-  version: Pick<Schemas["VersionOut"], "fact_version" | "agents">;
-  /** The chat's task, or its gate's run's. */
-  task?: Pick<Schemas["TaskDetail"], "key" | "title" | "body" | "acceptance_criteria"> | undefined;
-  /** The gate's run. */
-  run?: Pick<Schemas["RunDetail"], "task_key" | "prs"> | undefined;
-}
-
-/** The factory's own address, which its docs are on. */
-export function factoryUrl(facts: PromptFacts): string {
-  return new URL(facts.version.agents.docs_url).origin;
-}
-
-function page(facts: PromptFacts, name: AgentPage): string {
-  return agentDocUrl(facts.version.agents.docs_url, name);
-}
-
-function docs(facts: PromptFacts, pages: [AgentPage, string][]): string {
-  const lines = pages.map(([name, use]) => `- ${use}: ${page(facts, name)}`);
-  return `Read these pages of fact's docs for agents first, at the version this factory runs (fact ${facts.version.fact_version}):\n\n${lines.join("\n")}`;
-}
-
-function opening(facts: PromptFacts, job: string): string {
-  const { name, home_repo } = facts.project;
-  return `You are in my checkout of \`${home_repo}\`, the home repository of the project \`${name}\` on fact (${factoryUrl(facts)}/projects/${encodeURIComponent(name)}). fact is a software factory: it turns a project's tasks into reviewed pull requests. ${job}`;
-}
-
-/** How to call the API as the person: never a token here, the docs say how the person makes one. */
-function calling(facts: PromptFacts, right: "Read" | "Read and write"): string {
-  return `Call fact's API as me, with the API token in the environment variable \`FACT_API_TOKEN\`. Never print it. If it is not set, ask me to make one with the right **${right}** and walk me through it, as ${page(facts, "api.md")} says.`;
-}
+  /** Chat, or Run more, on a comparison, an experiment or a benchmark task. */
+  | ({ chat: "results" } & ResultsSubject)
+  | { chat: "analyze"; experiment: string; description: string; variants: string[] }
+  | { chat: "analyze_comparison"; id: number; experiment: string; variants: string[] };
 
 function attached(found: Attached | undefined): string[] {
   return found ? [untrustedBlock(found.source, found.text)] : [];
@@ -217,7 +193,30 @@ function analyzePrompt(
     ...(chat.description ? [untrustedBlock("the experiment's description", chat.description)] : []),
     `${calling(facts, "Read")}\n\n- The experiment, its arms with their measures and scores, its exposed runs and its earlier reports: \`GET ${api}/projects/${project}/experiments/${name}\`\n- One run, with its steps, cost and pull requests: \`GET ${api}/runs/<run_id>\`\n- A run's scores: \`GET ${api}/runs/<run_id>/scores\``,
     "How to judge it:\n\n- Hold the variant against the description: what is tried, what counts as a win, what to watch.\n- Compare medians with their intervals. Intervals that overlap widely show no difference.\n- Count only exposed runs. A forced run's task was picked by a person.\n- Split by work type and complexity, and read a few runs to explain a difference you see.\n- Say how sure you are, and what more runs would settle.",
-    "End with a recommendation, **continue**, **ship** or **stop**, and its main reason. Change nothing: I decide.",
+    "End with a recommendation, **continue**, **ship** or **drop**, and its main reason. Change nothing: I decide.",
+  ];
+}
+
+function comparisonPrompt(
+  facts: PromptFacts,
+  chat: Extract<ChatSubject, { chat: "analyze_comparison" }>,
+): string[] {
+  const api = `${factoryUrl(facts)}/api/v1`;
+  const comparison = `${api}/projects/${encodeURIComponent(facts.project.name)}/comparisons/${String(chat.id)}`;
+  return [
+    opening(
+      facts,
+      `Your job is to report on comparison ${String(chat.id)} of its experiment \`${chat.experiment}\`.`,
+    ),
+    docs(facts, [
+      ["fact.md", "What fact is, and its terms"],
+      ["config.md", "What an experiment is"],
+      ["api.md", "The API and its tokens"],
+    ]),
+    `The comparison ran ${chat.variants.map((each) => `\`${each}\``).join(", ")} beside the default on the same benchmark tasks, past tasks replayed without opening a pull request. It ended before its last run. The code that branches on the experiment is in \`.fact/\`, at \`self.experiment("${chat.experiment}")\`.`,
+    `${calling(facts, "Read")}\n\n- The comparison, with its results over every task and per task: \`GET ${comparison}\`\n- Its runs: \`GET ${comparison}/runs\`\n- One run, with its steps and cost: \`GET ${api}/runs/<run_id>\``,
+    "How to judge it:\n\n- How many runs succeeded comes first. Cost, time and scores are those of the runs that succeeded.\n- Each task is compared with itself. Check whether the tasks agree.\n- A task left out counts in nothing: name it, with why.\n- Read a few runs to explain a difference you see.\n- Say how sure you are, and what more runs would settle.",
+    "Rank every variant and the default, with a reason each. End with one next step, **ship**, **try on live runs**, **run more** or **drop**, and its main reason. Change nothing: I decide.",
   ];
 }
 
@@ -252,8 +251,12 @@ function parts(facts: PromptFacts, chat: ChatSubject): string[] {
       return editPrompt(facts, chat);
     case "gate":
       return gatePrompt(facts, chat);
+    case "results":
+      return resultsPrompt(facts, chat);
     case "analyze":
       return analyzePrompt(facts, chat);
+    case "analyze_comparison":
+      return comparisonPrompt(facts, chat);
   }
 }
 

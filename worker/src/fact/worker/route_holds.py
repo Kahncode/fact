@@ -9,6 +9,7 @@ API records with the build's config version as the key of the project's benchmar
 from urllib.parse import quote
 
 import httpx
+from fact.core.api_paths import api_path
 from fact.core.logging import get_logger
 from fact.core.version import VERSION
 
@@ -17,7 +18,7 @@ log = get_logger(__name__)
 
 async def release_route_holds(http: httpx.AsyncClient, api_url: str, project: str, build_id: str) -> None:
     """Release the project's routing holds another version than `build_id` (now current) answered."""
-    url = f"{api_url.rstrip('/')}/api/v1/runner/projects/{quote(project, safe='')}/route-holds/release"
+    url = api_path(api_url, f"/runner/projects/{quote(project, safe='')}/route-holds/release")
     try:
         (await http.post(url, json={"build_id": build_id, "fact_version": VERSION})).raise_for_status()
     except httpx.HTTPError as exc:

@@ -2,6 +2,7 @@ import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
 import type { RefreshGroup } from "@/lib/refresh-times";
+import { isScorerKey } from "@/lib/task-key";
 
 // Which queries a change hint makes stale, and how fast each must show it (docs/spec/ui.md, How fresh a page is). Both
 // are read from the query's key, whose first level names the rows it shows (`runs`, `tasks`, `notifications`, ...).
@@ -132,8 +133,12 @@ function staleByRun(query: Query, run: string, step: boolean): boolean {
   }
 }
 
-/** Whether a task's hint makes the `runs` query stale: a chat is settled as its task closes, and Next up counts tasks. */
-function staleByTask([, second]: QueryKey): boolean {
+/**
+ * Whether a task's hint makes the `runs` query stale: a chat is settled as its task closes, Next up counts tasks, and
+ * the scorers say which are held, which a scorer's own task tells (`["runs", "improve", <project>, "scorers", <name>]`).
+ */
+function staleByTask([, second, , view, , part]: QueryKey, task: string): boolean {
+  if (second === "improve") return view === "scorers" && part === undefined && isScorerKey(task);
   return ["chats", "chat-count", "gate-chat", "edit", "project-activity"].includes(String(second));
 }
 
@@ -159,7 +164,7 @@ export function isStaleBy(client: QueryClient, query: Query, change: Change): bo
       return root === "insights" || isProjectList(key);
     }
     case "task":
-      if (root === "runs") return staleByTask(key);
+      if (root === "runs") return staleByTask(key, change.id);
       if (root !== "tasks") return false;
       return key[2] !== "one" || String(key[3]).toLowerCase() === change.id.toLowerCase();
     case "notification":

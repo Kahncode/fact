@@ -19,7 +19,7 @@ A request outside an acting run raises `NoActingRunError`: never a fallback to t
 storage request is sent without them (`auth=None`). The caches are process-local and only save calls.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -28,6 +28,7 @@ from http import HTTPStatus
 from typing import Any
 
 import httpx
+from fact.core.api_paths import api_path
 from fact.core.github import AppInfo, ETagCache, Installation, InstallationToken, github_client, split_full_name
 from fact.core.github.run_access import Access
 from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
@@ -37,7 +38,6 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 from temporalio.worker import ActivityInboundInterceptor, ExecuteActivityInput, Interceptor
 
-API_PREFIX = "/api/v1"
 REFRESH_MARGIN = timedelta(minutes=10)  # run tokens last 6 hours
 REFUSED = frozenset({HTTPStatus.FORBIDDEN, HTTPStatus.CONFLICT, HTTPStatus.NOT_FOUND})  # never granted on a retry
 BOT_SUFFIX = "[bot]"
@@ -69,7 +69,7 @@ def acting_run() -> ActingRun:
 
 
 @contextmanager
-def acting(run: ActingRun | None) -> Iterator[None]:
+def acting(run: ActingRun | None) -> Generator[None]:
     """Act for `run` within the block (the interceptor's, and tests')."""
     token = _acting.set(run)
     try:
@@ -120,7 +120,7 @@ class RunTokens:
         kept = self._kept.get(run)
         if kept is not None and kept[1] - REFRESH_MARGIN > now:
             return kept[0]
-        url = f"{self.api_url.rstrip('/')}{API_PREFIX}/runner/runs/{run.run_id}/run-token"
+        url = api_path(self.api_url, f"/runner/runs/{run.run_id}/run-token")
         response = await self.http.post(url, json={"project": run.project, "workflow_id": run.workflow_id})
         if response.status_code in REFUSED:
             msg = f"the API refused a run token for run {run.run_id} ({response.status_code}): {response.text}"

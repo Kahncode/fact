@@ -130,6 +130,7 @@ class FakeTemporal(FakeSchedules, FakeRoute):
         self.granted: list[tuple[str, str]] = []  # (workflow id, the pool its slot was granted in)
         self.closed: dict[str, Closed] = {}  # workflow id -> how it closed; any other is open
         self.terminated: list[str] = []  # each workflow id terminated
+        self.cancelled: list[str] = []  # each workflow id asked to stop
         self.errors: dict[str, RPCError] = {}  # workflow id -> what describing it raises (not found: a lost workflow)
         self.namespaces: list[str | None] = []  # the namespace each use asked for (None: the factory's)
         self.described: list[tuple[str | None, str]] = []  # (the namespace asked last, workflow id) per describe
@@ -191,6 +192,9 @@ class FakeHandle:
         if (error := self.temporal.errors.get(self.workflow_id)) is not None:
             raise error
         return self.temporal.closed.get(self.workflow_id, Closed(WorkflowExecutionStatus.RUNNING, None))
+
+    async def cancel(self, *, reason: str) -> None:  # noqa: ARG002
+        self.temporal.cancelled.append(self.workflow_id)
 
     async def terminate(self, *, reason: str) -> None:  # noqa: ARG002
         self.temporal.terminated.append(self.workflow_id)

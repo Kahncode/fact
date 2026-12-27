@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation, useParams } from "@tanstack/react-router
 
 import { useCatchUp } from "@/api/catch-up";
 import { projectQuery } from "@/api/queries";
+import { Refusal } from "@/api/refusal";
 import {
   DemoBanner,
   ProblemBanner,
@@ -10,7 +11,7 @@ import {
   ViewerBanner,
 } from "@/components/home/banners";
 import { Page } from "@/components/page";
-import { Empty } from "@/components/states";
+import { Empty, ErrorState } from "@/components/states";
 import { useAllowed, type Allowed } from "@/lib/access";
 import { EDIT_CHAT } from "@/lib/chats";
 import { currentDemo } from "@/lib/demo";
@@ -47,12 +48,23 @@ export function ProjectLayout() {
   const known = useQuery(projectQuery(project));
   const allowed = useAllowed();
   useCatchUp(project, known.data?.quiet === true && known.data.name === project && allowed.write);
-  if (known.isError) {
+  if (known.error instanceof Refusal && known.error.status === 404) {
     return (
       <Page title="Not found" width="narrow">
         <Empty title={`No project named ${project}`} sketch="signpost" size="page">
           Never heard of it.
         </Empty>
+      </Page>
+    );
+  }
+  if (known.isError && !known.data) {
+    return (
+      <Page title={project} width="narrow">
+        <ErrorState
+          message={`Could not load project ${project}`}
+          error={known.error}
+          onRetry={() => void known.refetch()}
+        />
       </Page>
     );
   }

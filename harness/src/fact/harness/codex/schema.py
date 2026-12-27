@@ -59,7 +59,8 @@ def _resolve(node: dict[str, Any], root: dict[str, Any]) -> dict[str, Any]:
 def _drop_nulls(value: Any, node: dict[str, Any], root: dict[str, Any]) -> Any:  # noqa: ANN401 - any JSON value
     node = _resolve(node, root)
     if isinstance(value, dict):
-        props = node.get("properties") if isinstance(node.get("properties"), dict) else {}
+        declared = node.get("properties")
+        props = declared if isinstance(declared, dict) else {}
         required = set(node.get("required") or [])
         return {
             k: _drop_nulls(v, props.get(k) or {}, root)

@@ -98,7 +98,11 @@ export function RunsList({
       )}
       {runs.isPending && <Loading label="Loading the runs…" />}
       {runs.isError && (
-        <ErrorState message="Could not load the runs." onRetry={() => void runs.refetch()} />
+        <ErrorState
+          message="Could not load the runs"
+          error={runs.error}
+          onRetry={() => void runs.refetch()}
+        />
       )}
       {runs.data?.rows.length === 0 &&
         (Object.keys(filters).length > 0 ? (

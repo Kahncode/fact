@@ -35,13 +35,11 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream", "GET"): [
         "test_public_projects.test_an_anonymous_output_read_is_the_stored_bytes_as_a_member_s",
+        "test_stream.test_output_replays_from_offset_follows_uploads_and_ends_with_the_step",
+        "test_stream.test_output_of_an_unknown_step_is_404",
     ],
     ("/api/v1/projects/{project}/runs", "GET"): [
         "test_run_list.test_a_project_s_runs_are_its_own_with_the_same_filters"
-    ],
-    ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [
-        "test_stream.test_output_replays_from_offset_follows_uploads_and_ends_with_the_step",
-        "test_stream.test_output_of_an_unknown_step_is_404",
     ],
     ("/api/v1/run-records", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
     ("/api/v1/runs", "GET"): [
@@ -53,12 +51,6 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
         "test_run_outputs.test_an_output_of_an_unknown_run_or_output_type_is_refused",
-    ],
-    ("/api/v1/runs/{run_id}/outputs/{key}", "GET"): [
-        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
-    ],
-    ("/api/v1/runs/{run_id}/outputs", "GET"): [
-        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
     ],
     ("/api/v1/runs/{run_id}/moves", "GET"): [
         "test_stage_moves.test_each_run_counts_once_on_its_first_way_out_and_every_move_of_the_version_is_drawn"
@@ -78,6 +70,16 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/scorers", "GET"): [
         "test_experiments.test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_it_cost",
     ],
+    ("/api/v1/projects/{project}/scorers/{name}", "GET"): [
+        "test_start_next_scoring.test_failing_scoring_runs_stop_starting_at_the_failure_cap",
+        "test_scorer_scores.test_a_scorer_the_project_does_not_have_is_404",
+    ],
+    ("/api/v1/projects/{project}/scorers/{name}/weeks", "GET"): [
+        "test_scorer_scores.test_each_week_has_the_median_and_spread_of_its_live_runs_latest_values",
+    ],
+    ("/api/v1/projects/{project}/scorers/{name}/runs", "GET"): [
+        "test_scorer_scores.test_the_scored_runs_come_a_page_at_a_time_in_the_order_asked_each_once",
+    ],
     ("/api/v1/projects/{project}/scorers/{name}/score", "POST"): [
         "test_start_next_scoring.test_score_past_runs_over_25_runs_starts_three_scoring_runs_one_after_another",
     ],
@@ -86,6 +88,15 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runner/runs/{run_id}/experiment", "GET"): [
         "test_experiments.test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_reads_its_experiment",
+    ],
+    ("/api/v1/runner/runs/{run_id}/results", "GET"): [
+        "test_results_files.test_a_chat_reads_its_subjects_newest_runs_and_their_transcripts_alone",
+    ],
+    ("/api/v1/runner/runs/{run_id}/results/transcripts/{step_id}", "GET"): [
+        "test_results_files.test_a_chat_reads_its_subjects_newest_runs_and_their_transcripts_alone",
+    ],
+    ("/api/v1/runner/runs/{run_id}/comparison", "GET"): [
+        "test_comparison_reports.test_the_agent_is_given_each_arms_results_and_the_task_left_out_with_why",
     ],
     ("/api/v1/projects/{project}/experiments", "GET"): [
         "test_experiments.test_the_list_and_detail_count_exposed_runs_per_arm_with_their_measures_and_latest_report",
@@ -100,11 +111,23 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_experiment_runs.test_a_forced_run_keeps_its_variant_through_a_restart_and_the_next_start_is_assigned_afresh",
         "test_experiment_runs.test_run_on_a_task_refuses_an_unknown_experiment_or_variant_and_keeps_the_starts_refusals",
     ],
-    ("/api/v1/projects/{project}/experiments/{name}/ship", "POST"): [
-        "test_experiments.test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report",
+    ("/api/v1/projects/{project}/results-chat", "GET"): [
+        "test_results_chats.test_a_subject_has_one_open_chat_which_knows_it_and_is_listed_as_improve",
     ],
-    ("/api/v1/projects/{project}/experiments/{name}/stop", "POST"): [
-        "test_experiments.test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report",
+    ("/api/v1/projects/{project}/results-chat", "POST"): [
+        "test_results_chats.test_a_subject_has_one_open_chat_which_knows_it_and_is_listed_as_improve",
+        "test_results_chats.test_a_chat_on_nothing_the_project_has_is_not_found",
+    ],
+    ("/api/v1/projects/{project}/results-chat/discard", "POST"): [
+        "test_results_chats.test_discard_ends_a_chat_without_its_draft",
+    ],
+    ("/api/v1/runs/{run_id}/ending/start", "POST"): [
+        "test_results_endings.test_run_more_starts_the_runs_its_button_names_never_one_done",
+        "test_results_endings.test_run_fills_the_benchmark_task_once",
+    ],
+    ("/api/v1/runs/{run_id}/ending/change", "POST"): [
+        "test_results_chats.test_an_ending_that_changes_files_goes_on_in_the_same_chat_which_is_then_its_admins",
+        "test_results_chats.test_a_session_that_refuses_an_ending_leaves_the_chat_a_discussion",
     ],
     ("/api/v1/runs", "POST"): [
         "test_run_start.test_refuses_unfinished_dependencies",
@@ -181,8 +204,4 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/artifacts/{key:path}", "PUT"): ["test_artifacts.test_upload_download"],
     ("/api/v1/artifacts/{key:path}", "GET"): ["test_artifacts.test_upload_download"],
-    ("/api/v1/artifacts/{key:path}", "PATCH"): [
-        "test_artifacts.test_appended_chunks_make_the_uploaded_file",
-        "test_artifacts.test_append_past_the_end_is_refused",
-    ],
 }

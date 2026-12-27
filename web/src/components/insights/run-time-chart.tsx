@@ -49,7 +49,10 @@ export function RunTimeChart({
       highlight={highlight}
       onPickVersion={onPickVersion}
       drill={{
-        to: (day) => ({ ...scope, filter: { ended_day: day, sort: "duration" } }),
+        to: (day) => ({
+          ...scope,
+          filter: { ...(day ? { ended_day: day } : { range_time: "ended" }), sort: "duration" },
+        }),
         hint: "slowest runs first",
       }}
       controls={

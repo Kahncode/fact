@@ -136,7 +136,7 @@ The chosen card is `sage-soft` with a `sage-ink` border, as a pressed `FilterChi
 
 ### DataTable
 
-`data-table`. The only table: row hover, whole-row link, sortable headers, a header tooltip (dotted underline) for a column that needs explaining, group heading rows, a total in the last row that never sorts. A selected row is `sage-soft`.
+`data-table`. The only table: row hover, whole-row link, sortable headers, a header tooltip (dotted underline) for a column that needs explaining, group heading rows (a title and its count, or what `groupHeading` gives, which also keeps a group without a row), a total in the last row that never sorts. A selected row is `sage-soft`.
 
 In a row that leads somewhere, the smaller links and buttons inside still work on their own.
 
@@ -170,6 +170,14 @@ A table whose columns say nothing stays a table there, scrolling sideways in its
 | `success` | `status-passed` at 10% | at 40% | `done` |
 
 With `banner` it is page-level: one line, full width, no radius, only a bottom border ([Page banners](components-product.md#page-banners)).
+
+### ActionError
+
+`ui/action-error`. Why an action was refused: one red line (Small, `status-failed`, `role="alert"`) beside its button, never a box. It shows nothing without an error.
+
+- `what` is the action, as "Could not …" goes on: `<ActionError error={drop.error} what="drop the task" />` reads "Could not drop the task: it has a run going." Without it the line is the reason alone, where what was asked is plain, as in the action's own form.
+- `className` places it: `basis-full` on a row of its own under a wrapping row of buttons, `lg:text-right` under buttons at the right of a wide page. Inside a `⋯` sheet, which closes on the pick, it sits in `OutsideSheet`.
+- A page or a section that could not load is [`ErrorState`](patterns.md#error) instead.
 
 ### FoldedCard
 

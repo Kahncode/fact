@@ -2,14 +2,17 @@
 What background run waits in a project, read without starting anything (`docs/spec/scheduling.md`, Background runs).
 
 The starts (`fact.api.scoring_starts`, `fact.api.benchmark_starts`) and the scheduler's preview read it here, so both
-find the same run: a scoring run, then what a person asked for of the open fill, then the timeline's points.
+find the same run: a scoring run, then a comparison's, then what a person asked for of the open fill, then the
+timeline's points.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from fact.api.benchmark_config import config_now
 from fact.api.benchmark_fills import current_key, open_fill, still_fills
 from fact.api.benchmark_points import is_full, point_runs
+from fact.api.comparison_steps import busy_tasks, still_going, undeclared, wanted_runs
 from fact.api.failure_cap import held_runs
 from fact.api.mirror.store import find
 from fact.api.run_counts import run_histories
@@ -22,6 +25,7 @@ from fact.core.models import Project
 from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.scheduler import BackgroundRun
 from fact.core.scorers import ScorerRow
+from fact.core.settings import Settings
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,14 +39,31 @@ class MissingPoints:
     tasks: dict[str, dict[str, str]]  # each live benchmark task's base SHAs
 
 
-async def next_background(session: AsyncSession, project: str, max_failed: int) -> BackgroundRun | None:
+async def next_background(settings: Settings, session: AsyncSession, project: str) -> BackgroundRun | None:
     """Return the background run `start_background` would start in `project`, for the preview: it writes nothing."""
-    if (scoring := await _next_scoring(session, project, max_failed)) is not None:
+    if (scoring := await _next_scoring(session, project, settings.concurrency.max_failed_runs)) is not None:
         return BackgroundRun(task_key=scoring, trigger=RunTrigger.SCORE)
     row = await session.scalar(select(Project).where(Project.name == project))
-    missing = await missing_points(session, row) if row is not None else None
+    if row is None:
+        return None
+    if (compared := await _next_compared(settings, session, row)) is not None:
+        return BackgroundRun(task_key=compared, trigger=RunTrigger.BENCHMARK)
+    missing = await missing_points(session, row)
     found = await first_free(session, project, missing.points) if missing is not None else None
     return BackgroundRun(task_key=found.task_key, trigger=RunTrigger.BENCHMARK) if found is not None else None
+
+
+async def _next_compared(settings: Settings, session: AsyncSession, project: Project) -> str | None:
+    """Return the task of the first run the project's comparisons miss, those it no longer declares left out."""
+    if await current_key(session, project.id) is None:
+        return None
+    going = await still_going(session, project.id)
+    config = await config_now(settings, session, project.name) if going else None
+    if config is None:
+        return None
+    going = {each: found for each, found in going.items() if undeclared(found[0], config) is None}
+    busy = await busy_tasks(session, {key for scope, _ in going.values() for key in scope.tasks})
+    return next((wanted.task_key for wanted in wanted_runs(going, busy)), None)
 
 
 async def live_scorers(session: AsyncSession, projects: Sequence[str]) -> list[tuple[ScorerRow, str]]:
@@ -87,13 +108,14 @@ async def missing_points(session: AsyncSession, project: Project) -> MissingPoin
     key = await current_key(session, project.id)
     if filling is None or key is None:
         return None
-    points = list(await session.scalars(select(BenchmarkPoint).where(BenchmarkPoint.id.in_(filling.points))))
-    tasks = await _live_tasks(session, project.id)
+    query = select(BenchmarkPoint).where(BenchmarkPoint.id.in_(filling.points), BenchmarkPoint.experiment.is_(None))
+    points = list(await session.scalars(query))
+    tasks = await live_tasks(session, project.id)
     points = [p for p in points if still_fills(p, key) and p.task_key in tasks]
     runs = await point_runs(session, points)
     missing = [p for p in points if not is_full(p, runs[p.id])]
     place = {point_id: n for n, point_id in enumerate(filling.points)}
-    missing.sort(key=lambda p: (p.forced is None, len(runs[p.id]) if p.forced else 0, place[p.id]))
+    missing.sort(key=lambda p: place[p.id])
     return MissingPoints(filling, missing, tasks)
 
 
@@ -105,7 +127,9 @@ async def first_free(session: AsyncSession, project: str, points: Sequence[Bench
     return None
 
 
-async def _live_tasks(session: AsyncSession, project_id: int) -> dict[str, dict[str, str]]:
-    """Return the base SHAs of each of the project's benchmark tasks not deleted."""
+async def live_tasks(session: AsyncSession, project_id: int, key: str | None = None) -> dict[str, dict[str, str]]:
+    """Return the base SHAs of each of the project's benchmark tasks not deleted, or of `key` alone."""
     query = select(BenchmarkTask).where(BenchmarkTask.project_id == project_id, BenchmarkTask.deleted_at.is_(None))
+    if key is not None:
+        query = query.where(BenchmarkTask.task_key == key)
     return {task.task_key: task.base_sha for task in await session.scalars(query)}

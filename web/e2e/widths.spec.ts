@@ -148,7 +148,7 @@ for (const theme of CHECKED) {
   test(`AI edit's chat holds (${theme})`, async ({ page }) => {
     await withSystemTheme(page, theme);
     const started = await page.request.post("/api/v1/projects/demo/edit", {
-      data: {},
+      data: { message: "What is out of date in `.fact/`?" },
       headers: { Origin: WEB_URL },
     });
     expect(started.ok(), await started.text()).toBe(true);
@@ -199,6 +199,7 @@ for (const theme of CHECKED) {
         ["/projects/demo/runs", "public-runs"],
         ["/projects/demo/insights", "public-insights"],
         ["/projects/demo/improve/benchmarks", "public-benchmarks"],
+        ["/projects/demo/improve/scorers/code_quality", "public-scorer"],
       ] as const;
       test.setTimeout(pages.length * 10_000);
       for (const [url, name] of pages) {

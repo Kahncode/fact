@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from fact.core.chat_questions import QUESTIONS_MAX, ChatQuestion
 from fact.core.enums import OutputType
 from fact.core.proposal import ApplyResult, Proposal
+from fact.core.results_endings import ResultsAnswer
 from fact.core.run_output_keys import PROPOSAL_KEY
 from fact.core.subject_refusal import subject_refusal
 from fact.core.types import RunOutput
@@ -202,7 +203,9 @@ def commit_refusal(  # noqa: PLR0911, PLR0913 - one refusal per reason, the fact
             return f"{label} has not run yet: it runs after the agent's next turn"
         if not passed:
             return f"the last {label} did not pass: {summary}".strip().removesuffix(":")
-        return None if output is not None else "the agent has written no output to commit yet"
+        if output is None:
+            return "the agent has written no output to commit yet"
+        return output.commit_refusal() if isinstance(output, ResultsAnswer) else None
     if output is None:
         return "there is no proposal to commit yet"
     if not plan_complete:

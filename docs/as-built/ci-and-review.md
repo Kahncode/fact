@@ -30,7 +30,7 @@ The default branch's rulesets and classic protection say which checks count (`wo
 
 Any GitHub App can post a check on a commit, so a check that does not count is ignored: it holds nothing, starts no fix, does not stop the merge, and is named in the step's log.
 
-Rules the App may not read (403, 404) leave GitHub Actions alone to decide, and the log says so. Any other error reading them skips the poll.
+Rules the App may not read (404, or a 403 that is no rate limit) leave GitHub Actions alone to decide, and the log says so. Any other error reading them skips the poll.
 
 The merge reads the same rules before it merges (`not_green`, in `worker/src/fact/worker/activities/merge.py`): a check that does not count never stops it. A planning session's commit (`merge_plan_pr`) waits instead for GitHub's `mergeable_state`, and reads these rules only to name the required checks it waits on or that failed ([Planning](planning.md#when-it-merges)).
 
@@ -46,7 +46,7 @@ The merge reads the same rules before it merges (`not_green`, in `worker/src/fac
 
 A job that waits for a deployment approval is neither pending nor failed and never counts toward the 60 minutes ([Change sets](change-sets.md)).
 
-A transient GitHub error only skips a poll. A 401, 404 or 422 fails the wait.
+A transient GitHub error, a rate limit included, only skips a poll. A [final refusal](workers.md#refused-calls), such as a plain 403, fails the wait.
 
 ### What a failure reports
 
@@ -127,7 +127,7 @@ A round returns at most one event per PR, the first of:
 1. `merged` or `closed`;
 2. `taken_over`: the PR's head is not one the run owns, so the run ends `needs_human` before any review is acted on;
 3. `changes_requested`: an unhandled review that requests changes;
-4. `approved`: an approval of any commit, newer than every change request;
+4. `approved`: an approval of any commit, newer than every change request, unless the run already [holds an approval](change-sets.md#deployment-approvals) of the PR's head for a deployment;
 5. `commented`: an unhandled Comment review with a body or inline comments, newer than every change request;
 6. `approval_settled`: a job that waited for a deployment approval finished.
 
@@ -147,19 +147,19 @@ The `request_review` activity picks who, the first of these that names someone:
 
 It asks nobody on a PR already merged, which covers a change set fact merged partly before a refusal.
 
-Each login is requested on its own, since GitHub refuses a whole request over one login. A refusal is logged; any other failure is raised after every login was tried, so the activity is retried, and once its retries are spent the run logs it and goes on.
+Each login is requested on its own, since GitHub refuses a whole request over one login. A refusal is logged; any other failure is raised after every login was tried, so the activity is retried unless the refusal is [final](workers.md#refused-calls). Once the activity has failed, the run logs it and goes on.
 
 ### Who counts
 
 Only maintainers' reviews and comments count: people with `admin` or `write` on the repository (GitHub reports `maintain` as `write`). Anyone else's is left out as if it were not there, so it hides no maintainer's change request.
 
-A 404 from the permission lookup means not a maintainer. Any other failure fails the attempt, which is retried: the author is never counted by default.
+A 404 from the permission lookup means not a maintainer. Any other failure fails the attempt, which is retried unless the refusal is [final](workers.md#refused-calls): the author is never counted by default.
 
 Each review or comment by anyone else gets one fixed reply from `fact[bot]`, written by no agent, saying only people with write access can steer fact. A hidden `<!-- fact:ignored <id> -->` marker keeps it to one through polls and restarts. A failed reply is logged and the wait goes on.
 
 ### An approval
 
-An approval merges that PR alone once CI is green on its head, with the step's `merge_method`, whatever its `auto_merge` says.
+An approval merges that PR alone once CI is green on its head, with the step's `merge_method`, whatever its `auto_merge` says. While a CI job of the PR waits for a deployment approval, the run holds the approval instead ([Deployment approvals](change-sets.md#deployment-approvals)).
 
 It holds through fact's own pushes: base merges, conflict resolutions and CI fixes need no new approval. When several runs land at once, each base merge would otherwise ask for another one, over and over. After the merge, one comment links what fact pushed since the approved commit.
 

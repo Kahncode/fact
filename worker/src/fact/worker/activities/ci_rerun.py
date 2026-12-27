@@ -23,6 +23,7 @@ from fact.core.ci_reruns import RerunCIInput, RerunCIResult, RerunJob, rerun_out
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import GitHubAccess, GitHubError
 from fact.core.logging import bind_run
+from fact.worker.github_errors import raise_for_github
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.run_github import GRANT_REFUSED
 from fact.worker.run_scope import for_rerun
@@ -92,6 +93,7 @@ class CIRerunActivities:
                 except GitHubError as exc:
                     if exc.status_code in REFUSED_STATUSES and not exc.rate_limited:
                         raise _refusal(repo, exc) from exc
+                    raise_for_github(exc)
                     raise
         return runs
 

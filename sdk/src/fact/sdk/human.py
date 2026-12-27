@@ -6,12 +6,8 @@ and survives worker restarts. Its step (executor `gate`) is recorded through con
 outage must not lose a person's answer. Opening a gate also creates a `gate_waiting` notification, once per gate, and
 reports `gate_opened` to the task's source (`fact:needs-human`); answering the last open one reports `gate_answered`.
 
-A gate opened beside the run's other stages (`open_beside`, a `PendingGate`) leaves the run
-`running` while they go on, and records its answer as soon as it comes; `PendingGate.wait` is where the run waits on
-it, a long wait like any gate's.
-
-`FactWorkflow` holds the Temporal handlers (the `answer_gate` update, the `status` query, the `instruct` and `steer`
-signals), which call `answer`, `validate_answer`, `status` and `steer` here. `HumanSteps` uses the run's `input`,
+`FactWorkflow` holds the Temporal handlers (the `answer_gate` update, the `status` query, the `instruct`
+signal), which call `answer`, `validate_answer`, `status` and `steer` here. `HumanSteps` uses the run's `input`,
 `next_attempt`, `activity`, `record` and `tasks.report`.
 
 Steering (Add instruction) is `SteeringSteps` (`fact.sdk.steering`), which `HumanSteps` builds on.
@@ -26,7 +22,7 @@ from temporalio.exceptions import ActivityError, ApplicationError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import NOTIFY, RECORD_GATE_ANSWERED, RECORD_GATE_OPENED
     from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, NotifyInput
-    from fact.core.enums import HumanNeed, NotificationSeverity, NotificationType, StepOutcome
+    from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome
     from fact.core.gates import (
         APPROVE_LABEL,
         DECLINE_LABEL,
@@ -34,11 +30,10 @@ with workflow.unsafe.imports_passed_through():
         GateDecision,
         OpenGate,
         StageOutcome,
-        SteeringState,
         WorkflowStatus,
     )
+    from fact.core.notification_titles import gate_need, gate_title, prs_ready_title, task_name
     from fact.core.types import PRRef
-    from fact.sdk.pending_gate import PendingGate
     from fact.sdk.steering import SteeringSteps
 
 if TYPE_CHECKING:
@@ -89,24 +84,14 @@ class HumanSteps(SteeringSteps):
         await workflow.wait_condition(lambda: gate.gate_id in self._answers)
         return await self.close_gate(gate, step_id)
 
-    async def open_beside(self, stage: str | Stage, details: dict[str, Any] | None = None) -> PendingGate:
-        """
-        Open a gate the run does not wait on yet: its other stages go on, and `PendingGate.wait` waits on it later.
-
-        The run stays `running` meanwhile (the gate's step `waits` false); its answer is recorded as soon as it comes.
-        """
-        gate, step_id = await self.open_gate(stage, details, waits=False)
-        return PendingGate(self, gate, step_id)
-
     async def open_gate(
-        self, stage: str | Stage, details: dict[str, Any] | None = None, need: str = "", *, waits: bool = True
+        self, stage: str | Stage, details: dict[str, Any] | None = None, need: str = ""
     ) -> tuple[OpenGate, str | None]:
         """
         Open a gate without waiting: record its step, notify, report `gate_opened`; return it and its step id.
 
         `need` is the task comment's text (by default the summary and where to answer: fact's inbox). Wait until
-        `gate_answered(gate.gate_id)`, then call `close_gate`. `waits` false leaves the run `running`: its other stages
-        go on. A dry run opens none: it ends `needs_human` (`RunEnded`).
+        `gate_answered(gate.gate_id)`, then call `close_gate`. A dry run opens none: it ends `needs_human` (`RunEnded`).
         """
         stage_id = stage if isinstance(stage, str) else stage.id
         if self.run.input.dry:  # asks no one: needing a person is its result (`fact.sdk.dry_runs`)
@@ -122,9 +107,9 @@ class HumanSteps(SteeringSteps):
         )
         self._open_gates[gate.gate_id] = gate
         workflow.logger.info("gate %s (%s) is open", gate.gate_id, stage_id)
-        step_id = await self.record_gate(RECORD_GATE_OPENED, self.opened_input(gate, waits=waits), str)
+        step_id = await self.record_gate(RECORD_GATE_OPENED, self.opened_input(gate), str)
         await self._notify_gate(gate)
-        await self.run.tasks.report("gate_opened", detail=need or self._gate_need(gate), event_key=gate.gate_id)
+        await self.run.tasks.report("gate_opened", detail=need or gate_need(gate.details), event_key=gate.gate_id)
         return gate, step_id
 
     def gate_answered(self, gate_id: str) -> bool:
@@ -135,20 +120,21 @@ class HumanSteps(SteeringSteps):
         if self._open_gates.pop(answer.gate_id, None) is not None:
             self._answers[answer.gate_id] = answer
 
-    async def close_gate(self, gate: OpenGate, step_id: str | None, *, waits: bool = True) -> GateAnswer:
-        """
-        Record the answer of an answered gate; return the answer.
-
-        Reports `gate_answered` once no other gate is open (one opened beside may still wait on a person).
-        """
+    async def close_gate(self, gate: OpenGate, step_id: str | None) -> GateAnswer:
+        """Record the answer of an answered gate, reporting `gate_answered` once no other is open; return the answer."""
         answer = self._answers[gate.gate_id]
         outcome = StepOutcome.PASSED if answer.decision == GateDecision.APPROVE else StepOutcome.NEEDS_HUMAN
         self.note_outcome(gate.stage_id, gate.attempt, outcome)
-        answered = self.answered_input(gate, answer, step_id, outcome).model_copy(update={"waits": waits})
+        answered = self.answered_input(gate, answer, step_id, outcome)
         await self.record_gate(RECORD_GATE_ANSWERED, answered, type(None))
         if not self._open_gates:
             await self.run.tasks.report("gate_answered")
         return answer
+
+    @property
+    def task_name(self) -> str:
+        """What a notification calls the run's task."""
+        return task_name(self.run.input.task.key, self.run.input.task.title)
 
     async def notify(  # noqa: PLR0913 - the notification's fields
         self,
@@ -189,8 +175,7 @@ class HumanSteps(SteeringSteps):
 
         The first time for a PR, its review is requested on GitHub too (`fact.sdk.review_requests`).
         """
-        count = f"{len(prs)} PR{'' if len(prs) == 1 else 's'}" if prs else "no PRs"
-        title = f"{self.run.input.task.key}: {count} ready for review"
+        title = prs_ready_title(self.task_name, prs)
         link = prs[0].url if prs else None
         body = body or ", ".join(pr.url for pr in prs)
         if reasons:
@@ -198,21 +183,10 @@ class HumanSteps(SteeringSteps):
         await self.notify(NotificationType.PRS_READY, title, body, link, key)
         await self.run.reviews.request_first_reviews(prs)
 
-    def _gate_need(self, gate: OpenGate) -> str:
-        """Say what a gate no agent asked for needs, for the task's comment: its summary, and its Inbox buttons."""
-        details = gate.details
-        need = str(details.get("summary", "")) or f"gate {gate.gate_id} ({gate.stage})"
-        yes, no = details.get(APPROVE_LABEL), details.get(DECLINE_LABEL)
-        buttons = [yes or "Approve", no or "Decline"]
-        if details.get("human_need") == HumanNeed.RETRY:  # checks out of fixes; `ask_person` words its own comment
-            buttons = ["Try again", "Stop"]
-        named = [f"**{button}**" for button in buttons]
-        return f"{need} (choose {', '.join(named[:-1])} or {named[-1]} in fact's inbox)"
-
     async def _notify_gate(self, gate: OpenGate) -> None:
         """Notify `gate_waiting` with the gate's summary alone: the Inbox card says how to answer it, by its need."""
         body = str(gate.details.get("summary", ""))
-        title = f"{self.run.input.task.key} waits for you at gate {gate.gate_id} ({gate.stage})"
+        title = gate_title(self.task_name, gate.details)
         await self.notify(NotificationType.GATE_WAITING, title, body, key=f"gate:{gate.gate_id}")
 
     def answer(self, answer: GateAnswer) -> None:
@@ -226,14 +200,13 @@ class HumanSteps(SteeringSteps):
             raise ValueError(self._not_open(answer.gate_id))
 
     def status(self) -> WorkflowStatus:
-        gate = next(reversed(self._open_gates.values()), None)  # the latest: one opened beside waits behind it
+        gate = next(reversed(self._open_gates.values()), None)  # the latest
         return WorkflowStatus(
             stage=self._stage,
             attempt=self._stage_attempt,
             gate=gate,
             waiting=self._waiting,
             outcomes=list(self._outcomes),
-            instructions=[i.text for i in self._steering if i.state == SteeringState.QUEUED],
             steering=[i.status() for i in self._steering],
         )
 
@@ -253,11 +226,11 @@ class HumanSteps(SteeringSteps):
 
     def _not_open(self, gate_id: str) -> str:
         if gate_id in self._answers:
-            return f"gate {gate_id!r} is already closed: answered {self._answers[gate_id].decision}"
+            return f"the gate is already closed: answered {self._answers[gate_id].decision}"
         open_ids = ", ".join(self._open_gates) or "none"
         return f"unknown gate {gate_id!r}; open gates: {open_ids}"
 
-    def opened_input(self, gate: OpenGate, *, waits: bool = True) -> GateOpenedInput:
+    def opened_input(self, gate: OpenGate) -> GateOpenedInput:
         return GateOpenedInput(
             run_id=self.run.input.run_id,
             stage_id=gate.stage_id,
@@ -266,7 +239,6 @@ class HumanSteps(SteeringSteps):
             stage=gate.stage,
             details=gate.details,
             opened_at=gate.opened_at,
-            waits=waits,
         )
 
     def answered_input(

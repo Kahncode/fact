@@ -30,8 +30,6 @@ for (const theme of THEMES) {
 test("every tab of a project is in the bottom bar or More", async ({ page }) => {
   await page.goto("/projects/demo");
   const bar = page.getByRole("navigation", { name: "Project" });
-  // once the session is known: the signed-in person's bar replaces the one shown until then, and a click on it is lost
-  await expect(page.getByRole("button", { name: "Account menu, Local session" })).toBeVisible();
   // Inbox and Chats have a count before their name once it has loaded
   await expect(bar.getByRole("link")).toHaveText(["Home", /^\d*Inbox$/, /^\d*Chats$/, "Tasks"]);
   const more = await openMore(page);

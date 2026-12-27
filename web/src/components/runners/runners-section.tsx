@@ -65,7 +65,11 @@ export function RunnersSection({ project }: { project: Schemas["ProjectDetail"] 
       </p>
       {pools.isPending && <Loading label="Loading the runners…" />}
       {pools.isError && (
-        <ErrorState message="Could not load the runners." onRetry={() => void pools.refetch()} />
+        <ErrorState
+          message="Could not load the runners"
+          error={pools.error}
+          onRetry={() => void pools.refetch()}
+        />
       )}
       {pools.data?.length === 0 && <NoPools project={project.name} />}
       {pools.data?.map((pool) => (

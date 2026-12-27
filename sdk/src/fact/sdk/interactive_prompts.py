@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from fact.core.harness_commands import command_name
 from fact.core.tasks import is_session_task
 from fact.core.types import RunInput
-from fact.sdk.interactive_turns import RESUMED_SESSION, with_message
+from fact.sdk.interactive_turns import MESSAGE, RESUMED_SESSION, with_message
 from fact.sdk.run_instructions import with_run_instructions
 
 OPENING = "Start on this session's task, as your instructions say."  # a session opened on a task without a message
@@ -42,6 +42,15 @@ def opening_prompt(run_input: RunInput, context: str, *, takes: bool, restored: 
         opening = message.text if message is not None else RESUMED_SESSION
         return with_run_instructions(opening, run_input.instructions)
     return with_message(context, message.text) if message is not None else context
+
+
+def early_heading(run_input: RunInput, *, takes: bool) -> str:
+    """
+    Return the heading of the messages that join the opening turn's prompt (`fact.sdk.interactive_early`).
+
+    None when the prompt already ends with the person's words, or is only them.
+    """
+    return "" if takes or run_input.resume_message is not None else MESSAGE
 
 
 def _opening_message(run_input: RunInput) -> str:

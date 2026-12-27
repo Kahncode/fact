@@ -8,24 +8,14 @@ import { COST, scoreMeasures, SUCCEEDED, TIME, type Measure } from "@/components
 import { Empty } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Section } from "@/components/ui/heading";
-import { Segmented } from "@/components/ui/segmented";
-import {
-  comparisonOf,
-  comparisons,
-  runRows,
-  timelineOf,
-  type HistoryEntry,
-} from "@/lib/benchmark-history";
+import { runRows, timelineOf, type HistoryEntry } from "@/lib/benchmark-history";
 
 // A benchmark task's Results (docs/spec/benchmarks.md, The Benchmarks view): a chart per measure, all alike (the runs
-// that succeeded, cost, machine time and the first score, the other scores a click away), then the History they number,
-// switched to a comparison's variants when the task has one. Before its first runs ended there is nothing to chart: it
-// shows those runs.
+// that succeeded, cost, machine time and the first score, the other scores a click away), then the History they number.
+// Before its first runs ended there is nothing to chart: it shows those runs.
 
 type Point = Schemas["PointOut"];
 type Progress = Schemas["TaskProgress"];
-
-const TIMELINE = "timeline";
 
 function Charts({ entries, scores }: { entries: readonly HistoryEntry[]; scores: Measure[] }) {
   const [all, setAll] = useState(false);
@@ -59,50 +49,6 @@ function Charts({ entries, scores }: { entries: readonly HistoryEntry[]; scores:
         </p>
       </div>
     </div>
-  );
-}
-
-function History({
-  project,
-  points,
-  timeline,
-  score,
-}: {
-  project: string;
-  points: readonly Point[];
-  timeline: readonly HistoryEntry[];
-  score: Measure | undefined;
-}) {
-  const compared = comparisons(points);
-  const [picked, setPicked] = useState(TIMELINE);
-  const shown = picked === TIMELINE && timeline.length === 0 ? (compared[0] ?? picked) : picked;
-  const experiment = shown === TIMELINE ? undefined : shown;
-  return (
-    <Section
-      id="bench-history"
-      title="History"
-      actions={
-        compared.length > 0 && (
-          <Segmented
-            label="History of"
-            segments={[
-              { id: TIMELINE, label: "Timeline" },
-              ...compared.map((name) => ({ id: name, label: name })),
-            ]}
-            value={shown}
-            onChange={setPicked}
-            className="overflow-x-auto"
-          />
-        )
-      }
-    >
-      <HistoryTable
-        project={project}
-        entries={experiment === undefined ? timeline : comparisonOf(points, experiment)}
-        score={score}
-        compared={experiment !== undefined}
-      />
-    </Section>
   );
 }
 
@@ -163,8 +109,10 @@ export function BenchmarkResults({
   const scores = scoreMeasures(points);
   return (
     <>
-      {timeline.length > 0 && <Charts entries={timeline} scores={scores} />}
-      <History project={project} points={points} timeline={timeline} score={scores[0]} />
+      <Charts entries={timeline} scores={scores} />
+      <Section id="bench-history" title="History">
+        <HistoryTable project={project} entries={timeline} score={scores[0]} />
+      </Section>
     </>
   );
 }

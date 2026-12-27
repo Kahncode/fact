@@ -24,8 +24,8 @@ LOGIN_MAX = 100
 def uses_github(claims: dict[str, Any]) -> bool:
     """Whether the account has a GitHub identity, by its `app_metadata` (not which one: `github_identity` says)."""
     app = claims.get("app_metadata") or {}
-    providers = app.get("providers") if isinstance(app.get("providers"), list) else []
-    return app.get("provider") == GITHUB or GITHUB in providers
+    providers = app.get("providers")
+    return app.get("provider") == GITHUB or (isinstance(providers, list) and GITHUB in providers)
 
 
 def _github_id(identity: dict[str, Any], data: dict[str, Any]) -> int | None:

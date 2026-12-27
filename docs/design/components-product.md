@@ -57,9 +57,10 @@ In the [narrow layout](patterns.md#the-narrow-layout) the leading action and Cha
 | Card | Buttons |
 | --- | --- |
 | An action gate | **Done** (primary, `done`), **Stop** (destructive, `stop`), **Chat** (secondary, `ai`) |
-| A question gate | **Answer** (primary, `send`, off until the answer has text), **Stop**, **Chat** |
+| A question gate | **Answer** (primary, `send`, off until the answer has text), **Stop**, **Chat**; with options, their rows above the field |
 | Checks out of fixes | **Try again** (primary, `retry`), **Stop**, **Chat** |
 | A gate that is a choice | **Approve** (primary, `approve`), **Decline** (secondary, `decline`), or the names its workflow gave them, **Chat** |
+| An approved PR waiting for a deployment approval | **Approve `<environment>`** (primary, `external`), one per Actions run, or **Review deployments** when the run's jobs are not read; **Open the run** (secondary, `runs`) |
 | A task held with no run | **Done** (primary, `done`), **Chat** (secondary, `ai`) |
 | A task held by a run's end | **Reschedule** (primary, `retry`), **Open the last run** (secondary, `runs`), **Open the step** (secondary, when there is one), **Chat** (secondary, `ai`) |
 | A red default branch | **Plan** (secondary, `ai`) |
@@ -67,7 +68,9 @@ In the [narrow layout](patterns.md#the-narrow-layout) the leading action and Cha
 
 Chat and Plan are `AgentSplitButton`s ([AgentPrompt](#agentprompt)); **Open chat**, in Chat's place once a held task's chat started, is a plain `Button`.
 
-Stop opens the run's Stop form inside the card. Chat, last on every gate's card, opens the gate's chat in Chats, or gives its prompt.
+A question's options are the chats' own rows (`plan/question-options`, `fx-ask` in the mockup) in their `Surface`, between the question and its field. One click, or the option's number, answers with it and with what the field holds. The field then says "Or answer in your own words…". An option that would take the answer past its limit is off, and a help line under the rows says to shorten the answer.
+
+Stop opens the run's Stop form inside the card. Chat, last on every gate's card, starts the gate's chat with the click and opens it in Chats, or gives its prompt.
 
 When each card shows and what its buttons do is in [the inbox](../spec/ui-inbox.md) and [asking a person](../spec/asking-a-person.md).
 
@@ -205,7 +208,7 @@ A transcript's opened edit call shows its diff in it too, whole, on `paper-sunke
 
 `chats/`. The list has a heading with New chat (`ai`, primary, `sm`: the list's main action, beside the open chat's own; on Home a `Menu` asking **Which project?** among those the person may write), then a `Segmented` All / Your turn with mono counts, the rows with the newest message first, and a `Kbd` footer (`j` `k` move, `c` new chat).
 
-A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone; the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan`, `AI edit` or `gate`), with the project's `Tag` beside it on Home.
+A row is a button. From the left: its state's `StatusDot`; the title, semibold while unread; the state's word in its tone; the last message's first two lines, muted. At its right: its age and a muted `Tag` (`plan`, `AI edit`, `gate` or `improve`), with the project's `Tag` beside it on Home.
 
 | State | Tone |
 | --- | --- |
@@ -219,15 +222,15 @@ Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window 
 
 ### Composer
 
-`plan/composer`. The session page's docked composer: what the person can do now. Planning, AI edit and a gate's chat are one page in variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). Nothing sits between it and the conversation: no callout, no hint. From the top:
+`plan/composer`. The session page's docked composer: what the person can do now. Planning, AI edit, a gate's chat and a chat on results are one page in variants, whose words, panel and commit differ (`web/src/lib/session-variant.ts`). Nothing sits between it and the conversation: no callout, no hint. From the top:
 
 1. A top rule.
-2. While the agent asks, its question (`plan/question-card`, `fx-ask` in the mockup), the same in every chat: a `Surface` on `card`, the question in medium weight with its place in mono 12 and a ghost `back` when there are several, then a row per option: its number as a `Kbd`, its label in medium weight, "recommended" in `sage-ink`, its line in Small muted. Hover is a light sunken fill. A question that takes several options has a `Checkbox` in each row, and one without options shows its text alone. The card closes with its buttons (`sm`, at the right): **Skip** (tertiary) when there are several questions, off once this one has an answer; **Take every recommendation** (tertiary) when there are several and each has one; **Next**, or **Send** on the last (secondary), when several options can be chosen. Past 45% of the window's height it scrolls. The field then says "Or answer in your own words…", its Send answers the question shown, and the main button is off, with "The agent asked a question: answer it first".
+2. While the agent asks, its question (`plan/question-card`, its rows `plan/question-options`, `fx-ask` in the mockup), the same in every chat: a `Surface` on `card`, the question in medium weight with its place in mono 12 and a ghost `back` when there are several, then a row per option: its number as a `Kbd`, its label in medium weight, "recommended" in `sage-ink`, its line in Small muted. Hover is a light sunken fill. A question that takes several options has a `Checkbox` in each row, and one without options shows its text alone. The card closes with its buttons (`sm`, at the right): **Skip** (tertiary) when there are several questions, off once this one has an answer; **Take every recommendation** (tertiary) when there are several and each has one; **Next**, or **Send** on the last (secondary), when several options can be chosen. Past 45% of the window's height it scrolls. The field then says "Or answer in your own words…", its Send answers the question shown, and the main button is off, with "The agent asked a question: answer it first".
 3. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line; no hint says so.
 4. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the model picker when the chat's step offers choices, then at its right Send (`send`) and Commit plan (`done`), which wrap together and stay at the right.
 5. Under the bar, only an error that stopped a message (Small, `status-failed`), or that the message sent replaced the one queued.
 
-There is one primary on the page: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`); with an AI edit's PR open, the PR card's Review PR, Send then secondary. Commit plan reads **Update task** when the plan only updates the chat's own task. When the planner proposes an answer for the task and no plan, **Reschedule** (`retry`), **Done** (`done`) or **Drop** (destructive, `drop`) takes Commit plan's place (`plan/task-answer`); the panel shows the answer above its tabs, with its instructions in a field, none for Drop. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
+There is one primary on the page: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`); with an AI edit's PR open, the PR card's Review PR, Send then secondary. Commit plan reads **Update task** when the plan only updates the chat's own task. When a chat ends with an answer and no plan, the answer's button takes Commit plan's place, as below, and Send turns secondary. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
 
 On a [narrow window](patterns.md#the-narrow-layout) it is on `paper-raised` at the window's bottom edge (`plan/composer-bar`). Its field starts at one row, in 16 px so that iOS does not zoom, with no `HeightHandle`. The bar keeps `⋯`, the model's name, the commit and Send (its icon alone), each 44 px high. `⋯` opens a sheet with Pause, Change model (the choices in a sheet of their own) and Discard, last and apart. A row that is off says why under it, and a tap on the commit while it is off opens its tooltip. A viewer reads why everything is off in one line under the bar.
 
@@ -246,19 +249,21 @@ A chat opened on something shows it as its conversation's first row: a held task
 
 A chat that ends with an answer has a panel only once the agent proposes one: the answer as `Markdown` under its heading (**Your answer**, **Your note** for a choice, **Reason** for a stop, **Answer: Reschedule** on a held task), with **Edit** (secondary, `edit`), which turns it into a `Textarea` with its limit and **Use the agent's version** (secondary, `ai`). The button that sends it takes Commit plan's place, named as on the [card](#needsyoucard): **Answer** (`done`, as Send beside it has `send`), **Done**, **Try again**, a choice's two buttons, the recommended one primary, or **Stop the run** (destructive, `stop`). On a narrow window the Answer tab has it at its bottom edge too. A gate's chat has no Discard while it only has an answer. Once it has a plan, its panel and its actions are planning's (`gate-chat/gate-plan`), the answer above the tabs when the commit gives it.
 
+A chat on results has a panel only once the agent proposes an ending (`results-chat/ending-panel`): the ending's name as its heading over its text as `Markdown`, with no Edit. The button that takes it is in Commit plan's place, with the ending's icon and the runs it starts (**Run more: 12 runs**), primary, Drop's destructive. Once the person took one that changes `.fact/`, the panel and **Open PR** are AI edit's.
+
 Once a session ended, what takes the composer's place depends on how:
 
 - a draft keeps the composer, with Discard draft before Send; Send resumes it with the message;
 - after a commit, the composer stays, "Ask for a follow-up…", with **New chat** (secondary, `ai`) before Send, which starts a new session from this one;
 - with an AI edit's PR open, the composer with Send alone, secondary, which starts a new session on the PR's branch;
 - once that PR merged or closed, **New AI edit** (primary, `ai`) alone;
-- after a discard, Plan alone.
+- after a discard, the composer stays; a tracker task's, a gate's and an AI edit's hold the default message in the field.
 
 No Continue anywhere: it did not say what it did.
 
 ### ActionRow
 
-`plan/action-row`. An action the person asked for (Commit plan, Open PR, a gate's Send answer, a chat's answer for its task) as a row of the conversation, from the click, at the time it started (`plan/use-action-rows`, from `SessionStatus.action` or, after a reload or once the run ended, the run's `action` output). A `card`-coloured, bordered block, as wide as a message (72ch), 12 px padding:
+`plan/action-row`. An action the person asked for (Commit plan, Open PR, a chat's answer to its gate or its task) as a row of the conversation, from the click, at the time it started (`plan/use-action-rows`, from `SessionStatus.action` or, after a reload or once the run ended, the run's `action` output). A `card`-coloured, bordered block, as wide as a message (72ch), 12 px padding:
 
 - Its heading, semibold, in the variant's words: running "Committing the plan" (a pulsing `running` dot), failed "The plan was not committed" (`failed`, `status-failed`) with **Try again** (secondary, `sm`, `retry`) at its right while the session holds the failure, done "Plan committed" (`done`, `status-passed`).
 - Its steps, one line each: passed with `passed` (a tick, `status-passed`) and what it did ("Opened #12"), linked where it has a link, and what it made under it (Commit plan's created tasks, each a `TaskLink` with its title); the running one in medium weight with its seconds in mono 12 muted and what it waits on; those to come in muted ink with an empty ring; a failed one with `failed` and why, in plain words.
@@ -271,7 +276,7 @@ A failure no step recorded (the API refused the click) is a failed row at the co
 
 ### Live turn
 
-`plan/live-turn`. The agent's turn while it runs, shown at once on Send, before the API answers: the agent's name, then a pulsing `running` dot, "Thinking…" in medium weight and its seconds in mono 12 muted. Only a real wait is named instead: "Waiting for a free runner slot", "Preparing the workspace", "Restoring the draft". How the agent is started is never said. Its calls follow under it as they happen (`Turn work`).
+`plan/live-turn`. The agent's turn while it runs, shown at once on Send, before the API answers: the agent's name, then a pulsing `running` dot, "Thinking…" in medium weight and its seconds in mono 12 muted. Only a real wait is named instead: "Waiting for a free runner slot", "Preparing the workspace", "Restoring the draft". A chat just started reads "Getting ready…" in place of "Thinking…" and "Preparing the workspace" until the agent has its request. How the agent is started is never said. Its calls follow under it as they happen (`Turn work`).
 
 ### ModelPicker
 
@@ -357,7 +362,7 @@ Each command is in a sunken `CopyBox`, under the line saying where and as whom t
 
 ### AdminInvite
 
-`admin/admin-invite`. Admin's **Invite beta-tester** (icon `mail`), in its sidebar when the factory can invite (`can_invite`): a `Section` holding a form, not a dialog. An Email field with the hint that it is the primary email of their GitHub account, then **Send invitation** (icon `mail`). A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an `ErrorState` with the API's answer.
+`admin/admin-invite`. Admin's **Invite beta-tester** (icon `mail`), in its sidebar when the factory can invite (`can_invite`): a `Section` holding a form, not a dialog. An Email field with the hint that it is the primary email of their GitHub account, then **Send invitation** (icon `mail`). A success empties the field, ready for another, and a success `Callout` names who was invited; a failure is an [`ActionError`](components.md#actionerror) with the API's reason.
 
 ### AdminDangerZone
 
@@ -374,17 +379,29 @@ Each button gives way to its reason form, under its row, as Stop run's: a requir
 
 ### ImproveNav
 
-The tab's `SideNav`: Benchmarks, Experiments and Scorers with their counts. On a task's or an experiment's page, its view's item holds it as the current sub-item.
+The tab's `SideNav`: Benchmarks, Comparisons, Experiments and Scorers with their counts. On a task's, a comparison's, an experiment's or a scorer's page, its view's item holds it as the current sub-item.
 
-Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `seedling` for experiments, `folder` for scorers, and `clock` for a benchmark task that never ran.
+Each view is one `DataTable` with its own [empty state](patterns.md#empty), at the `page` size: `boat` for benchmarks, `cups` for comparisons, `seedling` for experiments, `folder` for scorers, `clock` for a benchmark task that never ran, and `signpost` for a scorer that is not there.
 
 An experiment not analysed yet is `coffee` at the `section` size, as its page shows its numbers and arms too.
 
+A comparison without a run is `clock`, and one stopped or ended early with no report `coffee`, both at the `section` size. A finished one with no report has no Report section.
+
+### Comparison
+
+A comparison's `StatusChip` (`ComparisonChip`): Waiting `queued`, Running `running`, Finished `passed`, Stopped and Ended early `failed`. Its variants are muted tags, the default first.
+
+Its page is a `DetailHeader`, then the Result, Report, By task and Runs sections. Result has a row per variant, the default first, with the runs that succeeded in bold before every other figure. By task is one table with a heading per benchmark task (`DataTable`'s `groupHeading`), which stays when the task was left out, with why.
+
+**Stop comparison** is `destructive` on the page and a small `secondary` in the list. It always asks first, with the stop icon on the dialog's button.
+
+A benchmark task a comparison uses says "In a comparison" with the `compare` icon: a muted 12 px link under its state in the list, a neutral callout under its page's header.
+
 ### Change
 
-A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%.
+A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%. A score's change in a comparison is a difference ("−0.14"), as a score may be zero.
 
-A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted.
+A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted. In a comparison's By task table only "too few runs" does.
 
 ### RunDots
 
@@ -400,18 +417,28 @@ One measure of a benchmark task over its history, on a `Surface`: its name, its 
 
 The chart is a `sage-ink` median line with dots over a `sage/40` band from the lowest to the highest run, as Insights' spread charts draw theirs. A dashed `line` mark with a number above shows where something changed, and the History table under the charts has the same numbers. Each version has the `ChartTooltip`. A narrow window has no marks and no tooltip.
 
+### ScoreChart
+
+One of a scorer's scores on its page, week by week: `MeasureChart`'s card and plot (`SpreadPlot`) at the page's width, with the newest week's median above and no `Change`. A score is never coloured, here or in the scored runs, because only its scorer knows which way is better. With no live run scored in 90 days it is `clock` at the `small` size.
+
+### Scorer page
+
+The scorer's name as written, in mono, over Score past runs, the page's primary button. Under it: what uses the scorer, its Needs you card while it is held, the score picker when it writes several, the `ScoreChart`, then the scored runs with a `Segmented` for Latest, Lowest and Highest. Why shows only when a run has a note, whole. A score's name reads as words (`scoreLabel`).
+
+In the Scorers list a held scorer has the Needs you `StatusChip` beside its name, or under it on a narrow window.
+
 ### TaskPicker
 
-`tasks/task-picker`. The one field that takes a task: Add task, Run on a task. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is.
+`tasks/task-picker`. The one field that takes a task: Add task, Run on a task, New comparison's search. A number, words of a title or a whole key lists up to 8 tasks under it, on the menu's surface, each with its number, title and state. The arrows, Enter or a click pick one. A whole key typed or pasted stands as it is. Add task's suggests only the tasks that can be added to the benchmarks (`benchmarkable`), and so does New comparison's, which acts on the pick (`onPick`) instead of keeping its key.
 
 ### ChoiceButton
 
-A secondary `Button` opening a `Menu` of choices: Compare's experiments, Score past runs' ranges. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
+A `Button` opening a `Menu` of choices, `secondary` unless it is its page's primary button: Score past runs' ranges, or a scorer's score (`current`), where the button names the current choice and the menu marks it. A viewer may pick what is shown, as that writes nothing. Ship, an `AgentSplitButton`, asks its variant in the same way (`agent-prompt/pick-first`) when there are several.
 
 ### Recommendation
 
-A report's `StatusChip` (Continue `running`, Ship `passed`, Stop `failed`) with its confidence.
+A report's `StatusChip` (Continue `running`, Ship `passed`, Drop `failed`) with its confidence.
 
 ### AdminOnly
 
-New experiment, New scorer, Ship and Stop need an admin. For anyone else they are disabled, with a tooltip saying so.
+New experiment, New scorer, Ship, Try on live runs and Drop need an admin. For anyone else they are disabled, with a tooltip saying so.

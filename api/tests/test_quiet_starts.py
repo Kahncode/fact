@@ -164,7 +164,7 @@ async def test_a_start_after_resuming_waits_until_a_runner_serves_the_project_ag
 
     run_id = await _run_now(client)
     github.add(2, "fact:ready", "type:bug")
-    await sync_and_start(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_and_start(app.state, FakeApp(github), Deadline(60))
     assert temporal.started == []
 
     await _served(app, client, temporal)  # the scheduler's own ready task starts then too, not at the next pass

@@ -3,7 +3,7 @@ import { TaskLink } from "@/components/links";
 import { EditCard } from "@/components/plan/edit-card";
 import { CreateCard } from "@/components/plan/proposal-cards";
 import { Empty } from "@/components/states";
-import { Callout } from "@/components/ui/callout";
+import { ActionError } from "@/components/ui/action-error";
 import {
   proposalRows,
   removeEdit,
@@ -59,11 +59,7 @@ function SubjectLine({
   const said = {
     stays: <>The commit leaves {task} as it is: its hold or its gate still waits for an answer.</>,
     goes_on: proposal.gate_answer ? (
-      <>
-        The commit also answers the gate {task} waits at:{" "}
-        {proposal.gate_answer.decision === "approve" ? "Go on" : "Decline"}, with the instructions
-        above.
-      </>
+      <>The commit also sends your answer to the gate {task} waits at.</>
     ) : (
       answer && (
         <>
@@ -134,11 +130,7 @@ export function ProposalTasks({
           Your edits reach the {agent} with your next message.
         </p>
       )}
-      {edit.error && (
-        <Callout tone="error" role="alert">
-          Could not store the edit: {edit.error.message}
-        </Callout>
-      )}
+      <ActionError error={edit.error} what="store the edit" />
       <ul aria-label="Proposed tasks" className="flex flex-col gap-2">
         {proposalRows(proposal).map((row) =>
           row.proposalRowType === "create" ? (

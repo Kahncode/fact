@@ -36,6 +36,9 @@ const chip = (status, label, { sm = true } = {}) => `<span class="fx-chip ${sm ?
 /** A tracker label or a small mark: `tag("type:feature")`, quiet with `tag("plan", true)`. */
 const tag = (text, muted = false) => `<span class="fx-tag ${muted ? "muted" : ""}">${text}</span>`;
 const kbd = (key) => `<kbd class="fx-kbd">${key}</kbd>`;
+/** An option of a question an agent asks (`QuestionOptions`), in a `.fx-ask`: [label, why, recommended], numbered from `i` 0. */
+const askWords = ([label, why, pick]) => `<span class="t"><b>${label}</b>${pick ? ` <span class="pick">recommended</span>` : ""}<small>${why}</small></span>`;
+const askOption = (option, i, off = false) => `<button type="button" class="opt"${off ? " disabled" : ""}>${kbd(i + 1)}${askWords(option)}</button>`;
 const mono = (text) => `<span style="font-family:var(--font-mono)">${text}</span>`;
 const muted = (text) => `<span class="cap" style="font-size:inherit;line-height:inherit">${text}</span>`;
 
@@ -81,7 +84,9 @@ const toggle = (label, note, on = false) =>
 /** A `Callout`: tone neutral, attention, error or success. */
 const callout = (tone, name, html, action = "") =>
   `<div class="fx-callout ${tone === "neutral" ? "" : tone}"><span class="grow">${icon(name)}<span>${html}</span></span>${action}</div>`;
-/** A section's error with Try again (`ErrorState`). */
+/** Why an action was refused: a red line beside its button (`ActionError`). */
+const actionError = (text) => `<p class="fx-action-error" role="alert">${text}</p>`;
+/** A page or a section that could not load, and why, with Try again (`ErrorState`). */
 const errorBox = (text) => `<div class="fx-error" role="alert"><span>${text}</span>${btn("Try again", { size: "sm", icon: "retry" })}</div>`;
 
 /** `Loading`: inside a page, or the whole page (`{ page: true }`). */

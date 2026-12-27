@@ -21,7 +21,7 @@ from fact.api.background_waiting import live_scorers, scoring_hold
 from fact.api.dry_start import DryStart
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.score_targets import results_of_runs
-from fact.api.scorer_waits import waiting_runs
+from fact.api.scorer_waits import advance_sample, waiting_runs
 from fact.core.dry_run import is_sha
 from fact.core.logging import get_logger
 from fact.core.scorers import ScorerRow, TargetResult
@@ -59,7 +59,11 @@ async def _start_one(state: State, scorer: ScorerRow, project: str) -> RunStarte
     async with state.sessions() as session:
         if await scoring_hold(session, scorer, project, state.settings.concurrency.max_failed_runs):
             return None
-        runs = await waiting_runs(session, scorer)
+        row = await session.get(ScorerRow, scorer.id)
+        if row is None:  # its project was deleted meanwhile
+            return None
+        await advance_sample(session, row)
+        runs = await waiting_runs(session, row)
         if not runs:
             return None
         dry = scoring_dry(await results_of_runs(session, runs))

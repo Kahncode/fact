@@ -5,7 +5,7 @@ The stages of the framework's own steps, which a workflow's manifest gets withou
 - `WORKSPACE_STAGES`: setting it up, before the first stage that needs the workspace, and the checkpoints that push
   its task branches after each step that writes;
 - `PLANNING_STAGES`: a planning workflow's (`planning = True`) commit landing its spec work through a PR, after the
-  workspace's;
+  declared stages;
 - `ASKING_STAGES`: asking a person and reading the answer, which any agent session may do, and filing the follow-ups
   such a session may leave, at the run's end (`fact.sdk.follow_ups`).
 

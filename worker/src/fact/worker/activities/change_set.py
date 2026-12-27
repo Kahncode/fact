@@ -16,6 +16,7 @@ from fact.core.change_set_inputs import LabelChangeSetInput, OpenChangeSetInput,
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL, GitHubAccess, GitHubError
 from fact.core.types import PRRef, WorkspaceHandle
+from fact.worker.github_errors import raise_for_github
 from fact.worker.pr_body import full_body
 from fact.worker.pull_requests import (
     branch_head,
@@ -30,7 +31,6 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 OPEN_PR_STAGE = "open_pr"
-PERMANENT_STATUSES = frozenset({401, 404, 422})  # bad credentials, App or branch missing, PR rejected (no commits)
 
 
 def _non_retryable(message: str) -> ApplicationError:
@@ -69,8 +69,7 @@ class ChangeSetActivities:
             try:
                 pr = await self._open(spec, step)
             except GitHubError as exc:
-                if exc.status_code in PERMANENT_STATUSES:
-                    raise _non_retryable(str(exc)) from exc
+                raise_for_github(exc)
                 raise
             step.finish(StepOutcome.PASSED, pr.url, outputs={"prs": [pr.model_dump()]})
         return [pr]
@@ -88,8 +87,7 @@ class ChangeSetActivities:
                         await update_pr_text(client, pr.repo, pr.number, change_set.title, _body(change_set))
                     step.log(f"{pr.url}: title and description updated")
             except GitHubError as exc:
-                if exc.status_code in PERMANENT_STATUSES:
-                    raise _non_retryable(str(exc)) from exc
+                raise_for_github(exc)
                 raise
             urls = ", ".join(pr.url for pr in spec.prs)
             step.finish(StepOutcome.PASSED, urls, outputs={"prs": [pr.model_dump() for pr in spec.prs]})
@@ -113,8 +111,7 @@ class ChangeSetActivities:
                         await swap_label(client, pr.repo, pr.number, add, remove)
                     step.log(f"{pr.url}: {add}")
             except GitHubError as exc:
-                if exc.status_code in PERMANENT_STATUSES:
-                    raise _non_retryable(str(exc)) from exc
+                raise_for_github(exc)
                 raise
             summary = f"{classification.route}: " + ("; ".join(classification.reasons) or "no signal")
             step.finish(StepOutcome.PASSED, summary, outputs={"classification": classification.model_dump(mode="json")})

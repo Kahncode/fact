@@ -24,14 +24,15 @@ function Week({
   insights,
   project,
 }: {
-  insights: UseQueryResult<Schemas["Insights"]>;
+  insights: UseQueryResult<Schemas["ProjectInsights"]>;
   project?: string;
 }) {
   if (insights.isPending) return <Loading label="Loading the last 7 days…" size="page" />;
   if (insights.isError) {
     return (
       <ErrorState
-        message="Could not load the last 7 days."
+        message="Could not load the last 7 days"
+        error={insights.error}
         onRetry={() => void insights.refetch()}
       />
     );

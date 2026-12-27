@@ -5,17 +5,19 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
-from fact.api.scorer_waits import waiting_runs
+from fact.api import scorer_waits
+from fact.api.scorer_waits import advance_sample, waiting_runs
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.models import Project, Run
 from fact.core.score_models import RunScore
-from fact.core.scorers import ScorerRow
+from fact.core.scorers import ScorerRow, sampled
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from scheduler_env import write_config
 from scoring_env import FIRST, TASK, VERSION, ended_runs
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from task_repo import PROJECT
 
 
@@ -93,3 +95,87 @@ async def test_a_new_version_scores_nothing_again_until_score_past_runs_asks_for
 
 def _quality(run_id: str, scorer: ScorerRow, version: str, at: datetime) -> RunScore:
     return RunScore(run_id=run_id, name="quality", value=1, scorer=scorer.name, scorer_version=version, recorded_at=at)
+
+
+HALF = 0.5
+
+
+async def _half(app: FastAPI, session: AsyncSession) -> tuple[ScorerRow, list[Run], list[Run]]:
+    """Return a scorer of half the runs, and the ended runs its sample takes and leaves out, a minute apart."""
+    ids = await ended_runs(app, 40)
+    project = await session.scalar(select(Project).where(Project.name == PROJECT))
+    assert project is not None
+    scorer = ScorerRow(project_id=project.id, name="half", task_key=TASK, version=VERSION, sample=HALF, batch=100)
+    scorer.created_at = FIRST
+    session.add(scorer)
+    await session.commit()
+    runs = list(await session.scalars(select(Run).where(Run.id.in_(ids)).order_by(Run.id)))
+    taken = [run for run in runs if sampled("half", run.id, HALF)]
+    return scorer, taken, [run for run in runs if run not in taken]
+
+
+async def _order(session: AsyncSession, scorer: ScorerRow, runs: list[Run]) -> None:
+    """Make `runs` end a minute apart in this order, and every other run before the scorer was created."""
+    for run in await session.scalars(select(Run).where(Run.project_id == scorer.project_id)):
+        run.ended_at = FIRST - timedelta(days=1)
+    for n, run in enumerate(runs):
+        run.ended_at = FIRST + timedelta(minutes=n)
+    await session.commit()
+
+
+async def test_a_sample_moves_past_what_no_longer_waits_and_never_past_a_sampled_run_that_does(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(scorer_waits, "SCAN", 2)
+    async with app.state.sessions() as session:
+        scorer, (scored, waiting, newer, *_), left = await _half(app, session)
+        await _order(session, scorer, [*left[:3], scored, waiting, *left[3:6], newer])
+        session.add(_quality(scored.id, scorer, VERSION, FIRST + timedelta(hours=1)))
+        await session.commit()
+        for _ in range(6):
+            await advance_sample(session, scorer)
+        assert await waiting_runs(session, scorer) == [waiting.id]
+        session.add(_quality(waiting.id, scorer, VERSION, FIRST + timedelta(hours=1)))
+        await session.commit()
+        for _ in range(3):
+            await advance_sample(session, scorer)
+        assert await waiting_runs(session, scorer) == [newer.id]
+
+
+async def test_a_changed_rate_applies_to_every_run_since_the_scorer_was_created(app: FastAPI) -> None:
+    async with app.state.sessions() as session:
+        scorer, _, left = await _half(app, session)
+        await _order(session, scorer, left)
+        await advance_sample(session, scorer)
+        assert scorer.sample_read_run_id == left[-1].id
+        scorer.sample = 1.0
+        await session.commit()
+        assert await waiting_runs(session, scorer) == [run.id for run in left]
+        await advance_sample(session, scorer)
+        assert await waiting_runs(session, scorer) == [run.id for run in left]
+
+
+async def test_a_run_whose_end_is_recorded_late_is_scored_even_at_or_before_the_time_passed(app: FastAPI) -> None:
+    async with app.state.sessions() as session:
+        scorer, taken, left = await _half(app, session)
+        await _order(session, scorer, left)
+        last = left[-1].ended_at
+        assert last is not None
+        same_time, earlier = taken[0], taken[1]
+        for run in (same_time, earlier):
+            run.status, run.ended_at = RunStatus.RUNNING, None
+        await session.commit()
+        await advance_sample(session, scorer)
+        assert scorer.sample_read_run_id == left[-1].id
+        assert await waiting_runs(session, scorer) == []
+
+        same_time.status, same_time.ended_at = RunStatus.FINISHED, last
+        earlier.status, earlier.ended_at = RunStatus.FINISHED, last - timedelta(minutes=5)
+        await session.commit()
+        for _ in range(2):  # kept from one call to the next until scored
+            await advance_sample(session, scorer)
+            assert await waiting_runs(session, scorer) == [earlier.id, same_time.id]
+        session.add_all(_quality(run.id, scorer, VERSION, last) for run in (same_time, earlier))
+        await session.commit()
+        await advance_sample(session, scorer)
+        assert (await waiting_runs(session, scorer), scorer.sample_read_open) == ([], [])

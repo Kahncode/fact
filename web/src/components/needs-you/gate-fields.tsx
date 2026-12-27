@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { LinkifiedText } from "@/components/linkified-text";
+import { Markdown } from "@/components/markdown";
 import { Writes } from "@/components/read-only";
 import { Field } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,10 +12,11 @@ export type Decision = "approve" | "reject";
 export interface GateControls {
   note: string;
   onNote: (note: string) => void;
-  onDecide: (decision: Decision) => void;
+  /** Send the decision with the note, or with `answer` in its place: the option picked. */
+  onDecide: (decision: Decision, answer?: string) => void;
   /** The decision being sent, until it settles; none while nothing is. */
   answering: Decision | undefined;
-  error?: string | undefined;
+  error?: Error | null | undefined;
   /** The confirmation an answer asks for while the gate's chat holds a plan (`usePlanConfirm`). */
   confirm?: ReactNode;
   /** Show the inbox's keys on the buttons. */
@@ -53,11 +54,13 @@ export function NoteField({
   );
 }
 
-/** The question, the steps or the gate's summary, as the agent wrote it. */
+/** The question, the steps or the gate's summary, as the agent wrote it, formatted. */
 export function Asked({ text }: { text: string }) {
   return text ? (
-    <p className="reading wrap-anywhere whitespace-pre-wrap">
-      <LinkifiedText text={text} />
-    </p>
+    // a line break of plain text stays one
+    <Markdown
+      text={text}
+      className="wrap-anywhere [&_li]:whitespace-pre-line [&_p]:whitespace-pre-line"
+    />
   ) : null;
 }

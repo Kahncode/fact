@@ -25,6 +25,7 @@ fact's sandbox image already has the last three. A test never downloads them: wi
 | Run the checks the change needs | `uv run python scripts/check.py` (`lint` or `test` alone; `--paths <path> ...`) |
 | Lint Python, fixing what it can | `uv run ruff check . --fix` |
 | Format Python | `uv run ruff format .` |
+| Check types (each package's `src/`) | `uv run ty check` |
 | Check package boundaries | `uv run lint-imports` |
 | Check the 300-line limit | `uv run python scripts/file_lengths.py` |
 | Check the size of `AGENTS.md` (32 KiB) | `uv run python scripts/agents_size.py` |
@@ -34,7 +35,7 @@ fact's sandbox image already has the last three. A test never downloads them: wi
 `scripts/check.py` is what a run's `Checks` step runs (`.fact/repo.yaml`). It reads the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked files, and chooses as CI's `paths` job does:
 
 - A change of only docs runs nothing, but `agents_size.py` for a changed `AGENTS.md`.
-- Python paths run ruff, the formatter, `lint-imports`, `docs_inert.py` and `process_liveness.py`; `.fact/`, `builtin/.fact/` and `sdk/` also run `fact.sdk.check`; what the docs for agents are written from (`core/`, `api/`, `sdk/`, the authoring rules, their sources) also runs `agent_docs.py --check`.
+- Python paths run ruff, the formatter, `ty check`, `lint-imports`, `docs_inert.py` and `process_liveness.py`; `.fact/`, `builtin/.fact/` and `sdk/` also run `fact.sdk.check`; what the docs for agents are written from (`core/`, `api/`, `sdk/`, the authoring rules, their sources) also runs `agent_docs.py --check`.
 - A package runs its own tests and its dependents': `core` runs all six, `sdk` also runs `worker`. A changed test file runs itself, and `scripts/` its own tests.
 - Anything else outside docs (`pyproject.toml`, `uv.lock`, `conftest.py`, `.fact/`) runs the full suite.
 - `web/`, `api/openapi.json` and `core/src/fact/core/rootless_docker/` (the setup steps the UI shows) run `pnpm lint:fix`, `format`, `typecheck` and `test` in `web/`.
@@ -197,4 +198,4 @@ VS Code has launch configurations for `fact dev`, the cloud runner, the seeded f
 | Pause a project's new runs | **Pause project** in its Settings tab |
 | Check a repository's setup, create fact's labels | **Repository setup** in the project's Settings tab |
 
-**Run now** is on when a task is ready and its dependencies are done; it takes optional instructions for the run. Through the API, `override_deps` on `POST /api/v1/runs` starts it anyway.
+**Run now** is on when a task is ready, not held and its dependencies are done; it takes optional instructions for the run. When it is off, it says why ([the rule](../as-built/task-holds.md#run-now)). Through the API, a factory admin's `override_deps` on `POST /api/v1/runs` ignores a parent not ready and unfinished dependencies, never a hold.

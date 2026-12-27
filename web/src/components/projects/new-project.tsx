@@ -3,12 +3,13 @@ import { useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 import { repositoryConfigQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { RepositoryPicker } from "@/components/projects/repository-picker";
 import { Section } from "@/components/settings/fields";
 import { ErrorState, Loading } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Field, Input } from "@/components/ui/input";
@@ -72,7 +73,8 @@ function ConfigOptions({
   if (config.isError) {
     return (
       <ErrorState
-        message={`Could not read ${home}: ${config.error.message}`}
+        message={`Could not read ${home}`}
+        error={config.error}
         onRetry={() => void config.refetch()}
       />
     );
@@ -121,15 +123,12 @@ function Create({
   // the options depend on what the home holds: Create waits until that is known
   const config = useQuery(repositoryConfigQuery(home));
   const create = useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST("/api/v1/projects", {
-        body: { name: name.trim(), home, choices },
-      });
-      if (error) {
-        throw refusal(error, response);
-      }
-      return data;
-    },
+    mutationFn: () =>
+      answered(
+        api.POST("/api/v1/projects", {
+          body: { name: name.trim(), home, choices },
+        }),
+      ),
     onSuccess: async (project) => {
       await client.invalidateQueries({ queryKey: ["projects"] });
       await onRegistered(project.name);
@@ -172,9 +171,7 @@ function Create({
           <Icon name="add" />
           Create project
         </Button>
-        {create.isError && (
-          <ErrorState message={`Could not create the project: ${create.error.message}`} />
-        )}
+        <ActionError error={create.error} what="create the project" />
       </div>
     </form>
   );

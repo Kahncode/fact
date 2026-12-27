@@ -30,7 +30,7 @@
     "Search matches nothing": () => toolbar("orbit", "All", [0, 0, 0, 0]) + noMatch("No project matches."),
     "No projects yet": () => empty("seedling", "No projects yet", "Plant the first one.", "page"),
     Loading: () => loading("Loading the projects…"),
-    Error: () => errorBox("Could not load the projects."),
+    Error: () => errorBox("Could not load the projects: the API did not answer."),
   };
 
   const item = (p) => ({
@@ -56,7 +56,7 @@
       "Search matches nothing": () => search("orbit", "All") + noMatch("No project matches."),
       "No projects yet": () => empty("seedling", "No projects yet", "Plant the first one.", "section"),
       Loading: () => loading("Loading the projects…"),
-      Error: () => errorBox("Could not load the projects."),
+      Error: () => errorBox("Could not load the projects: the API did not answer."),
     };
     return top + PHONE[state]();
   }

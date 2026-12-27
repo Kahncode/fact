@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { DANGER_OUTLINE, ROW } from "@/components/settings/danger-row";
 import { usePause } from "@/components/settings/use-pause";
-import { ErrorState } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 
 export function PauseRow({ project }: { project: Schemas["ProjectOut"] }) {
@@ -33,9 +33,7 @@ export function PauseRow({ project }: { project: Schemas["ProjectOut"] }) {
           {paused ? "Resume project" : "Pause project"}
         </Button>
       </div>
-      {toggle.isError && (
-        <ErrorState message={`Could not pause or resume the project: ${toggle.error.message}`} />
-      )}
+      <ActionError error={toggle.error} what="pause or resume the project" />
     </div>
   );
 }

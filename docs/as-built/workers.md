@@ -110,9 +110,18 @@ Why: a workflow timer per poll would pass Temporal's 51,200-event limit within d
 
 A webhook wake ends a wait's sleep early and never changes these intervals. What polls share between activities (ETags, permission lookups) is a process-local cache, and losing it costs only speed.
 
+## Refused calls
+
+A call whose retry would fail the same way fails its activity at once; the rest is left to the retry policy, or skipped by a poll. There is one rule for each side:
+
+- **The factory API** (`worker/src/fact/worker/factory_api.py`): every 4xx is final, 408 and 429 included, since the API gives neither to a worker's calls. A 5xx or a network error is retried. A status with its own meaning is read first, such as the 404 of an internal task whose row is gone.
+- **GitHub** (`worker/src/fact/worker/github_errors.py`): 400, 401, 403, 404, 410 and 422 are final. A 403 that is a rate limit (`GitHubError.rate_limited`), a 429, any other status and a 5xx are not. An activity that gives a status its own meaning keeps it, as [reading the branch rules](ci-and-review.md) and a refused merge do.
+
+Why a plain 403 is final: it is a permission refused, which waiting does not grant.
+
 ## Control activities
 
-None of the `record_*` activities, `notify`, `report_status` and `write_handoff` is reported as a step. When they record a run's start or end, a gate, a notification or a handoff note, a 4xx from the API fails them for good; a 5xx or a network error is left to the retry policy.
+None of the `record_*` activities, `notify`, `report_status` and `write_handoff` is reported as a step. What the factory API refuses them fails them for good ([refused calls](#refused-calls)).
 
 | Activities | What they do | Told in |
 | --- | --- | --- |
@@ -125,7 +134,7 @@ None of the `record_*` activities, `notify`, `report_status` and `write_handoff`
 | `open_change_set` to `merge_change_set`, reviews, replies | The change set on GitHub | [Change sets](change-sets.md) |
 | `write_handoff` | The note left for the task's next run | [Run lifecycle](run-lifecycle.md) |
 | `dispatch_github_runner`, `cancel_github_runner` | A `github` pool's job | [GitHub runners](github-runners.md) |
-| `record_scores`, `record_exposure`, `read_experiment` | Scoring and experiments | [Experiments and benchmarks](experiments-and-benchmarks.md) |
+| `record_scores`, `record_exposure`, `read_experiment`, `read_comparison` | Scoring, experiments and comparisons | [Experiments and benchmarks](experiments-and-benchmarks.md) |
 
 `record_run_started` stores the run's `worker_version`, `fact_version`, `home_sha` and `config_version`, those of the version its worker serves, and the workflow's stage manifest, so a run keeps the graph of the version that ran it.
 

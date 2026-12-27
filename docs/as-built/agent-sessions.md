@@ -73,7 +73,7 @@ A resumed session gets no block and no template: only the person's message, or a
 
 ### The answer schema
 
-Every session must end with a structured answer. The base schema has a `status` (`done`, `nothing_to_do` or `blocked`), a `summary`, and the optional `reason`, `blocker`, `human_need`, `action`, `question` and `retryable`. `.fact/prompts/<name>.schema.json` adds properties; the base's own always win.
+Every session must end with a structured answer. The base schema has a `status` (`done`, `nothing_to_do` or `blocked`), a `summary`, and the optional `reason`, `blocker`, `human_need`, `action`, `question`, `options` and `retryable`. `.fact/prompts/<name>.schema.json` adds properties; the base's own always win.
 
 An exit code cannot tell finished work from an explanation of why it could not be done, hence the schema-checked answer.
 
@@ -170,7 +170,7 @@ The timer comes on top of the pause because a run the pause does not hold (plann
 
 ## Asking a person
 
-A session that answers `blocked` says what it needs, and fact asks for it (`sdk/src/fact/sdk/asking.py`). `human_need: action` gives the steps only a person can take, `human_need: instruction` a `question`.
+A session that answers `blocked` says what it needs, and fact asks for it (`sdk/src/fact/sdk/asking.py`; its words are in `needs.py`). `human_need: action` gives the steps only a person can take, `human_need: instruction` a `question`, with `options` when the answer is one of a few known ones.
 
 A block without either asks its `blocker` as it stands, so a blocked session is never a dead end. A block with no text at all ends the step `needs_human` with no gate.
 
@@ -180,13 +180,13 @@ Asking happens inside the session call, so every session gets it, fixes included
 2. The run enters a long wait ([run-lifecycle.md](run-lifecycle.md)).
 3. On an issue, `wait_for_answer` reads the comments every 60 s, and at once when a webhook wakes it. Only a maintainer's comment that mentions the App counts. Anyone else's mention gets one fixed reply.
 4. Each batch of new comments runs one read-only `answer` session, which decides: `continue` answers the gate, `ask` posts a reply and waits again, `stop` ends the run `needs_human`.
-5. The blocked session is resumed with the instructions and the thread. After an action it is told that a person did it, to check what it can and carry on.
+5. The blocked session is resumed with the instructions and the thread. After an action it is told that a person did it, to check what it can and carry on. An answer that only names an option, by its number or its label, reaches it as the option's label and line (`answer_in_full`).
 
 Answering in fact's Inbox wins over the issue: the wait is cancelled and no `answer` session starts after it.
 
 An internal task has no issue, so it waits on the Inbox only. So does an issue fact cannot watch: no App, a permanent GitHub error, or 30 days without an answer.
 
-An `answer` session that fails or gives no usable answer changes nothing: the run waits for the next mention. A permission lookup that fails is retried, and never counts the author as a maintainer.
+An `answer` session that fails or gives no usable answer changes nothing: the run waits for the next mention. A permission lookup that fails is retried unless GitHub [refused it for good](workers.md#refused-calls), and never counts the author as a maintainer.
 
 A CI fix whose question was answered after the branch took its base is not resumed: its question was about a result on the old head. Its answer goes to the next session as an instruction.
 

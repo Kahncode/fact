@@ -53,7 +53,7 @@ async def test_a_start_runs_the_workflow_route_chose_pinned_to_the_version_that_
     write(checkout, {".fact/workflows/bugfix.yaml": "stages:\n  implement: {prompt: fix_bug}\n"})
     fake = FailingClient()
     fake.route = _bugs_to_bugfix
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
 
     bug = await start(client, task_key=f"gh:acme/app#{BUG}")
     feature = await start(client, task_key="gh:acme/app#4")
@@ -75,7 +75,7 @@ async def test_run_now_whose_route_raises_answers_the_error_and_holds_nothing(
 ) -> None:
     fake = FailingClient()
     fake.route = lambda _task: route_raises(ERROR)
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
 
     response = await start(client, task_key="gh:acme/app#4")
 
@@ -93,7 +93,7 @@ async def test_a_route_too_slow_is_502_and_one_nothing_ran_says_what_its_runners
 ) -> None:
     fake = FailingClient()
     fake.route = lambda _task: TimeoutError()
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
 
     async def connect(hold: str | None = None) -> None:
         slots = capacity.PoolSlots(pool="acme/local", slots=1, free=1, hold=hold)

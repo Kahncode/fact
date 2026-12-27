@@ -47,7 +47,9 @@ class TemporalClients:
 
     def namespace(self, namespace: str) -> Client:
         if namespace not in self._clients:
-            self._clients[namespace] = Client(**{**self._base.config(), "namespace": namespace})
+            config = self._base.config()  # a copy
+            config["namespace"] = namespace
+            self._clients[namespace] = Client(**config)
         return self._clients[namespace]
 
 

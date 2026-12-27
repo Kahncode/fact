@@ -20,10 +20,10 @@ from pathlib import Path
 from typing import Protocol
 
 import httpx
+from fact.core.api_paths import api_path
 from fact.core.settings_sections import ProjectRef
 from fact.worker.config_heads import RecordedPushes
 
-API_PREFIX = "/api/v1"
 ONBOARDING = "onboarding"
 
 
@@ -41,7 +41,7 @@ class ApiRegistry:
     """Read through the API; an unreachable API raises `httpx.HTTPError` (the client retries while it restarts)."""
 
     def __init__(self, http: httpx.AsyncClient, api_url: str) -> None:
-        self._http, self._base = http, f"{api_url.rstrip('/')}{API_PREFIX}"
+        self._http, self._base = http, api_path(api_url)
         self._path = "/runner/projects"
         self.pushes: dict[str, RecordedPushes] = {}  # by project, as last read; none while webhooks are off
 

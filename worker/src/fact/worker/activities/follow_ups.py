@@ -31,6 +31,7 @@ from urllib.parse import quote
 
 import httpx
 from fact.core.activity_contract import FILE_FOLLOW_UPS, READ_OPEN_TASKS
+from fact.core.api_paths import api_path
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, FollowUpAppend, OpenTasks, OpenTasksInput
 from fact.core.github import GitHubAccess
@@ -38,7 +39,7 @@ from fact.core.logging import bind_run, get_logger
 from fact.core.settings import Settings, get_settings
 from fact.core.tasks.proposals import TaskWriter, apply
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
-from fact.worker.activities.task_status import API_PREFIX
+from fact.worker.factory_api import accepted
 from fact.worker.registry import Registry
 from fact.worker.reporting import StepReporter
 from temporalio import activity
@@ -70,9 +71,9 @@ class FollowUpActivities(ApplyProposalActivities):
             if self._http is None:
                 msg = "no API client: the open tasks cannot be read"
                 raise ApplicationError(msg, non_retryable=True)
-            base = (self._settings or get_settings()).api_url.rstrip("/")
-            response = await self._http.get(f"{base}{API_PREFIX}/projects/{quote(spec.project, safe='')}/open-tasks")
-            response.raise_for_status()
+            api_url = (self._settings or get_settings()).api_url
+            url = api_path(api_url, f"/projects/{quote(spec.project, safe='')}/open-tasks")
+            response = accepted(f"reading the open tasks of {spec.project}", await self._http.get(url))
             return OpenTasks.model_validate(response.json())
 
     @activity.defn(name=FILE_FOLLOW_UPS)

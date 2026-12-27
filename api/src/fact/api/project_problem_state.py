@@ -43,11 +43,21 @@ async def _red_branches(session: AsyncSession, project: Project) -> list[RedBran
     return [RedBranch(repo, row.branch, row.sha, list(row.failed or [])) for repo, row in rows.all()]
 
 
+async def _home_branch(session: AsyncSession, project: Project) -> str:
+    """Return the home's default branch, as the project registers it (`main` when it registers none)."""
+    query = select(Repository.default_branch).where(
+        Repository.project_id == project.id, func.lower(Repository.full_name) == project.home_repo.lower()
+    )
+    return await session.scalar(query) or "main"
+
+
 async def state_of(settings: Settings, session: AsyncSession, project: Project) -> ProblemState:
     """Read what the project's problems come from: its config, its pools' runners and pauses, its open refusals."""
     member = await read_member(settings, ref_of(project), paused=project.paused)
     return ProblemState(
         project=project.name,
+        home_repo=project.home_repo,
+        home_branch=await _home_branch(session, project),
         paused=project.paused,
         quiet=await project_is_quiet(session, project.name),
         open_work=await open_work(session, project.id) if project.paused else OpenWork(),

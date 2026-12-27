@@ -20,7 +20,6 @@ ends by opening a PR, so its run's success leaves it open, and the task sync clo
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any
 
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
@@ -31,6 +30,7 @@ from fact.api.question_answers import said_in
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SESSION_KEY, SETTLED_PROPOSALS, TASKS_KEY
 from fact.core.task_mirror_models import MirroredTask
@@ -40,6 +40,7 @@ from fact.core.tasks import (
     internal_key,
     is_edit_task,
     is_session_task,
+    opens_own_pr,
     session_task_number,
 )
 from fact.core.types import SavedSession
@@ -92,7 +93,7 @@ async def create_session_task(
 
 async def close_session_task(session: AsyncSession, row: MirroredTask, reason: str) -> None:
     """Close the session task's row with `reason` and resolve its `task_held`; the caller commits."""
-    row.state, row.close_reason, row.closed_at = "closed", reason, datetime.now(UTC)
+    row.close(reason, utcnow())
     await refresh(session, [row.key])
     await task_released(session, row.key)
     log.info("session_task_closed", task_key=row.key, reason=reason)
@@ -100,7 +101,7 @@ async def close_session_task(session: AsyncSession, row: MirroredTask, reason: s
 
 async def reopen_session_task(session: AsyncSession, row: MirroredTask) -> None:
     """Open an uncommitted session's closed task again, for Continue's new planning run; the caller commits."""
-    row.state, row.close_reason, row.closed_at = "open", None, None
+    row.reopen()
     await refresh(session, [row.key])
     log.info("session_task_reopened", task_key=row.key)
 
@@ -126,13 +127,13 @@ async def session_run_ended(session: AsyncSession, run: Run, was: str) -> None:
 
 async def edit_change_set_ended(session: AsyncSession, run_id: str, state: str) -> None:
     """
-    Close an AI edit's session task once its PR merged (`completed`) or closed unmerged (`dropped`); the caller commits.
+    Close an AI edit's session task, or a results chat's, once its PR merged (`completed`) or closed unmerged (`dropped`); the caller commits.
 
     Called by the task sync's change set pass (`fact.api.sync.pull_requests`) for each change set it records ended. A
     run of any other task, or a task closed already (an earlier session's change set of the same PR), is left as it is.
     """
     run = await session.get(Run, run_id)
-    if run is None or not is_edit_task(run.task_key):
+    if run is None or not opens_own_pr(run.task_key):
         return
     row = await find(session, run.task_key)
     if row is None or row.minimal or row.state != "open":
@@ -144,15 +145,17 @@ async def session_not_started(session: AsyncSession, key: str, reason: str = DRO
     """
     Undo a session task whose planning run did not start, and commit: no run at all, it goes; else it closes.
 
-    A session task no run references is deleted, so failed starts leave nothing new behind. One a run references, even
+    A task with a run going is left as it is: another start won, and the task is that run's. A session task no run references is deleted, so failed starts leave nothing new behind. One a run references, even
     a start that never reached Temporal, is closed with `reason` (as it was before Continue reopened it): the run is
     kept, never unlinked.
     """
     row = await find(session, key)
     if row is None:
         return
-    ran = await session.scalar(select(Run.id).where(func.lower(Run.task_key) == key.lower()).limit(1))
-    if ran is None:
+    runs = select(Run.id).where(func.lower(Run.task_key) == key.lower()).limit(1)
+    if await session.scalar(runs.where(Run.status != RunStatus.FINISHED)) is not None:
+        return
+    if await session.scalar(runs) is None:
         await delete(session, row)
         log.info("session_task_discarded", task_key=key)
     elif row.state == "open":
@@ -228,7 +231,7 @@ async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:
 
     The keys are its last planning run's `tasks` output; the conversation is the session task's, across its runs.
     """
-    project_id = await session.scalar(select(Project.id).where(func.lower(Project.name) == row.project.lower()))
+    project_id = await session.scalar(select(Project.id).where(func.lower(Project.name) == (row.project or "").lower()))
     created: list[str] = []
     if project_id is not None and (run := await _last_run(session, project_id, row.key)) is not None:
         tasks = await _output(session, run.id, TASKS_KEY) or {}

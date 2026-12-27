@@ -3,10 +3,11 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { ProblemBanner } from "@/components/home/banners";
+import { EDIT_KEY, serveEditStart } from "@/test/chat-start";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
-import { AGENTS, NO_TELEMETRY } from "@/test/fixtures";
+import { AGENTS, NO_TELEMETRY, projectProblem } from "@/test/fixtures";
 
 // The project's one banner (docs/spec/project-problems.md, Project problems): its most severe problem, styled by
 // its severity, its action for an admin alone.
@@ -30,7 +31,7 @@ const ACME = {
   starved: false,
 } satisfies Schemas["ProjectOut"];
 
-const REFUSED = {
+const REFUSED = projectProblem({
   case: "config_refused",
   severity: "error",
   title: "The worker refused `.fact/` of acme: no version of it runs until it is fixed.",
@@ -42,9 +43,9 @@ const REFUSED = {
     file: ".fact/project.yaml",
     line: 3,
   },
-} satisfies Schemas["ProjectProblem"];
+});
 
-const PAUSED = {
+const PAUSED = projectProblem({
   case: "project_paused",
   severity: "info",
   title: "acme is paused: fact starts nothing by itself.",
@@ -52,7 +53,7 @@ const PAUSED = {
   open_chats: 0,
   detail: "",
   reason: "",
-} satisfies Schemas["ProjectProblem"];
+});
 
 function serve(problems: Schemas["ProjectProblem"][]) {
   const resumed: string[] = [];
@@ -78,6 +79,7 @@ function serve(problems: Schemas["ProjectProblem"][]) {
 
 test("an admin sees a refused config with no version running as an error banner with Fix with AI", async () => {
   serve([REFUSED, PAUSED]);
+  const sent = serveEditStart();
   const { router } = renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
 
   const banner = await screen.findByRole("status");
@@ -91,10 +93,11 @@ test("an admin sees a refused config with no version running as an error banner 
   });
   fireEvent.click(fix);
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/chats/edit");
+    expect(router.state.location.pathname).toBe(
+      `/projects/acme/chats/${encodeURIComponent(EDIT_KEY)}`,
+    );
   });
-  const message = router.state.location.state.message ?? "";
-  expect(message).toContain("ImportError: cannot import name 'gate'");
+  expect(sent).toEqual([expect.stringContaining("ImportError: cannot import name 'gate'")]);
 });
 
 test("a member sees the same banner with no action", async () => {
@@ -108,7 +111,12 @@ test("a member sees the same banner with no action", async () => {
 
 test("a refusal while an older version runs is a warning", async () => {
   serve([
-    { ...REFUSED, severity: "warning", title: "The worker refused the newest `.fact/` of acme." },
+    projectProblem({
+      ...REFUSED,
+      severity: "warning",
+      title: "The worker refused the newest `.fact/` of acme.",
+      headline: "The worker refused the newest `.fact/` of acme.",
+    }),
   ]);
   renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
 
@@ -152,7 +160,7 @@ test.each([
 test("a usage reserve's pause says its end from its own field, in the local time zone", async () => {
   const until = "2026-12-10T18:51:00+00:00";
   serve([
-    {
+    projectProblem({
       case: "pool_reserve",
       severity: "warning",
       title:
@@ -161,7 +169,7 @@ test("a usage reserve's pause says its end from its own field, in the local time
       pool: "acme/docker",
       paused_until: until,
       reason: "five_hour 90% (reserve 10%)",
-    },
+    }),
   ]);
   renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
 
@@ -175,13 +183,13 @@ test("a usage reserve's pause says its end from its own field, in the local time
 
 test("no runner connected leads an admin to connect one", async () => {
   serve([
-    {
+    projectProblem({
       case: "no_runner",
       severity: "error",
       title: "No runner connected: nothing in this project runs until a machine joins its pool.",
       detail: "",
       reason: "",
-    },
+    }),
   ]);
   renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
   const banner = await screen.findByRole("status");
@@ -191,16 +199,39 @@ test("no runner connected leads an admin to connect one", async () => {
   );
 });
 
+test("a repository GitHub refuses links its Inbox item, for a member too", async () => {
+  serve([
+    projectProblem({
+      case: "access_refused",
+      severity: "error",
+      title: "GitHub refuses fact a repository of acme: nothing in this project runs.",
+      detail: "project acme: cannot read its home example/acme",
+      notification_id: 7,
+      error: "project acme: cannot read its home example/acme",
+      reason: "",
+    }),
+  ]);
+  renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
+  const banner = await screen.findByRole("status");
+  expect(banner).toHaveTextContent(
+    "See the refusal: project acme: cannot read its home example/acme",
+  );
+  expect(within(banner).getByRole("link", { name: "See the refusal" })).toHaveAttribute(
+    "href",
+    "/projects/acme/inbox?item=7",
+  );
+});
+
 test("a reached daily budget is a warning, and an admin's Lift for today lifts it", async () => {
   serve([
-    {
+    projectProblem({
       case: "budget_reached",
       severity: "warning",
       title: "Daily budget of $10.00 reached ($10.40 spent today): no new task starts.",
       detail: "",
       reason: "",
       paused_until: "2026-12-18T00:00:00+00:00",
-    },
+    }),
   ]);
   const lifted: string[] = [];
   server.use(

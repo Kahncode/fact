@@ -1,3 +1,4 @@
+import { TASK_WORDS } from "@/lib/answer-words";
 import { useState, type KeyboardEvent, type SyntheticEvent } from "react";
 
 import { LIMITS } from "@/api/limits";
@@ -5,6 +6,7 @@ import { useDropTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { DiscardPlan } from "@/components/needs-you/discard-plan";
 import { Writes } from "@/components/read-only";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { CARD } from "@/components/ui/surface";
@@ -21,8 +23,8 @@ import { cn } from "@/lib/utils";
 export function DropButton({ onClick, size }: { onClick: () => void; size?: "sm" }) {
   return (
     <Button writes variant="destructive" size={size} onClick={onClick}>
-      <Icon name="drop" />
-      Drop
+      <Icon name={TASK_WORDS.drop.icon} />
+      {TASK_WORDS.drop.label}
     </Button>
   );
 }
@@ -90,11 +92,7 @@ export function DropForm({
           )}
         </Writes>
       </Field>
-      {drop.error && (
-        <p role="alert" className="text-sm text-status-failed">
-          {drop.error.message}
-        </p>
-      )}
+      <ActionError error={drop.error} />
       <div className="flex gap-2">
         <Button
           writes

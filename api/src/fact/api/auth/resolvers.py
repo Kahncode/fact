@@ -9,7 +9,8 @@ passes (`fact.api.auth.policy`): it searches every project's task source.
 
 An AI edit's run (a built-in `edit` run, `runs.built_in`) is its project's: only its admins act on it, as only they
 start it; its members and viewers read it. It resolves marked `admin_writes`, and the policy asks `admin` for every
-action that is not a read. When the path also names a project (`{project}`), a
+action that is not a read. So does a results chat's once a person took an ending that changes `.fact/` in it
+(`fact.api.results_rights`): until then, anyone who writes in the project talks in it. When the path also names a project (`{project}`), a
 nested run, task, gate or artifact of another project answers 404 as well, never 403, so no probe learns which
 private names exist.
 """
@@ -19,7 +20,8 @@ from enum import StrEnum
 from http import HTTPStatus
 
 from fact.api.mirror import store as mirror_store
-from fact.core.models import Project, Run, Step
+from fact.api.results_rights import changes_files
+from fact.core.models import Project, Run
 from fact.core.tasks import is_edit_task, is_internal, parse_key
 from fastapi import HTTPException, Request
 from sqlalchemy import select
@@ -40,13 +42,12 @@ class By(StrEnum):
     TASK = "task"
     GATE = "gate"
     ARTIFACT = "artifact"
-    STEP = "step"
     START = "start"
 
 
 @dataclass(frozen=True)
 class Resolved:
-    """The project a request is about; `admin_writes`: a run on which only its admins act (AI edit)."""
+    """The project a request is about; `admin_writes`: a run on which only its admins act (AI edit, a results chat changing `.fact/`)."""
 
     project: Project
     admin_writes: bool = False
@@ -75,8 +76,6 @@ class Resolver:
             found = _plain(await _by_name(session, value))
         elif self.by is By.TASK:
             found = _plain(await _by_task(session, value, named))
-        elif self.by is By.STEP:
-            found = await _by_step(session, value)
         elif self.by is By.START:
             named_by_body = await _by_start(request, session, self.param)
             if named_by_body is None:
@@ -123,12 +122,10 @@ async def _by_run(session: AsyncSession, run_id: str) -> Resolved | None:
     if run is None:
         return None
     project = await session.get(Project, run.project_id)
-    return None if project is None else Resolved(project, admin_writes=run.built_in and is_edit_task(run.task_key))
-
-
-async def _by_step(session: AsyncSession, step_id: str) -> Resolved | None:
-    step = await session.get(Step, step_id) if step_id else None
-    return None if step is None else await _by_run(session, step.run_id)
+    if project is None:
+        return None
+    admins = run.built_in and (is_edit_task(run.task_key) or await changes_files(session, run.task_key))
+    return Resolved(project, admin_writes=admins)
 
 
 async def _by_task(session: AsyncSession, key: str, named: str | None) -> Project | None:
@@ -206,10 +203,6 @@ def by_gate(param: str = "gate_id", run_param: str = "run_id") -> Resolver:
 
 def by_artifact(param: str = "key") -> Resolver:
     return Resolver(By.ARTIFACT, param)
-
-
-def by_step(param: str = "step_id") -> Resolver:
-    return Resolver(By.STEP, param)
 
 
 def by_start(key_field: str = "task_key") -> Resolver:

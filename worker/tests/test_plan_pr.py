@@ -106,7 +106,7 @@ async def test_a_pr_whose_files_are_all_under_the_planning_paths_passes_once_git
 
     result = await _open(fake, private_key, reporter, run_id)
 
-    assert (result.pr, result.outside, result.problem) == (PR, [], None)  # type: ignore[attr-defined]
+    assert (result.pr, result.outside, result.problem) == (PR, [], None)
     assert [(m, p) for m, p, _ in fake.writes] == [("POST", f"/repos/{REPO}/pulls")]
 
 
@@ -122,9 +122,9 @@ async def test_a_file_outside_the_planning_paths_on_githubs_list_refuses_the_pr_
 
     result = await _open(fake, private_key, reporter, run_id)
 
-    assert result.outside == ["core/x.py", "worker/src/app.py"]  # type: ignore[attr-defined]
-    assert "core/x.py, worker/src/app.py" in result.problem  # type: ignore[attr-defined]
-    assert "nothing was merged" in result.problem  # type: ignore[attr-defined]
+    assert result.outside == ["core/x.py", "worker/src/app.py"]
+    assert "core/x.py, worker/src/app.py" in result.problem
+    assert "nothing was merged" in result.problem
     assert not [p for _, p, _ in fake.writes if p.endswith("/merge")]
 
 
@@ -133,8 +133,8 @@ async def test_a_pr_at_a_head_fact_did_not_push_is_refused(
 ) -> None:
     result = await _open(FakeGitHub(heads=["someone-else"]), private_key, reporter, run_id)
 
-    assert result.problem is not None  # type: ignore[attr-defined]
-    assert "someone-else" in result.problem  # type: ignore[attr-defined]
+    assert result.problem is not None
+    assert "someone-else" in result.problem
 
 
 def _run(name: str, conclusion: str | None) -> dict:
@@ -154,7 +154,7 @@ async def test_where_nothing_is_required_it_merges_at_once_as_one_squash_commit_
 
     result = await _merge(fake, private_key, reporter, run_id)
 
-    assert (result.merged, result.problem, result.waiting) == ("squashed1", None, None)  # type: ignore[attr-defined]
+    assert (result.merged, result.problem, result.waiting) == ("squashed1", None, None)
     merge, delete = fake.writes
     assert merge[2] is not None
     assert (merge[1], merge[2]["merge_method"], merge[2]["sha"]) == (f"{PULL}/merge", "squash", HEAD)
@@ -184,9 +184,9 @@ async def test_a_required_check_holds_the_merge_until_its_first_pass(  # noqa: P
 
     result = await _merge(fake, private_key, reporter, run_id)
 
-    assert result.merged == merged  # type: ignore[attr-defined]
-    assert (waiting in (result.waiting or "")) if waiting else result.waiting is None  # type: ignore[attr-defined]
-    assert (problem in (result.problem or "")) if problem else result.problem is None  # type: ignore[attr-defined]
+    assert result.merged == merged
+    assert (waiting in (result.waiting or "")) if waiting else result.waiting is None
+    assert (problem in (result.problem or "")) if problem else result.problem is None
     assert bool([p for _, p, _ in fake.writes if p.endswith("/merge")]) == (merged is not None)
 
 
@@ -198,8 +198,8 @@ async def test_a_wait_past_its_time_and_a_pr_behind_its_base_merge_nothing(
     behind = FakeGitHub(state="behind")
     landed = await _merge(behind, private_key, reporter, run_id)
 
-    assert "could not merge within 1 min" in (late.problem or "")  # type: ignore[attr-defined]
-    assert (landed.behind, landed.merged) == (True, None)  # type: ignore[attr-defined]
+    assert "could not merge within 1 min" in (late.problem or "")
+    assert (landed.behind, landed.merged) == (True, None)
     assert not held.writes + behind.writes
 
 

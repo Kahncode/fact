@@ -51,7 +51,7 @@ export function RunDots({
   runs,
 }: {
   project: string;
-  runs: readonly Schemas["PointRun"][];
+  runs: readonly Pick<Schemas["PointRun"], "id" | "status" | "outcome">[];
 }) {
   if (runs.length === 0) return <span className="text-muted-foreground">—</span>;
   return (

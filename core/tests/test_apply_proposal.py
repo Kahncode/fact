@@ -233,4 +233,4 @@ async def test_a_human_task_is_held_for_a_person_todo_with_its_links_and_a_retry
 )
 def test_a_human_task_runs_no_work(fields: dict[str, object]) -> None:
     with pytest.raises(ValidationError, match="task for a person"):
-        ProposedTask(ref="t", title="T", human=True, **fields)  # type: ignore[arg-type]
+        ProposedTask(ref="t", title="T", human=True, **fields)

@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 import { repositorySetupQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { SetupChecklist } from "@/components/repository-setup/setup-checklist";
 import { Section } from "@/components/settings/fields";
 import { ErrorState, Loading } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import type { RepositorySetup } from "@/lib/repository-setup";
 
@@ -17,15 +18,12 @@ import type { RepositorySetup } from "@/lib/repository-setup";
 function SyncLabels({ project }: { project: string }) {
   const queryClient = useQueryClient();
   const sync = useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST("/api/v1/projects/{project}/labels/sync", {
-        params: { path: { project } },
-      });
-      if (error) {
-        throw refusal(error, response);
-      }
-      return data;
-    },
+    mutationFn: () =>
+      answered(
+        api.POST("/api/v1/projects/{project}/labels/sync", {
+          params: { path: { project } },
+        }),
+      ),
     onSuccess: () => queryClient.invalidateQueries(repositorySetupQuery(project)),
   });
   return (
@@ -47,7 +45,7 @@ function SyncLabels({ project }: { project: string }) {
           {sync.data.changed} of {sync.data.labels.length} labels changed
         </p>
       )}
-      {sync.isError && <ErrorState message={`Could not sync the labels: ${sync.error.message}`} />}
+      <ActionError error={sync.error} what="sync the labels" />
     </div>
   );
 }
@@ -65,7 +63,8 @@ export function RepositorySetupSections({ project }: { project: string }) {
   if (setup.isError) {
     return (
       <ErrorState
-        message="Could not read the repository setup."
+        message="Could not read the repository setup"
+        error={setup.error}
         onRetry={() => void setup.refetch()}
       />
     );

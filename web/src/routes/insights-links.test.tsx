@@ -89,6 +89,7 @@ test("cost per day opens a day's runs most expensive first; human actions and to
   expect(drillOf(day)).toEqual({ ...WINDOW, cost_day: "2026-11-27", sort: "cost" });
   expect(drillOf(cost.getByRole("link", { name: "Daily cost" }))).toEqual({
     ...WINDOW,
+    range_time: "cost",
     sort: "cost",
   });
   expect(cost.queryByRole("link", { name: "7-day average" })).toBeNull();

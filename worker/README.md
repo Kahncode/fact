@@ -55,6 +55,7 @@ Run the tests of what you changed; the full suite is CI's. The rules for tests a
 - No activity runs longer than one poll. A wait is polls with timers or retries between them. The one exception is `wait_for_answer`, which polls inside one long activity until a maintainer answers.
 - No activity, harness or helper reads a run's experiments. Workflow code reads them and passes what a step needs.
 - A refusal or a failure the workflow handles is an `ApplicationError` or a returned outcome. Any other exception is reported as a bug.
+- An activity checks the factory API's answer with `fact.worker.factory_api.accepted`, and passes a `GitHubError` to `fact.worker.github_errors.raise_for_github`. It never lists final statuses of its own; a status with a meaning of its own is read first ([refused calls](../docs/as-built/workers.md#refused-calls)).
 - A control activity that posts carries a hidden marker, so a retry never posts twice.
 
 ### Credentials

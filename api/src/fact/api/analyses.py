@@ -1,14 +1,17 @@
 """
-An experiment's analyses (`docs/spec/experiments.md`, Experiments: Analysis is an agent).
+Analyses, of an experiment or a comparison (`docs/spec/experiments.md`, Analysis is an agent; `docs/spec/benchmarks.md`).
 
 Each experiment of a project has an *analysis task*, an internal task of the project,
 `fact:<project>/analyze-<experiment>` (`fact.core.tasks.analyze_task_name`), made at its first analysis, its workflow
 fact's built-in `analyze`. Its runs are the project's own, as AI edit's are (`runs.built_in`: its pool, its cost), in a
-light workspace of its home; never ready for the scheduler, never in the Tasks list. A run of it reads the experiment (`GET /runner/runs/{id}/experiment`) and records its report as its `report`
-output (`fact.core.experiments.ExperimentReport`); an experiment's reports are those outputs, newest first.
+light workspace of its home; never ready for the scheduler, never in the Tasks list. A run of it reads the experiment
+(`GET /runner/runs/{id}/experiment`) and records its report as its `report` output
+(`fact.core.experiments.ExperimentReport`); an experiment's reports are those outputs, newest first. A comparison has one
+too, `fact:<project>/analyze-comparison.<id>`: its run reads the comparison (`GET /runner/runs/{id}/comparison`) and its
+reports are read in `fact.api.comparison_reports`.
 
-**Analyze** (`POST /projects/{project}/experiments/{name}/analyze`) and the experiment's `analyze` cron ask for one,
-which starts (`start_analysis`) once the experiment's scorers are done (`fact.api.analysis_requests`). A task keeps one
+**Analyze** (`POST /projects/{project}/experiments/{name}/analyze`, `.../comparisons/{id}/analyze`), the experiment's
+`analyze` cron and a comparison that finished ask for one, which starts (`start_analysis`) once its scorers are done (`fact.api.analysis_requests`). A task keeps one
 run at a time: an analysis going makes another start 409.
 """
 
@@ -24,7 +27,7 @@ from fact.core.experiments import NAME_PATTERN, REPORT_KEY, ExperimentReport
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import analyze_task_name, internal_key
+from fact.core.tasks import analyze_comparison_name, analyze_task_name, internal_key
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +39,30 @@ _EXPERIMENT_NAME = re.compile(NAME_PATTERN)
 
 TITLE = "Analyze experiment {experiment} of {project}"
 BODY = "Analyze experiment `{experiment}` of project {project}: its exposed runs per arm, and recommend what to do."
+COMPARISON_TITLE = "Report on comparison {id} of experiment {experiment} of {project}"
+COMPARISON_BODY = (
+    "Report on comparison {id} of experiment `{experiment}` of project {project}: rank its variants and the default, and"
+    " name the next step."
+)
+
+
+@dataclass(frozen=True)
+class Analysed:
+    """What an analysis is of, as its task says: an experiment, or one comparison."""
+
+    task_name: str
+    title: str
+    body: str
+
+
+def analysed(project: str, experiment: str, comparison_id: int | None = None) -> Analysed:
+    """Return what an analysis of `experiment` is of, or of its comparison `comparison_id`."""
+    if comparison_id is None:
+        names = {"experiment": experiment, "project": project}
+        return Analysed(analyze_task_name(experiment), TITLE.format(**names), BODY.format(**names))
+    names = {"id": comparison_id, "experiment": experiment, "project": project}
+    name = analyze_comparison_name(comparison_id)
+    return Analysed(name, COMPARISON_TITLE.format(**names), COMPARISON_BODY.format(**names))
 
 
 @dataclass(frozen=True)
@@ -60,18 +87,18 @@ def experiment_of(task_key: str, project: str) -> str | None:
     return name if _EXPERIMENT_NAME.fullmatch(name) else None
 
 
-async def analysis_task(session: AsyncSession, project: str, experiment: str) -> MirroredTask:
-    """Return the experiment's analysis task, made (and committed) the first time."""
-    key = analysis_key(project, experiment)
+async def analysis_task(session: AsyncSession, project: str, of: Analysed) -> MirroredTask:
+    """Return the analysis task, made (and committed) the first time."""
+    key = internal_key(project, of.task_name)
     if (row := await find(session, key)) is not None:
         return row
     try:
         return await create_internal_task(
             session,
             project,
-            analyze_task_name(experiment),
-            title=TITLE.format(experiment=experiment, project=project),
-            body=BODY.format(experiment=experiment, project=project),
+            of.task_name,
+            title=of.title,
+            body=of.body,
             work_type="chore",
             priority="low",
             workflow=ANALYZE_WORKFLOW,
@@ -88,16 +115,16 @@ async def start_analysis(  # noqa: PLR0913 - the start and who asked for it
     state: State,
     session: AsyncSession,
     project: str,
-    experiment: str,
+    of: Analysed,
     *,
     user: int | None = None,
     by_cron: bool = False,
 ) -> RunStarted:
-    """Start a run of the experiment's analysis task, a person's start unless `by_cron`; refusals raise `HTTPException`."""
-    task = await analysis_task(session, project, experiment)
+    """Start a run of the analysis task, a person's start unless `by_cron`; refusals raise `HTTPException`."""
+    task = await analysis_task(session, project, of)
     body = RunStart(task_key=task.key, project=project, override_deps=True, scheduled=by_cron)
     started = await start_task(state, body, session, user=user)
-    log.info("experiment_analysis_started", project=project, experiment=experiment, run_id=started.run_id)
+    log.info("analysis_started", project=project, task_key=task.key, run_id=started.run_id)
     return started
 
 

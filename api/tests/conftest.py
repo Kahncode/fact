@@ -136,7 +136,8 @@ async def app(settings: Settings, sqlite_template: Path, monkeypatch: pytest.Mon
         settings.db_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(sqlite_template, settings.db_path)  # at head: the start's migration finds nothing to do
     monkeypatch.setattr("fact.api.app.register_active", _registers_none)  # nor at its start
-    application = create_app(settings)
+    # No built UI, as in CI: a checkout's own `web/dist` would answer `index.html` where a test expects a 404.
+    application = create_app(settings, ui_dist=settings.data_dir / "no-ui")
     async with application.router.lifespan_context(application):
         # A run ending starts the next task in the background: it must not reach a real Temporal.
         application.state.temporal = NoTemporal()

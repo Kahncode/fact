@@ -1,6 +1,9 @@
+import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
-import { refusalText } from "@/api/refusal";
+import { api } from "@/api/client";
+import { answered, done, refusalText } from "@/api/refusal";
+import { http, server } from "@/test/server";
 
 const status = (code: number, statusText = "") => ({ status: code, statusText });
 
@@ -63,4 +66,47 @@ test.each<[string, unknown, number, string]>([
   ],
 ])("%s", (_case, error, code, text) => {
   expect(refusalText(error, status(code))).toBe(text);
+});
+
+/** A read and a write of the typed client, answered by `answer`. */
+function serve(answer: () => Response) {
+  server.use(
+    http.get("/api/v1/artifacts/{key}", ({ response }) => response.untyped(answer())),
+    http.post("/api/v1/auth/logout", ({ response }) => response.untyped(answer())),
+  );
+  return {
+    read: () =>
+      api.GET("/api/v1/artifacts/{key}", { params: { path: { key: "note" } }, parseAs: "text" }),
+    write: () => api.POST("/api/v1/auth/logout"),
+  };
+}
+
+test.each(["a note", ""])("answered gives the data, an empty string too: %j", async (body) => {
+  const { read } = serve(() => new HttpResponse(body));
+  expect(await answered(read())).toBe(body);
+});
+
+test("no content is an answer to done, and no data to answered", async () => {
+  const { read, write } = serve(() => new HttpResponse(null, { status: 204 }));
+  await expect(done(write())).resolves.toBeUndefined();
+  await expect(answered(read())).rejects.toThrow("the API answered 204");
+});
+
+test.each<[string, () => Response, string]>([
+  [
+    "with a detail",
+    () => HttpResponse.json({ detail: "no such run" }, { status: 404 }),
+    "no such run",
+  ],
+  [
+    "with an empty body, for which the client gives no error",
+    () => new HttpResponse(null, { status: 502, headers: { "Content-Length": "0" } }),
+    "the API answered 502 Bad Gateway",
+  ],
+])("a refusal %s is thrown, after the words given", async (_case, answer, reason) => {
+  const { read, write } = serve(answer);
+  await expect(answered(read(), "could not load the note")).rejects.toThrow(
+    `could not load the note: ${reason}`,
+  );
+  await expect(done(write())).rejects.toThrow(reason);
 });

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 const MARGIN_PX = 16;
 const MIN_PX = 240;
@@ -16,13 +17,17 @@ function visibleBottom(): number {
 /**
  * Calls `moved` when what stands above `element` appears, goes or changes size, up to the page itself. The page's own
  * size does not tell: it stays the window's while its content is shorter, as under a phone's open keyboard.
+ *
+ * What appears or goes is answered at once (`flushSync`): an update left to React's scheduler can come after a paint,
+ * which shows the pane at its old height, its bottom moved down with what appeared, and a press on a field or a handle
+ * docked there misses once the height catches up.
  */
 function watchAbove(element: Element, moved: () => void): () => void {
   const sizes = new ResizeObserver(moved);
   const siblings = new MutationObserver(() => {
     sizes.disconnect();
     observeSizes();
-    moved();
+    flushSync(moved);
   });
   const observeSizes = () => {
     sizes.observe(document.body);

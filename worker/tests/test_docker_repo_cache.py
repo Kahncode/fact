@@ -76,9 +76,7 @@ def runner(settings: Settings, image: str, pool: RunnerPool) -> DockerRunner:
 
 def _spec(run_id: str) -> WorkspaceSpec:
     repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch=BRANCH)
-    return WorkspaceSpec(
-        run_id=run_id, task_key="fact:acme/plan-1", repos=[repo], light=True, shallow=True, sandbox="tiny"
-    )
+    return WorkspaceSpec(run_id=run_id, task_key="fact:acme/plan-1", repos=[repo], light=True, sandbox="tiny")
 
 
 async def _exit(runner: DockerRunner, handle: WorkspaceHandle, script: str) -> tuple[int, str]:
@@ -134,7 +132,7 @@ async def test_the_clone_in_the_sandbox_runs_holding_the_cache_volume_s_lock(
     real_clone = docker_clones.clone
     held: list[bool] = []
 
-    async def clone(git: Git, checkout: CachedCheckout, identity: tuple[str, str], *, blobless: bool) -> bool:
+    async def clone(git: Git, checkout: CachedCheckout, identity: tuple[str, str]) -> bool:
         try:
             await lock.acquire(timeout=0)
         except Timeout:
@@ -142,7 +140,7 @@ async def test_the_clone_in_the_sandbox_runs_holding_the_cache_volume_s_lock(
         else:
             await lock.release()
             held.append(False)
-        return await real_clone(git, checkout, identity, blobless=blobless)
+        return await real_clone(git, checkout, identity)
 
     monkeypatch.setattr(docker_clones, "clone", clone)
     await runner.prepare(_spec(run_id))

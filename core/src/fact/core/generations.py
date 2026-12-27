@@ -21,6 +21,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from fact.core.activity_contract import workflow_queue
+from fact.core.atomic_files import write_whole
 from fact.core.builtin_workflows import builtin_queue
 
 GENERATIONS_SUBDIR = Path("run") / "generations"
@@ -156,12 +157,8 @@ def read(directory: Path, generation_id: str) -> Generation:
 
 def write(directory: Path, generation: Generation) -> None:
     """Write the record atomically, so a reader never sees half of it."""
-    directory.mkdir(parents=True, exist_ok=True)
-    path = _path(directory, generation.id)
-    tmp = path.with_name(f".{path.name}.tmp")
     body = {k: v for k, v in asdict(generation).items() if k != "id"}
-    tmp.write_text(json.dumps(body, indent=2, sort_keys=True), encoding="utf-8", newline="\n")
-    tmp.replace(path)
+    write_whole(_path(directory, generation.id), json.dumps(body, indent=2, sort_keys=True).encode())
 
 
 def all_generations(directory: Path) -> list[Generation]:

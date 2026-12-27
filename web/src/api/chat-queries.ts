@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered, done } from "@/api/refusal";
 
 // Chats (docs/spec/ui-chats.md, Chats): a project's unsettled chats, or every project's, newest message
 // first, how many are the person's turn, and marking one read as it is opened. The keys start with `runs`, so a run
@@ -12,13 +12,12 @@ import { refusal } from "@/api/refusal";
 export function chatsQuery(project: string | undefined) {
   return queryOptions({
     queryKey: ["runs", "chats", project ?? null],
-    queryFn: async () => {
-      const { data, error, response } = project
-        ? await api.GET("/api/v1/projects/{project}/chats", { params: { path: { project } } })
-        : await api.GET("/api/v1/chats");
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        project
+          ? api.GET("/api/v1/projects/{project}/chats", { params: { path: { project } } })
+          : api.GET("/api/v1/chats"),
+      ),
   });
 }
 
@@ -30,10 +29,11 @@ export function yourTurnCountQuery(project: string | undefined) {
   return queryOptions({
     queryKey: ["runs", "chat-count", project ?? null],
     queryFn: async () => {
-      const { data, error, response } = project
-        ? await api.GET("/api/v1/projects/{project}/chat-count", { params: { path: { project } } })
-        : await api.GET("/api/v1/chat-count");
-      if (!response.ok || !data) throw refusal(error, response);
+      const data = await answered(
+        project
+          ? api.GET("/api/v1/projects/{project}/chat-count", { params: { path: { project } } })
+          : api.GET("/api/v1/chat-count"),
+      );
       return data.your_turn;
     },
   });
@@ -43,12 +43,12 @@ export function yourTurnCountQuery(project: string | undefined) {
 export function useMarkChatRead() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (runId: string) => {
-      const { error, response } = await api.POST("/api/v1/runs/{run_id}/chat/read", {
-        params: { path: { run_id: runId } },
-      });
-      if (!response.ok) throw refusal(error, response);
-    },
+    mutationFn: (runId: string) =>
+      done(
+        api.POST("/api/v1/runs/{run_id}/chat/read", {
+          params: { path: { run_id: runId } },
+        }),
+      ),
     onSuccess: () => client.invalidateQueries({ queryKey: ["runs", "chats"] }),
   });
 }

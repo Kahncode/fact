@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import IO
 
+from fact.core.atomic_files import write_whole
 from fact.core.harness_protocol import (
     EVENTS_ENV,
     REQUEST_ENV,
@@ -71,10 +72,7 @@ def instructions_file(root: Path, text: str) -> Path:
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
     path = root.joinpath(*INSTRUCTIONS_DIR, f"{digest}.md")
     if not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        partial = path.with_name(f"{path.name}.partial")
-        partial.write_text(text, encoding="utf-8", newline="")
-        partial.replace(path)
+        write_whole(path, text.encode())
     return path
 
 
@@ -130,8 +128,5 @@ class Events:
 
 
 def write_result(result: HarnessResult) -> None:
-    """Write the result whole, through a partial file, so the runner never reads half of one."""
-    path = _path(RESULT_ENV)
-    partial = path.with_name(f"{path.name}.partial")
-    partial.write_text(json.dumps(result.model_dump(mode="json")), encoding="utf-8")
-    partial.replace(path)
+    """Write the result whole, so the runner never reads half of one."""
+    write_whole(_path(RESULT_ENV), json.dumps(result.model_dump(mode="json")))

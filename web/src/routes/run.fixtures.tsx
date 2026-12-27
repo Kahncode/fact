@@ -72,6 +72,7 @@ export const RUN: Schemas["RunDetail"] = {
   outputs: [],
   prs: [],
   handoff_ref: null,
+  can_benchmark: false,
   manifest: [
     { id: "implement", label: "Implement", executor: "agent", place: "main_path" },
     { id: "checks", label: "Checks", executor: "shell", place: "main_path", loops_to: "implement" },
@@ -100,16 +101,16 @@ export const RUN: Schemas["RunDetail"] = {
 };
 
 /**
- * The run's API; `queued` is what the status query lists still queued, `steering` every instruction with where it is
- * (none: a run of an older version), and the POSTs received are returned.
+ * The run's API; `steering` is every instruction the status query lists, with where it is, one sent here added queued.
+ * The POSTs received are returned.
  */
-export function serve(queued: string[] = [], steering: Schemas["SteeringStatus"][] = []) {
+export function serve(steering: Schemas["SteeringStatus"][] = []) {
   const posts: { path: string; body: unknown }[] = [];
   server.use(
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(RUN)),
     http.get("/api/v1/runs/{run_id}/moves", ({ response }) => response(200).json([])),
     http.get("/api/v1/runs/{run_id}/status", ({ response }) =>
-      response(200).json({ stage: "implement", attempt: 2, instructions: [...queued], steering }),
+      response(200).json({ stage: "implement", attempt: 2, steering: [...steering] }),
     ),
     http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
     serveOutput("transcript", []).handler,
@@ -122,7 +123,13 @@ export function serve(queued: string[] = [], steering: Schemas["SteeringStatus"]
     http.post("/api/v1/runs/{run_id}/instructions", async ({ request, response }) => {
       const body = await request.json();
       posts.push({ path: "instructions", body });
-      queued.push(body.text);
+      steering.push({
+        id: `i${String(steering.length + 1)}`,
+        text: body.text,
+        author: "octo",
+        at: "2026-11-01T10:20:00Z",
+        state: "queued",
+      });
       return response(200).json({ run_id: "r1", human_touches: 1 });
     }),
   );

@@ -48,6 +48,7 @@ def _model(row: PoolPauseRow) -> PoolPause:
         since=row.since,
         file=row.file,
         line=row.line,
+        home_sha=row.home_sha,
     )
 
 
@@ -106,7 +107,7 @@ async def _put(  # noqa: PLR0913 - what a pause is made of
     *,
     only_later: bool,
     anew: bool,
-    where: tuple[str | None, int | None] = (None, None),
+    where: tuple[str | None, int | None, str | None] = (None, None, None),
 ) -> tuple[PoolPause, bool]:
     """Do what `set_pause` says in the caller's transaction, which it commits."""
     ends, at = NO_END if until is None else _aware(until), now()
@@ -119,7 +120,7 @@ async def _put(  # noqa: PLR0913 - what a pause is made of
     going = not anew and row.paused_until is not None and (row.no_end or _aware(row.paused_until) > at)
     row.since = _aware(row.since or row.set_at) if going else at  # one pause follows another: paused since then
     row.paused_until, row.no_end, row.reason, row.set_by, row.set_at = ends, until is None, reason, set_by, at
-    row.file, row.line = where
+    row.file, row.line, row.home_sha = where
     return _model(row), True
 
 
@@ -130,12 +131,13 @@ async def pause_misconfigured(  # noqa: PLR0913 - what a pause is made of
     run: Run,
     detail: dict[str, Any],
     *,
-    where: tuple[str | None, int | None] = (None, None),
+    where: tuple[str | None, int | None, str | None] = (None, None, None),
 ) -> tuple[PoolPause, bool]:
     """
     Pause the pool until a person resumes it; return the pause, and whether it says more.
 
-    It is for a runner configuration error, or for a workflow code error raised at `where` (its file and line).
+    It is for a runner configuration error, or for a workflow code error raised at `where` (its file,
+    line, and the home commit holding that file, None when the home does not).
 
     False when it was paused for this very reason already, as by another run on the same machine. One that says more is
     in the pool's audit log with `detail`, as what a step of `run` raised, in the same transaction as the pause.

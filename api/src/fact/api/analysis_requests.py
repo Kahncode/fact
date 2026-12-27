@@ -1,5 +1,5 @@
 """
-Analyze scores first (`docs/spec/experiments.md`, Analysis is an agent).
+Analyses score first (`docs/spec/experiments.md`, Analysis is an agent), of an experiment or a comparison.
 
 `request_analysis`, for Analyze and the `analyze` cron, stores what it asks for (`AnalysisRequest`): the experiment's
 runs that had ended, scored once by each scorer it lists. They wait for their scorers in the usual batches
@@ -10,12 +10,16 @@ A scorer that takes no scoring run until a person acts (the failure cap, `fact:n
 longer has, holds nothing back (`_scoring`): the analysis starts with the scores there are, and is told how many runs
 each scorer left without one (`ExperimentData.unscored`).
 
+A comparison's report is asked for by the comparison itself as it finishes (`fact.api.comparison_steps.settle`, in the
+transaction that ends it, so once), or by a person for one that ended otherwise. It waits for the comparison's runs still
+going and those its scorers have left to score, then starts as an experiment's does.
+
 The cron is read at each full sync pass (`start_due_analyses`): it asks when it fired since the experiment's last
 analysis, or since its first exposure when it has none. Its analysis is the scheduler's start.
 
 `start_scored` runs whenever a run of the project ends, before its slot is filled, and at each full sync pass, which
 makes up for a restart of the API, a scorer deleted or held meanwhile, and a start refused. One analysis of an
-experiment is asked for at a time: 409 while its scoring or its run is going, the first kept by a unique index.
+experiment, or of a comparison, is asked for at a time: 409 while its scoring or its run is going, the first kept by a unique index.
 """
 
 from collections.abc import Sequence
@@ -24,7 +28,7 @@ from datetime import UTC, datetime
 from http import HTTPStatus
 
 from croniter import croniter
-from fact.api.analyses import analysis_key, start_analysis
+from fact.api.analyses import Analysed, analysed, analysis_key, start_analysis
 from fact.api.background_waiting import GOING, scoring_hold
 from fact.api.experiments import declared
 from fact.api.projects import ref_of
@@ -36,6 +40,8 @@ from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
 from fact.core.scorers import ScorerRow
+from fact.core.settings import Settings
+from fact.core.tasks import internal_key
 from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -53,27 +59,31 @@ class Analysis:
     runs_left: int = 0
 
 
-async def _scoring(state: State, session: AsyncSession, project: str, request: AnalysisRequest) -> list[ScorerRow]:
+async def _scoring(
+    settings: Settings, session: AsyncSession, project: str, request: AnalysisRequest
+) -> list[ScorerRow]:
     """Return the request's scorers that can score its runs now: still defined, and held by nothing but a run going."""
     query = select(ScorerRow).where(
         ScorerRow.project_id == request.project_id,
         ScorerRow.name.in_(request.scorers),
         ScorerRow.deleted_at.is_(None),
     )
-    cap = state.settings.concurrency.max_failed_runs
+    cap = settings.concurrency.max_failed_runs
     scorers = list(await session.scalars(query))
     return [each for each in scorers if await scoring_hold(session, each, project, cap) in {"", GOING}]
 
 
-async def _left(state: State, session: AsyncSession, project: str, request: AnalysisRequest) -> int:
-    return await runs_to_analyse(session, request, await _scoring(state, session, project, request))
+async def _left(settings: Settings, session: AsyncSession, project: str, request: AnalysisRequest) -> int:
+    return await runs_to_analyse(session, request, await _scoring(settings, session, project, request))
 
 
-async def runs_left(state: State, session: AsyncSession, project: Project, experiment: str) -> int | None:
-    """Return how many runs are left to score before the experiment's analysis; None when none waits for scores."""
+async def runs_left(
+    settings: Settings, session: AsyncSession, project: Project, experiment: str, comparison_id: int | None = None
+) -> int | None:
+    """Return how many runs are left before the analysis of the experiment, or of its comparison; None: none waits."""
     for request in await waiting_requests(session, project.id):
-        if request.experiment == experiment:
-            return await _left(state, session, project.name, request)
+        if (request.experiment, request.comparison_id) == (experiment, comparison_id):
+            return await _left(settings, session, project.name, request)
     return None
 
 
@@ -86,37 +96,41 @@ async def request_analysis(  # noqa: PLR0913 - the analysis and who asked for it
     *,
     user: int | None = None,
     by_cron: bool = False,
+    comparison_id: int | None = None,
 ) -> Analysis:
-    """Have the experiment's scorers score what they never did, then analyse it; `HTTPException` when refused."""
-    name = project.name
-    if await runs_left(state, session, project, experiment) is not None:
-        raise _going(experiment)
-    if await active_run_id(session, name, analysis_key(name, experiment)) is not None:
-        raise _going(experiment)
+    """Have the scorers score what they never did, then analyse it, or its comparison; `HTTPException` when refused."""
+    name, settings = project.name, state.settings
+    of = analysed(name, experiment, comparison_id)
+    if await runs_left(settings, session, project, experiment, comparison_id) is not None:
+        raise _going(experiment, comparison_id)
+    if await active_run_id(session, name, internal_key(name, of.task_name)) is not None:
+        raise _going(experiment, comparison_id)
     request = AnalysisRequest(
         project_id=project.id,
         experiment=experiment,
+        comparison_id=comparison_id,
         scorers=list(scorers),
         requested_by=user,
         by_cron=by_cron,
         requested_at=utcnow(),
     )
-    left = await _left(state, session, name, request)
+    left = await _left(settings, session, name, request)
     if not left:
-        started = await start_analysis(state, session, name, experiment, user=user, by_cron=by_cron)
+        started = await start_analysis(state, session, name, of, user=user, by_cron=by_cron)
         return Analysis(run_id=started.run_id)
     session.add(request)
     try:
         await session.commit()
     except IntegrityError as exc:  # asked twice at the same moment: the first is kept
         await session.rollback()
-        raise _going(experiment) from exc
-    log.info("experiment_analysis_scores_first", project=name, experiment=experiment, runs=left)
+        raise _going(experiment, comparison_id) from exc
+    log.info("analysis_scores_first", project=name, experiment=experiment, comparison=comparison_id, runs=left)
     return Analysis(run_id=None, runs_left=left)
 
 
-def _going(experiment: str) -> HTTPException:
-    return HTTPException(HTTPStatus.CONFLICT, f"An analysis of experiment {experiment} is already going")
+def _going(experiment: str, comparison_id: int | None) -> HTTPException:
+    of = f"experiment {experiment}" if comparison_id is None else f"comparison {comparison_id}"
+    return HTTPException(HTTPStatus.CONFLICT, f"An analysis of {of} is already going")
 
 
 async def start_scored(state: State, project: str | None = None) -> list[str]:
@@ -125,7 +139,7 @@ async def start_scored(state: State, project: str | None = None) -> list[str]:
         select(AnalysisRequest.id, Project.name)
         .join(Project, Project.id == AnalysisRequest.project_id)
         .where(AnalysisRequest.run_id.is_(None))
-        # the scheduler starts nothing in a paused project; what a person asked for goes on
+        # fact starts nothing by itself in a paused project; what a person asked for goes on
         .where(or_(AnalysisRequest.by_cron.is_(False), Project.paused.is_(False)))
         .order_by(AnalysisRequest.id)
     )
@@ -143,18 +157,18 @@ async def _start_one(state: State, request_id: int, project: str) -> str | None:
         request = await session.get(AnalysisRequest, request_id)
         if request is None or request.run_id is not None:
             return None
-        experiment, user, by_cron = request.experiment, request.requested_by, request.by_cron
+        of, user, by_cron = _of(project, request), request.requested_by, request.by_cron
         if (run_id := await _run_since(session, project, request)) is not None:
             request.run_id = run_id  # started by a call that ended before it could say so
             await session.commit()
             return None
-        if await _left(state, session, project, request):
+        if await _left(state.settings, session, project, request):
             return None
     try:
         async with state.sessions() as session:
-            run_id = (await start_analysis(state, session, project, experiment, user=user, by_cron=by_cron)).run_id
+            run_id = (await start_analysis(state, session, project, of, user=user, by_cron=by_cron)).run_id
     except HTTPException as exc:
-        log.info("experiment_analysis_skipped", project=project, experiment=experiment, detail=exc.detail)
+        log.info("analysis_skipped", project=project, task_name=of.task_name, detail=exc.detail)
         return None
     async with state.sessions() as session:
         if (request := await session.get(AnalysisRequest, request_id)) is not None:
@@ -163,13 +177,17 @@ async def _start_one(state: State, request_id: int, project: str) -> str | None:
     return run_id
 
 
+def _of(project: str, request: AnalysisRequest) -> Analysed:
+    return analysed(project, request.experiment, request.comparison_id)
+
+
 async def _run_since(session: AsyncSession, project: str, request: AnalysisRequest) -> str | None:
     """Return the analysis run made since the request; a start Temporal refused (ended, never started) is none."""
     query = (
         select(Run.id)
         .where(
             Run.project_id == request.project_id,
-            func.lower(Run.task_key) == analysis_key(project, request.experiment).lower(),
+            func.lower(Run.task_key) == internal_key(project, _of(project, request).task_name).lower(),
             Run.created_at >= request.requested_at,
             counts_as_run(),
         )

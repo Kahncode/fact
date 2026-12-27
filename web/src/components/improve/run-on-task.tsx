@@ -4,6 +4,7 @@ import { useRunExperiment } from "@/api/improve-queries";
 import { LIMITS } from "@/api/limits";
 import { Icon } from "@/components/icons";
 import { TaskPicker } from "@/components/tasks/task-picker";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -81,11 +82,7 @@ export function RunOnTaskForm({
       <p className="text-sm text-muted-foreground">
         This is a live run: it opens a PR and can merge it.
       </p>
-      {run.error && (
-        <p role="alert" className="text-sm text-status-failed">
-          Could not start the run: {run.error.message}
-        </p>
-      )}
+      <ActionError error={run.error} what="start the run" />
       <div className="flex gap-2">
         <Button writes type="submit" size="sm" disabled={!ready} pending={run.isPending}>
           <Icon name="start" />

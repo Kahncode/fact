@@ -21,7 +21,7 @@ export function TaskContext({ project, taskKey }: { project: string; taskKey: st
         query={task}
         source="the task tracker"
         loading="Loading the task…"
-        failed={`Could not load ${taskKey}.`}
+        failed={`Could not load ${taskKey}`}
       >
         {(detail, { placeholder, note }) => (
           <>

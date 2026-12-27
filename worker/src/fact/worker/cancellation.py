@@ -3,8 +3,10 @@ Why an activity was cancelled, for the step it was running.
 
 Temporal tells an activity it was cancelled by raising `CancelledError` in it, and says why only through
 `activity.cancellation_details()`. A person's Stop (the workflow's cancellation, passed on to the running activity) is
-`cancel_requested`: the step ended `stopped`, which is not a failure. Every other cause (the worker shutting down, a
-timeout, a pause, a reset, an activity the server no longer knows) leaves the step `failed_error`, but names its cause.
+`cancel_requested`: the step ended `stopped`, which is not a failure. So is a chat's first turn that starts over with
+a message sent before its reply (`fact.sdk.interactive_early`), which nothing here tells from a Stop. Every other
+cause (the worker shutting down, a timeout, a pause, a reset, an activity the server no longer knows) leaves the step
+`failed_error`, but names its cause.
 """
 
 from dataclasses import asdict, dataclass
@@ -39,7 +41,9 @@ def cancellation(exc: BaseException | None = None) -> Cancelled:
         if getattr(details, flag):
             return Cancelled(StepOutcome.FAILED_ERROR, f"cancelled: {why}", detail)
     if details.cancel_requested:
-        message = "stopped: the run was stopped, see its handoff note for the reason"
+        message = (
+            "stopped: the run was stopped (its handoff note says why), or its first turn starts over with a message"
+        )
         return Cancelled(StepOutcome.STOPPED, message, detail)
     return Cancelled(StepOutcome.FAILED_ERROR, "cancelled: Temporal gave no reason", detail)
 

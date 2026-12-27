@@ -91,7 +91,7 @@ def fake_app(github: BranchGitHub, monkeypatch: pytest.MonkeyPatch) -> FakeApp:
 async def _pass(app: FastAPI, fake: FakeApp) -> None:
     """Do what a task sync pass does for it: read the stale repositories, then keep every project's Inbox."""
     async with app.state.sessions() as session:
-        await read_stale(session, fake)  # type: ignore[arg-type] - the fake answers what the read calls
+        await read_stale(session, fake)
         await keep_all(app.state.settings, session)
 
 
@@ -127,6 +127,9 @@ async def test_a_red_branch_is_one_item_updated_while_red_kept_while_running_and
     assert "- check: https://ci.test/check" in problem["detail"]
     assert "- ci/other: https://other.test/1" in problem["detail"]
     assert "web" not in problem["detail"]
+    assert problem["headline"] == f"`main` is red in {REPO}"  # its line's parts, as data
+    assert problem["commit"] == {"text": RED[:7], "url": f"https://github.com/{REPO}/commit/{RED}"}
+    assert {"text": "check", "url": "https://ci.test/check"} in problem["checks"]
     [item] = await _items(client)
     assert item["body"] == problem["detail"]
 

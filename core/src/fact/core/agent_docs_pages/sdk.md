@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.32.0: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.35.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -167,6 +167,26 @@ Path globs (repository-relative, `**` spans folders) whose change raises a signa
 ambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews
 it, whatever the step's `on_green`.
 
+## `ComparisonData`
+
+```python
+class ComparisonData(*, project: <class 'str'>, comparison: <class 'int'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: list[str], payloads: dict[str, dict[str, typing.Any]] = <factory>, ending: <class 'str'>, end_reason: str | None = None, runs_each: <class 'int'>, too_few_runs: <class 'bool'> = False, scorers: list[str] = <factory>, unscored: dict[str, int] = <factory>, results: list[fact.core.comparison_data.ArmResult] = <factory>, tasks: list[fact.core.comparison_data.TaskResults] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None
+```
+
+Everything a comparison's analysis reads.
+
+Members:
+
+- `arms`: `property -> list[str]`
+
+## `ComparisonReport`
+
+```python
+class ComparisonReport(*, next_step: typing.Literal['ship', 'try_live', 'run_more', 'drop'], best_variant: <class 'str'>, summary: typing.Annotated[str, MinLen(min_length=1)], ranking: typing.Annotated[list[fact.core.comparison_data.RankedVariant], MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None
+```
+
+An analysis run's `report` output on a comparison: the arms ranked, and one next step.
+
 ## `ExperimentData`
 
 ```python
@@ -178,7 +198,7 @@ Everything an analysis reads: the experiment's declaration, its arms, its expose
 ## `ExperimentReport`
 
 ```python
-class ExperimentReport(*, recommendation: typing.Literal['continue', 'ship', 'stop'], confidence: typing.Literal['directional', 'moderate', 'strong'], summary: typing.Annotated[str, MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None
+class ExperimentReport(*, recommendation: typing.Literal['continue', 'ship', 'drop'], confidence: typing.Literal['directional', 'moderate', 'strong'], summary: typing.Annotated[str, MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None
 ```
 
 An analysis run's `report` output: what changed, how sure it is and what it recommends.
@@ -223,7 +243,7 @@ An async function of the run that returns the harness of the session about to st
 ## `Interactive`
 
 ```python
-class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None) -> None
+class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False) -> None
 ```
 
 A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
@@ -235,6 +255,10 @@ clones restored to their heads at the turn's start and pushes nothing, and the p
 `check`, a `Script` the workflow declares as a stage too, runs after each turn (its checkpoint done): whether it
 passed is on the session's status, and a commit is refused until the last one passed (instead of the agent saying
 its plan is complete). `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
+
+`discusses_first`: the chat starts as a discussion, whose turns may change no file at all (one that did is undone and
+pushes nothing), with no check and no commit, and may end as one. The person's `change` (an ending of the chat's,
+`fact.core.gates.SessionActionType.CHANGE`) makes `paths`, `check` and the commit hold from its own turn on.
 
 `choices` offers the person several harnesses by name, the first the default, instead of one `harness`
 (`fact.sdk.interactive_choices`): each must declare `resume`.
@@ -277,23 +301,6 @@ class PRDescription(*, title: <class 'str'>, body: <class 'str'>) -> None
 
 A PR's title and body, as the `describe` slot wrote them; the framework adds its footer to the body.
 
-## `PendingGate`
-
-```python
-class PendingGate(human: HumanSteps, gate: OpenGate, step_id: str | None) -> None
-```
-
-A gate opened beside the run's other stages (`HumanSteps.open_beside`, `FactWorkflow.open_gate`).
-
-Its answer is recorded as soon as it comes, so its step ends then, while the run goes on. `wait` returns the
-answer, and when it has not come yet waits for it as `gate` does: the run `waiting`, its slot and workspace given
-back (a long wait).
-
-Members:
-
-- `answered`: `property -> bool`
-- `wait`: `async def (self) -> GateAnswer`. Return the gate's answer, waiting for it (a long wait, the run `waiting`) if it has not come yet.
-
 ## `Proposal`
 
 ```python
@@ -330,6 +337,18 @@ Members:
 - `add_note`: `attribute: method_descriptor`. Add a note to the exception
 - `args`: `attribute: getset_descriptor`
 - `with_traceback`: `attribute: method_descriptor`. Set self.__traceback__ to tb and return self.
+
+## `ResultsAnswer`
+
+```python
+class ResultsAnswer(*, ending: fact.core.results_endings.ProposedEnding | None = None, title: str | None = None, body: <class 'str'> = '') -> None
+```
+
+What a results chat's agent answers beside its reply: the ending it proposes, then the PR of its change.
+
+Members:
+
+- `commit_refusal`: `def (self) -> str | None`. Say why Open PR cannot take it; None when it can.
 
 ## `Review`
 
@@ -413,6 +432,7 @@ Base class for scorers: `steps()` returns `Scores` per run id, reading `self.tar
 
 Members:
 
+- `analysed_comparison`: `async def (self) -> ComparisonData | None`. Read the comparison the analysis task names (fact's built-in `analyze`); None when it names an experiment.
 - `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts.
 - `answer_gate`: `def (self, answer: GateAnswer) -> None`. Answer an open gate: approve or reject, with a note. The validator refuses any other gate id.
 - `apply_proposal`: `async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult`. Write a proposal through the project's task source (the `apply_proposal` control activity).
@@ -430,22 +450,20 @@ Members:
 - `light_workspace`: `attribute: ClassVar[bool]`
 - `manifest`: `classmethod () -> list[dict[str, Any]]`. Return the stage manifest as plain data.
 - `notify_end`: `attribute: ClassVar[bool]`
-- `open_gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate`. Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
-- `record_report`: `async def (self, report: ExperimentReport) -> None`. Record an experiment's report and recommendation as the run's `report` output (fact's built-in `analyze`).
+- `record_report`: `async def (self, report: ExperimentReport | ComparisonReport) -> None`. Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`).
 - `rework`: `async def (self, context: str) -> Review | None`. Rework the change as a review asked (`context`, from its `review_reply` session), before `ChangeSet` pushes it.
 - `sandbox`: `attribute: ClassVar[str | None]`
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
 - `scorer_spec`: `attribute: ClassVar[ScorerSpec | None]`
 - `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
-- `shallow_clone`: `attribute: ClassVar[bool]`
 - `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: tuple`
 - `status`: `def (self) -> WorkflowStatus`
-- `steer`: `def (self, text: str) -> None`. Take a person's instruction without its author, as an older API sends it.
 - `steps`: `async def (self) -> dict[str, Scores]`. Score `self.targets`: return the scores of each run scored, by run id.
 - `targets`: `property -> list[ScoreTarget]`
+- `write_results`: `async def (self) -> None`. Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`).
 
 ## `Scores`
 
@@ -471,6 +489,8 @@ class Script(label: str, *, run: Sequence[str], input: type[I] | None = None, ou
 
 A command of the project's repository, run in the run's runner by the step protocol.
 
+`O` is what a call returns: the `output` model, None for a script that declares none.
+
 Members:
 
 - `asks`: `attribute: bool`
@@ -484,7 +504,7 @@ Members:
 - `needs_workspace`: `attribute: bool`
 - `parse`: `def (self, step: StepResult) -> tuple[O | None, StepResult]`. Validate a passed step's result against `output`; one that does not match makes the step `failed_error`.
 - `place`: `attribute: StagePlace`
-- `run_on`: `async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None`. Run the script on `value` (the `input` model) and return its result as the `output` model.
+- `run_on`: `async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O`. Run the script on `value` (the `input` model) and return its result as the `output` model, None without one.
 - `shares_stages`: `attribute: bool`
 - `step`: `async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]`. Run one attempt on `data` (the input as JSON data) and return its result, validated, with the step.
 
@@ -541,7 +561,7 @@ Enum where members are also (and must be) strings
 ## `TaskInfo`
 
 ```python
-class TaskInfo(*, key: <class 'str'>, source: typing.Literal['github', 'internal'], title: <class 'str'>, body: <class 'str'> = '', labels: tuple[str, ...] = (), type: typing.Literal['feature', 'chore', 'bug', 'onboard'] = 'feature', complexity: typing.Literal['trivial', 'standard', 'complex'] = 'standard', priority: typing.Literal['urgent', 'high', 'medium', 'low'] = 'medium', state: typing.Literal['needs_human', 'running', 'idea', 'ready', 'blocked', 'planned', 'closed'] = 'ready', parent: str | None = None, trigger: typing.Literal['scheduler', 'manual', 'plan', 'restart'] = 'scheduler') -> None
+class TaskInfo(*, key: <class 'str'>, source: typing.Literal['github', 'internal'], title: <class 'str'>, body: <class 'str'> = '', labels: tuple[str, ...] = (), type: typing.Literal['feature', 'chore', 'bug'] = 'feature', complexity: typing.Literal['trivial', 'standard', 'complex'] = 'standard', priority: typing.Literal['urgent', 'high', 'medium', 'low'] = 'medium', state: typing.Literal['needs_human', 'running', 'idea', 'ready', 'blocked', 'planned', 'closed'] = 'ready', parent: str | None = None, trigger: typing.Literal['scheduler', 'manual', 'plan', 'restart'] = 'scheduler') -> None
 ```
 
 What a project hook knows of a task: the `route` hook's input.
@@ -556,6 +576,7 @@ Base class for project workflows: the Temporal handlers, the run's state, gates,
 
 Members:
 
+- `analysed_comparison`: `async def (self) -> ComparisonData | None`. Read the comparison the analysis task names (fact's built-in `analyze`); None when it names an experiment.
 - `analysed_experiment`: `async def (self) -> ExperimentData`. Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts.
 - `answer_gate`: `def (self, answer: GateAnswer) -> None`. Answer an open gate: approve or reject, with a note. The validator refuses any other gate id.
 - `apply_proposal`: `async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult`. Write a proposal through the project's task source (the `apply_proposal` control activity).
@@ -572,20 +593,18 @@ Members:
 - `light_workspace`: `attribute: ClassVar[bool]`
 - `manifest`: `classmethod () -> list[dict[str, Any]]`. Return the stage manifest as plain data.
 - `notify_end`: `attribute: ClassVar[bool]`
-- `open_gate`: `async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate`. Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
 - `planning`: `attribute: ClassVar[bool]`
 - `prs`: `property -> list[PRRef]`
-- `record_report`: `async def (self, report: ExperimentReport) -> None`. Record an experiment's report and recommendation as the run's `report` output (fact's built-in `analyze`).
+- `record_report`: `async def (self, report: ExperimentReport | ComparisonReport) -> None`. Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`).
 - `rework`: `async def (self, context: str) -> Review | None`. Rework the change as a review asked (`context`, from its `review_reply` session), before `ChangeSet` pushes it.
 - `sandbox`: `attribute: ClassVar[str | None]`
 - `sandbox_args`: `attribute: ClassVar[tuple[str, ...]]`
 - `send_message`: `def (self, action: SessionAction) -> SessionAck`. Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`).
-- `shallow_clone`: `attribute: ClassVar[bool]`
 - `slot_granted`: `def (self, pool: GrantedPool) -> None`. `start_next` gave the run, asking for a slot, one of `pool`'s: it goes on there (`fact.sdk.slots`).
 - `stage_manifest`: `attribute: ClassVar[tuple[ManifestStage, ...]]`
 - `status`: `def (self) -> WorkflowStatus`
-- `steer`: `def (self, text: str) -> None`. Take a person's instruction without its author, as an older API sends it.
 - `steps`: `async def (self) -> RunResult | None`. Run the project's graph: return None once done, or a `RunResult` to end the run another way.
+- `write_results`: `async def (self) -> None`. Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`).
 
 ## `analysis_context`
 
@@ -625,6 +644,14 @@ your own: `["-c", 'sandbox_mode="workspace-write"']`). It signs in with a ChatGP
 `codex/auth.json`, else `secret("CODEX_API_KEY")`; an `env` setting that variable signs in with it. A session it
 saved resumes in a fresh workspace, so it declares `resume`.
 
+## `comparison_context`
+
+```python
+def comparison_context(data: ComparisonData) -> str
+```
+
+Return what the analysis agent reads about the comparison, as markdown.
+
 ## `harness`
 
 ```python
@@ -657,6 +684,14 @@ Return Pi, the harness fact ships as `fact-harness pi`, on `provider`'s `model` 
 empty, Pi's defaults. `env` is added to its own: for a provider in `PI_PROVIDER_KEYS` the key Pi reads, as the
 secret of the same name (`secret("OPENROUTER_API_KEY")`); any other provider's key goes in `env`. It declares
 `resume` and `instructions` (appended to Pi's system prompt; a skill runs as `/skill:<name>`).
+
+## `ranking_problem`
+
+```python
+def ranking_problem(report: ComparisonReport, arms: Sequence[str]) -> str | None
+```
+
+Return why the report's ranking does not fit the compared `arms`; None when it ranks each once, consistently.
 
 ## `review_context`
 
@@ -854,6 +889,7 @@ What a `Script` step's command is given and may return: its input file and resul
             "result",
             "scores",
             "action",
+            "ending",
             "report"
           ],
           "title": "OutputType",

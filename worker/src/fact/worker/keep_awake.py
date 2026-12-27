@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
+from fact.core.api_paths import api_path
 from fact.core.logging import get_logger
 
 ES_CONTINUOUS = 0x80000000
@@ -23,7 +24,7 @@ log = get_logger(__name__)
 
 
 def _kernel32() -> Any:  # noqa: ANN401 - ctypes' WinDLL
-    return ctypes.windll.kernel32  # type: ignore[attr-defined]
+    return ctypes.windll.kernel32  # ty: ignore[missing-attribute] - Windows only
 
 
 class KeepAwake:
@@ -69,7 +70,7 @@ async def watch_active_runs(
 
 def api_active_runs(api_base_url: str, http: httpx.AsyncClient) -> Callable[[], Awaitable[int]]:
     """Count the runs queued, running or waiting of the runner's pool through `GET /api/v1/runner/active-runs`."""
-    url = api_base_url.rstrip("/") + "/api/v1/runner/active-runs"
+    url = api_path(api_base_url, "/runner/active-runs")
 
     async def count() -> int:
         response = await http.get(url)

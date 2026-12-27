@@ -13,7 +13,7 @@ class VersionOps:
     """What the manager does to the outside world, one callable each, so a test can stand in for Temporal and git."""
 
     start: Callable[[ProjectWorkflows], AbstractAsyncContextManager[object]]  # run the version's Temporal workers
-    head: Callable[[str], Awaitable[str]]  # a home's default-branch SHA now
+    head: Callable[[str, str], Awaitable[str]]  # a project's home's default-branch SHA now
     tree: Callable[[ProjectWorkflows, str], Awaitable[str]]  # the `.fact/` tree hash at a SHA, in a version's clone
     load: Callable[[str, str, str], Awaitable[ProjectWorkflows]]  # load (and check) a project, home, at a SHA
     make_current: Callable[[ProjectWorkflows], Awaitable[None]]

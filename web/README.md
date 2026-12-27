@@ -39,7 +39,9 @@ It needs an API token of yours ([the API tokens page](https://app.sofact.dev/acc
 
 - Reach the API only through the typed client (`src/api/client.ts`).
 - Never edit `src/api/schema.ts` or `src/api/limits.ts`: `pnpm gen:api` writes both from `api/openapi.json`, and CI fails while either is stale.
-- A refused call throws `refusal(error, response)` (`src/api/refusal.ts`). No call reads the answer's `detail` itself, and raw JSON never shows.
+- A call is unwrapped by `answered(api.GET(...), "could not load the run")`, which gives its data, or by `done(api.DELETE(...))` when its answer has no body (`src/api/refusal.ts`). Both throw the API's reason, after the optional words. Only a call that does more, such as accepting a 404 or reading a header, checks `response.ok` and throws `refusal(error, response)` itself. No call reads the answer's `detail` itself, and raw JSON never shows.
+- A map over an API enum (a status, an outcome, a notification type) is a `Record` keyed by its generated type, such as `Record<Schemas["RunStatus"], Status>`, never by `string` with a fallback, so a value missing from it fails the type-check. An inbox item's `notification_type` and an output's `state` are any text ([why](../docs/as-built/api.md#the-published-api)): check that the value is known before looking it up, as `lookOf` (`src/components/inbox/model.ts`) does.
+- A refused action shows `ActionError` beside its button. `ErrorState`, given the query's `error`, is for a page or a section that could not load.
 - A text field takes its limit from `LIMITS`, never a number typed here, and its form is off while the text is over it. `src/api/limits.test.ts` lists every limited request field with the file that uses it: add a new one there.
 - A prompt for a person's own agent links a page of the docs for agents only through `agentDocUrl` (`src/lib/agent-docs.ts`): its `AgentPage` is generated from the API's list, so a page that does not exist fails the type-check.
 - A button that starts a chat is an `AgentSplitButton` with `useAgentStart` (`src/components/agent-prompt/`), never a plain `Button`, and its prompt is written by `chatPrompt` (`chat-prompts.ts`) alone. Text fact did not write goes into a prompt through `untrustedBlock` (`src/lib/untrusted.ts`), and a token never does.
@@ -61,7 +63,7 @@ How it works is in [live updates](../docs/as-built/web-app.md#live-updates).
 ### Actions
 
 - The command box never starts, stops or answers anything, even behind a form: no Run now, Mark ready, Stop, Approve or Decline. It navigates and lists safe page actions. New task is there because it only opens an empty chat or its prompt.
-- An action that deletes what cannot be got back asks to confirm, through the one confirmation dialog. Nothing else adds a confirmation.
+- An action that deletes what cannot be got back asks to confirm, through the one confirmation dialog. So does Stop comparison, which ends many runs at once. Nothing else adds a confirmation.
 - Every call to action has its icon, one per meaning (`src/lib/icons.ts`).
 - A shortcut is declared with `useShortcuts` (`src/lib/shortcuts.ts`), never with a listener of its own, so the `?` sheet lists it.
 

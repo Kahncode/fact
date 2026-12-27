@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { runChoicesQuery } from "@/api/chat-choice-queries";
 import type { Schemas } from "@/api/client";
@@ -11,6 +11,7 @@ import { NewChatButton } from "@/components/chats/new-chat";
 import { TaskLink } from "@/components/links";
 import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
+import { ActionError } from "@/components/ui/action-error";
 import type { ChatQuestion, QuestionAnswer } from "@/lib/chat-questions";
 import { holdsDraft, lastRun } from "@/lib/planning-draft";
 import type { Applied, Proposal } from "@/lib/proposal";
@@ -50,16 +51,6 @@ export function CreatedTasks({
   );
 }
 
-function Refused({ error }: { error: Error | null }) {
-  return (
-    error && (
-      <p role="alert" className="text-sm text-status-failed">
-        Could not start the session: {error.message}
-      </p>
-    )
-  );
-}
-
 /**
  * A message to the ended session: a draft's resumes it (Discard draft beside Send), a committed plan's starts a new
  * session from this one (New chat beside Send), which the page then opens.
@@ -71,7 +62,9 @@ function EndedComposer({
   asked,
   reading,
   onStarted,
+  answer,
 }: {
+  answer?: ReactNode;
   project: string;
   task: Task;
   run: Run;
@@ -130,9 +123,10 @@ function EndedComposer({
       }
       canSend
       sending={plan.isPending}
-      sendPrimary
+      sendPrimary={!(draft && answer)}
+      after={draft ? answer : undefined}
       placeholder={committed ? "Ask for a follow-up…" : "Message the planner…"}
-      error={<Refused error={plan.error} />}
+      error={<ActionError error={plan.error} what="start the session" />}
       discard={
         draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />
       }
@@ -150,7 +144,10 @@ export function PlanEnded({
   asked,
   reading,
   onStarted,
+  answer,
 }: {
+  /** The button that sends the answer a draft proposes. */
+  answer?: ReactNode;
   project: string;
   task: Task;
   run: Run | undefined;
@@ -169,6 +166,7 @@ export function PlanEnded({
       asked={asked}
       reading={reading}
       onStarted={onStarted}
+      answer={answer}
     />
   );
 }

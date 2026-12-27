@@ -236,21 +236,3 @@ async def test_workflow_insights_count_its_runs_and_give_the_latest_manifest(cli
     assert [d["other"] for d in body["days"]] == [0, 0, 1]  # r5, still running
     # r1 merged two PRs, one change set
     assert _merges(body) == [("2026-01-01", 1, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
-
-
-@pytest.mark.usefixtures("seeded")
-async def test_insights_across_projects_count_every_projects_runs(app: FastAPI, client: AsyncClient) -> None:
-    async with app.state.sessions() as session:
-        other = Project(name="other", home_repo="example/other")
-        session.add(other)
-        await session.flush()
-        session.add(_run("o1", 2, "0.5", outcome="failed", project_id=other.id))
-        await session.commit()
-
-    everyone = (await client.get("/api/v1/insights", params=WINDOW)).json()
-    fact = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
-
-    assert (everyone["runs"], fact["runs"]) == (7, 6)
-    assert Decimal(everyone["cost_usd"]) == Decimal(5)
-    assert [d["failed"] for d in everyone["days"]] == [0, 2, 0]
-    assert "project" not in everyone

@@ -8,10 +8,13 @@ render it with the inbox's Needs you card.
 
 from fact.api.human_needs import ItemNeed, gate_id_of, human_needs
 from fact.api.run_schemas import TaskNeeds
-from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES
+from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, NotificationType
 from fact.core.models import Notification
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+# named, not "all but the informational": an older row may hold a type fact no longer has, which `TaskNeeds` cannot show
+_ASKING = [each for each in NotificationType if each not in INFORMATIONAL_NOTIFICATION_TYPES]
 
 
 def _needs(found: Notification, need: ItemNeed) -> TaskNeeds:
@@ -34,7 +37,7 @@ async def _newest(session: AsyncSession, about: ColumnElement[bool]) -> TaskNeed
         .where(
             about,
             Notification.resolved_at.is_(None),
-            Notification.notification_type.not_in(list(INFORMATIONAL_NOTIFICATION_TYPES)),
+            Notification.notification_type.in_(_ASKING),
         )
         .order_by(Notification.created_at.desc(), Notification.id.desc())
         .limit(1)

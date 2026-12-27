@@ -28,7 +28,7 @@
   const QUESTION = {
     state: "A project's item",
     row: { key: "#87", look: "instruction", ask: "Should a missing receipt fail the run or be listed?", priority: "high", age: "15 min", unread: true, project: "ledger" },
-    pane: { stage: "Implement", attempt: 1, title: "Should a missing receipt fail the run or be listed?", run: { status: "waiting", text: "waiting at Implement" }, card: (o) => gateCard("instruction", "Four March lines have no receipt. Should a missing receipt fail the reconciliation, or be listed at the end for a person?", { choices: ["Fail the run", "List them at the end"], ...o }) },
+    pane: { stage: "Implement", attempt: 1, title: "Should a missing receipt fail the run or be listed?", run: { status: "waiting", text: "waiting at Implement" }, card: (o) => gateCard("instruction", "Four March lines have no receipt. Should a missing receipt fail the reconciliation, or be listed at the end for a person?", { options: [["List them at the end", "The run finishes, and a person sorts the missing ones.", true], ["Fail the run", "Nothing is reconciled until every receipt is there."]], ...o }) },
   };
   const REVIEW = { row: { key: "#85", look: "prs_ready", ask: "PR #96 waits for your review", priority: "medium", age: "2 h", project: "ledger" } };
   const ROW_TITLE = (each) => ({ ...each.row, title: each.row.title ?? INBOX.TASKS[each.row.key].title, project: each.row.project ?? "atlas" });
@@ -56,7 +56,7 @@
     const head = `<div class="head">${pageHead("Inbox")}</div>`;
     if (state === "Empty") return page(`${pageHead("Inbox")}<div class="fx-iwhole">${empty("coffee", "Nothing in your inbox", "You're free!", "page")}</div>`);
     if (LIST_STATES.includes(state)) {
-      const body = state === "Loading" ? loading("Loading the inbox…") : errorBox("Could not load the inbox.");
+      const body = state === "Loading" ? loading("Loading the inbox…") : errorBox("Could not load the inbox: the API did not answer.");
       return page(`<div class="fx-inbox"><div class="side">${INBOX.side({ dash: true })}</div>${head}<section class="items">${body}</section><div class="pane"></div></div>`);
     }
     const [opened, o] = OPENS[state];
@@ -68,7 +68,7 @@
     const head = `<h2 style="font-size:24px;line-height:32px">Inbox</h2>`;
     if (state === "Empty") return head + empty("coffee", "Nothing in your inbox", "You're free!", "section");
     if (state === "Loading") return head + loading("Loading the inbox…");
-    if (state === "Error") return head + errorBox("Could not load the inbox.");
+    if (state === "Error") return head + errorBox("Could not load the inbox: the API did not answer.");
     const problem = `<div class="it"${go("project-home", "Several problems")}>${INBOX.tile("error")}<span class="x"><b>${INBOX.code(PROBLEM)}</b><span class="cap" style="font-size:13px">2 more in the project</span><span class="sub">${tag("atlas", true)}<span>Project problem</span><span>5 min</span></span></span></div>`;
     const starved = `<div class="fx-list">${problem}<div class="it"${go("tasks")}><span style="color:var(--status-waiting)">${icon("queue", "lg")}</span><span class="x"><b>Nothing is running</b><span class="cap" style="font-size:13px">The queue is empty.</span><span class="sub">${tag("ledger", true)}</span></span></div></div>`;
     const factory = `<p class="fx-igroup" style="padding:0">Factory</p>${INBOX.phoneRows([{ r: FACTORY.row, to: ["home-inbox", FACTORY.state] }])}`;

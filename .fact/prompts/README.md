@@ -39,6 +39,7 @@ A rule every session must follow is in its prompt, never in a skill or a file th
 fact puts the text there whole, as written; a `$` in it stays. It is read where the prompt is, so a project extending fact's `.fact/` gets these texts, and replaces one with its own file at the same path. `fact-check` refuses a prompt naming a missing one.
 
 - `shared/testing.md`, in `implement`, `fix_checks`, `fix_ci`, `review` and `address_review`: how to write and review tests. A repository's own rules add to it.
+- `shared/removing.md`, in `implement` and `review`: a change removes what it makes useless.
 - `shared/docs.md`, in `learn` and `plan`: where each fact goes, and how docs are written.
 - `shared/human_actions.md`, in `implement`, `fix_checks`, `fix_ci` and `address_review`: what a human action is, and how it differs from `blocked`.
 - `shared/waiting.md`, in `implement`, `fix_checks`, `fix_ci`, `review`, `address_review` and `resolve_conflicts`: how to wait for a command or a subagent, and to finish it before the final answer.
@@ -58,6 +59,7 @@ Every session ends with a structured answer, checked against a JSON schema. It b
 - `human_need`: when blocked on a person, `action` or `instruction`.
 - `action`: the steps only a person can do. They do them and answer Done, which resumes the session.
 - `question`: what only a person can tell or decide. Their answer resumes the session.
+- `options`: with a `question`, 2 to 4 answers to pick from, each a `label` and its `meaning`, at most one `recommended`. The card answers with one click, and on the issue their number does. None for an open question.
 
 Without a `question` or an `action`, the `blocker` is asked as it stands. With none of them, `blocked` ends the run `needs_human`. `describe_change`, `classify`, `converse` and `report` sessions never ask. How a person is asked is in `docs/as-built/agent-sessions.md`.
 

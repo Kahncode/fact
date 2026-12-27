@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import { answered } from "@/api/refusal";
 import { rangeStart, type Range } from "@/lib/insights";
 import { now } from "@/lib/clock";
 
@@ -13,15 +14,13 @@ import { now } from "@/lib/clock";
 export function projectInsightsQuery(project: string, range: Range) {
   return queryOptions({
     queryKey: ["insights", project, "project", range],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/insights", {
-        params: { path: { project }, query: { from: rangeStart(range, now()).toISOString() } },
-      });
-      if (error) {
-        throw new Error(`could not load the insights of ${project}`, { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/insights", {
+          params: { path: { project }, query: { from: rangeStart(range, now()).toISOString() } },
+        }),
+        `could not load the insights of ${project}`,
+      ),
     placeholderData: keepPreviousData,
   });
 }
@@ -34,10 +33,9 @@ export function workflowInsightsQuery(
 ) {
   return queryOptions({
     queryKey: ["insights", project, "workflow", workflow, range, version ?? null],
-    queryFn: async () => {
-      const { data, error } = await api.GET(
-        "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
-        {
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/workflows/{workflow_type}/insights", {
           params: {
             path: { project, workflow_type: workflow },
             query: {
@@ -45,13 +43,9 @@ export function workflowInsightsQuery(
               ...(version !== undefined && { version }),
             },
           },
-        },
-      );
-      if (error) {
-        throw new Error(`could not load the insights of ${workflow}`, { cause: error });
-      }
-      return data;
-    },
+        }),
+        `could not load the insights of ${workflow}`,
+      ),
     placeholderData: keepPreviousData,
   });
 }

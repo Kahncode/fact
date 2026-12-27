@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered, done } from "@/api/refusal";
 import type { Notification } from "@/components/inbox/model";
 
 export type Decision = "approve" | "reject";
@@ -10,13 +10,11 @@ export type Decision = "approve" | "reject";
 /** Mark it read; the API resolves one that only informs as it is read. */
 async function markAsRead(id: number): Promise<Notification> {
   const params = { path: { notification_id: id } };
-  const { data, error, response } = await api.POST("/api/v1/notifications/{notification_id}/read", {
-    params,
-  });
-  if (error) {
-    throw refusal(error, response);
-  }
-  return data;
+  return answered(
+    api.POST("/api/v1/notifications/{notification_id}/read", {
+      params,
+    }),
+  );
 }
 
 /**
@@ -30,7 +28,7 @@ export function useInboxActions() {
   const read = useMutation({ mutationFn: markAsRead, onSuccess: refetch });
 
   const answer = useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       runId,
       gateId,
       decision,
@@ -40,15 +38,13 @@ export function useInboxActions() {
       gateId: string;
       decision: Decision;
       note: string;
-    }) => {
-      const { error, response } = await api.POST("/api/v1/runs/{run_id}/gates/{gate_id}", {
-        params: { path: { run_id: runId, gate_id: gateId } },
-        body: { decision, note },
-      });
-      if (error) {
-        throw refusal(error, response);
-      }
-    },
+    }) =>
+      done(
+        api.POST("/api/v1/runs/{run_id}/gates/{gate_id}", {
+          params: { path: { run_id: runId, gate_id: gateId } },
+          body: { decision, note },
+        }),
+      ),
     // The API resolves the gate's notification once the run records the answer.
     onSuccess: async () => {
       await Promise.all([refetch(), client.invalidateQueries({ queryKey: ["runs"] })]);

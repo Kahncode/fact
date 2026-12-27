@@ -6,6 +6,7 @@ import { NEED_LOOKS } from "@/components/inbox/model";
 import { NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
 import { LinkifiedText } from "@/components/linkified-text";
 import { MESSAGE_IN_CARD, NeedContext } from "@/components/needs-you/need";
+import { ActionError } from "@/components/ui/action-error";
 import { Callout } from "@/components/ui/callout";
 import { useNarrow } from "@/lib/narrow";
 
@@ -64,7 +65,7 @@ export function NeedsYouCard({
   chat?: ReactNode;
   /** What the person reads or writes before acting: a gate's question and reply, a review's reasons. */
   body?: ReactNode;
-  error?: string | undefined;
+  error?: Error | null | undefined;
 }) {
   const need = useContext(NeedContext);
   const lead = need?.human_need ? `${NEED_LOOKS[need.human_need].label}.` : "Needs you.";
@@ -96,11 +97,7 @@ export function NeedsYouCard({
           <CardActions more={more} chat={chat}>
             {children}
           </CardActions>
-          {error && (
-            <p role="alert" className="text-sm text-status-failed">
-              {error}
-            </p>
-          )}
+          <ActionError error={error} />
         </div>
       </Callout>
     </section>

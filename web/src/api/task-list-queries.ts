@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
+import { answered } from "@/api/refusal";
 import type { paths } from "@/api/schema";
 import { LABELS_STALE_MS } from "@/lib/refresh-times";
 import { isFieldLabel } from "@/lib/task-labels";
@@ -27,11 +28,12 @@ export type TaskFilters = Omit<
 export const TASKS_PAGE = 30;
 
 async function readPage(project: string, filters: TaskFilters, offset = 0, limit = TASKS_PAGE) {
-  const { data, error } = await api.GET("/api/v1/projects/{project}/tasks", {
-    params: { path: { project }, query: { ...filters, limit, offset } },
-  });
-  if (error) throw new Error(`could not load the tasks of ${project}`, { cause: error });
-  return data;
+  return answered(
+    api.GET("/api/v1/projects/{project}/tasks", {
+      params: { path: { project }, query: { ...filters, limit, offset } },
+    }),
+    `could not load the tasks of ${project}`,
+  );
 }
 
 /** The project's tasks matching `filters`, a page at a time. */
@@ -103,13 +105,13 @@ export function tasksByKeyQuery(project: string, keys: readonly string[]) {
 export function queueQuery(project: string) {
   return queryOptions({
     queryKey: ["tasks", project, "queue"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/task-queue", {
-        params: { path: { project } },
-      });
-      if (error) throw new Error(`could not load the queue of ${project}`, { cause: error });
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/task-queue", {
+          params: { path: { project } },
+        }),
+        `could not load the queue of ${project}`,
+      ),
   });
 }
 
@@ -118,10 +120,12 @@ export function taskLabelsQuery(project: string) {
   return queryOptions({
     queryKey: ["task-labels", project], // not under `tasks`: a run changes no label, so its hints read none again
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/task-labels", {
-        params: { path: { project } },
-      });
-      if (error) throw new Error(`could not load the labels of ${project}`, { cause: error });
+      const data = await answered(
+        api.GET("/api/v1/projects/{project}/task-labels", {
+          params: { path: { project } },
+        }),
+        `could not load the labels of ${project}`,
+      );
       return data.filter((label) => !isFieldLabel(label));
     },
     staleTime: LABELS_STALE_MS,

@@ -41,7 +41,7 @@ class DaySpend(BaseModel):
     lifted: bool = False  # an admin lifted the hold for the rest of the day (`projects.budget_lifted_at`)
     resets_at: datetime  # the next 00:00 UTC
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def held(self) -> bool:
         """Whether the budget holds the project now: reached today, and not lifted."""

@@ -8,7 +8,7 @@
 
   /** The Danger zone's three rows. o: paused, isPublic, busy (a run open), pending (which button), error (which row). */
   function dangerZone(o = {}, n = false) {
-    const err = (row, text) => (o.error === row ? errorBox(text) : "");
+    const err = (row, text) => (o.error === row ? actionError(text) : "");
     const pause = P.dangerRow(
       o.paused ? "This project is paused" : "Pause this project",
       PAUSE_LINE,
@@ -35,7 +35,7 @@
   function typedName(typed, action, icon, { pending, error } = {}) {
     const input = `<label class="stack" style="gap:4px;font-size:14px"><span>Type <b style="font-family:var(--font-mono);font-weight:500">${ME}</b> to confirm</span><input class="fx-field mono" autocomplete="off"${typed ? ` value="${typed}"` : ""}></label>`;
     const buttons = `<div class="row" style="justify-content:flex-end">${btn("Cancel")}${btn(action, { variant: "destructive", icon, disabled: typed !== ME, pending })}</div>`;
-    return `<div class="stack" style="gap:12px">${input}${error ? errorBox(error) : ""}${buttons}</div>`;
+    return `<div class="stack" style="gap:12px">${input}${error ? actionError(error) : ""}${buttons}</div>`;
   }
 
   const EXPOSED = ["step logs and agent transcripts", "prompts and handoff notes", "task bodies, comments and answers", "run costs and tokens", "the whole run history, past runs included"];

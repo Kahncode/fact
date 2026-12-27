@@ -88,7 +88,7 @@ test("answering an item opens the next one; a type that hides the opened item op
     notification({
       id: 3,
       task_key: "gh:Kahncode/fact#32",
-      title: "gh:Kahncode/fact#32 waits for you at gate needs_human-1 (needs_human)",
+      title: "gh:Kahncode/fact#32 needs your answer",
       dedupe_key: "r3:gate:needs_human-1",
       created_at: new Date(Date.now() - 120_000).toISOString(),
     }),

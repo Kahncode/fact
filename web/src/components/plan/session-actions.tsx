@@ -2,8 +2,10 @@ import { useContext, useState, type ReactNode } from "react";
 
 import { useDiscardEdit } from "@/api/edit-queries";
 import { useDiscardDraft } from "@/api/planning-queries";
+import { useDiscardResultsChat } from "@/api/results-chat-queries";
 import { OutsideSheet } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
@@ -65,10 +67,13 @@ export function DiscardButton({
   onDiscarded?: () => void;
 }) {
   const copy = useSessionCopy();
-  const edit = useSessionVariant() === "edit";
+  const variant = useSessionVariant();
+  const edit = variant === "edit";
+  const results = variant === "results" || variant === "results_change";
   const draft = useDiscardDraft(project);
   const editDraft = useDiscardEdit(project);
-  const discard = edit ? editDraft : draft;
+  const resultsDraft = useDiscardResultsChat(project);
+  const discard = edit ? editDraft : results ? resultsDraft : draft;
   const [confirming, setConfirming] = useState(false);
   const inSheet = useContext(SheetRowsContext); // there the destructive row stands apart, in its colour
   return (
@@ -107,17 +112,14 @@ export function DiscardButton({
               },
             };
             if (edit) editDraft.mutate(undefined, done);
+            else if (results) resultsDraft.mutate(taskKey, done);
             else draft.mutate(taskKey, done);
           }}
         />
       )}
-      {discard.error && (
-        <OutsideSheet>
-          <p role="alert" className="basis-full text-sm text-status-failed">
-            Could not discard: {discard.error.message}
-          </p>
-        </OutsideSheet>
-      )}
+      <OutsideSheet>
+        <ActionError error={discard.error} what="discard" className="basis-full" />
+      </OutsideSheet>
     </>
   );
 }

@@ -120,7 +120,7 @@ export function Queue({ project }: { project: string }) {
   const link = { to: "/projects/$project/tasks", params: { project } } as const;
   const reads = [queue, next, runs];
   const pending = reads.some((read) => read.isPending);
-  const failed = reads.some((read) => read.isError);
+  const failed = reads.find((read) => read.isError);
   const upNext = next.data?.total ?? 0;
   const held = (queue.data?.groups ?? []).filter(({ group }) => isHeldGroup(group));
   return (
@@ -133,7 +133,8 @@ export function Queue({ project }: { project: string }) {
       {pending && <Loading label="Loading the queue…" />}
       {failed && (
         <ErrorState
-          message="Could not load the queue."
+          message="Could not load the queue"
+          error={failed.error}
           onRetry={() => {
             for (const read of reads) void read.refetch();
           }}

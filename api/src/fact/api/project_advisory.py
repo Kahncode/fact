@@ -15,18 +15,24 @@ took it meanwhile started after the request and serves it. So no call is lost.
 import contextlib
 import hashlib
 
+from fact.core.db import changed_rows
 from fact.core.scheduler_models import ProjectRequest
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-_KEY_NAMESPACE = b"fact.start_next.project:"
+_KEY_NAMESPACE = "fact.start_next.project:"
+
+
+def advisory_key(name: str) -> int:
+    """Return the advisory lock key of `name`, prefixed by what it locks: a signed 64-bit hash, the same in every process."""
+    digest = hashlib.blake2b(name.encode(), digest_size=8).digest()
+    return int.from_bytes(digest, "big", signed=True)
 
 
 def project_key(project: str) -> int:
-    """Return the project's advisory lock key: a signed 64-bit hash of its name (stable across processes)."""
-    digest = hashlib.blake2b(_KEY_NAMESPACE + project.encode(), digest_size=8).digest()
-    return int.from_bytes(digest, "big", signed=True)
+    """Return the project's advisory lock key."""
+    return advisory_key(_KEY_NAMESPACE + project)
 
 
 class AdvisoryLease:
@@ -93,8 +99,8 @@ class AdvisoryLease:
     async def _take_request(self, *, only_if_free: bool = False) -> bool:
         """Delete the project's request; True when there was one (with `only_if_free`: and the lock is ours again)."""
         async with self._sessions() as session:
-            found = await session.execute(delete(ProjectRequest).where(ProjectRequest.project == self.project))
-            if found.rowcount != 1:  # type: ignore[attr-defined]
+            found = await changed_rows(session, delete(ProjectRequest).where(ProjectRequest.project == self.project))
+            if found != 1:
                 return False
             if only_if_free and not await self._try_lock():
                 return False  # the request stays for whoever holds the lock now (rolled back below)

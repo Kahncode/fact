@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 
 // What a person does to a run from its page: stop it, add an instruction, answer its gate. Each refetches the run.
 
@@ -14,14 +14,13 @@ function useRefetchRun() {
 export function useStopRun(runId: string) {
   const refetch = useRefetchRun();
   return useMutation({
-    mutationFn: async ({ reason, force }: { reason: string; force: boolean }) => {
-      const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/stop", {
-        params: { path: { run_id: runId } },
-        body: { reason, force },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: ({ reason, force }: { reason: string; force: boolean }) =>
+      answered(
+        api.POST("/api/v1/runs/{run_id}/stop", {
+          params: { path: { run_id: runId } },
+          body: { reason, force },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -29,14 +28,13 @@ export function useStopRun(runId: string) {
 export function useAddInstruction(runId: string) {
   const refetch = useRefetchRun();
   return useMutation({
-    mutationFn: async (text: string) => {
-      const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/instructions", {
-        params: { path: { run_id: runId } },
-        body: { text },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (text: string) =>
+      answered(
+        api.POST("/api/v1/runs/{run_id}/instructions", {
+          params: { path: { run_id: runId } },
+          body: { text },
+        }),
+      ),
     onSuccess: refetch,
   });
 }
@@ -44,7 +42,7 @@ export function useAddInstruction(runId: string) {
 export function useAnswerGate(runId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       gateId,
       decision,
       note,
@@ -52,14 +50,13 @@ export function useAnswerGate(runId: string) {
       gateId: string;
       decision: "approve" | "reject";
       note: string;
-    }) => {
-      const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/gates/{gate_id}", {
-        params: { path: { run_id: runId, gate_id: gateId } },
-        body: { decision, note },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    }) =>
+      answered(
+        api.POST("/api/v1/runs/{run_id}/gates/{gate_id}", {
+          params: { path: { run_id: runId, gate_id: gateId } },
+          body: { decision, note },
+        }),
+      ),
     // the run records the answer, which resolves the gate's inbox item and what its task needs
     onSuccess: () =>
       Promise.all(

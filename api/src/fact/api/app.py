@@ -1,7 +1,7 @@
 """The FastAPI app."""
 
 import asyncio
-from collections.abc import AsyncIterator, Coroutine
+from collections.abc import AsyncGenerator, Coroutine
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
@@ -27,6 +27,7 @@ from fact.api.routers import (
     chat_choices,
     chat_prepare,
     chats,
+    comparisons,
     experiment_runs,
     experiments,
     exposures,
@@ -64,6 +65,8 @@ from fact.api.routers import (
     reported_commands,
     repository_confirmations,
     repository_setup,
+    results_chats,
+    results_endings,
     route_holds,
     run_now,
     run_outputs,
@@ -76,6 +79,7 @@ from fact.api.routers import (
     runner_github_jobs,
     runner_heartbeat,
     runner_projects,
+    runner_results,
     runner_runs,
     runner_upgrade,
     runner_versions,
@@ -110,7 +114,7 @@ from fastapi import FastAPI
 
 
 @asynccontextmanager
-async def background(work: Coroutine[None, None, None]) -> AsyncIterator[None]:
+async def background(work: Coroutine[None, None, None]) -> AsyncGenerator[None]:
     """Run `work` beside the block, canceled with it."""
     task = asyncio.create_task(work)
     try:
@@ -129,7 +133,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     analytics.start(settings)  # product events to PostHog, with `posthog.api_key` only
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         url = database_url(settings)
         # upgrade() starts its own event loop, so it runs in a thread.
         await asyncio.to_thread(migrate.upgrade, url)
@@ -195,6 +199,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         experiments,
         experiment_runs,
         benchmarks,
+        comparisons,
         human,
         interactive,
         artifacts,
@@ -220,6 +225,8 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         chats,
         chat_choices,
         gate_chats,
+        results_chats,
+        results_endings,
         reported_commands,
         ai_edit,
         chat_prepare,
@@ -235,6 +242,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         runner_github,
         runner_github_jobs,
         runner_runs,
+        runner_results,
         runner_ended_runs,
         runner_versions,
         github_jobs,

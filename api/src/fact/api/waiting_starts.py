@@ -10,22 +10,23 @@ again, routes it and fills this same row (`fill`), which waits again when Tempor
 
 from typing import Any
 
-from fact.api import run_instructions
 from fact.api.events import ChangeType, changed
 from fact.api.pool_loads import record_grant
 from fact.api.run_start import FoundTask, run_experiments
 from fact.api.run_start_checks import refuse_start
 from fact.api.run_start_rows import _reserve
 from fact.api.slots import clear
+from fact.core.db import changed_rows
 from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, RunStatus
 from fact.core.experiments import dump
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
-from fact.core.models import Notification, Project, Run
+from fact.core.models import MirroredTask, Notification, Project, Run
+from fact.core.notification_titles import task_name
 from fact.core.settings import Settings
 from fastapi import HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import null, select, update
+from sqlalchemy import func, null, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -64,10 +65,18 @@ async def wait(  # noqa: PLR0913 - the start's facts
 ) -> Run:
     """Reserve the run of a person's start in a quiet project; 409 for a task with an active run."""
     await refuse_start(settings, session, found, scheduled=False)
-    await run_instructions.add(session, found.ref.name, found.check.task.key, author, instructions)
-    await session.commit()
+    await session.commit()  # the reads end here: `_reserve` takes the task's lock first
     run = await _reserve(
-        session, found, "", scheduled=False, plan=False, restart=False, user=user, waiting_start=asked.stored()
+        session,
+        found,
+        "",
+        scheduled=False,
+        plan=False,
+        restart=False,
+        user=user,
+        waiting_start=asked.stored(),
+        author=author,
+        instructions=instructions,
     )
     log.info("start_waits_for_runner", run_id=run.id, workflow_id=run.workflow_id, project=found.ref.name)
     return run
@@ -81,7 +90,8 @@ async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: st
     (`fact.api.sync.closed_runs.GRACE`).
     """
     now = utcnow()
-    filled = await session.execute(
+    filled = await changed_rows(
+        session,
         update(Run)
         .where(Run.id == run_id, Run.status == RunStatus.QUEUED, Run.waiting_start.is_not(None))
         .values(
@@ -93,9 +103,9 @@ async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: st
             holds_slot=True,
             waiting_start=null(),
         )
-        .execution_options(synchronize_session=False)
+        .execution_options(synchronize_session=False),
     )
-    if not filled.rowcount:  # type: ignore[attr-defined]
+    if not filled:
         await session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, f"{found.check.task.key} no longer waits to start")
     await record_grant(session, pool, now)
@@ -133,6 +143,8 @@ async def give_up(session: AsyncSession, run_id: str, why: str) -> None:
     if run is None or run.status != RunStatus.QUEUED or run.waiting_start is None:
         return
     run.status, run.outcome = RunStatus.FINISHED, RunOutcome.FAILED
+    same_task = func.lower(MirroredTask.key) == func.lower(run.task_key)
+    title = await session.scalar(select(MirroredTask.title).where(same_task).limit(1))
     session.add(
         Notification(
             run_id=run.id,
@@ -140,7 +152,7 @@ async def give_up(session: AsyncSession, run_id: str, why: str) -> None:
             task_key=run.task_key,
             notification_type=NotificationType.RUN_FAILED,
             severity=NotificationSeverity.ERROR,
-            title=f"{run.task_key} did not start"[:300],
+            title=f"{task_name(run.task_key, title)} did not start",
             body=why,
             dedupe_key=f"{NotificationType.RUN_FAILED}:{run.id}",
         )

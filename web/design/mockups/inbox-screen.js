@@ -37,10 +37,18 @@
   /** A long answer: the field holds 3,962 characters, the counter showing from 90 % of the 4,000. */
   const LONG = "Google first. Use the same session code GitHub's sign-in uses, so a person who signs in with either lands on one account when the emails match. Keep the provider list in the settings, not in code. Write the callback route under /auth/google, add its client id and secret to the settings' secrets, and show the second button under GitHub's on the sign-in page, in the same size…";
 
+  /** The answers a run's question offers, one click each. */
+  const LOGIN_OPTIONS = [
+    ["Google first", "Most of the sign-ups we saw use it.", true],
+    ["GitLab first", "What two teams asked for."],
+  ];
+
   /** What each state opens, and how: { item, o } (o the pane's options), or { list } for a list-level state. */
   const VARIANTS = {
     Inbox: { item: ITEMS[0] },
     "Views sheet": { item: ITEMS[0], sheet: true },
+    "Question with options": { item: INBOX.item("Needs instruction"), o: { options: LOGIN_OPTIONS } },
+    "Options past the limit": { item: INBOX.item("Needs instruction"), o: { options: LOGIN_OPTIONS, optionsLong: true, note: { value: LONG, count: "3,962" } } },
     "Stop form open": { item: INBOX.item("Needs human action"), o: { stopping: true } },
     "Human task, Drop open": { item: INBOX.item("Human task"), o: { dropping: true } },
     "Answer near the limit": { item: INBOX.item("Needs instruction"), o: { note: { value: LONG, count: "3,962" } } },
@@ -53,7 +61,7 @@
 
   function listOnly(state) {
     if (state === "Loading") return { side: INBOX.side({ dash: true }), list: loading("Loading the inbox…") };
-    if (state === "Error") return { side: INBOX.side({ dash: true }), list: errorBox("Could not load the inbox.") };
+    if (state === "Error") return { side: INBOX.side({ dash: true }), list: errorBox("Could not load the inbox: the API did not answer.") };
     return { side: INBOX.side({ show: "Reviews", counts: EMPTIED }), list: noMatch("No reviews") };
   }
 
@@ -89,7 +97,7 @@
     const head = `<h2 style="font-size:24px;line-height:32px">Inbox</h2>`;
     if (state === "Empty") return head + empty("coffee", "Nothing in your inbox", "You're free!", "section");
     if (state === "Loading") return head + loading("Loading the inbox…");
-    if (state === "Error") return head + errorBox("Could not load the inbox.");
+    if (state === "Error") return head + errorBox("Could not load the inbox: the API did not answer.");
     if (state === "Filter matches nothing") return head + INBOX.viewButton("Reviews", 0, "pr") + noMatch("No reviews");
     const entries = ITEMS.map((each) => ({ r: INBOX.rowOf(each), to: ["inbox", each.state] }));
     return head + INBOX.viewButton() + INBOX.phoneRows(entries) + (state === "Views sheet" ? INBOX.viewSheet() : "");
@@ -108,7 +116,7 @@
     name: "Inbox",
     tab: "Inbox",
     note: "Everything open in the project that waits on you or tells you something, one row per task. Open an item to act on it; it leaves once what it asked for is done.",
-    states: ["Inbox", ...ITEMS.map((each) => each.state), "Stop form open", "Human task, Drop open", "Answer near the limit", "Answer past the limit", "Resolved shown", "Read-only viewer", "Views sheet", "Filter matches nothing", "Empty", "Loading", "Error"],
+    states: ["Inbox", ...ITEMS.map((each) => each.state), "Question with options", "Options past the limit", "Stop form open", "Human task, Drop open", "Answer near the limit", "Answer past the limit", "Resolved shown", "Read-only viewer", "Views sheet", "Filter matches nothing", "Empty", "Loading", "Error"],
     desktop,
     phone,
     narrow: (state) => (onList(state) ? {} : { back: true, title: "Inbox", line: DATA.project }),

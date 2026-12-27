@@ -9,6 +9,7 @@ from fact.core.analysis_models import AnalysisRequest
 from fact.core.artifacts import STEP_LOGS, run_prefix
 from fact.core.audit_models import AuditEntry
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
+from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.models import Notification, Project, Repository, Run, RunOutputRow, Step
@@ -31,7 +32,7 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
     Give `project` a run with its rows, a mirrored task, its cursor, an audit row and instructions.
 
     Its run has a step, an output, a score, a message and two notifications; one instruction it took, one is pending.
-    A benchmark task, a point the run is of, a fill and the project's benchmark state; an analysis asked for.
+    A benchmark task, a point the run is of, a fill, a comparison and the project's benchmark state; an analysis asked for.
     """
     async with app.state.sessions() as session:
         project_id = await session.scalar(select(Project.id).where(Project.name == project))
@@ -39,11 +40,14 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
         run = Run(workflow_id=f"wf-{project}", project_id=project_id, task_key=key, workflow_type="std", status=status)
         user = User(supabase_id=f"u-{project}", created_at=datetime.now(UTC))
         point = BenchmarkPoint(project_id=project_id, task_key=key, config_version="c", fact_version="f")
-        session.add_all([run, user, point])
+        versions = {"config_version": "c", "fact_version": "f"}
+        compared = Comparison(project_id=project_id, experiment="always", runs_each=1, **versions)
+        session.add_all([run, user, point, compared])
         await session.flush()
         session.add_all(
             [
-                BenchmarkRun(run_id=run.id, point_id=point.id),
+                BenchmarkRun(run_id=run.id, point_id=point.id, comparison_id=compared.id),
+                ComparisonTask(comparison_id=compared.id, task_key=key),
                 BenchmarkTask(project_id=project_id, task_key=f"fact:{project}/bench-1"),
                 BenchmarkFill(project_id=project_id),
                 BenchmarkState(project_id=project_id),
@@ -111,7 +115,7 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
             "scoring_run_targets": select(func.count()).where(ScoringRunTarget.run_id.in_(runs)),
             **{
                 model.__tablename__: select(func.count()).select_from(model).where(model.project_id == project_id)
-                for model in (AnalysisRequest, BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask)
+                for model in (AnalysisRequest, Comparison, BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask)
             },
         }
         return {name: int(await session.scalar(query) or 0) for name, query in queries.items()}

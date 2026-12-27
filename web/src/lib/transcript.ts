@@ -124,7 +124,7 @@ class Builder {
 
   /** The session as read so far; `ended`: its step ended, so nothing it left running is heard of again. */
   session(ended: boolean): Agent {
-    const calls = [...this.calls.values()].map(({ call }) => call);
+    const calls = new Map([...this.calls].map(([id, { call }]) => [id, call]));
     this.main.tasks = linkTasks(this.tasks.values(), calls, this.agents, ended);
     return this.main;
   }
@@ -156,7 +156,7 @@ class Builder {
         const agent = this.agent(event);
         this.open.delete(agent); // the tool activity after it folds into a row of its own
         const notice = toNotice(event);
-        if (notice.noticeType === "background_task") noteTask(this.tasks, notice.text, time(event));
+        if (notice.backgroundTask) noteTask(this.tasks, notice.backgroundTask, time(event));
         agent.items.push({ itemType: "notice", key: this.key(), notice });
         break;
       }

@@ -19,7 +19,11 @@ export function NeedsYou({ project }: { project: string }) {
     <HomeSection id="home-needs-you" title="Inbox" count={list.data && rows.length} link={link}>
       {list.isPending && <Loading label="Loading the inbox…" />}
       {list.isError && (
-        <ErrorState message="Could not load the inbox." onRetry={() => void list.refetch()} />
+        <ErrorState
+          message="Could not load the inbox"
+          error={list.error}
+          onRetry={() => void list.refetch()}
+        />
       )}
       {list.data && rows.length === 0 && (
         <Empty title="Nothing in your inbox" sketch="coffee" size="small" />

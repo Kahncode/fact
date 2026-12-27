@@ -2,8 +2,8 @@ import type { Schemas } from "@/api/client";
 import { shortVersion } from "@/lib/improve";
 
 // A benchmark task's history (docs/spec/benchmarks.md, The Benchmarks view), from the API's points: what changed before
-// each version of what it runs, numbered as its charts mark them, and the comparisons of an experiment's variants. The
-// UI never says "point": it says what changed, and shows the runs that followed.
+// each version of what it runs, numbered as its charts mark them. The UI never says "point": it says what changed, and
+// shows the runs that followed.
 
 type Point = Schemas["PointOut"];
 
@@ -13,7 +13,7 @@ export interface HistoryChange {
   version?: string;
 }
 
-/** One line of the history: a version's runs, what changed before them and what they are compared with. */
+/** One line of the history: a version's runs, what changed before them and the version before. */
 export interface HistoryEntry {
   point: Point;
   /** Its number on the charts and in the history; none for the first runs. */
@@ -62,14 +62,13 @@ export function changesText(changes: readonly HistoryChange[]): string {
 }
 
 /**
- * The task's timeline, oldest first: its points with no variant forced. `truncated`: older ones were not read, so the
- * oldest read only says what the next one changed from.
+ * The task's timeline, oldest first. `truncated`: older ones were not read, so the oldest read only says what the
+ * next one changed from.
  */
 export function timelineOf(points: readonly Point[], truncated: boolean): HistoryEntry[] {
-  const timeline = points.filter((point) => !point.experiment);
-  const skipped = truncated && timeline.length > 1 ? 1 : 0;
-  return timeline.slice(skipped).map((point, index) => {
-    const before = timeline[index + skipped - 1];
+  const skipped = truncated && points.length > 1 ? 1 : 0;
+  return points.slice(skipped).map((point, index) => {
+    const before = points[index + skipped - 1];
     const number = index + skipped;
     return {
       point,
@@ -80,46 +79,6 @@ export function timelineOf(points: readonly Point[], truncated: boolean): Histor
   });
 }
 
-/** The versions some runs ran on, each once: a comparison goes on while they change. */
-function versionsOf(
-  ran: readonly { config_version?: string | null; fact_version?: string | null }[],
-): HistoryChange[] {
-  const each = (values: (string | null | undefined)[]) => [
-    ...new Set(values.flatMap((value) => value ?? [])),
-  ];
-  return [
-    ...each(ran.map((run) => run.config_version)).map((version) => ({
-      label: "Workflow",
-      version: shortVersion(version),
-    })),
-    ...each(ran.map((run) => run.fact_version)).map((version) => ({ label: `fact ${version}` })),
-  ];
-}
-
-/** A comparison's lines, oldest first: each variant's runs, against the default's of the same comparison. */
-export function comparisonOf(points: readonly Point[], experiment: string): HistoryEntry[] {
-  const compared = points.filter((point) => point.experiment === experiment);
-  return compared.map((point) => ({
-    point,
-    number: undefined,
-    changes: versionsOf(point.run_list ?? []),
-    before:
-      point.variant === "default"
-        ? undefined
-        : compared.findLast(
-            (other) =>
-              other.variant === "default" &&
-              other.config_version === point.config_version &&
-              other.fact_version === point.fact_version,
-          ),
-  }));
-}
-
-/** A benchmark task's comparisons: each experiment some point forced a variant of, in the order first met. */
-export function comparisons(points: readonly Point[]): string[] {
-  return [...new Set(points.flatMap((point) => (point.experiment ? [point.experiment] : [])))];
-}
-
 /** One run of a benchmark task, and what it ran on. */
 export interface BenchmarkRunRow {
   run: Schemas["PointRun"];
@@ -128,17 +87,9 @@ export interface BenchmarkRunRow {
 
 /** Every run of `points` (oldest first), newest first. */
 export function runRows(points: readonly Point[]): BenchmarkRunRow[] {
-  let before: Point | undefined;
-  const rows = points.flatMap((point) => {
-    const variant = point.experiment ? `${point.experiment}: ${point.variant ?? ""}` : undefined;
-    const changed = changesText(changesOf(before, point));
-    if (!point.experiment) before = point;
-    return (point.run_list ?? []).map((run) => {
-      const ranOn = versionsOf([run]).map(({ label, version }) =>
-        version ? `${label} ${version}` : label,
-      );
-      return { run, what: variant ? [variant, ...ranOn].join(", ") : changed };
-    });
+  const rows = points.flatMap((point, index) => {
+    const what = changesText(changesOf(points[index - 1], point));
+    return (point.run_list ?? []).map((run) => ({ run, what }));
   });
   return rows.sort((a, b) => b.run.created_at.localeCompare(a.run.created_at));
 }

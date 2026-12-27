@@ -3,6 +3,7 @@ import { useCheckAgain } from "@/api/onboarding-queries";
 import { AgentPrompt } from "@/components/agent-prompt/agent-prompt";
 import { Icon } from "@/components/icons";
 import { fixPrompt, setupPrompt } from "@/components/onboarding/setup-prompt";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -60,11 +61,7 @@ export function ConfigStep({ onboarding }: { onboarding: Onboarding }) {
           </Button>
         )}
       </div>
-      {check.error && (
-        <p role="alert" className="text-sm text-status-failed">
-          Could not check again: {check.error.message}
-        </p>
-      )}
+      <ActionError error={check.error} what="check again" />
     </>
   );
 }

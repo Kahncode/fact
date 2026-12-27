@@ -71,7 +71,7 @@ RUNNER_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
     ("/api/v1/runner/projects/{project}/base-token", "POST"): [
-        "test_runner_bases.test_a_base_of_the_homes_own_account_gets_a_read_token_narrowed_to_it",
+        "test_runner_bases.test_the_home_or_a_base_of_its_own_account_gets_a_read_token_narrowed_to_it",
         "test_runner_bases.test_a_base_of_another_account_or_out_of_the_apps_reach_is_refused",
         "test_runner_bases.test_a_runner_of_another_projects_pool_gets_nothing",
     ],

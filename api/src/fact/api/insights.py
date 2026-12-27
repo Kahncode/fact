@@ -25,7 +25,7 @@ from decimal import Decimal
 
 from fact.api.insight_days import action_days, cost_days
 from fact.api.insight_merges import merged_days
-from fact.api.insight_schemas import DayRuns, Insights, ProjectInsights
+from fact.api.insight_schemas import DayRuns, ProjectInsights
 from fact.api.insight_stages import per, stage_insights, utc
 from fact.api.insight_usage import model_usage, token_totals
 from fact.api.run_predicates import Bucket, RunFacts, counts_for, run_facts
@@ -136,16 +136,16 @@ async def _change_set_states(session: AsyncSession, run_ids: Sequence[str]) -> d
     return states
 
 
-async def read_runs(session: AsyncSession, project_id: int | None, window: Window, workflow_type: str | None) -> Seen:
+async def read_runs(session: AsyncSession, project_id: int, window: Window, workflow_type: str | None) -> Seen:
     query = (
         select(Run)
         .options(load_only(*RUN_COLUMNS, Run.manifest, raiseload=True))
         .where(Run.created_at >= window.start, Run.created_at < window.end)
     )
-    if project_id is not None:  # a workflow's runs are its project's own; the overview counts its AI edits too
-        query = query.where(Run.project_id == project_id if workflow_type is not None else counts_for(project_id))
-    if workflow_type is not None:
-        query = query.where(Run.workflow_type == workflow_type)
+    if workflow_type is None:  # the overview counts the project's AI edits too
+        query = query.where(counts_for(project_id))
+    else:  # a workflow's runs are its project's own
+        query = query.where(Run.project_id == project_id, Run.workflow_type == workflow_type)
     runs = (await session.scalars(query.order_by(Run.created_at, Run.id))).all()
     ids = [r.id for r in runs]
     steps = await read_steps(session, ids)
@@ -168,15 +168,16 @@ def run_days(window: Window, seen: Seen) -> list[DayRuns]:
     return [DayRuns(day=day, **counts.get(day, {})) for day in window.days()]
 
 
-async def insights(session: AsyncSession, project_id: int | None, window: Window) -> Insights:
-    """Count one project's runs in the window, or every project's (`project_id` None)."""
+async def project_insights(session: AsyncSession, project: str, project_id: int, window: Window) -> ProjectInsights:
+    """Count the project's runs in the window."""
     seen = await read_runs(session, project_id, window, None)
     buckets = [seen.facts[r.id].bucket for r in seen.runs]
     finished = [r for r in seen.runs if r.status == RunStatus.FINISHED]
     tasks_done = len({r.task_key for r in seen.runs if _done(r, seen)})
     cost = sum((Decimal(r.cost_usd) for r in seen.runs), Decimal(0))
     auto_merged = buckets.count(Bucket.AUTO_MERGED)
-    return Insights(
+    return ProjectInsights(
+        project=project,
         from_=window.start,
         to=window.end,
         runs=len(seen.runs),
@@ -194,8 +195,3 @@ async def insights(session: AsyncSession, project_id: int | None, window: Window
         tokens=token_totals(seen.steps),
         models=model_usage(seen.steps),
     )
-
-
-async def project_insights(session: AsyncSession, project: str, project_id: int, window: Window) -> ProjectInsights:
-    found = await insights(session, project_id, window)
-    return ProjectInsights(**dict(found), project=project)

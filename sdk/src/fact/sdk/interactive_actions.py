@@ -1,16 +1,19 @@
 """
 The person's actions on an `Interactive` step (the `send_message` update): which it takes now, and how.
 
-One action at a time. While a turn runs (or a message waits to start the next one), a message is held as the next
-turn's (`Session.queued`, one at most: another replaces it, and `SessionAck` says so) and Cancel drops it; everything
-else is refused (`fact.sdk.interactive_session.action_refusal`). While only the last turn's save runs, the session
-waits for the person: a message is taken as sent, and its turn starts once the save ended (`fact.sdk.interactive`).
+One action at a time. A message sent before the agent's first reply joins the first turn (`Session.early`,
+`fact.sdk.interactive_early`). While a later turn runs (or a message waits to start the next one), a message is held as
+the next turn's (`Session.queued`, one at most: another replaces it, and `SessionAck` says so) and Cancel drops it;
+everything else is refused (`fact.sdk.interactive_session.action_refusal`). While only the last turn's save runs, the
+session waits for the person: a message is taken as sent, and its turn starts once the save ended
+(`fact.sdk.interactive`).
 """
 
 from temporalio import workflow
 from temporalio.exceptions import ApplicationError
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.conversation import AuthorType
     from fact.core.gates import QueuedMessage, SessionAck, SessionAction, SessionActionType, SessionState
     from fact.sdk.interactive_session import Session, action_refusal
     from fact.sdk.interactive_turn_steps import InteractiveTurnSteps
@@ -18,6 +21,16 @@ with workflow.unsafe.imports_passed_through():
 
 class InteractiveActionSteps(InteractiveTurnSteps):
     """The `send_message` update's validator and handler, on the interactive step the run is in."""
+
+    async def _first_messages(self, session: Session) -> None:
+        """Record the message that started the run, then take those sent before the step opened, in order."""
+        if (message := self.run.input.resume_message) is not None:
+            author = message.author or "person"
+            await self._message(session, AuthorType.PERSON, author, message.text, answers=message.answers)
+        ahead, self._ahead = self._ahead or [], None
+        for action in ahead:
+            refused = self._refusal(action) is not None  # its pick, unchecked until now: it runs on the current one
+            self.act(action.model_copy(update={"choice": None}) if refused else action)
 
     def validate(self, action: SessionAction) -> None:
         """Refuse an action the step cannot take now (the `send_message` validator)."""
@@ -28,17 +41,30 @@ class InteractiveActionSteps(InteractiveTurnSteps):
         """
         Take a validated action; one that another got ahead of is refused.
 
-        A message while a turn runs (or right after another message, before its turn starts) is held as the next
-        turn's (`Session.queued`), replacing one held already; Cancel drops it. Workflow state: a worker that restarts
-        replays the update, so the message is still held.
+        A message before the first reply joins the first turn. Another while a turn runs (or right after another
+        message, before its turn starts) is held as the next turn's (`Session.queued`), replacing one held already;
+        Cancel drops it. Workflow state: a worker that restarts replays the update, so the message is still held.
         """
         if (problem := self._refusal(action)) is not None:
             raise ApplicationError(problem)
         session = self._session
+        if self._ahead is not None and action.action == SessionActionType.SEND:
+            queues = self.run.input.resumed_session is not None  # as once its step opened: one at most is held
+            replaced = queues and bool(self._ahead)
+            self._ahead = [action] if queues else [*self._ahead, action]
+            return SessionAck(queued=queues, replaced=replaced)
         if session is None:  # refused by `_refusal`
             return SessionAck()
         if action.action == SessionActionType.CANCEL:
             session.queued = None
+            return SessionAck()
+        if action.action == SessionActionType.SEND and session.early is not None:
+            session.choice = action.choice or session.choice
+            session.early.texts.append(action.text)
+            author = action.author or "person"
+            session.early.recorded.append(
+                self._record_soon(session, AuthorType.PERSON, author, action.text, answers=action.answers)
+            )
             return SessionAck()
         if action.action == SessionActionType.SEND and self._busy(session):
             replaced = session.queued is not None
@@ -60,6 +86,8 @@ class InteractiveActionSteps(InteractiveTurnSteps):
 
     def _refusal(self, action: SessionAction) -> str | None:
         session = self._session
+        if self._ahead is not None and self.run.chat and action.action == SessionActionType.SEND:
+            return None if action.text.strip() else "the message is blank"
         if session is None:
             return "no interactive step is waiting for you"
         queues = action.action == SessionActionType.CANCEL or (

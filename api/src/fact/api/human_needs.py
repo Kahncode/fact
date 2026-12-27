@@ -4,7 +4,7 @@ What each inbox item that waits on a person needs from them: a person's action, 
 Every item waiting on a person shows what it needs (`fact.core.enums.HumanNeed`, `docs/spec/ui-inbox.md`,
 Inbox), read from state, never stored on the notification:
 
-- a `gate_waiting`: its gate's `human_need`, from the details its gate step recorded (`fact.sdk.asking`); None for a gate
+- a `gate_waiting`: its gate's `human_need`, and the options a question offers, from the details its gate step recorded (`fact.sdk.asking`); None for a gate
   that is a choice (a project's own), answered with Approve or Decline, or the names its workflow gave them
   (`approve_label`, `decline_label`); checks out of fixes need a `retry`;
 - a `task_held`: from what held the task. With no run (a person's task, a hold set by hand, untrusted text, a routing
@@ -16,6 +16,7 @@ Any other notification type needs neither.
 from collections.abc import Sequence
 from typing import Any, NamedTuple
 
+from fact.core.chat_questions import ChatQuestionOption, question_options
 from fact.core.enums import HumanNeed, NotificationType, StepExecutor
 from fact.core.gates import APPROVE_LABEL, DECLINE_LABEL
 from fact.core.models import Notification, Step
@@ -39,6 +40,7 @@ class ItemNeed(NamedTuple):
     human_need: HumanNeed | None = None
     approve_label: str | None = None
     decline_label: str | None = None
+    options: list[ChatQuestionOption] | None = None  # the answers a question offers; None when it is open
 
 
 def _held_need(item: Notification) -> ItemNeed:
@@ -48,6 +50,13 @@ def _held_need(item: Notification) -> ItemNeed:
 def _label(details: dict[str, Any], field: str) -> str | None:
     label = details.get(field)
     return label if isinstance(label, str) and label else None
+
+
+def options_of(details: dict[str, Any]) -> list[ChatQuestionOption]:
+    """Return the options the question in a gate's details offers; none for an open question or another need."""
+    if details.get("human_need") != HumanNeed.INSTRUCTION:
+        return []
+    return question_options(str(details.get("question") or ""), details.get("options") or [])
 
 
 def _gate_need(step: Step) -> tuple[str, ItemNeed] | None:
@@ -60,6 +69,7 @@ def _gate_need(step: Step) -> tuple[str, ItemNeed] | None:
         HumanNeed(need) if need in {n.value for n in HumanNeed} else None,
         _label(details, APPROVE_LABEL),
         _label(details, DECLINE_LABEL),
+        options_of(details) or None,
     )
 
 

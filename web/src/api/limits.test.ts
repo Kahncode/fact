@@ -34,20 +34,20 @@ const TYPED: Record<string, string[]> = {
     "/src/components/tasks/run-now-form.tsx",
     "/src/components/plan/edit-parts.tsx",
   ],
-  "SessionIn.message": ["/src/routes/plan.tsx"],
+  "ResultsChatIn.message": ["/src/components/results-chat/results-ended.tsx"],
+  "SessionIn.message": ["/src/routes/plan-new.tsx"],
   "StopIn.reason": ["/src/components/run/run-actions.tsx"],
 };
 
 /** Limited fields no person types in the UI: picked, fixed, or sent by a runner, the worker or the service. */
 const NOT_TYPED = new Set([
   "BaseTokenIn.repository", // a runner's
-  "BenchmarkCompareAsk.experiment", // picked from the declared experiments
-  "BenchmarkCompareAsk.task_key", // the Benchmarks view's own
-  "BenchmarkRunAsk.task_key",
+  "BenchmarkRunAsk.task_key", // the Benchmarks view's own
   "ChatPrepareIn.task_key", // the draft's own
   "Closing.reason", // the worker's
   "CommandsReport.harness", // the worker's
   "CommandsReport.repository",
+  "ComparisonAsk.experiment", // picked from the project's experiments
   "ExperimentRunIn.variant", // picked from the experiment's variants
   "ExposureIn.stage", // the worker's
   "ExposureIn.variant",
@@ -74,6 +74,7 @@ const NOT_TYPED = new Set([
   "RunUpdate.home_sha",
   "RunUpdate.worker_version",
   "RunnerConfigurationErrorIn.file", // where the workflow's code raised it
+  "RunnerConfigurationErrorIn.home_sha", // the home's commit holding that file
   "RunnerConfigurationErrorIn.machine", // a runner's
   "RunnerConfigurationErrorIn.reason",
   "RunnerConfigurationErrorIn.stage_id",
@@ -91,6 +92,8 @@ const NOT_TYPED = new Set([
   "MessageIn.choice", // the model picker's pick, never typed
   "PlanIn.choice",
   "GateChatIn.choice",
+  "ResultsChatIn.choice",
+  "ResultsChatIn.name", // the page's own comparison, experiment or benchmark
   "SessionIn.choice",
 ]);
 

@@ -9,6 +9,7 @@ import { StatusChip } from "@/components/ui/chip";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { MERGE_REVIEW_LABELS, mergeReviewOf } from "@/lib/merge-review";
 import { runState, runStatus } from "@/lib/run-status";
+import { LinkifiedText } from "@/components/linkified-text";
 import { waitReason } from "@/lib/run-wait";
 import { CARD } from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
@@ -52,7 +53,7 @@ function Outcome({ run, live }: { run: Run; live: Live | undefined }) {
       <StatusChip status={runStatus(run)}>{runState(run)}</StatusChip>
       {reason && (
         <Callout tone="attention" role="status" className="py-1">
-          {reason}
+          <LinkifiedText text={reason} />
         </Callout>
       )}
     </div>

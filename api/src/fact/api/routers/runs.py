@@ -140,7 +140,7 @@ async def update_run(
 
 
 TOTAL_HEADER = "X-Total-Count"
-TOTAL = {
+TOTAL: dict[int | str, dict[str, Any]] = {
     status.HTTP_200_OK: {
         "headers": {TOTAL_HEADER: {"description": "How many runs the filters match.", "schema": {"type": "integer"}}}
     }

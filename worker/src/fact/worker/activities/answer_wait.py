@@ -20,6 +20,7 @@ from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.github.pages import pages
 from fact.core.logging import bind_run, get_logger
 from fact.core.review_inputs import Comment, WaitForAnswerInput
+from fact.worker.github_errors import permanent, raise_for_github
 from fact.worker.outsiders import Action, reply_once
 from fact.worker.poll_cache import PollCache
 from fact.worker.reviews import Maintainers, by_person, login_of, mentions
@@ -29,8 +30,6 @@ from temporalio.exceptions import ApplicationError
 log = get_logger(__name__)
 
 POLL_INTERVAL_S = 60.0
-PERMANENT_STATUSES = frozenset({401, 404, 422})
-UNAUTHORIZED = 401
 NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
 
 
@@ -79,8 +78,7 @@ class AnswerWaitActivities:
                 items = await pages(client, f"/repos/{spec.repo}/issues/{spec.number}/comments")
                 return await _answers(client, spec, items, slug, lookup)
         except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise ApplicationError(str(exc), non_retryable=True) from exc
+            raise_for_github(exc)
             log.warning("issue_poll_failed", repo=spec.repo, issue=spec.number, error=str(exc))
         except httpx.HTTPError as exc:
             log.warning("issue_poll_failed", repo=spec.repo, issue=spec.number, error=f"{type(exc).__name__}: {exc}")
@@ -101,9 +99,8 @@ async def _answers(
     try:
         maintainers = await lookup.among(client, [c.author for c in new])
     except (GitHubError, httpx.HTTPError) as exc:
-        status = getattr(exc, "status_code", None)
         msg = f"permission lookup failed, no author counted: {type(exc).__name__}: {exc}"
-        raise ApplicationError(msg, non_retryable=status == UNAUTHORIZED) from exc
+        raise ApplicationError(msg, non_retryable=isinstance(exc, GitHubError) and permanent(exc)) from exc
     outsiders = [Action(c.id, "comment", c.author, c.url) for c in new if c.author not in maintainers]
     await reply_once(client, spec.repo, spec.number, outsiders, comments=items, slug=slug)
     return [c for c in new if c.author in maintainers]

@@ -66,7 +66,7 @@
   };
   const body = (state, size) => {
     if (state === "Loading") return title(state, size) + loading("Loading the setup…", { page: true });
-    if (state === "Error") return title(state, size) + errorBox("Could not load the setup.");
+    if (state === "Error") return title(state, size) + errorBox("Could not load the setup: the API did not answer.");
     return title(state, size) + (LIVE.includes(state) ? live(state) : SETUP[state]());
   };
   const desktop = (state) => `<div class="fx-page stack" style="max-width:896px;gap:24px">${body(state, 30)}</div>`;

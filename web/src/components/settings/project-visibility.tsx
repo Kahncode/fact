@@ -2,10 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 import { Icon } from "@/components/icons";
 import { DANGER_OUTLINE, ROW } from "@/components/settings/danger-row";
-import { ErrorState } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -16,15 +16,13 @@ function useVisibility(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (visibility: Visibility) => {
-      const { data, error, response } = await api.PUT("/api/v1/projects/{project}/visibility", {
-        params: { path: { project } },
-        body: { visibility },
-      });
-      if (error) {
-        // a 409 names the repositories that are not public on GitHub
-        throw refusal(error, response);
-      }
-      return data;
+      // a 409 names the repositories that are not public on GitHub
+      return answered(
+        api.PUT("/api/v1/projects/{project}/visibility", {
+          params: { path: { project } },
+          body: { visibility },
+        }),
+      );
     },
     // the row reads the project's visibility: wait for it before the dialog closes, so the row has turned
     onSuccess: () => client.invalidateQueries({ queryKey: ["projects"] }),
@@ -96,9 +94,7 @@ function MakePublicDialog({ project, onClose }: { project: string; onClose: () =
             spellCheck={false}
           />
         </label>
-        {change.isError && (
-          <ErrorState message={`Could not make the project public: ${change.error.message}`} />
-        )}
+        <ActionError error={change.error} what="make the project public" />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
@@ -166,9 +162,7 @@ export function VisibilityRow({ project }: { project: Schemas["ProjectOut"] }) {
           </Button>
         )}
       </div>
-      {makePrivate.isError && (
-        <ErrorState message={`Could not make the project private: ${makePrivate.error.message}`} />
-      )}
+      <ActionError error={makePrivate.error} what="make the project private" />
       {open && (
         <MakePublicDialog
           project={project.name}

@@ -2,11 +2,12 @@ import { useState } from "react";
 
 import { LIMITS } from "@/api/limits";
 import { usePausePool, useResumePool } from "@/api/pool-queries";
-import { CodeSpans } from "@/components/home/banners";
+import { CodeSpans } from "@/components/code-spans";
 import { Icon } from "@/components/icons";
 import { OpenPanel, type Panel } from "@/components/runners/open-panel";
 import { RunnerTable, type OpenRunner } from "@/components/runners/runner-table";
-import { Empty, ErrorState } from "@/components/states";
+import { Empty } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
@@ -115,7 +116,7 @@ function PauseForm({
         <Icon name="held" />
         Pause
       </Button>
-      {pause.isError && <ErrorState message={`Could not pause it: ${pause.error.message}`} />}
+      <ActionError error={pause.error} what="pause it" />
     </form>
   );
 }

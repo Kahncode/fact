@@ -53,7 +53,7 @@ def hook_workflow(
         return HookOutput(result=result, build_id=cls.build_id)
 
     run.__module__, run.__qualname__ = __name__, f"{name}.run"  # Temporal: defined on the class itself
-    cls.run = workflow.run(run)  # type: ignore[attr-defined]
+    cls.run = workflow.run(run)
     workflow.defn(name=HOOK_WORKFLOW)(cls)
     setattr(module, name, cls)
     return cls

@@ -27,7 +27,6 @@ from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from planning_env import FakeTemporal, planning_app
-from run_start_env import finish
 from scheduler_env import connect_runner
 from sqlalchemy import select, update
 from task_repo import PROJECT
@@ -183,26 +182,6 @@ async def test_analyze_starts_the_builtin_analyze_as_the_projects_run_which_read
     assert sorted(run["run_id"] for run in data["runs"]) == ["r-default", "r-on-1", "r-on-2"]
 
 
-@pytest.mark.parametrize(("decision", "said"), [("ship", "keep its variant `on`"), ("stop", "remove every branch")])
-async def test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report(
-    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, decision: str, said: str
-) -> None:
-    await exposed_runs(app)
-    await _report(app)
-
-    started = await client.post(f"{BASE}/always/{decision}", json={} if decision == "ship" else None)
-
-    assert started.status_code == HTTPStatus.CREATED, started.text
-    workflow_type, spec = temporal.started[-1]
-    assert (workflow_type, spec.project, spec.built_in) == ("edit", PROJECT, True)
-    assert said in spec.task.body
-    assert REPORT["report"] in spec.task.body
-    assert "ship, directional" in spec.task.body
-    again = await client.post(f"{BASE}/always/{decision}", json={} if decision == "ship" else None)
-    assert again.status_code == HTTPStatus.CONFLICT  # the project's edit is going
-    await finish(client, started.json()["run"]["run_id"], "stopped")
-
-
 async def test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_it_cost(
     app: FastAPI, client: AsyncClient
 ) -> None:
@@ -222,7 +201,7 @@ async def test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_
 
     experiments = (await client.get(f"/api/v1/projects/{PROJECT}/experiments")).json()
     assert len(experiments) > 0
-    assert counted.json() == {"benchmarks": 0, "experiments": len(experiments), "scorers": 2}
+    assert counted.json() == {"benchmarks": 0, "comparisons": 0, "experiments": len(experiments), "scorers": 2}
     assert listed.status_code == HTTPStatus.OK, listed.text
     judge, lines = listed.json()  # by name, the deleted one left out
     assert (judge["name"], judge["version"], judge["scores"]) == ("judge", "cfg-2", ["quality", "scope"])

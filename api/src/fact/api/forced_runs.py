@@ -4,7 +4,7 @@ An experiment's forced runs (`docs/spec/experiments.md`, Run on a task), listed 
 They are the live runs a person started with one of its variants, which no arm counts (`fact.api.experiments`).
 
 Each shows its task, its variant, how it ended (or that it is still going), its cost, its scores and whether it reached
-the experiment's code (an exposure to it). A dry run is never one: Compare's are a benchmark's.
+the experiment's code (an exposure to it). A dry run is never one: a comparison's are its own (`fact.api.comparison_reads`).
 """
 
 from datetime import datetime

@@ -140,6 +140,26 @@ test("ended_day and cost_day are UTC days on the run's end and its costed steps;
   ).toEqual([["Ended on", "2026-11-28"]]);
 });
 
+test.each([
+  ["ended", "ended_since", "Ended in"],
+  ["cost", "cost_since", "Cost in"],
+] as const)(
+  "range_time %s: the range counts that time, not the creation, and its chip says so and removes both",
+  (range_time, since, label) => {
+    const now = new Date("2026-12-02T15:00:00Z");
+    const search = parseRunsSearch({ range: "7d", range_time, sort: "cost" });
+    expect(runsQuery(search, now)).toEqual({
+      limit: 51,
+      offset: 0,
+      [since]: "2026-11-26T00:00:00.000Z",
+      sort: "cost",
+    });
+    expect(insightsChips(search)[0]).toEqual({ key: "range", label, value: "7 days" });
+    expect(withoutChip(search, "range")).toEqual({ sort: "cost" });
+    expect(parseRunsSearch({ range_time })).toEqual({}); // it means nothing without a range
+  },
+);
+
 test("removing the stage chip removes the attempts counted there", () => {
   const search = { workflow: ["standard"], version: 2, stage: "checks", attempts: 2, page: 3 };
   expect(insightsChips(search).map((chip) => [chip.label, chip.value])).toEqual([

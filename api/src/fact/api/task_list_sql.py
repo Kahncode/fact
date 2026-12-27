@@ -2,6 +2,7 @@
 
 from collections.abc import Collection, Sequence
 from datetime import UTC
+from typing import Any
 
 from fact.api.mirror.compute import labels_name
 from fact.api.mirror.conditions import (
@@ -20,9 +21,9 @@ from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import TaskState
 from fact.core.types import COMPLEXITIES, HUMAN_TYPE
-from sqlalchemy import ColumnElement, and_, case, func, not_, or_, select
+from sqlalchemy import ColumnElement, SQLColumnExpression, and_, case, func, not_, or_, select
 
-Order = ColumnElement[object]
+Order = SQLColumnExpression[Any]
 
 # as `fact.core.tasks.github_fields` reads an issue without the label
 _DEFAULT_TYPE, _DEFAULT_COMPLEXITY = "feature", "standard"
@@ -104,7 +105,7 @@ def _queue_rank(facts: ProjectFacts) -> Order:
     return case(ranks, value=queue_group(facts), else_=_LAST)
 
 
-def _cost() -> ColumnElement[object]:
+def _cost() -> ColumnElement[Any]:
     runs = select(func.sum(Run.cost_usd)).where(Run.task_key == MirroredTask.key)
     return func.coalesce(runs.scalar_subquery(), 0)
 

@@ -18,6 +18,7 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.change_set_inputs import PRDescription
+    from fact.core.comparison_data import ComparisonData, ComparisonReport
     from fact.core.experiment_stats import ExperimentData
     from fact.core.experiments import Assignment, ExperimentReport
     from fact.core.gates import (
@@ -27,7 +28,6 @@ with workflow.unsafe.imports_passed_through():
         SEND_MESSAGE,
         SLOT_GRANTED,
         STATUS,
-        STEER,
         GateAnswer,
         GitHubEvent,
         SessionAck,
@@ -42,7 +42,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
     from fact.sdk.library_stages import ASKING_STAGES, PLANNING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
     from fact.sdk.outcomes import needs_human
-    from fact.sdk.pending_gate import PendingGate
+    from fact.sdk.results_files import write_results
     from fact.sdk.review import Review
     from fact.sdk.run import Run
     from fact.sdk.run_machine import HarnessChooser
@@ -60,12 +60,10 @@ class FactWorkflow:
     # `default_sandbox`, else the stock image
     sandbox: ClassVar[str | None] = None
     sandbox_args: ClassVar[tuple[str, ...]] = ()  # extra `docker run` arguments, after the pool's `run_args`
-    # a light workspace (planning, onboarding): the repositories checked out as worktrees of the runner's repository
+    # a light workspace (planning, AI edit): the repositories checked out as clones of the runner's repository
     # cache, no `setup` run, nothing of them executed; a person waits on it, so it starts and resumes past the pool's
     # cap; on a `docker` pool its sandbox is fact's stock image unless `sandbox` names one
     light_workspace: ClassVar[bool] = False
-    # each repository cloned shallow and blobless (`--depth 1 --filter=blob:none`): onboarding reads only the tip
-    shallow_clone: ClassVar[bool] = False
     # a planning run: checkpoints push the session's work branch, and only its commit (`commit_plan`) lands it on the
     # default branch, through a PR under the planning paths (`fact.sdk.checkpoints`, `fact.sdk.planning`)
     planning: ClassVar[bool] = False
@@ -80,10 +78,12 @@ class FactWorkflow:
         """Derive the subclass's stage manifest from its stage declarations and the lifecycle stages."""
         super().__init_subclass__(**kwargs)
         workspace = tuple(s for s in WORKSPACE_STAGES if not (cls.light_workspace and s.id == SETUP_STAGE))
-        if cls.planning:
-            workspace = (*workspace, *PLANNING_STAGES)
         cls.stage_manifest = derive_manifest(
-            declarations(cls), runner=RUNNER_STAGES, workspace=workspace, asking=ASKING_STAGES
+            declarations(cls),
+            runner=RUNNER_STAGES,
+            workspace=workspace,
+            planning=PLANNING_STAGES if cls.planning else (),
+            asking=ASKING_STAGES,
         )
 
     @cached_property
@@ -123,9 +123,17 @@ class FactWorkflow:
         """Read the experiment the analysis task names (fact's built-in `analyze`): its exposed runs per arm, transcripts."""
         return await self.fact_run.experiments.analysed()
 
-    async def record_report(self, report: ExperimentReport) -> None:
-        """Record an experiment's report and recommendation as the run's `report` output (fact's built-in `analyze`)."""
+    async def analysed_comparison(self) -> ComparisonData | None:
+        """Read the comparison the analysis task names (fact's built-in `analyze`); None when it names an experiment."""
+        return await self.fact_run.experiments.analysed_comparison()
+
+    async def record_report(self, report: ExperimentReport | ComparisonReport) -> None:
+        """Record an experiment's or a comparison's report as the run's `report` output (fact's built-in `analyze`)."""
         await self.fact_run.experiments.record_report(report)
+
+    async def write_results(self) -> None:
+        """Write the runs a results chat is about, and their transcripts, in its workspace (fact's built-in `results`)."""
+        await write_results(self.fact_run)
 
     @property
     def prs(self) -> list[PRRef]:
@@ -186,14 +194,6 @@ class FactWorkflow:
         """
         return await self.fact_run.human.gate(stage, details, approve=approve, decline=decline)
 
-    async def open_gate(self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate:
-        """
-        Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
-
-        Its answer is recorded as soon as it comes, and `wait` (`fact.sdk.pending_gate.PendingGate`) returns it, waiting for it as `gate` does when it has not come yet.
-        """
-        return await self.fact_run.human.open_beside(stage, details)
-
     # Temporal handlers for people (`fact.core.gates`): they reach the run's `human` component.
     @workflow.update(name=ANSWER_GATE)
     def answer_gate(self, answer: GateAnswer) -> None:
@@ -221,11 +221,6 @@ class FactWorkflow:
     def instruct(self, instruction: SteeringInstruction) -> None:
         """Take a person's instruction: the running agent session gets it where its harness can, else the next one."""
         self.fact_run.human.steer(instruction)
-
-    @workflow.signal(name=STEER)
-    def steer(self, text: str) -> None:
-        """Take a person's instruction without its author, as an older API sends it."""
-        self.fact_run.human.steer(text)
 
     @workflow.signal(name=SLOT_GRANTED)
     def slot_granted(self, pool: GrantedPool) -> None:
@@ -269,7 +264,7 @@ def define[W: FactWorkflow](name: str) -> Callable[[type[W]], type[W]]:
             return await self.fact_run.lifecycle.run_lifecycle(run_input)
 
         run.__module__, run.__qualname__ = cls.__module__, f"{cls.__qualname__}.run"  # Temporal: defined on `cls`
-        cls.run = workflow.run(run)  # type: ignore[attr-defined]
+        cls.run = workflow.run(run)  # ty: ignore[missing-attribute] - `FactWorkflow` declares no `run`: this adds it
         return workflow.defn(name=name)(cls)
 
     return apply

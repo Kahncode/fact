@@ -19,7 +19,7 @@ keyed `<run id>:secret_scrubbed:report_status:<event>` (`fact.worker.scrubbed_po
 
 Every write of an event may be retried: each comment carries its run event's marker (`fact.core.tasks.events.run_marker`),
 so a retry after the comment posted does not post it twice. A GitHub rate limit (a secondary one is a 403) is retried, no
-sooner than GitHub's `Retry-After` (or the reset time); any other 4xx is final.
+sooner than GitHub's `Retry-After` (or the reset time); which refusals are final is `fact.worker.github_errors`.
 """
 
 import asyncio
@@ -30,6 +30,7 @@ from urllib.parse import quote
 import httpx
 from fact.core.activity_contract import REPORT_STATUS
 from fact.core.activity_inputs import ReportStatusInput
+from fact.core.api_paths import api_path
 from fact.core.config_files import ConfigError
 from fact.core.github import GitHubAccess, GitHubAppConfigError, GitHubError
 from fact.core.logging import bind_run, get_logger
@@ -37,6 +38,8 @@ from fact.core.project_config import load_project_config
 from fact.core.settings import Settings, get_settings, project_path
 from fact.core.tasks import InternalTask, InternalTaskSource, TaskSource, is_internal, is_issue, source_for
 from fact.core.tasks.events import report
+from fact.worker.factory_api import accepted
+from fact.worker.github_errors import permanent
 from fact.worker.registry import ApiRegistry, Registry, StaticRegistry
 from fact.worker.scrubbed_posts import notify_scrubbed
 from temporalio import activity
@@ -45,19 +48,8 @@ from temporalio.exceptions import ApplicationError
 log = get_logger(__name__)
 
 
-def permanent(exc: GitHubError) -> bool:
-    """Tell whether a retry would fail the same way: a 4xx other than 429 and a rate limit (`GitHubError.rate_limited`)."""
-    if exc.rate_limited:
-        return False
-    code = exc.status_code or 0
-    return 400 <= code < 500 and code != 429  # noqa: PLR2004 - HTTP status classes
-
-
-API_PREFIX = "/api/v1"
-
-
 def _task_url(settings: Settings, key: str, action: str) -> str:
-    return f"{settings.api_url.rstrip('/')}{API_PREFIX}/tasks/{quote(key, safe=':/')}/{action}"
+    return api_path(settings.api_url, f"/tasks/{quote(key, safe=':/')}/{action}")
 
 
 class ApiInternalTasks:
@@ -82,7 +74,7 @@ class ApiInternalTasks:
         if response.status_code == 404:  # noqa: PLR2004 - its row went meanwhile (a schedule's file): nothing to write
             log.info("internal_task_gone", task_key=key, action=action)
             return
-        response.raise_for_status()
+        accepted(f"{action} of task {key}", response)
 
 
 class TaskStatusActivities:

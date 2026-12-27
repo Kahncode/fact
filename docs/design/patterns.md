@@ -61,7 +61,10 @@ A list a filter emptied gets one quiet line with Clear filters (`NoMatch`), neve
 
 ### Error
 
-When nothing could be read, `ErrorState` shows an error callout saying what failed, with Try again (secondary, small, `retry`).
+Both say what failed, then the API's reason:
+
+- **A page or a section that could not load** is `ErrorState`: an error callout, with Try again (secondary, small, `retry`).
+- **An action that was refused** is [`ActionError`](components.md#actionerror): a red line beside its button, never a callout.
 
 ### Times
 
@@ -163,7 +166,7 @@ An action that deletes what cannot be got back (Discard a planning draft, an ans
 - what it deletes, and what stays;
 - a secondary Cancel and a destructive button naming the action, never OK.
 
-An action that takes a form of its own keeps that form instead: Stop run's reason, Drop's optional note, the Danger zone's typed name. Nothing else confirms.
+An action that takes a form of its own keeps that form instead: Stop run's reason, Drop's optional note, the Danger zone's typed name. Nothing else confirms, but Stop comparison: it deletes nothing, and ends many runs at once.
 
 ## Charts
 

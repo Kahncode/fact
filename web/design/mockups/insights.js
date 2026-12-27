@@ -58,7 +58,7 @@
   /** The dashboard under the bar, in a state: its charts, or what takes their place. */
   function body(state, phone) {
     if (state === "Loading") return loading("Loading the insights…", { page: true });
-    if (state === "Error") return errorBox("Could not load the insights.");
+    if (state === "Error") return errorBox("Could not load the insights: the API did not answer.");
     if (state === "No runs in this range") return empty("boat", "No runs in this range", "A quiet stretch.", phone ? "section" : "page");
     const sparse = state === "Too little data";
     const w = world(RANGE[rangeOf(state)], sparse);

@@ -74,7 +74,7 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
     "Filter matches nothing": () => toolbar({ text: "invoice" }) + noMatchLine("No open task matches.") + LEGEND,
     "Filters sheet": () => toolbar({ priority: "high" }) + tableOf(OPEN.filter((r) => r[5] === "high")) + LEGEND,
     Loading: () => toolbar() + loading("Loading the tasks…") + LEGEND,
-    Error: () => toolbar() + errorBox("Could not load the tasks.") + LEGEND,
+    Error: () => toolbar() + errorBox("Could not load the tasks: the API did not answer.") + LEGEND,
   };
 
   // The narrow layout: the view's button, then Filters (how many are on) and the search under it.
@@ -112,7 +112,7 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
       "Filter matches nothing": () => noMatchLine("No open task matches."),
       "Filters sheet": () => list(OPEN.filter((r) => r[5] === "high").map(phoneRow)) + filtersSheet(false),
       Loading: () => loading("Loading the tasks…"),
-      Error: () => errorBox("Could not load the tasks."),
+      Error: () => errorBox("Could not load the tasks: the API did not answer."),
     }[state]();
     return head + body;
   }
@@ -146,7 +146,7 @@ addIcons({ filters: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>'
     "Filter matches nothing": () => toolbar({ finished: true, text: "invoice" }) + noMatchLine("No finished task matches."),
     "None finished": () => toolbar({ finished: true }) + noMatchLine("No finished task matches.", false),
     Loading: () => toolbar({ finished: true }) + loading("Loading the finished tasks…"),
-    Error: () => toolbar({ finished: true }) + errorBox("Could not load the finished tasks."),
+    Error: () => toolbar({ finished: true }) + errorBox("Could not load the finished tasks: the API did not answer."),
   };
   function finishedPhone(state) {
     const head = phoneHead("Finished", 0) + field(state === "Filter matches nothing" ? "invoice" : "");

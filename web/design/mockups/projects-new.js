@@ -17,7 +17,7 @@
     loading: () => loading("Loading the repositories fact can reach on GitHub…"),
     none: () => `<p class="fx-surface" style="font-size:14px;color:var(--muted-foreground)">The GitHub App reaches no repository you are an admin of yet. <a class="l" href="#">Install it on one</a>.</p>`,
     notSetUp: () => `<div class="stack" style="gap:8px">${errorBox("The GitHub App is not set up: GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are missing.").replace(/<button[\s\S]*<\/button>/, "")}<a class="l" href="#" style="font-size:14px">How to set up the GitHub App</a></div>`,
-    error: () => errorBox("Could not list the repositories."),
+    error: () => errorBox("Could not list the repositories: the API did not answer."),
   };
   const homeSection = (body) =>
     `<section><h2>Home repository</h2><p class="note">The repository that will hold the project's <code>.fact/</code> folder.</p>${body}</section>`;
@@ -35,7 +35,7 @@
     const nameField = `<div class="stack" style="gap:4px;max-width:384px"><label class="fx-label">Project name</label><input class="fx-field mono ${tooLong ? "error" : ""}" value="${name}">${help}</div>`;
     const off = tooLong || setup === "checking";
     const button = btn("Create project", { variant: "default", icon: "add", disabled: off, pending, to: off || pending ? undefined : ["onboarding"] });
-    const err = failed ? errorBox("Could not create the project: a project named billing exists already.").replace(/<button[\s\S]*<\/button>/, "") : "";
+    const err = failed ? actionError("Could not create the project: a project named billing exists already.") : "";
     return `<section><h2>Name the project</h2>${nameField}</section><section><h2>Set up the project</h2>${SETUP[setup]}</section><div class="stack" style="gap:12px;align-items:flex-start">${button}${err}</div>`;
   }
 

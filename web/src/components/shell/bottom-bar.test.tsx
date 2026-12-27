@@ -13,7 +13,7 @@ import { BottomBar } from "@/components/shell/bottom-bar";
 import { AccessContext, type Viewing } from "@/lib/access";
 import { http, server } from "@/test/server";
 
-test("More opened while the session loads stays open once it is known, Settings added", async () => {
+test("once the session is known the links stay the same elements and an open More stays open", async () => {
   server.use(
     http.get("/api/v1/needs-you-counts", ({ response }) => response(200).json([])),
     http.get("/api/v1/projects/{project}/chat-count", ({ response }) =>
@@ -41,12 +41,14 @@ test("More opened while the session loads stays open once it is known, Settings 
     </QueryClientProvider>,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "More" }));
+  const inbox = await screen.findByRole("link", { name: "Inbox" });
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
   expect(screen.getByRole("dialog", { name: "More" })).toBeVisible();
   act(() => {
     know({ access: "admin", signedIn: true });
   });
 
+  expect(screen.getByRole("link", { name: "Inbox", hidden: true })).toBe(inbox);
   const more = screen.getByRole("dialog", { name: "More" });
   expect(
     within(more)

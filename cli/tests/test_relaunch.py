@@ -26,7 +26,7 @@ def _pin(settings: Settings, sha: str, *, in_pin: bool = True) -> Path:
 
 def _self_restart(settings: Settings, **kwargs: object) -> SelfRestart:
     clock = iter(range(0, 10_000, 10))
-    return SelfRestart(settings, repo=Path(), log=lambda _: None, clock=lambda: next(clock), **kwargs)  # type: ignore[arg-type]
+    return SelfRestart(settings, repo=Path(), log=lambda _: None, clock=lambda: next(clock), **kwargs)
 
 
 @pytest.mark.parametrize(("cli_changed", "restarts"), [(True, True), (False, False)])

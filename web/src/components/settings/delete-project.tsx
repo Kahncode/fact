@@ -2,11 +2,11 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { useId, useRef, useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered, done } from "@/api/refusal";
 import { Icon } from "@/components/icons";
 import { DANGER_OUTLINE, ROW } from "@/components/settings/danger-row";
 import { usePause } from "@/components/settings/use-pause";
-import { ErrorState } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -18,21 +18,25 @@ function deletionSummaryQuery(project: string) {
     queryKey: ["projects", project, "deletion-summary"],
     queryFn: async () => {
       const path = { project };
+      const what = `could not count what ${project} holds`;
       const [insights, tasks] = await Promise.all([
-        api.GET("/api/v1/projects/{project}/insights", {
-          params: { path, query: { from: new Date(0).toISOString() } },
-        }),
-        api.GET("/api/v1/projects/{project}/tasks", {
-          params: { path, query: { scope: "all", limit: 1 } },
-        }),
+        answered(
+          api.GET("/api/v1/projects/{project}/insights", {
+            params: { path, query: { from: new Date(0).toISOString() } },
+          }),
+          what,
+        ),
+        answered(
+          api.GET("/api/v1/projects/{project}/tasks", {
+            params: { path, query: { scope: "all", limit: 1 } },
+          }),
+          what,
+        ),
       ]);
-      if (!insights.data || !tasks.data) {
-        throw new Error(`could not count what ${project} holds`);
-      }
       return {
-        runs: insights.data.runs,
-        cost: formatCost(insights.data.cost_usd, insights.data.cost_unknown_steps),
-        tasks: tasks.data.total,
+        runs: insights.runs,
+        cost: formatCost(insights.cost_usd, insights.cost_unknown_steps),
+        tasks: tasks.total,
       };
     },
   });
@@ -45,15 +49,13 @@ function count(n: number, one: string, many: string): string {
 function useDelete(project: string, onDeleted: (project: string) => void) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
-      const { error, response } = await api.DELETE("/api/v1/projects/{project}", {
-        params: { path: { project } },
-        body: { name: project },
-      });
-      if (error) {
-        throw refusal(error, response);
-      }
-    },
+    mutationFn: () =>
+      done(
+        api.DELETE("/api/v1/projects/{project}", {
+          params: { path: { project } },
+          body: { name: project },
+        }),
+      ),
     onSuccess: async () => {
       // its own reads would only answer not found now: drop them rather than refetch them
       client.removeQueries({ queryKey: ["projects", project] });
@@ -120,9 +122,7 @@ function DeleteDialog({
             spellCheck={false}
           />
         </label>
-        {remove.isError && (
-          <ErrorState message={`Could not delete the project: ${remove.error.message}`} />
-        )}
+        <ActionError error={remove.error} what="delete the project" />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
@@ -200,9 +200,7 @@ export function DeleteRow({
           </Button>
         )}
       </div>
-      {pause.isError && (
-        <ErrorState message={`Could not pause the project: ${pause.error.message}`} />
-      )}
+      <ActionError error={pause.error} what="pause the project" />
       {open && (
         <DeleteDialog
           project={project.name}

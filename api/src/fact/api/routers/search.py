@@ -15,7 +15,8 @@ tracker read, and no transcript, body or comment is searched.
   in its mirrored title; newest first.
 
 Each match is case-insensitive, and only the viewer's own projects are searched (`listed`: their projects, the tasks
-and runs of those; every project for the service), or one of them alone (`project`: a form that picks a task).
+and runs of those; every project for the service), or one of them alone (`project`: a form that picks a task). `addable` keeps the tasks alone that can be added to the
+benchmarks (`fact.api.benchmark_eligibility`).
 """
 
 import re
@@ -25,6 +26,7 @@ from typing import Annotated, Any
 from fact.api.auth import USER
 from fact.api.auth.access import listed_ids
 from fact.api.auth.policy import listed
+from fact.api.benchmark_eligibility import addable
 from fact.api.deps import get_session
 from fact.api.mirror.compute import (
     MAX_ANCESTORS,
@@ -33,11 +35,11 @@ from fact.api.mirror.compute import (
     human_waits,
     is_human,
     is_marked_ready,
-    is_ready,
     not_ready_ancestor,
 )
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.db import byte_order
+from fact.core.enums import RunOutcome, RunStatus
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Project, Run
 from fact.core.task_mirror_models import MirroredTask
@@ -46,7 +48,7 @@ from fact.core.tasks.github_fields import IDEA_LABEL
 from fact.core.tasks.views import TaskState, open_state
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Select, and_, case, false, func, or_, select
+from sqlalchemy import ColumnElement, Select, SQLColumnExpression, and_, case, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER, listed()])
@@ -70,8 +72,6 @@ class SearchTask(BaseModel):
     # the task's state as the Tasks page decides it from the mirror (a not-ready ancestor blocks it) (`closed` for a closed task)
     state: TaskState
     updated_at: datetime | None  # the tracker's, as last mirrored
-    # marked ready, waiting on nothing and no run going: what Run now needs, as the mirror has it
-    can_start: bool
 
 
 class SearchRun(BaseModel):
@@ -79,8 +79,8 @@ class SearchRun(BaseModel):
     project: str
     task_key: str
     task_title: str | None  # from the task mirror; None before its task is mirrored
-    status: str
-    outcome: str | None
+    status: RunStatus
+    outcome: RunOutcome | None
     created_at: datetime
 
 
@@ -90,11 +90,11 @@ class SearchResults(BaseModel):
     runs: list[SearchRun]
 
 
-def _lower(column: ColumnElement[str]) -> ColumnElement[str]:
+def _lower(column: SQLColumnExpression[str]) -> ColumnElement[str]:
     return func.lower(column)
 
 
-def _has(column: ColumnElement[str], text: str) -> ColumnElement[bool]:
+def _has(column: SQLColumnExpression[str], text: str) -> ColumnElement[bool]:
     return _lower(column).contains(text.lower(), autoescape=True)
 
 
@@ -104,12 +104,12 @@ def _number(text: str) -> str | None:
     return match.group(1) if match else None
 
 
-def _is_number(key: ColumnElement[str], number: str | None) -> ColumnElement[bool]:
+def _is_number(key: SQLColumnExpression[str], number: str | None) -> ColumnElement[bool]:
     """Match the task key of issue `number` (`gh:owner/repo#123`), in any repository."""
     return key.endswith(f"#{number}", autoescape=True) if number else false()
 
 
-def _has_words(column: ColumnElement[str], text: str) -> ColumnElement[bool]:
+def _has_words(column: SQLColumnExpression[str], text: str) -> ColumnElement[bool]:
     """Match every word of `text` somewhere in the column, in any order."""
     return and_(*(_has(column, word) for word in text.split()))
 
@@ -117,7 +117,7 @@ def _has_words(column: ColumnElement[str], text: str) -> ColumnElement[bool]:
 Ids = frozenset[int] | None  # the projects searched: `listed`'s, None for every one
 
 
-def _in(query: Select[Any], column: ColumnElement[Any], ids: Ids, *, by_name: bool = False) -> Select[Any]:
+def _in[*Ts](query: Select[*Ts], column: SQLColumnExpression[Any], ids: Ids, *, by_name: bool = False) -> Select[*Ts]:
     """Keep the rows whose project, its id in `column` (its name `by_name`), is one of `ids`."""
     if ids is None:
         return query
@@ -176,11 +176,10 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
         project=row.project or "",
         state=state,
         updated_at=row.updated_at,
-        can_start=state == TaskState.ready and is_ready(row),  # an issue whose text is not trusted never starts
     )
 
 
-async def _tasks(session: AsyncSession, text: str, limit: int, ids: Ids) -> list[SearchTask]:
+async def _tasks(session: AsyncSession, text: str, limit: int, ids: Ids, *, past: bool) -> list[SearchTask]:
     number = _number(text)
     exact = or_(_lower(MirroredTask.key) == text.lower(), _is_number(MirroredTask.key, number))
     rank = case((exact, 0), (_lower(MirroredTask.title).startswith(text.lower(), autoescape=True), 1), else_=2)
@@ -199,6 +198,8 @@ async def _tasks(session: AsyncSession, text: str, limit: int, ids: Ids) -> list
         )
         .limit(limit)
     )
+    if past:
+        query = query.where(addable())
     found = list((await session.scalars(_in(query, MirroredTask.project, ids, by_name=True))).all())
     active = select(func.lower(Run.task_key)).where(
         Run.status.in_(ACTIVE_STATUSES), func.lower(Run.task_key).in_([t.key.lower() for t in found])
@@ -240,9 +241,10 @@ async def _runs(session: AsyncSession, text: str, limit: int, ids: Ids) -> list[
 
 
 @router.get("/search")
-async def search(
+async def search(  # noqa: PLR0913 - the route's parameters
     request: Request,
     session: Session,
+    *,
     q: Annotated[
         str, Query(max_length=200, description="Case-insensitive: a key, an issue number (`123`, `#123`), title words")
     ] = "",
@@ -250,6 +252,7 @@ async def search(
         int, Query(ge=1, le=SEARCH_MAX, description="At most this many of each sort of result")
     ] = SEARCH_DEFAULT,
     project: Annotated[str | None, Query(max_length=200, description="Search this project alone")] = None,
+    benchmarkable: Annotated[bool, Query(description="Only the tasks that can be added to the benchmarks")] = False,
 ) -> SearchResults:
     """
     Find projects, tasks and runs; nothing for no text.
@@ -264,6 +267,6 @@ async def search(
         ids = await _only(session, project, ids)
     return SearchResults(
         projects=await _projects(session, text, limit, ids),
-        tasks=await _tasks(session, text, limit, ids),
+        tasks=await _tasks(session, text, limit, ids, past=benchmarkable),
         runs=await _runs(session, text, limit, ids),
     )

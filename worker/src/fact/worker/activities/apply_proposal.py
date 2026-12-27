@@ -31,6 +31,7 @@ from urllib.parse import quote
 import httpx
 from fact.core.activity_contract import APPLY_PROPOSAL, READ_STARTED_TASKS
 from fact.core.activity_inputs import NotifyInput
+from fact.core.api_paths import api_path
 from fact.core.enums import NotificationType
 from fact.core.github import GitHubError
 from fact.core.logging import bind_run, get_logger
@@ -46,7 +47,9 @@ from fact.core.started_tasks import (
 )
 from fact.core.tasks import is_internal
 from fact.core.tasks.proposals import TaskWriter, apply
-from fact.worker.activities.task_status import API_PREFIX, TaskStatusActivities, permanent
+from fact.worker.activities.task_status import TaskStatusActivities
+from fact.worker.factory_api import accepted
+from fact.worker.github_errors import permanent
 from fact.worker.scrubbed_posts import notify_scrubbed
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -98,10 +101,10 @@ class ApplyProposalActivities(TaskStatusActivities):
         if self._http is None:
             msg = "no API client: which tasks a run has started cannot be read"
             raise ApplicationError(msg, non_retryable=True)
-        base = (self._settings or get_settings()).api_url.rstrip("/")
-        url = f"{base}{API_PREFIX}/projects/{quote(spec.project, safe='')}/started-tasks"
-        response = await self._http.get(url, params=[("key", key) for key in spec.keys])
-        response.raise_for_status()
+        api_url = (self._settings or get_settings()).api_url
+        url = api_path(api_url, f"/projects/{quote(spec.project, safe='')}/started-tasks")
+        answer = await self._http.get(url, params=[("key", key) for key in spec.keys])
+        response = accepted(f"reading the started tasks of {spec.project}", answer)
         return StartedTasks.model_validate(response.json())
 
     async def _refuse_started(self, spec: ApplyProposalInput) -> None:
@@ -154,15 +157,12 @@ class ApplyProposalActivities(TaskStatusActivities):
         if self._http is None:
             msg = f"no API client: what becomes of {key} cannot be done"
             raise ApplicationError(msg, non_retryable=True)
-        base = (self._settings or get_settings()).api_url.rstrip("/")
-        url = f"{base}{API_PREFIX}/projects/{quote(spec.project, safe='')}/tasks/{quote(key, safe='')}/plan-ending"
+        path = f"/projects/{quote(spec.project, safe='')}/tasks/{quote(key, safe='')}/plan-ending"
+        url = api_path((self._settings or get_settings()).api_url, path)
         proposal = spec.proposal
         body = PlanEnding(run_id=spec.run_id, subject=subject, answer=proposal.answer, gate_answer=proposal.gate_answer)
         response = await self._http.post(url, json=body.model_dump(mode="json"))
-        if response.is_client_error:  # refused: retrying asks the same
-            msg = f"what becomes of {key} was refused: {response.status_code} {response.text[:300]}"
-            raise ApplicationError(msg, non_retryable=True)
-        response.raise_for_status()
+        accepted(f"what becomes of {key}", response)
         log.info("plan_subject_ended", task_key=key, subject=subject)
 
     async def _notify_filed(
@@ -177,7 +177,7 @@ class ApplyProposalActivities(TaskStatusActivities):
         """Send one `task_filed`; a failure logs: the tasks are written whatever happens to it."""
         if self._http is None:
             return
-        url = f"{(self._settings or get_settings()).api_url.rstrip('/')}{API_PREFIX}/notifications"
+        url = api_path((self._settings or get_settings()).api_url, "/notifications")
         try:
             response = await self._http.post(url, json=notification.model_dump(mode="json"))
         except httpx.HTTPError as exc:

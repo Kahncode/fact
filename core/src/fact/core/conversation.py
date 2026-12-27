@@ -31,6 +31,7 @@ class MessageSource(StrEnum):
     STEERING = "steering"  # Add instruction on a running run: delivered to its running agent session, or its next
     # a command the agent ran by itself in an interactive turn (`/compact`), or one refused in a chat: shown as a notice
     COMMAND = "command"
+    ENDING = "ending"  # the ending of a results chat the person took (`fact.core.results_endings`): shown as a step
 
 
 class RecordMessageInput(BaseModel):

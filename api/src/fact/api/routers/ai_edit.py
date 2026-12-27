@@ -6,7 +6,7 @@ has: a draft resumes (its run gets the message, if any, as its first prompt, `Ru
 whose PR is open starts a new session on the same task and work branch, its first context the conversation, the PR's
 link and its review comments (`RunInput.opening_context`; the task's body stays the person's first message) and the
 message as an instruction; otherwise a new edit task of the project, `fact:<project>/edit-<n>`, the message its body
-(empty: the agent speaks first). The run is a person's start (`start_task` with `plan`): fact's built-in `edit`
+(422 when blank). The run is a person's start (`start_task` with `plan`): fact's built-in `edit`
 workflow, a run of the project on its runner pool, at its cost. 409 while an edit runs, and while AI edit is not
 offered (`offered`): the project's `.fact/project.yaml` does not read, or no runner of its pool is connected.
 
@@ -64,7 +64,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 class EditIn(BaseModel):
-    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # the first message; empty: the agent speaks first
+    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # the first message; may be empty to resume a draft
     answers: Answers  # instead of a message, to what a draft's agent asked
 
 
@@ -170,6 +170,8 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
             request, session, edit.task.key, instructions=message, opening_context=context, prepared=prepared
         )
         started = EditStarted(key=edit.task.key, run=run, resumed=True)
+    elif not message.strip():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     else:
         task = edit.task or await create_task(session, row.name, message)
         if edit.task is not None:  # an open edit task that never ran: it takes this message

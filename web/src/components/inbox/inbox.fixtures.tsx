@@ -105,6 +105,7 @@ export function serve(items: Item[], project: Partial<Schemas["ProjectOut"]> = {
         acceptance_criteria: [],
         runs: [],
         needs: null,
+        can_benchmark: false,
       }),
     ),
     http.post("/api/v1/notifications/{notification_id}/read", ({ params, response }) => {
@@ -137,7 +138,15 @@ export function serveFiled(fields: Partial<Schemas["TaskDetail"]>) {
   });
   serve([filed]);
   const dropped: unknown[] = [];
-  const detail = { ...TASK, body: "", acceptance_criteria: [], runs: [], needs: null, ...fields };
+  const detail = {
+    ...TASK,
+    body: "",
+    acceptance_criteria: [],
+    runs: [],
+    needs: null,
+    can_benchmark: false,
+    ...fields,
+  };
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json(taskPage([detail])),

@@ -27,7 +27,7 @@
     const slotText = (off ? String(slots) : `${slots} · ${free} free`) + (shared ? `<div class="fx-help">shared with other projects</div>` : "");
     const held = runs.length ? `<ul class="fx-held-runs">${runs.join("")}</ul>` : P.unset;
     const remove = btn("", { variant: "ghost", size: "icon-sm", icon: "delete", aria: `Remove ${machine}`, pending: o.removing === key });
-    const action = `<div class="stack" style="gap:4px;align-items:flex-end">${remove}${o.removeError === key ? errorBox("Could not do it: the API did not answer.") : ""}</div>`;
+    const action = `<div class="stack" style="gap:4px;align-items:flex-end">${remove}${o.removeError === key ? actionError("Could not do it: the API did not answer.") : ""}</div>`;
     const about = `${name} · ${version} · seen ${seen}`;
     return { cells: [`<div class="fx-runner">${who}<small>${about}</small></div>`, as, slotText, held, signInList(signIns), chip(status, state), action], to: off ? ["settings-runners", "Reconnect a runner"] : undefined };
   }
@@ -60,7 +60,7 @@
   }
 
   const pauseForm = (error) =>
-    `<div class="row" style="flex-wrap:wrap;align-items:flex-start">${field("Why pause it", { size: "sm", width: 280, value: "Upgrading Docker on build-01" })}${btn("Cancel", { size: "sm" })}${btn("Pause", { variant: "destructive", size: "sm", icon: "held" })}</div>${error ? errorBox("Could not pause it: the API did not answer.") : ""}`;
+    `<div class="row" style="flex-wrap:wrap;align-items:flex-start">${field("Why pause it", { size: "sm", width: 280, value: "Upgrading Docker on build-01" })}${btn("Cancel", { size: "sm" })}${btn("Pause", { variant: "destructive", size: "sm", icon: "held" })}</div>${error ? actionError("Could not pause it: the API did not answer.") : ""}`;
 
   /** One pool's card. o: keys (its runners), token, priority (0 unless said), cap (none unless said), pause (person, reserve, fact, code), pausing, panel (html above the table). */
   function poolCard(name, o = {}, n = false) {
@@ -102,7 +102,7 @@
     "Reconnect a runner": (n) => poolCard("docker", { keys: ["mbp", "old"], panel: reconnect() }, n),
     "No pool: config unreadable": () => P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"] })),
     Loading: () => loading("Loading the runners…"),
-    Error: () => errorBox("Could not load the runners."),
+    Error: () => errorBox("Could not load the runners: the API did not answer."),
   };
 
   const draw = (state, n) => (state === "Project paused, nothing open" ? HOME_PARTS.BANNERS.pausedQuiet : "") + P.wrap(P.head(P.headActions(), n) + runnersSection(STATES[state](n), state === "Connected"), n);

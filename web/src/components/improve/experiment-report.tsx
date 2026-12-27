@@ -12,7 +12,7 @@ import { Section } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
 
 // An experiment's latest report (docs/spec/experiments.md, Experiments: Analysis is an agent): what its analysis
-// recommends and how sure it is, its summary, and Ship and Stop beside it; the whole report, then the earlier ones,
+// recommends and how sure it is, its summary, and Ship and Drop beside it; the whole report, then the earlier ones,
 // open under it on demand.
 
 type Detail = Schemas["ExperimentDetail"];

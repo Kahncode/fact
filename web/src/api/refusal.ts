@@ -1,5 +1,6 @@
-// What the API said when it refused a request, as a sentence a person reads in the form's error: the one helper every
-// call to the API throws with (`throw refusal(error, response)`), so a refusal reads the same on every card.
+// A call to the API, unwrapped: `answered` gives its data and `done` waits for one with no body, and both throw what the
+// API said when it refused, as a sentence a person reads, so a refusal reads the same on every page and card. A call
+// that does more than check and throw (a status it accepts, a header it reads) throws `refusal` itself.
 
 /** The reason phrases of the statuses the API answers with, for a refusal with no words of its own. */
 const REASON_PHRASES: Record<number, string> = {
@@ -84,7 +85,47 @@ export function refusalText(
   return `the API answered ${String(response.status)}${phrase ? ` ${phrase}` : ""}`;
 }
 
-/** The error to throw for a refused request, its message the refusal in words (`refusalText`). */
-export function refusal(error: unknown, response: Pick<Response, "status" | "statusText">): Error {
-  return new Error(refusalText(error, response));
+/** A request the API refused: `reason` is the refusal in words (`refusalText`), and the message puts `what` before it. */
+export class Refusal extends Error {
+  readonly reason: string;
+  readonly status: number;
+  constructor(reason: string, status: number, what?: string) {
+    super(what ? `${what}: ${reason}` : reason);
+    this.reason = reason;
+    this.status = status;
+  }
+}
+
+/** The error to throw for a refused request; `what` says what could not be done ("could not load the run"). */
+export function refusal(
+  error: unknown,
+  response: Pick<Response, "status" | "statusText">,
+  what?: string,
+): Refusal {
+  return new Refusal(refusalText(error, response), response.status, what);
+}
+
+/** Why a request failed, for text that already says what failed: the API's reason alone, else the error's message. */
+export function reasonOf(error: Error): string {
+  return error instanceof Refusal ? error.reason : error.message;
+}
+
+/** What the typed client answers with. An error answer with an empty body has no `error`: only the status tells. */
+interface Answer<T> {
+  data?: T;
+  error?: unknown;
+  response: Response;
+}
+
+/** The data the API answered with (null and an empty string are data), else the refusal thrown, `what` before it. */
+export async function answered<T>(call: Promise<Answer<T>>, what?: string): Promise<T> {
+  const { data, error, response } = await call;
+  if (!response.ok || data === undefined) throw refusal(error, response, what);
+  return data;
+}
+
+/** Wait for a call whose answer has no body, or none that is read; a refusal is thrown as `answered` does. */
+export async function done(call: Promise<Answer<unknown>>, what?: string): Promise<void> {
+  const { error, response } = await call;
+  if (!response.ok) throw refusal(error, response, what);
 }

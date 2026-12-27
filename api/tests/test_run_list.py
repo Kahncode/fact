@@ -152,3 +152,9 @@ async def test_a_malformed_change_set_or_classification_does_not_break_the_list(
 
     assert response.status_code == HTTPStatus.OK, response.text
     assert response.json()[0]["prs"] == []
+
+    pr = {"repo": "Kahncode/fact", "number": 7, "url": "https://github.com/Kahncode/fact/pull/7"}
+    output = {"output_type": "change_set", "state": "drafted", "data": {"prs": [pr]}}  # no change set's state
+    assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)).status_code == HTTPStatus.OK
+    row = (await client.get("/api/v1/runs")).json()[0]
+    assert (row["prs"], row["outputs"][0]["state"]) == ([{**pr, "state": None, "merge_review": None}], "drafted")

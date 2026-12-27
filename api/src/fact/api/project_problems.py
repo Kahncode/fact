@@ -1,7 +1,7 @@
 """
 A project's problems: what stops or weakens the whole project (`docs/spec/project-problems.md`, Project problems).
 
-Twelve cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
+Thirteen cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
 /api/v1/projects/{project}/problems` lists them ordered: errors, then warnings, then info, and within a severity in
 the order of `ProblemCase`. The UI shows the first as the project's one banner. Each is also an item of the project's
 Inbox, resolved by the same state:
@@ -13,6 +13,9 @@ Inbox, resolved by the same state:
    here (`config_unreadable:<project>`); a read failing for another reason (GitHub unreachable) is no problem.
 2. `factory_held`: a factory problem holds the project (a `fact` range only a newer fact satisfies, or an open
    `factory_refused:` refusal naming it): an error. Its Inbox item is the factory's own, in Home's Factory section.
+`access_refused`, after case 2: GitHub refuses fact the project's home or base, an open `access` refusal of the worker
+   (`version_refused:<project>:...`): an error while no runner runs the project, else a warning; the hold of a runner
+   it keeps from running the project is not listed beside it (`fact.api.project_problem_runners`).
 3. `repository_to_confirm` (#750) and 6. `deprecated_config` (#844): no source yet, so never listed.
 4. `no_runner`: no runner of any of the project's pools is connected (a `github` pool has none of its own): an error; never of a quiet
    project (`fact.api.quiet`), which no runner serves.
@@ -49,15 +52,19 @@ from datetime import UTC
 from fact.api.project_problem_branches import DEFAULT_BRANCH_RED, red_branch_problems
 from fact.api.project_problem_model import (
     ProblemCase,
+    ProblemLink,
     ProblemState,
     ProjectProblem,
+    file_link,
+    file_text,
     pool_name,
     problem_of,
     refusal_of,
 )
 from fact.api.project_problem_runners import runner_problems
 from fact.core.enums import NotificationSeverity, NotificationType
-from fact.core.pool_pause import PoolPause
+from fact.core.models import Notification
+from fact.core.pool_pause import PoolPause, split_machine_reason
 from fact.core.pools import GITHUB_POOL
 from fact.core.refusals import (
     FACTORY_REFUSED,
@@ -96,20 +103,45 @@ KEPT_PREFIXES = (
 )
 
 
+def _version_refusals(state: ProblemState, refusal_class: RefusalClass) -> list[tuple[Notification, Refusal]]:
+    """Return the project's open refusals of a version by a worker, of one class."""
+    return [
+        (item, refusal)
+        for item in state.notifications
+        if item.dedupe_key.startswith(VERSION_REFUSED)
+        and item.notification_type == NotificationType.ERROR
+        and (refusal := refusal_of(item)) is not None
+        and refusal.refusal_class == refusal_class
+    ]
+
+
+def _access_refused(state: ProblemState) -> list[ProjectProblem]:
+    """GitHub refuses fact the project's home or base: an error while no connected runner runs the project."""
+    if any(not runner.hold for pool in state.pools for runner in pool.runners):
+        severity, then = NotificationSeverity.WARNING, "runs use the previous version"
+    else:
+        severity, then = NotificationSeverity.ERROR, "nothing in this project runs until fact can read it"
+    title = f"GitHub refuses fact a repository of {state.project}: {then}."
+    return [
+        problem_of(ProblemCase.ACCESS_REFUSED, severity, title, item, refusal=refusal)
+        for item, refusal in _version_refusals(state, RefusalClass.ACCESS)
+    ]
+
+
 def _config_refused(state: ProblemState) -> list[ProjectProblem]:
     found = []
     severity = NotificationSeverity.ERROR if state.incompatible else NotificationSeverity.WARNING
-    for item in state.notifications:
-        refusal = refusal_of(item)
-        if not item.dedupe_key.startswith(VERSION_REFUSED) or item.notification_type != NotificationType.ERROR:
-            continue
-        if refusal is None or refusal.refusal_class != RefusalClass.PROJECT:
-            continue  # an `access` refusal is case 3's (#750)
+    for item, refusal in _version_refusals(state, RefusalClass.PROJECT):
         if severity == NotificationSeverity.ERROR:
             title = f"The worker refused `.fact/` of {state.project}: no version of it runs until it is fixed."
+            headline = "`.fact/` refused, no version of it runs until it is fixed"
         else:
             title = f"The worker refused the newest `.fact/` of {state.project}: runs use the previous version."
-        found.append(problem_of(ProblemCase.CONFIG_REFUSED, severity, title, item, refusal=refusal))
+            headline = "Newest `.fact/` refused, runs use the previous version"
+        file = file_link(state, refusal.file or ".fact/", refusal.line, refusal.home_sha)
+        found.append(
+            problem_of(ProblemCase.CONFIG_REFUSED, severity, title, item, refusal=refusal, headline=headline, file=file)
+        )
     if not found and state.config_error:  # a worker's refusal says it already, from the version it loaded
         found.append(_config_unreadable(state))
     return found
@@ -121,6 +153,9 @@ def _config_unreadable(state: ProblemState) -> ProjectProblem:
         case=ProblemCase.CONFIG_REFUSED,
         severity=NotificationSeverity.ERROR,
         title=f"fact cannot read `{PROJECT_YAML}` of {state.project}: nothing of it runs until it is fixed.",
+        headline="fact cannot read the project's config, nothing of it runs until it is fixed",
+        file=file_link(state, PROJECT_YAML, None),
+        error=state.config_error,
         detail=state.config_error,
         dedupe_key=f"{CONFIG_UNREADABLE}{state.project}",
         refusal=Refusal(refusal_class=RefusalClass.PROJECT, file=PROJECT_YAML),
@@ -162,20 +197,31 @@ def _pool_problems(state: ProblemState) -> list[ProjectProblem]:
                 pool=served[0].pool,
             )
         )
-    found += [_paused(state.project, pool.pause) for pool in state.pools if pool.pause is not None]
+    found += [_paused(state, pool.pause) for pool in state.pools if pool.pause is not None]
     return found
 
 
-def _paused(project: str, pause: PoolPause) -> ProjectProblem:
+def _paused(state: ProblemState, pause: PoolPause) -> ProjectProblem:
     """Return the pool's pause as the problem of who set it: fact (a machine or a workflow to fix), a reserve or a person."""
     name, refusal = pool_name(pause.pool), None
+    headline, error, file = "", "", None
     if pause.misconfigured and pause.file is not None:
         case, severity = ProblemCase.POOL_MISCONFIGURED, NotificationSeverity.ERROR
         title = f"Runner pool `{name}` paused by an error in a workflow's code: {pause.reason}"
         refusal = Refusal(refusal_class=RefusalClass.PROJECT, file=pause.file, line=pause.line)
+        headline = f"Workflow code error stops pool `{name}`"
+        # a base's or fact's own file is not in the home: named, never linked
+        if pause.home_sha:
+            file = file_link(state, pause.file, pause.line, pause.home_sha)
+        else:
+            file = ProblemLink(text=file_text(pause.file, pause.line))
+        error = pause.reason.removeprefix(f"{pause.file}, line {pause.line}: ")  # as the run's `CodeError` writes it
     elif pause.misconfigured:
         case, severity = ProblemCase.POOL_MISCONFIGURED, NotificationSeverity.ERROR
         title = f"Runner pool `{name}` paused until its runner is set up: {pause.reason}"
+        machine, error = split_machine_reason(pause.reason)
+        where = f": `{machine}`, pool `{name}`" if machine else f", pool `{name}`"
+        headline = f"Runner not set up{where}"
     elif pause.paused_until is not None:
         until = f"{pause.paused_until.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
         case, severity = ProblemCase.POOL_RESERVE, NotificationSeverity.WARNING
@@ -189,7 +235,10 @@ def _paused(project: str, pause: PoolPause) -> ProjectProblem:
         severity=severity,
         title=title,
         detail=pause.reason if pause.misconfigured else "",  # whole: its Inbox item's title is cut
-        dedupe_key=f"{NotificationType.POOL_PAUSED}:{project}:{pause.pool}:{case}",
+        dedupe_key=f"{NotificationType.POOL_PAUSED}:{state.project}:{pause.pool}:{case}",
+        headline=headline,
+        file=file,
+        error=error,
         pool=pause.pool,
         paused_until=pause.paused_until,
         reason=pause.reason,
@@ -224,7 +273,9 @@ def ordered(problems: Iterable[ProjectProblem]) -> list[ProjectProblem]:
 
 def problems_of(state: ProblemState) -> list[ProjectProblem]:
     """Every problem of the project, ordered (`ordered`)."""
-    found = [*_config_refused(state), *_factory_held(state), *_pool_problems(state), *runner_problems(state)]
+    refused = _access_refused(state)
+    found = [*_config_refused(state), *_factory_held(state), *refused, *_pool_problems(state)]
+    found += runner_problems(state, access_refused=bool(refused))
     found += [*_budget_reached(state), *red_branch_problems(state)]
     if state.paused:
         found.append(

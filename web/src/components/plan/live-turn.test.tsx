@@ -36,7 +36,9 @@ const SESSION: Schemas["SessionStatus"] = {
   can_apply: false,
   plan_complete: false,
   can_commit: false,
+  joins_turn: false,
   saving: false,
+  discussing: false,
 };
 const TURN = { stage_id: "plan", started_at: "2026-11-29T08:00:01Z" };
 const RUN = runDetail({ status: "running", steps: [step({ ...TURN, status: "running" })] });
@@ -184,6 +186,13 @@ test("a running turn folds its calls, counts the failed ones, and lists what it 
           event: "notice",
           notice_type: "background_task",
           text: "Background task started: the suite (task b1)",
+          background_task: {
+            task_id: "b1",
+            task_type: "command",
+            task_status: "started",
+            description: "the suite",
+            tool_call_id: "t2",
+          },
         }) +
         line({ event: "tool_result", id: "t2", output: "running in background with ID: b1" }) +
         line({ event: "notice", notice_type: "compaction", text: "Context compacted" }) +

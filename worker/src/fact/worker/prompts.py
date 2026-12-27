@@ -6,6 +6,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
+from fact.core.chat_questions import OPTIONS_MAX, ChatQuestionOption
 from fact.core.enums import HumanNeed
 from fact.core.shared_prompts import shared_file, shared_placeholders
 from fact.core.types import Task
@@ -76,6 +77,16 @@ BASE_OUTPUT_SCHEMA: dict[str, Any] = {
                 "With human_need instruction: the information or decision you need from a person, asked"
                 " self-contained, as on the issue. fact asks it on the task and resumes you with the answer. Leave out"
                 " otherwise."
+            ),
+        },
+        "options": {
+            "type": "array",
+            "items": ChatQuestionOption.model_json_schema(),
+            "maxItems": OPTIONS_MAX,
+            "description": (
+                "With human_need instruction, when the choice is between a few known answers: 2 to 4 options, each"
+                " with its own label, at most one recommended. One click or its number answers `question` with it. Leave"
+                " out for an open question."
             ),
         },
         "retryable": {

@@ -62,7 +62,8 @@ export function RunnerStep({ project }: { project: string }) {
   if (!pool) {
     return (
       <ErrorState
-        message={`Could not read ${project}'s config.`}
+        message={`Could not read ${project}'s config`}
+        error={detail.error}
         onRetry={() => void detail.refetch()}
       />
     );

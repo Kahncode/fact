@@ -88,12 +88,18 @@ test("the Runs tile and the per-run charts link to their runs in the workflow, v
   });
   expect(drillOf(time.getByRole("link", { name: "Median" }))).toEqual({
     ...SCOPE,
+    range_time: "ended",
     sort: "duration",
   });
   const cost = region("What a run costs");
   expect(drillOf(cost.getByRole("link", { name: "Nov 29, most expensive runs first" }))).toEqual({
     ...SCOPE,
     ended_day: "2026-11-29",
+    sort: "cost",
+  });
+  expect(drillOf(cost.getByRole("link", { name: "Median" }))).toEqual({
+    ...SCOPE,
+    range_time: "ended",
     sort: "cost",
   });
 

@@ -44,6 +44,11 @@ class RunnerSeen(BaseModel):
         return not self.stopped and now - self.last_seen < GONE_AFTER
 
 
+def not_running_hold(project: str) -> str:
+    """Return the `hold` of a runner on which no version of `project` runs: the API tells it from any other by its text."""
+    return f"it could not get the {project} project running, its log says why"
+
+
 def free_slots(runners: list[RunnerSeen]) -> int:
     return sum(max(r.free, 0) for r in runners)
 

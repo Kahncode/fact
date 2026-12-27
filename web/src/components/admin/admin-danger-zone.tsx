@@ -188,7 +188,8 @@ function HaltRow() {
       {query.isPending && <Loading label="Checking whether the factory is halted…" />}
       {query.isError && (
         <ErrorState
-          message="Could not check whether the factory is halted."
+          message="Could not check whether the factory is halted"
+          error={query.error}
           onRetry={() => void query.refetch()}
         />
       )}

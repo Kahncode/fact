@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import { answered } from "@/api/refusal";
 import { RUN_STATUS_POLL_MS } from "@/lib/refresh-times";
 
 // The run page's reads. Every key starts with `runs`, so a run change hint refetches them, and a step hint
@@ -38,15 +39,13 @@ export function stepOutputUrl(step: StepAttempt, name: OutputName, offset: numbe
 export function runQuery(runId: string) {
   return queryOptions({
     queryKey: ["runs", "detail", runId],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/runs/{run_id}", {
-        params: { path: { run_id: runId } },
-      });
-      if (error) {
-        throw new Error("could not load the run", { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/runs/{run_id}", {
+          params: { path: { run_id: runId } },
+        }),
+        "could not load the run",
+      ),
   });
 }
 
@@ -57,15 +56,13 @@ export function runQuery(runId: string) {
 export function runMovesQuery(runId: string, enabled: boolean) {
   return queryOptions({
     queryKey: ["run-moves", runId],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/runs/{run_id}/moves", {
-        params: { path: { run_id: runId } },
-      });
-      if (error) {
-        throw new Error("could not load the workflow's moves", { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/runs/{run_id}/moves", {
+          params: { path: { run_id: runId } },
+        }),
+        "could not load the workflow's moves",
+      ),
     enabled,
     staleTime: Infinity,
     gcTime: 0,
@@ -76,15 +73,13 @@ export function runMovesQuery(runId: string, enabled: boolean) {
 export function runScoresQuery(runId: string) {
   return queryOptions({
     queryKey: ["runs", "scores", runId],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/runs/{run_id}/scores", {
-        params: { path: { run_id: runId } },
-      });
-      if (error) {
-        throw new Error("could not load the run's scores", { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/runs/{run_id}/scores", {
+          params: { path: { run_id: runId } },
+        }),
+        "could not load the run's scores",
+      ),
   });
 }
 
@@ -92,15 +87,13 @@ export function runScoresQuery(runId: string) {
 export function liveStatusQuery(runId: string, active: boolean) {
   return queryOptions({
     queryKey: ["runs", "status", runId],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/runs/{run_id}/status", {
-        params: { path: { run_id: runId } },
-      });
-      if (error) {
-        throw new Error("could not read the run's status", { cause: error });
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/runs/{run_id}/status", {
+          params: { path: { run_id: runId } },
+        }),
+        "could not read the run's status",
+      ),
     enabled: active,
     retry: false,
     // an instruction shows delivered once a session takes it, which sends no hint
@@ -114,15 +107,14 @@ export function taskRunsQuery(taskKey: string, project: string | undefined) {
     queryKey: ["runs", "task", project, taskKey],
     queryFn: async () => {
       const query = { task_key: taskKey };
-      const { data, error } = project
-        ? await api.GET("/api/v1/projects/{project}/runs", {
-            params: { path: { project }, query },
-          })
-        : await api.GET("/api/v1/runs", { params: { query } });
-      if (error) {
-        throw new Error("could not load the task's runs", { cause: error });
-      }
-      return data;
+      return answered(
+        project
+          ? api.GET("/api/v1/projects/{project}/runs", {
+              params: { path: { project }, query },
+            })
+          : api.GET("/api/v1/runs", { params: { query } }),
+        "could not load the task's runs",
+      );
     },
   });
 }
@@ -131,16 +123,14 @@ export function taskRunsQuery(taskKey: string, project: string | undefined) {
 export function artifactTextQuery(key: string) {
   return queryOptions({
     queryKey: ["runs", "artifact", key],
-    queryFn: async () => {
-      const { data, response } = await api.GET("/api/v1/artifacts/{key}", {
-        params: { path: { key } },
-        parseAs: "text",
-      });
-      if (!response.ok || data === undefined) {
-        throw new Error(`could not load ${key}: ${String(response.status)}`);
-      }
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/artifacts/{key}", {
+          params: { path: { key } },
+          parseAs: "text",
+        }),
+        `could not load ${key}`,
+      ),
     staleTime: Infinity, // a note never changes once written
   });
 }

@@ -98,14 +98,19 @@ class SteeringFakes(FakeActivities):
 
 @asynccontextmanager
 async def started(
-    fakes: SteeringFakes, workflow_id: str, *, cached: bool = True, instructions: list[RunInstruction] | None = None
+    fakes: SteeringFakes,
+    workflow_id: str,
+    workflow_cls: type = STANDARD,
+    *,
+    cached: bool = True,
+    instructions: list[RunInstruction] | None = None,
 ) -> AsyncIterator[WorkflowHandle]:
     env = await time_skipping_env()
     real = [fakes.deliver_steering, fakes.steering_delivered, fakes.record_message]
-    async with workers(env.client, fakes, STANDARD, real, cached=cached):
+    async with workers(env.client, fakes, workflow_cls, real, cached=cached):
         fakes.client = env.client
         handle = await env.client.start_workflow(
-            STANDARD.run,
+            workflow_cls.run,
             run_input().model_copy(update={"instructions": instructions or []}),
             id=workflow_id,
             task_queue=WORKFLOW_QUEUE,

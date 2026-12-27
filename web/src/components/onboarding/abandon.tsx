@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { useAbandon } from "@/api/onboarding-queries";
 import { Icon } from "@/components/icons";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -45,11 +46,7 @@ export function AbandonButton({
           }}
         />
       )}
-      {abandon.error && (
-        <p role="alert" className="basis-full text-sm text-status-failed">
-          Could not abandon: {abandon.error.message}
-        </p>
-      )}
+      <ActionError error={abandon.error} what="abandon" className="basis-full" />
     </div>
   );
 }

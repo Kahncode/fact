@@ -5,10 +5,10 @@ import { improveCountsQuery } from "@/api/improve-queries";
 import { SideNav, type SideNavLink } from "@/components/ui/side-nav";
 
 // The Improve tab's sidebar (docs/spec/experiments.md, The Improve tab): Benchmarks (the default),
-// Experiments and Scorers, each with how many it holds; the page opened under one (a benchmark task, an experiment)
-// is its sub-item.
+// Comparisons, Experiments and Scorers, each with how many it holds; the page opened under one (a benchmark task, a
+// comparison, an experiment) is its sub-item.
 
-export type ImproveView = "benchmarks" | "experiments" | "scorers";
+export type ImproveView = "benchmarks" | "comparisons" | "experiments" | "scorers";
 
 /** The page opened under a view: its label and where it is. */
 export interface ImproveSub {
@@ -47,6 +47,7 @@ export function ImproveNav({
         {
           items: [
             item("benchmarks", "Benchmarks", "benchmark", counts?.benchmarks),
+            item("comparisons", "Comparisons", "compare", counts?.comparisons),
             item("experiments", "Experiments", "improve", counts?.experiments),
             item("scorers", "Scorers", "scorer", counts?.scorers),
           ],

@@ -7,6 +7,7 @@ import { experimentQuery } from "@/api/improve-queries";
 import { DetailHeader } from "@/components/detail-header";
 import { ArmTable } from "@/components/improve/arm-table";
 import { useExperimentActions } from "@/components/improve/experiment-actions";
+import { ExperimentComparisons } from "@/components/improve/experiment-comparisons";
 import { ExperimentReport } from "@/components/improve/experiment-report";
 import { ForcedRuns } from "@/components/improve/forced-runs";
 import { ImproveNav } from "@/components/improve/improve-nav";
@@ -18,8 +19,8 @@ import { useNarrowFrame } from "@/lib/narrow";
 
 // An experiment's page (docs/spec/experiments.md, Experiments), `improve/experiments/<name>`, laid out as a task's: its
 // name, whether it is active and its exposed runs per arm, Analyze and Run on a task (a live run of a variant on a task
-// a person picks, its form under the header), then its description, its latest report with Ship and Stop, the By arm
-// table and the forced runs.
+// a person picks, its form under the header), then its description, its latest report with Ship and Drop, the By arm
+// table, its comparisons and the forced runs.
 
 type Detail = Schemas["ExperimentDetail"];
 
@@ -115,7 +116,8 @@ export function ExperimentView({ project, name }: { project: string; name: strin
       {experiment.isPending && <Loading label="Loading the experiment…" />}
       {experiment.isError && (
         <ErrorState
-          message={`Could not load experiment ${name}.`}
+          message={`Could not load experiment ${name}`}
+          error={experiment.error}
           onRetry={() => void experiment.refetch()}
         />
       )}
@@ -124,6 +126,7 @@ export function ExperimentView({ project, name }: { project: string; name: strin
           {data.description && <p className="reading">{data.description}</p>}
           <ExperimentReport project={project} experiment={data} />
           <ArmTable arms={data.arms} />
+          <ExperimentComparisons project={project} experiment={name} />
           <ForcedRuns project={project} runs={data.forced_runs} />
         </>
       )}

@@ -15,11 +15,12 @@ import contextlib
 import os
 import socket
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from fact.core.db import changed_rows
 from fact.core.logging import get_logger
 from fact.core.task_mirror_models import SyncLease
 from sqlalchemy import or_, select, update
@@ -70,25 +71,27 @@ class Lease:
         now = self._clock()
         async with self._sessions() as session:
             await self._row(session)
-            taken = await session.execute(
+            taken = await changed_rows(
+                session,
                 update(SyncLease)
                 .where(SyncLease.name == self.name)
                 .where(or_(SyncLease.holder.is_(None), SyncLease.expires_at < now, SyncLease.holder == self.holder))
-                .values(holder=self.holder, expires_at=now + TTL, subject=subject)
+                .values(holder=self.holder, expires_at=now + TTL, subject=subject),
             )
             await session.commit()
-            return taken.rowcount == 1  # type: ignore[attr-defined]
+            return taken == 1
 
     async def update(self, **values: Any) -> bool:  # noqa: ANN401 - columns of `SyncLease`
         """Renew the lease and write `values` with it; False when it is not ours any more."""
         async with self._sessions() as session:
-            done = await session.execute(
+            done = await changed_rows(
+                session,
                 update(SyncLease)
                 .where(SyncLease.name == self.name, SyncLease.holder == self.holder)
-                .values(expires_at=self._clock() + TTL, **values)
+                .values(expires_at=self._clock() + TTL, **values),
             )
             await session.commit()
-            return done.rowcount == 1  # type: ignore[attr-defined]
+            return done == 1
 
     async def release(self, **values: Any) -> None:  # noqa: ANN401 - columns of `SyncLease`
         """Free the lease, writing `values` with it; nothing when it is not ours any more."""
@@ -105,7 +108,7 @@ class Lease:
             return await session.get(SyncLease, self.name)
 
     @asynccontextmanager
-    async def held(self) -> AsyncIterator[None]:
+    async def held(self) -> AsyncGenerator[None]:
         """
         Renew the lease every `RENEW` while the block runs; a renewal that finds it lost cancels the block.
 

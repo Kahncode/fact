@@ -22,6 +22,7 @@ from fact.api.auth.scope import refuse_pool_token, require_run_notification
 from fact.api.deps import get_session
 from fact.api.human_needs import ItemNeed, human_needs
 from fact.api.notification_resolve import notification_created
+from fact.core.chat_questions import ChatQuestionOption
 from fact.core.enums import DEFAULT_SEVERITY, HumanNeed, NotificationSeverity, NotificationType
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Run
@@ -71,6 +72,7 @@ class NotificationOut(BaseModel):
     human_need: HumanNeed | None = None
     approve_label: str | None = None  # a gate's own names for its two buttons, where its workflow gave them
     decline_label: str | None = None
+    options: list[ChatQuestionOption] | None = None  # the answers a gate's question offers; None when it is open
 
 
 async def _out(session: AsyncSession, *items: Notification) -> list[NotificationOut]:
@@ -157,9 +159,8 @@ async def record_notification(
         task_key=body.task_key or task_key,
     )
     session.add(notification)
-    await notification_created(session, notification)
     try:
-        await session.commit()
+        await session.flush()  # before any other query; no savepoint: its release would publish the hints early
     except IntegrityError:  # another request with the same key got there first
         await session.rollback()
         existing = await _by_key(session, body.dedupe_key)
@@ -169,4 +170,6 @@ async def record_notification(
             require_run_notification(request, existing.run_id)
         response.status_code = status.HTTP_200_OK
         return (await _out(session, existing))[0]
+    await notification_created(session, notification)
+    await session.commit()
     return (await _out(session, notification))[0]

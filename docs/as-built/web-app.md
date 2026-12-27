@@ -34,7 +34,7 @@ Outside a project: `/`, `/inbox` and `/chats` (Home's tabs Overview, Inbox and C
 
 A page keeps its view in the URL: filters, the opened item, the open step, the range. Values that are not valid are dropped, so a hand-edited address still loads.
 
-What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): AI edit's prefilled message and the notice of a deleted project. It survives a reload and Back, and a copied link does not carry it.
+What one page hands to the next once is in the browser's history entry instead (`src/history-state.d.ts`): what a button asked of an AI edit already going, for its field, and the notice of a deleted project. It survives a reload and Back, and a copied link does not carry it.
 
 ## Calling the API
 
@@ -63,14 +63,14 @@ The switcher keeps the tab you are on when you pick another project.
 Below `lg` (1024 px) the shell takes the [narrow layout](../design/patterns.md#the-narrow-layout). `useNarrow` (`src/lib/narrow.ts`) follows the window through `matchMedia`, and the shell renders the narrow header (`shell/narrow-header.tsx`) and the bottom bar (`shell/bottom-bar.tsx`) in place of the wide header and the floating version line. A component never mounts twice with one copy hidden by CSS. jsdom has no `matchMedia`, so a component test renders the wide layout unless it stubs one.
 
 - **The header** is one row of 56 px: the logo, the project switcher with the page's name under it (`pageName`, `shell/tabs.ts`), the search icon, which opens the command box across the row, and the avatar. Keyboard hints (`Kbd`) are hidden.
-- **A detail page** declares itself with `useNarrowFrame({ back, title, line, bottomBar })`: Back takes the logo's place and the list's name the switcher's, or `title` when the page names itself (an open step, an open chat); `line` shows under it; `bottomBar: false` hides the bar. An open chat also gives its `state` and `cost`, which follow the line. The task, run, benchmark task and experiment pages use it, the Chats pages' open chat, and so do the Inbox's opened item, a run's open step and Insights' open stage, whose list, run or dashboard is the same address without the item, the step or the stage (`back.inPlace`, Home's Chats too; `back.search` is what stays in that address, as the dashboard's workflow does). Back takes the history's previous entry when it is that list, else the list's address with the search it was left with (`rememberLocation`, `backTarget`), a cache of the tab's own navigation that a reload only empties.
-- **The bottom bar** reads the tab lists of `shell/tabs.ts`, which the wide tab rows read too: a project's Home, Inbox, Chats and Tasks, then More with the others the viewer may see; Home's tabs outside a project. It sticks to the window's bottom at the end of the frame, so it takes its own room and never covers the end of a page.
+- **A detail page** declares itself with `useNarrowFrame({ back, title, line, bottomBar })`: Back takes the logo's place and the list's name the switcher's, or `title` when the page names itself (an open step, an open chat); `line` shows under it; `bottomBar: false` hides the bar. An open chat also gives its `state` and `cost`, which follow the line. The task, run, benchmark task, comparison, New comparison and experiment pages use it, the Chats pages' open chat, and so do the Inbox's opened item, a run's open step and Insights' open stage, whose list, run or dashboard is the same address without the item, the step or the stage (`back.inPlace`, Home's Chats too; `back.search` is what stays in that address, as the dashboard's workflow does). Back takes the history's previous entry when it is that list, else the list's address with the search it was left with (`rememberLocation`, `backTarget`), a cache of the tab's own navigation that a reload only empties.
+- **The bottom bar** reads the tab lists of `shell/tabs.ts`, which the wide tab rows read too: a project's Home, Inbox, Chats and Tasks, then More with the others the viewer may see; Home's tabs outside a project. It sticks to the window's bottom at the end of the frame, so it takes its own room and never covers the end of a page. A project's bar is one component whoever looks: once the session is known, only the counts and the tabs the viewer may see are added, so its links stay the same elements and a tap that started before still lands.
 - **Menus** (the switcher, the avatar's, which ends with fact's version there) open in a `Sheet`. A sidebar is one button under the title (`SideNav` in `SideNavInSheetContext`, set by `WithSidebar`), and a header's other actions (`more` of `PageTitle` and `DetailHeader`) sit in a `⋯` sheet where each `Button` is a row (`SheetRowsContext`, reset inside a `Dialog`, so a confirmation an action opens keeps a dialog's buttons). The sheet closes on a pick and stays mounted hidden, so an action's error is drawn through `OutsideSheet`, in the header beside `⋯`.
 - **A list's Filters button** (`FiltersSheet`) is rendered by the list, which owns the filters, and drawn through a portal in the place `Page` keeps for it (`NarrowToolbarContext`): beside the sidebar's button, else beside the title.
 
 The Inbox and Chats tabs carry their counts in the inbox icon's `CountBadge`, at every width: a project's Inbox tab the switcher's count (`useNeedsYouCount`), Home's the inbox icon's (`useInboxCount`), and the Chats tabs Your turn (`useYourTurnCount`), all in `shell/tabs.ts`. A signed-out visitor sees none, and neither header icon.
 
-While the kill switch holds, a banner tops every page for anyone signed in. So does one while a breaking upgrade holds the factory (`UpgradeBanner`, read from the session's `upgrade`, [upgrades](upgrades.md#a-breaking-hosted-deploy)): nothing new starts, and work resumes by itself. A project's most severe problem tops each of its pages ([project problems](project-problems.md)).
+While the kill switch holds, a banner tops every page for anyone signed in. So does one while a breaking upgrade holds the factory (`UpgradeBanner`, read from the session's `upgrade`, [upgrades](upgrades.md#a-breaking-hosted-deploy)): nothing new starts, and work resumes by itself. A project's most severe problem tops each of its pages, and opens to the others ([project problems](project-problems.md#the-banner)).
 
 ## Command box
 
@@ -101,6 +101,7 @@ A page's shortcuts come before the global ones. No plain key acts while typing i
 | `c` | Tasks, Chats | New task, New chat |
 | `a`, `x` | Inbox | The open card's main action, its Stop (or a choice's second button) |
 | `1` to `4` | A chat whose agent asks | Pick that option of the question shown |
+| `1` to `4` | A run's question with options, wherever its card shows | Answer the gate with that option |
 
 A shortcut that did not act lets the key keep its default, so Enter on a focused button in the Inbox is the button's.
 
@@ -126,7 +127,7 @@ Each query belongs to a group, read from its key (`web/src/lib/refresh-groups.ts
 
 The end of the window, so the last hint is never lost. Why windows: an agent step writes its rows many times a second, and refetching every list on each hint made a local API unresponsive while runs were active. Insights' are the longest since each load reads every run of the period, and trends over days do not move with one run ([Insights](insights.md#windows)).
 
-Hints are narrowed too (`isStaleBy`). A step hint concerns only its run's own reads, the chat list and the chat counts. A run hint also concerns the lists, Insights, and the open task if the run may be its. A task hint concerns the task lists, that task's page, and the chats, which settle when their task closes.
+Hints are narrowed too (`isStaleBy`). A step hint concerns only its run's own reads, the chat list and the chat counts. A run hint also concerns the lists, Insights, and the open task if the run may be its. A task hint concerns the task lists, that task's page, and the chats, which settle when their task closes. A scorer's own task also concerns the reads that say whether a scorer is held: the scorers' list and a scorer's own, not its scores.
 
 The list of projects also refetches on a run's or a notification's hint, since either may change which projects are [starved](projects.md#a-starved-project). The inbox shows those as a row, so the list is as fresh as the inbox. One project's own reads refetch only on a project's hint.
 
@@ -136,7 +137,7 @@ A query invalidated during its first read is read once more when that read ends 
 
 A change to a task's labels (ready, priority, type, complexity) shows on its page at once (`useSetTaskLabels`, `web/src/api/task-label-queries.ts`). When the save answers, the page takes the labels it returned and drops any read of the task still under way, then reads again. Why: a hint may start a read during the save, and its answer, from before the save, would put the old value back.
 
-In a planning chat, a new chat's first message, one that resumes a draft and a follow-up to a committed plan open what they started as soon as the start answers, not once the task or the lists were read again (`onStarted` in `web/src/api/planning-queries.ts`). A person who left the page before the answer stays where they went (`useWhileMounted`). A task's first message (`TaskFirstMessage`) and AI edit show their run once the page's own read names it.
+In a planning chat, a new chat's first message, one that resumes a draft and a follow-up to a committed plan open what they started as soon as the start answers, not once the task or the lists were read again (`onStarted` in `web/src/api/planning-queries.ts`). A person who left the page before the answer stays where they went (`useWhileMounted`). A task's, a gate's or an AI edit's chat a button started, and a task's or a gate's started from its own page, show their run and its message at once too, from the start's answer kept in memory (`web/src/api/started-chats.ts`). An AI edit started or continued from its own page shows its run once the page's read names it.
 
 ### Hidden tabs and lost streams
 
@@ -157,7 +158,7 @@ What no hint tells is polled, never in a hidden tab:
 | The API's version, the factory's halt, an upgrade | 1 min |
 | Lists and counts, a safety net for a lost hint | 5 min |
 
-Conversations, chat lists, a gate's chat and an AI edit have no fast poll: each recorded message sends its run's hint.
+Conversations, chat lists, a gate's chat, a chat on results and an AI edit have no fast poll: each recorded message sends its run's hint.
 
 ### Only what shows
 
@@ -181,7 +182,7 @@ The API says what a viewer may do on a project (`read`, `write` or `admin`). The
 
 Until the API answers, the viewer may only read, so nothing is offered that they may not do.
 
-`read` shows every page but Settings, AI edit and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read. `write` enables the actions and the setup page. `admin` adds Settings, the Danger zone, AI edit and the actions on a project's problems.
+`read` shows every page but Settings, AI edit and onboarding, with each call to action disabled and its tooltip saying why, and a banner at the top. Nothing is marked read. `write` enables the actions and the setup page. `admin` adds Settings, the Danger zone, AI edit and the actions on a project's problems, except a red default branch's Plan, which `write` enables.
 
 Signed out, the switcher, the inbox and chats icons, the tabs' counts and Notify this device are gone too.
 

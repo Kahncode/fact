@@ -22,7 +22,7 @@ Only types both databases have are used: strings, text, integers, floats, `Numer
 
 Timestamps are aware UTC. The models' shared `UTCDateTime` column reads them back so, because SQLite drops the zone.
 
-Enums are stored as plain strings with no database check (`core/src/fact/core/enums.py`), so a value the code retires stays readable on old rows.
+Enums are stored as plain strings with no database check (`core/src/fact/core/enums.py`), so a value the code retires stays on old rows. The API's answers give most of them as enums, and fail on a stored value outside its enum: before retiring a value, read [The published API](api.md#the-published-api).
 
 Runs and steps have random hex ids; most other tables have integer ids. Constraints follow a naming convention, which keeps migrations predictable on both databases.
 
@@ -71,10 +71,11 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `task_links` | What each mirrored task names: its parent, sub-issues, blockers and `Depends on`, indexed both ways. |
 | `tasks_to_read` | The [to-read list](task-mirror.md#the-to-read-list): the issues to read again from the tracker, one row each. |
 | `task_cursors` | The sync's place in each task repository: its changes and its daily comparison. |
-| `scorers` | A project's scorers as its runner last reported them, with their version and Score past runs ranges. |
+| `scorers` | A project's scorers as its runner last reported them, with their version, Score past runs ranges and how far each `sample` was applied ([waiting runs](experiments-and-benchmarks.md#waiting-runs)). |
 | `scoring_run_targets` | The runs each scoring run was given, a row each (`runs.scores_runs` holds the same list): how often a scorer was given a run is counted from them. |
-| `analysis_requests` | The analyses of experiments asked for whose runs are scored first: the scorers, who asked and when, and the analysis run once it started. An experiment has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
+| `analysis_requests` | The analyses asked for whose runs are scored first, of an experiment or, with `comparison_id`, a comparison: the scorers, who asked and when, and the analysis run once it started. Each has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
 | `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](experiments-and-benchmarks.md). |
+| `comparisons`, `comparison_tasks` | [Comparisons](experiments-and-benchmarks.md#comparisons): what each compares, how it ended, and the tasks left out with why. Their runs are not listed: they are found through what they ran. |
 
 ### The factory's own state
 
@@ -84,7 +85,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `factory_halt` | The kill switch: while its one row exists, nothing new starts. |
 | `pool_locks`, `pool_requests` | Serialize `start_next` per project, below: their `pool` column holds the project's name. |
 | `pool_grants` | When each pool was last given a run, which orders pools of equal priority ([scheduler](scheduler.md#choosing-the-pool)). |
-| `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any. |
+| `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any, with the home commit that holds the file when the home does. |
 | `runner_heartbeats` | What each runner last advertised, per pool and machine. |
 | `factory_versions` | The versions the API ran, and when each stopped being current. |
 | `upgrade_restarts` | The runs an upgrade stopped, so their tasks start again even after a crash part way. |
@@ -123,7 +124,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 ### Run
 
 - `workflow_id`: the Temporal workflow's id, unique.
-- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat). Never scored, in an experiment or benchmarked.
+- `built_in`: the run's workflow is one of fact's [built-in workflows](builtin-workflows.md) (AI edit, an analysis, a gate's chat, a chat on results). Never scored, in an experiment or benchmarked.
 - `trigger`: `manual`, `scheduler`, `plan`, `restart`, `score` or `benchmark`. A manual start resets the scheduler's failure count; a restart does not.
 - `started_by`, `started_by_user`: `person` or `scheduler` (the factory itself, a restart included), and which person.
 - `worker_version`, `home_sha`, `fact_version`, `config_version`: the version that ran it, down to the tree hash of its `.fact/`.
@@ -133,7 +134,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `pool`: the pool of the slot it holds, or held last; NULL until a restart's first grant.
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).
 - `experiments`: the variants assigned at its start; empty when it got only defaults.
-- `forced_experiment`, `forced_variant`: the variant forced on it by Compare or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when its start forced none. No analysis counts a forced run, and fact's restarts force it again.
+- `forced_experiment`, `forced_variant`: the variant forced on it by a [comparison](experiments-and-benchmarks.md#comparisons) or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when its start forced none. No analysis counts a forced run, and fact's restarts force it again.
 - `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the agent steps that reported no cost.
 - `dry`, `scores_runs`: a dry run, and the runs a scoring run scores.
 - `waiting_start`: what a person's start asked while no runner serves its project yet; null once it started ([run start](run-start.md#a-start-in-a-quiet-project)).
@@ -157,7 +158,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 ### Output
 
 - `key`: unique within the run, such as `change_set`.
-- `output_type`: a change set, a deployment, tasks, a proposal, a project, a saved session, a dry run's result, scores or a report.
+- `output_type`: a change set, a deployment, tasks, a proposal, a project, a saved session, a dry run's result, scores, a report, a session's last action or the ending a person took in a [chat on results](builtin-workflows.md#its-endings).
 - `state`, `pushed`, `url`, `data`: a change set's state is `open`, `merged` or `closed`, and its pull requests are in `data`.
 
 ### Notification
@@ -203,6 +204,8 @@ An advisory lock goes with its connection, so a holder that died lets go at once
 
 A call that finds the project held leaves a request and returns: a `pool_requests` row on Postgres, the lease's `again` flag on SQLite. On Postgres the holder looks for one before letting go and once more after its commit, so no call is lost. An advisory lock cannot carry a flag, hence the separate table.
 
+A task's start takes a lock of its own around its check for an active run and its insert ([the run row](run-start.md#the-run-row)): an advisory lock keyed by the project and the task on Postgres, the one write lock on SQLite.
+
 ## Migrations
 
 Migrations are Alembic revisions in `core/migrations/versions/`. The URL comes from the settings, and a missing data folder is created. The commands are in `core/README.md`.
@@ -217,6 +220,6 @@ Migrations are additive, because two worker generations share one database durin
 
 ## Tests on Postgres
 
-The tests run on SQLite. With `FACT_TEST_DATABASE_URL` naming a Postgres server, each core and API database test gets a database of its own there, dropped afterwards, as in CI's `postgres` job.
+The tests run on SQLite. With `FACT_TEST_DATABASE_URL` naming a Postgres server, each core and API database test gets a database of its own there, dropped afterwards, as in CI's `postgres` job (3 shards, `testing/shard.py`).
 
 API tests get a copy of a database migrated once per session: copying a template is much faster than migrating each time. Tests of one engine's own mechanics run only on that engine.

@@ -64,7 +64,7 @@ if sys.platform == "win32":
     _job = KillOnClose(os.getpid(), breakaway=True)
 
 # `--shard K/N` runs one part of the suite, as CI's test jobs do; `--store-durations` refreshes the table it splits by
-pytest_plugins = ["shard"]
+pytest_plugins = ["shard", "stuck_tests"]
 
 TEST_DATABASE_VAR = "FACT_TEST_DATABASE_URL"
 

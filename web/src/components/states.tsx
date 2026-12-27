@@ -1,6 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+import { reasonOf } from "@/api/refusal";
 import { Icon } from "@/components/icons";
 import { Sketch, type SketchName, type SketchSize } from "@/components/sketches";
 import { Button } from "@/components/ui/button";
@@ -94,8 +95,19 @@ export function NoMatch({ title, onClear }: { title: string; onClear?: (() => vo
   );
 }
 
-/** Nothing could be read: an error callout with what failed and a retry. */
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+/**
+ * A page or a section could not load: an error callout with what failed, why (`error`, the API's reason) and a retry.
+ * A refused action is `ActionError` instead.
+ */
+export function ErrorState({
+  message,
+  error,
+  onRetry,
+}: {
+  message: string;
+  error?: Error | null | undefined;
+  onRetry?: () => void;
+}) {
   return (
     <Callout
       tone="error"
@@ -109,7 +121,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
         )
       }
     >
-      {message}
+      {error ? `${message}: ${reasonOf(error)}` : message}
     </Callout>
   );
 }
@@ -178,7 +190,7 @@ export function LiveQuery<T>({
 }) {
   const retry = () => void query.refetch();
   if (query.data === undefined) {
-    if (query.isError) return <ErrorState message={failed} onRetry={retry} />;
+    if (query.isError) return <ErrorState message={failed} error={query.error} onRetry={retry} />;
     return <Loading label={loading} size={size} />;
   }
   const placeholder = query.isPlaceholderData;

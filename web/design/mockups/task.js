@@ -71,13 +71,13 @@
       runs: [], place: "Held: Needs you", ready: true, priority: "medium", type: "human", complexity: "standard",
     },
     blocked: {
-      key: "gh:acme/atlas#236", title: "Import tasks from a CSV file", tone: "passed", state: "Ready", main: RUN_NOW_OFF, tip: "Waiting on #228", more: [CHAT, DROP], sheet: [...CHAT_ROWS, ["drop", "Drop", true]],
+      key: "gh:acme/atlas#236", title: "Import tasks from a CSV file", tone: "passed", state: "Ready", main: RUN_NOW_OFF, tip: "gh:acme/atlas#236 waits on gh:acme/atlas#228", more: [CHAT, DROP], sheet: [...CHAT_ROWS, ["drop", "Drop", true]],
       body: desc("Let a person import tasks from a CSV file with a title, a body and labels per row. It uses the retry of #228 for the tracker's rate limit."),
       runs: [], place: `<span>Held: Waiting on other tasks</span><span class="cap" style="font-size:14px">Would be ${mono("#2")} after ${taskRef("#228", ["task", "Waiting at a gate"])}</span>`, ready: true, priority: "low", type: "feature", complexity: "standard",
       relations: { waiting: ["#228"], depends: [["#228", "not done"]] },
     },
     blockedByMany: {
-      key: "gh:acme/atlas#245", title: "Move the settings to the new layout", tone: "passed", state: "Ready", main: RUN_NOW_OFF, tip: "Waiting on other tasks", more: [CHAT, DROP], sheet: [...CHAT_ROWS, ["drop", "Drop", true]],
+      key: "gh:acme/atlas#245", title: "Move the settings to the new layout", tone: "passed", state: "Ready", main: RUN_NOW_OFF, tip: "gh:acme/atlas#245 waits on gh:acme/atlas#246, gh:acme/atlas#247", more: [CHAT, DROP], sheet: [...CHAT_ROWS, ["drop", "Drop", true]],
       body: desc("Every settings page moves to the new layout, one task per page."),
       runs: [], place: `<span>Held: Waiting on other tasks</span>`, ready: true, priority: "low", type: "feature", complexity: "complex", labels: ["type:epic"],
       relations: { waiting: MANY, depends: MANY.map((k) => [k, "not done"]) },
@@ -89,12 +89,12 @@
       place: "Waiting for its next fire", schedule: true, priority: "high", type: "chore", complexity: "standard", internal: true,
     },
     done: {
-      key: "gh:acme/atlas#214", title: "Retry flaky checks once", tone: "passed", state: "Done", main: RUN_NOW_OFF, tip: "The task is closed", more: [BENCH], sheet: [["benchmark", "Add to benchmarks"]],
+      key: "gh:acme/atlas#214", title: "Retry flaky checks once", tone: "passed", state: "Done", main: RUN_NOW_OFF, tip: "gh:acme/atlas#214 is closed: reopen it to run it again", more: [BENCH], sheet: [["benchmark", "Add to benchmarks"]],
       body: desc("A check marked flaky that fails runs again, once. The step fails only when both attempts fail."),
       figures: ["38m", "$2.83"], runs: [["passed", "Succeeded", "standard", "yesterday", "38m", "$2.83", prRef(412, "merged")]], place: `<span class="cap" style="font-size:14px">Not in fact's queue</span>`, closed: true, priority: "medium", type: "feature", complexity: "standard",
     },
     dropped: {
-      key: "gh:acme/atlas#205", title: "Dark mode for charts", tone: "queued", state: "Dropped", main: RUN_NOW_OFF, tip: "The task is closed",
+      key: "gh:acme/atlas#205", title: "Dark mode for charts", tone: "queued", state: "Dropped", main: RUN_NOW_OFF, tip: "gh:acme/atlas#205 is closed: reopen it to run it again",
       body: desc("The charts keep their light colours in the dark theme. Give each chart colour a dark value."),
       runs: [], place: `<span class="cap" style="font-size:14px">Not in fact's queue</span>`, closed: true, priority: "low", type: "feature", complexity: "standard",
     },
@@ -134,12 +134,12 @@
   const full = (html) => html.replace('class="fx-page"', 'class="fx-page fx-tfull"');
   const desktop = (state) => {
     if (state === "Loading") return page(loading("Loading the task…", { page: true }));
-    if (state === "Not found") return page(errorBox("Could not load gh:acme/atlas#999."));
+    if (state === "Not found") return page(errorBox("Could not load gh:acme/atlas#999: no task gh:acme/atlas#999 in atlas."));
     return P.banner(taskOf(state)) + full(page(P.off(taskOf(state), P.detail(taskOf(state), false))));
   };
   const phone = (state) => {
     if (state === "Loading") return loading("Loading the task…", { page: true });
-    if (state === "Not found") return errorBox("Could not load gh:acme/atlas#999.");
+    if (state === "Not found") return errorBox("Could not load gh:acme/atlas#999: no task gh:acme/atlas#999 in atlas.");
     const t = taskOf(state);
     const banner = P.banner(t) ? `<div style="margin:-16px -16px 0">${P.banner(t)}</div>` : "";
     return banner + P.off(t, P.detail(t, true));

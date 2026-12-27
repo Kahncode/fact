@@ -34,7 +34,7 @@ async def test_a_passing_error_is_asked_again_rather_than_taken_for_cannot_tell(
     monkeypatch.setattr(version_drainage, "RETRY_S", 0)
     busy = _Busy(status, times=FAILURES)
 
-    assert await version_drainage.version_needs_worker(busy, ("wf-x", "b"))  # type: ignore[arg-type]
+    assert await version_drainage.version_needs_worker(busy, ("wf-x", "b"))
     assert busy.calls == FAILURES + 1
 
 
@@ -45,5 +45,5 @@ async def test_any_other_error_is_not_asked_again() -> None:
         return busy
 
     with pytest.raises(RPCError):  # one version that cannot be told: the whole answer cannot
-        await version_drainage.versions_needing_worker(client_of, [("wf-x", "b")])  # type: ignore[arg-type]
+        await version_drainage.versions_needing_worker(client_of, [("wf-x", "b")])
     assert busy.calls == 1

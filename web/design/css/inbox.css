@@ -58,7 +58,6 @@
 .fx-ncard > .row { gap: 8px; }
 .fx-nline { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .fx-nline b { font-weight: 600; }
-.fx-nerr { margin: 0; font-size: 14px; color: var(--status-failed); }
 .fx-ncard ul { margin: 0; padding-left: 20px; }
 .fx-ncard .fx-surface { display: flex; flex-direction: column; gap: 8px; }
 .fx-ncard textarea.fx-field { width: 100%; }

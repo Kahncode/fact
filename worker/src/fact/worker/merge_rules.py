@@ -124,13 +124,13 @@ async def read_rules(client: httpx.AsyncClient, full_name: str) -> MergeRules:
     """
     Read what the default branch's rules require of CI.
 
-    Rules the App may not read (403, 404) give `readable` False, requiring nothing. Any other error is raised, so a
-    transient one is retried instead of counting only GitHub Actions.
+    Rules the App may not read (404, or a 403 that is no rate limit) give `readable` False, requiring nothing. Any other
+    error is raised, so a transient one is retried instead of counting only GitHub Actions.
     """
     try:
         return MergeRules(tuple(await required_checks(client, full_name)))
     except GitHubError as exc:
-        if exc.status_code not in UNREADABLE_RULES:
+        if exc.status_code not in UNREADABLE_RULES or exc.rate_limited:
             raise
         return MergeRules(readable=False)
 

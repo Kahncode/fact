@@ -152,23 +152,23 @@ Every call to action has its icon, one per meaning, before its label; `external`
 | `done` | CircleCheck | Every action that finishes something (Done on a held task, Commit plan, Save on a proposed task), and a finished run's status. |
 | `held` | Pause | Every pause, and Halt. |
 | `start` | Play | Starts work now: Run, a pool's Resume, the kill switch's Release. |
-| `stop` | CircleStop | Stop: on the run page, on a gate's card. |
+| `stop` | CircleStop | Stop: on the run page, on a gate's card, and a gate's chat's Stop the run. |
 | `retry` | RotateCcw | Do it again: Reschedule, Try again. |
 | `delete` | Trash | Every discard or delete. |
-| `drop` | Ban | Drop: a task closed as not planned. |
-| `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Fix with AI, AI edit, Analyze, Ship and Stop on an experiment, New experiment, New scorer, New task; and Chats (its tabs, New chat). |
+| `drop` | Ban | Drop: a task closed as not planned, or an experiment removed, in a chat on results. |
+| `ai` | BotMessageSquare | Hands work to an agent: Plan, Chat, Open chat, Continue, Fix with AI, AI edit, Analyze, Ship and Drop on an experiment, a comparison report's next steps, New experiment, New scorer, New task; and Chats (its tabs, New chat). |
 | `yourAgent` | ClipboardCopy | With your agent: a chat's prompt, to copy into the person's own coding agent. |
 | `send` | SendHorizontal | Sends a message, and Answer on a question gate. |
 | `approve`, `decline` | ThumbsUp, ThumbsDown | The two buttons of a gate that is a choice; `approve` is also a chat's Take every recommendation. |
 | `confirm` | UserCheck | Confirms a repository a project names. |
 | `add` | Plus | Creates something: New project, Add task, Connect a runner. |
-| `compare` | GitCompareArrows | Compares an experiment's variants. |
+| `compare` | GitCompareArrows | Compares an experiment's variants, a chat's on results included. |
 | `needsHuman` | Hand | **Needs human action**: a person does what is asked, then chooses Done. |
 | `question` | MessageCircleQuestionMark | **Needs instruction**: a person answers or says how to go on. |
 | `dangerZone` | OctagonAlert | Admin's Danger zone page, in its sidebar. |
 | `queue`, `scheduled`, `tasks`, `finished` | ListOrdered, CalendarClock, SquareCheck, ListChecks | The Tasks tab's views: Queue, Scheduled, All tasks, Finished. `scheduled` is also onboarding's Connect later. |
 | `improve`, `benchmark`, `scorer` | FlaskConical, Gauge, Star | The Improve tab and its Experiments; Benchmarks; Scorers. |
-| `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker, a sidebar's views, a step's tabs and its attempts on a narrow window, where a chat runs (`AgentSplitButton`). |
+| `picker` | ChevronDown | A button opening a list to pick from: the composer's model picker, a sidebar's views, a step's tabs and its attempts on a narrow window, where a chat runs (`AgentSplitButton`). Also a project banner's "+2 more", which opens its other problems. |
 | `previous`, `next` | ChevronUp, ChevronDown | Moves to the one before or after in what is stepped through: an error, a search match (the narrow layout). |
 | `enter` | DoorOpen | Enters a project once its setup is over: onboarding's Open. |
 | `back` | ArrowLeft | Back to the list a detail page came from, in the narrow layout's header. |

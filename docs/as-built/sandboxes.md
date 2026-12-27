@@ -83,7 +83,7 @@ The check before a push runs the pinned Linux betterleaks from `fact-tools-bette
 
 `fact-harness` at the factory SHA is installed in `fact-tools-harness-<sha>`, at `/opt/fact-runner/harness`, with the Python it runs on. It starts in any glibc image, without the network and without the image's own Python.
 
-`fact-sdk` at the same SHA is installed beside it, with `fact-check` and `fact-scaffold`, for AI edit sessions ([built-in workflows](builtin-workflows.md)). The fill checks both start, so a volume holding only the harness is filled again.
+`fact-sdk` at the same SHA is installed beside it, with `fact-check`, for AI edit sessions ([built-in workflows](builtin-workflows.md)). The fill checks both start, so a volume holding only the harness is filled again.
 
 Why: containers are made fresh, so `uvx` would resolve and build `fact-harness` from git before each run's first turn. Measured: 7.4 s cold with `uvx`, 0.2 s from the volume. The fill takes about 12 s, once per runner and SHA.
 
@@ -161,7 +161,7 @@ On `docker` the refresh runs in a short-lived container, `fact-run-<run id>-cach
 
 Each refresh and each clone of one cache take turns on an OS file lock on the host. A refresh deletes the config that both read, and the lock has to hold across worker processes and outlive the container.
 
-A cache first filled without file contents (a workflow's `shallow_clone`) stays so. The choice is recorded in a file the reset keeps, so a refresh cut short never turns it into a full one.
+A cache that a fact before 0.35 filled without file contents is fetched whole again, once, at its next refresh. Until that fetch succeeded, a file the reset keeps says the contents are missing, so a refresh cut short is made up for by the next one.
 
 ### The clone
 
@@ -173,7 +173,7 @@ git prunes an unreachable object only after two weeks, far longer than a light w
 
 ## Chats share a container
 
-A chat is a run of a light workflow that plans or has an `Interactive` step (`fact.sdk.run_workspace.is_chat`): planning, AI edit and a gate's chat. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
+A chat is a run of a light workflow that plans or has an `Interactive` step (`fact.sdk.run_workspace.is_chat`): planning, AI edit, a gate's chat and a chat on results. Its workspace is a session folder, and nothing of it stays on disk once its run ends, a failure included. A checkpoint and the saved session file come first ([interactive sessions](interactive-sessions.md)).
 
 On `local` the session folder is the run's workspace folder, holding the marker `.fact-session`.
 

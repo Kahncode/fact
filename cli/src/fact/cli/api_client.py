@@ -10,7 +10,6 @@ from fact.core.local_auth import auth_headers
 from fact.core.settings import get_settings
 
 HTTP_TIMEOUT_S = 10.0
-API = "/api/v1"
 
 
 def make_client(policy: RetryPolicy | None = CLI_POLICY) -> httpx.Client:

@@ -1,21 +1,40 @@
 """
-Analyze: an agent analyses an experiment of a project and recommends continue, ship or stop.
+Analyze: an agent analyses an experiment of a project, or one comparison of its variants, and says what to do next.
 
-`docs/spec/experiments.md`, Experiments (Analysis is an agent). A built-in workflow: its run is the project's own, of the
-experiment's analysis task `fact:<project>/analyze-<experiment>`, started by Analyze on the experiment's page or by its
-`analyze` cron, on the project's runner and pool, at its cost, in a light workspace of its home, which the agent reads
-to see what the variant changes.
+`docs/spec/experiments.md`, Experiments (Analysis is an agent); `docs/spec/benchmarks.md`, Results (The report). A
+built-in workflow: its run is the project's own, on the project's runner and pool, at its cost, in a light workspace of
+its home, which the agent reads to see what a variant changes. Its task says what it analyses:
 
-It reads the experiment (`analysed_experiment`: its description, its exposed live runs per arm with their built-in
-measures and scores, medians with bootstrap intervals, split by work type and complexity, and sampled transcripts of
-each arm), gives it to one read-only `Agent` session on fact's prompt `analyze`, and records the agent's answer
-(`ExperimentReport`: recommendation, confidence, summary and the report) as the run's `report` output, which the
-experiment's page shows. A person decides: Ship or Stop open AI edit seeded with the report.
+- `fact:<project>/analyze-<experiment>`, started by Analyze on the experiment's page or by its `analyze` cron. It reads
+  the experiment (`analysed_experiment`: its description, its exposed live runs per arm with their built-in measures and
+  scores, medians with bootstrap intervals, split by work type and complexity, and sampled transcripts of each arm) and
+  answers an `ExperimentReport`: recommendation (continue, ship or drop), confidence, summary and the report.
+- `fact:<project>/analyze-comparison.<id>`, started once a comparison's runs all ended and were scored, or by Analyze on
+  one that was stopped. It reads the comparison (`analysed_comparison`: each arm's results over every task and per task,
+  the tasks left out, its runs and sampled transcripts) and answers a `ComparisonReport`: next step, best variant, the
+  ranking of every variant and the default, one line and the report.
+
+Each is one read-only `Agent` session whose answer is recorded as the run's `report` output, which the page shows. A
+person decides.
 """
 
-from fact.sdk import Agent, ExperimentReport, Workflow, analysis_context, claude_code, workflow
+from fact.sdk import (
+    Agent,
+    ComparisonData,
+    ComparisonReport,
+    ExperimentReport,
+    RunOutcome,
+    RunResult,
+    Workflow,
+    analysis_context,
+    claude_code,
+    comparison_context,
+    ranking_problem,
+    workflow,
+)
 
 AGENT_TOOLS = ("Read", "Glob", "Grep")  # reads the home's `.fact/`: no edit, no shell
+RANKINGS = 2  # sessions a comparison's report gets to rank every variant
 
 
 @workflow("analyze")
@@ -26,9 +45,35 @@ class Analyze(Workflow):
     analyze = Agent(
         "Analyze the experiment", prompt="analyze", answer=ExperimentReport, pr_text=False, writes=False, ask=False
     )
+    analyze_comparison = Agent(
+        "Report on the comparison",
+        prompt="analyze_comparison",
+        answer=ComparisonReport,
+        pr_text=False,
+        writes=False,
+        ask=False,
+    )
 
-    async def steps(self) -> None:
+    async def steps(self) -> RunResult | None:
+        comparison = await self.analysed_comparison()
+        if comparison is not None:
+            return await self.report_comparison(comparison)
         data = await self.analysed_experiment()
         result = await self.analyze(analysis_context(data))
         if result.answer is not None:
             await self.record_report(result.answer)
+        return None
+
+    async def report_comparison(self, data: ComparisonData) -> RunResult | None:
+        """Record the agent's report; one that does not rank every arm is asked for once more, then fails the run."""
+        context, problem = comparison_context(data), None
+        for _ in range(RANKINGS):
+            again = f"\n\n## Your last answer was refused\n\n{problem}" if problem else ""
+            result = await self.analyze_comparison(context + again)
+            if result.answer is None:
+                return None
+            problem = ranking_problem(result.answer, data.arms)
+            if problem is None:
+                await self.record_report(result.answer)
+                return None
+        return RunResult(outcome=RunOutcome.FAILED, summary=f"The report did not rank the variants: {problem}")

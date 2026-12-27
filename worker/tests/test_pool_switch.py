@@ -22,7 +22,7 @@ VERSION = ProjectWorkflows(
 
 
 def _settings(tmp_path: Path, run_type: str) -> Settings:
-    return Settings(data_dir=tmp_path, runner=RunnerSettings(pools=[RunnerPool(pool=KEY, type=run_type)]))  # type: ignore[arg-type]
+    return Settings(data_dir=tmp_path, runner=RunnerSettings(pools=[RunnerPool(pool=KEY, type=run_type)]))
 
 
 async def test_a_local_pool_changed_to_docker_runs_in_the_images_built_for_its_versions(

@@ -2,8 +2,7 @@
 The seeded API's live step, for the Playwright scenario that follows a step's output.
 
 `task:seed-live` is running its `implement` agent step, with a log and a transcript (fact's events) started, so a scenario can
-append to them (`PATCH /api/v1/artifacts/<key>?offset=N`, as the worker does) and see the output follow without a
-reload. The step received two instructions (`steps.instructions`): one for the next run in its context, and an Add
+write them again, longer (`PUT /api/v1/artifacts/<key>`), and see the output follow without a reload. The step received two instructions (`steps.instructions`): one for the next run in its context, and an Add
 instruction while it ran whose stack trace is wider than the panel, for the Instructions tab in both themes.
 """
 
@@ -115,5 +114,5 @@ async def seed_live(client: httpx.AsyncClient, project: str) -> None:
     _ok(await client.patch(f"/api/v1/steps/{created['id']}", json={"instructions": INSTRUCTIONS}))
     folder = f"/api/v1/artifacts/runs/{run['id']}/implement/1"
     events = "".join(json.dumps(event) + "\n" for event in EVENTS)
-    _ok(await client.patch(f"{folder}/events.jsonl", params={"offset": 0}, content=events.encode()))
-    _ok(await client.patch(f"{folder}/output.log", params={"offset": 0}, content=LOG.encode()))
+    _ok(await client.put(f"{folder}/events.jsonl", content=events.encode()))
+    _ok(await client.put(f"{folder}/output.log", content=LOG.encode()))

@@ -83,8 +83,9 @@ def work_type(labels: list[str]) -> TaskType | None:
             continue
         value = name[len(prefix) :].strip().lower()
         value = TYPE_ALIASES.get(value, value)
-        if value in get_args(TaskType):
-            return value  # type: ignore[return-value]
+        found: TaskType | None = next((t for t in get_args(TaskType) if t == value), None)
+        if found is not None:
+            return found
     return None
 
 
@@ -95,7 +96,7 @@ def task_type(labels: list[str]) -> TaskType:
 
 def complexity(labels: list[str]) -> Complexity:
     value = _label_value(labels, "complexity")
-    return value if value in COMPLEXITIES else "standard"  # type: ignore[return-value]
+    return value if value in COMPLEXITIES else "standard"
 
 
 def priority(labels: list[str]) -> Priority:

@@ -15,7 +15,7 @@
   /** What Chat sends with the click, as the person's message; the text typed in the card's field instead, if any. */
   const DEFAULT = "Help me answer this.";
   const HELP = M.user(DEFAULT, { who: me });
-  const head = (state, facts = "1 turn · $0.21") => ({ crumbs: `${M.taskCrumbs("#228")} / <a href="#"${go("run", "Waiting at a gate: a choice")}>its run's question</a>`, title: TASK.title, facts, state });
+  const head = (state, facts = "1 turn · $0.21") => ({ crumbs: `${M.taskCrumbs("#228")} / <a href="#"${go("run", "Waiting at a gate: a choice")}>The run's question</a>`, title: TASK.title, facts, state });
   const YOURS = ["waiting", "Waiting for you"];
   const TABS = [["Chat"], ["Answer"]];
 

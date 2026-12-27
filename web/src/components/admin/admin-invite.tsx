@@ -3,7 +3,7 @@ import { useId, useRef, useState } from "react";
 import { useInvite } from "@/api/invitation-queries";
 import { LIMITS } from "@/api/limits";
 import { Icon } from "@/components/icons";
-import { ErrorState } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Section } from "@/components/ui/heading";
@@ -52,9 +52,7 @@ export function AdminInvite() {
             spellCheck={false}
           />
         </Field>
-        {invite.isError && (
-          <ErrorState message={`Could not send the invitation: ${invite.error.message}`} />
-        )}
+        <ActionError error={invite.error} what="send the invitation" />
         {sent !== undefined && (
           <Callout tone="success" role="status">
             Invitation sent to {sent}.

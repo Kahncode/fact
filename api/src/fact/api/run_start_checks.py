@@ -15,7 +15,7 @@ from fact.core.logging import get_logger
 from fact.core.models import Run
 from fact.core.run_history import newest_counted, run_history_hold
 from fact.core.settings import Settings
-from fact.core.tasks import is_gate_chat_task, is_session_task
+from fact.core.tasks import is_gate_chat_task, is_results_chat_task, is_session_task
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +29,11 @@ async def refuse_start(
     """Refuse (409) a start the scheduler may no longer make, or a task with an active run (another than `waiting`)."""
     if scheduled and (refusal := await scheduler_refusal(session, settings, found)):
         raise HTTPException(status.HTTP_409_CONFLICT, refusal)
+    await refuse_active(session, found, waiting=waiting)
+
+
+async def refuse_active(session: AsyncSession, found: FoundTask, *, waiting: str | None = None) -> None:
+    """Refuse (409) a start of a task with an active run, naming it, unless it is `waiting`, the one the start completes."""
     active = await active_run_id(session, found.ref.name, found.check.task.key)
     if active is not None and active != waiting:
         detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"
@@ -74,8 +79,12 @@ async def _history_refusal(session: AsyncSession, settings: Settings, key: str, 
     return ""
 
 
-async def _release(settings: Settings, session: AsyncSession, found: FoundTask) -> None:
-    """Remove `fact:needs-human` from a task a person starts (Run now), so its hold is lifted first."""
+async def release_for_restart(settings: Settings, session: AsyncSession, found: FoundTask) -> None:
+    """
+    Remove `fact:needs-human` from a task fact starts again: the stop of its run added the hold (`restart_of`).
+
+    A person's start never does: it is refused on a held task (`fact.api.run_now_rule`).
+    """
     key = found.check.task.key
     try:
         async with key_source(settings, session, found.ref, key) as source:
@@ -92,10 +101,10 @@ def _planning(found: FoundTask) -> FoundTask:
     Return the task to run with the project's planning workflow, on a branch of its own; 422 when the project names none.
 
     A session task naming its own workflow (an AI edit's, the built-in `edit`) runs that one, as a gate's chat task
-    runs the built-in `chat`.
+    runs the built-in `chat`, a results chat's the built-in `results`.
     """
     key = found.check.task.key
-    if found.workflow is not None and (is_session_task(key) or is_gate_chat_task(key)):
+    if found.workflow is not None and (is_session_task(key) or is_gate_chat_task(key) or is_results_chat_task(key)):
         return found
     workflow = found.config.workflows.plan
     if workflow is None:

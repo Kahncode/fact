@@ -48,8 +48,8 @@ class _ExtendedLimits(ctypes.Structure):
     ]
 
 
-def _kernel32() -> ctypes.WinDLL:
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
+def _kernel32() -> ctypes.WinDLL:  # ty: ignore[missing-attribute] - Windows only
+    k = ctypes.WinDLL("kernel32", use_last_error=True)  # ty: ignore[missing-attribute] - Windows only
     k.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
     k.CreateJobObjectW.restype = wintypes.HANDLE
     k.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
@@ -65,7 +65,7 @@ def _kernel32() -> ctypes.WinDLL:
 
 def _check(ok: object) -> None:
     if not ok:
-        raise ctypes.WinError(ctypes.get_last_error())
+        raise ctypes.WinError(ctypes.get_last_error())  # ty: ignore[missing-attribute] - Windows only
 
 
 class KillOnClose:

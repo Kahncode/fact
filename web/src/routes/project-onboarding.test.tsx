@@ -6,6 +6,7 @@ import { expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { routeTree } from "@/router";
+import { projectProblem } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
 // the stream's hints refetch at the end of a window: a short one here, their real lengths are
@@ -30,13 +31,13 @@ const PROJECT = {
   settings: { pools: [{ name: "default", priority: 0 }] },
 };
 
-const NO_RUNNER: Schemas["ProjectProblem"] = {
+const NO_RUNNER = projectProblem({
   case: "no_runner",
   severity: "error",
   title: "No runner connected: nothing in this project runs until a machine joins its pool.",
   detail: "",
   reason: "",
-};
+});
 
 const ONBOARDING: Schemas["Onboarding"] = {
   project: "widgets",
@@ -149,4 +150,19 @@ test("a push that makes the config read moves the open page on to Connect a runn
   state.hint?.({ type: "project", id: "4", project: "widgets" });
 
   expect(await screen.findByRole("heading", { name: "widgets is live" })).toBeInTheDocument();
+});
+
+test("a project that did not load says why, never Not found", async () => {
+  serve("active");
+  server.use(
+    http.untyped.get("/api/v1/projects/widgets", () =>
+      HttpResponse.json({ detail: "the database is down" }, { status: 503 }),
+    ),
+  );
+  open("/projects/widgets");
+
+  expect(
+    await screen.findByText("Could not load project widgets: the database is down"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("No project named widgets")).toBeNull();
 });

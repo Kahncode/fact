@@ -85,11 +85,8 @@ test("a benchmark task's page charts every measure alike and tells what changed,
   expect(rowOf("History", "Workflow changed").getByText("$3.20")).toBeInTheDocument();
   expect(rowOf("History", "Run again").getByText("−10%")).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "verify_tool" }));
-  expect(rowOf("History", "tool").getByText("−33%")).toBeInTheDocument(); // against the default's $3
-
-  fireEvent.click(screen.getByRole("tab", { name: "Runs 15" }));
-  expect(within(screen.getByRole("table", { name: "Runs" })).getAllByRole("row")).toHaveLength(16);
+  fireEvent.click(screen.getByRole("tab", { name: "Runs 9" }));
+  expect(within(screen.getByRole("table", { name: "Runs" })).getAllByRole("row")).toHaveLength(10);
 
   fireEvent.click(screen.getByRole("tab", { name: "Task" }));
   expect(screen.getByRole("region", { name: "Description, as copied" })).toHaveTextContent(

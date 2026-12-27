@@ -52,16 +52,18 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.harness_spec import Harness
     from fact.core.step_inputs import Check, ShellStepInput
     from fact.core.types import StepResult, WorkspaceHandle
-    from fact.sdk.asking import QUESTION_STAGE, need_of
+    from fact.sdk.agent_results import session_failed
+    from fact.sdk.asking import QUESTION_STAGE
     from fact.sdk.changes import skips_without_change
     from fact.sdk.failures import failure_context
+    from fact.sdk.needs import need_of
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.script import Script
     from fact.sdk.stages import ManifestStage
     from fact.sdk.step_defaults import activity_duration, resolve, timeout_s
     from fact.sdk.step_harnesses import call_harness
-    from fact.sdk.steps import Agent, Step, session_failed
+    from fact.sdk.steps import Agent, Step
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run

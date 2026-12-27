@@ -5,13 +5,14 @@ The native names are the CLI's own (captured from `claude -p --output-format str
 `harness/tests/fixtures/claude_stream_notices.jsonl`): `system` `compact_boundary` (a compaction, its tokens before and
 after in `compact_metadata`), `rate_limit_event` (each request's usage windows: `allowed` says nothing,
 `allowed_warning` and `rejected` do), `system` `api_retry` (a request Claude Code tries again) and `system`
-`task_started` and `task_notification` (a background task's start and end). Ticks and progress are dropped as noise
-(`NOISE`); any other native type is an `unknown` notice, once per type (`fact.harness.notices`).
+`task_started` and `task_notification` (a background task's start and end, also given as fields: `BackgroundTask`).
+Ticks and progress are dropped as noise (`NOISE`); any other native type is an `unknown` notice, once per type (`fact.harness.notices`).
 """
 
 from datetime import UTC, datetime
 from typing import Any
 
+from fact.core.harness_notices import BackgroundTask, BackgroundTaskStatus, BackgroundTaskType
 from fact.core.harness_protocol import NoticeEvent
 from fact.harness.notices import UnknownTypes
 from pydantic import BaseModel
@@ -34,6 +35,14 @@ NOISE = frozenset(
         "system/background_tasks_changed",
     }
 )
+# The native `task_type`s; a `Monitor` call's command runs as a `local_bash` task, so its call tells it apart
+_TASK_TYPES: dict[str, BackgroundTaskType] = {
+    "local_bash": "command",
+    "local_agent": "agent",
+    "monitor_mcp": "monitor",
+    "monitor_ws": "monitor",
+}
+_MONITOR_TOOL = "Monitor"
 _THOUSAND = 1000
 _TEN_THOUSAND = 10_000
 _MILLION = 1_000_000
@@ -49,15 +58,18 @@ def native_type(message: dict[str, Any]) -> str | None:
 
 
 class NoticeTranslator:
-    """Turns each line about the session into its notices; remembers each background task's description."""
+    """Turns each line about the session into its notices; remembers each background task as it started."""
 
     def __init__(self) -> None:
         self._unknown = UnknownTypes("Claude Code")
-        self._tasks: dict[str, str] = {}  # a background task's id: its description
+        self._tasks: dict[str, BackgroundTask] = {}  # by task id, as each started
+        self._monitor_calls: set[str] = set()  # the ids of the `Monitor` tool calls
         self._foreground: set[str] = set()  # the tasks registered in the foreground (a subagent the call waits on)
 
     def events(self, message: dict[str, Any]) -> list[BaseModel]:
         native = native_type(message)
+        if native == "assistant":
+            self._monitor_calls.update(_monitor_calls(message))
         if native is None or native in TRANSLATED or native in NOISE:
             return []
         parent = message.get("parent_tool_use_id")
@@ -84,19 +96,58 @@ class NoticeTranslator:
         if message.get("is_backgrounded") is False:  # a subagent the call waits on: its tool call shows it
             self._foreground.add(task_id)
             return None
-        self._tasks[task_id] = description
-        return NoticeEvent(notice_type="background_task", text=_task_text("started", description, task_id))
+        task = self._task(message, task_id, "started", description)
+        if task is not None:
+            self._tasks[task_id] = task
+        text = _task_text("started", description, task_id)
+        return NoticeEvent(notice_type="background_task", text=text, background_task=task)
 
     def _task_ended(self, message: dict[str, Any]) -> NoticeEvent | None:
         task_id = str(message.get("task_id") or "")
         if task_id in self._foreground:
             return None
         status = str(message.get("status") or "finished")
-        description = str(message.get("description") or self._tasks.get(task_id) or message.get("summary") or "")
-        severity = "warning" if status == "failed" else "info"
+        started = self._tasks.get(task_id)
+        known = started.description if started else ""
+        description = str(message.get("description") or known or message.get("summary") or "")
         return NoticeEvent(
-            notice_type="background_task", severity=severity, text=_task_text(status, description, task_id)
+            notice_type="background_task",
+            severity="warning" if status == "failed" else "info",
+            text=_task_text(status, description, task_id),
+            background_task=self._task(message, task_id, _task_status(status), description),
         )
+
+    def _task(
+        self, message: dict[str, Any], task_id: str, status: BackgroundTaskStatus, description: str
+    ) -> BackgroundTask | None:
+        """Return the task a start or end line tells of, what an end leaves out taken from its start."""
+        if not task_id:
+            return None
+        if started := self._tasks.get(task_id):
+            return started.model_copy(update={"task_status": status, "description": description})
+        call_id = str(message.get("tool_use_id") or "") or None
+        native = str(message.get("task_type") or "")
+        task_type = "monitor" if call_id in self._monitor_calls else _TASK_TYPES.get(native, "other")
+        return BackgroundTask(
+            task_id=task_id, task_type=task_type, task_status=status, description=description, tool_call_id=call_id
+        )
+
+
+def _monitor_calls(message: dict[str, Any]) -> list[str]:
+    body = message.get("message")
+    content = body.get("content") if isinstance(body, dict) else None
+    return [
+        str(block.get("id"))
+        for block in (content if isinstance(content, list) else [])
+        if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == _MONITOR_TOOL
+    ]
+
+
+def _task_status(native: str) -> BackgroundTaskStatus:
+    """Return an end's status; anything but done or failed (`stopped`, `killed`) is stopped."""
+    if native in {"completed", "finished"}:
+        return "completed"
+    return "failed" if native == "failed" else "stopped"
 
 
 def _task_text(status: str, description: str, task_id: str) -> str:

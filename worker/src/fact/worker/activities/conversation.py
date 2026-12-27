@@ -41,6 +41,7 @@ from fact.core.review_inputs import (
 )
 from fact.core.tasks import GitHubIssuesSource, is_issue, parse_key
 from fact.core.types import PRRef
+from fact.worker.github_errors import raise_for_github
 from fact.worker.reviews import collect
 from fact.worker.scrubbed_posts import notify_scrubbed, report_scrubbed
 from temporalio import activity
@@ -48,7 +49,6 @@ from temporalio.exceptions import ApplicationError
 
 log = get_logger(__name__)
 
-PERMANENT_STATUSES = frozenset({401, 404})  # bad credentials, PR or App not found
 REFUSED = 422
 NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
 QUOTE_CHARS = 300
@@ -92,7 +92,8 @@ class ConversationActivities:
             async with self._github.api_client(token.token) as client:
                 return await work(client)
         except GitHubError as exc:
-            raise ApplicationError(str(exc), non_retryable=exc.status_code in PERMANENT_STATUSES) from exc
+            raise_for_github(exc)
+            raise ApplicationError(str(exc)) from exc
         except httpx.HTTPError as exc:
             msg = f"GitHub request failed: {type(exc).__name__}: {exc}"
             raise ApplicationError(msg) from exc
@@ -124,7 +125,8 @@ class ConversationActivities:
             try:
                 return (await github.app_info()).slug
             except GitHubError as exc:
-                raise ApplicationError(str(exc), non_retryable=exc.status_code in PERMANENT_STATUSES) from exc
+                raise_for_github(exc)
+                raise ApplicationError(str(exc)) from exc
             except httpx.HTTPError as exc:
                 msg = f"GitHub request failed: {type(exc).__name__}: {exc}"
                 raise ApplicationError(msg) from exc
@@ -218,7 +220,7 @@ async def _request_each(client: httpx.AsyncClient, pr: PRRef, logins: list[str])
     """
     Request a review from each login on its own: GitHub refuses a whole request over one login.
 
-    A refusal (422) is logged. Any other failure is raised once every login was tried, so the attempt is retried.
+    A refusal (422) is logged. Any other failure is raised once every login was tried (`fact.worker.github_errors`).
     """
     path = f"/repos/{pr.repo}/pulls/{pr.number}/requested_reviewers"
     failed: Exception | None = None

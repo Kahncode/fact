@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 import type { QuestionAnswer } from "@/lib/chat-questions";
 
 // A project's AI edit (docs/spec/ui-chats.md, AI edit; `fact.api.routers.ai_edit`): its current edit
@@ -12,13 +12,12 @@ import type { QuestionAnswer } from "@/lib/chat-questions";
 export function editQuery(project: string, key?: string) {
   return queryOptions({
     queryKey: key === undefined ? ["runs", "edit", project] : ["runs", "edit", project, key],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/projects/{project}/edit", {
-        params: { path: { project }, query: key === undefined ? {} : { key } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    queryFn: () =>
+      answered(
+        api.GET("/api/v1/projects/{project}/edit", {
+          params: { path: { project }, query: key === undefined ? {} : { key } },
+        }),
+      ),
   });
 }
 
@@ -27,28 +26,29 @@ function useRefetchEdit() {
   return () => client.invalidateQueries({ queryKey: ["runs"] });
 }
 
+export interface EditMessage {
+  message: string;
+  /** Instead of a message, the answers to what a draft's agent asked. */
+  answers?: QuestionAnswer[];
+}
+
+export function postEdit(project: string, { message, answers = [] }: EditMessage) {
+  return answered(
+    api.POST("/api/v1/projects/{project}/edit", {
+      params: { path: { project } },
+      body: { message, answers },
+    }),
+  );
+}
+
 /**
  * AI edit: start the project's edit, or continue it (a draft resumes; an open PR gets a new session on its branch). The
- * message is the first one (empty: the agent speaks first), or the continued session's instruction.
+ * message is the first one, or the continued session's instruction.
  */
 export function useStartEdit(project: string) {
   const refetch = useRefetchEdit();
   return useMutation({
-    mutationFn: async ({
-      message,
-      answers = [],
-    }: {
-      message: string;
-      /** Instead of a message, the answers to what a draft's agent asked. */
-      answers?: QuestionAnswer[];
-    }) => {
-      const { data, error, response } = await api.POST("/api/v1/projects/{project}/edit", {
-        params: { path: { project } },
-        body: { message, answers },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (sent: EditMessage) => postEdit(project, sent),
     onSuccess: refetch,
   });
 }
@@ -57,13 +57,12 @@ export function useStartEdit(project: string) {
 export function useDiscardEdit(project: string) {
   const refetch = useRefetchEdit();
   return useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST("/api/v1/projects/{project}/edit/discard", {
-        params: { path: { project } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: () =>
+      answered(
+        api.POST("/api/v1/projects/{project}/edit/discard", {
+          params: { path: { project } },
+        }),
+      ),
     onSuccess: refetch,
   });
 }

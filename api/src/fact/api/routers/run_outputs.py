@@ -4,9 +4,8 @@ from collections.abc import Sequence
 from typing import Annotated
 
 from fact.api import analytics_runs
-from fact.api.auth import RUNNER, USER
-from fact.api.auth.policy import project, runner
-from fact.api.auth.resolvers import by_run
+from fact.api.auth import RUNNER
+from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
 from fact.api.notification_resolve import output_recorded
@@ -92,24 +91,6 @@ async def save_output(session: AsyncSession, run_id: str, key: str, body: Output
     await analytics_runs.change_set_merged(session, row, was)
     await session.commit()
     return row
-
-
-@router.get("/runs/{run_id}/outputs", dependencies=[USER, project("read", by_run(), anonymous=True)])
-async def list_outputs(run_id: str, session: Session) -> list[OutputOut]:
-    if await session.get(Run, run_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
-    return (await outputs_by_run(session, [run_id])).get(run_id, [])
-
-
-@router.get("/runs/{run_id}/outputs/{key}", dependencies=[USER, project("read", by_run(), anonymous=True)])
-async def get_output(run_id: str, key: Key, session: Session) -> OutputOut:
-    """Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none."""
-    if await session.get(Run, run_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
-    row = await _output(session, run_id, key)
-    if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Run {run_id} has no output {key!r}")
-    return OutputOut.model_validate(row)
 
 
 async def _output(session: AsyncSession, run_id: str, key: str) -> RunOutputRow | None:

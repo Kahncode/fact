@@ -23,7 +23,7 @@ from fact.api.pools import run_pools
 from fact.api.project_problem_inbox import keep_soon
 from fact.api.routers.pool_pauses import PAUSE_REASON_MAX_CHARS
 from fact.core.models import Project, Run
-from fact.core.pool_pause import PoolPause
+from fact.core.pool_pause import PoolPause, machine_reason
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,6 +39,7 @@ class RunnerConfigurationErrorIn(BaseModel):
     stage_id: str | None = Field(default=None, max_length=100)  # the step that raised it
     file: str | None = Field(default=None, max_length=500)  # of an error of the workflow's code; None: the machine's
     line: int | None = Field(default=None, ge=1)
+    home_sha: str | None = Field(default=None, max_length=40)  # the home's commit holding `file`; None: not its own
 
 
 @router.post("/runs/{run_id}/runner-configuration-error", dependencies=[RUNNER, runner(run=True)])
@@ -56,10 +57,10 @@ async def pause_misconfigured_pool(
     if not pool:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {project.name} has no runner pool to pause")
     name = project.name
-    reason = f"runner `{body.machine}`: {body.reason}" if body.machine and body.file is None else body.reason
+    reason = machine_reason(body.machine, body.reason) if body.machine and body.file is None else body.reason
     detail = {"machine": body.machine, "step": body.stage_id, "reason": body.reason}
     pause, changed = await pool_pauses.pause_misconfigured(
-        session, pool, reason, run, detail, where=(body.file, body.line)
+        session, pool, reason, run, detail, where=(body.file, body.line, body.home_sha)
     )
     if changed:
         background.add_task(keep_soon, settings, request.app.state.sessions, [name])

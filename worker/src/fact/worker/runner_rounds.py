@@ -5,8 +5,6 @@ Each round checks Docker, switches its pools' types, serves the versions running
 (`joined_pools.py`) and the built-in workflows of its projects (`builtin_versions.py`), then looks for each project's new version.
 """
 
-from typing import cast
-
 from fact.worker.bases import Bases
 from fact.worker.builtin_versions import BuiltinVersions
 from fact.worker.config_versions import ConfigVersions
@@ -17,7 +15,7 @@ from fact.worker.pool_switch import switch_pools
 from fact.worker.process import version_ops
 from fact.worker.registry import ApiRegistry
 from fact.worker.runner_pools import RunnerPools
-from fact.worker.version_workers import Machine, VersionWorkers
+from fact.worker.version_workers import VersionWorkers
 
 
 def config_rounds(  # noqa: PLR0913 - what its rounds act on
@@ -31,7 +29,7 @@ def config_rounds(  # noqa: PLR0913 - what its rounds act on
 ) -> ConfigVersions:
     """Return the runner's config rounds: each first checks Docker, switches pools and serves the built-in workflows."""
     (pools, docker_watch, builtins), settings = parts, workers.settings
-    machine_ = cast("Machine", workers.machine)
+    machine_ = workers.machine
 
     async def before_round() -> None:
         await docker_watch.check()

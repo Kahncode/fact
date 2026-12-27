@@ -5,8 +5,8 @@ The write-back half of the GitHub Issues task source: comments, labels, status, 
 the key names, with that repository's installation token; a key of another source is only logged.
 """
 
-from collections.abc import AsyncIterator, Callable
-from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager, suppress
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
@@ -20,7 +20,7 @@ from fact.core.tasks.base import TaskStatus, parse_key
 from fact.core.types import PRRef
 
 if TYPE_CHECKING:
-    from fact.core.github.access import GitHubAccess
+    from fact.core.tasks.github_issues import GitHubIssuesSource
 
 log = get_logger(__name__)
 
@@ -82,11 +82,10 @@ def pr_list(prs: list[PRRef]) -> str:
 
 
 class GitHubIssueWrites:
-    app: GitHubAccess
-    _client: Callable[[str], AbstractAsyncContextManager[httpx.AsyncClient]]
-
     @asynccontextmanager
-    async def _issue_client(self, key: str, action: str) -> AsyncIterator[tuple[httpx.AsyncClient, str] | None]:
+    async def _issue_client(
+        self: GitHubIssuesSource, key: str, action: str
+    ) -> AsyncGenerator[tuple[httpx.AsyncClient, str] | None]:
         """
         Open a client on the key's repository; yield it with the issue's API path (`/repos/o/r/issues/n`).
 
@@ -101,7 +100,7 @@ class GitHubIssueWrites:
         async with self._client(parsed.repo) as client:
             yield client, f"/repos/{owner}/{name}/issues/{parsed.id}"
 
-    async def comment(self, key: str, text: str, marker: str | None = None) -> None:
+    async def comment(self: GitHubIssuesSource, key: str, text: str, marker: str | None = None) -> None:
         """
         Comment `text` on the issue; with `marker`, end it with the marker and post nothing when it is there already.
 
@@ -121,7 +120,7 @@ class GitHubIssueWrites:
             await client.post(f"{path}/comments", json={"body": text})
         log.info("task_commented", task_key=key, chars=len(text))
 
-    async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
+    async def set_labels(self: GitHubIssuesSource, key: str, add: list[str], remove: list[str]) -> None:
         """Add and remove labels; GitHub creates a missing label, and removing one the issue lacks is a no-op."""
         async with self._issue_client(key, "set_labels") as issue:
             if issue is None:
@@ -134,7 +133,7 @@ class GitHubIssueWrites:
                     await client.delete(f"{path}/labels/{quote(label, safe='')}")
         log.info("task_labels_set", task_key=key, add=add, remove=remove)
 
-    async def advance_status(self, key: str, status: TaskStatus) -> None:
+    async def advance_status(self: GitHubIssuesSource, key: str, status: TaskStatus) -> None:
         """
         Move the issue's native status forward to `status` (`_should_move`); never raises.
 
@@ -176,11 +175,11 @@ class GitHubIssueWrites:
         await _graphql(client, _SET_STATUS, {"issueId": str(found["node_id"]), "statusId": status_id})
         log.info("task_status_advanced", task_key=key, status=status, previous=current)
 
-    async def link_prs(self, key: str, prs: list[PRRef], marker: str | None = None) -> None:
+    async def link_prs(self: GitHubIssuesSource, key: str, prs: list[PRRef], marker: str | None = None) -> None:
         if prs:
             await self.comment(key, pr_list(prs), marker)
 
-    async def close(self, key: str) -> None:
+    async def close(self: GitHubIssuesSource, key: str) -> None:
         """Close the issue as completed, so tasks that depend on it count it done."""
         async with self._issue_client(key, "close") as issue:
             if issue is None:
@@ -196,7 +195,7 @@ class GitHubIssueWrites:
                 return
         log.info("task_closed", task_key=key)
 
-    async def drop(self, key: str, comment: str) -> None:
+    async def drop(self: GitHubIssuesSource, key: str, comment: str) -> None:
         """Comment who dropped the issue from fact (and why), then close it as not planned; its labels stay."""
         async with self._issue_client(key, "drop") as issue:
             if issue is None:

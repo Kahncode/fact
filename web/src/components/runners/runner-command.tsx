@@ -4,6 +4,7 @@ import { LIMITS } from "@/api/limits";
 import { Code } from "@/components/runners/setup-parts";
 import type { useConnectToken } from "@/components/runners/use-connect-token";
 import { ErrorState, Loading } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Field, Input } from "@/components/ui/input";
 import { overLimit } from "@/lib/limits";
 
@@ -42,14 +43,9 @@ export function RunnerCommand({
           }}
         />
       </Field>
-      {token.renameError && (
-        <ErrorState message={`Could not rename it: ${token.renameError.message}`} />
-      )}
+      <ActionError error={token.renameError} what="rename it" />
       {token.error ? (
-        <ErrorState
-          message={`Could not make the token: ${token.error.message}`}
-          onRetry={token.retry}
-        />
+        <ErrorState message="Could not make the token" error={token.error} onRetry={token.retry} />
       ) : command ? (
         <Code text={command} label="The command" />
       ) : (

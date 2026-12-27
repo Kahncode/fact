@@ -17,6 +17,7 @@ from fact.api.push.decision import InView, decide
 from fact.api.push.waiting import waiting_on
 from fact.api.push.web_push import Sent
 from fact.core.access_models import ProjectAccess, User
+from fact.core.db import changed_rows
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.push_models import OpenView, PushCheck, PushDevice
@@ -131,13 +132,14 @@ async def _decide_for(state: State, session: AsyncSession, user: User, now: date
 
 async def _moved(session: AsyncSession, device_id: int, version: int, **values: object) -> bool:
     """Write the device's state over that of `version`; False when it is no longer the one there."""
-    done = await session.execute(
+    done = await changed_rows(
+        session,
         update(PushDevice)
         .where(PushDevice.id == device_id, PushDevice.version == version)
         .values(version=version + 1, **values)
-        .execution_options(synchronize_session=False)
+        .execution_options(synchronize_session=False),
     )
-    return done.rowcount == 1  # type: ignore[attr-defined]
+    return done == 1
 
 
 async def _send(state: State, limit: asyncio.Semaphore, each: Send) -> None:

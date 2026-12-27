@@ -183,7 +183,8 @@ export function ProjectsPage({
       {projects.isPending && <Loading label="Loading the projects…" />}
       {projects.isError && (
         <ErrorState
-          message="Could not load the projects."
+          message="Could not load the projects"
+          error={projects.error}
           onRetry={() => void projects.refetch()}
         />
       )}

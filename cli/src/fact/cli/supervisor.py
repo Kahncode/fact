@@ -17,8 +17,9 @@ import signal
 import socket
 import sys
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, replace
+from types import FrameType
 
 from fact.cli.console import LogTail, emit
 from fact.cli.processes import Child, ChildSpec, RunDir, start, stop
@@ -237,7 +238,7 @@ def ignore_stop_signals() -> contextlib.AbstractContextManager[None]:
 
 
 @contextlib.contextmanager
-def _stop_signals(handler: object) -> Iterator[None]:
+def _stop_signals(handler: Callable[[int, FrameType | None], object] | signal.Handlers) -> Generator[None]:
     """Install `handler` for every stop signal, restoring the previous handlers on exit."""
     sigs = [getattr(signal, name) for name in STOP_SIGNALS]
     previous = {sig: signal.signal(sig, handler) for sig in sigs}

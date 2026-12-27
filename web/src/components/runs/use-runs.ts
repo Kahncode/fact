@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import { refusal } from "@/api/refusal";
 import { projectWorkflowsQuery } from "@/api/queries";
 import { PAGE_SIZE, runsQuery, type RunsSearch } from "@/lib/runs-search";
 
@@ -13,9 +14,7 @@ async function fetchPage(search: RunsSearch, project: string, size = PAGE_SIZE) 
   const { data, error, response } = await api.GET("/api/v1/projects/{project}/runs", {
     params: { path: { project }, query: { ...runsQuery(search), limit: size + 1 } },
   });
-  if (error) {
-    throw new Error("could not load the runs", { cause: error });
-  }
+  if (!response.ok || !data) throw refusal(error, response, "could not load the runs");
   const total = response.headers.get("X-Total-Count");
   return {
     rows: data.slice(0, size),

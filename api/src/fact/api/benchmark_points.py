@@ -1,16 +1,16 @@
 """
 A benchmark task's points (`fact.core.benchmarks.BenchmarkPoint`), read from its runs.
 
-A point's runs are the benchmark runs started for it (`BenchmarkRun`) that count (`counts_as_run`: a start that never
-reached Temporal does not; nor does a lost run, `LostRun`, which measured nothing) and ran its key: a run whose worker
-recorded another config or fact version (the version changed while it waited) belongs to no point. A comparison's
-point (a variant forced) counts its runs whatever version they ran, each saying which (`PointRun`). A point is *full*
-once that many reach its `repetitions`, the runs still going included, so a fill never starts more than it needs.
+A point's runs are the benchmark runs started for it (`BenchmarkRun`), by a fill or as a comparison's default, that count
+(`counts_as_run`: a start that never reached Temporal does not; nor does one that ended `stopped`, by a person or lost,
+`LostRun`: what it measured is partial) and ran its key: a run whose worker recorded another config or fact version
+(the version changed while it waited) belongs to no point. A point is *full* once that many reach its `repetitions`, the runs still going included, so a fill never starts more than it needs.
 
 `points_out` aggregates the ended ones: how many, how many succeeded, the median and spread (lowest, highest) of cost,
 machine time, wall time and each score (each run's latest value of that name), and the runtime versions its agent
 steps saw (harness, its CLI version, the served model): recorded, never keyed. It reads every point it is given in
-three queries, however many: `task_points` gives it a task's newest, `recent_points` each task's newest of a list.
+three queries, however many: `task_points` gives it a task's newest, `recent_points` each task's newest of a list, both
+with no variant forced: a comparison's own runs are its page's (`fact.api.comparison_reads`).
 """
 
 import statistics
@@ -69,7 +69,7 @@ class PointRun(BaseModel):
     cost_usd: float
     machine_seconds: float
     created_at: datetime
-    config_version: str | None = None  # what it ran on: a comparison's runs may differ; None until its worker says
+    config_version: str | None = None  # what it ran on; None until its worker says
     fact_version: str | None = None
 
 
@@ -80,8 +80,6 @@ class PointOut(BaseModel):
     task_key: str
     config_version: str
     fact_version: str
-    experiment: str | None = None  # the forced variant's experiment; None: none forced
-    variant: str | None = None
     repetitions: int
     full: bool
     created_at: datetime
@@ -99,9 +97,7 @@ class PointOut(BaseModel):
 
 
 def ran_key(point: BenchmarkPoint, run: Run) -> bool:
-    """Whether the run ran the point's key, or has not said yet; a comparison's run counts whatever it ran."""
-    if point.forced is not None:
-        return True
+    """Whether the run ran the point's key, or has not said yet."""
     config_ok = run.config_version is None or run.config_version == point.config_version
     return config_ok and (run.fact_version is None or run.fact_version == point.fact_version)
 
@@ -114,6 +110,7 @@ async def point_runs(session: AsyncSession, points: Sequence[BenchmarkPoint]) ->
         select(BenchmarkRun.point_id, Run)
         .join(Run, Run.id == BenchmarkRun.run_id)
         .where(BenchmarkRun.point_id.in_(by_id), counts_as_run(), ~exists().where(LostRun.run_id == Run.id))
+        .where(Run.outcome.is_distinct_from(RunOutcome.STOPPED))
         .order_by(Run.created_at, Run.id)
         .options(load_only(*RUN_COLUMNS))
     )
@@ -189,8 +186,6 @@ def _point_out(
         task_key=point.task_key,
         config_version=point.config_version,
         fact_version=point.fact_version,
-        experiment=point.experiment,
-        variant=point.variant,
         repetitions=point.repetitions,
         full=is_full(point, runs),
         created_at=point.created_at,
@@ -233,10 +228,11 @@ async def points_out(session: AsyncSession, points: Sequence[BenchmarkPoint]) ->
 async def task_points(
     session: AsyncSession, project_id: int, task_key: str, *, limit: int = MAX_POINTS
 ) -> list[PointOut]:
-    """Return the benchmark task's `limit` newest points, comparisons included, oldest first."""
+    """Return the benchmark task's `limit` newest points, oldest first."""
     query = (
         select(BenchmarkPoint)
         .where(BenchmarkPoint.project_id == project_id, BenchmarkPoint.task_key == task_key)
+        .where(BenchmarkPoint.experiment.is_(None))
         .order_by(BenchmarkPoint.created_at.desc(), BenchmarkPoint.id.desc())
         .limit(limit)
     )
@@ -246,7 +242,7 @@ async def task_points(
 async def recent_points(
     session: AsyncSession, project_id: int, task_keys: Sequence[str], *, limit: int
 ) -> dict[str, list[PointOut]]:
-    """Return each task's `limit` newest points with no variant forced, oldest first; a task with none is left out."""
+    """Return each task's `limit` newest points, oldest first; a task with none is left out."""
     order = (BenchmarkPoint.created_at.desc(), BenchmarkPoint.id.desc())
     place = func.row_number().over(partition_by=BenchmarkPoint.task_key, order_by=order).label("place")
     newest = (

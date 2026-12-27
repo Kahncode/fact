@@ -9,6 +9,7 @@ import { Icon } from "@/components/icons";
 import { Page } from "@/components/page";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty, ErrorState, Loading } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { StatusChip, Tag } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -130,13 +131,12 @@ export function ApiTokensPage() {
       {tokens.isPending && <Loading label="Loading your API tokens…" />}
       {tokens.isError && (
         <ErrorState
-          message="Could not load your API tokens."
+          message="Could not load your API tokens"
+          error={tokens.error}
           onRetry={() => void tokens.refetch()}
         />
       )}
-      {revoke.isError && (
-        <ErrorState message={`Could not revoke the token: ${revoke.error.message}`} />
-      )}
+      <ActionError error={revoke.error} what="revoke the token" />
       {tokens.data && rows.length === 0 && (
         <Empty title="No API tokens yet" sketch="folder" size="page">
           Got a script in mind?

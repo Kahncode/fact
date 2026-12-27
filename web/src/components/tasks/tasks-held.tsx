@@ -54,7 +54,8 @@ export function TasksHeld({ project, counts }: { project: string; counts: Counts
       {groups.some(({ pages }) => pages.isPending) && <Loading label="Loading the tasks…" />}
       {failed.length > 0 && (
         <ErrorState
-          message="Could not load the tasks."
+          message="Could not load the tasks"
+          error={failed[0]?.pages.error}
           onRetry={() => {
             for (const { pages } of failed) void pages.refetch();
           }}

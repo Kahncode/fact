@@ -14,16 +14,17 @@ read and released on its mirror row, its source (`fact.api.mirror.internal`); Ma
 (`fact.api.task_schedules`). Keys go in the path with their `#` sent as `%23`.
 """
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 import httpx
 from fact.api.auth import USER
 from fact.api.auth.access import Action, can
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
+from fact.api.benchmark_eligibility import can_add
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import read_internal
@@ -77,7 +78,7 @@ async def _known(session: AsyncSession, project: str) -> None:
 
 
 @asynccontextmanager
-async def _source(settings: Settings, session: AsyncSession, project: str) -> AsyncIterator[TaskSource]:
+async def _source(settings: Settings, session: AsyncSession, project: str) -> AsyncGenerator[TaskSource]:
     """Open the project's task source; its failures become HTTP errors (404, 422, 502)."""
     ref = await registered_ref(session, project)
     if ref is None:
@@ -227,7 +228,7 @@ async def get_task(
     schedules = await project_schedules(request.app.state.temporal, session, project, task_key)
     newest, work = _newest(found)
     chats = await open_chat_runs(session, found[:1])
-    fields = out.model_dump() | {
+    fields: dict[str, Any] = out.model_dump() | {
         "last_run": task_run(newest, outputs, await run_waits(session, found[:1]), chats) if newest else None,
         "last_work_run": task_run(work, outputs, {}) if work else None,
         "totals": totals.get(task_key.lower(), TaskTotals()),
@@ -236,4 +237,12 @@ async def get_task(
     needs = await task_needs(session, task_key, [r.id for r in found])
     body = await with_prompt_text(state.settings, session, project, task_key, body)
     planner = await planned_by(session, project, task_key)
-    return TaskDetail(**fields, body=body, acceptance_criteria=criteria, runs=runs, needs=needs, planned_by=planner)
+    return TaskDetail(
+        **fields,
+        body=body,
+        acceptance_criteria=criteria,
+        runs=runs,
+        needs=needs,
+        planned_by=planner,
+        can_benchmark=await can_add(session, project, task_key),
+    )

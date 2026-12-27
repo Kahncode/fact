@@ -190,7 +190,8 @@ test("a draft shows what its agent asked, its answers resume it, and answers sho
   await waitFor(() => {
     expect(resumed).toEqual([[["No"], ["Name", "Owner"]]]);
   });
-  expect(screen.getByRole("term")).toHaveTextContent("Which format?");
+  // the resumed run's conversation is read afresh, so it may not show yet
+  expect(await screen.findByRole("term")).toHaveTextContent("Which format?");
   expect(screen.getByRole("definition")).toHaveTextContent("CSV");
   expect(screen.queryByText(/Answer: CSV/)).toBeNull(); // the agent's text, never shown
 });

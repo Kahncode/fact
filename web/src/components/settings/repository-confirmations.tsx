@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import { refusal } from "@/api/refusal";
+import { answered } from "@/api/refusal";
 import { repositoryConfirmationsQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { Section } from "@/components/settings/fields";
 import { ErrorState } from "@/components/states";
+import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 
@@ -19,16 +20,12 @@ function ConfirmButton({ project, repo }: { project: string; repo: Waiting }) {
   const queryClient = useQueryClient();
   const [owner = "", name = ""] = repo.full_name.split("/");
   const confirm = useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST(
-        "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm",
-        { params: { path: { project, owner, name } } },
-      );
-      if (error) {
-        throw refusal(error, response);
-      }
-      return data;
-    },
+    mutationFn: () =>
+      answered(
+        api.POST("/api/v1/projects/{project}/repositories/{owner}/{name}/confirm", {
+          params: { path: { project, owner, name } },
+        }),
+      ),
     onSuccess: () => queryClient.invalidateQueries(repositoryConfirmationsQuery(project)),
   });
   const button = (
@@ -55,7 +52,7 @@ function ConfirmButton({ project, repo }: { project: string; repo: Waiting }) {
           <TooltipTarget>{button}</TooltipTarget>
         </Tooltip>
       )}
-      {confirm.isError && <ErrorState message={`Could not confirm it: ${confirm.error.message}`} />}
+      <ActionError error={confirm.error} what="confirm it" />
     </div>
   );
 }
@@ -68,7 +65,8 @@ export function RepositoryConfirmations({ project }: { project: string }) {
   if (confirmations.isError) {
     return (
       <ErrorState
-        message="Could not read the repositories waiting for confirmation."
+        message="Could not read the repositories waiting for confirmation"
+        error={confirmations.error}
         onRetry={() => void confirmations.refetch()}
       />
     );

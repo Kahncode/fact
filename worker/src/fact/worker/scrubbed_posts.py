@@ -16,12 +16,13 @@ A push is not scrubbed but checked (`fact.worker.push_check`): a betterleaks fin
 and the step that pushed gets the same warning and notification (`push_warning`, `pushed_notification`), with the step's key.
 """
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
 from fact.core.activity_inputs import NotifyInput
+from fact.core.api_paths import api_path
 from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.github import ScrubbedField, scrubbed_posts
 from fact.core.logging import get_logger
@@ -29,7 +30,6 @@ from fact.worker.push_check import PushFinding
 
 log = get_logger(__name__)
 
-API_PREFIX = "/api/v1"
 TITLE_MAX = 300
 
 
@@ -106,7 +106,7 @@ def pushed_notification(run_id: str, step_id: str, findings: Sequence[PushFindin
 
 async def send_notification(http: httpx.AsyncClient, api_url: str, notification: NotifyInput) -> None:
     """Send it through the API (`POST /notifications`); best effort: a failure is logged."""
-    url = api_url.rstrip("/") + API_PREFIX + "/notifications"
+    url = api_path(api_url, "/notifications")
     try:
         response = await http.post(url, json=notification.model_dump(mode="json"))
         response.raise_for_status()
@@ -134,7 +134,7 @@ async def report_scrubbed(  # noqa: PLR0913 - the step, what it posted, and the 
     earlier = step_outputs.get("warning")
     outputs = {k: v for k, v in step_outputs.items() if k != "step_id"}
     outputs["warning"] = f"{earlier}\n{warning}" if earlier and warning not in str(earlier) else warning
-    url = f"{api_url.rstrip('/')}{API_PREFIX}/steps/{step_id}"
+    url = api_path(api_url, f"/steps/{step_id}")
     try:
         (await http.patch(url, json={"outputs": outputs})).raise_for_status()
     except httpx.HTTPError as exc:
@@ -145,7 +145,7 @@ async def report_scrubbed(  # noqa: PLR0913 - the step, what it posted, and the 
 @asynccontextmanager
 async def notify_scrubbed(
     http: httpx.AsyncClient | None, api_url: str | None, run_id: str, source: str
-) -> AsyncIterator[list[ScrubbedField]]:
+) -> AsyncGenerator[list[ScrubbedField]]:
     """
     Collect what the posts of the block scrubbed; then send the run's one `secret_scrubbed` for `source`.
 

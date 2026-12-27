@@ -23,6 +23,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 
 import httpx
+from fact.core.api_paths import API_PREFIX, api_path
 from fact.core.logging import get_logger
 from fact.core.pools import pool_owner
 from fact.core.refusals import (
@@ -39,7 +40,7 @@ from fact.worker.load_errors import BASE, DOCKER, FILESYSTEM, GIT, LOAD, SECRET,
 log = get_logger(__name__)
 
 TITLE_MAX = 300
-NOTIFY = "/api/v1/runner/notifications"
+NOTIFY = f"{API_PREFIX}/runner/notifications"
 MACHINE_PROBLEMS = {
     DOCKER: "Docker is not available",
     GIT: "git cannot reach a project's home",
@@ -138,7 +139,7 @@ async def notify_refused(http: httpx.AsyncClient, api_url: str, refused: list[Re
             log.warning("refusal_not_notified", project=item.project, error=str(exc))
 
 
-RESOLVE = "/api/v1/runner/refusals/resolve"  # its pools' projects' version refusals only, by key or by project
+RESOLVE = f"{API_PREFIX}/runner/refusals/resolve"  # its pools' projects' version refusals only, by key or by project
 
 
 async def _resolve(http: httpx.AsyncClient, api_url: str, body: dict[str, str]) -> None:
@@ -157,7 +158,7 @@ async def resolve_key(http: httpx.AsyncClient, api_url: str, key: str) -> None:
     """Resolve the open refusal keyed `key`: what refused it passes now. Best effort: a failure is logged."""
     try:
         if not key.startswith((VERSION_REFUSED, FACTORY_REFUSED)):  # its own machine's
-            url = api_url.rstrip("/") + "/api/v1/runner/notifications/resolve"
+            url = api_path(api_url, "/runner/notifications/resolve")
             (await http.post(url, json={"dedupe_key": key})).raise_for_status()
         else:
             await _resolve(http, api_url, {"dedupe_key": key})
@@ -171,7 +172,7 @@ async def sweep_runner(http: httpx.AsyncClient, api_url: str, who: Who, failing:
 
     Docker's is `fact.worker.docker_watch`'s: resolved at its first `docker info` that passes.
     """
-    url = api_url.rstrip("/") + "/api/v1/runner/notifications/resolve"
+    url = api_path(api_url, "/runner/notifications/resolve")
     for cause in (GIT, FILESYSTEM, LOAD, SECRET):
         key = machine_key(who.machine_id, cause)
         if key not in failing:

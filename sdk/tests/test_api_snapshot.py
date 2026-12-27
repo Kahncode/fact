@@ -168,6 +168,7 @@ def test_a_methods_keyword_parameters_with_defaults_extend_it_compatibly(
         ({"exclusiveMinimum": 0, "maximum": 1}, {"minimum": 0, "maximum": 1}, None),  # 0 now accepted
         ({"minimum": 1, "maximum": 1}, {"minimum": 0}, None),  # lower, and no maximum
         ({"minimum": 0}, {"exclusiveMinimum": 0}, "minor"),  # 0 now refused
+        ({"maximum": 1}, {"minimum": 0, "maximum": 1}, "minor"),  # a bound where there was none
         ({"minimum": 0, "maximum": 2}, {"minimum": -1, "maximum": 1}, "minor"),  # one side looser, the other tighter
     ],
 )

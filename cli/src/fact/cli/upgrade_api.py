@@ -12,9 +12,9 @@ from urllib.parse import quote
 
 import httpx
 from fact.cli import api_client
+from fact.core.api_paths import API_PREFIX
 from fact.core.enums import RunStatus
 
-API = "/api/v1"
 HTTP_CONFLICT = 409
 OPEN_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 RUNS_PAGE = 200  # the most `GET /runs` lists at once
@@ -46,7 +46,7 @@ class HttpUpgradeApi:
     def _call(self, method: str, path: str, **kwargs: Any) -> httpx.Response:  # noqa: ANN401
         try:
             with api_client.make_client(None) as client:
-                return client.request(method, f"{API}{path}", **kwargs)
+                return client.request(method, f"{API_PREFIX}{path}", **kwargs)
         except httpx.HTTPError as exc:
             msg = f"cannot reach the API ({exc})"
             raise UpgradeApiError(msg) from exc

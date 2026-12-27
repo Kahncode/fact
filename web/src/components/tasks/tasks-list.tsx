@@ -44,7 +44,13 @@ function GroupTasks({
 }) {
   if (pages.isPending) return <Loading label="Loading the tasks…" />;
   if (!pages.data) {
-    return <ErrorState message="Could not load the tasks." onRetry={() => void pages.refetch()} />;
+    return (
+      <ErrorState
+        message="Could not load the tasks"
+        error={pages.error}
+        onRetry={() => void pages.refetch()}
+      />
+    );
   }
   return (
     <>
@@ -171,7 +177,11 @@ export function TasksQueue({ project }: { project: string }) {
     <div className="flex flex-col gap-6">
       {queue.isPending && <Loading label="Loading the tasks…" />}
       {queue.isError && (
-        <ErrorState message="Could not load the tasks." onRetry={() => void queue.refetch()} />
+        <ErrorState
+          message="Could not load the tasks"
+          error={queue.error}
+          onRetry={() => void queue.refetch()}
+        />
       )}
       {queue.data?.open_tasks === 0 && !reading && (
         <Empty title="No open tasks" sketch="ticked" size="page">

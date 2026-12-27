@@ -94,6 +94,9 @@ test("signed out, a public project's Chats and Improve open read only", async ({
   await expect(page.getByRole("button", { name: "Analyze" })).toBeDisabled();
   await page.goto("/projects/demo/improve/scorers");
   await expect(page.getByRole("button", { name: "Score past runs" }).first()).toBeDisabled();
+  await page.getByRole("link", { name: "code_quality" }).click();
+  await expect(page.getByRole("table", { name: "Scored runs" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Score past runs" })).toBeDisabled();
 });
 
 test("signed out, a private project goes to the login page", async ({ page }) => {

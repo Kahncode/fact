@@ -84,6 +84,10 @@ class ScorerRow(Base):
     the stored Score past runs ranges (`[{"start": iso, "end": iso, "asked_at": iso, "version": str}]`), each asking it
     for the runs that ended in it and that `version`, its version when it was asked, had not scored.
     `deleted_at`: no longer in the project's `.fact/`; its task is closed, kept as history.
+
+    `sample_read_*` say how far its sample was applied (`fact.api.scorer_waits.advance_sample`, which writes them
+    together): the end time and id of the last run passed, the `sample` rate it was applied with (another one starts
+    again), and `sample_read_open`, the sampled runs whose end may still be recorded before that one. None: not yet.
     """
 
     __tablename__ = "scorers"
@@ -99,6 +103,10 @@ class ScorerRow(Base):
     ranges: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
     deleted_at: Mapped[datetime | None] = _ts()
+    sample_read_rate: Mapped[float | None] = mapped_column(Float)
+    sample_read_ended_at: Mapped[datetime | None] = _ts()
+    sample_read_run_id: Mapped[str | None] = mapped_column(String(32))
+    sample_read_open: Mapped[list[str] | None] = mapped_column(JSON)
 
 
 class TargetStep(BaseModel):
