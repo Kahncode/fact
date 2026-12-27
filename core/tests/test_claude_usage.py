@@ -168,7 +168,7 @@ def test_a_refused_read_says_its_status_and_retry_after(
     monkeypatch: pytest.MonkeyPatch, header: str | None, retry_after: float | None
 ) -> None:
     headers = {"Retry-After": header} if header else {}
-    _stub_urlopen(monkeypatch, urllib.error.HTTPError("https://x", 429, "Too Many Requests", headers, None))  # type: ignore[arg-type]
+    _stub_urlopen(monkeypatch, urllib.error.HTTPError("https://x", 429, "Too Many Requests", headers, None))
     with pytest.raises(UsageRefusedError) as info:
         fetch_claude_usage("secret-token")
     assert (info.value.status, info.value.retry_after) == (429, retry_after)
@@ -177,7 +177,7 @@ def test_a_refused_read_says_its_status_and_retry_after(
 @pytest.mark.parametrize(
     "outcome",
     [
-        urllib.error.HTTPError("https://x", 401, "unauthorized", {}, None),  # type: ignore[arg-type]
+        urllib.error.HTTPError("https://x", 401, "unauthorized", {}, None),
         urllib.error.URLError("no route"),
         ConnectionResetError("reset"),
         TimeoutError(),

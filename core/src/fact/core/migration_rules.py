@@ -114,7 +114,8 @@ def _is_column(node: ast.expr) -> bool:
 
 def _not_null_without_default(column: ast.Call) -> bool:
     keywords = {k.arg: k.value for k in column.keywords if k.arg is not None}
-    not_null = isinstance(keywords.get("nullable"), ast.Constant) and keywords["nullable"].value is False
+    nullable = keywords.get("nullable")
+    not_null = isinstance(nullable, ast.Constant) and nullable.value is False
     default = keywords.get("server_default")
     return not_null and (default is None or (isinstance(default, ast.Constant) and default.value is None))
 

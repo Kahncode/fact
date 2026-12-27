@@ -19,8 +19,9 @@ outcome (`fact.worker.activities.agent_outcome`); a session that answered also r
 import asyncio
 import json
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Coroutine, Mapping
 from pathlib import Path
+from typing import Any
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP
 from fact.core.enums import StepExecutor, StepOutcome
@@ -60,7 +61,7 @@ from temporalio.exceptions import ApplicationError
 
 __all__ = ["AgentActivities", "AgentStepInput"]
 
-type HarnessCommand = Callable[[AgentStepInput], Awaitable[list[str]]]
+type HarnessCommand = Callable[[AgentStepInput], Coroutine[Any, Any, list[str]]]
 type Secrets = Callable[[], Mapping[str, str]]
 
 
@@ -124,7 +125,7 @@ class AgentActivities:
         if step.result is None:
             msg = "step ended without a result"
             raise RuntimeError(msg)
-        outputs = step.result.outputs if step.step_id is None else {**step.result.outputs, "step_id": step.step_id}
+        outputs = step.result.outputs
         if progress.timings is not None:  # an interactive turn's: the workflow completes and records them
             timings = progress.timing.finished(progress.timings)  # the step ended now, its outcome recorded
             outputs = {**outputs, TIMINGS_KEY: timings.model_dump(mode="json", exclude_none=True)}

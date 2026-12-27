@@ -12,8 +12,8 @@ from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.experiments import declared, exposed_names
+from fact.api.lookups import project_or_404
 from fact.api.projects import ref_of
-from fact.api.routers.projects import find_project
 from fact.core.benchmarks import BenchmarkTask
 from fact.core.comparisons import Comparison
 from fact.core.scorers import ScorerRow
@@ -37,7 +37,7 @@ class ImproveCounts(BaseModel):
 @router.get("/projects/{project}/improve-counts", dependencies=[project_policy("read", by_project(), anonymous=True)])
 async def improve_counts(project: str, request: Request, session: Session) -> ImproveCounts:
     """Count what each view of the project's Improve tab lists."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     experiments = {
         *(await declared(request.app.state.settings, ref_of(row)) or {}),
         *await exposed_names(session, row),

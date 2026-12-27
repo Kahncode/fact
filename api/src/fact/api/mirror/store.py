@@ -65,7 +65,7 @@ async def remove(session: AsyncSession, row: MirroredTask, reason: str = "delete
         return True
     now = datetime.now(UTC)
     if (row.state, row.close_reason) != ("closed", reason):
-        row.state, row.close_reason, row.closed_at = "closed", reason, now
+        row.close(reason, now)
     row.synced_at = row.relations_synced_at = now  # read, whatever it was
     row.due_since = None  # a scheduled task's fire is not owed once its file is gone
     return False
@@ -84,11 +84,6 @@ async def link_runs(session: AsyncSession, rows: Iterable[MirroredTask]) -> None
         .values(task_id=its_row.scalar_subquery())
         .execution_options(synchronize_session=False)
     )
-
-
-def aware(value: datetime | None) -> datetime | None:
-    """SQLite gives naive datetimes back: read them as UTC."""
-    return value.replace(tzinfo=UTC) if value is not None and value.tzinfo is None else value
 
 
 def minimal_row(key: str) -> MirroredTask:

@@ -32,6 +32,7 @@ export const LIMITS = {
   RecordedMessageIn: { author: 200, stage_id: 100 },
   RefusalResolve: { dedupe_key: 300 },
   ReleaseIn: { instructions: 4000 },
+  ResultsChatIn: { choice: 100, message: 16000, name: 100 },
   RouteHoldsRelease: { build_id: 200, fact_version: 32 },
   RunStart: { instructions: 4000, restart_of: 32 },
   RunTokenIn: { project: 200, workflow_id: 200 },

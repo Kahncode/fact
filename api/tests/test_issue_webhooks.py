@@ -114,7 +114,7 @@ async def test_an_issue_answered_for_and_not_read_before_a_restart_is_read_by_th
     await deliver(github_client, "issues", "d-1", {"action": "labeled", "issue": issue(1)})
     assert (temporal.started, await to_read(app)) == ([], {f"gh:{REPO}#1"})
 
-    await read_left(app.state, ListReader(app.state.settings, app.state.sessions, FakeApp(github)))  # type: ignore[arg-type]
+    await read_left(app.state, ListReader(app.state.settings, app.state.sessions, FakeApp(github)))
 
     assert (temporal.started, await to_read(app)) == (["run-gh-acme-app-1-1"], set())
 

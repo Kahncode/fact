@@ -125,4 +125,4 @@ class FakeApp:
 
 
 def source(github: FakeGitHub) -> GitHubIssuesSource:
-    return GitHubIssuesSource(REPO, FakeApp(github))  # type: ignore[arg-type]
+    return GitHubIssuesSource(REPO, FakeApp(github))

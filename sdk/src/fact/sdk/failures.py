@@ -11,6 +11,7 @@ each block its share of `CONTEXT_MAX_BYTES`, never after, so no cut drops a bloc
 from collections.abc import Mapping, Sequence
 
 from fact.core.activity_inputs import CheckResult
+from fact.core.ci_outputs import CIOutputs
 from fact.core.payload_text import limit_text, untrusted_block
 from fact.core.step_limits import limit_of
 from fact.core.types import PRRef, StepResult
@@ -60,17 +61,16 @@ def ci_failure_context(failed: Sequence[tuple[PRRef, StepResult]], logs: Mapping
     items: list[tuple[str, str, str, bool]] = []
     for pr, step in failed:
         where = f"{pr.repo}#{pr.number} at {pr.head_sha[:12]}"
-        jobs = step.outputs.get("failures")
-        if not isinstance(jobs, list) or not jobs:
+        jobs = CIOutputs.of(step).failures
+        if not jobs:
             items.append(
                 (f"### CI on {where}: {step.outcome}", f"fact's summary of CI on {where}", step.summary, False)
             )
             continue
         for job in jobs:
-            name, conclusion, url, text = (job.get(k, "") for k in ("name", "conclusion", "url", "log_excerpt"))
-            source = f"an excerpt of the log of CI check {name} ({conclusion}) on {where}, {url}"
+            source = f"an excerpt of the log of CI check {job.name} ({job.conclusion}) on {where}, {job.url}"
             heading = f"### A failed CI check on {where}"
-            if path := (logs or {}).get(job.get("log_ref", "")):
+            if path := (logs or {}).get(job.log_ref or ""):
                 heading += f"\n\nIts whole log is in the workspace at `{path}`."
-            items.append((heading, source, text, True))
+            items.append((heading, source, job.log_excerpt, True))
     return _join(items)

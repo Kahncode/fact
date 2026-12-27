@@ -26,7 +26,7 @@ from datetime import datetime
 from fact.api.mirror.compute import labels_name
 from fact.api.mirror.trust import distrust_of
 from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus, RunTrigger
-from fact.core.holds import NEEDS_HUMAN
+from fact.core.holds import NEEDS_HUMAN, held_title
 from fact.core.models import Notification, Project, Run
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import READY_LABEL, is_human_task
@@ -104,8 +104,9 @@ async def notify_held(session: AsyncSession, row: MirroredTask, now: datetime, d
         return False
     if (is_human_task(row.labels or []) and due is None) or await _covered(session, row.key):
         return False
-    held_for = "is held: its text is not trusted" if row.trust_held_for and distrust_of(row) else "waits for you"
-    title = f"{row.title or row.key} {held_for}"
+    name = row.title or row.key
+    reason = "its text is not trusted" if row.trust_held_for and distrust_of(row) else None
+    title = held_title(name, reason) if reason else f"{name} waits for you"
     session.add(
         Notification(
             run_id=None,
@@ -115,6 +116,7 @@ async def notify_held(session: AsyncSession, row: MirroredTask, now: datetime, d
             severity=DEFAULT_SEVERITY[NotificationType.TASK_HELD],
             title=title[:300],
             body=held_body(row, due),
+            held_reason=reason,
             dedupe_key=held_task_key(row.key, now)[:300],
         )
     )

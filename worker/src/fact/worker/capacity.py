@@ -29,6 +29,7 @@ from typing import Any
 
 import httpx
 from fact.core.api_paths import api_path
+from fact.core.atomic_files import write_whole
 from fact.core.capacity import HEARTBEAT_S
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.logging import get_logger
@@ -122,13 +123,12 @@ class Advertiser:
         if self._record is None:
             return
         try:
-            self._record.parent.mkdir(parents=True, exist_ok=True)
             pools = [
                 {**p, "script_secrets_missing": list(lacking)} if (lacking := self.scripts_missing(p["pool"])) else p
                 for p in body["pools"]
             ]
             sent = {"sent_at": datetime.now(UTC).isoformat(), "ok": ok, **body, "pools": pools}
-            self._record.write_text(json.dumps(sent), encoding="utf-8")
+            write_whole(self._record, json.dumps(sent))
         except OSError as exc:
             log.warning("runner_heartbeat_unwritten", error=str(exc))
 

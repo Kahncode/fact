@@ -80,7 +80,9 @@ export const SESSION: Schemas["SessionStatus"] = {
   can_apply: false,
   plan_complete: false,
   can_commit: false,
+  joins_turn: false,
   saving: false,
+  discussing: false,
 };
 /** What the agent asks: a decision, a question that takes several options, and an open one. */
 export const QUESTIONS: Schemas["ChatQuestion"][] = [
@@ -162,7 +164,10 @@ export const STARTED = {
   workflow_type: "plan",
 };
 
-export function output(output_type: string, data: Record<string, unknown>): Schemas["OutputOut"] {
+export function output(
+  output_type: Schemas["OutputType"],
+  data: Record<string, unknown>,
+): Schemas["OutputOut"] {
   return {
     output_type,
     key: output_type,

@@ -42,7 +42,8 @@ async def test_score_targets_say_where_each_runs_result_is_and_scores_name_the_s
     dry, live = await _run(client, "wf-dry"), await _run(client, "wf-live")
     bundle = f"runs/{dry}/result/acme.app.bundle"
     await _output(client, dry, "result", "result", {"bundles": {"acme/app": bundle}, "bases": {"acme/app": BASE}})
-    await _output(client, live, "change_set", "change_set", {"prs": [{"repo": "Kahncode/fact", "head_sha": HEAD}]})
+    pr = {"repo": "Kahncode/fact", "number": 7, "head_sha": HEAD}
+    await _output(client, live, "change_set", "change_set", {"prs": [pr]})
     scoring = await _run(client, "wf-s", task_key="fact:fact/scorer-judge", workflow_type="scorer-judge")
     async with app.state.sessions() as session:
         row = await session.get(Run, scoring)

@@ -8,6 +8,7 @@ GitHub says each login's permission on each repository; the project's admins are
 """
 
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from http import HTTPStatus
 
 import httpx
@@ -31,7 +32,7 @@ from sqlalchemy import select
 
 NAME, HOME, LIB = "acme", "acme/home", "acme/lib"
 HOME_ONLY = f"""name: acme
-fact: "~0.32"
+fact: "~0.35"
 pools: [{{name: local}}]
 repositories:
   - full_name: {HOME}
@@ -195,10 +196,12 @@ async def test_only_a_project_admin_who_is_admin_on_the_repository_confirms_it(
     async with _as(app, cy) as as_cy:
         assert (await as_cy.get(WAITING)).json()["waiting"][0]["can_confirm"] is True
         confirmed = await as_cy.post(CONFIRM)
+        stored = await as_cy.post(CONFIRM)  # already confirmed: the answer's date is the one read back
         after = (await as_cy.get(WAITING)).json()
 
     assert confirmed.status_code == HTTPStatus.OK, confirmed.text
     assert confirmed.json()["confirmed_by"] == "cy"
+    assert datetime.fromisoformat(stored.json()["confirmed_at"]).utcoffset() == timedelta(0)
     assert after == {"waiting": []}
     async with app.state.sessions() as session:
         audited = (await session.scalars(select(AuditEntry).where(AuditEntry.action == "repository.confirm"))).all()
@@ -216,7 +219,7 @@ async def test_a_runs_workspace_holds_only_the_confirmed_repositories(app: FastA
         await session.commit()
         listed = [RepositoryConfig(full_name=n, role="code") for n in (HOME, LIB, "other/repo")]
         config = ProjectConfig.model_construct(repositories=listed)
-        found = FoundTask(ProjectRef(name=NAME, home=HOME), config, check=None)  # type: ignore[arg-type]
+        found = FoundTask(ProjectRef(name=NAME, home=HOME), config, check=None)
 
         workspace = await admitted_workspace(session, found)
 

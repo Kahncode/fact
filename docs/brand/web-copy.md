@@ -56,6 +56,7 @@ The card reads "Needs you." then the sentences below, with its actions beside it
 | `gate.tsx` | the run's agent asked a question; the question is in the card. Buttons: Answer, Stop | the agent asks a question. | The agent has a question. |
 | `needs-you.tsx`, error | a worker or version problem (`error` item). Button: Open what to fix | fix what it says; it ends by itself once fixed. | Fix what the error says. It clears by itself once fixed. |
 | `needs-you.tsx`, review | a change set waits for review. Buttons: the PRs, Open the run | the pull request waits for your review. | The pull request waits for your review. |
+| `needs-you.tsx`, deployment | an approved PR waits for a deployment approval. Buttons: Approve `<environment>`, Open the run | (none) | The approved pull request waits for a deployment approval. |
 | `refusal.tsx` | GitHub refuses the factory a repository. Button: Check access | GitHub refuses the factory one of the project's repositories: check ... | GitHub does not let fact reach one of the project's repositories. Check the GitHub App's access to them. |
 
 ## 5. What changed
@@ -72,7 +73,7 @@ Commits on `docs/web-copy-review`:
    - Messages with state, cause and action: the Paused banner, the Danger zone's pause and delete rows, "Terminate at once".
    - New project's button says what it does, **Create project**; "Average" is spelled out in Insights; "No cost reported" is one label.
    - Dates follow the browser, the chart axis too (tests pin one locale so they read the same anywhere).
-3. **Server texts**: the held reason "the run needs you", the run-less held title "<task> waits for you", a script step's "needs you (exit code 2)", and the ready notification's title counts PRs ("1 PR ready for review", not "1 PR(s)").
+3. **Server texts**: the held reason "the run needs you", the run-less held title "<task> waits for you", a script step's "needs you (exit code 2)", and a run's notification titles name the task by its title, then what it needs ("Export runs needs your answer", "Export runs: PR #7 is ready for your review"), never a gate's id or a stage (`fact.core.notification_titles`).
 
 ## 6. Left alone, and open
 

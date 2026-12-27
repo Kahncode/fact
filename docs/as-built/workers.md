@@ -134,13 +134,15 @@ None of the `record_*` activities, `notify`, `report_status` and `write_handoff`
 | `open_change_set` to `merge_change_set`, reviews, replies | The change set on GitHub | [Change sets](change-sets.md) |
 | `write_handoff` | The note left for the task's next run | [Run lifecycle](run-lifecycle.md) |
 | `dispatch_github_runner`, `cancel_github_runner` | A `github` pool's job | [GitHub runners](github-runners.md) |
-| `record_scores`, `record_exposure`, `read_experiment` | Scoring and experiments | [Experiments and benchmarks](experiments-and-benchmarks.md) |
+| `record_scores`, `record_exposure`, `read_experiment`, `read_comparison` | Scoring, experiments and comparisons | [Experiments and benchmarks](experiments-and-benchmarks.md) |
 
 `record_run_started` stores the run's `worker_version`, `fact_version`, `home_sha` and `config_version`, those of the version its worker serves, and the workflow's stage manifest, so a run keeps the graph of the version that ran it.
 
 A failure to record a run's start or end is a warning, never the run's failure. `record_output` and `record_message` write by key, so a retry is harmless.
 
 `record_step_outcome` corrects a step after its activity reported it: the outcome and outputs of a `Script` whose result does not match its output model, the tasks an Apply filed, or an interactive turn's timings, which it also logs as one `interactive_turn_timing` event.
+
+Both `record_step_*` activities find the row by `StepResult.step_id`, which the worker sets on every reported step's result, apart from its `outputs`. It is `None` when the API could not create the row, and the correction is then skipped.
 
 `record_step_instructions` replaces a step's list of instructions with every one its session received, its context's and then those taken while it ran. It is called once the step ended, only when some reached the running session.
 

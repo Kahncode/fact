@@ -5,8 +5,7 @@ A gate is answered by an update, steering is a signal, the status a query, and a
 stop terminates it and does here what the workflow's stop handling would have done to the run and its task.
 
 Add instruction sends `instruct` with the text, its author and the time; the workflow gives it to the agent session
-that is running where its harness can, else to the next one, and its `status` says which (`steering`). A run of a fact
-version before `INSTRUCT_SINCE` has no such handler and gets `steer`, the text alone.
+that is running where its harness can, else to the next one, and its `status` says which (`steering`).
 
 Handlers are called by name from `fact.core.gates`; the API never imports `fact.sdk`.
 """
@@ -21,6 +20,7 @@ from fact.api.auth.resolvers import by_gate, by_run
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
+from fact.api.lookups import run_or_404
 from fact.api.scheduler import run_ended
 from fact.api.stopped_run import FORCED, hold_and_stop
 from fact.api.temporal import run_client
@@ -28,10 +28,8 @@ from fact.core.enums import RunStatus
 from fact.core.gates import (
     ANSWER_GATE,
     INSTRUCT,
-    INSTRUCT_SINCE,
     NOTE_MAX_CHARS,
     STATUS,
-    STEER,
     STEER_MAX_CHARS,
     GateAnswer,
     GateDecision,
@@ -41,7 +39,6 @@ from fact.core.gates import (
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
-from fact.core.version import parse_version
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
@@ -84,18 +81,21 @@ class Stopped(Touched):
 
 
 async def run_handle(request: Request, session: AsyncSession, run_id: str) -> tuple[Run, WorkflowHandle]:
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     client = await run_client(request.app.state.temporal, session, run)
     return run, client.get_workflow_handle(run.workflow_id)  # in its project's namespace
+
+
+def no_worker(run: Run) -> HTTPException:
+    """Return the 503 of a call no worker answered in time: the workflow may still get it."""
+    detail = f"No worker answered for {run.workflow_id}: is the project's worker running?"
+    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail)
 
 
 def rpc_error(run: Run, exc: RPCError) -> HTTPException:
     """Map a Temporal refusal: a finished or unknown workflow is a conflict, anything else is Temporal failing."""
     if exc.status == RPCStatusCode.DEADLINE_EXCEEDED:
-        detail = f"No worker answered for {run.workflow_id}: is the project's worker running?"
-        return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail)
+        return no_worker(run)
     if exc.status == RPCStatusCode.NOT_FOUND:
         return HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} is not running in Temporal: {exc}")
     return HTTPException(status.HTTP_502_BAD_GATEWAY, f"Temporal refused the call for {run.workflow_id}: {exc}")
@@ -139,28 +139,15 @@ async def steer(run_id: str, body: InstructionIn, request: Request, session: Ses
     run, handle = await run_handle(request, session, run_id)
     if not body.text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Instructions are blank")
+    author = await author_of(request, session)
+    instruction = SteeringInstruction(text=body.text, author=author, at=datetime.now(UTC))
     try:
-        if _instructs(run):
-            author = await author_of(request, session)
-            instruction = SteeringInstruction(text=body.text, author=author, at=datetime.now(UTC))
-            await handle.signal(INSTRUCT, instruction)
-        else:
-            await handle.signal(STEER, body.text)
+        await handle.signal(INSTRUCT, instruction)
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("run_steered", run_id=run.id, chars=len(body.text))
     await audit.record(session, request, "run.instruct", run.id, detail={"text": body.text})
     return await touch(session, run)
-
-
-def _instructs(run: Run) -> bool:
-    """Whether the run's workflow takes `instruct`: its fact version is `INSTRUCT_SINCE` or later, or not known yet."""
-    if not run.fact_version:  # not recorded yet: a run that just started, on the current version
-        return True
-    try:
-        return parse_version(run.fact_version) >= parse_version(INSTRUCT_SINCE)
-    except ValueError:
-        return True
 
 
 @router.get("/runs/{run_id}/status", dependencies=[project("read", by_run(), anonymous=True)])

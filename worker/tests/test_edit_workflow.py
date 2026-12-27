@@ -75,7 +75,7 @@ class Session:
 
 
 def _input() -> RunInput:
-    task = Task(key="fact:widget/edit-1", id="edit-1", title="Edit .fact/ of widget", body="")
+    task = Task(key="fact:widget/edit-1", id="edit-1", title="Edit .fact/ of widget", body="Fix this error.")
     return run_input().model_copy(update={"project": "widget", "built_in": True, "task": task, "home_repo": REPO})
 
 
@@ -112,7 +112,7 @@ async def test_an_edit_limits_turns_to_fact_fixes_a_failed_check_by_itself_then_
 
     assert (fixed.check_passed, fixed.can_commit) == (True, True)
     opening, fix = session.turns
-    assert "speak first" in (opening.instructions_context or "")  # no first message: the agent opens
+    assert "first message is the task's description" in (opening.instructions_context or "")
     # the fix hears of the reset and of the failed check, its output as data
     assert "src/app.py" in fix.context
     assert "<untrusted-data>" in fix.context

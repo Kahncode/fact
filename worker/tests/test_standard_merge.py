@@ -38,7 +38,7 @@ ENDS = [
 async def test_run_succeeds_with_its_change_set_as_its_pr_ended_and_tears_down(
     state: str, decision: GateDecision, step_outcome: StepOutcome
 ) -> None:
-    fakes = FakeActivities(pr_state=state, merges=False)  # type: ignore[arg-type]
+    fakes = FakeActivities(pr_state=state, merges=False)
     result, _ = await run_standard(fakes, f"run-pr-{state}")
 
     assert (result.outcome, result.prs, result.summary) == (RunOutcome.SUCCEEDED, [PR], PR.url)
@@ -133,7 +133,8 @@ async def test_a_refused_merge_falls_back_to_needs_review_and_notifies() -> None
     assert relabel.change_set.classification.route == "human_review"
     assert relabel.change_set.classification.reasons == [MERGE_REFUSED]
     (ready,) = _prs_ready(fakes)
-    assert MERGE_REFUSED in ready.body
+    assert ready.review_reasons is not None
+    assert MERGE_REFUSED in ready.review_reasons
     names = [n for n, _ in fakes.calls]
     assert names.index(MERGE_CHANGE_SET) < names.index(NOTIFY) < names.index(WAIT_FOR_REVIEW)
     assert result.outcome == RunOutcome.SUCCEEDED  # the person merged it

@@ -14,7 +14,6 @@ from datetime import datetime
 
 from fact.api.insight_figures import attempts_per_stage, median_total, success_rate
 from fact.api.insight_schemas import VersionInsight, VersionStage
-from fact.api.insight_stages import utc
 from fact.core.models import Run, Step
 from fact.core.stage_manifest_models import Manifest, Shape, shape
 from sqlalchemy import select
@@ -46,7 +45,7 @@ class History:
         first: dict[str, int] = {}
         for version in self.versions:
             for stage in version.manifest:
-                first.setdefault(stage.get("id"), version.number)
+                first.setdefault(stage["id"], version.number)
         return first
 
 
@@ -61,7 +60,7 @@ async def read_history(session: AsyncSession, project_id: int, workflow_type: st
     for run_id, created_at, manifest in (await session.execute(query)).all():
         if not manifest:
             continue
-        key, at = shape(manifest), utc(created_at)
+        key, at = shape(manifest), created_at
         if key not in numbers:
             numbers[key] = len(history.versions) + 1
             history.versions.append(Version(numbers[key], at, at, manifest))
@@ -84,7 +83,7 @@ def _changes(before: Manifest | None, after: Manifest) -> tuple[list[VersionStag
     """Return the stages added and removed from `before` to `after`; none for the first version."""
     if before is None:
         return [], []
-    old, new = {s.get("id") for s in before}, {s.get("id") for s in after}
+    old, new = {s["id"] for s in before}, {s["id"] for s in after}
     return _stages(after, new - old), _stages(before, old - new)
 
 

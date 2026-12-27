@@ -58,7 +58,7 @@ class Ran:
     @property
     def state(self) -> dict[str, Any]:
         (request,) = self.requests
-        return json.loads(request.data)["state"]  # type: ignore[arg-type]
+        return json.loads(request.data)["state"]
 
 
 @pytest.fixture

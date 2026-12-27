@@ -54,22 +54,19 @@ test("an added instruction shows queued until a step takes it", async () => {
 test("the queued card lists only queued instructions, one card each, oldest first, scrolling long lines", async () => {
   const trace =
     'Traceback (most recent call last):\n  File "/workspace/src/a/very/long/path/widget.py", line 12';
-  serve(
-    [],
-    [
-      {
-        id: "i1",
-        text: "taken already",
-        author: "octo",
-        at: "2026-11-01T10:20:00Z",
-        state: "delivered",
-        delivery: "running_session",
-        stage_id: "implement",
-      },
-      { id: "i2", text: trace, author: "octo", at: "2026-11-01T10:21:00Z", state: "queued" },
-      { id: "i3", text: "no new deps", author: "ada", at: "2026-11-01T10:22:00Z", state: "queued" },
-    ],
-  );
+  serve([
+    {
+      id: "i1",
+      text: "taken already",
+      author: "octo",
+      at: "2026-11-01T10:20:00Z",
+      state: "delivered",
+      delivery: "running_session",
+      stage_id: "implement",
+    },
+    { id: "i2", text: trace, author: "octo", at: "2026-11-01T10:21:00Z", state: "queued" },
+    { id: "i3", text: "no new deps", author: "ada", at: "2026-11-01T10:22:00Z", state: "queued" },
+  ]);
   renderWithRouter(<Harness />);
 
   const queued = await screen.findByRole("region", { name: "Queued instructions" });
@@ -91,8 +88,8 @@ test("a public view shows the run's actions and its gate's answer, each off with
   const needs = {
     notification_id: 3,
     run_id: "r1",
-    notification_type: "gate_waiting",
-    title: "gh:o/r#12 waits for you at gate needs_human-1",
+    notification_type: "gate_waiting" as const,
+    title: "gh:o/r#12 needs your answer",
     body: "Ship the plan?",
     task_key: "gh:o/r#12",
     link: null,

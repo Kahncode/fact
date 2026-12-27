@@ -76,7 +76,7 @@ async def _dry_result(runner: LocalRunner, store: _Store, base: str) -> str:
     _commit(clone, "one.md")
     last = _commit(clone, "two.md")
     spec = StoreResultInput(run_id="run-dry", handle=handle, repos=[repo])
-    await ActivityEnvironment().run(ResultActivities(runner, store, dict).store_result, spec)  # type: ignore[arg-type]
+    await ActivityEnvironment().run(ResultActivities(runner, store, dict).store_result, spec)
     await runner.teardown(handle)
     return last
 
@@ -91,7 +91,7 @@ async def test_the_scoring_clone_goes_to_each_results_commit_and_names_one_it_ca
     scoring = WorkspaceSpec(run_id="run-score", task_key="fact:acme/scorer-judge", repos=[repo], dry=True)
     handle = await runner.prepare(scoring)
     clone = Path(handle.repos[FULL_NAME])
-    checkout = CheckoutActivities(runner, store).checkout_result  # type: ignore[arg-type]
+    checkout = CheckoutActivities(runner, store).checkout_result
 
     async def at(target: str, result: TargetResult) -> tuple[str | None, str | None, list[str]]:
         spec = CheckoutResultInput(run_id="run-score", handle=handle, target=target, results=[result])

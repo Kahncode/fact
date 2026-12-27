@@ -24,7 +24,7 @@ from standard_harness import run_standard
 from temporal_env import time_skipping_env
 from temporalio import activity
 
-CONTROL = ControlCredentials(None, None)  # type: ignore[arg-type] - no test here runs an activity
+CONTROL = ControlCredentials(None, None)
 
 
 @activity.defn(name="unspecified_step")
@@ -61,7 +61,7 @@ async def test_prepare_goes_to_the_pool_and_every_later_workspace_step_to_the_ha
 
 @pytest.mark.parametrize("run_type", ["local", "docker"])
 def test_a_versions_handles_name_its_machines_queue_on_its_pool(settings: Settings, run_type: str) -> None:
-    pool, run = keyed("acme", RunnerPoolSettings(name="p")), RunnerPool(pool="acme/p", type=run_type)  # type: ignore[arg-type]
+    pool, run = keyed("acme", RunnerPoolSettings(name="p")), RunnerPool(pool="acme/p", type=run_type)
     project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool, run=run)
     assert (
         project_runner(settings, project, LocalRunner(settings), None, Machine("m1", {})).task_queue

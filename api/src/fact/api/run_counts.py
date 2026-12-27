@@ -9,15 +9,14 @@ from collections import defaultdict
 from collections.abc import Collection
 from itertools import takewhile
 
-from fact.api.run_start import counts_as_run
-from fact.core.enums import RunEndCause, RunOutcome, RunStatus, RunTrigger, StartedBy
+from fact.api.counted_runs import counts_as_run
+from fact.core.enums import OPEN_RUN_STATUSES, RunEndCause, RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.models import Project, Run
 from fact.core.run_history import RunRecord
 from fact.core.scheduler import KEPT_EVERY, BackgroundTurn, SlotRequest
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, NotNullable, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-ACTIVE = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 BACKGROUND = (RunTrigger.SCORE, RunTrigger.BENCHMARK)  # the background runs' triggers
 
 
@@ -63,7 +62,7 @@ async def active_by_project(session: AsyncSession) -> dict[str, int]:
     query = (
         select(Project.name, func.count(Run.id))
         .join(Project, Project.id == Run.project_id)
-        .where(Run.status.in_(ACTIVE))
+        .where(Run.status.in_(OPEN_RUN_STATUSES))
         .group_by(Project.name)
     )
     return {name: int(count) for name, count in (await session.execute(query)).all()}
@@ -71,13 +70,13 @@ async def active_by_project(session: AsyncSession) -> dict[str, int]:
 
 async def running_tasks(session: AsyncSession) -> set[str]:
     """Return the keys, lowercased, of the tasks with a run in progress (queued, running or waiting)."""
-    query = select(func.lower(Run.task_key)).where(Run.status.in_(ACTIVE)).distinct()
+    query = select(func.lower(Run.task_key)).where(Run.status.in_(OPEN_RUN_STATUSES)).distinct()
     return set(await session.scalars(query))
 
 
 async def active_by_pool(session: AsyncSession, pools: Collection[str]) -> dict[str, int]:
     """Count the active runs of each of `pools` (keyed): those whose slot is, or was last, one of its."""
-    return await _by_pool(session, pools, Run.status.in_(ACTIVE))
+    return await _by_pool(session, pools, Run.status.in_(OPEN_RUN_STATUSES))
 
 
 async def held_by_pool(session: AsyncSession, pools: Collection[str]) -> dict[str, int]:
@@ -100,14 +99,22 @@ async def background_turn(session: AsyncSession, project: str) -> BackgroundTurn
     started = runs.where(Run.trigger.in_((RunTrigger.SCHEDULER, *BACKGROUND)), counts_as_run())
     latest = await session.scalars(started.order_by(Run.created_at.desc(), Run.id.desc()).limit(KEPT_EVERY - 1))
     tasks = list(takewhile(lambda trigger: trigger not in BACKGROUND, latest))
-    going = await session.scalar(runs.where(Run.trigger.in_(BACKGROUND), Run.status.in_(ACTIVE)).limit(1))
+    going = await session.scalar(runs.where(Run.trigger.in_(BACKGROUND), Run.status.in_(OPEN_RUN_STATUSES)).limit(1))
     return BackgroundTurn(tasks_since=len(tasks), going=going is not None)
 
 
 async def slot_requests(session: AsyncSession, projects: list[str] | None = None) -> list[SlotRequest]:
     """Return the runs asking for a slot (of `projects`, or every one), oldest first."""
     query = (
-        select(Run.id, Project.name, Run.task_key, Run.wants_slot_at, Run.started_by, Run.created_at, Run.built_in)
+        select(
+            Run.id,
+            Project.name,
+            Run.task_key,
+            NotNullable(Run.wants_slot_at),
+            Run.started_by,
+            Run.created_at,
+            Run.built_in,
+        )
         .join(Project, Project.id == Run.project_id)
         .where(Run.wants_slot_at.is_not(None), Run.holds_slot.is_(False), Run.status != RunStatus.FINISHED)
         .order_by(Run.wants_slot_at, Run.id)

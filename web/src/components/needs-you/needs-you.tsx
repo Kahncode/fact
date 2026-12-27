@@ -6,7 +6,6 @@ import type { Schemas } from "@/api/client";
 import { projectQuery, runQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { LinkifiedText } from "@/components/linkified-text";
-import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { ChatOpenCard } from "@/components/needs-you/chat-open";
 import { GateCard, OwnGate } from "@/components/needs-you/gate";
@@ -17,7 +16,7 @@ import { ProblemCard } from "@/components/needs-you/problem";
 import { RefusalCard } from "@/components/needs-you/refusal";
 import { Button } from "@/components/ui/button";
 import { homeBranch } from "@/lib/github";
-import { heldReason } from "@/lib/holds";
+import { awaitedDeployments } from "@/lib/run-wait";
 
 // The Needs you card (docs/spec/ui-inbox.md, Needs you card): what a task or run needs from a person and
 // the actions that do it, one per notification type, the same in the inbox, on the task's page, on the run's page and
@@ -85,8 +84,7 @@ function ErrorFix({ need, project }: { need: Need; project: string | undefined }
 }
 
 /** A review's reasons, or nothing. */
-function reasonsList(body: string): ReactNode {
-  const reasons = reviewReasons(body);
+function reasonsList(reasons: readonly string[]): ReactNode {
   if (reasons.length === 0) return undefined;
   return (
     <ul aria-label="Why a review" className="list-disc pl-5">
@@ -106,6 +104,7 @@ function Gate({ need, project, gate }: Pick<NeedsYouProps, "need" | "project" | 
       <GateCard
         question={question}
         need={need.human_need}
+        options={need.options ?? undefined}
         details={need}
         project={project}
         runId={need.run_id}
@@ -120,6 +119,7 @@ function Gate({ need, project, gate }: Pick<NeedsYouProps, "need" | "project" | 
       gateId={need.gate_id}
       question={question}
       need={need.human_need}
+      options={need.options ?? undefined}
       details={need}
     />
   ) : null;
@@ -131,7 +131,7 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
   return (
     <NeedsYouCard
       reason="The pull request waits for your review."
-      body={reasonsList(need.body)}
+      body={reasonsList(need.review_reasons ?? [])}
       more={
         runId !== here && (
           <RunLink project={project} runId={runId}>
@@ -146,6 +146,39 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
           <a href={pr.url} target="_blank" rel="noreferrer">
             <Icon name="pr" />
             Review PR #{pr.number}
+          </a>
+        </Button>
+      ))}
+    </NeedsYouCard>
+  );
+}
+
+/**
+ * The card of an approved PR held for a deployment approval: where to give it, from the run's review wait, else the
+ * notification's link.
+ */
+function DeploymentCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
+  const runId = need.run_id ?? "";
+  const jobs = run ? awaitedDeployments(run) : [];
+  const links = new Map(jobs.map((job) => [job.url, `Approve ${job.environment}`]));
+  if (links.size === 0 && need.link) links.set(need.link, "Review deployments");
+  return (
+    <NeedsYouCard
+      reason="The approved pull request waits for a deployment approval."
+      more={
+        runId !== here && (
+          <RunLink project={project} runId={runId}>
+            <Icon name="runs" />
+            Open the run
+          </RunLink>
+        )
+      }
+    >
+      {[...links].map(([url, label]) => (
+        <Button key={url} size="sm" asChild>
+          <a href={url} target="_blank" rel="noreferrer">
+            {label}
+            <Icon name="external" />
           </a>
         </Button>
       ))}
@@ -192,7 +225,7 @@ function NeedCard(props: NeedsYouProps) {
         project={project}
         taskKey={taskKey}
         runId={need.run_id}
-        reason={heldReason(need.title)}
+        reason={need.held_reason ?? undefined}
         body={need.body}
         showRun={need.run_id !== here}
         handoffRef={need.run_id === here ? undefined : run?.handoff_ref}
@@ -203,6 +236,9 @@ function NeedCard(props: NeedsYouProps) {
   if (need.notification_type === "chat_open") {
     const taskKey = need.task_key ?? run?.task_key;
     return taskKey ? <ChatOpenCard project={project} taskKey={taskKey} /> : null;
+  }
+  if (need.notification_type === "deployment_approval" && need.run_id) {
+    return <DeploymentCard {...props} project={project} run={run} />;
   }
   return need.notification_type === "prs_ready" && need.run_id ? (
     <ReviewCard {...props} project={project} run={run} />

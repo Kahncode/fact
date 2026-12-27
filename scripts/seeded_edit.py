@@ -2,7 +2,7 @@
 The seeded API's AI edit runs, for the Playwright scenarios of the AI edit page.
 
 There is no worker: an AI edit start (`POST /projects/demo/edit`, the built-in `edit` workflow) is recorded running at
-its `edit` step with the agent's opening message (it speaks first: what is out of date), and its interactive step is
+its `edit` step with the agent's first reply (what is out of date), and its interactive step is
 kept here, in memory, as the `edit` workflow would keep it. Until a message, `fact-check` has not run, so Open PR is
 refused. A message gets a reply, the PR's title and summary as the step's output, a planning checkpoint that changed
 `.fact/project.yaml` (`outputs.changes`) and a `fact-check` that passed; Open PR records the change set `open` with a
@@ -72,7 +72,7 @@ SESSIONS: dict[str, _Session] = {}  # by workflow id
 def record_start(
     client: Callable[[], httpx.AsyncClient], workflow: str, workflow_id: str, start: RunInput, home: str
 ) -> None:
-    """For an AI edit's start, record its run at its interactive step with the agent's opening message."""
+    """For an AI edit's start, record its run at its interactive step with the agent's first reply."""
     if workflow != WORKFLOW:
         return
     session = _Session(run_id=start.run_id, home=home)

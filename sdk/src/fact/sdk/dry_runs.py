@@ -36,6 +36,7 @@ with workflow.unsafe.imports_passed_through():
         StoreResultInput,
     )
     from fact.core.enums import OutputType, RunOutcome
+    from fact.core.gate_details import GateDetails
     from fact.core.payload_text import limit_text
     from fact.core.types import SUMMARY_MAX_BYTES, RunOutput, RunResult
     from fact.sdk.component import Component
@@ -47,10 +48,9 @@ class DryRunSteps(Component):
     def dry(self) -> bool:
         return self.run.input.dry
 
-    def refuse_person(self, stage_id: str, details: dict[str, Any] | None = None) -> RunEnded:
+    def refuse_person(self, stage_id: str, details: GateDetails) -> RunEnded:
         """Return the end of a dry run that needs a person at `stage_id` (a gate, a question): `needs_human`."""
-        details = details or {}
-        need = details.get("question") or details.get("action") or details.get("summary") or ""
+        need = details.question or details.action or details.summary
         why = f": {need}" if need else ""
         return needs_human(f"{stage_id} needs a person, and a dry run asks no one{why}")
 

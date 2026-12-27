@@ -76,6 +76,8 @@ Move the version with any change that affects projects. `sdk/api-snapshot.json` 
 
 A removed, changed or newly required name is breaking, and the test fails when only the patch moved. A keyword-only parameter with a default added to a function or class member is compatible, and so is one more type taken by a parameter or by a class attribute a workflow sets (`fact.sdk.api_signatures`). The image's requirements go the other way: one added is breaking, one dropped compatible; a build argument added is compatible, one removed or renamed breaking.
 
+The schemas of the files a project writes (`project.yaml`, a schedule) are judged by what still loads: a numeric bound relaxed is compatible; a bound made tighter, or a validation keyword added to a property that was already there (`minimum`, `maximum`, `multipleOf`, a length or count limit, `pattern`, `format`, `enum`, `const`, `uniqueItems`, `additionalProperties: false`), is breaking. A new property brings its own constraints and stays compatible (`fact.sdk.schema_bounds`).
+
 A change no test catches moves the version too: a behaviour changed behind the same signature. A `.fact/` change that needs something new in fact raises the minimum of the `fact` range in `.fact/project.yaml` to that version in the same PR (`>=0.27.1`).
 
 The test also compares with the snapshot on `origin/main` (skipped without it), so a hand-edited snapshot does not pass.
@@ -91,7 +93,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `AGENTS.md`, `CLAUDE.md` | Instructions for agents; `CLAUDE.md` only imports `AGENTS.md` |
 | `fact.yaml` | The factory settings of `fact dev`. Its `projects` list is deprecated: imported once into the registry, in dev only |
 | `fact.production.yaml` | The hosted factory's overlay (`FACT_ENV=production`) |
-| `pyproject.toml` | The uv workspace, fact's version, and the ruff, import-linter and pytest settings |
+| `pyproject.toml` | The uv workspace, fact's version, and the ruff, ty, import-linter and pytest settings |
 | `core/` | `fact.core`: settings, logging, database models, migrations, artifact store, shared types |
 | `api/` | `fact.api`: the FastAPI app |
 | `worker/` | `fact.worker`: the Temporal workers and activities |
@@ -109,7 +111,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `.railway/railway.py` | The hosted factory as Infrastructure as Code |
 | `.github/workflows/` | CI (which deploys version bumps), the `Deploy` workflow (every hour the newest green commit of `main`, or a commit by hand), the `Railway plan` workflow, and the daily tare dashboard |
 | `.fact/` | fact's own project config, workflows, prompts, sandboxes and scheduled tasks |
-| `builtin/.fact/` | fact's built-in workflows (AI edit, an experiment's analysis, a gate's chat) and their prompts, which each project's runner serves |
+| `builtin/.fact/` | fact's built-in workflows (AI edit, an experiment's or a comparison's analysis, a gate's chat, a chat on results) and their prompts, which each project's runner serves |
 | `docs/` | The docs, indexed in [`docs/README.md`](../README.md) |
 | `.claude/` | Claude Code's settings |
 
@@ -130,7 +132,17 @@ fact commits no skill of its own. Skills come from the `kahnclaude` plugin, enab
 | Web UI | Vite, React, TypeScript, TanStack Router and Query, Tailwind CSS, pnpm | A typed client generated from the API's OpenAPI snapshot |
 | Site | Astro (static), Tailwind CSS, pnpm | |
 | Lint and format | ruff check (`select = ALL`), ruff format (120 columns) | Enforced by pre-commit |
+| Types | ty, on each package's `src/` (`[tool.ty]`) | Fast enough to run on the whole code at every check (about a third of pyright's time), and from the makers of uv and ruff. [Type checking](#type-checking) |
 | Package boundaries | import-linter | Checked by pre-commit and CI |
 | Tests | pytest with pytest-asyncio (auto mode), pytest-timeout (60 s), pytest-randomly and pytest-xdist | A deadlocked test fails with its stack; the order is shuffled on each run |
 
 The API started from [Kahncode/py-fastapi-template](https://github.com/Kahncode/py-fastapi-template).
+
+### Type checking
+
+`uv run ty check` runs in `scripts/check.py lint` and CI's `lint` job, not in pre-commit. Its version is `fact-sdk`'s dependency, since `fact-check` runs the same ty on a project's `.fact/` with rules of its own ([workflows](../as-built/workflows.md#types)). Its settings are `[tool.ty]` in the root `pyproject.toml`:
+
+- It checks the `src/` of the six packages, not their tests nor `scripts/`. A warning fails it like an error.
+- Make a type precise before anything else: a narrower type, or a check for `None` that fails clearly, not a cast or a wrapper added only for ty when a better type would do.
+- A line ty is wrong about takes `# ty: ignore[<rule>] - <reason>`. An ignore without its rule, or no longer needed, fails the check; `# type: ignore` has no effect.
+- It checks as on Linux whatever the machine, so the answer is the same everywhere: a call only Windows has takes an ignore where ty reports it (it skips code behind a `sys.platform` check).

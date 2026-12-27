@@ -15,11 +15,11 @@ from fact.api.auth import USER
 from fact.api.auth.access import listed_ids
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project, by_run
-from fact.api.chats import ChatCount, ChatOut, count_your_turn, list_chats, mark_read
+from fact.api.chat_schemas import ChatCount, ChatOut
+from fact.api.chats import count_your_turn, list_chats, mark_read
 from fact.api.deps import get_session
-from fact.core.models import Project, Run
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
+from fact.api.lookups import project_id_or_404, run_or_404
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
@@ -29,9 +29,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 async def _only(session: AsyncSession, name: str) -> frozenset[int]:
     """Return the id of the project `name`, alone; 404 when it is unknown."""
-    project_id = await session.scalar(select(Project.id).where(Project.name == name))
-    if project_id is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {name}")
+    project_id = await project_id_or_404(session, name)
     return frozenset({project_id})
 
 
@@ -66,9 +64,7 @@ async def chat_count(request: Request, session: Session) -> ChatCount:
 )
 async def read_chat(run_id: str, request: Request, session: Session) -> Response:
     """Mark the chat of the run's task read by this person; the service, which is no person, marks nothing."""
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     user_id = request.state.viewer.user_id
     if user_id is not None:
         await mark_read(session, user_id, run.task_key)

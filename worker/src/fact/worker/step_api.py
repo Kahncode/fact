@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import httpx
 from fact.core.artifacts import InvalidArtifactKeyError, scrubbed, validate_key
@@ -25,6 +25,9 @@ from fact.core.secrets import SecretsError
 from fact.core.text_artifacts import compress_file, is_text, stored_text
 from fact.core.types import StepResult, Usage
 from fact.worker import presigned
+
+if TYPE_CHECKING:
+    from fact.worker.reporting import StepReporter
 
 log = get_logger(__name__)
 
@@ -59,7 +62,7 @@ class StepApi:
     )
 
     async def _create_step(  # noqa: PLR0913, PLR0917
-        self,
+        self: StepReporter,
         run_id: str,
         stage_id: str,
         executor: StepExecutor,
@@ -89,7 +92,7 @@ class StepApi:
             return None
 
     async def _patch_step(  # noqa: PLR0913 - the runtime is keyword-only
-        self,
+        self: StepReporter,
         step_id: str,
         result: StepResult,
         log_ref: str | None,
@@ -121,31 +124,33 @@ class StepApi:
         await self._send("update step", "PATCH", f"/steps/{step_id}", json=body)
 
     async def send_inputs(
-        self, step_id: str, inputs: dict[str, Any], instructions: list[dict[str, Any]] | None = None
+        self: StepReporter, step_id: str, inputs: dict[str, Any], instructions: list[dict[str, Any]] | None = None
     ) -> None:
         body: dict[str, Any] = {"inputs": inputs}
         if instructions:
             body["instructions"] = instructions
         await self._send("record step inputs", "PATCH", f"/steps/{step_id}", json=body)
 
-    async def send_commands(self, run_id: str, repository: str, harness: str, commands: list[dict[str, Any]]) -> None:
+    async def send_commands(
+        self: StepReporter, run_id: str, repository: str, harness: str, commands: list[dict[str, Any]]
+    ) -> None:
         """Keep the commands a session reported for the repository it ran in, replacing the last ones (the menu's)."""
         body = {"repository": repository, "harness": harness, "commands": commands}
         await self._send("report commands", "PUT", f"/runs/{run_id}/reported-commands", json=body)
 
-    async def download_text(self, key: str) -> str | None:
+    async def download_text(self: StepReporter, key: str) -> str | None:
         """Read a UTF-8 artifact through a presigned URL; None (after one retry) if refused or unreachable."""
         data = await self.download(key)
         return data.decode("utf-8", errors="replace") if data is not None else None
 
-    async def download(self, key: str) -> bytes | None:
+    async def download(self: StepReporter, key: str) -> bytes | None:
         """Read an artifact through a presigned URL; None (after one retry) if refused or unreachable."""
         if (url := await self._presign("download artifact", key, "GET")) is None:
             return None
         response = await self._send("download artifact", "GET", url, storage=lambda: ())
         return await asyncio.to_thread(stored_text, key, response.content) if response is not None else None
 
-    async def local_artifact(self, key: str) -> bytes | None:
+    async def local_artifact(self: StepReporter, key: str) -> bytes | None:
         """
         Read a step's artifact from this machine's step logs, where its step wrote it, scrubbed as its upload is.
 
@@ -157,7 +162,7 @@ class StepApi:
             log.warning("report_failed", what="read local artifact", error=str(exc) or type(exc).__name__)
             return None
 
-    def _local_scrubbed(self, key: str) -> bytes | None:
+    def _local_scrubbed(self: StepReporter, key: str) -> bytes | None:
         try:
             top, *parts = validate_key(key).split("/")
         except InvalidArtifactKeyError:
@@ -168,7 +173,7 @@ class StepApi:
             return None
         return self._scrubbed(path)
 
-    async def upload(self, key: str, path: Path, *, scrubbed: bool = False) -> bool:
+    async def upload(self: StepReporter, key: str, path: Path, *, scrubbed: bool = False) -> bool:
         """
         Upload a file through a presigned URL, scrubbed whole unless it already is, a text compressed; False if it was not.
 
@@ -182,7 +187,7 @@ class StepApi:
                 return False
             return await self._upload_file(key, ready)
 
-    def _ready(self, key: str, path: Path, folder: Path, *, scrubbed: bool) -> Path:
+    def _ready(self: StepReporter, key: str, path: Path, folder: Path, *, scrubbed: bool) -> Path:
         """Return the file to store for `path`: scrubbed unless it already is, then compressed when it is a text."""
         if not scrubbed:
             clean = folder / "scrubbed"
@@ -193,17 +198,17 @@ class StepApi:
         compress_file(path, folder / "compressed")
         return folder / "compressed"
 
-    def _scrubbed(self, path: Path) -> bytes:
+    def _scrubbed(self: StepReporter, path: Path) -> bytes:
         return scrubbed(path.read_bytes(), self.held())
 
-    async def _upload_file(self, key: str, path: Path) -> bool:
+    async def _upload_file(self: StepReporter, key: str, path: Path) -> bool:
         if (url := await self._presign("upload artifact", key, "PUT")) is None:
             return False
         size = (await asyncio.to_thread(path.stat)).st_size
         response = await self._send("upload artifact", "PUT", url, storage=lambda: (path, size))
         return response is not None
 
-    async def _presign(self, what: str, key: str, method: Literal["GET", "PUT"]) -> str | None:
+    async def _presign(self: StepReporter, what: str, key: str, method: Literal["GET", "PUT"]) -> str | None:
         response = await self._send(what, "POST", presigned.URLS_PATH, json=presigned.presign_body(key, method))
         try:
             return str(response.json()["url"]) if response is not None else None
@@ -212,7 +217,7 @@ class StepApi:
             return None
 
     async def _send(
-        self,
+        self: StepReporter,
         what: str,
         method: str,
         path: str,

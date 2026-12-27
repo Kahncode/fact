@@ -126,7 +126,7 @@ class World:
     def new_round(self) -> None:
         self.rounds += 1
 
-    async def read_head(self, home: str) -> str:
+    async def read_head(self, _project: str, home: str) -> str:
         if self.head_failing:
             raise self.head_failing.pop(0)
         return self.heads.get(home, self.head)

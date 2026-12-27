@@ -1,8 +1,8 @@
 import type { Schemas } from "@/api/client";
 
 // Fix with AI's first message (docs/spec/project-problems.md, Refusals): what an agent needs to fix a refused `.fact/`.
-// In fact it is prefilled in AI edit's composer and editable before Send; with the person's agent it is the heart of the
-// prompt (`editPrompt`). The error goes in whole, never cut.
+// In fact it follows the default message (`fixErrorMessage`); with the person's agent it is the heart of the prompt
+// (`editPrompt`). The error goes in whole, never cut.
 
 /** What Fix with AI knows of the problem; the project and the factory's version come with it (`fixMessage`). */
 export interface Fix {

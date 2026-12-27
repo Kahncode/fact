@@ -95,7 +95,6 @@ test.each<[string, Schemas["TaskDetail"], boolean]>([
   ["a task held for a person", HELD, false],
   ["a closed task", { ...IDEA, state: "closed", queue: null, close_reason: "completed" }, false],
   ["a scheduled task", SCHEDULED, false],
-  ["a planning session task", { ...IDEA, key: "fact:acme/plan-1", url: null, labels: [] }, false],
 ])("Drop on %s: %s", async (_case, task, offered) => {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
@@ -107,6 +106,23 @@ test.each<[string, Schemas["TaskDetail"], boolean]>([
   await screen.findByRole("heading", { name: task.title });
   expect(screen.queryByRole("button", { name: "Drop" }) !== null).toBe(offered);
 });
+
+test.each(["fact:acme/plan-1", "fact:acme/edit-1"])(
+  "neither Drop nor Mark ready on the session task %s",
+  async (key) => {
+    server.use(
+      http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+        response(200).json(taskPage([])),
+      ),
+    );
+    const task = { ...IDEA, key, url: null, labels: [] };
+    renderWithRouter(<TaskDetail project="acme" task={task} />);
+
+    await screen.findByRole("heading", { name: task.title });
+    expect(screen.queryByRole("button", { name: "Drop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull();
+  },
+);
 
 test("a viewer sees Drop off with why", async () => {
   server.use(

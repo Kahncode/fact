@@ -5,30 +5,30 @@ A gate has one chat, its *chat task*: an internal task of the gated run's projec
 `fact:<project>/gate-<run id>.<gate id>` (`fact.core.tasks.gate_chat_name`), whose workflow is fact's built-in `chat`.
 Its runs are the project's own (`runs.built_in`: its pool, its cost, its people), in a light workspace of its
 repositories on the chat's own work branch, the gated run's branch only read (`fact.api.run_start_internal`).
-Chat opens its page and starts nothing: the person's first message starts a new run on the gate's context (`fact.api.gate_chat_context`), and a chat run still
-open takes their next messages.
+The person's first message, the one Chat sends with the click or their own, starts a new run on the gate's context
+(`fact.api.gate_chat_context`), and a chat run still open takes their next messages.
 
 It is a planning session, whose proposal is the gate's answer or a plan (`fact.core.proposal`), and ends with its gate
 (`fact.api.gate_chat_ends`).
 """
 
 from dataclasses import dataclass
-from typing import Any
 
+from fact.api.human_needs import options_of
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.builtin_workflows import GATE_CHAT_WORKFLOW
+from fact.core.chat_questions import numbered_options
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
+from fact.core.gate_details import GateDetails, gate_details
 from fact.core.models import Project, Run, Step
+from fact.core.notification_titles import task_name
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import gate_chat_name, internal_key
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-
-CHAT_TITLE = "Talk through gate {gate_id} of {task}"
 
 
 @dataclass(frozen=True)
@@ -40,9 +40,8 @@ class Gate:
     gate_id: str
 
     @property
-    def details(self) -> dict[str, Any]:
-        details = (self.step.outputs or {}).get("details")
-        return details if isinstance(details, dict) else {}
+    def details(self) -> GateDetails:
+        return gate_details(self.step.outputs)
 
     @property
     def is_open(self) -> bool:
@@ -50,12 +49,9 @@ class Gate:
 
     @property
     def question(self) -> str:
-        return str(self.details.get("summary") or "")
-
-    @property
-    def human_need(self) -> str | None:
-        need = self.details.get("human_need")
-        return need if isinstance(need, str) else None
+        """What it asks, as its card shows it: a question's options numbered under it."""
+        listed = numbered_options(options_of(self.details))
+        return "\n\n".join(filter(None, [self.details.summary, listed]))
 
 
 async def find_gate(session: AsyncSession, run_id: str, gate_id: str) -> Gate:
@@ -75,18 +71,6 @@ def chat_key(project: str, run_id: str, gate_id: str) -> str:
     return internal_key(project, gate_chat_name(run_id, gate_id))
 
 
-async def last_run(session: AsyncSession, key: str) -> Run | None:
-    """Return the chat task's newest run that is open or started (a start that never reached Temporal is skipped)."""
-    query = (
-        select(Run)
-        .where(func.lower(Run.task_key) == key.lower())
-        .where(Run.status.in_(ACTIVE_STATUSES) | Run.started_at.is_not(None))
-        .order_by(Run.created_at.desc(), Run.id.desc())
-        .limit(1)
-    )
-    return await session.scalar(query)
-
-
 async def project_of(session: AsyncSession, run: Run) -> str:
     """Return the gated run's project, whose task the chat is."""
     project = await session.get(Project, run.project_id)
@@ -101,12 +85,13 @@ async def chat_task(session: AsyncSession, gate: Gate) -> MirroredTask:
     key = chat_key(project, gate.run.id, gate.gate_id)
     if (row := await find(session, key)) is not None:
         return row
+    about = await find(session, gate.run.task_key)
     try:
         return await create_internal_task(
             session,
             project,
             gate_chat_name(gate.run.id, gate.gate_id),
-            title=CHAT_TITLE.format(gate_id=gate.gate_id, task=gate.run.task_key),
+            title=task_name(gate.run.task_key, about.title if about else None),
             body="",
             work_type="chore",
             workflow=GATE_CHAT_WORKFLOW,
@@ -114,5 +99,5 @@ async def chat_task(session: AsyncSession, gate: Gate) -> MirroredTask:
     except InternalTaskExistsError, IntegrityError:
         await session.rollback()  # another Chat created it meanwhile: take that one
     if (row := await find(session, key)) is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"Could not create the chat of gate {gate.gate_id}")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Could not create the gate's chat")
     return row

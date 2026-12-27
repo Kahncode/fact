@@ -3,21 +3,20 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type Schemas } from "@/api/client";
 import { answered } from "@/api/refusal";
 import { useRefetchTasks, type TaskDetail } from "@/api/task-queries";
+import { EPIC_LABEL, HUMAN_LABEL, PLANNED_LABEL, READY_LABEL } from "@/lib/task-labels";
 
 // Editing fact's labels on a task from its page (`PATCH .../tasks/{key}/labels`): ready, priority, type, complexity;
 // and syncing a task from its tracker now (`POST .../tasks/{key}/sync`).
 
 export type LabelsChange = Schemas["TaskLabelsIn"];
 
-const READY = "fact:ready";
-const PLANNED = "fact:planned";
-const KEPT_TYPES = new Set(["type:epic", "type:human"]); // not work types: the Type field leaves them
+const KEPT_TYPES = new Set([EPIC_LABEL, HUMAN_LABEL]); // not work types: the Type field leaves them
 
 /** The labels once `change` is written, as the API writes them: one label per prefix, `type:epic` and `type:human` kept. */
 export function changedLabels(labels: readonly string[], change: LabelsChange): string[] {
   let next = [...labels];
   if (change.ready != null) {
-    const [on, off] = change.ready ? [READY, PLANNED] : [PLANNED, READY];
+    const [on, off] = change.ready ? [READY_LABEL, PLANNED_LABEL] : [PLANNED_LABEL, READY_LABEL];
     next = next.filter((label) => label.toLowerCase() !== off);
     if (!next.some((label) => label.toLowerCase() === on)) next.push(on);
   }

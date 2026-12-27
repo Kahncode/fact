@@ -2,6 +2,7 @@ import { Icon } from "@/components/icons";
 import type { GateStop } from "@/components/needs-you/use-gate-stop";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
+import { STOP_WORDS } from "@/lib/answer-words";
 
 // A gate card's Stop button, which opens the run page's Stop form (`useGateStop`).
 
@@ -24,8 +25,8 @@ export function StopButton({
       disabled={busy || stop.stopping}
       onClick={stop.open}
     >
-      <Icon name="stop" />
-      Stop {shortcuts && <Kbd>x</Kbd>}
+      <Icon name={STOP_WORDS.icon} />
+      {STOP_WORDS.label} {shortcuts && <Kbd>x</Kbd>}
     </Button>
   );
 }

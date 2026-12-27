@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { canDrop, canMarkReady, isHuman } from "@/api/task-queries";
+import { canDrop, canMarkReady } from "@/api/task-queries";
 import { OutsideSheet } from "@/components/header-actions";
 import { AddToBenchmarks } from "@/components/improve/add-to-benchmarks";
 import { DropButton } from "@/components/tasks/drop-task";
@@ -13,6 +13,7 @@ import {
 } from "@/components/tasks/task-actions";
 import type { useRunNow } from "@/components/tasks/use-run-now";
 import { ActionError } from "@/components/ui/action-error";
+import { isHumanTask } from "@/lib/task-labels";
 
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
@@ -42,14 +43,14 @@ export function useTaskPageActions({
   // human task never runs: no Run now, its Needs you card closes it, and Plan is its first action.
   const planned = !going && (task.state === "planned" || task.state === "idea") && !task.schedule;
   const plans = !going && task.state !== "closed";
-  const planFirst = plans && (planned || isHuman(task));
+  const planFirst = plans && (planned || isHumanTask(task));
   const plan = <PlanButton project={project} task={task} primary={planned} />;
   const actions = (
     <>
       {going ? (
         <GoingRun project={project} task={task} run={going} />
       ) : (
-        !planned && !isHuman(task) && <RunNowButton runNow={runNow} />
+        !planned && !isHumanTask(task) && <RunNowButton runNow={runNow} />
       )}
       {planFirst && plan}
       <OutsideSheet>

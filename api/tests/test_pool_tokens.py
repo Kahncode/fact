@@ -177,14 +177,14 @@ async def test_one_runner_with_the_tokens_of_two_pools_reaches_the_runs_of_both(
 
 async def test_last_used_moves_at_most_every_touch_interval(app: FastAPI) -> None:
     token = await _token(app, FACT_POOL)
-    assert (await pool_tokens.use(app.state.sessions, token, now=T0)).pool == FACT_POOL  # type: ignore[union-attr]
+    assert (await pool_tokens.use(app.state.sessions, token, now=T0)).pool == FACT_POOL
     await pool_tokens.use(app.state.sessions, token, now=T0 + timedelta(seconds=1))
     (row,) = await _rows(app)
-    assert pool_tokens.aware(row.last_used_at) == T0
+    assert row.last_used_at == T0
     later = T0 + pool_tokens.TOUCH_EVERY
     await pool_tokens.use(app.state.sessions, token, now=later)
     (row,) = await _rows(app)
-    assert pool_tokens.aware(row.last_used_at) == later
+    assert row.last_used_at == later
 
 
 async def _beat(client: AsyncClient, token: str, machine: str = "machine-1", **pool: object) -> int:

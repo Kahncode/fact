@@ -2,7 +2,7 @@ import { type Locator, type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { PHONE, sheet } from "./phone";
-import { runOf, sideways, writeArtifact } from "./run-steps";
+import { appendArtifact, runOf, sideways, writeArtifact } from "./run-steps";
 
 // A step's output on a phone (docs/spec/ui-runs.md, On a narrow window), `task:seed-live`'s agent step: its tabs behind
 // one button, the errors stepped through from the bottom of the window, and long lines scrolling in their own box.
@@ -76,8 +76,7 @@ test("every tab is behind one button, and a long log or diff line scrolls in its
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 
   const log = `${folder}/output.log`;
-  const size = Number((await request.head(`/api/v1/artifacts/${log}`)).headers()["content-length"]);
-  await request.patch(`/api/v1/artifacts/${log}?offset=${String(size)}`, { data: `${LONG}\n` });
+  await appendArtifact(request, log, `${LONG}\n`);
   await pickTab(page, /^Log/);
   const line = step.getByText(LONG);
   await expect(line).toBeVisible();

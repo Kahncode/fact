@@ -1,10 +1,9 @@
 import type { Agent, ToolCall } from "@/lib/transcript";
+import type { NoticeTask } from "@/lib/transcript-notices";
 
 // The work a session started in the background (a command, a subagent, a monitor) and did not wait for. Its tool call
 // returns at once, so that result says nothing of how it went: the harness's `background_task` notices do, one when
-// it starts and one when it ends. They carry the task's id and status only in their sentence (`_task_text` of
-// `fact.harness.claude_code.notices`), so `readTask` is the one place that reads it; a sentence it does not read
-// stays a plain notice.
+// it starts and one when it ends, each carrying the task as fields (`NoticeTask`). Their sentence is for people only.
 
 export type BackgroundStatus = "running" | "done" | "failed" | "stopped" | "unfinished";
 
@@ -16,79 +15,60 @@ export interface BackgroundTask {
   status: BackgroundStatus;
   startedAt: number | undefined;
   endedAt: number | undefined;
-  /** The call that started it, once its result named the task. */
+  /** The id of the call that started it, and that call once linked. */
+  toolCallId: string | undefined;
   call?: ToolCall | undefined;
   /** A subagent's own transcript, once it did something. */
   agent?: Agent | undefined;
 }
 
-const SENTENCE = /^Background task (\w+)(?:: ([\s\S]*?))? \(task ([\w-]+)\)$/;
-const ENDS: Record<string, BackgroundStatus> = {
+const STATUSES: Record<NoticeTask["taskStatus"], BackgroundStatus> = {
+  started: "running",
   completed: "done",
-  finished: "done",
   failed: "failed",
+  stopped: "stopped",
 };
 
-/** A `background_task` notice's sentence read: the task, what it is and where it stands. */
-function readTask(
-  text: string,
-): { id: string; title: string; status: BackgroundStatus } | undefined {
-  const [, word, title, id] = SENTENCE.exec(text) ?? [];
-  if (!word || !id) return undefined;
-  return {
-    id,
-    title: title ?? "",
-    status: word === "started" ? "running" : (ENDS[word] ?? "stopped"),
-  };
-}
-
-/** Takes one notice into the session's tasks. */
-export function noteTask(tasks: Map<string, BackgroundTask>, text: string, at: number | undefined) {
-  const read = readTask(text);
-  if (!read) return;
-  const known = tasks.get(read.id);
-  const ended = read.status !== "running";
-  tasks.set(read.id, {
-    id: read.id,
-    taskType: known?.taskType ?? "task",
-    title: known?.title ?? read.title,
-    status: read.status,
+/** Takes one notice's task into the session's tasks. */
+export function noteTask(
+  tasks: Map<string, BackgroundTask>,
+  read: NoticeTask,
+  at: number | undefined,
+) {
+  const known = tasks.get(read.taskId);
+  const status = STATUSES[read.taskStatus];
+  const ended = status !== "running";
+  tasks.set(read.taskId, {
+    id: read.taskId,
+    taskType: read.taskType === "other" ? "task" : read.taskType,
+    title: known?.title ?? read.description,
+    status,
     startedAt: known ? known.startedAt : ended ? undefined : at,
     endedAt: ended ? at : undefined,
+    toolCallId: read.toolCallId ?? known?.toolCallId,
   });
 }
 
-const TASK_TYPES: Record<string, BackgroundTask["taskType"]> = {
-  Agent: "agent",
-  Task: "agent",
-  Monitor: "monitor",
-  Bash: "command",
-};
-
 /**
- * Ties each task to the call that started it, the first whose result names its id, and to its subagent; a task still
- * running once the step `ended` is unfinished.
+ * Ties each task to the call that started it and to its subagent; a task still running once the step `ended` is
+ * unfinished.
  */
 export function linkTasks(
   tasks: Iterable<BackgroundTask>,
-  calls: Iterable<ToolCall>,
+  calls: ReadonlyMap<string, ToolCall>,
   agents: ReadonlyMap<string, Agent>,
   ended: boolean,
 ): BackgroundTask[] {
   const listed = [...tasks];
-  const unlinked = new Set(listed);
-  for (const call of calls) {
-    if (unlinked.size === 0) break;
-    for (const task of unlinked) {
-      if (!call.result?.text.includes(task.id)) continue;
+  for (const task of listed) {
+    const call = calls.get(task.toolCallId ?? "");
+    if (call) {
       task.call = call;
       task.agent = agents.get(call.id);
-      task.taskType = TASK_TYPES[call.name] ?? "task";
       call.background = task;
-      unlinked.delete(task);
     }
+    if (ended && task.status === "running") task.status = "unfinished";
   }
-  if (ended) for (const task of listed) if (task.status === "running") task.status = "unfinished";
   return listed;
 }
 

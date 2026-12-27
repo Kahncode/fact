@@ -27,6 +27,7 @@ from fact.api.run_predicates import FAILED
 from fact.api.scheduler_preview import WAITING_TURN, SchedulerPreview, preview
 from fact.api.task_facts import run_held
 from fact.api.task_groups import startable
+from fact.core.change_set_data import change_set_prs
 from fact.core.db import byte_order
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.models import Project, Run, RunOutputRow
@@ -80,8 +81,8 @@ async def _merged(session: AsyncSession, start: datetime) -> dict[int, dict[date
     )
     found: dict[int, dict[date, int]] = defaultdict(lambda: defaultdict(int))
     for project_id, merged_at, data in (await session.execute(query)).all():
-        day = merged_at.astimezone(UTC).date() if merged_at.tzinfo else merged_at.date()
-        found[project_id][day] += max(1, len(data.get("prs", [])))
+        day = merged_at.date()
+        found[project_id][day] += max(1, len(change_set_prs(data)))
     return found
 
 

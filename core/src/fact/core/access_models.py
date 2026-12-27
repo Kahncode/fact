@@ -10,7 +10,8 @@ from datetime import datetime
 
 from fact.core.db import Base
 from fact.core.enums import AccessSource
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, false
+from fact.core.model_columns import UTCDateTime
+from sqlalchemy import Boolean, ForeignKey, Integer, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 LOCAL_USER = "local"  # the `supabase_id` of the local one-time sign-in's user, a factory admin
@@ -26,7 +27,7 @@ class User(Base):
     github_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     github_login: Mapped[str | None] = mapped_column(String(100), nullable=True)
     factory_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
 class ProjectAccess(Base):
@@ -40,4 +41,4 @@ class ProjectAccess(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     role: Mapped[str] = mapped_column(String(20))
     source: Mapped[str] = mapped_column(String(20), default=AccessSource.GITHUB)
-    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    checked_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)

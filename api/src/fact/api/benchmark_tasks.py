@@ -150,6 +150,6 @@ async def delete_benchmark(session: AsyncSession, project: Project, key: str) ->
     """Delete the benchmark task: its row closed `deleted`, its runs and points kept; commits."""
     bench, row = await benchmark_task(session, project, key)
     bench.deleted_at = utcnow()
-    row.state, row.close_reason, row.closed_at = "closed", DELETED, utcnow()
+    row.close(DELETED, utcnow())
     await refresh(session, [key])
     await session.commit()

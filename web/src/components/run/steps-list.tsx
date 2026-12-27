@@ -4,7 +4,7 @@ import { Empty } from "@/components/states";
 import { StatusDot } from "@/components/ui/status-dot";
 import { CARD } from "@/components/ui/surface";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
-import { stepExecutorIcon } from "@/lib/icons";
+import { STEP_EXECUTOR_ICONS } from "@/lib/icons";
 import { stepState, stepStatus } from "@/lib/run-status";
 import { failedPart, inOrder, stageLabels, stepLabel } from "@/lib/step-order";
 import { cn } from "@/lib/utils";
@@ -40,7 +40,7 @@ function Row({
         }}
         className="flex min-h-13 w-full items-center gap-3 px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
-        <Icon name={stepExecutorIcon(step.executor)} className="text-ink-muted" />
+        <Icon name={STEP_EXECUTOR_ICONS[step.executor]} className="text-ink-muted" />
         <span className="min-w-0 flex-1">
           <span className="block font-medium wrap-anywhere">{label}</span>
           <span className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">

@@ -40,11 +40,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 log = get_logger(__name__)
 
 ROUTE_HELD = "route_held:"  # the dedupe key prefix of a routing hold's `task_held`: `route_held:<key>:<time>`
+HELD_REASON = "routing failed"
 HOLD_ERRORS = (ConfigError, TaskReadError, GitHubError, httpx.HTTPError, IntegrityError)
 
 
 def held_title(title: str) -> str:
-    return f"{title} is held: routing failed"
+    return f"{title} is held: {HELD_REASON}"
 
 
 def held_text(task_key: str, error: str) -> str:
@@ -98,6 +99,7 @@ async def _hold(
             severity=DEFAULT_SEVERITY[NotificationType.TASK_HELD],
             title=held_title(row.title or row.key)[:300],
             body=error.message,
+            held_reason=HELD_REASON,
             dedupe_key=f"{_prefix(row.key)}{now.strftime('%Y%m%dT%H%M%S%f')}"[:300],
         )
     )

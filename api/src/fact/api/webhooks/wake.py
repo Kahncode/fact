@@ -8,10 +8,11 @@ or issue it is about; the run's wait reads GitHub at once (`fact.sdk.wakes`). A 
 one Temporal no longer has is only logged: the run's own polls are the fallback.
 """
 
-from fact.api.run_counts import ACTIVE
 from fact.api.temporal import connect_temporal, workflow_namespaces
 from fact.api.webhooks.payloads import Payload, repository, wake_targets
 from fact.core.action_steps import ACTION_KEY
+from fact.core.change_set_data import change_set_prs
+from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.gates import GITHUB_EVENT, GitHubEvent, wake_target
 from fact.core.logging import get_logger
 from fact.core.models import Run, RunOutputRow
@@ -32,19 +33,21 @@ async def waiting_runs(session: AsyncSession, repo: str, numbers: list[int]) -> 
     found: dict[str, list[int]] = {}
     tasks = [f"{GITHUB_PREFIX}{repo}#{n}".lower() for n in numbers]
     by_task = await session.execute(
-        select(Run.workflow_id, Run.task_key).where(Run.status.in_(ACTIVE), func.lower(Run.task_key).in_(tasks))
+        select(Run.workflow_id, Run.task_key).where(
+            Run.status.in_(OPEN_RUN_STATUSES), func.lower(Run.task_key).in_(tasks)
+        )
     )
     for workflow_id, task_key in by_task:
         found.setdefault(workflow_id, []).append(int(task_key.rsplit("#", 1)[1]))
     by_pr = await session.execute(
         select(Run.workflow_id, RunOutputRow.data)
         .join(RunOutputRow, RunOutputRow.run_id == Run.id)
-        .where(Run.status.in_(ACTIVE), RunOutputRow.key.in_([CHANGE_SET_KEY, ACTION_KEY]))
+        .where(Run.status.in_(OPEN_RUN_STATUSES), RunOutputRow.key.in_([CHANGE_SET_KEY, ACTION_KEY]))
     )
     for workflow_id, data in by_pr:
-        for pr in (data or {}).get("prs", []):
-            if wake_target(str(pr.get("repo", "")), int(pr.get("number", 0))) in wanted:
-                found.setdefault(workflow_id, []).append(int(pr["number"]))
+        for pr in change_set_prs(data):
+            if wake_target(pr.repo, pr.number) in wanted:
+                found.setdefault(workflow_id, []).append(pr.number)
     return {workflow_id: sorted(set(numbers)) for workflow_id, numbers in found.items()}
 
 

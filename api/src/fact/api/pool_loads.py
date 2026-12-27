@@ -13,6 +13,7 @@ from fact.api.capacity import connected
 from fact.api.pool_pauses import effective_pauses
 from fact.api.run_counts import active_by_pool, held_by_pool
 from fact.core.capacity import RunnerSeen, capacity_hold
+from fact.core.db import changed_rows
 from fact.core.pools import RunnerPoolSettings, pool_owner
 from fact.core.scheduler import PoolLoad
 from fact.core.scheduler_models import PoolGrant
@@ -64,8 +65,8 @@ async def pool_loads(session: AsyncSession, pools: Sequence[RunnerPoolSettings])
 
 async def record_grant(session: AsyncSession, pool: str, at: datetime) -> None:
     """Record that `pool` was given a run at `at` (`PoolGrant`); the caller commits."""
-    moved = await session.execute(update(PoolGrant).where(PoolGrant.pool == pool).values(granted_at=at))
-    if moved.rowcount:  # type: ignore[attr-defined]
+    moved = await changed_rows(session, update(PoolGrant).where(PoolGrant.pool == pool).values(granted_at=at))
+    if moved:
         return
     try:
         async with session.begin_nested():

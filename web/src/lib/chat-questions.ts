@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 // answers are the same.
 
 export type ChatQuestion = Schemas["ChatQuestion"];
+export type QuestionOption = Schemas["ChatQuestionOption"];
 /** `chosen`: the labels picked; `words`: in the person's own words. Neither: the question was skipped. */
 export type QuestionAnswer = Required<Schemas["QuestionAnswer"]>;
 type Message = Schemas["MessageOut"];
@@ -46,6 +47,23 @@ export function everyRecommendation(
     words: "",
   }));
   return answers.every((answer) => answer.chosen.length > 0) ? answers : undefined;
+}
+
+/** An option as an answer to a run's question says it, on one line: its label, then what it means. */
+export function optionText({ label, meaning }: Pick<QuestionOption, "label" | "meaning">): string {
+  return [label, meaning]
+    .map((each) => each.trim())
+    .filter(Boolean)
+    .join(": ");
+}
+
+/** A run's question whole, for an agent that reads it: its options numbered under it, the recommended one marked. */
+export function askedText(question: string, options: readonly QuestionOption[]): string {
+  const listed = options.map(({ label, meaning, recommended: pick }, index) => {
+    const marked = pick ? `${label} (recommended)` : label;
+    return `${String(index + 1)}. ${optionText({ label: marked, meaning })}`;
+  });
+  return [question, listed.join("\n")].filter(Boolean).join("\n\n");
 }
 
 /** An answer in one text, "" when its question was skipped. */

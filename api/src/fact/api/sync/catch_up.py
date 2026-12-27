@@ -13,6 +13,7 @@ from datetime import timedelta
 from fact.api.quiet import is_quiet
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
+from fact.core.db import changed_rows
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -33,14 +34,15 @@ async def claim(session: AsyncSession, name: str) -> bool:
     """Take the project's catch-up if it is quiet and none was taken for `CATCH_UP_EVERY`, and commit; whether it did."""
     now = utcnow()
     due = or_(Project.caught_up_at.is_(None), Project.caught_up_at < now - CATCH_UP_EVERY)
-    taken = await session.execute(
+    taken = await changed_rows(
+        session,
         update(Project)
         .where(Project.name == name, is_quiet(), due)
         .values(caught_up_at=now)
-        .execution_options(synchronize_session=False)
+        .execution_options(synchronize_session=False),
     )
     await session.commit()
-    return bool(taken.rowcount)  # type: ignore[attr-defined]
+    return taken > 0
 
 
 async def catch_up(state: State, name: str, box: float) -> None:

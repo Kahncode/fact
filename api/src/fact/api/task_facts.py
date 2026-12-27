@@ -15,16 +15,16 @@ from collections.abc import Collection
 from dataclasses import dataclass
 
 from fact.api.candidates import project_hold
+from fact.api.counted_runs import counts_as_run
 from fact.api.failure_cap import held_runs
 from fact.api.mirror.compute import labels_name
 from fact.api.mirror.conditions import offered, running
 from fact.api.open_chats import chat_runs, may_hold_chat
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import Member, project_member
-from fact.api.run_counts import ACTIVE, run_histories
-from fact.api.run_start import counts_as_run
+from fact.api.run_counts import run_histories
 from fact.api.task_run_waits import RunWait, run_waits
-from fact.core.enums import RunOutcome, RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Project, Run
 from fact.core.pool_choice import pick
@@ -88,11 +88,11 @@ async def run_held(session: AsyncSession, max_failed: int, projects: Collection[
 
 
 async def _going(session: AsyncSession, project: str) -> tuple[Keys, Keys, Keys]:
-    """Return the project's tasks whose newest run going is a chat's, waits at a gate, waits for a review."""
+    """Return the project's tasks whose newest run going is a chat's, waits at a gate or a deployment approval, waits for a review."""
     query = (
         select(Run)
         .join(Project, Project.id == Run.project_id)
-        .where(Project.name == project, Run.status.in_(ACTIVE))
+        .where(Project.name == project, Run.status.in_(OPEN_RUN_STATUSES))
         .order_by(Run.created_at, Run.id)
     )
     newest = {run.task_key.lower(): run for run in await session.scalars(query)}
@@ -102,7 +102,7 @@ async def _going(session: AsyncSession, project: str) -> tuple[Keys, Keys, Keys]
         return frozenset(key for key, run in newest.items() if waits[run.id].waiting_for == wait)
 
     planning = frozenset(key for key, run in newest.items() if run.trigger == RunTrigger.PLAN)
-    return planning, waiting(RunWait.gate), waiting(RunWait.review)
+    return planning, waiting(RunWait.gate) | waiting(RunWait.deployment), waiting(RunWait.review)
 
 
 async def project_facts(settings: Settings, session: AsyncSession, project: str) -> ProjectFacts:

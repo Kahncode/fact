@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
-import { isHuman, taskQuery, useReleaseTask } from "@/api/task-queries";
+import { taskQuery, useReleaseTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { DiscardPlan } from "@/components/needs-you/discard-plan";
@@ -12,9 +12,11 @@ import { HumanTaskCard } from "@/components/needs-you/human-task";
 import { HandoffNoteText } from "@/components/run/run-history";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
 import { OPEN_CHAT, TaskChatButton } from "@/components/tasks/task-chat-button";
+import { TASK_WORDS } from "@/lib/answer-words";
 import { overLimit } from "@/lib/limits";
 import { chatHoldsPlan, chatStarted } from "@/lib/planning-draft";
 import { sentence } from "@/lib/format";
+import { isHumanTask } from "@/lib/task-labels";
 import { Button } from "@/components/ui/button";
 
 // A held task's card (it carries `fact:needs-human`), by its need (docs/spec/ui-inbox.md, Needs you
@@ -23,7 +25,7 @@ import { Button } from "@/components/ui/button";
 // Reschedule, with the last run to open. Neither has Stop: no run is open but a chat's. Both release the hold
 // (`POST .../release`), with the optional instructions for the task's next run written above their buttons (one card
 // wherever it shows). Chat, the card's last action, is for a person who would rather discuss the task than do what it
-// asks: it opens the task's chat, starting nothing, and the person's first message there starts its run, or it gives the
+// asks: it starts the task's chat, sending what the field holds, else its default message, or it gives the
 // prompt for their own agent (`TaskChatButton`). A chat never releases the hold, so the card stays while it goes, its button reading Open chat once the chat started (its planning
 // run open, or a draft), which opens it again. A run that ended `needs_human` from one of the
 // framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step. A hold no run made
@@ -125,7 +127,7 @@ export function HeldCard({
     if (holdsPlan) setConfirming(label);
     else send();
   };
-  const onRelease = answer("Done");
+  const onRelease = answer(TASK_WORDS.done.label);
   const confirm = confirming && (
     <DiscardPlan
       action={confirming}
@@ -154,9 +156,10 @@ export function HeldCard({
       label={started ? OPEN_CHAT : "Chat"}
       size="sm"
       held={heldWhy(run?.end, body, reason)}
+      typed={instructions}
     />
   );
-  if (!runId && task.data && isHuman(task.data)) {
+  if (!runId && task.data && isHumanTask(task.data)) {
     return (
       <HumanTaskCard
         project={project}
@@ -176,8 +179,8 @@ export function HeldCard({
         chat={chatButton}
       >
         <Button writes size="sm" disabled={blocked} pending={release.isPending} onClick={onRelease}>
-          <Icon name="done" />
-          Done
+          <Icon name={TASK_WORDS.done.icon} />
+          {TASK_WORDS.done.label}
         </Button>
         {confirm}
       </NeedsYouCard>
@@ -226,10 +229,10 @@ export function HeldCard({
         size="sm"
         disabled={blocked}
         pending={release.isPending}
-        onClick={answer("Reschedule")}
+        onClick={answer(TASK_WORDS.reschedule.label)}
       >
-        <Icon name="retry" />
-        Reschedule
+        <Icon name={TASK_WORDS.reschedule.icon} />
+        {TASK_WORDS.reschedule.label}
       </Button>
       {confirm}
     </NeedsYouCard>

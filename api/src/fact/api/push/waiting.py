@@ -10,23 +10,24 @@ A person's own pause, of a project or of a pool, stops the project but waits on 
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from urllib.parse import quote
 
 from fact.api.auth.access import NEEDS, RANK, Action, Viewer, lists_unaddressed
 from fact.api.authors import author_name
 from fact.api.push.checks import WAITING_TYPES
-from fact.api.run_counts import ACTIVE
 from fact.core.access_models import User
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import NotificationSeverity, NotificationType, RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, NotificationSeverity, NotificationType, RunTrigger
 from fact.core.models import MirroredTask, Notification, Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
-from fact.core.tasks import is_gate_chat_task
-from sqlalchemy import exists, false, func, or_, select
+from fact.core.tasks import is_gate_chat_task, is_results_chat_task
+from sqlalchemy import case, exists, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+
+ASKS_CHARS = 200  # read of what a gate asks: the device's line is shorter (`decision.LINE_CHARS`)
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,15 @@ async def waiting_on(session: AsyncSession, user: User, viewer: Viewer) -> list[
 
 
 async def _notifications(session: AsyncSession, names: Mapping[int, str], *, unaddressed: bool) -> list[Waiting]:
-    query = select(Notification.id, Notification.title, Notification.project_id, Notification.created_at).where(
+    # what a gate asks goes under its title; no other body is read
+    asks = case(
+        (
+            Notification.notification_type == NotificationType.GATE_WAITING,
+            func.substr(Notification.body, 1, ASKS_CHARS),
+        ),
+        else_="",
+    )
+    query = select(Notification.id, Notification.title, asks, Notification.project_id, Notification.created_at).where(
         Notification.resolved_at.is_(None),
         Notification.notification_type.in_(WAITING_TYPES),
         or_(
@@ -66,12 +75,12 @@ async def _notifications(session: AsyncSession, names: Mapping[int, str], *, una
         or_(Notification.project_id.in_(names), Notification.project_id.is_(None) if unaddressed else false()),
     )
     found = []
-    for item_id, title, project_id, created_at in await session.execute(query):
+    for item_id, title, asked, project_id, created_at in await session.execute(query):
         project = names.get(project_id)
         page = f"/projects/{quote(project, safe='')}/inbox" if project else "/inbox"
-        found.append(
-            Waiting(f"item:{item_id}", title, project or "The factory", f"{page}?item={item_id}", since=created_at)
-        )
+        where = project or "The factory"
+        detail = f"{where}: {' '.join(asked.split())}" if asked.strip() else where
+        found.append(Waiting(f"item:{item_id}", title, detail, f"{page}?item={item_id}", since=created_at))
     return found
 
 
@@ -97,7 +106,7 @@ async def _chats(session: AsyncSession, names: Mapping[int, str], author: str) -
         .outerjoin(MirroredTask, func.lower(MirroredTask.key) == func.lower(Run.task_key))
         .where(
             Run.trigger == RunTrigger.PLAN,
-            Run.status.in_(ACTIVE),
+            Run.status.in_(OPEN_RUN_STATUSES),
             Run.project_id.in_(names),
             TaskMessage.author_type != AuthorType.PERSON,
             wrote,
@@ -106,10 +115,11 @@ async def _chats(session: AsyncSession, names: Mapping[int, str], author: str) -
     )
     found = []
     for run_id, task_key, project_id, message_id, at, title, state in await session.execute(query):
-        if is_gate_chat_task(task_key) and state != "open":  # its gate was answered: settled
+        if (
+            is_gate_chat_task(task_key) or is_results_chat_task(task_key)
+        ) and state != "open":  # settled: its gate, or its runs
             continue
         project = names[project_id]
         url = f"/projects/{quote(project, safe='')}/chats/{quote(task_key, safe='')}"
-        since = at if at.tzinfo else at.replace(tzinfo=UTC)  # SQLite drops the zone; fact writes UTC only
-        found.append(Waiting(f"chat:{message_id}", title or task_key, f"{project}: your turn", url, since, run_id))
+        found.append(Waiting(f"chat:{message_id}", title or task_key, f"{project}: your turn", url, at, run_id))
     return found

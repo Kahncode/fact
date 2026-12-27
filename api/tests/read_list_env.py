@@ -45,11 +45,11 @@ async def add(app: FastAPI, *numbers: int) -> None:
 
 
 async def read(app: FastAPI, github: MirrorGitHub) -> ListRead:
-    return await read_repo(ListReader(app.state.settings, app.state.sessions, FakeApp(github)), REPO)  # type: ignore[arg-type]
+    return await read_repo(ListReader(app.state.settings, app.state.sessions, FakeApp(github)), REPO)
 
 
 async def sync(app: FastAPI, github: MirrorGitHub) -> SyncReport:
-    return await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    return await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
 
 
 async def rows(app: FastAPI) -> dict[str, MirroredTask]:

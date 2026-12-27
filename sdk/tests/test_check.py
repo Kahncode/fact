@@ -235,11 +235,17 @@ def test_a_schedule_named_as_a_task_of_facts_own_is_refused(tmp_path: Path) -> N
     fact_dir = write_project(tmp_path)
     text = f"title: Costs\ncron: '0 6 * * 1'\nworkflow: {workflow_name(fact_dir)}\nprompt: implement\n"
     (fact_dir / "schedules").mkdir()
-    for name in ("analyze-costs", "edit-1", "edit-docs"):  # `edit-docs` is no edit's task: only `edit-<n>` is
+    for name in (
+        "analyze-costs",
+        "edit-1",
+        "edit-docs",
+        "results-experiment.always.1",
+    ):  # `edit-docs` is no edit's task: only `edit-<n>` is
         (fact_dir / "schedules" / f"{name}.yaml").write_text(text, encoding="utf-8")
 
     wheres = [p.where for p in check.check(fact_dir)]
-    assert wheres == [".fact/schedules/analyze-costs.yaml", ".fact/schedules/edit-1.yaml"]
+    names = ("analyze-costs", "edit-1", "results-experiment.always.1")
+    assert wheres == [f".fact/schedules/{name}.yaml" for name in names]
 
 
 def test_facts_built_in_workflows_pass_without_a_route_hook_or_repositories() -> None:

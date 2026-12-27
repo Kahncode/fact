@@ -1,5 +1,5 @@
 """
-A project's base read token: minted only through the installation of the home's own account, for a runner of its pools.
+A read token of a project's home or base: minted only through the installation of the home's own account, for a runner of its pools.
 
 Project `fact` of the test settings has its home `Kahncode/fact` and pool `docker`.
 """
@@ -9,7 +9,7 @@ from http import HTTPStatus
 
 import pytest
 from fact.api.auth import pool_tokens
-from fact.core.github import GitHubNotFoundError, Installation, InstallationToken
+from fact.core.github import GitHubError, GitHubNotFoundError, Installation, InstallationToken
 from fact.core.github import app as github_app
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -30,10 +30,14 @@ class FakeApp:
             raise GitHubNotFoundError(msg)
         return found
 
+    refusal: GitHubError | None = None  # what minting raises
+
     async def repositories_token(
         self, full_names: list[str], permissions: dict[str, str], *, fresh: bool = False
     ) -> InstallationToken:
         assert not fresh
+        if self.refusal is not None:
+            raise self.refusal
         self.minted.append((list(full_names), dict(permissions)))
         return InstallationToken(TOKEN, datetime(2026, 1, 1, tzinfo=UTC) + timedelta(hours=1), HOME_ACCOUNT)
 
@@ -51,14 +55,15 @@ async def _runner(app: FastAPI, pool: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
 
 
-async def test_a_base_of_the_homes_own_account_gets_a_read_token_narrowed_to_it(
-    app: FastAPI, client: AsyncClient, fake: FakeApp
+@pytest.mark.parametrize("repository", ["Kahncode/fact", "Kahncode/stock"])
+async def test_the_home_or_a_base_of_its_own_account_gets_a_read_token_narrowed_to_it(
+    app: FastAPI, client: AsyncClient, fake: FakeApp, repository: str
 ) -> None:
-    response = await client.post(URL, json={"repository": "Kahncode/stock"}, headers=await _runner(app, "fact/docker"))
+    response = await client.post(URL, json={"repository": repository}, headers=await _runner(app, "fact/docker"))
 
     assert response.status_code == HTTPStatus.OK, response.text
     assert response.json()["token"] == TOKEN
-    assert fake.minted == [(["Kahncode/stock"], {"contents": "read"})]
+    assert fake.minted == [([repository], {"contents": "read"})]
 
 
 @pytest.mark.parametrize("base", ["other/base", "nobody/unknown"])
@@ -69,6 +74,23 @@ async def test_a_base_of_another_account_or_out_of_the_apps_reach_is_refused(
 
     assert response.status_code == HTTPStatus.FORBIDDEN
     assert fake.minted == []
+
+
+@pytest.mark.parametrize(
+    ("refusal", "status"),
+    [
+        (GitHubError("suspended", 403), HTTPStatus.FORBIDDEN),  # for good: the runner refuses the project for access
+        (GitHubError("rate limit", 403, retry_after="60"), HTTPStatus.BAD_GATEWAY),  # passes: the runner tries again
+    ],
+)
+async def test_github_refusing_to_mint_is_a_refusal_unless_it_is_a_rate_limit(
+    app: FastAPI, client: AsyncClient, fake: FakeApp, refusal: GitHubError, status: HTTPStatus
+) -> None:
+    fake.refusal = refusal
+    response = await client.post(URL, json={"repository": "Kahncode/fact"}, headers=await _runner(app, "fact/docker"))
+
+    assert response.status_code == status
+    assert "Kahncode/fact" in response.json()["detail"] or status != HTTPStatus.FORBIDDEN
 
 
 async def test_a_runner_of_another_projects_pool_gets_nothing(app: FastAPI, client: AsyncClient, fake: FakeApp) -> None:

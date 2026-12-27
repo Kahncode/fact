@@ -14,6 +14,7 @@ export function useAnswer(
   runId: string,
   proposal: Proposal | undefined,
   specFiles: number,
+  editable: boolean,
 ) {
   const request = useTaskAnswer(project, taskKey);
   const alone = answerAlone(proposal, specFiles);
@@ -22,6 +23,7 @@ export function useAnswer(
     proposal,
     answer: proposal?.answer ?? undefined,
     alone: alone !== undefined,
+    editable,
     max: LIMITS.ReleaseIn.instructions,
     withAnswer: (whole, answer) => ({ ...whole, answer }),
   });

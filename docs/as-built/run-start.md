@@ -42,7 +42,8 @@ What the task itself refuses is checked before Temporal is needed, so an unknown
 | The issue's text is [not trusted](task-holds.md#only-trusted-text-runs), but for a planning session | 409 |
 | An ancestor is not marked ready, unless overridden (`not_ready_ancestor`) | 409 |
 | A dependency is not done, unless overridden (`missing_deps`) | 409 |
-| A planning session's task, started as anything else | 409 |
+| A planning session's task, a gate's chat, a chat on results or a person's task, started as anything but Plan or Chat | 409 |
+| A person's Run now on a task held, an idea or not marked ready ([Run now](task-holds.md#run-now)) | 409 |
 | `restart_of` names a [dry run](experiments-and-benchmarks.md#dry-runs), as a restart is a live run | 409 |
 | Plan, in a project that names no planning workflow | 422 |
 | The task already has a run queued, running or waiting; the answer names it | 409 |
@@ -62,11 +63,11 @@ The scheduler's start is refused (409) for more reasons, so a stale mirror never
 
 Otherwise the start picks [its pool](scheduler.md#choosing-the-pool), and the run's row and input name it.
 
-A person's start and a restart ignore these. Either removes `fact:needs-human` from a held task before it starts; failing to is 502. A planning run's start leaves the label and the task's `task_held` alone: a chat never releases a hold.
+A person's start and a restart ignore these, but for what [Run now](task-holds.md#run-now) refuses. A restart removes `fact:needs-human` from a held task before it starts, the hold its run's stop added ([upgrades](../spec/upgrades.md)); failing to is 502. No other start removes it, and a planning run's start leaves the task's `task_held` alone too: a chat never releases a hold.
 
 ## Choosing the workflow
 
-A task that names its workflow takes it: a scheduled task, planning, a new project's setup, and AI edit, an analysis and a gate's chat, whose workflows are [built in](builtin-workflows.md). A scheduled task's is always its project's own, even when it has a built-in one's name. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
+A task that names its workflow takes it: a scheduled task, planning, a new project's setup, and AI edit, an analysis, a gate's chat and a chat on results, whose workflows are [built in](builtin-workflows.md). A scheduled task's is always its project's own, even when it has a built-in one's name. Every other start asks the project's `route` hook. There is no default and no fallback. Why: [Workflow routing is a project hook](../adr/2026-12-10-workflow-routing-is-a-project-hook.md).
 
 `route` is a pure function in the project's `.fact/hooks/route.py`. It takes a `TaskInfo` (`core/src/fact/core/hooks.py`) and answers a workflow class. A project that extends the stock uses the stock's hook unless it writes its own. Every project must have exactly one, and [the check](workflows.md) calls it over sample tasks.
 

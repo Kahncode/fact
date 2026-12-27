@@ -19,7 +19,7 @@ class FakeRerunSteps:
 
     @activity.defn(name=RERUN_CI)
     async def rerun_ci(self, spec: RerunCIInput) -> RerunCIResult:
-        self._call(RERUN_CI, spec)  # type: ignore[attr-defined] - from `FakePRSteps`
+        self._call(RERUN_CI, spec)
         if self.rerun_refused is not None:
             return RerunCIResult(refused=self.rerun_refused, step_id=RERUN_STEP)
         outputs = {"cause": spec.cause.cause, "jobs": [j.job_id for j in spec.jobs]}
@@ -27,7 +27,7 @@ class FakeRerunSteps:
 
     @activity.defn(name=FILE_FOLLOW_UPS)
     async def file_follow_ups(self, spec: FileFollowUpsInput) -> FileFollowUpsResult:
-        self._call(FILE_FOLLOW_UPS, spec)  # type: ignore[attr-defined] - from `FakePRSteps`
+        self._call(FILE_FOLLOW_UPS, spec)
         tasks = spec.proposal.create if spec.proposal is not None else []
         created = {t.ref: f"gh:acme/widget#{100 + len(self.filed) + i}" for i, t in enumerate(tasks)}
         self.filed += created.values()

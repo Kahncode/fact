@@ -126,6 +126,22 @@ export function useStartComparison(project: string) {
   });
 }
 
+/** Analyze: score the comparison's runs left to score, then report on it; its page shows the report once recorded. */
+export function useAnalyzeComparison(project: string, id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/comparisons/{comparison_id}/analyze",
+        { params: { path: { project, comparison_id: id } } },
+      );
+      if (!response.ok || !data) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ["runs", "improve", project] }),
+  });
+}
+
 /** Stop comparison: nothing more starts, and its runs in progress are stopped. */
 export function useStopComparison(project: string) {
   const client = useQueryClient();

@@ -6,8 +6,8 @@ import pytest
 from fact.core.enums import StepOutcome
 from fact.core.types import StepResult
 from fact.sdk import Agent, Script, Workflow, codex, workflow
+from fact.sdk.agent_results import AgentResult
 from fact.sdk.step_harnesses import call_harness
-from fact.sdk.steps import AgentResult
 
 
 @workflow("test_call_harness")

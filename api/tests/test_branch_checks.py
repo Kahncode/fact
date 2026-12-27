@@ -91,7 +91,7 @@ def fake_app(github: BranchGitHub, monkeypatch: pytest.MonkeyPatch) -> FakeApp:
 async def _pass(app: FastAPI, fake: FakeApp) -> None:
     """Do what a task sync pass does for it: read the stale repositories, then keep every project's Inbox."""
     async with app.state.sessions() as session:
-        await read_stale(session, fake)  # type: ignore[arg-type] - the fake answers what the read calls
+        await read_stale(session, fake)
         await keep_all(app.state.settings, session)
 
 

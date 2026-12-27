@@ -16,9 +16,9 @@ from typing import TYPE_CHECKING, Literal
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.ci_outputs import CIOutputs
     from fact.core.enums import RunEndCause, StepOutcome
     from fact.core.harness_spec import Harness
-    from fact.core.review_inputs import ReviewEvent
     from fact.core.types import PRRef, StepResult
     from fact.sdk.base_sync import SYNC_STAGE, unresolved
     from fact.sdk.checks import Checks
@@ -84,8 +84,6 @@ class ChangeSetCI:
         self.ci_timeout = ""  # what the last wait for CI that timed out said: the checks still running
         self.asks = 0  # the review rounds asked of a person, each its own `prs_ready`
         self.held: Sequence[str] = ()  # the reasons `hold_for_approval` added: replaced by the current ones on an ask
-        # approvals of PRs whose CI still waits for a deployment approval: they merge once it settles green
-        self.approved: dict[tuple[str, int], ReviewEvent] = {}
         self.undescribed = True  # the change moved since the `redescribe` step last ran; a clean base merge moves none
         self.concerns: list[str] = []  # why a person reviews, from that step: an unmet criterion, or no usable answer
         self.unmet = False  # it found a criterion unmet: the change waits for a person, even under `merge_all`
@@ -149,9 +147,9 @@ class ChangeSetCI:
             failed = [(pr, r) for pr, r in results if r.outcome != StepOutcome.PASSED]
             if not failed:
                 return "passed"
-            if any(r.outputs.get("conflict") for _, r in failed):
+            if any(CIOutputs.of(r).conflict for _, r in failed):
                 return "conflict"
-            if stuck := [r.summary for _, r in failed if r.outputs.get("timed_out")]:
+            if stuck := [r.summary for _, r in failed if CIOutputs.of(r).timed_out]:
                 self.ci_timeout = "; ".join(stuck)
                 return "timed_out"  # a fix cannot make a stuck CI finish
             if fixes == limit:

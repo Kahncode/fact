@@ -24,7 +24,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 async def test_scheduler_start_refused_once_the_task_has_a_run(app: FastAPI, client: AsyncClient) -> None:
     fake = FailingClient(RPCError("down", RPCStatusCode.UNAVAILABLE, b""))
-    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    app.state.temporal = Connection(fake)
     await connect_runner(app.state)
     assert (await start(client, task_key="gh:acme/app#6", scheduled=True)).status_code == HTTPStatus.BAD_GATEWAY
     started = await start(client, task_key="gh:acme/app#6", scheduled=True)  # the failed start does not count
@@ -48,7 +48,7 @@ FULL = "runner pool acme/local max_concurrent_runs 1 reached"
 
 
 async def test_scheduled_start_refused_when_its_pool_is_full(app: FastAPI, client: AsyncClient) -> None:
-    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(FailingClient())
     await connect_runner(app.state)
     assert (await start(client, task_key="gh:acme/app#4", scheduled=True)).status_code == HTTPStatus.CREATED
 
@@ -60,7 +60,7 @@ async def test_scheduled_start_refused_when_its_pool_is_full(app: FastAPI, clien
 
 
 async def test_scheduled_start_refused_while_its_project_is_paused(app: FastAPI, client: AsyncClient) -> None:
-    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    app.state.temporal = Connection(FailingClient())
     assert (await client.post(f"/api/v1/projects/{PROJECT}/pause")).status_code == HTTPStatus.OK
     scheduled = await start(client, task_key="gh:acme/app#6", scheduled=True)
     assert scheduled.status_code == HTTPStatus.CONFLICT, scheduled.text

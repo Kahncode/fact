@@ -1,39 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
-import { editQuery, useStartEdit } from "@/api/edit-queries";
-import { AgentSplitButton } from "@/components/agent-prompt/agent-split-button";
-import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
+import { editQuery } from "@/api/edit-queries";
+import { AI_EDIT } from "@/components/agent-prompt/default-messages";
 import { Icon } from "@/components/icons";
-import { AdminOnly } from "@/components/settings/edit-button";
-import { useOpenEdit } from "@/components/settings/use-open-edit";
-import { ActionError } from "@/components/ui/action-error";
+import { EditButton } from "@/components/settings/edit-button";
 import { EDIT_CHAT } from "@/lib/chats";
 
-// Settings' AI edit (docs/spec/ui-chats.md, AI edit): an admin's button that starts the project's edit,
-// or continues it (a draft resumes, an open PR gets a new session on its branch), then opens its chat, where the agent
-// speaks first; a running edit is only opened. With the person's agent, its prompt asks for the same. Beside it, the
-// project's one edit while there is one: Edit in review: PR #n (the PR on GitHub) or Draft edit (its chat).
+// Settings' AI edit (docs/spec/ui-chats.md, AI edit): an admin's button that starts the project's edit
+// (`EditButton`), or opens the one it has, going, a draft or in review. Beside it, the project's one edit while there is
+// one: Edit in review: PR #n (the PR on GitHub) or Draft edit (its chat).
 
 export function AiEdit({ project }: { project: string }) {
   const current = useQuery(editQuery(project)).data;
-  const start = useStartEdit(project);
-  const open = useOpenEdit(project);
-  const edit = useAgentStart({
-    label: "AI edit",
-    project,
-    chat: { chat: "edit" },
-    inFact: () => {
-      if (current?.state === "running") open();
-      else
-        start.mutateAsync({ message: "" }).then(
-          () => {
-            open();
-          },
-          () => undefined,
-        );
-    },
-  });
   return (
     <>
       {current?.pr ? (
@@ -57,18 +36,14 @@ export function AiEdit({ project }: { project: string }) {
           </Link>
         )
       )}
-      <AdminOnly>
-        {(disabled) => (
-          <AgentSplitButton
-            label="AI edit"
-            start={edit}
-            size="sm"
-            disabled={disabled}
-            pending={start.isPending}
-          />
-        )}
-      </AdminOnly>
-      <ActionError error={start.error} what="start the AI edit" className="basis-full" />
+      <EditButton
+        project={project}
+        label="AI edit"
+        message={AI_EDIT}
+        about={{}}
+        variant="default"
+        size="sm"
+      />
     </>
   );
 }

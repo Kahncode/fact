@@ -29,7 +29,7 @@ def _windows_console_takes_colors() -> bool:
     """Turn on ANSI codes in the console stdout is (an older one has them off); whether it takes them."""
     import ctypes  # noqa: PLC0415 (Windows only)
 
-    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32 = ctypes.WinDLL("kernel32")  # ty: ignore[missing-attribute] - Windows only
     kernel32.GetStdHandle.restype = ctypes.c_void_p
     handle, mode = ctypes.c_void_p(kernel32.GetStdHandle(_STDOUT_HANDLE)), ctypes.c_uint32()
     if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):

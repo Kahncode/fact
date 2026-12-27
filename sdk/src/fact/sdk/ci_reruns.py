@@ -31,6 +31,7 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import FILE_FOLLOW_UPS, READ_OPEN_TASKS, RECORD_STEP_OUTCOME, RERUN_CI
+    from fact.core.ci_outputs import CIOutputs
     from fact.core.ci_reruns import RerunCIInput, RerunCIResult, RerunJob, TemporaryCause, temporary_cause
     from fact.core.enums import HumanNeed, StepOutcome
     from fact.core.flaky_tests import FlakyFiling, FlakyOccurrence, flaky_filing, rerun_append
@@ -62,21 +63,20 @@ def rerun_jobs(failed: Failed) -> tuple[list[RerunJob], list[str]]:
     jobs: list[RerunJob] = []
     others: list[str] = []
     for pr, step in failed:
-        failures = step.outputs.get("failures")
-        if not isinstance(failures, list) or not failures:
+        failures = CIOutputs.of(step).failures
+        if not failures:
             others.append(f"CI on {pr.url}")
             continue
         for f in failures:
-            name = str(f.get("name") or "")
-            if isinstance(f.get("job_id"), int) and not f.get("rejected"):
-                jobs.append(RerunJob(repo=pr.repo, job_id=f["job_id"], name=name, url=str(f.get("url") or "")))
+            if f.job_id is not None and not f.rejected:
+                jobs.append(RerunJob(repo=pr.repo, job_id=f.job_id, name=f.name, url=f.url))
             else:
-                others.append(name)
+                others.append(f.name)
     return jobs, others
 
 
 def with_note(result: StepResult, note: str) -> StepResult:
-    """Return the blocked result with `note` added to what a person is asked (`fact.sdk.asking.need_of`)."""
+    """Return the blocked result with `note` added to what a person is asked (`fact.sdk.needs.need_of`)."""
     outputs = dict(result.outputs)
 
     def text(name: str) -> str:
@@ -143,8 +143,9 @@ class CIRerunSteps(Component):
             outputs = {**rerun.result.outputs, "ci_passed": passed}
             spec = StepOutcomeInput(run_id=run.input.run_id, step_id=rerun.result.step_id, outputs=outputs)
             await run.record(RECORD_STEP_OUTCOME, spec)
-        ended = not any(r.outputs.get("timed_out") for _, r in results)
-        failing = {str(f.get("name")) for _, r in results for f in _failures(r)}
+        read = [CIOutputs.of(r) for _, r in results]
+        ended = not any(ci.timed_out for ci in read)
+        failing = {f.name for ci in read for f in ci.failures}
         appends = [rerun_append(k, s, passed=passed or (ended and s.job not in failing)) for k, s in rerun.filed]
         if appends:
             await self._write(FlakyFiling(appends=appends))
@@ -169,7 +170,7 @@ class CIRerunSteps(Component):
         except ActivityError as exc:  # filed as new: an idea too many beats a flake lost
             workflow.logger.warning("open tasks not read for the flaky tests: %s", exc.cause or exc)
             open_tasks = OpenTasks()
-        names = {str(f.get("url")): (pr, str(f.get("name"))) for pr, r in self.failed for f in _failures(r)}
+        names = {f.url: (pr, f.name) for pr, r in self.failed for f in CIOutputs.of(r).failures}
         filed: list[tuple[str, FlakyOccurrence]] = []
         for test in cause.flaky_tests:
             pr, job = names.get(test.job_url, (self.failed[0][0], test.job_url or "an unnamed job"))
@@ -208,8 +209,3 @@ class CIRerunSteps(Component):
         if written.created or written.appended:
             await run.lifecycle.record_tasks(written.created, written.appended)
         return written
-
-
-def _failures(result: StepResult) -> list[dict]:
-    failures = result.outputs.get("failures")
-    return [f for f in failures if isinstance(f, dict)] if isinstance(failures, list) else []

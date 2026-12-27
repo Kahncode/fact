@@ -12,7 +12,7 @@ the runs are pinned to, so a worker on an empty disk serves them again until the
 from datetime import datetime
 
 from fact.core.agent_docs import docs_url
-from fact.core.enums import RunStatus
+from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.fact_check import FACT_REF, check_line
 from fact.core.factory_sha import UNKNOWN as UNKNOWN_SHA
 from fact.core.generations import SHORT_SHA
@@ -21,11 +21,9 @@ from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from fact.core.version_models import FactoryVersion
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import NotNullable, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 
 
 class PinnedOut(BaseModel):
@@ -139,9 +137,9 @@ async def version(
     """Return the API's version and every version with open runs, with the project versions they are pinned to."""
     rows = (
         await session.execute(
-            select(Project.name, Run.worker_version, Run.home_sha, Run.config_version, Run.built_in)
+            select(Project.name, NotNullable(Run.worker_version), Run.home_sha, Run.config_version, Run.built_in)
             .join(Project, Project.id == Run.project_id)
-            .where(Run.status.in_(OPEN), Run.worker_version.is_not(None))
+            .where(Run.status.in_(OPEN_RUN_STATUSES), Run.worker_version.is_not(None))
         )
     ).all()
     known = await _recorded(session, {row.worker_version.partition("+")[0] for row in rows})

@@ -31,11 +31,12 @@ from fact.api.routers.human import force_stop
 from fact.api.routers.run_start import RunStart, start_task
 from fact.api.scheduler import start_ready
 from fact.api.temporal import connect_temporal, run_client
-from fact.api.upgrade_hold import aware, is_open, latest, project_hold
+from fact.api.upgrade_hold import is_open, latest, project_hold
 from fact.api.versions import current_build
 from fact.core.activity_contract import workflow_queue
 from fact.core.builtin_workflows import builtin_queue
-from fact.core.enums import RunOutcome, RunStatus
+from fact.core.db import changed_rows
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome
 from fact.core.generations import SHORT_SHA
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -43,7 +44,7 @@ from fact.core.models import Project, Run
 from fact.core.temporal_namespaces import project_namespace
 from fact.core.version_models import BreakingUpgrade, FactoryVersion, UpgradeRestart
 from fastapi import HTTPException
-from sqlalchemy import or_, select, update
+from sqlalchemy import NotNullable, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
@@ -51,7 +52,6 @@ from temporalio.service import RPCError
 
 log = get_logger(__name__)
 
-OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 DRAIN_LIMIT, BREAKING = "drain_limit", "breaking"  # `UpgradeRestart.cause`
 # the stop's reason by cause, which the run's handoff note carries
 REASONS = {DRAIN_LIMIT: "upgrade", BREAKING: "breaking upgrade"}
@@ -93,7 +93,7 @@ def _unserved(project: Project, upgrade: BreakingUpgrade | None) -> bool:
     """Whether the project is not recorded as served since the last breaking upgrade ended (`upgrade_hold`)."""
     if upgrade is None or upgrade.ended_at is None:
         return False
-    return project.served_at is None or aware(project.served_at) < aware(upgrade.ended_at)
+    return project.served_at is None or project.served_at < upgrade.ended_at
 
 
 async def _current(state: State, project: str) -> set[bool]:
@@ -117,9 +117,9 @@ async def _current(state: State, project: str) -> set[bool]:
 async def _superseded(session: AsyncSession) -> dict[str, datetime | None]:
     """Each recorded version's short SHA to when it stopped being current, and `""` to the earliest `current_at`."""
     versions = (await session.scalars(select(FactoryVersion))).all()
-    found = {v.factory_sha[:SHORT_SHA]: None if v.superseded_at is None else aware(v.superseded_at) for v in versions}
+    found = {v.factory_sha[:SHORT_SHA]: v.superseded_at for v in versions}
     # a version the API never recorded is older than every one it did: it stopped being current by the first one
-    found[""] = min((aware(v.current_at) for v in versions), default=None)
+    found[""] = min((v.current_at for v in versions), default=None)
     return found
 
 
@@ -127,11 +127,11 @@ async def _drained(state: State, session: AsyncSession, project_id: int) -> list
     """Return the project's open runs past the drain limit on an older version, not asked to stop yet: id, built in."""
     current, _ = state.factory_version
     query = (
-        select(Run.id, Run.built_in, Run.worker_version)
+        select(Run.id, Run.built_in, NotNullable(Run.worker_version))
         .outerjoin(UpgradeRestart, UpgradeRestart.run_id == Run.id)
         .where(
             Run.project_id == project_id,
-            Run.status.in_(OPEN),
+            Run.status.in_(OPEN_RUN_STATUSES),
             Run.worker_version.is_not(None),
             ~Run.worker_version.startswith(f"{current[:SHORT_SHA]}+", autoescape=True),
             UpgradeRestart.run_id.is_(None),
@@ -201,7 +201,7 @@ async def move_on(state: State, run_id: str, *, restarts: bool) -> bool:
         restart, run = await session.get(UpgradeRestart, run_id), await session.get(Run, run_id)
         if restart is None or run is None:
             return False
-        if run.status in OPEN:
+        if run.status in OPEN_RUN_STATUSES:
             await _terminate_late(state, session, restart, run)
             return False
         return restarts and await _start_again(state, session, restart, run)
@@ -212,9 +212,9 @@ async def _claim(session: AsyncSession, run_id: str) -> bool:
     now = utcnow()
     free = or_(UpgradeRestart.claimed_at.is_(None), UpgradeRestart.claimed_at < now - CLAIM_LEASE)
     query = update(UpgradeRestart).where(UpgradeRestart.run_id == run_id, UpgradeRestart.done_at.is_(None), free)
-    taken = await session.execute(query.values(claimed_at=now).execution_options(synchronize_session=False))
+    taken = await changed_rows(session, query.values(claimed_at=now).execution_options(synchronize_session=False))
     await session.commit()
-    return taken.rowcount == 1
+    return taken == 1
 
 
 async def _release(session: AsyncSession, run_id: str, **recorded: object) -> None:
@@ -227,7 +227,7 @@ async def _release(session: AsyncSession, run_id: str, **recorded: object) -> No
 async def _terminate_late(state: State, session: AsyncSession, restart: UpgradeRestart, run: Run) -> None:
     """Terminate a run not stopped within the stop limit: in Temporal, with no worker; tried again at the next call."""
     limit, run_id, reason = state.settings.upgrade.stop_limit, run.id, REASONS[restart.cause]
-    if restart.forced_at is not None or utcnow() - aware(restart.stop_at) < limit or not await _claim(session, run_id):
+    if restart.forced_at is not None or utcnow() - restart.stop_at < limit or not await _claim(session, run_id):
         return
     try:
         client = await run_client(state.temporal, session, run)

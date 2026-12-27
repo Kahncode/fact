@@ -59,7 +59,7 @@ Before each step that needs the runner (an agent session, the checks, a script),
 The pause holds every run in its pool but two:
 
 - a run a person started at or after the pause's `since`, which still takes an unpaused connected pool first when it asks for a slot;
-- a run with a light workspace (planning, AI edit, a gate's chat), which never asks, and gets its slot past the cap and the pause. One that is not a chat and raised a [runner configuration error](#runner-configuration-errors) asks for its slot as any run does.
+- a run with a light workspace (planning, AI edit, a gate's chat, a chat on results), which never asks, and gets its slot past the cap and the pause. One that is not a chat and raised a [runner configuration error](#runner-configuration-errors) asks for its slot as any run does.
 
 A restart is held whenever it started: the run an upgrade, or the recovery of a lost run, starts in place of one it stopped is the factory's start (`started_by` `scheduler`, trigger `restart`), as no person chose to spend. Its start only [asks for its slot](scheduler.md#slots), so it prepares nothing until a pool takes it, and then goes on from its branch with its PR and handoff note. Whoever restarts it looks up no pool: it sends `restart_of`, and the hold is read from the run's own project.
 

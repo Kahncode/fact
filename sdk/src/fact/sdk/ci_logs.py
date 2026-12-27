@@ -16,6 +16,7 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import WRITE_CI_LOGS
     from fact.core.change_set_inputs import CILogsInput
+    from fact.core.ci_outputs import CIOutputs
     from fact.core.types import PRRef, StepResult
 
 if TYPE_CHECKING:
@@ -26,11 +27,9 @@ def log_refs(failed: Sequence[tuple[PRRef, StepResult]]) -> list[str]:
     """Return the artifact key of each failed job's whole log, in order, each once."""
     refs: list[str] = []
     for _, step in failed:
-        jobs = step.outputs.get("failures")
-        for job in jobs if isinstance(jobs, list) else []:
-            ref = job.get("log_ref") if isinstance(job, dict) else None
-            if isinstance(ref, str) and ref not in refs:
-                refs.append(ref)
+        for job in CIOutputs.of(step).failures:
+            if job.log_ref is not None and job.log_ref not in refs:
+                refs.append(job.log_ref)
     return refs
 
 

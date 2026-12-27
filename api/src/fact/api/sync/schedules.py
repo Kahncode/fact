@@ -38,7 +38,8 @@ log = get_logger(__name__)
 
 def _fill(row: MirroredTask, file: ScheduleFile, config: ScheduleConfig, project: str, now: datetime) -> None:
     row.project, row.repo, row.minimal = project, None, False
-    row.title, row.state, row.close_reason = config.title, "open", None
+    row.reopen()  # every pass: a row already open is unchanged
+    row.title = config.title
     row.priority, row.work_type, row.complexity = config.priority, config.type, config.complexity
     row.cron, row.workflow, row.body, row.prompt = config.cron, config.workflow, config.body, config.prompt
     row.source_path = file.path

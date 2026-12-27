@@ -39,7 +39,9 @@ class TemporalConnection:
                 )
             wanted = namespace or first
             if wanted not in self._clients:
-                self._clients[wanted] = Client(**{**self._clients[first].config(), "namespace": wanted})
+                config = self._clients[first].config()  # a copy
+                config["namespace"] = wanted
+                self._clients[wanted] = Client(**config)
             return self._clients[wanted]
 
 

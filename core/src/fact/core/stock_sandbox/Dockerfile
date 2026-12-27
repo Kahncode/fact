@@ -4,8 +4,8 @@
 # git and git-lfs for the clones (a light run's from the runner's repository cache, mounted read-only at /repos; fact
 # fills it in a container of its own from this image, which gives the volume /repos' owner the first time), a compiler
 # toolchain (build-essential) for the packages a repository installs, Node and the CLIs of the harnesses fact ships
-# (Claude Code, Codex, Pi) for the agent sessions, Python and uv for a repository's commands and onboarding's scripts
-# (`uvx ... fact-scaffold`, `fact-check`). No database, browser or other language: a project that needs one adds it in
+# (Claude Code, Codex, Pi) for the agent sessions, Python and uv for a repository's commands and AI edit's check
+# (`fact-check`). No database, browser or other language: a project that needs one adds it in
 # its own image. The worker runs everything as `fact` (uid 1000) in /workspace, a Docker volume.
 # Nothing is pinned but the major versions of Ubuntu, Node and Python: each build takes the latest uv, harness CLIs and
 # Ubuntu packages, and a runner builds it again, without Docker's cache, once it is a week old.

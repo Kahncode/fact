@@ -43,6 +43,7 @@ from fact.core.activity_contract import (
     PREPARE_CHAT,
     PREPARE_WORKSPACE,
     PUSH_BRANCH,
+    READ_COMPARISON,
     READ_EXPERIMENT,
     READ_OPEN_TASKS,
     READ_POOL_HOLD,
@@ -78,6 +79,7 @@ from fact.core.activity_contract import (
     WORKTREE_STATES,
     WRITE_CI_LOGS,
     WRITE_HANDOFF,
+    WRITE_RESULTS,
 )
 
 HEARTBEAT_INTERVAL = timedelta(seconds=30)  # the worker heartbeats every running activity this often
@@ -185,6 +187,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     UPDATE_CHANGE_SET: _EXTERNAL,
     DESCRIBE_CHANGE_SET: ActivitySpec("workspace", CONTROL_DURATION),  # reads the project's template in its clone
     WRITE_CI_LOGS: ActivitySpec("workspace", CONTROL_DURATION),  # downloads, then a write through the runner each
+    WRITE_RESULTS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the API, then writes through the runner
     WAIT_FOR_CI: _CONTROL,  # one poll (and the failed jobs' logs once CI is over): no activity is held for the wait
     # each attempt one round of polls over the open PRs; the run passes what is left of its 30 days
     WAIT_FOR_REVIEW: ActivitySpec("control", REVIEW_TIMEOUT, POLL_RETRY, attempt_duration=CONTROL_DURATION),
@@ -213,6 +216,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RECORD_SCORES: _CONTROL,
     # the run's own bookkeeping, which a dry run writes too: the analysis counts only live runs
     RECORD_EXPOSURE: _CONTROL,
+    READ_COMPARISON: _CONTROL,  # reads only
     READ_EXPERIMENT: _CONTROL,  # reads only
     COLLECT_COMMENTS: _CONTROL,
     POST_REPLIES: _EXTERNAL,

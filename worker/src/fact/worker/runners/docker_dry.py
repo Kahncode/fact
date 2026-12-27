@@ -9,7 +9,6 @@ GitHub token (`WorkspaceHandle.dry`). The refresh's fetch alone gets a read toke
 """
 
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 
 from fact.core.runner_settings import RunnerPool
@@ -35,7 +34,7 @@ async def dry_clones(  # noqa: PLR0913, PLR0917 - the run's parts, then where it
     full_names = [repo.full_name for repo in spec.repos]
     volume = repos_volume(pool.name, full_names)
     await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_REPOS}=true", volume])
-    checkouts = [replace(cached_checkout(spec, r, remote_url(r.full_name)), blobless=False) for r in spec.repos]
+    checkouts = [cached_checkout(r, remote_url(r.full_name)) for r in spec.repos]
     container = docker_cli.cache_container(spec.run_id)
     workspace = docker_cli.volume_name(spec.run_id)
     async with lock(lock_dir, volume):

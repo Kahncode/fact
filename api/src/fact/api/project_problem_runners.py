@@ -1,7 +1,12 @@
-"""A project's `runner_problem` cases: one per runner of its pools that has one (`fact.api.project_problems`, case 5)."""
+"""
+A project's `runner_problem` cases: one per runner of its pools that has one (`fact.api.project_problems`, case 5).
+
+A runner held because no version of the project runs on it (`not_running_hold`) is not one while GitHub refuses fact
+the project's repository: `access_refused` says why, and the runner's own hold would only point at its log.
+"""
 
 from fact.api.project_problem_model import ProblemCase, ProblemState, ProjectProblem, problem_of, refusal_of
-from fact.core.capacity import RunnerSeen
+from fact.core.capacity import RunnerSeen, not_running_hold
 from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.models import Notification
 from fact.core.refusals import MACHINE_REFUSED
@@ -15,8 +20,9 @@ MACHINE_PROBLEMS = {
 MACHINE_PROBLEM = "it cannot load the project"
 
 
-def runner_problems(state: ProblemState) -> list[ProjectProblem]:
+def runner_problems(state: ProblemState, *, access_refused: bool = False) -> list[ProjectProblem]:
     """One problem per machine of the project's pools that has one: its refusals first, else what its heartbeat says."""
+    explained = not_running_hold(state.project) if access_refused else None
     if not state.pools:
         return []
     refused: dict[str, Notification] = {}
@@ -37,7 +43,8 @@ def runner_problems(state: ProblemState) -> list[ProjectProblem]:
         " The project's other runners carry on." if working else " Nothing in this project runs on it in the meantime."
     )
     found = []
-    for machine in sorted(set(refused) | set(held)):
+    shown = {machine for machine, runner in held.items() if runner.hold != explained}
+    for machine in sorted(set(refused) | shown):
         if (item := refused.get(machine)) is not None:
             cause = item.dedupe_key.rsplit(":", 1)[-1]
             problem = MACHINE_PROBLEMS.get(cause, MACHINE_PROBLEM)

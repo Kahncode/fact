@@ -110,7 +110,13 @@ test("the tabs run from the step's transcript to its output, the answer a card w
 });
 
 test("a step that ended without an answer shows its outcome and its last message", async () => {
-  const step = { ...STEP, outcome: "failed_error", outputs: {}, tokens_in: 5000, tokens_out: 50 };
+  const step = {
+    ...STEP,
+    outcome: "failed_error" as const,
+    outputs: {},
+    tokens_in: 5000,
+    tokens_out: 50,
+  };
   showTranscript({ step });
 
   fireEvent.click(await screen.findByRole("tab", { name: "Output" }));

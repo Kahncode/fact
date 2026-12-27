@@ -10,7 +10,7 @@ Every caller reaches a project's tasks through the async `TaskSource` protocol (
 
 A GitHub source uses the access passed as `app` (a run's control activities pass their run-scoped access), else the process's shared App. An App that is not configured raises `GitHubAppConfigError`.
 
-`source_for` never returns the internal source. `key_source` (`api/src/fact/api/task_sources.py`) routes a key to its source, whichever it is, for the holds, Run now's release and a forced stop.
+`source_for` never returns the internal source. `key_source` (`api/src/fact/api/task_sources.py`) routes a key to its source, whichever it is, for the holds and a forced stop.
 
 No source lists tasks for the scheduler. The scheduler picks from the mirror, then reads each candidate from its source before starting it.
 

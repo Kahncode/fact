@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import type { Status } from "@/lib/status";
+import { isHumanTask, isMarkedPlanned } from "@/lib/task-labels";
 import { STATUS_LABELS, STATUS_TONES, type TaskStatusName } from "@/lib/task-states";
 
 // A task's one state (docs/spec/ui-tasks.md, Task state), the same on the Tasks list, its page and the
@@ -66,6 +67,8 @@ export function runWords(run: TaskRun): string {
       return "Waiting for review";
     case "ci":
       return "Waiting for CI";
+    case "deployment":
+      return "Waiting for a deployment approval";
     default:
       break;
   }
@@ -74,7 +77,7 @@ export function runWords(run: TaskRun): string {
   return run.stage?.label ?? "Running";
 }
 
-/** The state of a task while a run of it goes: Planning, Needs you at a gate, In review, else Running. */
+/** The state of a task while a run of it goes: Planning, Needs you at a gate or a deployment approval, In review, else Running. */
 function goingStatus(run: TaskRun): TaskStatus {
   const runId = run.id;
   if (run.trigger === "plan") return status("planning", undefined, runId);
@@ -83,6 +86,8 @@ function goingStatus(run: TaskRun): TaskStatus {
       return status("needs_you", text("waiting for you"), runId);
     case "review":
       return status("in_review", openPR(run), runId);
+    case "deployment":
+      return status("needs_you", text("waiting for a deployment approval"), runId);
     case "ci":
       return status("running", openPR(run) ?? text("waiting for CI"), runId);
     default:
@@ -109,14 +114,14 @@ function needsYouDetail(task: Task): StatusDetail {
     return text(`failed ${String(task.failed_runs)} times in a row`);
   }
   const prClosed = run.prs?.some((pr) => pr.state === "closed");
-  const ended: Record<string, string> = {
+  const ended: Record<Schemas["RunOutcome"], string> = {
     stopped: "run stopped",
     needs_human: "run needs you",
     failed: "run failed",
     nothing_to_do: "nothing to do",
     succeeded: prClosed ? "PR closed" : "PR not merged",
   };
-  return text(ended[run.outcome ?? ""] ?? "run ended");
+  return text(run.outcome ? ended[run.outcome] : "run ended");
 }
 
 /** The words of a hold that is not a person's: a ready task's detail line. */
@@ -208,18 +213,9 @@ function stateStatus(task: Task): TaskStatus {
   }
 }
 
-/** Whether the task is a human task (`type:human`): only a person does it, and it waits planned until it is due. */
-function isHumanTask(task: Pick<Task, "labels">): boolean {
-  return task.labels.some((label) => label.toLowerCase() === "type:human");
-}
-
-const PLANNED_LABEL = "fact:planned";
-
 /** Whether the task is a scheduled task a person switched off: `fact:planned` on its row, so it ignores its fires. */
 export function isScheduleOff(task: Pick<Task, "labels" | "schedule">): boolean {
-  return (
-    Boolean(task.schedule) && task.labels.some((label) => label.toLowerCase() === PLANNED_LABEL)
-  );
+  return Boolean(task.schedule) && isMarkedPlanned(task);
 }
 
 /** The task's state. `after` places a held task in Next up optimistically, once the tasks it names finish. */

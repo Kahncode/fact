@@ -89,9 +89,38 @@ function RedLine({ problem }: { problem: Problem }) {
   );
 }
 
+/** A repository GitHub refuses fact: its Inbox item, which leads to Check access, then the error. */
+function AccessLine({ project, problem }: { project: string; problem: Problem }) {
+  return (
+    <>
+      <CodeSpans text={problem.headline} />
+      {problem.notification_id != null && (
+        <>
+          {" "}
+          <Link
+            to="/projects/$project/inbox"
+            params={{ project }}
+            search={{ item: problem.notification_id }}
+            className="text-sage-ink hover:underline"
+          >
+            See the refusal
+          </Link>
+        </>
+      )}
+      {problem.error && (
+        <>
+          {": "}
+          <CodeSpans text={problem.error} />
+        </>
+      )}
+    </>
+  );
+}
+
 export function ProblemLine({ project, problem }: { project: string; problem: Problem }) {
   const { headline, file, error } = problem;
   if (problem.case === "project_paused") return <PausedLine project={project} problem={problem} />;
+  if (problem.case === "access_refused") return <AccessLine project={project} problem={problem} />;
   if (problem.case === "default_branch_red") return <RedLine problem={problem} />;
   if (problem.case === "pool_reserve" && problem.paused_until && problem.pool) {
     const pool = problem.pool.split("/").at(-1) ?? problem.pool;

@@ -47,7 +47,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitH
 async def temporal(app: FastAPI, github: MirrorGitHub) -> FakeTemporal:
     """One ready issue, whose `route` call a worker took and did not answer in time."""
     github.add(1, "fact:ready")
-    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
     fake = FakeTemporal()
     fake.route = lambda _task: TimeoutError()
     app.state.temporal = fake
@@ -101,7 +101,7 @@ async def test_a_call_that_failed_holds_the_task_and_is_not_read_again(
 
     github.issues[1].labels.remove("fact:needs-human")  # a person releases it: the hook is called again
     await changed_since(app)
-    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))
     await start_next(app.state, PROJECT)
     assert (len(temporal.calls), temporal.started) == (2, [RUN])
 

@@ -148,3 +148,34 @@ async def test_a_newer_refusal_resolves_the_older_ones_of_its_project_alone(clie
 
     left = {n["dedupe_key"] for n in (await client.get("/api/v1/notifications")).json()["items"]}
     assert left == {"version_refused:acme-two:1:", "version_refused:acme:2:"}
+
+
+async def test_a_deployment_approval_resolves_once_its_job_no_longer_holds_the_merge(client: AsyncClient) -> None:
+    run_id = await _run(client)
+    step = {"stage_id": "wait_for_review", "executor": "gate", "started_at": "2026-11-01T00:00:00Z"}
+
+    async def ask(key: str) -> None:
+        await _notify(client, run_id, "deployment_approval", f"deployment_approval:{key}")
+
+    async def wait(attempt: int, status: str, details: dict[str, Any]) -> None:
+        step_id = (await client.post(f"/api/v1/runs/{run_id}/steps", json={**step, "attempt": attempt})).json()["id"]
+        body = {"status": status, "outputs": {"gate_id": f"wait_for_review-{attempt}", "details": details}}
+        await _patch(client, f"/steps/{step_id}", body | ({"outcome": "passed"} if status == "finished" else {}))
+
+    await ask("a/b#1:old:plan")
+    await ask("a/b#1:new:plan")  # the head moved and its job waits again: the newer one replaces it
+    await ask("a/b#2:two:plan")
+    await ask("a/b#12:six:plan")
+    assert await _inbox(client) == {
+        f"deployment_approval:{k}" for k in ("a/b#1:new:plan", "a/b#2:two:plan", "a/b#12:six:plan")
+    }
+
+    await wait(1, "waiting", {"pr_heads": ["a/b#1:new", "a/b#2:pushed", "a/b#12:six"]})  # #2's head moved
+    assert await _inbox(client) == {"deployment_approval:a/b#1:new:plan", "deployment_approval:a/b#12:six:plan"}
+
+    await wait(2, "finished", {"review_event_types": ["approval_settled"], "approval_ended_prs": ["a/b#1"]})
+    assert await _inbox(client) == {"deployment_approval:a/b#12:six:plan"}
+
+    body = {"output_type": "change_set", "state": "merged", "data": {"prs": []}}
+    assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=body)).status_code == HTTPStatus.OK
+    assert await _inbox(client) == set()

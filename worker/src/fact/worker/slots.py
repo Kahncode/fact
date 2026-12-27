@@ -28,6 +28,7 @@ import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from fact.core.atomic_files import write_whole
 from fact.core.logging import get_logger
 from fact.worker.machine_slots import Gate, MachineSlots, Poll
 from temporalio.client import Client, WorkflowExecutionStatus
@@ -81,10 +82,7 @@ class Slots:
         return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
 
     def _write(self) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.held, sort_keys=True), encoding="utf-8")
-        tmp.replace(self._path)
+        write_whole(self._path, json.dumps(self.held, sort_keys=True))
 
     @property
     def polls_waiting(self) -> int:

@@ -29,14 +29,14 @@ CONTAINER_START_MS = 1200
 
 def _timed(spec: AgentStepInput, result: StepResult, step: int, live: set[str]) -> StepResult:
     """Return `result` as the worker's agent step does: its row's id and, for a person's turn, its part of the timings."""
-    outputs = {**result.outputs, "step_id": f"step-{step}"}
+    outputs = dict(result.outputs)
     if spec.message_at is not None:
         resumed = spec.resume_session_id
         cold = TurnStart.COLD_RESUME if resumed else TurnStart.COLD_START
         start = TurnStart.WARM if resumed in live else cold
         outputs[TIMINGS_KEY] = TurnTimings(start_type=start, **AGENT).model_dump(mode="json", exclude_none=True)
     live.add(result.session_id or "")  # its live process stays for the next turn
-    return result.model_copy(update={"outputs": outputs})
+    return result.model_copy(update={"outputs": outputs, "step_id": f"step-{step}"})
 
 
 class TimedTurns(Turns):

@@ -191,12 +191,13 @@ class _Lines:
     """Lines of a process's stdout and (when apart) stderr, until both close; stderr gets a grace after stdout."""
 
     def __init__(self, proc: asyncio.subprocess.Process, remaining: Callable[[], float | None]) -> None:
+        assert proc.stdout is not None  # noqa: S101 - always piped
         self._proc = proc
         self._remaining = remaining
         self._queue: asyncio.Queue[ExecLine | bool] = asyncio.Queue(_QUEUED)
         self._open = {False} | ({True} if proc.stderr is not None else set())
         self._grace_until: float | None = None
-        self.tasks = [asyncio.create_task(_pump(proc.stdout, self._queue, stderr=False))]  # type: ignore[arg-type]
+        self.tasks = [asyncio.create_task(_pump(proc.stdout, self._queue, stderr=False))]
         if proc.stderr is not None:
             self.tasks.append(asyncio.create_task(_pump(proc.stderr, self._queue, stderr=True)))
 

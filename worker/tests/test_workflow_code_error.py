@@ -125,4 +125,4 @@ async def test_temporals_own_errors_keep_their_handling() -> None:
         raise NondeterminismError(msg)
 
     with pytest.raises(NondeterminismError):
-        await run_steps(SimpleNamespace(workflow=SimpleNamespace(fact_steps=steps)))  # type: ignore[arg-type]
+        await run_steps(SimpleNamespace(workflow=SimpleNamespace(fact_steps=steps)))

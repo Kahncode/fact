@@ -26,13 +26,14 @@ import os
 import re
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 from fact.cli.dev_lock import try_lock
 from fact.cli.removal import delete
 from fact.cli.use import PinError, _run, venv_python
 from fact.cli.version_cache import CACHE_SUBDIR
+from fact.core.atomic_files import write_whole
 from fact.core.settings import Settings
 
 VERSIONS_SUBDIR = "versions"
@@ -118,7 +119,7 @@ def find(settings: Settings, sha: str) -> Path | None:
 
 
 @contextlib.contextmanager
-def _install_lock(root: Path, wait_s: float) -> Iterator[None]:
+def _install_lock(root: Path, wait_s: float) -> Generator[None]:
     """Hold `versions/.install.lock`, waiting up to `wait_s` for another install; the OS releases it if this dies."""
     root.mkdir(parents=True, exist_ok=True)
     path = root / LOCK_NAME
@@ -173,7 +174,7 @@ def current_file(settings: Settings) -> Path:
 
 
 def set_current(settings: Settings, sha: str) -> None:
-    current_file(settings).write_text(f"{sha}\n", encoding="utf-8", newline="\n")
+    write_whole(current_file(settings), f"{sha}\n".encode())
 
 
 def current_version(settings: Settings) -> Path:

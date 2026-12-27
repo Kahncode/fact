@@ -5,7 +5,7 @@ Its failures surface as `TaskReadError`.
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
@@ -62,7 +62,7 @@ async def project_files(settings: Settings, ref: ProjectRef) -> tuple[ProjectCon
 
 
 @asynccontextmanager
-async def project_tasks(settings: Settings, ref: ProjectRef) -> AsyncIterator[ProjectTasks | None]:
+async def project_tasks(settings: Settings, ref: ProjectRef) -> AsyncGenerator[ProjectTasks | None]:
     """
     Open the project's task source; None when its `.fact/project.yaml` names none (internal tasks only).
 

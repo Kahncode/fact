@@ -8,16 +8,17 @@ issue's relations are read over REST, so a listing costs a few requests per task
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable, Collection, Coroutine
-from contextlib import AbstractAsyncContextManager
-from typing import Any
+from collections.abc import AsyncIterator, Collection
+from typing import TYPE_CHECKING, Any
 
 import httpx
 from fact.core.github.app_models import split_full_name
 from fact.core.github.pages import pages
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, has_label, is_human_task, label_names
 from fact.core.tasks.views import TaskView, is_running, open_state
-from fact.core.types import Task
+
+if TYPE_CHECKING:
+    from fact.core.tasks.github_issues import GitHubIssuesSource
 
 FACT_PREFIX = "fact:"
 CONCURRENT_READS = 8  # issues whose relations list_open reads at a time
@@ -33,26 +34,16 @@ def issue_url(issue: dict[str, Any], repo: str) -> str:
 
 
 class GitHubIssueViews:
-    repo: str
-    _client: Callable[[str], AbstractAsyncContextManager[httpx.AsyncClient]]
-    _sub_issues: dict[str, list[str]]
-    _remember: Callable[[dict[str, Any], str], str]
-    _issue: Callable[[str], Coroutine[Any, Any, dict[str, Any] | None]]
-    _owns: Callable[[str], bool]
-    _parent: Callable[[str], Coroutine[Any, Any, str | None]]
-    _task: Callable[[httpx.AsyncClient, dict[str, Any]], Coroutine[Any, Any, Task]]
-    _waiting_on: Callable[[Task], Coroutine[Any, Any, tuple[str, ...]]]
-    not_ready_ancestor: Callable[[str], Coroutine[Any, Any, str | None]]
-    is_closed: Callable[[str], Coroutine[Any, Any, bool]]
-
-    async def _open_issues(self, client: httpx.AsyncClient) -> AsyncIterator[dict[str, Any]]:
+    async def _open_issues(self: GitHubIssuesSource, client: httpx.AsyncClient) -> AsyncIterator[dict[str, Any]]:
         owner, name = split_full_name(self.repo)
         for issue in await pages(client, f"/repos/{owner}/{name}/issues?state=open"):
             if is_task_issue(issue):
                 self._remember(issue, self.repo)
                 yield issue
 
-    async def _view(self, client: httpx.AsyncClient, issue: dict[str, Any], running: Collection[str]) -> TaskView:
+    async def _view(
+        self: GitHubIssuesSource, client: httpx.AsyncClient, issue: dict[str, Any], running: Collection[str]
+    ) -> TaskView:
         task = await self._task(client, issue)
         gate = await self.not_ready_ancestor(task.key)
         blocked_by = (*([gate] if gate else []), *await self._waiting_on(task))
@@ -76,7 +67,7 @@ class GitHubIssueViews:
             url=issue_url(issue, self.repo),
         )
 
-    async def _human_waits(self, gate: str | None, blocked_by: tuple[str, ...]) -> bool:
+    async def _human_waits(self: GitHubIssuesSource, gate: str | None, blocked_by: tuple[str, ...]) -> bool:
         """
         Whether a human task is not due yet: an ancestor not ready, or a dependency still open.
 
@@ -87,7 +78,7 @@ class GitHubIssueViews:
             return True
         return any([not await self.is_closed(key) for key in blocked_by])
 
-    async def list_open(self, running: Collection[str] = ()) -> list[TaskView]:
+    async def list_open(self: GitHubIssuesSource, running: Collection[str] = ()) -> list[TaskView]:
         """Every open issue of the repository carrying a `fact:*` label, in GitHub's order (newest first)."""
         gate = asyncio.Semaphore(CONCURRENT_READS)
 
@@ -99,7 +90,7 @@ class GitHubIssueViews:
             issues = [issue async for issue in self._open_issues(client)]
             return list(await asyncio.gather(*(read(client, issue) for issue in issues)))
 
-    async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
+    async def view(self: GitHubIssuesSource, key: str, running: Collection[str] = ()) -> TaskView | None:
         """Issue `key` of this repository, open or closed; None for a PR or another source's key."""
         if not self._owns(key):
             return None

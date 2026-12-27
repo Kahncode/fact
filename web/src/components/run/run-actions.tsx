@@ -7,7 +7,6 @@ import { Icon } from "@/components/icons";
 import { ActionError } from "@/components/ui/action-error";
 import type { IconName } from "@/lib/icons";
 import type { QueuedInstruction } from "@/lib/steering";
-import { LinkifiedText } from "@/components/linkified-text";
 import { InstructionCard } from "@/components/run/instruction-card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -197,24 +196,15 @@ export function QueuedInstructions({
         Queued for the next agent step
       </Heading>
       <ul className="flex flex-col gap-2">
-        {instructions.map((item) =>
-          item.at === undefined ? (
-            <li
-              key={item.key}
-              className="min-w-0 overflow-x-auto rounded-md border border-dashed bg-card px-3 py-2 pb-3 text-sm whitespace-pre"
-            >
-              <LinkifiedText text={item.text} />
-            </li>
-          ) : (
-            <InstructionCard
-              key={item.key}
-              author={item.author}
-              at={item.at}
-              text={item.text}
-              queued
-            />
-          ),
-        )}
+        {instructions.map((item) => (
+          <InstructionCard
+            key={item.key}
+            author={item.author}
+            at={item.at}
+            text={item.text}
+            queued
+          />
+        ))}
       </ul>
     </section>
   );

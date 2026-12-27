@@ -106,6 +106,8 @@ test("a notice says its own title and its message under the task's title", async
     notification({
       ...QUESTION,
       notification_type: "step_notice",
+      informs: true,
+      gate_id: null,
       human_need: null,
       title: "The preview is up",
       body: "It stays for a day.",

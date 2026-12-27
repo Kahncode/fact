@@ -32,18 +32,18 @@ def _spec(tmp_path: Path, steering_id: str = "i1") -> DeliverSteeringInput:
 
 
 def _events(tmp_path: Path) -> Path:
-    folder = Path(harness_files.attempt_folder(RUNNER, _handle(tmp_path), "implement", 1))  # type: ignore[arg-type]
+    folder = Path(harness_files.attempt_folder(RUNNER, _handle(tmp_path), "implement", 1))
     folder.mkdir(parents=True, exist_ok=True)
     return folder / harness_files.EVENTS_FILE
 
 
 def _inbox(tmp_path: Path) -> list[SteeringMessage]:
-    path = Path(harness_files.steering_path(RUNNER, _handle(tmp_path), "implement", 1))  # type: ignore[arg-type]
+    path = Path(harness_files.steering_path(RUNNER, _handle(tmp_path), "implement", 1))
     return [SteeringMessage.model_validate_json(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 async def test_delivery_appends_once_and_returns_when_the_session_took_it(tmp_path: Path) -> None:
-    activities = SteeringActivities(RUNNER, poll_interval_s=0.01)  # type: ignore[arg-type]
+    activities = SteeringActivities(RUNNER, poll_interval_s=0.01)
     taken = MessageEvent(role="user", text="use it", steering_id="i1")
     lines = [MessageEvent(role="assistant", text="working"), taken]
     _events(tmp_path).write_text("".join(event_line(e) + "\n" for e in lines), encoding="utf-8")
@@ -55,13 +55,13 @@ async def test_delivery_appends_once_and_returns_when_the_session_took_it(tmp_pa
 
 
 async def test_delivery_says_no_once_the_harness_ended_without_it(tmp_path: Path) -> None:
-    activities = SteeringActivities(RUNNER, poll_interval_s=0.01)  # type: ignore[arg-type]
+    activities = SteeringActivities(RUNNER, poll_interval_s=0.01)
     _events(tmp_path).with_name(harness_files.RESULT_FILE).write_text("{}", encoding="utf-8")
     assert await ActivityEnvironment().run(activities.deliver_steering, _spec(tmp_path)) is False
 
 
 async def test_what_the_session_took_is_read_from_its_events(tmp_path: Path) -> None:
-    activities = SteeringActivities(RUNNER)  # type: ignore[arg-type]
+    activities = SteeringActivities(RUNNER)
     spec = SteeringDeliveredInput(run_id="r1", handle=_handle(tmp_path), stage_id="implement", attempt=1)
     env = ActivityEnvironment()
     assert await env.run(activities.steering_delivered, spec) == []  # no events file: the harness never started

@@ -88,7 +88,7 @@ class Scorer(FactWorkflow):
         """
         return await self._scoring.checkout(target)
 
-    async def steps(self) -> dict[str, Scores]:  # type: ignore[override] - a scorer returns its scores
+    async def steps(self) -> dict[str, Scores]:  # ty: ignore[incompatible-method-override] - a scorer returns its scores
         """Score `self.targets`: return the scores of each run scored, by run id."""
         raise NotImplementedError
 

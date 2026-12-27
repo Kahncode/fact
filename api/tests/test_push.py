@@ -32,7 +32,16 @@ from run_start_env import finish
 from sqlalchemy import func, select
 from task_repo import PROJECT
 
-IN = {"gate_waiting", "prs_ready", "task_held", "error", "no_runner", "runner_problem", "budget_reached"}
+IN = {
+    "gate_waiting",
+    "prs_ready",
+    "deployment_approval",
+    "task_held",
+    "error",
+    "no_runner",
+    "runner_problem",
+    "budget_reached",
+}
 
 
 async def _say(client: AsyncClient, run_id: str, key: str, author_type: str, author: str) -> None:
@@ -52,11 +61,12 @@ async def test_two_things_waiting_are_one_notification_brought_back_to_one_then_
     app: FastAPI, client: AsyncClient, ada: AsyncClient, service: PushService
 ) -> None:
     await turn_on(service, ada, "laptop")
-    gate = await notify(client, "gate_waiting", "Pick a name")
+    gate = await notify(client, "gate_waiting", "Pick a name", body="implement asks:\nWhich name?")
     await deliver(app.state)
     assert service.take() == []  # it has not waited a minute
     await after_a_minute(app)
-    alone = {"count": 1, "title": "Pick a name", "body": PROJECT, "url": f"/projects/{PROJECT}/inbox?item={gate}"}
+    asks = f"{PROJECT}: implement asks: Which name?"
+    alone = {"count": 1, "title": "Pick a name", "body": asks, "url": f"/projects/{PROJECT}/inbox?item={gate}"}
     assert service.take() == [("laptop", {**alone, "alert": True})]
 
     held = await notify(client, "task_held", "Task held")

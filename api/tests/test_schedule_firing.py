@@ -63,7 +63,7 @@ async def temporal() -> AsyncIterator[Client]:
 
 async def _sync(app: FastAPI, client: Client) -> None:
     connection = LocalTemporal(client)
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60), connection)  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60), connection)
 
 
 async def _fact_schedules(client: Client) -> list[str]:
@@ -140,7 +140,7 @@ async def test_a_sync_that_read_the_project_before_its_pause_leaves_its_schedule
         session.add(MirroredTask(key=KEY, project=PROJECT, cron="0 3 * * *"))
         await session.commit()
 
-        await sync_schedules(session, temporal, PROJECT)  # type: ignore[arg-type]
+        await sync_schedules(session, temporal, PROJECT)
 
     assert temporal.schedules[SCHEDULE_ID].state.paused
 
@@ -235,7 +235,7 @@ async def test_each_projects_schedules_are_in_its_own_namespace_and_one_out_of_r
         await session.commit()
         temporal = PerNamespace("fact-down")
 
-        await sync_schedules(session, temporal)  # type: ignore[arg-type]
+        await sync_schedules(session, temporal)
 
     kept = {n: {i: s.action.args for i, s in c.schedules.items()} for n, c in temporal.clients.items() if c.schedules}
     assert kept == {  # the two share an id, each in its namespace

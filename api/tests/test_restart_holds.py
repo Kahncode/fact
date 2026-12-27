@@ -27,7 +27,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
-from mirror_github import FakeApp
+from mirror_github import FakeApp, MirrorGitHub
 from scheduler_env import (
     BETA,
     BETA_POOL,
@@ -92,7 +92,7 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 @pytest.fixture
 async def temporal(app: FastAPI, acme_app: FakeApp) -> Temporal:
-    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))
     app.state.temporal = Temporal(app.state.factory_version[0])
     await connect_runner(app.state)
     await connect_runner(app.state, BETA_POOL, machine="m2")
@@ -152,7 +152,7 @@ async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_per
     assert (spec.repos, spec.handoff_ref) == (first.repos, handoff_key(stopped))  # its branch, so its PR
     mine = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})
     assert (await _run(client, mine.json()["workflow_id"]))["pool_hold"] is None
-    assert temporal.inputs[mine.json()["workflow_id"]][1].starts_without_slot is False  # type: ignore[attr-defined]
+    assert temporal.inputs[mine.json()["workflow_id"]][1].starts_without_slot is False
     assert temporal.signals == []
 
     clock.now += timedelta(minutes=11)  # the pause ended
@@ -160,6 +160,18 @@ async def test_a_restart_during_a_pause_waits_with_its_branch_and_note_and_a_per
 
     assert temporal.signals == [(RESTART, GRANTED)]
     assert (await _run(client, RESTART))["pool_hold"] is None
+
+
+async def test_a_restart_lifts_the_hold_its_runs_stop_added(
+    app: FastAPI, client: AsyncClient, temporal: Temporal, acme_github: MirrorGitHub
+) -> None:
+    await _stop(app, client, PROJECT)
+    acme_github.add(4, "fact:ready", "fact:needs-human")  # the stopped run held its task
+
+    await _restart(app)
+
+    assert RESTART in temporal.started
+    assert "fact:needs-human" not in acme_github.issues[4].labels
 
 
 async def test_a_restart_waits_for_the_next_day_once_its_project_spent_its_budget(

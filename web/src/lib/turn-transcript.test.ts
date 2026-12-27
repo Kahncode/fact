@@ -12,17 +12,25 @@ const call = (id: string, name: string, input: object = {}): TranscriptEvent => 
 });
 const result = (id: string, output = ""): TranscriptEvent => ({ event: "tool_result", id, output });
 const says = (text: string): TranscriptEvent => ({ event: "message", role: "assistant", text });
-const task = (text: string, at: string): TranscriptEvent => ({
+// The sentence says nothing the views read: the task's fields do.
+const task = (status: string, at: string): TranscriptEvent => ({
   event: "notice",
   notice_type: "background_task",
-  text: `Background task ${text}`,
+  text: "Reworded",
+  background_task: {
+    task_id: "a1",
+    task_type: "agent",
+    task_status: status,
+    description: "Split the files",
+    tool_call_id: "t1",
+  },
   at,
 });
 
 const AGENT = [
   call("t1", "Agent", { description: "Split the files" }),
-  task("started: Split the files (task a1)", "2026-12-16T10:00:00Z"),
-  result("t1", "Async agent launched successfully. agentId: a1"),
+  task("started", "2026-12-16T10:00:00Z"),
+  result("t1", "Async agent launched successfully."),
   { ...call("k1", "Read"), parent_id: "t1" },
 ];
 
@@ -34,7 +42,7 @@ test.each([
   { last: "failed", ended: true, status: "failed" },
   { last: "stopped", ended: true, status: "stopped" },
 ])("a background agent whose last word is $last is $status (ended: $ended)", (each) => {
-  const end = each.last ? [task(`${each.last}: Split (task a1)`, "2026-12-16T10:01:00Z")] : [];
+  const end = each.last ? [task(each.last, "2026-12-16T10:01:00Z")] : [];
   const session = buildTranscript([...AGENT, ...end], undefined, each.ended);
 
   const { background, agents, calls } = turnWork(session);
@@ -56,9 +64,7 @@ test("a turn waits only while it stopped and its background work goes on", () =>
   expect(waits(AGENT)).toBe(false);
   expect(waits(stopped)).toBe(true);
   expect(waits([...stopped, call("t2", "Bash")])).toBe(false); // woken
-  expect(waits([...stopped, task("completed: Split (task a1)", "2026-12-16T10:01:00Z")])).toBe(
-    false,
-  );
+  expect(waits([...stopped, task("completed", "2026-12-16T10:01:00Z")])).toBe(false);
 });
 
 test("the reply is the answer's; words before an answer with another reply are among what it did", () => {

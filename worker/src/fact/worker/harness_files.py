@@ -17,6 +17,7 @@ import binascii
 import json
 from pathlib import Path
 
+from fact.core.atomic_files import write_whole
 from fact.core.harness_protocol import EVENTS_ENV, REQUEST_ENV, RESULT_ENV, HarnessResult, MessageEvent, parse_event
 from fact.core.types import WorkspaceHandle
 from fact.worker.runners.base import ExecExit, ExecLine, Runner, RunnerError
@@ -158,10 +159,7 @@ def _append_local(path: Path, data: bytes) -> None:
 
 def _write_local(path: Path, data: bytes) -> None:
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        partial = path.with_name(f"{path.name}.partial")
-        partial.write_bytes(data)
-        partial.replace(path)
+        write_whole(path, data)
     except OSError as exc:
         msg = f"cannot write {path}: {exc}"
         raise RunnerError(msg) from exc

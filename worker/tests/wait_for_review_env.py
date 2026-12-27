@@ -122,6 +122,7 @@ async def _wait(  # noqa: PLR0913 - the PRs, and what the run handled, owns and 
     *,
     own: tuple[str, ...] = (),
     awaiting: tuple[AwaitedApproval, ...] = (),
+    held: tuple[PRRef, ...] = (),
 ) -> list[ReviewEvent]:
     """Run rounds as Temporal's retries do, one activity attempt each, until one finds an event."""
     activities = ReviewWaitActivities(run_scoped(FakeApi(TOKEN), httpx.MockTransport(fake.handle)))
@@ -132,6 +133,7 @@ async def _wait(  # noqa: PLR0913 - the PRs, and what the run handled, owns and 
         reviews_since=since,
         own_heads=list(own),
         awaiting_approval=list(awaiting),
+        held_approvals=list(held),
     )
     for _ in range(MAX_ROUNDS):
         try:

@@ -40,6 +40,8 @@ test("an open item the list does not hold still opens by its id", async () => {
     notification({
       id: 4,
       notification_type: "run_failed",
+      informs: true,
+      gate_id: null,
       title: "gh:Kahncode/fact#30 failed",
       created_at: new Date().toISOString(),
     }),
@@ -64,6 +66,8 @@ test("a resolved item is never opened by its id: an empty inbox shows empty", as
     notification({
       id: 4,
       notification_type: "run_failed",
+      informs: true,
+      gate_id: null,
       title: "gh:Kahncode/fact#30 failed",
       resolved_at: "2026-11-29T09:00:00Z",
     }),
@@ -80,6 +84,8 @@ test("answering an item opens the next one; a type that hides the opened item op
     notification({
       id: 2,
       notification_type: "run_failed",
+      informs: true,
+      gate_id: null,
       task_key: "gh:Kahncode/fact#31",
       title: "gh:Kahncode/fact#31 failed",
       dedupe_key: "r2:run_failed",
@@ -88,7 +94,7 @@ test("answering an item opens the next one; a type that hides the opened item op
     notification({
       id: 3,
       task_key: "gh:Kahncode/fact#32",
-      title: "gh:Kahncode/fact#32 waits for you at gate needs_human-1 (needs_human)",
+      title: "gh:Kahncode/fact#32 needs your answer",
       dedupe_key: "r3:gate:needs_human-1",
       created_at: new Date(Date.now() - 120_000).toISOString(),
     }),

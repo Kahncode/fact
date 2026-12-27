@@ -49,7 +49,7 @@ from fact.core.enums import (
 )
 from fact.core.models import Run, RunOutputRow, Step
 from fact.core.run_output_keys import MERGE_REVIEW_FIELD
-from sqlalchemy import ColumnElement, and_, case, exists, func, not_, or_, select
+from sqlalchemy import ColumnElement, SQLColumnExpression, and_, case, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -201,7 +201,7 @@ def failed_at(stage_id: str) -> ColumnElement[bool]:
     return failed_stage() == stage_id
 
 
-def attempts(run_id: ColumnElement[Any], stage_id: ColumnElement[Any] | str) -> ColumnElement[Any]:
+def attempts(run_id: SQLColumnExpression[Any], stage_id: SQLColumnExpression[Any] | str) -> ColumnElement[Any]:
     """How many attempts (step rows) the run made of the stage."""
     attempt = aliased(Step)
     found = select(func.count(attempt.id)).where(attempt.run_id == run_id, attempt.stage_id == stage_id)

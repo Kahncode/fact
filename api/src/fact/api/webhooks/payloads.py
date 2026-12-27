@@ -89,8 +89,8 @@ def _paths(commit: object) -> list[str] | None:
     """Return the files a pushed commit added, changed or removed; None when the commit does not say."""
     if not isinstance(commit, dict):
         return None
-    lists = [commit.get(name) for name in _FILE_LISTS]
-    if not all(isinstance(paths, list) for paths in lists):
+    lists = [paths for name in _FILE_LISTS if isinstance(paths := commit.get(name), list)]
+    if len(lists) < len(_FILE_LISTS):
         return None
     return [str(path) for paths in lists for path in paths]
 

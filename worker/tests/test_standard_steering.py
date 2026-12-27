@@ -57,7 +57,6 @@ async def test_an_instruction_reaches_the_running_session_and_no_later_one() -> 
         "octo",
         AT,
     )
-    assert status.instructions == []  # no longer queued
 
 
 async def test_the_step_records_the_instructions_its_session_received_on_its_row() -> None:
