@@ -70,67 +70,29 @@ def test_a_changed_agents_md_runs_its_size_check_alone_even_with_only_docs() -> 
 
 
 @pytest.mark.parametrize(
-    ("paths", "run"),
+    ("paths", "changed"),
     [
-        (["worker/src/fact/worker/slots.py"], ["uv run pytest worker/tests"]),
-        (
-            ["core/src/fact/core/settings.py"],
-            ["uv run pytest core/tests api/tests worker/tests sdk/tests cli/tests harness/tests"],
-        ),
-        (["sdk/src/fact/sdk/checks.py"], ["uv run pytest worker/tests sdk/tests"]),
-        (["api/openapi.json"], ["uv run pytest api/tests"]),
-        (["cli/tests/test_dev.py"], ["uv run pytest cli/tests/test_dev.py"]),
-        (["cli/tests/conftest.py"], ["uv run pytest cli/tests"]),
-        # a changed test file already covered by its package's folder runs once
-        (["api/src/fact/api/app.py", "api/tests/test_auth.py"], ["uv run pytest api/tests"]),
-        (
-            ["worker/tests/test_a.py", "sdk/tests/test_b.py"],
-            ["uv run pytest sdk/tests/test_b.py worker/tests/test_a.py"],
-        ),
-        (["scripts/site_tokens.py"], ["uv run pytest scripts/tests"]),
-        (["scripts/tests/test_site_tokens.py"], ["uv run pytest scripts/tests/test_site_tokens.py"]),
-        (["pyproject.toml"], ["uv run pytest"]),
-        (["uv.lock"], ["uv run pytest"]),
-        (["conftest.py", "worker/src/fact/worker/slots.py"], ["uv run pytest"]),
-        # `test_routes` names the API's tests: it runs with any of them
-        (["api/tests/test_auth.py"], ["uv run pytest api/tests/test_routes.py api/tests/test_auth.py"]),
-        (["web/src/app.tsx", "web/design/tokens.json"], []),
-        (["site/src/pages/index.astro"], []),
+        (["worker/src/fact/worker/slots.py", "pyproject.toml", ".fact/project.yaml"], []),
+        (["cli/tests/test_dev.py", "cli/tests/conftest.py", "cli/src/fact/cli/dev.py"], ["cli/tests/test_dev.py"]),
+        (["testing/test_shard.py", "worker/tests/test_a.py"], ["testing/test_shard.py", "worker/tests/test_a.py"]),
     ],
 )
-def test_tests_follow_the_changed_packages_and_their_dependents(paths: list[str], run: list[str]) -> None:
-    assert pytest_run(paths) == run
+def test_a_python_change_runs_its_test_files_and_the_whole_codebase_s(paths: list[str], changed: list[str]) -> None:
+    assert pytest_run(paths) == [" ".join(["uv run pytest", *changed, *check.WHOLE_CODEBASE_TESTS])]
 
 
-PYPROJECT = '[project]\nname = "fact"\nversion = "0.1.0"\ndependencies = []\n'
-LOCK = '[[package]]\nname = "other"\nversion = "0.1.0"\n\n[[package]]\nname = "fact"\nversion = "0.1.0"\n'
+def test_a_changed_test_of_the_whole_codebase_runs_once() -> None:
+    (command,) = pytest_run(["core/tests/test_models.py"])
+    assert command.count("core/tests/test_models.py") == 1
 
 
-@pytest.mark.parametrize(
-    ("path", "before", "after", "alone"),
-    [
-        ("pyproject.toml", PYPROJECT, PYPROJECT.replace("0.1.0", "0.2.0"), True),
-        ("pyproject.toml", PYPROJECT, PYPROJECT.replace("0.1.0", "0.2.0").replace("[]", '["x"]'), False),
-        ("uv.lock", LOCK, LOCK.replace('"fact"\nversion = "0.1.0"', '"fact"\nversion = "0.2.0"'), True),
-        ("uv.lock", LOCK, LOCK.replace("0.1.0", "0.2.0"), False),  # another package moved too
-        (".fact/project.yaml", 'name: fact\nfact: ">=0.1"\n', 'name: fact\nfact: ">=0.2"\n', True),
-        (".fact/project.yaml", 'name: fact\nfact: ">=0.1"\n', 'name: new\nfact: ">=0.2"\n', False),
-        ("conftest.py", "a = 1\n", "a = 2\n", False),
-    ],
-)
-def test_a_version_moved_alone_is_told_from_any_other_change(path: str, before: str, after: str, alone: bool) -> None:  # noqa: FBT001
-    assert check.version_only(path, before, after) is alone
-
-
-def test_a_version_moved_alone_runs_the_tests_that_read_it_beside_the_change_s_own() -> None:
-    paths = ["pyproject.toml", "uv.lock", "worker/src/fact/worker/slots.py"]
-    version_tests = "core/tests/test_version.py sdk/tests/test_api_snapshot.py sdk/tests/test_check.py"
-    assert pytest_run(paths, bumped={"pyproject.toml", "uv.lock"}) == [f"uv run pytest worker/tests {version_tests}"]
-    assert pytest_run(paths, bumped={"pyproject.toml"}) == ["uv run pytest"]
+def test_the_whole_codebase_s_tests_exist() -> None:
+    assert [path for path in check.WHOLE_CODEBASE_TESTS if not (check.ROOT / path).is_file()] == []
 
 
 def test_a_deleted_test_file_is_not_run() -> None:
-    assert pytest_run(["worker/tests/test_gone.py"], exists=lambda _: False) == []
+    (command,) = pytest_run(["worker/tests/test_gone.py"], exists=lambda _: False)
+    assert "test_gone.py" not in command
 
 
 @pytest.mark.parametrize(
@@ -151,12 +113,21 @@ def test_lint_runs_the_python_checks_and_the_web_ones_by_path(paths: list[str], 
     assert planned(paths, "lint") == lint
 
 
-def test_a_web_change_runs_the_web_checks_and_no_pytest() -> None:
-    assert planned(["web/src/routes/plan.tsx"]) == [*LENGTHS_AND_WEB_LINT, "(in web/) pnpm test"]
+@pytest.mark.parametrize(
+    ("paths", "command"),
+    [
+        (["web/src/a.tsx", "web/src/b.ts"], "pnpm exec vitest related --run src/a.tsx src/b.ts"),
+        (["web/src/a.tsx", "web/design/tokens.json"], "pnpm test"),  # tests read the design without importing it
+        (["web/src/a.tsx", "web/src/gone.ts"], "pnpm test"),
+    ],
+)
+def test_a_web_change_runs_the_tests_that_import_it_and_no_pytest(paths: list[str], command: str) -> None:
+    assert planned(paths, "test", exists=lambda path: "gone" not in path) == [f"(in web/) {command}"]
 
 
 def test_paths_with_backslashes_are_read_as_posix() -> None:
-    assert pytest_run(["worker\\src\\fact\\worker\\slots.py"]) == ["uv run pytest worker/tests"]
+    (command,) = pytest_run(["worker\\tests\\test_a.py"])
+    assert "worker/tests/test_a.py" in command
 
 
 def test_a_failure_does_not_stop_the_others_and_fails_the_run(capsys: pytest.CaptureFixture[str]) -> None:

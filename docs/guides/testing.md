@@ -77,7 +77,8 @@ How scenarios are seeded and served is in `web/e2e/` (`global-setup.ts`, `fixtur
 
 ## What runs where
 
-- Locally, `scripts/check.py` runs only the tests the change needs, by package, as the whole suite takes minutes on every change. CI alone runs the full suite, on every PR that touches Python.
+- Each test runs where it is worth its time. The session that writes a change runs the tests it wrote and the existing ones that cover the code it touched, by file name. A run's Test step (`scripts/check.py test`) runs the changed test files again and a short fixed list that checks the whole codebase. CI alone runs the full suite, on every PR that touches Python. The Test step used to run the changed packages and all their dependents, 59% of the suite on a typical change: on 102 past PRs, 35 test files had failed there; the short rule runs 6% of the suite and catches 33 of them (its list was chosen knowing them), and CI the other two.
+- A test joins `WHOLE_CODEBASE_TESTS` when a change to a file it never names can break it (a registry, a snapshot, a list of every route) and it takes a few seconds at most.
 - CI runs each test once. There are no repeated or nightly jobs, and no test is rerun until green: a flaky test is prevented where it is written and fixed at its cause.
 - On a run's own PR, a `fix_ci` session that finds a flaky test re-runs the failed jobs once per head commit, so the PR goes on, and the test is filed as a `fact:idea` at once to be fixed at its cause ([Change sets](../spec/change-sets.md), Fixing CI). That is the factory's, not CI's: a red `main` is never re-run.
 - CI splits the suite into shards of whole test files (`pytest --shard K/N`, `testing/shard.py`), so a module's shared server starts in one job only. The split reads only the collected files and `testing/durations.json`, never their order, so every shard computes the same one whatever the seed.

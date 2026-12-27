@@ -5,49 +5,58 @@ Run the checks a change needs: `.fact/repo.yaml`'s `lint` and `test`, the Checks
 
 No mode runs both. `lint` fixes what it can (ruff, ESLint, Prettier) before the checks that only report; the run's lint
 step commits those fixes. CI's own lint never fixes. The changed paths are the diff of `origin/<default branch>...HEAD`
-plus uncommitted and untracked files (`--paths` gives them instead); `plan` maps them to commands the way CI's `paths`
-job does, so a change that is only docs runs nothing (but the size check of a changed root `AGENTS.md`) and a change to
-one package runs its tests and its dependents'. A change to fact's own version alone (`version_only`) runs the tests that
-read it, not the whole suite. CI runs the full suite on every PR (`.github/workflows/ci.yaml`); this
-is the quick local pass before it, never a replacement.
+plus uncommitted and untracked files (`--paths` gives them instead).
+
+`lint` follows the paths the way CI's `paths` job does. `test` is a short rule on purpose: the test files the change adds
+or edits, and `WHOLE_CODEBASE_TESTS`, the ones a change anywhere can break. It does not guess which other tests a change
+could break: the session that wrote it ran those, and CI runs the full suite on every PR (`.github/workflows/ci.yaml`).
+In `web/`, Vitest finds the tests that import a changed file. A change that is only docs runs nothing (but the size
+check of a changed root `AGENTS.md`).
 
 Each command is printed as `$ ...` before it runs, as the setup step logs its commands (`scripts/setup.py`). A failure
 does not stop the others, so one run shows every failure; the exit code is 1 when any failed.
 """
 
 import argparse
-import re
 import shlex
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 MODES = ("lint", "test")
 
-# A change to a package runs its tests and those of the packages that import it ([tool.importlinter]).
-PACKAGES = ("core", "api", "worker", "sdk", "cli", "harness")
-DEPENDENTS = {"core": ("api", "worker", "sdk", "cli", "harness"), "sdk": ("worker",)}
+# Tests that check the whole codebase (its routes, models, migrations, SDK, workflows), so a change to a file they never
+# name can break them. Each one is run by every change to Python: keep the list short and its tests fast.
+WHOLE_CODEBASE_TESTS = (
+    "api/tests/test_audit.py",
+    "api/tests/test_auth.py",
+    "api/tests/test_openapi_compat.py",
+    "api/tests/test_route_matrix.py",
+    "api/tests/test_route_policies.py",
+    "api/tests/test_routes.py",
+    "api/tests/test_scrubbing.py",
+    "core/tests/test_migrations_additive.py",
+    "core/tests/test_models.py",
+    "core/tests/test_version.py",
+    "scripts/tests/test_demo_snapshot.py",
+    "sdk/tests/test_activities.py",
+    "sdk/tests/test_api_snapshot.py",
+    "sdk/tests/test_check.py",
+    "worker/tests/test_in_process_state.py",
+)
 DOC_FILES = {"AGENTS.md", "CLAUDE.md"}
 # The web UI and the files it is generated from; site/ has its own CI job and is not set up locally.
 WEB = ("web/", "web/design/", "api/openapi.json")
+WEB_SOURCES = "web/src/"
 WEB_TEXTS = "core/src/fact/core/rootless_docker/"  # shown by the UI word for word
 NOT_PYTHON = ("web/", "site/")
 FACT_DIRS = (".fact/", "builtin/.fact/", "sdk/")
 # What the docs for agents are written from (scripts/agent_docs.py), and the pages themselves (in core/).
 AGENT_DOCS = ("builtin/.fact/prompts/shared/", "sdk/", "core/", "api/", "scripts/agent_docs", "pyproject.toml")
-# Where fact's own version is written; a change of nothing else there runs the tests that read it.
-VERSION_LINES = {
-    "pyproject.toml": re.compile(r'(?<=^name = "fact"\n)version = ".*"$', re.MULTILINE),
-    "uv.lock": re.compile(r'(?<=^name = "fact"\n)version = ".*"$', re.MULTILINE),
-    ".fact/project.yaml": re.compile(r"^fact: .*$", re.MULTILINE),
-}
-VERSION_TESTS = ("core/tests/test_version.py", "sdk/tests/test_api_snapshot.py", "sdk/tests/test_check.py")
-# Lists the API's tests by name, so any change to them, a removed one included, can break it.
-API_TESTS_LIST = "api/tests/test_routes.py"
 # Stands for a change git could not tell: one path of each sort that runs every check.
 EVERYTHING = ("pyproject.toml", "web/package.json", ".fact/project.yaml")
 
@@ -67,9 +76,9 @@ def uv(*argv: str) -> Command:
     return Command(("uv", "run", *argv))
 
 
-def pnpm(script: str) -> Command:
+def pnpm(*argv: str) -> Command:
     # in web/ itself: corepack picks pnpm's version from the nearest package.json (scripts/setup.py says why)
-    return Command(("pnpm", script), "web")
+    return Command(("pnpm", *argv), "web")
 
 
 def is_docs(path: str) -> bool:
@@ -85,34 +94,9 @@ def is_python(path: str) -> bool:
     return not is_docs(path) and not path.startswith(NOT_PYTHON)
 
 
-def version_only(path: str, before: str, after: str) -> bool:
-    """Tell whether `path` went from `before` to `after` by fact's own version alone."""
-    line = VERSION_LINES.get(path)
-    return line is not None and before != after and line.sub("", before) == line.sub("", after)
-
-
-def _test_targets(paths: list[str], exists: Callable[[str], bool], bumped: Collection[str]) -> list[str] | None:
-    """Return the pytest arguments the paths need: test folders and files, `None` for the whole suite, `[]` for none."""
-    folders: set[str] = set()
-    files: list[str] = []
-    for path in paths:
-        top, _, rest = path.partition("/")
-        if is_docs(path):
-            continue
-        if path in bumped:
-            files += VERSION_TESTS
-            continue
-        if path.startswith("api/tests/"):
-            files.append(API_TESTS_LIST)
-        if top in (*PACKAGES, "scripts") and rest:
-            if not (rest.startswith("tests/") and PurePosixPath(path).name.startswith("test_")):
-                folders.update(f"{package}/tests" for package in (top, *DEPENDENTS.get(top, ())))
-            elif exists(path):
-                files.append(path)
-        elif is_python(path):
-            return None  # pyproject.toml, uv.lock, conftest.py, .fact/, .github/...: anything may depend on it
-    ordered = [f"{package}/tests" for package in (*PACKAGES, "scripts") if f"{package}/tests" in folders]
-    return ordered + [file for file in dict.fromkeys(files) if file.split("/", 1)[0] + "/tests" not in folders]
+def is_test(path: str) -> bool:
+    name = PurePosixPath(path).name
+    return is_python(path) and name.startswith("test_") and name.endswith(".py")
 
 
 def lint_commands(paths: list[str]) -> list[Command]:
@@ -146,34 +130,33 @@ def lint_commands(paths: list[str]) -> list[Command]:
     return commands + lengths
 
 
-def test_commands(paths: list[str], exists: Callable[[str], bool], bumped: Collection[str]) -> list[Command]:
+def test_commands(paths: list[str], exists: Callable[[str], bool]) -> list[Command]:
     commands: list[Command] = []
-    targets = _test_targets(paths, exists, bumped)
-    if targets is None:
-        commands.append(uv("pytest"))
-    elif targets:
-        commands.append(uv("pytest", *targets))
-    if any(is_web(path) for path in paths):
-        commands.append(pnpm("test"))
+    if any(is_python(path) for path in paths):
+        changed = [path for path in paths if is_test(path) and exists(path)]
+        commands.append(uv("pytest", *dict.fromkeys([*changed, *WHOLE_CODEBASE_TESTS])))
+    web = [path for path in paths if is_web(path)]
+    if web:
+        sources = [path.removeprefix(WEB[0]) for path in web if path.startswith(WEB_SOURCES) and exists(path)]
+        # a file no test imports (the design, a config, the API's schema, a deleted one) may matter to any of them
+        commands.append(
+            pnpm("exec", "vitest", "related", "--run", *sources) if len(sources) == len(web) else pnpm("test")
+        )
     return commands
 
 
 def plan(
-    paths: Iterable[str],
-    modes: Iterable[str] = MODES,
-    exists: Callable[[str], bool] = lambda _: True,
-    bumped: Collection[str] = (),
+    paths: Iterable[str], modes: Iterable[str] = MODES, exists: Callable[[str], bool] = lambda _: True
 ) -> list[Command]:
     """
     Return the commands a change to `paths` (repository-relative, POSIX) needs, in order; it runs nothing.
 
-    `exists` tells whether a path is still there: a deleted test file is not run. `bumped` are the paths changed by
-    fact's own version alone (`version_only`).
+    `exists` tells whether a path is still there: a deleted test file is not run.
     """
     changed = sorted({path.replace("\\", "/") for path in paths})
     commands: list[Command] = []
     for mode in modes:
-        commands += lint_commands(changed) if mode == "lint" else test_commands(changed, exists, bumped)
+        commands += lint_commands(changed) if mode == "lint" else test_commands(changed, exists)
     return commands
 
 
@@ -226,18 +209,6 @@ def changed_paths() -> list[str] | None:
     return sorted({path for output in outputs if output for path in output.split("\0") if path})
 
 
-def bumped_paths(paths: Iterable[str]) -> set[str]:
-    """Return those of `paths` the branch changes by fact's own version alone."""
-    base = git("merge-base", f"origin/{default_branch()}", "HEAD")
-    bumped = set()
-    for path in VERSION_LINES.keys() & set(paths):
-        before = git("show", f"{base.strip()}:{path}") if base else None
-        file = ROOT / path
-        if before is not None and file.is_file() and version_only(path, before, file.read_text(encoding="utf-8")):
-            bumped.add(path)
-    return bumped
-
-
 def run(command: Command) -> int:
     print(command, flush=True)
     program = shutil.which(command.argv[0])
@@ -275,8 +246,7 @@ def main(argv: list[str] | None = None) -> int:
         print("could not read the change from git (no origin default branch?): running every check", flush=True)
         commands = plan(EVERYTHING, modes)
     else:
-        bumped = bumped_paths(paths) if args.paths is None else ()
-        commands = plan(paths, modes, exists=lambda path: (ROOT / path).is_file(), bumped=bumped)
+        commands = plan(paths, modes, exists=lambda path: (ROOT / path).is_file())
         if not commands:
             print(f"no {' or '.join(modes)} check to run: {why_nothing(paths)}", flush=True)
     return run_all(commands)

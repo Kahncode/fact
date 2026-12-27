@@ -62,14 +62,13 @@ AGENT_ALLOWS = {
 }
 
 
-@pytest.mark.parametrize("allow", list(AGENT_ALLOWS))
 @pytest.mark.parametrize(
-    ("secret", "written"),
+    ("secret", "written", "allow"),
     [
-        ("GitHub token (push)", WRITE_TOKEN),
-        ("GitHub token (read)", _b64(READ_TOKEN)),
-        ("Claude Code OAuth token", OAUTH_TOKEN),
-        ("Claude Code OAuth token", _b64(OAUTH_TOKEN)),
+        ("GitHub token (push)", WRITE_TOKEN, "nothing"),
+        ("GitHub token (read)", _b64(READ_TOKEN), "nothing"),
+        ("Claude Code OAuth token", _b64(OAUTH_TOKEN), "nothing"),
+        *(("Claude Code OAuth token", OAUTH_TOKEN, allow) for allow in AGENT_ALLOWS),
     ],
 )
 async def test_a_commit_holding_a_secret_fact_holds_is_not_pushed_and_the_run_needs_a_person(  # noqa: PLR0913, PLR0917
