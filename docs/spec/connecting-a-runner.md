@@ -72,9 +72,9 @@ These commands operate one machine. Everything else is the UI.
 | Command | Does |
 | --- | --- |
 | `fact runner join --api <url> --pool <project>/<pool> --token <token>` | Adds the pool to the runner home, installs the service if missing and starts it. A runner already running takes it within seconds, and `join` waits until it is connected |
-| `fact runner configure [<project>/<pool>]` | Changes what `join` set: for all pools (the machine's slots, harnesses and shared sign-ins) or for one pool joined (how it runs, its own sign-ins), the current settings as the defaults. It needs no token, and takes the same options ([What `configure` asks](#what-configure-asks)) |
+| `fact runner configure [<project>/<pool>]` | Changes what `join` set: for all pools (the machine's slots, harnesses, shared sign-ins and usage reserves) or for one pool joined (how it runs, its own sign-ins), the current settings as the defaults. It needs no token, and takes the same options ([What `configure` asks](#what-configure-asks)) |
 | `fact runner leave <project>/<pool>` | Removes the pool and revokes its token |
-| `fact runner status` | The service, the machine's slots, and for each pool whether it is connected, its runs, how each harness it runs signs in, with the command that fixes a missing one, and the secrets its project's scripts name and the machine lacks |
+| `fact runner status` | The service, the machine's slots, the [usage reserve](runner-pools.md#the-usage-reserve) of each harness signed in with a subscription, and for each pool whether it is connected, its runs, how each harness it runs signs in, with the command that fixes a missing one, and the secrets its project's scripts name and the machine lacks |
 | `fact runner` | Runs the runner in the foreground. While one already runs on the home, it shows its status and how to stop it instead |
 | `fact runner start`, `stop`, `service install`, `service uninstall` | Operate the service |
 | `fact runner update` | Brings the installed `fact` to the factory's version while runs go on: it replaces the launcher, never the workers. From a checkout it refuses: git updates that one |
@@ -149,7 +149,7 @@ The machine alone decides its slots. Settings shows them with the command that c
 
 ```
 What to configure?
-> All pools        slots, harnesses, sign-ins shared by every pool
+> All pools        slots, harnesses, sign-ins and usage reserves shared by every pool
   acme/default
   acme/gpu
 ```
@@ -158,7 +158,10 @@ What to configure?
 
 1. its slots, the current number as the default;
 2. which harnesses it runs, those signed in already ticked, and their installs as `join` offers them;
-3. for each harness ticked, a subscription or an API key and its sign-in, as `join` asks them, kept for every pool: a secret in the shared `.env`, a Codex login in the runner home. A sign-in the machine has already is named, and kept unless the person replaces it. It does not ask which projects a sign-in is for: one given here is for every pool.
+3. for each harness ticked, a subscription or an API key and its sign-in, as `join` asks them, kept for every pool: a secret in the shared `.env`, a Codex login in the runner home. A sign-in the machine has already is named, and kept unless the person replaces it. It does not ask which projects a sign-in is for: one given here is for every pool;
+4. for each harness that then signs in with a subscription, its [usage reserve](runner-pools.md#the-usage-reserve): the share of the five-hour window and of the weekly one left to the person, in percent, the current ones as the defaults. Each question says at what use the runner pauses, such as 90% for a reserve of 10%. A harness with an API key has no window, so it is not asked.
+
+`join` does not ask the reserves: the defaults suit a first runner, and it names `configure` as what changes them.
 
 **A pool** is what belongs to that pool alone:
 

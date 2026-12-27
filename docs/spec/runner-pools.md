@@ -196,19 +196,21 @@ Usage reported in heartbeats would not hold: the worker generations of a machine
 
 ### The usage reserve
 
-The reserve covers every subscription a harness fact ships signs in with: Claude's and Codex's, with the same defaults. A plan has the windows its provider gives it, a five-hour one, weekly ones, or weekly ones alone, and the reserve watches those it has.
+The reserve covers every subscription a harness fact ships signs in with: Claude's and Codex's. Each has its own, `claude.reserve` and `codex.reserve`, with the same defaults. A plan has the windows its provider gives it, a five-hour one, weekly ones, or weekly ones alone, and the reserve watches those it has.
 
 Every runner process on a machine, a draining generation's included, learns its account's windows from the stream of each agent step it runs, and pauses from them.
 
 With `claude.usage_source: login`, the newest generation's runner also reads the usage endpoint with the machine's own Claude Code login, at most every 5 minutes. The token agents run with cannot read it, so the person declares that the login is the same account.
 
-When a window reaches the share left to the person (`claude.reserve`), the runner pauses every pool it serves, since they share the machine's account. The five-hour window counts as reached at 90%, the weekly ones at 95%.
+When a window reaches the share left to the person, the runner pauses every pool it serves, since they share the machine's account. By default the five-hour window counts as reached at 90%, the weekly ones at 95%.
+
+The person sets each reserve with [`fact runner configure`](connecting-a-runner.md#what-configure-asks), and every runner process on the machine, a draining generation's included, applies a change within seconds, as it does its slots. A pause already written keeps its end: a person resumes the pool to end it sooner.
 
 The pause lasts until that window's reset plus 90 seconds. The runner neither reads nor writes until then.
 
 Runners on other machines signed in to the same subscription see the same windows in their own steps and pause their own pools, so pools are never linked in configuration.
 
-The `claude.*` settings are the machine's own, read from its `fact.yaml`, `.env` and variables, never from the hosted factory.
+The `claude.*` and `codex.*` settings are the machine's own, read from its `fact.yaml`, `.env` and variables, never from the hosted factory.
 
 The reserve is the share left so that runs in progress can finish.
 
