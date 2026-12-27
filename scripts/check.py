@@ -7,7 +7,9 @@ No mode runs both. `lint` fixes what it can (ruff, ESLint, Prettier) before the 
 step commits those fixes. CI's own lint never fixes. The changed paths are the diff of `origin/<default branch>...HEAD`
 plus uncommitted and untracked files (`--paths` gives them instead).
 
-`lint` follows the paths the way CI's `paths` job does. `test` is a short rule on purpose: the test files the change adds
+`lint` follows the paths the way CI's `paths` job does. In `web/`, ESLint and Prettier read only the changed files (all of
+them when what they read their rules from changed, `WEB_LINT_CONFIG`): ESLint's typed rules over the whole UI took most of
+a run's lint. CI lints it whole, so an error the change causes in a file it left alone shows there. `test` is a short rule on purpose: the test files the change adds
 or edits, and `WHOLE_CODEBASE_TESTS`, the ones a change anywhere can break. It does not guess which other tests a change
 could break: the session that wrote it ran those, and CI runs the full suite on every PR (`.github/workflows/ci.yaml`).
 In `web/`, Vitest finds the tests that import a changed file. A change that is only docs runs nothing (but the size
@@ -52,6 +54,18 @@ DOC_FILES = {"AGENTS.md", "CLAUDE.md"}
 # The web UI and the files it is generated from; site/ has its own CI job and is not set up locally.
 WEB = ("web/", "web/design/", "api/openapi.json")
 WEB_SOURCES = "web/src/"
+# What decides how ESLint and Prettier read every file of web/: a change to one lints them all.
+WEB_LINT_CONFIG = {
+    "web/.prettierignore",
+    "web/.prettierrc.json",
+    "web/eslint.config.js",
+    "web/package.json",
+    "web/pnpm-lock.yaml",
+    "web/src/styles/index.css",  # Prettier orders the Tailwind classes by it
+    "web/tsconfig.app.json",
+    "web/tsconfig.json",
+    "web/tsconfig.node.json",
+}
 WEB_TEXTS = "core/src/fact/core/rootless_docker/"  # shown by the UI word for word
 NOT_PYTHON = ("web/", "site/")
 MASKS = ("web/public/brand/pencil/", "site/src/assets/pencil/")  # committed, made by scripts/pencil_masks.py
@@ -100,7 +114,22 @@ def is_test(path: str) -> bool:
     return is_python(path) and name.startswith("test_") and name.endswith(".py")
 
 
-def lint_commands(paths: list[str]) -> list[Command]:
+def web_lint_commands(paths: list[str], exists: Callable[[str], bool]) -> list[Command]:
+    if not any(is_web(path) for path in paths):
+        return []
+    if not WEB_LINT_CONFIG.isdisjoint(paths):
+        return [pnpm("lint:fix"), pnpm("format"), pnpm("typecheck")]
+    commands: list[Command] = []
+    files = [path.removeprefix(WEB[0]) for path in paths if path.startswith(WEB[0]) and exists(path)]
+    # the files eslint.config.js has rules for; both tools skip the ones their config ignores, though named here
+    if typed := [path for path in files if path.endswith((".ts", ".tsx"))]:
+        commands.append(pnpm("exec", "eslint", "--fix", "--no-warn-ignored", *typed))
+    if files:
+        commands.append(pnpm("exec", "prettier", "--write", "--ignore-unknown", *files))
+    return [*commands, pnpm("typecheck")]
+
+
+def lint_commands(paths: list[str], exists: Callable[[str], bool]) -> list[Command]:
     commands: list[Command] = []
     lengths: list[Command] = []
     if not all(is_docs(path) for path in paths):
@@ -128,9 +157,7 @@ def lint_commands(paths: list[str]) -> list[Command]:
             commands.append(uv("python", "scripts/agent_docs.py", "--check"))
     if any(path.startswith(MASKS) for path in paths):
         commands.append(uv("python", "scripts/pencil_masks.py", "--check"))
-    if any(is_web(path) for path in paths):
-        commands += [pnpm("lint:fix"), pnpm("format"), pnpm("typecheck")]
-    return commands + lengths
+    return commands + web_lint_commands(paths, exists) + lengths
 
 
 def test_commands(paths: list[str], exists: Callable[[str], bool]) -> list[Command]:
@@ -154,12 +181,12 @@ def plan(
     """
     Return the commands a change to `paths` (repository-relative, POSIX) needs, in order; it runs nothing.
 
-    `exists` tells whether a path is still there: a deleted test file is not run.
+    `exists` tells whether a path is still there: a deleted file is not linted or run.
     """
     changed = sorted({path.replace("\\", "/") for path in paths})
     commands: list[Command] = []
     for mode in modes:
-        commands += lint_commands(changed) if mode == "lint" else test_commands(changed, exists)
+        commands += lint_commands(changed, exists) if mode == "lint" else test_commands(changed, exists)
     return commands
 
 
