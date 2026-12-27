@@ -1,0 +1,8 @@
+# A report of what got clearly worse in fact's code over the last month, from the daily records tare commits to the
+# branch `tare-data` (`.github/workflows/tare.yaml`), run by `report`: unattended, it files at most five `planned`
+# issues, none in a month where nothing got worse, and ends. Dead code is `architecture_deletions_report`'s. Changes no code.
+title: Code health report
+cron: "0 20 8 * *" # monthly, on the 8th at 20:00 UTC, away from the architecture reports of the 1st and 15th
+workflow: report
+prompt: code_health_report
+type: chore
