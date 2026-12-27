@@ -17,7 +17,6 @@ from dataclasses import dataclass
 from fact.api.human_needs import options_of
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.builtin_workflows import GATE_CHAT_WORKFLOW
 from fact.core.chat_questions import numbered_options
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
@@ -27,7 +26,7 @@ from fact.core.notification_titles import task_name
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import gate_chat_name, internal_key
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -70,18 +69,6 @@ async def find_gate(session: AsyncSession, run_id: str, gate_id: str) -> Gate:
 
 def chat_key(project: str, run_id: str, gate_id: str) -> str:
     return internal_key(project, gate_chat_name(run_id, gate_id))
-
-
-async def last_run(session: AsyncSession, key: str) -> Run | None:
-    """Return the chat task's newest run that is open or started (a start that never reached Temporal is skipped)."""
-    query = (
-        select(Run)
-        .where(func.lower(Run.task_key) == key.lower())
-        .where(Run.status.in_(ACTIVE_STATUSES) | Run.started_at.is_not(None))
-        .order_by(Run.created_at.desc(), Run.id.desc())
-        .limit(1)
-    )
-    return await session.scalar(query)
 
 
 async def project_of(session: AsyncSession, run: Run) -> str:

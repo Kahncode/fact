@@ -71,6 +71,9 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 - A process other than the API that writes those rows builds its sessions on an `events.Forwarder`.
 - A route that inserts a row and returns the first one when its unique key is taken flushes the insert inside the `try`, before any other query: a query flushes the row too, and raises the `IntegrityError` outside it. What only a new row causes comes after that flush. A savepoint publishes change hints before the commit ([how hints are made](../docs/as-built/artifacts-and-streams.md#how-hints-are-made)).
 - Read projects through `fact.api.projects`, never `Settings.projects`.
+- A route finds its run or project, or answers its 404, with `fact.api.lookups` (`run_or_404`, `project_or_404`, `project_id_or_404`, `ref_or_404`).
+- The PRs of a stored output are read with `fact.core.change_set_data.change_set_prs`, never from its `data`: a runner may have stored anything there.
+- An open run is `fact.core.enums.OPEN_RUN_STATUSES`. Which of a task's runs count is one of the two rules of `fact.api.counted_runs`: a run stopped before it started counts for the scheduler, not for a chat.
 - A new table keyed to a project or its runs is added to `project_delete.delete_rows`.
 - A mirror row is deleted only through `mirror.store.delete` or `store.remove`. Nothing sets `runs.task_id` to NULL.
 - fact closes or reopens a mirrored task's row with `row.close(reason, now)` or `row.reopen()`, never field by field: a list of closed tasks orders and filters by `closed_at`, which must move with the state. An issue read from GitHub brings GitHub's own three values (`mirror.save`).

@@ -12,15 +12,15 @@ the gate it then ends on. When that commit fails after all, the run waits for no
 (`closing_chats`, from `PATCH /runs/{run_id}`).
 """
 
+from fact.api.counted_runs import last_open_or_started
 from fact.api.draft_branches import delete_branches
-from fact.api.gate_chats import chat_key, last_run
+from fact.api.gate_chats import chat_key
 from fact.api.mirror.store import find
 from fact.api.planning_sessions import COMPLETED, close_session_task, proposal_settled
 from fact.api.repository_confirmations import project_repositories
 from fact.api.routers.planning_drafts import cancel_run, mark_proposal
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.action_steps import ACTION_KEY, ActionProgress, ActionStepState
-from fact.core.enums import RunOutcome, StepExecutor, StepStatus
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, StepExecutor, StepStatus
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow, Step
@@ -54,7 +54,7 @@ async def close_chats(session: AsyncSession, run_id: str, gate_id: str | None = 
     runs: list[str] = []
     for row in rows:
         await close_session_task(session, row, COMPLETED)
-        chat = await last_run(session, row.key)
+        chat = await last_open_or_started(session, row.key)
         if chat is not None and await _unsettled(session, chat):
             runs.append(chat.id)
     return runs
@@ -89,7 +89,7 @@ def _of_gate(key: str, run_id: str, gate_id: str | None) -> bool:
 
 async def _committing(session: AsyncSession, chat: Run) -> bool:
     """Whether the open run commits its plan, or did and is about to end: its last action has no failed step."""
-    if chat.status not in ACTIVE_STATUSES:
+    if chat.status not in OPEN_RUN_STATUSES:
         return False
     query = select(RunOutputRow.data).where(RunOutputRow.run_id == chat.id, RunOutputRow.key == ACTION_KEY)
     data = await session.scalar(query)
@@ -124,7 +124,7 @@ async def _settle(state: State, session: AsyncSession, run_id: str) -> None:
         return
     await mark_proposal(session, chat.id, ANSWERED)
     await session.commit()  # first: its run's own end then finds it settled (`closing_chats`)
-    if chat.status in ACTIVE_STATUSES:  # and ended, before the branch goes, so no checkpoint pushes after it
+    if chat.status in OPEN_RUN_STATUSES:  # and ended, before the branch goes, so no checkpoint pushes after it
         await cancel_run(state, session, chat, ANSWERED)
     repos = await project_repositories(session, project)
     deleted = await delete_branches(github_app.shared_app(state.settings), repos, draft_branch(chat.task_key))

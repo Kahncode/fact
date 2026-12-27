@@ -14,6 +14,7 @@ import json
 from fact.api.gate_chats import Gate
 from fact.api.mirror.store import find
 from fact.api.question_answers import said_in
+from fact.core.change_set_data import change_set_prs
 from fact.core.conversation_models import TaskMessage
 from fact.core.models import Run, RunOutputRow, Step
 from fact.core.payload_text import untrusted_block
@@ -109,8 +110,5 @@ async def _outputs(session: AsyncSession, run: Run) -> list[str]:
         lines.append(
             f"- `{row.key}` ({row.output_type}){f', {row.state}' if row.state else ''}{f': {row.url}' if row.url else ''}"
         )
-        prs = (row.data or {}).get("prs", []) if isinstance(row.data, dict) else []
-        lines.extend(
-            f"  - PR {pr.get('repo')}#{pr.get('number')}: {pr.get('url')}" for pr in prs if isinstance(pr, dict)
-        )
+        lines.extend(f"  - PR {pr.repo}#{pr.number}: {pr.url}" for pr in change_set_prs(row.data))
     return [*lines, ""]

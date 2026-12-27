@@ -20,6 +20,7 @@ from fact.api.auth.scope import require_run_pool
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
+from fact.api.lookups import run_or_404
 from fact.api.notification_resolve import message_recorded
 from fact.api.push.delivery import deliver_soon
 from fact.api.question_answers import Answers, message_text
@@ -248,9 +249,7 @@ async def record_message(  # noqa: PLR0913 - the route's parameters
     A new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it
     once the session waits). It is on the devices of who wrote in the chat at once (`fact.api.push`).
     """
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     row = await _message(session, run_id, key)
     if row is None:
@@ -274,9 +273,7 @@ async def record_message(  # noqa: PLR0913 - the route's parameters
 @router.get("/runs/{run_id}/conversation", dependencies=[USER, project("read", by_run(), anonymous=True)])
 async def conversation(run_id: str, session: Session) -> list[MessageOut]:
     """Read the run's task's whole conversation, across all its runs, oldest first."""
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     query = (
         select(TaskMessage)
         .where(TaskMessage.project_id == run.project_id, TaskMessage.task_key == run.task_key)

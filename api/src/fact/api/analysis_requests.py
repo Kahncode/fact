@@ -30,9 +30,10 @@ from http import HTTPStatus
 from croniter import croniter
 from fact.api.analyses import Analysed, analysed, analysis_key, start_analysis
 from fact.api.background_waiting import GOING, scoring_hold
+from fact.api.counted_runs import counts_as_run
 from fact.api.experiments import declared
 from fact.api.projects import ref_of
-from fact.api.run_start import active_run_id, counts_as_run
+from fact.api.run_start import active_run_id
 from fact.api.scorer_waits import runs_to_analyse, waiting_requests
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.exposures import RunExposure

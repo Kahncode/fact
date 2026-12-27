@@ -15,6 +15,7 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
+from fact.api.lookups import project_or_404
 from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import ref_of
 from fact.api.repository_confirmations import project_repositories
@@ -26,9 +27,8 @@ from fact.core.github.setup_reads import repository_setup
 from fact.core.models import Project
 from fact.core.repository_setup_models import MergePolicy, RepositorySetup
 from fact.core.settings import Settings
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
@@ -66,9 +66,7 @@ async def _task_repository(settings: Settings, row: Project) -> str | None:
 @router.get("/projects/{project}/repository-setup", dependencies=[project("admin", by_project())])
 async def get_repository_setup(project: str, request: Request, session: Session) -> ProjectRepositorySetup:
     """Each repository's setup checklist, advice only; reads GitHub, writes nothing."""
-    row = await session.scalar(select(Project).where(Project.name == project))
-    if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    row = await project_or_404(session, project)
     settings = request.app.state.settings
     try:
         app: github_app.GitHubApp | str = github_app.shared_app(settings)

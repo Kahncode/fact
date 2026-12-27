@@ -13,8 +13,8 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
+from fact.api.lookups import ref_or_404
 from fact.api.project_home import HomeError, project_settings
-from fact.api.projects import registered_ref
 from fact.api.tracker_links import TrackerQuery, search_url, tasks_url
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
@@ -36,9 +36,7 @@ async def project_tracker(
     project: str, request: Request, session: Session, query: Annotated[TrackerQuery, Query()]
 ) -> TrackerLinks:
     """Link the project's task tracker: its list of tasks and its own search for the Tasks page's text and filters."""
-    ref = await registered_ref(session, project)
-    if ref is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    ref = await ref_or_404(session, project)
     try:
         source = (await project_settings(request.app.state.settings, ref)).task_source
     except HomeError as exc:

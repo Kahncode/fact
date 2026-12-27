@@ -7,8 +7,8 @@ The one rule, as SQL over mirror rows: **Add to benchmarks** refuses by it (`fac
 the run's reads say by it whether to offer the button, and Add task's search filters by it (`GET /search`).
 """
 
+from fact.api.counted_runs import counts_as_run
 from fact.api.mirror.compute import labels_name
-from fact.api.run_start import counts_as_run
 from fact.api.task_filter import ShownState
 from fact.api.task_groups import closed_state
 from fact.core.benchmarks import BENCH_TASK_PREFIX
