@@ -43,8 +43,7 @@ WEB_LINT = ["(in web/) pnpm lint:fix", "(in web/) pnpm format", "(in web/) pnpm 
 LENGTHS_AND_WEB_LINT = [*WEB_LINT, *LENGTHS]  # the lengths last: the fixers change them
 
 
-def planned(paths: list[str], *modes: str, exists: object = None) -> list[str]:
-    kwargs = {"exists": exists} if exists else {}
+def planned(paths: list[str], *modes: str, **kwargs: object) -> list[str]:
     return [str(command).removeprefix("$ ") for command in check.plan(paths, modes or check.MODES, **kwargs)]
 
 
@@ -92,12 +91,41 @@ def test_a_changed_agents_md_runs_its_size_check_alone_even_with_only_docs() -> 
         (["pyproject.toml"], ["uv run pytest"]),
         (["uv.lock"], ["uv run pytest"]),
         (["conftest.py", "worker/src/fact/worker/slots.py"], ["uv run pytest"]),
+        # `test_routes` names the API's tests: it runs with any of them
+        (["api/tests/test_auth.py"], ["uv run pytest api/tests/test_routes.py api/tests/test_auth.py"]),
         (["web/src/app.tsx", "web/design/tokens.json"], []),
         (["site/src/pages/index.astro"], []),
     ],
 )
 def test_tests_follow_the_changed_packages_and_their_dependents(paths: list[str], run: list[str]) -> None:
     assert pytest_run(paths) == run
+
+
+PYPROJECT = '[project]\nname = "fact"\nversion = "0.1.0"\ndependencies = []\n'
+LOCK = '[[package]]\nname = "other"\nversion = "0.1.0"\n\n[[package]]\nname = "fact"\nversion = "0.1.0"\n'
+
+
+@pytest.mark.parametrize(
+    ("path", "before", "after", "alone"),
+    [
+        ("pyproject.toml", PYPROJECT, PYPROJECT.replace("0.1.0", "0.2.0"), True),
+        ("pyproject.toml", PYPROJECT, PYPROJECT.replace("0.1.0", "0.2.0").replace("[]", '["x"]'), False),
+        ("uv.lock", LOCK, LOCK.replace('"fact"\nversion = "0.1.0"', '"fact"\nversion = "0.2.0"'), True),
+        ("uv.lock", LOCK, LOCK.replace("0.1.0", "0.2.0"), False),  # another package moved too
+        (".fact/project.yaml", 'name: fact\nfact: ">=0.1"\n', 'name: fact\nfact: ">=0.2"\n', True),
+        (".fact/project.yaml", 'name: fact\nfact: ">=0.1"\n', 'name: new\nfact: ">=0.2"\n', False),
+        ("conftest.py", "a = 1\n", "a = 2\n", False),
+    ],
+)
+def test_a_version_moved_alone_is_told_from_any_other_change(path: str, before: str, after: str, alone: bool) -> None:  # noqa: FBT001
+    assert check.version_only(path, before, after) is alone
+
+
+def test_a_version_moved_alone_runs_the_tests_that_read_it_beside_the_change_s_own() -> None:
+    paths = ["pyproject.toml", "uv.lock", "worker/src/fact/worker/slots.py"]
+    version_tests = "core/tests/test_version.py sdk/tests/test_api_snapshot.py sdk/tests/test_check.py"
+    assert pytest_run(paths, bumped={"pyproject.toml", "uv.lock"}) == [f"uv run pytest worker/tests {version_tests}"]
+    assert pytest_run(paths, bumped={"pyproject.toml"}) == ["uv run pytest"]
 
 
 def test_a_deleted_test_file_is_not_run() -> None:

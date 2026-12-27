@@ -36,6 +36,8 @@ fact's sandbox image already has the last three. A test never downloads them: wi
 - A change of only docs runs nothing, but `agents_size.py` for a changed `AGENTS.md`.
 - Python paths run ruff, the formatter, `lint-imports`, `docs_inert.py` and `process_liveness.py`; `.fact/`, `builtin/.fact/` and `sdk/` also run `fact.sdk.check`; what the docs for agents are written from (`core/`, `api/`, `sdk/`, the authoring rules, their sources) also runs `agent_docs.py --check`.
 - A package runs its own tests and its dependents': `core` runs all six, `sdk` also runs `worker`. A changed test file runs itself, and `scripts/` its own tests.
+- A change under `api/tests/` also runs `test_routes.py`, which lists the API's tests by name.
+- fact's own version moved alone (in `pyproject.toml` and `uv.lock`, or the `fact` range of `.fact/project.yaml`) runs only the tests that read it, beside those of the rest of the change. This is read from git, so not with `--paths`.
 - Anything else outside docs (`pyproject.toml`, `uv.lock`, `conftest.py`, `.fact/`) runs the full suite.
 - `web/`, `api/openapi.json` and `core/src/fact/core/rootless_docker/` (the setup steps the UI shows) run `pnpm lint:fix`, `format`, `typecheck` and `test` in `web/`.
 - Any change but docs runs `file_lengths.py`, last.

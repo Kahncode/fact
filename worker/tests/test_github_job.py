@@ -91,6 +91,7 @@ async def test_in_job_mode_command_output_and_a_logged_token_reach_only_the_jobs
     assert all(line in kept for line in (f"compiled {TOKEN}", f"warning {TOKEN}", f"a stray print {TOKEN}"))
 
 
+@pytest.mark.real_betterleaks
 def test_a_public_value_holding_a_token_is_never_printed() -> None:
     # identifier-shaped: only the scan finds it
     token = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"
@@ -107,6 +108,7 @@ class _Exchange:
         return JobCredentials(RUN, "acme", jwt, "fact_run_session")
 
 
+@pytest.mark.real_betterleaks
 async def test_a_job_that_fails_unexpectedly_exits_1_and_uploads_why_never_printing_it(
     settings: Settings, tmp_path: Path, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
