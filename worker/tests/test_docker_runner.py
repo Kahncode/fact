@@ -61,6 +61,7 @@ async def test_prepare_exec_teardown(runner: DockerRunner, run_id: str, fake_app
     assert fake_app.asked[:prepare_tokens] == [(run_id, [FULL_NAME], "read")] * len(["clone", "checkout"])
     assert "fact/task-146" in workspace_md
     assert "fact[bot]" in config
+    assert not [e for e in logs if e["event"] == "container_command_failed"]  # the new branch is no failure
     assert any(e["event"] == "workspace_ready" for e in logs)
     inspect = _run("docker", "inspect", container_name(run_id))
     for where in (config, inspect, str(logs)):

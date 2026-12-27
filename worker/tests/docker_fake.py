@@ -11,6 +11,7 @@ from fact.core.types import WorkspaceSpec
 from fact.worker.runners import docker_cache, docker_cli, docker_clones, docker_exec, sandbox_harness, sandbox_tools
 from fact.worker.runners.base import ExecExit, ExecLine, ExecOutput
 from fact.worker.runners.docker_exec import ExecOptions
+from fact.worker.runners.sandbox_git import FACT_GIT
 
 BRANCH = "fact/plan-1"
 
@@ -21,6 +22,15 @@ class Container:
     state: str = "running"
     folders: set[str] = field(default_factory=set)  # session folders, by path
     written: set[str] = field(default_factory=set)  # files written by fact, by path
+    remote: set[str] = field(default_factory=set)  # the branches its repository's remote has, as `origin/<branch>`
+    checkouts: list[str] = field(default_factory=list)  # what each checkout started from, in order
+
+
+def git_args(argv: Sequence[str]) -> list[str]:
+    """Return the git arguments of a command fact's own `FACT_GIT.argv` built, without its environment, config and `git`; else []."""
+    if argv[: len(FACT_GIT.command)] != list(FACT_GIT.command):
+        return []
+    return list(argv[len(FACT_GIT.command) + 2 * len(FACT_GIT.config) :])
 
 
 @dataclass(frozen=True)
@@ -77,6 +87,7 @@ class FakeDocker:
 
     def _run(self, found: Container, container: str, argv: list[str]) -> tuple[int, list[str]]:
         script = argv[2] if argv[:2] == [docker_cli.SH, "-c"] else ""
+        git = git_args(argv)  # fact's own git: its arguments alone
         if "mkdir -p" in script:  # a new session folder
             found.folders.add(argv[3])
         elif script == END_SESSION:
@@ -91,15 +102,19 @@ class FakeDocker:
             return (0 if argv[2] in found.written else 1), []
         elif "--show-current" in argv:
             return 0, [BRANCH]
+        elif git[:2] == ["rev-parse", "--verify"]:  # a branch on the remote: git's answer to "is there one"
+            return (0, ["c0ffee"]) if git[-1] in found.remote else (1, [])
+        elif git[:1] == ["checkout"]:
+            found.checkouts.append(git[-1])
         return 0, []
 
     def folders(self, container: str) -> set[str]:
         return set(self.containers[container].folders)
 
 
-def fake_docker(monkeypatch: pytest.MonkeyPatch) -> FakeDocker:
+def fake_docker(monkeypatch: pytest.MonkeyPatch, fake: FakeDocker | None = None) -> FakeDocker:
     """Fake the docker runner's command layer, and what a light prepare does beside it (the cache, the volumes)."""
-    fake = FakeDocker()
+    fake = fake or FakeDocker()
     monkeypatch.setattr(docker_cli, "docker", fake.docker)
     monkeypatch.setattr(docker_exec, "exec_stream", fake.exec_stream)
 

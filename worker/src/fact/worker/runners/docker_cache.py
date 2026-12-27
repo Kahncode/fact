@@ -38,8 +38,10 @@ _RESET = (
 TokenEnv = Callable[[], Awaitable[dict[str, str]]]
 
 
-async def run(container: str, argv: Sequence[str], cwd: PurePosixPath, env: Mapping[str, str]) -> str:
-    """Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0."""
+async def run(
+    container: str, argv: Sequence[str], cwd: PurePosixPath, env: Mapping[str, str], *, answers: Sequence[int] = ()
+) -> str:
+    """Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0 or `answers`."""
     lines: list[str] = []
     code = -1
     async for item in docker_exec.exec_stream(container, argv, cwd, env, ExecOptions(TIMEOUT)):
@@ -48,7 +50,7 @@ async def run(container: str, argv: Sequence[str], cwd: PurePosixPath, env: Mapp
         else:
             code = item.exit_code
     out = "\n".join(lines)
-    if code != 0:
+    if code not in (0, *answers):
         msg = f"{' '.join(argv[:2])} failed ({code}) in {container}: {out}"
         raise RunnerError(msg)
     return out
@@ -61,11 +63,13 @@ class ContainerCache:
     container: str
     token_env: TokenEnv
 
-    async def git(self, args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
+    async def git(
+        self, args: Sequence[str], cwd: PurePath, *, network: bool = False, answers: Sequence[int] = ()
+    ) -> str:
         helper = ["-c", "credential.helper=", "-c", f"credential.https://github.com.helper={CREDENTIAL_HELPER}"]
         env = {**_GIT_ENV, **(await self.token_env() if network else {})}
         argv = ["git", *(helper if network else []), *args]
-        return (await run(self.container, argv, PurePosixPath(cwd), env)).strip()
+        return (await run(self.container, argv, PurePosixPath(cwd), env, answers=answers)).strip()
 
     async def reset(self, cache: PurePath) -> None:
         await run(self.container, ["sh", "-c", _RESET, str(cache)], docker_cli.REPOS, {})

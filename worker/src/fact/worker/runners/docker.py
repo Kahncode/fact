@@ -38,26 +38,24 @@ from fact.worker.runners import (
     sandbox_harness,
     sandbox_tools,
 )
-from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
+from fact.worker.runners.base import ExecOutput, RunnerCapabilities, RunnerError
 from fact.worker.runners.docker_cli import SH, WORKSPACE, container_name
 from fact.worker.runners.docker_clones import DockerClones
+from fact.worker.runners.docker_commands import DockerCommands
 from fact.worker.runners.docker_exec import ExecOptions
 from fact.worker.runners.docker_mounts import DockerMounts
 from fact.worker.runners.docker_sessions import DockerSessions
 from fact.worker.runners.local import github_url
 from fact.worker.runners.local_clones import commit_identity
-from fact.worker.runners.sandbox_git import AGENT_HELPER, CHECK_GIT, FACT_GIT, TOKEN_ENV
+from fact.worker.runners.sandbox_git import FACT_GIT, TOKEN_ENV
 from fact.worker.runners.workspace_files import WORKSPACE_MD, check_repos, check_run_id, run_lock, workspace_md
 
 log = get_logger(__name__)
 
 PROFILE = "docker"
-GIT_TIMEOUT = 600.0
-_GIT_ENV = {"GIT_TERMINAL_PROMPT": "0"}
-_WRITE_FILE = 'printf %s "$FACT_FILE_TEXT" > "$0" && mv "$0" "$1"'
 
 
-class DockerRunner(DockerClones, DockerSessions, DockerMounts):
+class DockerRunner(DockerCommands, DockerClones, DockerSessions, DockerMounts):
     """
     Implements `Runner` for a project version whose pool its runner runs `docker`; its handles name the pool's queue.
 
@@ -190,45 +188,6 @@ class DockerRunner(DockerClones, DockerSessions, DockerMounts):
             args = (spec, image, self._pool, self.remote_url, token_env)
             return await docker_cache.refresh(*args, lock_dir=locks), None
         return None, None
-
-    async def _set_up(self, container: str) -> None:
-        """Fact's own set-up of a new container: its git checked, and the agent's credential helper."""
-        await self._run(container, CHECK_GIT, WORKSPACE, {})  # fact's own git runs from there
-        await self._run(container, AGENT_HELPER, WORKSPACE, _GIT_ENV)  # the agent's git: fact's ignores it
-
-    async def _write(self, container: str, path: PurePosixPath, text: str) -> None:
-        """Write a file in the container and rename it into place, so a half-written one never counts."""
-        partial = path.with_name(f".{path.name}.partial")
-        argv = [SH, "-c", _WRITE_FILE, str(partial), str(path)]
-        await self._run(container, argv, WORKSPACE, {"FACT_FILE_TEXT": text})
-
-    async def _token_env(self, run_id: str, full_names: Sequence[str]) -> dict[str, str]:
-        if self._github is None or not full_names:
-            return {}
-        return {TOKEN_ENV: await self._github.token(run_id, full_names, "read")}
-
-    async def _run(self, container: str, argv: Sequence[str], cwd: PurePosixPath, env: Mapping[str, str]) -> str:
-        """Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0."""
-        lines: list[str] = []
-        code = -1
-        async for item in self._exec(container, argv, cwd, env, ExecOptions(GIT_TIMEOUT)):
-            if isinstance(item, ExecLine):
-                lines.append(item.text)
-            else:
-                code = item.exit_code
-        out = "\n".join(lines)
-        if code != 0:
-            log.warning(
-                "container_command_failed", container=container, argv=list(argv[:2]), exit_code=code, output=out
-            )
-            msg = f"{' '.join(argv[:2])} failed ({code}) in {container}: {out}"
-            raise RunnerError(msg)
-        return out
-
-    async def _git(
-        self, container: str, args: Sequence[str], cwd: PurePosixPath, env: Mapping[str, str] | None = None
-    ) -> str:
-        return (await self._run(container, FACT_GIT.argv(args), cwd, {**_GIT_ENV, **(env or {})})).strip()
 
     def exec(  # noqa: PLR0913 - options are keyword-only
         self,
