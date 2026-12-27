@@ -79,7 +79,7 @@ The second case is a fix session's question answered after a long wait: the fres
 
 The loop sees the moved branch through a counter on the run, not through the slot's return value, so it covers a project's own `ci_fix` callable too. It stays bounded: each uncounted round needs a fresh workspace and a base that moved.
 
-The step's outputs are the model `CIOutputs` (`core/src/fact/core/ci_outputs.py`): `wait_for_ci` writes it and the loop, the re-runs and the fix's context read it. The row holds only the fields that end of the wait set.
+The step's outputs are the model `CIOutputs` (`core/src/fact/core/ci_outputs.py`): `wait_for_ci` writes it and the loop, the re-runs and the fix's context read it. The row holds only the fields set by the way the wait ended: a conflict has no `failures`.
 
 ### Re-running CI that failed outside the change
 
