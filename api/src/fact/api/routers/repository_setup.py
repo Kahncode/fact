@@ -23,9 +23,9 @@ from fact.api.workflow_files import workflow_files
 from fact.api.workflow_steps import ChangeSetSettings, workflow_change_sets
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
-from fact.core.github.setup_reads import repository_setup
 from fact.core.models import Project
 from fact.core.repository_setup_models import MergePolicy, RepositorySetup
+from fact.core.repository_setup_reads import repository_setup
 from fact.core.settings import Settings
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel

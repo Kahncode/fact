@@ -229,6 +229,7 @@ __marimo__/
 alembic.local.ini
 
 # fact
+fact.local.yaml
 *.db
 node_modules/
 CLAUDE.local.md

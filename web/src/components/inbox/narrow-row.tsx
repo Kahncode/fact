@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { RelativeTime } from "@/components/relative-time";
 import { Tag } from "@/components/ui/chip";
 import { isHigh } from "@/lib/tasks-search";
@@ -22,7 +24,7 @@ export function NarrowRowBody({
   unread,
   quiet = false,
 }: {
-  title: string;
+  title: ReactNode;
   ask: string;
   label: string;
   project?: string | undefined;
@@ -42,7 +44,9 @@ export function NarrowRowBody({
       >
         {title}
       </span>
-      <span className="line-clamp-2 text-xs wrap-anywhere text-muted-foreground">{ask}</span>
+      {ask && (
+        <span className="line-clamp-2 text-xs wrap-anywhere text-muted-foreground">{ask}</span>
+      )}
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         {project && <Tag muted>{project}</Tag>}
         <span>{label}</span>

@@ -142,7 +142,7 @@ To try it, press **Run now** on a task of the project: its run page shows the st
 
 **The `fact` command is updated by hand.** `fact runner update` brings it to the factory's version. `fact runner status` says when it is needed, and so do `join` and `configure`. It runs while runs are going on and interrupts none: only the launcher is replaced, and the runner's workers keep running. A `fact` installed before this command existed needs the install line above once more, with `--force`. An older `fact`, whose update stopped the runner, still does on its own update, and refuses while runs are going on unless `--force`; from the next update on, the runs carry on.
 
-**A missing or refused credential pauses the pool.** The runner serves the project whatever secrets it holds. A step that needs one it lacks, or whose credential the provider refuses, pauses the pool, and one item in the Inbox names the machine and what it lacks. Run `fact runner configure` on that machine for a harness's, or add a script's secret to the runner home's `.env` or the pool's own file, then **Resume** the pool: the runs that waited go on.
+**A missing or refused credential pauses the pool.** The runner serves the project whatever secrets it holds. A step that needs one it lacks, or whose credential the provider refuses, pauses the pool, and the project's banner names the machine and what it lacks. Run `fact runner configure` on that machine for a harness's, or add a script's secret to the runner home's `.env` or the pool's own file, then **Resume** the pool: the runs that waited go on.
 
 **Pool tokens are its only credentials.** It refuses to start while its `.env` or environment holds `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_PRIVATE_KEY` or `FACT_GITHUB_APP_PRIVATE_KEY_PATH`.
 

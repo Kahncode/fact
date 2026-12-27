@@ -94,6 +94,8 @@ class TaskOut(BaseModel):
     task_hold_detail: str = ""
     totals: TaskTotals | None = None
     waiting_on: list[str] = Field(default_factory=list)  # its dependencies not done (from the mirror)
+    # it waits on a linked issue GitHub shows it has but not which, in a repository fact cannot see: no key names it
+    waits_on_hidden: bool = False
     gated_by: str | None = None  # its nearest ancestor not marked ready (from the mirror)
     failed_runs: int = 0  # its failed runs in a row, toward the failure cap, while it is in the scheduler's preview
     max_failed_runs: int | None = None  # the failure cap, with `failed_runs`
@@ -129,6 +131,7 @@ class TaskOut(BaseModel):
             parent=view.parent,
             sub_issues=list(view.sub_issues),
             url=view.url,
+            waits_on_hidden=view.waits_on_hidden,
             run_now_refusal=run_now_refusal(
                 task.key,
                 view.labels,
@@ -136,6 +139,7 @@ class TaskOut(BaseModel):
                 running=view.state == TaskState.running,
                 gated_by=None,  # a source's view names its gate first in `blocked_by`
                 waiting_on=view.blocked_by,
+                waits_on_hidden=view.waits_on_hidden,
             ),
         )
 
@@ -165,6 +169,7 @@ _FROM_MIRROR = (
     "failed_runs",
     "max_failed_runs",
     "waiting_on",
+    "waits_on_hidden",
     "gated_by",
     "optimistic_position",
     "after",

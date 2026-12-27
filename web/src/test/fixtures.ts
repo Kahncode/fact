@@ -154,6 +154,7 @@ export function task(fields: Partial<Schemas["TaskOut"]>): Schemas["TaskOut"] {
     hold_detail: "",
     task_hold_detail: "",
     failed_runs: 0,
+    waits_on_hidden: false,
     ...fields,
   };
 }

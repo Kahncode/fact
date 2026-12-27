@@ -7,7 +7,7 @@ waits, if it does: PAUSED (its project is paused, `projects.paused`), BUDGET (it
 range only allows newer versions), INCOMPATIBLE (its
 `fact` range excludes this version, from its `.fact/project.yaml` (checkout or home) or the newest worker generation's
 record), NEEDS_HUMAN (the label), PARENT (an
-ancestor not ready), DEPENDENCY (the stored `waiting_on`). A ready parent without a work type is not offered: the task sync closes it. Run history then drops a task
+ancestor not ready), DEPENDENCY (the stored `waiting_on` and `waits_on_hidden`). A ready parent without a work type is not offered: the task sync closes it. Run history then drops a task
 with a run in progress and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`), and holds one a chat is open on
 (CHAT_OPEN, `fact.api.open_chats`) when nothing else holds the task itself.
@@ -57,7 +57,7 @@ def _own_hold(row: MirroredTask, gated_by: str | None) -> Hold | None:
         return Hold.NEEDS_HUMAN
     if gated_by is not None:
         return Hold.PARENT
-    return Hold.DEPENDENCY if row.waiting_on else None
+    return Hold.DEPENDENCY if row.waiting_on or row.waits_on_hidden else None
 
 
 def project_hold(member: Member) -> Hold | None:
@@ -85,6 +85,7 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
         priority=row.priority,
         due=row.due_since is not None,
         waiting_on=list(row.waiting_on or []),
+        waits_on_hidden=bool(row.waits_on_hidden),
         gated_by=gated_by,
         hold=project_hold(member) or own,
         task_hold=own,

@@ -22,9 +22,8 @@ import httpx
 from fact.core.github import GitHubError
 from fact.core.github.checks import list_checks
 from fact.core.plan_inputs import MergePlanPRInput, MergePlanPRResult
-from fact.worker.activities.merge import REFUSED_STATUSES
 from fact.worker.merge_rules import read_rules
-from fact.worker.pull_requests import OUT_OF_DATE_STATES, merge_state
+from fact.worker.pull_requests import OUT_OF_DATE_STATES, REFUSED_STATUSES, merge_state
 
 MERGEABLE_STATES = frozenset({"clean", "unstable", "has_hooks"})  # GitHub lets it merge now
 HELD_STATE = "blocked"  # a required check, a review or another rule holds it

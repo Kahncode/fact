@@ -14,16 +14,14 @@ given the last one, and the second run waits on that machine for the next (`fact
 """
 
 from collections import defaultdict
-from collections.abc import Collection
 from datetime import datetime
 from typing import Annotated
 
-from fact.core.capacity import GONE_AFTER, RunnerSeen, SignIn
-from fact.core.pools import KEY_SEPARATOR, pool_owner
+from fact.core.capacity import GONE_AFTER, RunnerSeen, ServingState, SignIn
 from fact.core.runner_models import RunnerHeartbeat
 from fact.core.runner_settings import RunType
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import false, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 MAX_SLOTS = 1000
@@ -40,6 +38,7 @@ class PoolSlots(BaseModel):
     slots: int = Field(ge=0, le=MAX_SLOTS)  # the workspaces the runner holds at most, of any pool
     free: int = Field(ge=0, le=MAX_SLOTS)  # how many it takes now
     hold: str | None = Field(default=None, max_length=2000)  # why it takes none (Docker down)
+    serving_state: ServingState | None = None  # when the hold is that the runner does not run the pool's project
     type: RunType | None = None  # how the runner runs the pool, `docker` or `local`, as its heartbeat says
     version: str | None = Field(default=None, max_length=64)  # the runner's fact version
     runs: list[RunId] = Field(default_factory=list, max_length=MAX_SLOTS)  # the runs holding one of its slots
@@ -59,6 +58,7 @@ def _seen(row: RunnerHeartbeat) -> RunnerSeen:
         free=max(row.free - row.taken, 0),
         last_seen=row.last_seen,
         hold=row.hold,
+        serving_state=row.serving_state,
         type=row.type,
         version=row.version,
         runs=[str(r) for r in row.runs or []],
@@ -94,16 +94,6 @@ async def connected(
     return dict(found)
 
 
-async def connected_of(session: AsyncSession, now: datetime, projects: Collection[str]) -> dict[str, list[RunnerSeen]]:
-    """Return the connected runners of each of `projects`, on any of its pools: one per pool and machine."""
-    owned = (RunnerHeartbeat.pool.startswith(f"{name}{KEY_SEPARATOR}", autoescape=True) for name in sorted(projects))
-    found: dict[str, list[RunnerSeen]] = defaultdict(list)
-    for row in await session.scalars(select(RunnerHeartbeat).where(or_(false(), *owned))):
-        if _connected(row, now):
-            found[pool_owner(row.pool)].append(_seen(row))
-    return dict(found)
-
-
 def _advertised(rows: list[RunnerHeartbeat], pool: str, now: datetime) -> int:
     return sum(r.free for r in rows if r.pool == pool and _connected(r, now))
 
@@ -123,7 +113,7 @@ async def record(session: AsyncSession, machine_id: str, pools: list[PoolSlots],
         row.slots, row.free, row.taken = slots.slots, 0 if slots.hold else min(slots.free, slots.slots), 0
         row.last_seen, row.hold, row.type = now, slots.hold, slots.type
         row.version, row.runs, row.harness_sign_ins = slots.version, slots.runs, dict(slots.harness_sign_ins)
-        row.shared, row.stopped = slots.shared, False
+        row.shared, row.stopped, row.serving_state = slots.shared, False, slots.serving_state
     await session.commit()
     return [name for name in names if before[name] == 0 and _advertised(rows, name, now) > 0]
 

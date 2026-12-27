@@ -38,7 +38,7 @@ from fact.worker.generation import Refused, check_duplicates
 from fact.worker.load_errors import refused_of
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.refusal_book import RefusalBook
-from fact.worker.version_ops import VersionOps, base_sha_of, pin
+from fact.worker.version_ops import VersionOps, base_sha_of, pin, pin_now, same_tree
 from fact.worker.version_stacks import WorkerStacks
 from fact.worker.wake import Wake
 
@@ -87,10 +87,19 @@ class ConfigVersions:
                 self._refusals.settle(item)
             if item.refusal_class != RefusalClass.MACHINE:
                 await self._refusals.refuse(item)
+            self._refusals.note(item)
         for version in draining:
             self.draining[version.version] = version
         for version in [*current, *draining]:
             await self.workers.start(version)
+
+    def watches(self, project: str) -> bool:
+        """Return whether the registry lists `project` here: a quiet or deleted one is not watched."""
+        return project in self._homes
+
+    def failure(self, project: str) -> Refused | None:
+        """Return why the newest load of `project` failed; None while it loads or once it loaded."""
+        return self._refusals.failed.get(project)
 
     def _served(self, but: str) -> list[ProjectWorkflows]:
         """Every version served (current or draining) of another project than `but`."""
@@ -207,7 +216,7 @@ class ConfigVersions:
         if settled_at == self._seen.get(project):  # settled: only what its SHA's refusal is about stays open
             await self._refusals.passed(project, settled=True)
             return
-        if current is not None and base == base_sha_of(current) and await self._same_tree(current, sha):
+        if current is not None and base == base_sha_of(current) and await same_tree(self._ops, current, sha):
             self._seen[project] = settled_at  # a commit outside `.fact/`: the same version, nothing loaded
             await self._refusals.loaded(project)
             return
@@ -218,12 +227,14 @@ class ConfigVersions:
             item = refused_of(project, exc, sha)
             await self._failed(item)
             if item.settled and item.home_sha is not None:  # settled at its home SHA and the base it was tried on
-                self._seen[project] = await self._pin_now(project, sha)
+                self._seen[project] = await pin_now(self._ops, project, sha)
             return
         self._seen[project] = pin(sha, base_sha_of(new))
         await self._refusals.loaded(project)
         if current is None and not new.workflows:
             log.warning("no_workflows", project=project, home_sha=sha)
+            empty = "its `.fact/` has no workflow"  # nothing to serve until a commit adds one
+            self._refusals.settle(Refused(project, empty, sha, refusal_class=RefusalClass.PROJECT))
         elif current is None or new.version != current.version:
             await self._swap(current, new)
 
@@ -240,21 +251,6 @@ class ConfigVersions:
         else:
             log.error("config_version_refused", project=item.project, home_sha=item.home_sha, error=item.error)
             await self._refusals.refuse(item)
-
-    async def _pin_now(self, project: str, sha: str) -> str:
-        """Return the pin of `sha` on the project's repository base as the load just named it (its round's head)."""
-        try:
-            return pin(sha, await self._ops.base(project) if self._ops.base is not None else None)
-        except Exception:  # noqa: BLE001 - unreadable now: settled at the home SHA alone
-            return sha
-
-    async def _same_tree(self, current: ProjectWorkflows, sha: str) -> bool:
-        """Return whether `.fact/` at `sha` is the current version's; False when unreadable (the load then says why)."""
-        try:
-            return await self._ops.tree(current, sha) == current.fact_tree
-        except Exception as exc:  # noqa: BLE001
-            log.warning("config_tree_unreadable", project=current.project, home_sha=sha, error=str(exc))
-            return False
 
     async def _swap(self, old: ProjectWorkflows | None, new: ProjectWorkflows) -> None:
         """Make `new` current with its own workers (a draining one's again), and drain `old`."""

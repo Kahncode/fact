@@ -82,6 +82,12 @@
       runs: [], place: `<span>Held: Waiting on other tasks</span>`, ready: true, priority: "low", type: "feature", complexity: "complex", labels: ["type:epic"],
       relations: { waiting: MANY, depends: MANY.map((k) => [k, "not done"]) },
     },
+    hiddenBlocker: {
+      key: "gh:acme/atlas#248", title: "Read the billing plan from the shared library", tone: "passed", state: "Ready", main: RUN_NOW_OFF, tip: "gh:acme/atlas#248 waits on a blocker fact cannot see", more: [CHAT, DROP], sheet: [...CHAT_ROWS, ["drop", "Drop", true]],
+      body: desc("The plan's limits come from the shared library instead of a copy in this repository."),
+      runs: [], place: `<span>Held: Waiting on other tasks</span>`, ready: true, priority: "medium", type: "feature", complexity: "standard",
+      relations: { hidden: true },
+    },
     scheduled: {
       key: "fact:atlas/dependency-review", title: "Review dependencies", tone: "passed", state: "Ready", main: RUN_NOW, more: [CHAT], sheet: [...CHAT_ROWS],
       body: desc("List the dependencies of every repository of the project that have a newer version, with what changed, and file one task per upgrade worth making."),
@@ -115,6 +121,7 @@
     "Human task": ["human"],
     "Blocked by another task": ["blocked", { tipOpen: true }],
     "Blocked by many tasks": ["blockedByMany"],
+    "Blocked by a task fact cannot see": ["hiddenBlocker"],
     Scheduled: ["scheduled"],
     Done: ["done"],
     Dropped: ["dropped"],

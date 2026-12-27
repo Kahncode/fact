@@ -25,6 +25,8 @@ class Joined:
 
 def _may_join(entry: PlannedTask) -> bool:
     own = entry.task.task_hold
+    if entry.task.waits_on_hidden:  # nothing tells when that one is done
+        return False
     return own == Hold.DEPENDENCY or (own is None and entry.hold == Hold.PAUSED)
 
 

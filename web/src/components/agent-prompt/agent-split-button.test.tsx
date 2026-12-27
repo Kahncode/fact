@@ -48,6 +48,7 @@ function serve({ problems = [] as Schemas["ProjectProblem"][], unreadable = fals
       response(200).json({
         fact_version: "0.29.1",
         factory_sha: "a".repeat(40),
+        local_factory: false,
         open: [],
         telemetry: NO_TELEMETRY,
         agents: AGENTS,

@@ -14,6 +14,7 @@ function serve(sha: string) {
       response(200).json({
         fact_version: "0.4.2",
         factory_sha: sha,
+        local_factory: false,
         open: [],
         telemetry: NO_TELEMETRY,
         agents: AGENTS,

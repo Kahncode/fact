@@ -46,11 +46,11 @@ A project's schedule folder is read from its checkout, else from its home's defa
 
 The last two go through `api/src/fact/api/schedule_reads.py`: the files into the mirror, the rows they can move [recomputed](task-mirror.md#what-is-computed) and committed, then Temporal's Schedules brought in step, as a pass does for that one project. A failure there (GitHub, Temporal, a write conflict with a pass doing the same) is logged and leaves the project live and the push recorded, for the next pass to catch up.
 
-Each enabled file becomes one row. The file gives every field but the labels and `due_since`, which are fact's own and are kept.
+Each file becomes one row. The file gives every field but the labels and `due_since`, which are fact's own and are kept.
 
 | The file | The row |
 | --- | --- |
-| is gone, renamed or `enabled: false` | is removed, its hold resolved; kept closed when a run references it |
+| is gone or renamed | is removed, its hold resolved; kept closed when a run references it |
 | does not parse | stays as it was, hold included: a typo must not drop a task that has runs |
 | has a name no key can hold | is not made, with a warning |
 | has a name fact gives its own tasks (`plan-<n>`, `edit-<n>`, `analyze-<experiment>`, `analyze-comparison.<id>`, `gate-<run id>.<gate id>`, `results-<subject>.<name>.<n>`) | is refused by `fact-check` (`fact.sdk.check_schedules`), so the version never serves: fact would take the task for its own and never start it |
@@ -104,7 +104,7 @@ A person switches a scheduled task from its page, with no commit.
 - **Off** (`POST /projects/{project}/tasks/{key}/planned`) adds `fact:planned` to its row and drops a fire no run consumed.
 - **On** (`POST .../ready`) removes the label and records when (`switched_on_at`). Nothing starts until the next fire.
 
-While off, the task ignores its fires, and the fire's answer says `ignored`. Run now still starts it. `enabled: false` in the file is the off switch in code.
+While off, the task ignores its fires, and the fire's answer says `ignored`. Run now still starts it.
 
 Both routes answer 422 for a task fact created, and Mark planned does for an issue too.
 

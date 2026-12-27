@@ -23,6 +23,7 @@ from functools import partial
 from fact.api.mirror import to_read
 from fact.api.mirror.conflicts import committed
 from fact.api.mirror.graphql import OpenPage, read_open, task_labels
+from fact.api.mirror.repos import link_repos
 from fact.api.mirror.save import Saved, save_issues
 from fact.api.mirror.trust import judge
 from fact.api.sync.budget import SyncContext
@@ -83,16 +84,17 @@ async def compare_repo(ctx: SyncContext, repo: str, asked_at: datetime | None = 
     if cursor.since is None:
         cursor.since = now
     first, after = cursor.compared_at is None, cursor.compare_after
+    links = await link_repos(session)
     await session.commit()  # no transaction is open while GitHub answers
-    await _pages(ctx, found, after, first=first)
+    await _pages(ctx, found, after, links, first=first)
     log.info("task_sync_compared", **vars(found), first=first)
     return found
 
 
-async def _pages(ctx: SyncContext, found: Compared, after: str | None, *, first: bool) -> None:
+async def _pages(ctx: SyncContext, found: Compared, after: str | None, links: list[str], *, first: bool) -> None:
     """Read and save the pages from `after` on, until the last one, the time box or the rate floor."""
     repo = found.repo
-    async with repo_client(ctx.app, repo, ctx.budgets) as client:
+    async with repo_client(ctx.app, repo, ctx.budgets, links) as client:
         labels = await task_labels(client, repo)
         while True:
             asked = utcnow()

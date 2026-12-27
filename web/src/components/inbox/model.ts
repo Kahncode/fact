@@ -7,11 +7,25 @@ import { priorityRank } from "@/lib/tasks-search";
 // (docs/spec/ui-inbox.md, Inbox).
 
 export type Notification = Schemas["NotificationOut"];
-/** The types fact sends; an item's own is any text, since an older row may hold one fact no longer has. */
-export type NotificationType = Schemas["NotificationType"];
+/** The types only a project's problem has: no Inbox lists one (docs/spec/project-problems.md, Project problems). */
+type ProblemType =
+  | "no_runner"
+  | "runner_problem"
+  | "pool_paused"
+  | "project_paused"
+  | "budget_reached"
+  | "default_branch_red";
+/** The types an Inbox lists; an item's own is any text, since an older row may hold one fact no longer has. */
+export type NotificationType = Exclude<Schemas["NotificationType"], ProblemType>;
 export type HumanNeed = Schemas["HumanNeed"];
 export type RunDetail = Schemas["RunDetail"];
+export type ProblemRow = Schemas["ProblemRow"];
 type Task = Schemas["TaskOut"];
+
+/** "2 more in the project", or nothing when it is the only one. */
+export function othersOf({ more }: ProblemRow): string {
+  return more > 0 ? `${String(more)} more in the project` : "";
+}
 
 /**
  * Each notification type's icon and tint (`NotificationTypeIcon`): what the item is, at a glance, wherever an item
@@ -29,12 +43,6 @@ export const NOTIFICATION_TYPE_ICONS: Record<NotificationType, { icon: IconName;
   run_finished: { icon: "done", tone: "bg-status-passed/10 text-status-passed" },
   step_notice: { icon: "info", tone: "bg-paper-sunken text-ink-muted" },
   secret_scrubbed: { icon: "secret", tone: "bg-status-waiting/15 text-status-waiting" },
-  no_runner: { icon: "error", tone: "bg-status-failed/10 text-status-failed" },
-  runner_problem: { icon: "error", tone: "bg-status-waiting/15 text-status-waiting" },
-  pool_paused: { icon: "held", tone: "bg-paper-sunken text-ink-muted" },
-  project_paused: { icon: "held", tone: "bg-paper-sunken text-ink-muted" },
-  default_branch_red: { icon: "failed", tone: "bg-status-waiting/15 text-status-waiting" },
-  budget_reached: { icon: "held", tone: "bg-status-waiting/15 text-status-waiting" },
   budget_warning: { icon: "info", tone: "bg-status-waiting/15 text-status-waiting" },
 };
 
@@ -137,6 +145,11 @@ export function filterOf(
   return item.severity === "error" || item.severity === "warning" ? item.severity : "info";
 }
 
+/** The one filter that shows the row of a project with a problem to fix: its severity's. */
+export function filterOfProblem({ severity }: ProblemRow): NotificationTypeFilter {
+  return severity === "error" ? "error" : "warning";
+}
+
 /** Each notification type in a few words, for the pane's line of what is asked. */
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   gate_waiting: "Gate",
@@ -150,12 +163,6 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   run_finished: "Run finished",
   step_notice: "Notice",
   secret_scrubbed: "Secret scrubbed",
-  no_runner: "No runner",
-  runner_problem: "Runner problem",
-  pool_paused: "Pool paused",
-  project_paused: "Project paused",
-  default_branch_red: "Default branch red",
-  budget_reached: "Budget reached",
   budget_warning: "Budget warning",
 };
 

@@ -48,6 +48,13 @@ export function Code({ text, label }: { text: string; label: string }) {
   );
 }
 
+/** Beside a command whose token takes the place of one made before. */
+export function ReplacedTokenNote() {
+  return (
+    <p className="text-sm">This command has a new token. The one made before no longer works.</p>
+  );
+}
+
 export function External({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a

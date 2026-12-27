@@ -24,6 +24,12 @@ An installation token reaches only the repositories it was minted for, so whoeve
 
 Tokens are cached per set of repositories and permissions until 5 minutes before they expire, so none expires in the middle of a push. Concurrent callers mint once.
 
+**Reading an issue's links.** GitHub shows a token only the linked issues of the repositories it reaches, so the API reads issues with a token of its own (`GitHubApp.links_token`). It reaches the issue's repository and the other projects' task repositories in the same App installation, and has read permissions only (issues, pull requests, metadata). An installation covers one account, so those are the repositories of the same owner; one token cannot span two installations.
+
+- GitHub refuses a token naming a repository the App no longer reaches. The installation's repositories are then listed, that one is left out and logged (`github links token narrowed`), and the token is cached under the repositories asked for, so the next read is not refused again.
+- One token names at most 500 repositories. The ones past that are left out and logged, so their links read as hidden, which holds a task and never starts it.
+- Writes keep the token of their one repository. A run's control activities have no such token: they read links with their run's, which reaches their own project's repositories alone.
+
 A token minted with `fresh=True` is never cached: revoking it takes it from nobody else. Each push gets one, and the runner revokes it when the push ends.
 
 What a run may ask for (`core/src/fact/core/github/run_access.py`):
@@ -115,7 +121,7 @@ A webhook only makes things sooner. Nothing is taken from a payload but what to 
 | Issues, labels, sub-issues, dependencies | The issues it names, or the mirrored ones carrying the label, are read again into the [task mirror](task-mirror.md) in batches, and their projects' pools are filled. |
 | Reviews, comments, a check suite completed, a pull request pushed to or closed | Each open run whose change set holds the pull request, whose session action opened it (a planning commit waiting for its PR to merge: the `action` output's `prs`), or whose task is the issue, gets the `github_event` signal, and its wait reads GitHub at once. |
 | Push to a home's default branch or to a base's ref | The new head is recorded on the project. An onboarding project goes live if its `.fact/` is valid now, and an active one reads its schedule files again when the push may have changed its home's `.fact/` ([internal tasks](internal-tasks.md#reading-the-files)). |
-| Checks, statuses and pushes on a default branch | The repository's checks are read again and its projects' Inbox is updated. |
+| Checks, statuses and pushes on a default branch | The repository's checks are read again and its projects' [stored problems](project-problems.md#stored-as-notifications) are updated. |
 | Collaborator and team changes | The project roles it names are read again. A removal deletes the rows first, so a GitHub outage leaves a person out, never in. |
 
 ### Finding new config versions

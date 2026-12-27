@@ -5,7 +5,7 @@ The worker's `pause_misconfigured_pool` control activity calls it (`fact.sdk.run
 `docs/spec/runner-pools.md`, A runner configuration error pauses its pool). The run's pool, the one its slot is in, is paused as fact's own pause
 (`set_by` `fact`), with no end: a runner neither shortens nor clears it, only a person resumes it
 (`DELETE /pools/{project}/{pool}/pause`). The reason names the machine and what it lacks. The pause is recorded as the
-pool's in the audit log, and kept as a project problem, whose Inbox item is its one notification. The same error again,
+pool's in the audit log, and kept as a project problem, stored as one notification. The same error again,
 from another run or an activity's retry, records and notifies nothing more.
 
 An error a workflow's code raised (`fact.sdk.workflow_errors`) comes with its `file` and `line`: the same pause, whose reason

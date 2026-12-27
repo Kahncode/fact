@@ -6,7 +6,7 @@ not there yet, so a folder restored from CI's cache downloads nothing. The folde
 checkout (`release_download.tools_dir`). Naming tools installs only those (all by default):
 
 - `betterleaks` (`fact.core.betterleaks`), which the tests' scans use (conftest.py);
-- `temporal-cli` (`testing/temporal_cli.py`), whose dev server `testing/temporal_server.py` starts;
+- `temporal-cli` (`core/src/fact/core/temporal_cli.py`), whose dev server `testing/temporal_server.py` starts;
 - `temporal-test-server` (`testing/temporal_test_server.py`), the time-skipping server.
 
 A tool an image installed already (fact's sandbox) is used as it is. CI's install step (`.github/actions/tools`) and
@@ -21,9 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "core" / "src"), str(ROOT / "testing")]
 
-import temporal_cli  # noqa: E402
 import temporal_test_server  # noqa: E402
-from fact.core import betterleaks  # noqa: E402 - from the checkout, put on the path above
+from fact.core import betterleaks, temporal_cli  # noqa: E402 - from the checkout, put on the path above
 from fact.core.release_download import tools_dir  # noqa: E402
 
 

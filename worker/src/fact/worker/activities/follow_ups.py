@@ -3,7 +3,7 @@
 
 It writes what the `dedupe` session decided (`fact.sdk.follow_up_dedupe`): the new follow-ups as one idea holding them
 all (`FileFollowUpsInput` refuses anything else), through the project's task source as `apply_proposal` does
-(`fact.core.tasks.proposals.apply`), idempotent by the proposal's marker; then each `adds_to` as a section appended to
+(`fact.core.proposal_apply.apply`), idempotent by the proposal's marker; then each `adds_to` as a section appended to
 that idea's body, idempotent by the section's marker (a body already holding it is left alone, so a retry appends
 nothing twice); then hydrates what it wrote. It is reported as the `follow_ups` step with what it created (by ref, and
 its key as `tasks.created`, which the step panel lists), the ideas it appended to (`appended`, and `tasks.edited`), the
@@ -36,8 +36,8 @@ from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, FollowUpAppend, OpenTasks, OpenTasksInput
 from fact.core.github import GitHubAccess
 from fact.core.logging import bind_run, get_logger
+from fact.core.proposal_apply import TaskWriter, apply
 from fact.core.settings import Settings, get_settings
-from fact.core.tasks.proposals import TaskWriter, apply
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from fact.worker.factory_api import accepted
 from fact.worker.registry import Registry

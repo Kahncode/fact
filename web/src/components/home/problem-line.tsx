@@ -89,24 +89,18 @@ function RedLine({ problem }: { problem: Problem }) {
   );
 }
 
-/** A repository GitHub refuses fact: its Inbox item, which leads to Check access, then the error. */
+/** A repository GitHub refuses fact: the project's Settings, where its access is checked, then the error. */
 function AccessLine({ project, problem }: { project: string; problem: Problem }) {
   return (
     <>
-      <CodeSpans text={problem.headline} />
-      {problem.notification_id != null && (
-        <>
-          {" "}
-          <Link
-            to="/projects/$project/inbox"
-            params={{ project }}
-            search={{ item: problem.notification_id }}
-            className="text-sage-ink hover:underline"
-          >
-            See the refusal
-          </Link>
-        </>
-      )}
+      <CodeSpans text={problem.headline} />{" "}
+      <Link
+        to="/projects/$project/settings"
+        params={{ project }}
+        className="text-sage-ink hover:underline"
+      >
+        Check access
+      </Link>
       {problem.error && (
         <>
           {": "}

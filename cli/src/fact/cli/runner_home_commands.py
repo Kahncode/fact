@@ -22,6 +22,7 @@ import typer
 from fact.cli.runner_home import Home, HomeError, use_home
 from fact.cli.runner_home_pools import remove_pool, revoke_all, tell_stopped
 from fact.cli.runner_home_status import pool_runs, runner_running, status_lines, wait_dropped, wait_stopped
+from fact.cli.runner_run import run_runner
 from fact.cli.runner_service import SERVICE_LOG, Service, ServiceError
 from fact.cli.runner_service_posix import LaunchAgent, SystemdService
 from fact.cli.runner_service_windows import ScheduledTask
@@ -45,8 +46,6 @@ SERVICE: Callable[[Path], Service] = service_for  # tests put a stand-in here
 
 def start_runner(folder: Path) -> None:
     """Start the runner on the home in the foreground, until Ctrl-C (`join --no-service`)."""
-    from fact.cli.runner import run_runner  # noqa: PLC0415 - `fact.cli.runner` mounts these commands
-
     use_home(folder)
     typer.echo("Starting the runner in the foreground (Ctrl-C to stop).")
     run_runner()

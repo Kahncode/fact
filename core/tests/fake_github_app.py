@@ -1,6 +1,7 @@
 """A fake GitHub answering the endpoints `GitHubApp` uses, a settable clock and the fixtures of the GitHub App tests."""
 
 import asyncio
+import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -54,16 +55,19 @@ class FakeGitHub:
                 return httpx.Response(404, json={"message": "Not Found"})
             return httpx.Response(200, json={"id": INSTALLATION_ID, "account": {"login": "Kahncode"}})
         if path.startswith("/app/installations/") and path.endswith("/access_tokens") and request.method == "POST":
-            return self._mint(int(path.split("/")[3]))
+            return self._mint(int(path.split("/")[3]), json.loads(request.content or b"{}").get("repositories", []))
         if path == "/users/fact-factory[bot]":
             return httpx.Response(200, json={"id": BOT_USER_ID, "login": "fact-factory[bot]"})
         return self._listing(request)
 
-    def _mint(self, installation_id: int) -> httpx.Response:
+    def _mint(self, installation_id: int, repositories: list[str]) -> httpx.Response:
         if installation_id in self.suspended:
             return httpx.Response(403, json={"message": "This installation has been suspended"})
         if installation_id != INSTALLATION_ID:
             return httpx.Response(404, json={"message": "Not Found"})
+        if any(f"kahncode/{name}".lower() not in self.installed for name in repositories):
+            message = "There is at least one repository that does not exist or is not accessible"
+            return httpx.Response(422, json={"message": message})
         token = f"ghs_secret_{len(self.minted)}"
         self.minted.append(token)
         expires = (NOW + self.token_ttl).isoformat().replace("+00:00", "Z")

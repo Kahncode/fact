@@ -3,7 +3,7 @@ The repository setup checklist (`docs/spec/github.md`, Repository setup): advice
 
 fact holds no `Administration` permission and changes no repository setting (`docs/spec/access.md`, fact is never an
 admin). Each check here is a function from what the App read of one repository (`RepositoryReads`, read by
-`fact.core.github.setup_reads`) to a `SetupCheck`: `passed`, `advice` (what to change, with the GitHub page to change it
+`fact.core.repository_setup_reads`) to a `SetupCheck`: `passed`, `advice` (what to change, with the GitHub page to change it
 on) or `unknown` (the App could not read it; the same page). None is failed, and none blocks a run.
 
 Free of I/O: the API's `GET /projects/{project}/repository-setup` and onboarding's `setup` stage build the same list.

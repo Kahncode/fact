@@ -150,7 +150,8 @@ jobs:
       - run: uv run ruff format --check .
       # the types of each package's `src/` ([tool.ty] in pyproject.toml), warnings included
       - run: uv run ty check
-      - run: uv run lint-imports
+      # package boundaries, and no import loops inside a package
+      - run: uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml
       # no code file over 300 lines (AGENTS.md, Quality gates); the `web` and `site` jobs run it too
       - run: uv run python scripts/file_lengths.py
       # the root AGENTS.md within 32 KiB (AGENTS.md, Quality gates), on a change of AGENTS.md alone too

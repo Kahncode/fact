@@ -23,6 +23,7 @@ function serveVersion(sentry_dsn: string | null) {
       response(200).json({
         fact_version: "0.23.0",
         factory_sha: "a".repeat(40),
+        local_factory: false,
         open: [],
         telemetry: { ...NO_TELEMETRY, sentry_dsn, sentry_environment: "test" },
         agents: AGENTS,

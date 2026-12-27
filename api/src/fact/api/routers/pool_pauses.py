@@ -11,7 +11,7 @@ A runner pool's pause (`docs/spec/runner-pools.md`, A runner pool can be paused;
 - `DELETE /api/v1/pools/{project}/{pool}/pause` (a person only: an admin of the pool's project or a factory admin):
   clears it, a runner's too, then calls `start_ready` for the project, after the response.
 
-Each keeps the pool's project's Inbox item of the pause (`pool_paused`, `fact.api.project_problems`) after the
+Each keeps the pool's project's stored problem of the pause (`pool_paused`, `fact.api.project_problems`) after the
 response. The pause shows in `GET /api/v1/pools` and the scheduler preview (`PoolLoad.pause`).
 """
 

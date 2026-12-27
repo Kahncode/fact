@@ -20,7 +20,7 @@ Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves
 
 A runner whose Docker is down advertises no free slot on a `docker` pool, with the reason as its hold. A runner unseen for 2 minutes is gone, and one that says it stopped (`DELETE /runner/heartbeat`) at once.
 
-A runner also advertises no free slot on a pool while its project's workflows do not run on it: still loading at start, refused, or their workers ended (`worker/src/fact/worker/serving_holds.py`). The reason is its hold, so the scheduler waits and the project's banner says it. It heartbeats at once when its start is done. While it starts beside an older generation on an upgrade it holds nothing, since that one still runs the projects.
+A runner also advertises no free slot on a pool while its project's workflows do not run on it: still loading, failed to load, or their workers stopped (`worker/src/fact/worker/serving_holds.py`). The reason is its hold, so the scheduler waits, and `serving_state` says which of the three it is; [project problems](project-problems.md) has what each shows. It heartbeats at once when its start is done. While it starts beside an older generation on an upgrade it holds nothing, since that one still runs the projects.
 
 Of the worker generations alive on one machine during an upgrade, only one advertises it: the newest whose heartbeat is on disk (`worker/src/fact/worker/machine_generations.py`). An older generation sends no heartbeat, on its rounds or after an agent step, and removes its heartbeat record, once a newer generation's record (`<data_dir>/run/heartbeats/<generation>.json`) was written within the last 60 seconds. Should that record go stale, the older one advertises again, before the API counts the machine gone.
 
@@ -30,7 +30,7 @@ Why the heartbeat record and not the newest generation record: a new generation'
 
 The advertising generation counts the whole machine. The workspaces each other recorded generation still holds (`<data_dir>/run/slots/<generation>-<project>.<pool>.json`) take a slot from the free ones and are listed in `runs` under their pool. A slot record of a generation that is gone (its record deleted) takes none. `fact runner status` reads the newest heartbeat the API took, so it shows the same runs. A runner run from the source tree has no generation: it always advertises and counts only its own.
 
-A machine's first heartbeat on a pool, or its first after being gone, tells the open pages through `/stream`, so they show the runner connect.
+A machine's first heartbeat on a pool, or its first after being gone, tells the open pages through `/stream`, so they show the runner connect. So does a change of its `serving_state`.
 
 Each start and each grant, a person's included, takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. The start of a chat [prepared](interactive-sessions.md#prepared-sessions) while its person typed takes none: the runner's next heartbeat after its workspace claims a slot counts it. Two of the scheduler's starts in a row therefore never go past what a runner offered.
 
@@ -128,7 +128,7 @@ A pause that cannot be written is tried again every 10 minutes, so a run never m
 
 An error a workflow's code raised pauses the pool the same way, but its run ends instead of waiting: [workflow code errors](run-lifecycle.md#workflow-code-errors). The call then carries the `file` and `line`, and the `home_sha` when the file is the home's own, all kept on the pause, and the reason names them instead of the machine.
 
-It is the project problem `pool_misconfigured`, whose Inbox item is its one notification ([project problems](project-problems.md)), and a row of [`pool_audit_log`](database.md#pool-audit-entry).
+It is the project problem `pool_misconfigured`, stored as one notification ([project problems](project-problems.md)), and a row of [`pool_audit_log`](database.md#pool-audit-entry).
 
 ## Usage watch
 

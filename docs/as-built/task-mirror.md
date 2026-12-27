@@ -8,7 +8,7 @@ The `tasks` table holds a full row for every issue carrying a `fact:*` label in 
 
 For an issue the mirror is a cache that GitHub always overrides. For an [internal task](internal-tasks.md) the row is the task's truth.
 
-A full row keeps the body, so a task's page never waits on the tracker. It also stores what fact computes: `waiting_on`, `gated_by` (its nearest ancestor not marked ready), `waits_on_open` and `waits_on_sub_issues` (what a query cannot read of the `waiting_on` list), the issue's trust, and why it was last held.
+A full row keeps the body, so a task's page never waits on the tracker. It also stores what fact computes: `waiting_on`, `gated_by` (its nearest ancestor not marked ready), `waits_on_open` and `waits_on_sub_issues` (what a query cannot read of the `waiting_on` list), `waits_on_hidden` (a [hidden link](#hidden-links)), the issue's trust, and why it was last held.
 
 `task_cursors` holds one row per task repository: how far its changes are read, the ETag of that read, the place of its [comparison](#comparison) and when the last one ended, and the rate budgets last seen.
 
@@ -56,6 +56,21 @@ The scheduler and the Tasks page read only the rows they need too ([scheduler](s
 - A row read from GitHub after the batch was asked for is left as it is. Two reads may be saved in the other order than they were made, and a page of the comparison takes seconds to judge.
 - An issue named for the first time in a `Depends on` goes on the to-read list, as nothing told its state.
 - It settles what the change moves, and returns the fields that differed and the projects where something the scheduler reads changed. The caller commits once, so a failure leaves neither the change nor half of its effects.
+
+### Hidden links
+
+An issue is read with a token that also reaches the other projects' task repositories of the same App installation ([the links token](github.md#tokens)), so a link into one of them is followed even when it is private. Those repositories are the rows of `task_cursors` (`fact.api.mirror.repos.link_repos`): one query, where reading every project's config would cost a GitHub read each. A repository not compared yet has no row, so a link into it reads as hidden until then. The task waits meanwhile, but is [held](#actions) for it only once the link was read again with that repository in reach.
+
+A link GitHub shows an issue has, but not what it names, is *hidden*. It is read (`fact.api.mirror.issue`) from:
+
+- a null node among the blockers (`hidden_blocker`) or the sub-issues (`hidden_sub_issue`);
+- `issueDependenciesSummary.totalBlockedBy`, open and closed blockers, higher than the blockers returned (`hidden_blocker`). It is not compared when the issue has more than the 100 blockers of the page read.
+
+`waits_on_hidden` is computed from them with the rest of what blocks a task: the issue has one, or an ancestor has a hidden blocker (an ancestor's sub-issues never hold it). No key can name the link, so it stands beside `waiting_on` and blocks the task as a dependency not done does, for the scheduler and Run now alike.
+
+Nothing tells when the link's repository comes within reach, so each pass [reads the task again](#what-no-event-tells). Once the link is gone or readable, the task no longer waits on it. The `fact:needs-human` label stays until a person removes it, as every hold's does.
+
+**What cannot be noticed.** A hidden parent looks like no parent: GitHub counts none, so its label gates nothing. A hidden blocker GitHub also leaves out of its count looks like none, and so does a hidden sub-issue left out of the list instead of null.
 
 ## Hydrating one task
 
@@ -145,7 +160,7 @@ A GitHub failure, an error or the rate floor leaves the request and sets when it
 
 ### Quiet projects
 
-The full pass skips each [quiet project](scheduler.md#a-quiet-project): its config, schedules, access rows, branch checks and problems are not read, no notification of its is added or resolved, and the steps after the pass (`fact.api.sync.full_pass`) leave it out too, except the deletion of old files, which covers every project. First syncs do as well.
+The full pass skips each [quiet project](scheduler.md#a-quiet-project): its config, schedules, access rows, branch checks and problems are not read, no notification of its is added or resolved but a [problem of its runners](project-problems.md#stored-as-notifications) left open, and the steps after the pass (`fact.api.sync.full_pass`) leave it out too, except the deletion of old files, which covers every project. First syncs do as well.
 
 What another project needs is still read. A task repository both use is synced as before. An issue in a quiet project's repository is read again while an awake project's task names it as its parent, sub-issue or dependency, as that task waits on its state. A repository only quiet projects read is `SyncedRepos.asleep`: known, so nothing waiting on it is held as unreadable, but neither read nor acted on.
 
@@ -180,6 +195,7 @@ An admin asks for one at the next pass with `POST /projects/{project}/task-compa
 Each pass puts on the to-read list, from the mirror alone and never a closed task (`fact.api.sync.unannounced`):
 
 - every open ready issue whose trust is undecided;
+- every open task with a [hidden link](#hidden-links) of its own;
 - an issue whose state was never read;
 - an open issue that a task names in a repository the pass does not read, of a quiet project or of none, as the task waits on its state;
 - a task left open in a repository no project syncs any more, which then stops being one.
@@ -190,6 +206,7 @@ Each action reads its candidates alone, by a query on what their rows store, wit
 
 - A ready parent without a work type, under ready ancestors and with nothing left to wait on, gets a comment and is closed as completed.
 - A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue is done. It is held once per reference, so a task a person released is not held again two minutes later.
+- A ready task waiting on a [hidden link](#hidden-links) is held through the same hold, once (`held_for` is `hidden`), with a comment that says a blocker is in a repository fact cannot see, without naming it, and how to release the task. A task no longer waiting on one forgets it, so a later one holds it again. Only a pass that read the link again holds for it: every synced repository had its `task_cursors` row before the to-read list was read, and neither the task nor an ancestor is still on that list (the time box, the rate floor or a failed read left it). A catch-up of one quiet project never does, as it does not read which repositories the others sync. Why: the link may be into a repository just registered, and the label stays until a person removes it.
 - A ready issue whose text is not trusted is held ([trust](task-holds.md#only-trusted-text-runs)).
 
 ### Pull requests
@@ -273,13 +290,3 @@ Only a person who may write the project makes fact read the tracker. Anyone else
 The page adds what the task needs from a person (the newest open notification that asks for something), the planning run that created the task, and the task's runs.
 
 `POST /projects/{project}/tasks/{key}/sync` hydrates an issue now. It answers 422 for an internal task, whose row is already its truth.
-
-## Search
-
-`GET /search` finds projects by name, tasks, and runs by id prefix or by their task. It reads the mirror only, never a tracker, and searches only the projects the viewer may see. Bodies, comments and transcripts are not searched. It returns 5 projects, 5 tasks and 5 runs by default, at most 20 of each (`limit`). `project` searches one project alone, and `benchmarkable` keeps only the tasks that can be [added to the benchmarks](experiments-and-benchmarks.md#benchmarks).
-
-A task matches by key, by issue number in any project, or when every word is in its title, in any order. An exact key or number comes first, then a title that starts with the text, then the rest; open before closed, then the most recently updated.
-
-## Open tasks for deduplication
-
-`GET /projects/{project}/open-tasks` lists a project's open idea, planned, ready and human issues for a run that checks its follow-ups and human actions against them (an issue labelled `type:human` is in the state `human`, whatever else it carries). It gives the first 600 characters of each body and says when there is more. It lists at most 300 tasks, the most recently updated first, and counts the rest, so the answer fits a Temporal payload. Internal tasks are left out.

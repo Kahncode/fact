@@ -7,6 +7,7 @@ from typing import Any
 
 import yaml
 from dotenv import dotenv_values
+from fact.cli.runner_service import SERVICE_LOG
 from fact.core.atomic_files import write_whole
 from fact.core.runner_home import DATA_DIR_VAR
 from fact.core.runner_settings import RunnerSettings
@@ -22,11 +23,19 @@ class HomeError(RuntimeError):
 
 
 class Home:
-    """A runner home's files: `fact.yaml`, `.env` and the pools' env files."""
+    """A runner home's files: `fact.yaml`, `.env` and the pools' env files (`fact dev`'s: `fact.cli.runner_dev_home`)."""
+
+    dev = False
+    configure = "fact runner configure"  # the command that changes it
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.config, self.dotenv = folder / CONFIG, folder / DOTENV
+        self.data_dir = folder  # its runner's lock and heartbeats
+        self.logins = folder  # the harnesses' login files
+        self.api: str | None = None  # known without `config`
+        self.named = f"Runner home: {folder}"
+        self.not_connected = f"See {folder / SERVICE_LOG}, then `fact runner status`."
 
     def read(self) -> dict[str, Any]:
         """Return `fact.yaml` as written (`{}` when there is none)."""

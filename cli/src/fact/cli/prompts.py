@@ -1,4 +1,4 @@
-"""Questions asked in the terminal (`fact runner join`, `configure`): arrow keys, checkboxes and hidden input."""
+"""Questions asked in the terminal (`fact runner join`, `configure`, `fact dev`): arrow keys, checkboxes and hidden input."""
 
 import sys
 from collections.abc import Callable, Sequence
@@ -35,6 +35,10 @@ class Prompts(Protocol):
 
     def number(self, question: str, default: int) -> int: ...
 
+    def text(self, question: str, default: str, problem: Callable[[str], str]) -> str:
+        """Return what is typed, `default` there to edit; `problem` says what is wrong with it, "" when nothing is."""
+        ...
+
     def confirm(self, question: str, *, default: bool = True) -> bool: ...
 
     def secret(self, question: str, problem: Callable[[str], str]) -> str:
@@ -66,6 +70,10 @@ class TerminalPrompts:
 
     def number(self, question: str, default: int) -> int:
         return int(questionary.text(question, default=str(default), validate=_whole).unsafe_ask())
+
+    def text(self, question: str, default: str, problem: Callable[[str], str]) -> str:
+        typed = questionary.text(question, default, validate=lambda text: problem(text.strip()) or True).unsafe_ask()
+        return str(typed).strip()
 
     def confirm(self, question: str, *, default: bool = True) -> bool:
         return bool(questionary.confirm(question, default=default).unsafe_ask())

@@ -8,11 +8,13 @@ Set up the machine first: [Development](development.md).
 
 ## Pin a version and run it
 
-1. Pin `main`, or any branch, tag or SHA: `uv run fact use main`. It checks the version out apart from your source tree, builds its environment and UI, and copies this tree's `.env` into it.
+1. Pin `main`, or any branch, tag or SHA: `uv run fact use main`. It checks the version out apart from your source tree, builds its environment and UI, and copies this tree's `.env` and `fact.local.yaml` into it.
 2. Run it: `uv run fact dev --pinned`.
 3. Open the URL `fact dev` prints.
 
-The pinned factory reads the pin's own `fact.yaml` and the copy of `.env`. After changing `.env` or `fact.yaml`, pin again.
+The pinned factory reads the pin's own `fact.yaml` and its copies of `.env` and `fact.local.yaml`. After changing one by hand, pin again. `uv run fact runner join --dev`, `configure --dev` and `uv run fact dev --configure`, run in this tree, update the pins themselves.
+
+Connect fact's own project as any local one ([Set up](development.md#set-up)): its pool is `fact/docker`.
 
 After merging a change to fact, run `uv run fact use main` again: a running `fact dev --pinned` picks the new pin up by itself, and runs already going finish on their own version.
 
@@ -64,7 +66,7 @@ When the run waits for your review, choose one on GitHub:
 
 Merge the change (workflows, prompts, project config) on the project's default branch; that is all. The running worker loads it within about 30 s, without `fact use` and without a restart: new runs take it, and runs going on keep the old one.
 
-A version that fails `fact.sdk.check` is refused with an `error` notification in the Inbox, and the old one stays current.
+A version that fails `fact.sdk.check` is refused: the project's banner says why, Home has a row for it, and the old one stays current.
 
 A change to fact itself, anything outside `.fact/`, needs `fact use main` or `fact dev --follow`.
 

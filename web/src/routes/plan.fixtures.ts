@@ -48,6 +48,7 @@ export const TASK: Schemas["TaskDetail"] = {
   sub_issues: [],
   url: null,
   failed_runs: 0,
+  waits_on_hidden: false,
   hold_detail: "",
   task_hold_detail: "",
   body: "Export items as CSV",

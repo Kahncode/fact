@@ -36,11 +36,11 @@ async def test_a_refused_repository_stands_for_the_hold_of_the_runners_it_keeps_
         "dedupe_key": "version_refused:fact:access",
         "refusal": {"class": "access"},
     }
-    made = await client.post("/api/v1/notifications", json=body)
+    await client.post("/api/v1/notifications", json=body)
 
     (problem,) = (await client.get(PROBLEMS)).json()
     assert (problem["case"], problem["severity"]) == ("access_refused", "error")
-    assert (problem["detail"], problem["notification_id"]) == (error, made.json()["id"])
+    assert (problem["detail"], problem["dedupe_key"]) == (error, body["dedupe_key"])
 
     await _heartbeat(client, "m2", "Docker is not available on this runner")  # another cause is still said
     assert await _problems(client) == [("access_refused", "error"), ("runner_problem", "error")]

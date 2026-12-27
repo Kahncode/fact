@@ -12,7 +12,7 @@ ends with the notification sweep: it resolves what no longer applies (`fact.api.
 adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`; a human task once due, `fact.api.human_tasks.notify_due`)
 and the `chat_open` of each forgotten chat holding a ready task (`fact.api.chat_open_notifications`), reads again the
 default branch checks of every repository whose record is older than its head or than a few minutes
-(`fact.api.branch_checks.read_stale`, with the App), keeps each project's Inbox items of its problems
+(`fact.api.branch_checks.read_stale`, with the App), keeps each project's stored problems
 (`fact.api.project_problem_inbox.keep_all`: no runner, a pool or the project paused, a default branch red),
 frees the
 slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), and prunes
@@ -49,7 +49,7 @@ from fact.api.chat_open_notifications import notify_open_chats
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.human_tasks import notify_due
 from fact.api.mirror.conflicts import committed, is_conflict
-from fact.api.mirror.repos import synced_repos
+from fact.api.mirror.repos import links_reach_all, synced_repos
 from fact.api.mirror.to_read import due_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.project_access import Limits, Refreshed, refresh_pairs, stale_pairs
@@ -183,9 +183,11 @@ async def _github(
     await _changes(ctx, report)
     await _compare(ctx, report)
     await ctx.claim("")  # no repository is listed past here
+    # asked before the list is read; a pass about one project does not know every repository the others sync
+    links_whole = only is None and await links_reach_all(ctx.session, ctx.synced)
     await _read_list(ctx, report, reader, all_due=only is None)
     report.closed_parents = await close_finished_parents(ctx.session, ctx.app, ctx.synced)
-    report.held = await hold_unreadable(ctx.session, ctx.app, ctx.synced)
+    report.held = await hold_unreadable(ctx.session, ctx.app, ctx.synced, links_whole=links_whole)
     report.held += await hold_untrusted(ctx.session, ctx.app, ctx.synced)
     report.pull_requests = await read_pull_requests(ctx, skip)
     report.finished &= report.pull_requests.finished

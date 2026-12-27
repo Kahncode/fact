@@ -87,7 +87,7 @@ Why one probe that the API answers, rather than check-ins from each service: the
 
 `/health` stays shallow, always 200 while the API serves. It is Railway's deploy check, and a late sync must not fail a deploy of an API that has nothing wrong with it.
 
-Runners have no monitor: a pool with no runner connected is already its project's problem, in the Inbox.
+Runners have no monitor: a pool with no runner connected is already its [project's problem](project-problems.md), in its banner and on Home.
 
 ### Alerts
 

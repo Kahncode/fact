@@ -1,12 +1,11 @@
-"""`fact dev`'s runner starts once `runner.pools` names a pool with its token, and holds up no upgrade until then."""
+"""`fact dev`'s runner starts once a pool and its token are there, and holds up no upgrade until then."""
 
-import json
 from pathlib import Path
 
 import pytest
 from fact.cli.dev_runner import NO_POOLS, DevRunner
 from fact.core import generations
-from fact.core.runner_auth import RUNNER_POOLS_VAR
+from fact.core.runner_auth import API_URL_VAR
 from fact.core.settings import CONFIG_VAR, Settings
 
 
@@ -29,6 +28,5 @@ def test_the_runner_starts_by_itself_once_a_pool_and_its_token_are_there(
     assert "acme/docker" in lines[-1]  # which pool lacks its token
 
     monkeypatch.setenv("ACME_TOKEN", "tok")
-    env = ready()
-    assert env is not None
-    assert json.loads(env[RUNNER_POOLS_VAR]) == [{"pool": "acme/docker", "memory": "6g", "token": "tok"}]
+    # not its pools: they would win over the files it reads again, and a second pool would need a restart
+    assert ready() == {API_URL_VAR: Settings().api_url}

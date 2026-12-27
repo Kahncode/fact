@@ -5,7 +5,7 @@ Each step that pushes asks for a write token of its own and revokes it through G
 pushed or not (`_push_token`): a token caught in the sandbox is worth nothing afterwards. Every push is checked for
 secrets first (`git_push.check_secrets`) against what the runner holds (`held`, its settings' secrets), the read
 tokens this process gave the run's commands (never one minted for the check) and the push's own write token: one of
-those refuses it like a foreign push (`secret_refused`; for `land_plan`, its `problem`), and a betterleaks finding
+those refuses it like a foreign push (`push_checkpoint_branch`; for `land_plan`, its `problem`), and a betterleaks finding
 alone is pushed with a warning and a `secret_scrubbed` on the step (`StepContext.pushed_secrets`). A revocation
 GitHub does not confirm is a warning on the step (`outputs.warning`), never a failed push: the token then lasts until
 it expires.

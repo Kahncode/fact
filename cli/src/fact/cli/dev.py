@@ -6,8 +6,9 @@ Temporal, the API and the workers run detached, tracked in `<data_dir>/run/` (`f
 `fact dev`. Pinned, it runs one worker per worker generation that should run (`fact.cli.generations`), and its own CLI
 from the newest pin (`fact.cli.relaunch`), whose API serves that pin's built UI; from the source tree, one worker. The
 `fact dev` a person starts (the launcher, when pinned) also runs the UI's Vite dev server from its own repository's
-`web/` for as long as it runs (`fact.cli.web_dev`); the supervisor a launcher runs from a pin never does. Its runner
-serves the pools `runner.pools` names with their tokens (`fact.cli.dev_runner`).
+`web/` for as long as it runs (`fact.cli.web_dev`); the supervisor a launcher runs from a pin never does. That one also
+asks for what is missing on this machine before anything starts (`fact.cli.dev_setup`). Its runner serves the pools
+joined with `fact runner join --dev` (`fact.cli.dev_runner`).
 """
 
 import os
@@ -31,6 +32,7 @@ from fact.cli.dev_commands import (
 )
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock, record_pin
 from fact.cli.dev_runner import DevRunner
+from fact.cli.dev_setup import TEMPORAL_MISSING, find_temporal, set_up, with_temporal
 from fact.cli.follow import Follower, On
 from fact.cli.generations import Generations
 from fact.cli.processes import RunDir
@@ -161,9 +163,14 @@ def _supervise(  # noqa: PLR0913
     return run_all(commands, run_dir(settings), chain(*restarters, breaking, workers), workers.exited)
 
 
-def _locked(settings: Settings, body: Callable[[], int], *, pin: str | None = None) -> int:
-    """Run `body` holding the dev lock; `pin` is the pin this process runs from, kept by `fact cleanup` meanwhile."""
-    lock = DevLock(settings.data_dir / LOCK_NAME)
+def _locked(settings: Settings, body: Callable[[], int], *, pin: str | None = None, source: Path | None = None) -> int:
+    """
+    Run `body` holding the dev lock.
+
+    `pin` is the pin this process runs from, kept by `fact cleanup` meanwhile; `source` the source tree it was started
+    from (default: this one), which `fact runner join --dev` must run from.
+    """
+    lock = DevLock(settings.data_dir / LOCK_NAME, source=source or REPO_ROOT)
     try:
         lock.acquire()
     except AlreadyRunningError as exc:
@@ -182,7 +189,6 @@ def _launch(settings: Settings, temporal_exe: str, follow: str | None, *, pinned
 
     The UI's Vite dev server runs here, from this repository, across those restarts.
     """
-    _locked(settings, lambda: 0)  # refuse at once while another one runs, before pinning anything
     if follow is not None:
         _follow_pin(settings, follow)
     _pinned_or_exit(settings)
@@ -199,7 +205,7 @@ def _launch(settings: Settings, temporal_exe: str, follow: str | None, *, pinned
 
     try:
         with ui_dev_server(settings, REPO_ROOT):
-            return launch(settings, child_argv, plain_env(os.environ), supervise)
+            return launch(settings, child_argv, with_temporal(plain_env(os.environ), temporal_exe), supervise)
     except PinError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(1) from exc
@@ -214,6 +220,20 @@ def _trigger(on: str | None, follow: str | None) -> On:
         typer.echo(f"error: --on must be commit or version, not {on!r}", err=True)
         raise typer.Exit(1)
     return "version" if on == "version" else "commit"
+
+
+def _launched_temporal() -> str:
+    """Return the Temporal CLI the launcher found and put on the `PATH`: a pin's `fact dev` asks nothing."""
+    if (exe := find_temporal()) is None:
+        typer.echo(f"error: {TEMPORAL_MISSING}", err=True)
+        raise typer.Exit(1)
+    return exe
+
+
+def _set_up(settings: Settings, *, configure: bool) -> str:
+    """Ask for what `fact dev` lacks here (`fact.cli.dev_setup`) and return the Temporal CLI to start."""
+    _locked(settings, lambda: 0)  # refuse at once while another one runs, before asking or pinning anything
+    return set_up(settings, configure=configure)
 
 
 def dev(  # noqa: PLR0913 (one parameter per CLI option)
@@ -237,6 +257,9 @@ def dev(  # noqa: PLR0913 (one parameter per CLI option)
             help="With --follow: upgrade on every new commit on REF (default) or only when its fact version changes.",
         ),
     ] = None,
+    configure: Annotated[
+        bool, typer.Option("--configure", help="Ask again about what this machine has set too, before starting.")
+    ] = False,
     in_pin: Annotated[bool, typer.Option("--in-pin", hidden=True)] = False,
     source: Annotated[Path | None, typer.Option("--source", hidden=True)] = None,
     launcher: Annotated[int | None, typer.Option("--launcher", hidden=True)] = None,
@@ -245,19 +268,13 @@ def dev(  # noqa: PLR0913 (one parameter per CLI option)
     Start Temporal, the API and the worker, or adopt those still running; keep them running.
 
     Ctrl-C stops all three, and so does `uv run fact shutdown`; open runs carry on at the next start. Killing `fact dev`
-    leaves them running.
+    leaves them running. At a terminal it first asks for what this machine lacks.
     """
     trigger = _trigger(on, follow)
-    temporal_exe = shutil.which("temporal")
-    if temporal_exe is None:
-        typer.echo(
-            "error: `temporal` is not on PATH. Install the Temporal CLI: https://docs.temporal.io/cli#install",
-            err=True,
-        )
-        raise typer.Exit(1)
     settings = get_settings()
     tree = source or REPO_ROOT
     settings.data_dir.mkdir(parents=True, exist_ok=True)
+    temporal_exe = _launched_temporal() if in_pin else _set_up(settings, configure=configure)
     ensure_local_token(settings)  # the local provider's: the API, the workers, the task sync and the CLI send it
     if (pinned or follow is not None) and not in_pin:
         code = _launch(settings, temporal_exe, follow, pinned=pinned, on=trigger)
@@ -274,5 +291,7 @@ def dev(  # noqa: PLR0913 (one parameter per CLI option)
             with ui_dev_server(settings, tree):
                 return supervise()
 
-        code = _locked(settings, body, pin=REPO_ROOT.name if in_pin else None)  # `--in-pin` runs from its pin
+        code = _locked(
+            settings, body, pin=REPO_ROOT.name if in_pin else None, source=tree
+        )  # `--in-pin` runs from its pin
     raise typer.Exit(0 if code == INTERRUPTED else code)

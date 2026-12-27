@@ -1,7 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { yourTurnCountQuery } from "@/api/chat-queries";
-import { needsYouCountsQuery, projectsQuery, unresolvedCountQuery } from "@/api/queries";
+import {
+  needsYouCountsQuery,
+  problemsToFixQuery,
+  projectsQuery,
+  unresolvedCountQuery,
+} from "@/api/queries";
 import { useAllowed, type Allowed } from "@/lib/access";
 import type { IconName } from "@/lib/icons";
 
@@ -88,9 +93,13 @@ export function useNeedsYouCount(project: string | undefined): number {
   return Object.values(counts).reduce((sum, count) => sum + count, 0);
 }
 
-/** What is open in every project's inbox: Home's Inbox tab and the header's inbox icon count the same. */
+/**
+ * What is open in Home's Inbox: every project's items, and one for each project with a problem to fix. Its tab and the
+ * header's inbox icon count the same.
+ */
 export function useInboxCount(): number {
-  return useQuery(unresolvedCountQuery).data ?? 0;
+  const items = useQuery(unresolvedCountQuery).data ?? 0;
+  return items + (useQuery(problemsToFixQuery).data?.length ?? 0);
 }
 
 /** The count of each of Home's tabs that has one. */

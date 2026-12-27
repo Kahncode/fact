@@ -1,9 +1,10 @@
 """
-The pinned Temporal CLI, whose dev server the tests start (`temporal_server.start_local`), installed ahead of them.
+The pinned Temporal CLI, whose dev server `fact dev` and the tests (`temporal_server.start_local`) start.
 
 `uv run --no-project python -I scripts/install_tools.py` puts it at `~/.fact/tools/temporal/<version>/`, downloaded by
 the shared downloader (`fact.core.release_download`), its SHA-256 checked before it is extracted; once there, it is
-reused. CI's install step (`.github/actions/tools`) and `scripts/setup.py` run it, so a test never downloads it. fact's
+reused. CI's install step (`.github/actions/tools`) and `scripts/setup.py` run it, so a test never downloads it, and
+`fact dev` offers the same install to a person who has none (`fact.cli.dev_setup`). fact's
 sandbox image holds the same version already (`.fact/sandboxes/python/Dockerfile`). Standard library only, as it runs
 before the workspace is installed.
 """

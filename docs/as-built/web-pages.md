@@ -6,7 +6,7 @@ What each page reads and does, where the code alone does not make it plain. What
 
 `/` is Home's Overview: your projects, those needing you first, then what needs you across them. With no project, it sends you to New project.
 
-Needs you there is the first 5 rows of Home's Inbox by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
+Needs you there is the first 5 rows of Home's Inbox, the projects with a [problem to fix](project-problems.md#homes-row) before the items by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the project, the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
 
 Your projects are cards, and below 1024 px the rows of one list (`home/your-projects.tsx`).
 
@@ -23,6 +23,8 @@ A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every proj
 Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads Home's Inbox, under Factory, and never shows in a project's.
 
 The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, then errors, warnings and info by the item's `severity`; `filterOf` (`inbox/model.ts`) puts each item under exactly one. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
+
+In Home's Inbox a project with a [problem to fix](project-problems.md#homes-row) has a row above every item (`inbox/problem-rows.tsx`), linking to the project. It is counted and shown under All and its severity's filter. The API decides which projects do. Until that read answers the page never says the inbox is empty: it shows Loading when nothing else is listed, and an error with Try again above the list when the read fails (`inbox/use-problems-to-fix.ts`).
 
 A [starved](projects.md#a-starved-project) project the viewer may write to also has a row, **Nothing is running**, linking to its queue. It is counted and shown under All and Warnings, after the open rows. The page only filters the list of projects on `starved`. The row follows a run's or a notification's change within about 10 seconds ([live updates](web-app.md#live-updates)).
 
@@ -56,10 +58,8 @@ Plan and Chat, on every card, start the chat with the click ([Starting a chat](#
 
 ### Refusals
 
-The card of a refused version says whose problem it is, by the refusal's class. The cause and its subject are read from the notification's key, so the error's text is never parsed.
+The card of a refusal says whose problem it is, by the refusal's class. A `project` or an `access` refusal has none: it is in the [project's banner](project-problems.md#the-banner). The cause and its subject are read from the notification's key, so the error's text is never parsed.
 
-- `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. In fact, it starts an AI edit whose first message holds the whole error, the commit and the factory's fact version. With the person's agent, the prompt holds the same.
-- `access` leads to the project's Settings.
 - `factory` says that no change in a project fixes it and what whoever runs the factory must do. A missing harness also links the project's config, which could name another.
 - `machine` names the runner and its pool, says that no change in `.fact/` fixes it and what to do on that machine, and an admin's **Open Runners** leads to the project's Runners.
 
@@ -271,7 +271,9 @@ While the project is [quiet](scheduler.md#a-quiet-project), its runners show as 
 
 Opening any page of a quiet project catches it up from GitHub, for a person who may write to it (`web/src/api/catch-up.ts`, from the project's layout).
 
-Connect a runner asks where the runner will run and gives the steps for it, a Linux server's setup with `sudo` included. It makes a pool token when it opens and shows it once, inside the commands to install and join. The rest is asked in the terminal ([the factory CLI](factory-cli.md), Joining and leaving a pool). It turns to Connected when the first heartbeat arrives.
+Connect a runner (`components/runners/connect-runner.tsx`) shows the steps of the factory it is on, as `GET /api/v1/version` says in `local_factory`. On a hosted one (`hosted-steps.tsx`) it asks where the runner will run and gives the steps for it, a Linux server's setup with `sudo` included. On a local one (`local-steps.tsx`) there are two: the `uv run fact runner join --dev` command and the wait. A disconnected runner's row names `uv run fact dev` there, in place of `fact runner start`.
+
+It makes a pool token when it opens and shows it once, inside the command to join. The rest is asked in the terminal ([setting up a runner](runner-setup.md#joining-and-leaving-a-pool)). It turns to Connected when the first heartbeat arrives, then says whether the project is loading on the runner, or why it does not run there (`components/runners/runner-waiting.tsx`).
 
 The server's block is one `&&` list with `sudo` on each command. Why: the shell reads the list whole before running it, so a password prompt cannot swallow the pasted lines after it, and a failure stops the rest. The account's name is checked before it enters a command.
 
