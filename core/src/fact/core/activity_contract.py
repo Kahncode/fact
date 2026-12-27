@@ -173,7 +173,7 @@ RECORD_STEP_OUTCOME = (
 NOTIFY = "notify"
 WRITE_HANDOFF = "write_handoff"
 REPORT_STATUS = "report_status"
-# write a planning proposal through the task source (`fact.core.tasks.proposals`), after a person applied it
+# write a planning proposal through the task source (`fact.core.proposal_apply`), after a person applied it
 APPLY_PROPOSAL = "apply_proposal"
 # file the follow-ups a run's agents left as one idea task, at its end (`fact.core.follow_ups`)
 FILE_FOLLOW_UPS = "file_follow_ups"

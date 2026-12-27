@@ -6,7 +6,6 @@ machine runs a pool (`docker` or `local`) and the sandbox limits are its own (`d
 decides how it runs a pool), so a project's config never reaches another person's machine.
 """
 
-import os
 from collections.abc import Sequence
 from typing import Literal, Self
 
@@ -34,7 +33,7 @@ class RunnerPool(BaseModel):
     `docker run` arguments `run_args`) or `local` (on the host, no sandbox), where setting a limit is refused.
     A workflow's `sandbox_args` that weaken the isolation are refused (`fact.core.sandbox_args`) unless the pool's owner
     allows them, `allow_unsafe_sandbox_args`: a project's config never opens the machine by itself.
-    The token is `token`, or the variable `token_env` names (the environment, else `.env`): a runner always presents
+    The token is `token`, or the variable `token_env` names (`fact.core.settings.pool_token`): a runner always presents
     its pools' tokens, never the factory's own credential. Never in `fact.yaml`: `token` comes from `fact runner --token` or
     `FACT_RUNNER__POOLS`, in the environment only.
 
@@ -80,15 +79,6 @@ class RunnerPool(BaseModel):
         """
         fields = {"pool"} | (self.model_fields_set & ({"type"} | DOCKER_ONLY_FIELDS))
         return self.model_dump(mode="json", include=fields)
-
-    def pool_token(self) -> SecretStr | None:
-        """Return the pool's token: `token`, else the value of `token_env` (environment first, then `.env`)."""
-        if self.token is not None or self.token_env is None:
-            return self.token
-        from fact.core.settings import dotenv_values_here  # noqa: PLC0415 - `fact.core.settings` imports this module
-
-        value = os.environ.get(self.token_env) or dotenv_values_here().get(self.token_env)
-        return SecretStr(value) if value else None
 
 
 class RunnerSettings(BaseModel):

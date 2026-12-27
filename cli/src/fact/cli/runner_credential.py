@@ -1,7 +1,7 @@
 """`fact runner`'s `--api`, `--pool` and `--token`: the settings a runner joins its pools with."""
 
 from fact.core.runner_settings import RunnerPool
-from fact.core.settings import Settings
+from fact.core.settings import Settings, pool_token
 from pydantic import SecretStr, ValidationError
 
 
@@ -27,7 +27,7 @@ def with_credential(settings: Settings, api: str | None, pools: list[str], token
         except ValidationError as exc:
             msg = f"--pool names a pool as <project>/<pool>: {', '.join(pools)}"
             raise ValueError(msg) from exc
-        kept = [e for e in settings.runner.pools if e.pool not in set(pools) and e.pool_token() is not None]
+        kept = [e for e in settings.runner.pools if e.pool not in set(pools) and pool_token(e) is not None]
         update["runner"] = settings.runner.model_copy(update={"pools": [*kept, *named]})
     return settings.model_copy(update=update) if update else settings
 

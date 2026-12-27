@@ -7,7 +7,7 @@ The coding agents fact ships, each run as a program in a run's sandbox by the ha
 
 ## Rules
 
-- The package depends on `fact.core` alone, and no factory package imports it (`uv run lint-imports`).
+- The package depends on `fact.core` alone, and no factory package imports it (`uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml`).
 - An adapter reports only what its agent's CLI reported. An unknown cost, version or model is None, never a guess or a 0.
 - A live agent is asked to stop, never killed by the pid its record names.
 - A new native line is translated, dropped as known noise, or reported once as an `unknown` notice. Never ignore it silently.

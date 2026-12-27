@@ -23,7 +23,7 @@ import httpx
 from fact.core.github import GitHubError, GitHubNotFoundError
 from fact.core.github.checks import ACTIONS_APP, CICheck
 from fact.core.github.pages import pages
-from fact.core.github.setup_reads import WORKFLOW_SUFFIXES, WORKFLOWS_DIR
+from fact.core.repository_setup_reads import WORKFLOW_SUFFIXES, WORKFLOWS_DIR
 
 EXPECTED = "expected"  # the status of a required check not reported yet, as GitHub shows it
 UNREADABLE_RULES = frozenset({403, 404})  # the App may not read the rules or protection: GitHub Actions alone decides

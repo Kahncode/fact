@@ -26,13 +26,12 @@ from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
 from fact.worker.github_errors import raise_for_github
 from fact.worker.merge_rules import read_rules
-from fact.worker.pull_requests import OUT_OF_DATE_STATES, merge_state
+from fact.worker.pull_requests import OUT_OF_DATE_STATES, REFUSED_STATUSES, merge_state
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 log = get_logger(__name__)
 
-REFUSED_STATUSES = frozenset({405, 409, 422})  # not mergeable or blocked, head SHA moved on, merge not allowed
 BASE_MODIFIED = "base branch was modified"  # GitHub's refusal when the base moved during the merge
 
 

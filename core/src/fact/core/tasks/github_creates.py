@@ -2,7 +2,7 @@
 The planning half of the GitHub Issues task source: creating issues, finding them again, parent and blocked-by links.
 
 `GitHubIssueCreates` is a mixin of `GitHubIssuesSource`, which provides `_client` and `_issue`; it implements
-`fact.core.tasks.proposals.TaskWriter`, through which `apply_proposal` writes a planning run's proposal. Each link is
+`fact.core.proposal_apply.TaskWriter`, through which `apply_proposal` writes a planning run's proposal. Each link is
 read before it is written, so writing one again changes nothing. A marker (`fact:proposed`, `fact:superseded`) counts
 only in an issue or a comment the App's bot user wrote: anyone can type one into their own.
 """

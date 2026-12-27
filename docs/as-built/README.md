@@ -103,7 +103,7 @@ graph TD
     harness["fact-harness"] --> core
 ```
 
-The boundaries are import-linter contracts in `[tool.importlinter]` of `pyproject.toml`, checked by `uv run lint-imports` in pre-commit and CI:
+The boundaries are import-linter contracts in `[tool.importlinter]` of `pyproject.toml`; `uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml` checks them and the loop rule below in pre-commit, CI and `scripts/check.py lint`:
 
 | Contract | What it refuses |
 | --- | --- |
@@ -113,6 +113,8 @@ The boundaries are import-linter contracts in `[tool.importlinter]` of `pyprojec
 | Nothing of the factory imports the harnesses | Harness code running in a factory process. |
 
 Why: agents write most of the code, so a broken boundary has to fail pre-commit and CI rather than wait for a reviewer to notice it.
+
+Inside `fact.core`, `fact.cli`, `fact.worker`, `fact.sdk` and `fact.harness`, no two sibling modules import each other, directly or through others, at any depth: an `acyclic_siblings` contract in `importlinter-cycles.toml`, with no ignored import. An import inside a function counts; one under `TYPE_CHECKING` does not, as it never runs. It has a file of its own because `exclude_type_checking_imports` holds for a whole file, and the boundaries above count type-only imports. Both files run with `--no-cache`: grimp's cache shares file times between the two graphs but not their imports, so the second would read stale ones and miss a new loop. `fact.api` is not under it yet ([the design](../spec/overview.md#code-depends-one-way)).
 
 Fix a violation rather than loosen a contract. An exception goes in `ignore_imports` with a follow-up issue.
 

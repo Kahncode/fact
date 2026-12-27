@@ -20,7 +20,7 @@ from fact.cli.runner_home_status import status_lines
 from fact.cli.runner_service import SERVICE_LOG
 from fact.core.runner_auth import POOL_TOKENS_HEADER, RUNNER_POOLS_VAR, runner_env, runner_headers
 from fact.core.runner_home import HEARTBEATS_SUBDIR
-from fact.core.settings import CONFIG_VAR, get_settings, reset_settings
+from fact.core.settings import CONFIG_VAR, get_settings, pool_token, reset_settings
 from runner_home_fakes import (
     API,
     FakeService,
@@ -106,7 +106,7 @@ def test_two_projects_joined_are_one_runner_each_pool_with_its_own_token(
     settings = get_settings()
     assert settings.api_url == API
     assert settings.data_dir == home
-    assert [(e.pool, e.pool_token().get_secret_value()) for e in settings.runner.pools] == [
+    assert [(e.pool, pool_token(e).get_secret_value()) for e in settings.runner.pools] == [
         ("acme/docker", "tok-acme"),
         ("beta/box", "tok-beta"),
     ]

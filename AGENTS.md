@@ -66,7 +66,7 @@ Read this file whole: the rules first, then the everyday commands, then where to
   - Move code only: no behaviour change, no rename, and no change to Temporal activity or workflow names, database models or `api/openapi.json`.
 - `AGENTS.md` stays at most 32 KiB (32,768 bytes): Codex reads only its first 32 KiB, and every agent reads it whole. It holds the rules and the pointers every agent needs; detail goes to the package README or doc that owns the area (the index below). `uv run python scripts/agents_size.py` checks it (CI's `lint` job, on a change of `AGENTS.md` alone too, pre-commit and `scripts/check.py lint`).
 - No function over 50 lines; extract helpers.
-- `ruff check`, `ruff format`, `ty check`, `lint-imports` and `pytest` must pass before committing. A line ty is wrong about takes `# ty: ignore[<rule>] - <reason>`, never `# type: ignore`.
+- `ruff check`, `ruff format`, `ty check`, `lint-imports` (with both config files, below) and `pytest` must pass before committing. A line ty is wrong about takes `# ty: ignore[<rule>] - <reason>`, never `# type: ignore`.
 - **CI runs the full suite, and is the only place that does.** Locally, an agent session runs the test files it changed and those that cover the code it touched, by name, never a package's folder or the whole `uv run pytest`. A run's lint and test steps then run `scripts/check.py`: its tests are the changed test files and a few that check the whole codebase.
 
 #### 3. Git workflow
@@ -92,7 +92,7 @@ Before you commit:
 uv run ruff check . --fix
 uv run ruff format .
 uv run ty check
-uv run lint-imports
+uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml
 uv run pytest <the tests of what you changed>
 ```
 
@@ -124,7 +124,7 @@ The full table (the factory, runners, snapshots, the web UI and the site, seeded
 | Install | `uv run python scripts/setup.py` (never `pre-commit install`: its hook, shared by every worktree, stops working once this checkout is gone) |
 | What a run's lint and test steps run (a session runs its own tests by name) | `uv run python scripts/check.py` (`lint`, `test`; `--paths <path> ...`) |
 | Run test files, one test (`-n0`: in-process, for a debugger or `-s`) | `uv run pytest path/to/test_a.py path/to/test_b.py`, `uv run pytest path/to/test_file.py::test_name` |
-| Lint, format, types, package boundaries | `uv run ruff check . --fix`, `uv run ruff format .`, `uv run ty check`, `uv run lint-imports` |
+| Lint, format, types, package boundaries and import loops | `uv run ruff check . --fix`, `uv run ruff format .`, `uv run ty check`, `uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml` |
 | File length, `AGENTS.md` size, `docs/` inert | `uv run python scripts/file_lengths.py`, `scripts/agents_size.py`, `scripts/docs_inert.py` |
 | Run Temporal, the API, the workers and the UI dev server | `uv run fact dev` |
 | Pin the factory version, run the pinned factory | `uv run fact use <ref>`, `uv run fact dev --pinned` |

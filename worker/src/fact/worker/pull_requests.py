@@ -15,6 +15,7 @@ BODY_MAX_CHARS = 65_536  # GitHub rejects a longer PR body; fact fails the step 
 PR_BODY_TOO_LONG = "PR_BODY_TOO_LONG"
 MERGE_STATE_TRIES = 5
 OUT_OF_DATE_STATES = frozenset({"dirty", "behind"})  # refusals a merge of the base branch fixes
+REFUSED_STATUSES = frozenset({405, 409, 422})  # a merge: not mergeable or blocked, head SHA moved on, not allowed
 
 
 @dataclass(frozen=True)
