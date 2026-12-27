@@ -43,7 +43,12 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from temporalio.client import WorkflowHandle, WorkflowQueryFailedError, WorkflowUpdateFailedError
+from temporalio.client import (
+    WorkflowHandle,
+    WorkflowQueryFailedError,
+    WorkflowUpdateFailedError,
+    WorkflowUpdateRPCTimeoutOrCancelledError,
+)
 from temporalio.exceptions import FailureError
 from temporalio.service import RPCError, RPCStatusCode
 
@@ -117,6 +122,8 @@ async def send_answer(run: Run, handle: WorkflowHandle, answer: GateAnswer) -> N
     except WorkflowUpdateFailedError as exc:
         message = exc.cause.message if isinstance(exc.cause, FailureError) else str(exc)
         raise HTTPException(status.HTTP_409_CONFLICT, message) from exc
+    except WorkflowUpdateRPCTimeoutOrCancelledError as exc:  # no `RPCError`: how the client says an update timed out
+        raise no_worker(run) from exc
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("gate_answered", run_id=run.id, gate_id=answer.gate_id, decision=answer.decision)
