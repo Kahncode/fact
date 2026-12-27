@@ -13,12 +13,7 @@ export function YourProjects({ summaries }: { summaries: ReturnType<typeof usePr
   const narrow = useNarrow();
   const { projects, summaries: yours } = summaries;
   return (
-    <HomeSection
-      id="your-projects"
-      title="Your projects"
-      count={null}
-      link={{ to: "/projects" }}
-    >
+    <HomeSection id="your-projects" title="Your projects" count={null} link={{ to: "/projects" }}>
       {projects.isPending && <Loading label="Loading the projects…" />}
       {projects.isError && (
         <ErrorState
