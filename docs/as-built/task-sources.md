@@ -63,9 +63,13 @@ A dependency closed as not planned or duplicate is not done: the work did not ha
 
 A dependency GitHub answers 404 for is not done, and `task_issue_unreadable` is logged: the task waits rather than start on work fact cannot verify. An ancestor's blocked-by list GitHub answers 404 for counts as empty and logs `task_blockers_unreadable`.
 
+Parents, blockers and sub-issues in another private repository count like any other. In the API the source reads them with the [links token](github.md#tokens); a run's source reads them with its run's own, which reaches its own project's repositories alone.
+
+A blocker GitHub still does not show is noticed from the issue's `issue_dependencies_summary`: more blockers counted (`total_blocked_by`, open and closed) than listed. `waits_on_hidden` answers whether the issue or an ancestor has one, and every start but one overriding dependencies is then refused (409), as for a dependency not done. What the mirror does with it, and what cannot be noticed, is in [hidden links](task-mirror.md#hidden-links).
+
 ### Parents
 
-A parent's label gates its sub-issues through every level. A task is held while any ancestor lacks `fact:ready`; `not_ready_ancestor` names the nearest one. The walk stops after 16 levels, a guard against a cycle.
+A parent's label gates its sub-issues through every level. A task is held while any ancestor lacks `fact:ready`; `not_ready_ancestor` names the nearest one. The walk stops after 16 levels, a guard against a cycle. A parent GitHub does not show answers 404, as no parent does, so it gates nothing.
 
 A parent with a work type runs like any task once its sub-issues are closed. A parent without one never runs: the [task sync](task-mirror.md) closes it once it is ready with nothing left to wait on.
 

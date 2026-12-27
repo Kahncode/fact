@@ -6,12 +6,15 @@ from fact.core.config_files import ConfigError
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
+from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
 
 
-async def _lookup(settings: Settings, ref: ProjectRef, task_key: str, *, trust: bool) -> FoundTask | None:
-    async with project_tasks(settings, ref) as tasks:
+async def _lookup(
+    settings: Settings, session: AsyncSession, ref: ProjectRef, task_key: str, *, trust: bool
+) -> FoundTask | None:
+    async with project_tasks(settings, session, ref) as tasks:
         if tasks is None:
             return None
         check = await check_task(tasks.source, task_key, trust=trust)
@@ -27,15 +30,15 @@ def _candidates(registered: list[ProjectRef], project: str | None) -> list[Proje
     return refs
 
 
-async def _search(
-    settings: Settings, refs: list[ProjectRef], task_key: str, *, strict: bool, trust: bool
+async def _search(  # noqa: PLR0913 - as `find_task`
+    settings: Settings, session: AsyncSession, refs: list[ProjectRef], task_key: str, *, strict: bool, trust: bool
 ) -> tuple[list[FoundTask], list[str]]:
     """Look in each project's task source; unless `strict`, a broken project is skipped, not fatal."""
     found: list[FoundTask] = []
     skipped: list[str] = []
     for ref in refs:
         try:
-            f = await _lookup(settings, ref, task_key, trust=trust)
+            f = await _lookup(settings, session, ref, task_key, trust=trust)
         except (ConfigError, TaskReadError) as exc:
             if strict:
                 raise
@@ -47,8 +50,14 @@ async def _search(
     return found, skipped
 
 
-async def find_task(
-    settings: Settings, registered: list[ProjectRef], task_key: str, project: str | None, *, trust: bool = True
+async def find_task(  # noqa: PLR0913 - where to look, for what, and how much to check
+    settings: Settings,
+    session: AsyncSession,
+    registered: list[ProjectRef],
+    task_key: str,
+    project: str | None,
+    *,
+    trust: bool = True,
 ) -> FoundTask:
     """
     Find the registered project whose task source holds `task_key`: the given one, else every one.
@@ -56,7 +65,7 @@ async def find_task(
     With `trust` (every start but a planning session's), the check reads whether the task's text is trusted.
     """
     refs = _candidates(registered, project)
-    found, skipped = await _search(settings, refs, task_key, strict=project is not None, trust=trust)
+    found, skipped = await _search(settings, session, refs, task_key, strict=project is not None, trust=trust)
     if not found:
         where = f"project {project}" if project else "any project"
         detail = f"Task {task_key} not found in the task source of {where}"

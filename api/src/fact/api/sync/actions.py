@@ -7,6 +7,8 @@ Each reads its candidates alone, by what the mirror stores of them (`fact.api.mi
 - A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue
   done, so it adds `fact:needs-human` and comments which reference it is, once per reference (`held_for`); a person
   releases it by removing the label (Run now stays off while the reference is listed in `blocked_by`).
+- A ready task waiting on a link GitHub shows it has but not what it names (`waits_on_hidden`) is held the same way, with a
+  comment that says so.
 - A `fact:ready` issue whose text is untrusted (`fact.core.tasks.issue_trust`) is held through the task hold
   (`fact.core.tasks.events.hold`, keeping `fact:ready`), with a comment naming who made it untrusted, how, and how a
   maintainer releases it; once per `<how>:<login>` (`trust_held_for`, cleared once it is trusted again), and never
@@ -20,7 +22,7 @@ from collections.abc import Callable
 from functools import partial
 
 import httpx
-from fact.api.mirror.compute import Rows, ancestors, dependencies, has_label, labels_name
+from fact.api.mirror.compute import HELD_FOR_HIDDEN, Rows, ancestors, dependencies, has_label, labels_name
 from fact.api.mirror.conditions import blocked, marked_ready, running
 from fact.api.mirror.conditions import is_issue as is_issue_row
 from fact.api.mirror.conflicts import committed, is_conflict
@@ -40,7 +42,7 @@ from fact.core.task_mirror_models import MirroredTask, TaskLinkType
 from fact.core.tasks import GitHubIssuesSource, parse_key
 from fact.core.tasks.events import hold
 from fact.core.tasks.issue_trust import Distrust, untrusted_text
-from sqlalchemy import ColumnElement, func, not_, select
+from sqlalchemy import ColumnElement, func, not_, or_, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,6 +60,15 @@ def unreadable_text(task_key: str, ref: str) -> str:
         f"fact cannot tell whether {ref} is done: it is in {repo}, a repository no fact project syncs, so the "
         f"scheduler will not start this task on its own. To release {task_key}, remove "
         f"its `{NEEDS_HUMAN}` label."
+    )
+
+
+def hidden_text(task_key: str) -> str:
+    return (
+        f"fact will not start this task: GitHub shows that {task_key}, or a parent of it, waits on a blocker or a "
+        "sub-issue fact cannot see, in a repository no fact project syncs or the fact GitHub App does not reach. To "
+        "release it, remove that link, or give fact access to the repository (install the App on it and make it a "
+        f"project's task repository), then remove the task's `{NEEDS_HUMAN}` label."
     )
 
 
@@ -134,18 +145,20 @@ def unreadable_reference(row: MirroredTask, rows: Rows, synced: SyncedRepos) -> 
 
 
 async def _unreadable(session: AsyncSession, synced: SyncedRepos) -> dict[str, str]:
-    """Return the ready tasks to hold, by key, each with the reference no project syncs."""
-    names_any = has_link(*TaskLinkType)
+    """Return the ready tasks to hold, by key, each with the reference no project syncs, or `HELD_FOR_HIDDEN`."""
+    names_any = or_(has_link(*TaskLinkType), MirroredTask.waits_on_hidden.is_(True))
     ready = await _ready(session, synced, MirroredTask.trust == TRUSTED, not_(labels_name(NEEDS_HUMAN)), names_any)
     rows = await with_dependencies(session, ready)
-    found = {row.key: unreadable_reference(row, rows, synced) for row in ready}
+    found = {
+        row.key: HELD_FOR_HIDDEN if row.waits_on_hidden else unreadable_reference(row, rows, synced) for row in ready
+    }
     held_for = {row.key: (row.held_for or "").lower() for row in ready}
     return {key: ref for key, ref in found.items() if ref is not None and held_for[key] != ref.lower()}
 
 
 async def hold_unreadable(session: AsyncSession, app: GitHubApp, synced: SyncedRepos) -> list[str]:
     """
-    Hold each ready task waiting on an issue no project syncs, once per such issue; return their keys.
+    Hold each ready task waiting on an issue no project syncs, or GitHub does not show, once each; return their keys.
 
     None while a project's config could not be read (`synced.unreadable`): which repositories nobody syncs is not known.
     """
@@ -157,7 +170,9 @@ async def hold_unreadable(session: AsyncSession, app: GitHubApp, synced: SyncedR
     for key, ref in unreadable.items():
         try:
             await _writer(app, key).set_labels(key, add=[NEEDS_HUMAN], remove=[])
-            await _writer(app, key).comment(key, unreadable_text(key, ref))
+            await _writer(app, key).comment(
+                key, hidden_text(key) if ref == HELD_FOR_HIDDEN else unreadable_text(key, ref)
+            )
         except (GitHubError, httpx.HTTPError) as exc:
             log.warning("task_hold_failed", task_key=key, error=str(exc))
             continue

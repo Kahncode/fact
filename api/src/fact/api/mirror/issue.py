@@ -57,6 +57,8 @@ class Issue:
     parent: Ref | None = None
     sub_issues: list[Ref] = field(default_factory=list)
     blockers: list[Ref] = field(default_factory=list)
+    hidden_blocker: bool = False  # GitHub shows it has a blocker, but not which
+    hidden_sub_issue: bool = False  # the same of a sub-issue
     body: str = ""  # its body, with `\n` line endings; a PR's is not read
     history: IssueHistory | None = None  # read by GraphQL, for its trust
     created_at: datetime | None = None  # when it was opened in the tracker
@@ -110,6 +112,26 @@ def _refs(connection: dict[str, Any] | None) -> list[Ref]:
     return [ref_from_graphql(n) for n in (connection or {}).get("nodes") or [] if n]
 
 
+def _hides_one(connection: dict[str, Any] | None) -> bool:
+    """Whether GitHub answered null for one of the links: an issue in a repository the token does not reach."""
+    return any(n is None for n in (connection or {}).get("nodes") or [])
+
+
+def _hides_blocker(node: dict[str, Any]) -> bool:
+    """
+    Whether the issue has a blocker GitHub does not show: a null node, or more of them counted than listed.
+
+    The count says nothing of an issue with more blockers than the one page read.
+    """
+    listed = node.get("blockedBy") or {}
+    if _hides_one(listed):
+        return True
+    if (listed.get("pageInfo") or {}).get("hasNextPage"):
+        return False
+    counted = (node.get("issueDependenciesSummary") or {}).get("totalBlockedBy") or 0
+    return counted > len(listed.get("nodes") or [])
+
+
 def from_graphql(node: dict[str, Any]) -> Issue:
     """Parse an `Issue` (with its relations) or `PullRequest` node of the mirror's queries (`fact.api.mirror.graphql`)."""
     repo = _repo(node)
@@ -133,6 +155,8 @@ def from_graphql(node: dict[str, Any]) -> Issue:
         parent=ref_from_graphql(parent) if parent else None,
         sub_issues=[] if is_pr else _refs(node.get("subIssues")),
         blockers=[] if is_pr else _refs(node.get("blockedBy")),
+        hidden_blocker=not is_pr and _hides_blocker(node),
+        hidden_sub_issue=not is_pr and _hides_one(node.get("subIssues")),
         body=body,
         history=IssueHistory.parse(node) if not is_pr and "author" in node else None,
         created_at=_time(node.get("createdAt")),

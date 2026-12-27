@@ -1,4 +1,4 @@
-"""Which repositories the mirror syncs: each `github` project's task repository."""
+"""Which repositories the mirror syncs: each `github` project's task repository, and those links are read in."""
 
 from collections.abc import Collection
 from dataclasses import dataclass, field
@@ -8,7 +8,7 @@ from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
-from fact.core.task_mirror_models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +28,15 @@ class SyncedRepos:
         """Return the project whose task repository `repo` is; None when no project syncs it."""
         found = self.github.get(repo.lower())
         return found[1] if found else None
+
+
+async def link_repos(session: AsyncSession) -> list[str]:
+    """
+    Return the task repositories an issue's links are read in (`GitHubApp.links_token`): those with a sync cursor.
+
+    From the database alone, as every read of an issue asks: no project's config is read for it.
+    """
+    return list(await session.scalars(select(TaskCursor.repo).order_by(TaskCursor.repo)))
 
 
 async def known_repos(session: AsyncSession, project: str) -> set[str]:

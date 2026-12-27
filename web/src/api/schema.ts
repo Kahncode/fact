@@ -7253,6 +7253,11 @@ export interface components {
             task_key: string;
             /** Waiting On */
             waiting_on?: string[];
+            /**
+             * Waits On Hidden
+             * @default false
+             */
+            waits_on_hidden: boolean;
         };
         /** RecordedMessageIn */
         RecordedMessageIn: {
@@ -9310,6 +9315,11 @@ export interface components {
             url: string | null;
             /** Waiting On */
             waiting_on?: string[];
+            /**
+             * Waits On Hidden
+             * @default false
+             */
+            waits_on_hidden: boolean;
         };
         /**
          * TaskLabelsIn
@@ -9443,6 +9453,11 @@ export interface components {
             url: string | null;
             /** Waiting On */
             waiting_on?: string[];
+            /**
+             * Waits On Hidden
+             * @default false
+             */
+            waits_on_hidden: boolean;
         };
         /**
          * TaskPage

@@ -7,6 +7,7 @@ Each issue's history (`fact.core.tasks.issue_trust`) is read through GraphQL: wr
 
 import copy
 import json
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -164,6 +165,10 @@ class FakeApp:
 
     async def installation_token(self, full_name: str) -> _Token:
         return _Token(f"tok-{full_name}")
+
+    async def links_token(self, full_name: str, others: Collection[str]) -> _Token:
+        del others
+        return await self.installation_token(full_name)
 
     async def app_info(self) -> AppInfo:
         return AppInfo()

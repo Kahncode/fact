@@ -5,7 +5,7 @@ Token values are never logged and never appear in `repr()`.
 """
 
 import asyncio
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -174,28 +174,36 @@ class GitHubApp(GitHubAppRepositories):
         key = ",".join(names).lower() + ("|" + ",".join(f"{k}:{v}" for k, v in perms.items()) if perms else "")
         if fresh:
             return await self._mint(names, perms)
+        return await self._minted_once(key, lambda: self._mint(names, perms))
+
+    async def _minted_once(self, key: str, mint: Callable[[], Awaitable[InstallationToken]]) -> InstallationToken:
+        """Return the token cached under `key`, else the one `mint` answers; concurrent calls mint once."""
         if cached := self._cached_token(key):
             return cached
         async with self._locks.setdefault(key, asyncio.Lock()):
             if cached := self._cached_token(key):
                 return cached
-            token = await self._mint(names, perms)
+            token = await mint()
             self._tokens[key] = token
         return token
 
     async def _mint(self, names: list[str], perms: dict[str, str]) -> InstallationToken:
-        installation = await self._shared_installation(names)
+        return await self._mint_in(await self._shared_installation(names), names, perms)
+
+    async def _mint_in(
+        self, installation: Installation, names: Sequence[str], perms: Mapping[str, str]
+    ) -> InstallationToken:
         body: dict[str, object] = {"repositories": [split_full_name(name)[1] for name in names]}
         if perms:
-            body["permissions"] = perms
+            body["permissions"] = dict(perms)
         async with self.api_client(self.app_jwt()) as client:
             answer = (await client.post(f"/app/installations/{installation.id}/access_tokens", json=body)).json()
         granted = dict(answer.get("permissions") or {})
         token = InstallationToken(answer["token"], _parse_time(answer["expires_at"]), installation, granted)
         log.info(
             "github installation token minted",
-            repos=names,
-            permissions=perms or None,
+            repos=list(names),
+            permissions=dict(perms) or None,
             installation_id=installation.id,
             expires_at=token.expires_at.isoformat(),
         )
