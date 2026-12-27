@@ -11,8 +11,6 @@ the starts given since, until its next heartbeat says again. A runner that says 
 
 A runner's slots are its machine's, shared by every pool it serves, and starts are per pool: two pools may each be
 given the last one, and the second run waits on that machine for the next (`fact.worker.machine_slots`).
-
-Times are compared in Python, not SQL: SQLite returns them naive (UTC).
 """
 
 from collections import defaultdict
