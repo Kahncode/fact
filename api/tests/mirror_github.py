@@ -202,7 +202,7 @@ class MirrorGitHub(FakePulls):
             "parent": self._ref(f.parent) if f.parent else None,
             "subIssues": {"nodes": [self._ref(c) for c in subs]},
             "blockedBy": {"nodes": [self._ref(b) for b in f.blocked_by if b in self.issues]},
-            **history(f.author, f.labeled_by, f.edits, f.bots, f.labeled_at),
+            **history(f.author, f.labeled_by, f.edits, f.bots, f.labeled_at, f.labels),
         }
 
     def _open_page(self, labels: list[str], after: str | None) -> dict[str, Any]:

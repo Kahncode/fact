@@ -77,7 +77,7 @@ The layers keep secrets from reaching an agent. What one prints anyway is scrubb
 
 ### A trusted issue
 
-A run starts only when the issue's author, every person who edited its title or body, and whoever applied `fact:ready` are maintainers or fact's own bot.
+A run starts only when the issue's author, every person who edited its title or body, and whoever applied `fact:ready` are maintainers or fact's own bot. An issue never marked ready, started with [Run on a task](experiments.md#run-on-a-task), has nobody who applied the label: its author and everyone who ever edited it are what counts.
 
 Anything else holds the task with `fact:needs-human` and one comment saying who and why. The Inbox item also says how a maintainer releases it.
 

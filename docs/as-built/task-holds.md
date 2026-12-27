@@ -120,6 +120,8 @@ An issue's text becomes an agent's prompt, so an issue runs only when maintainer
 - whoever applied its latest `fact:ready`;
 - everyone who changed its title or body after that.
 
+An issue never marked ready, which only [Run on a task](experiments-and-benchmarks.md#run-on-a-task) starts, is trusted when its author and everyone who ever changed its title or body are. When its label and rename events are too many to read whole, it is not. Why every change: no maintainer's label stands behind the text.
+
 A maintainer has write, maintain or admin access. The answer is cached per process for 5 minutes. Any other bot is not trusted, and an edit history too long to read whole counts as untrusted.
 
 The rules are in `core/src/fact/core/tasks/issue_trust.py`.
