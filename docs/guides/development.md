@@ -14,7 +14,7 @@ How to set up fact for development, its repository layout, its stack and its ver
 
 `corepack enable` installs the pnpm version `web/package.json` pins. Node.js 25 and later no longer bundle corepack: run `npm install -g corepack` first.
 
-Without Docker the runner holds its `docker` pools (no free slot, one `machine` refusal in the Inbox) until Docker answers.
+Without Docker the runner holds its `docker` pools (no free slot, one `machine` refusal, shown in its projects' banner) until Docker answers.
 
 ## Set up
 

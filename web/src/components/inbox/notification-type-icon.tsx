@@ -40,7 +40,8 @@ export function NotificationTypeIcon({ item, className }: { item: Looked; classN
 export function AskLine({ label, ask }: { label: string; ask: string }) {
   return (
     <span className="truncate text-xs text-muted-foreground">
-      <span className="font-semibold">{label}</span> · {ask}
+      <span className="font-semibold">{label}</span>
+      {ask && ` · ${ask}`}
     </span>
   );
 }

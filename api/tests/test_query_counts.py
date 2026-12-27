@@ -64,6 +64,29 @@ async def _with_every_signal(app: FastAPI, client: AsyncClient, name: str, run: 
     await add_run(client, run, key, "scheduler", project=name, status="finished", outcome="failed", ended_at=ENDED)
 
 
+async def test_homes_problems_run_as_many_statements_however_many_projects_have_one(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    async def with_no_runner(*names: str) -> None:
+        async with app.state.sessions() as session, session.begin():
+            for project in await session.scalars(select(Project).where(Project.name.in_(names))):
+                problem = {"notification_type": "no_runner", "severity": "error", "title": "No runner"}
+                session.add(Notification(project_id=project.id, dedupe_key=f"no_runner:{project.name}", **problem))
+
+    await with_no_runner("fact")
+    with _statements(app) as few:
+        assert len((await client.get("/api/v1/problems-to-fix")).json()) == 1
+    names = [f"p{n}" for n in range(49)]
+    async with app.state.sessions() as session, session.begin():
+        session.add_all(Project(name=name, home_repo=f"acme/{name}") for name in names)
+    await with_no_runner(*names)
+
+    with _statements(app) as many:
+        assert len((await client.get("/api/v1/problems-to-fix")).json()) == 50  # noqa: PLR2004
+
+    assert len(many) == len(few), many
+
+
 async def test_the_project_list_runs_as_many_statements_however_many_projects_it_lists(
     app: FastAPI, client: AsyncClient
 ) -> None:

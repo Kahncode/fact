@@ -14,16 +14,14 @@ given the last one, and the second run waits on that machine for the next (`fact
 """
 
 from collections import defaultdict
-from collections.abc import Collection
 from datetime import datetime
 from typing import Annotated
 
 from fact.core.capacity import GONE_AFTER, RunnerSeen, ServingState, SignIn
-from fact.core.pools import KEY_SEPARATOR, pool_owner
 from fact.core.runner_models import RunnerHeartbeat
 from fact.core.runner_settings import RunType
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import false, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 MAX_SLOTS = 1000
@@ -93,16 +91,6 @@ async def connected(
     for row in await _rows(session, pools):
         if _connected(row, now):
             found[row.pool].append(_seen(row))
-    return dict(found)
-
-
-async def connected_of(session: AsyncSession, now: datetime, projects: Collection[str]) -> dict[str, list[RunnerSeen]]:
-    """Return the connected runners of each of `projects`, on any of its pools: one per pool and machine."""
-    owned = (RunnerHeartbeat.pool.startswith(f"{name}{KEY_SEPARATOR}", autoescape=True) for name in sorted(projects))
-    found: dict[str, list[RunnerSeen]] = defaultdict(list)
-    for row in await session.scalars(select(RunnerHeartbeat).where(or_(false(), *owned))):
-        if _connected(row, now):
-            found[pool_owner(row.pool)].append(_seen(row))
     return dict(found)
 
 

@@ -33,6 +33,7 @@ export function InboxList({
   rows,
   taskOf,
   empty,
+  hideEmpty,
   starved,
   onClear,
   projectOf,
@@ -44,6 +45,8 @@ export function InboxList({
   rows: readonly InboxRow[];
   taskOf: ReturnType<typeof useInboxTasks>;
   empty: string;
+  /** Projects with a problem to fix fill the list above, or are not read: no quiet line under them. */
+  hideEmpty: boolean;
   /** The starved projects' rows, undefined when none shows: after the open rows, above the resolved ones. */
   starved: ReactNode | undefined;
   /** Back to every notification type, when a type emptied the list. */
@@ -67,7 +70,7 @@ export function InboxList({
   }
   if (rows.length === 0) {
     // with everything open listed, only a filter (a notification type, then Resolved) can empty it: a quiet line
-    return starved ?? <NoMatch title={empty} onClear={onClear} />;
+    return starved ?? (hideEmpty ? null : <NoMatch title={empty} onClear={onClear} />);
   }
   const itemList = (label: string, shown: readonly InboxRow[]) => (
     <ul aria-label={label} className={cn("flex flex-col gap-0.5", NARROW_LIST)}>

@@ -12,7 +12,7 @@ ends with the notification sweep: it resolves what no longer applies (`fact.api.
 adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`; a human task once due, `fact.api.human_tasks.notify_due`)
 and the `chat_open` of each forgotten chat holding a ready task (`fact.api.chat_open_notifications`), reads again the
 default branch checks of every repository whose record is older than its head or than a few minutes
-(`fact.api.branch_checks.read_stale`, with the App), keeps each project's Inbox items of its problems
+(`fact.api.branch_checks.read_stale`, with the App), keeps each project's stored problems
 (`fact.api.project_problem_inbox.keep_all`: no runner, a pool or the project paused, a default branch red),
 frees the
 slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), and prunes

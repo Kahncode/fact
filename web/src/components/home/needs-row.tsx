@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 // One row of what waits on a person, on a project's home (its Inbox) and on the user home (Needs you): the whole row
 // opens it where its card holds the action, so it has no button of its own (docs/spec/ui-home.md, Home).
 
-/** What a row shows: an inbox item's (`InboxNeedsRow`), or a chat's on the user home. */
+/** What a row shows: an inbox item's (`InboxNeedsRow`), or on the user home a chat's or a project's problem. */
 export function NeedsRow({
   link,
   icon,
@@ -30,7 +30,7 @@ export function NeedsRow({
 }: {
   link: LinkProps;
   icon: ReactNode;
-  title: string;
+  title: ReactNode;
   /** What it waits for ("Needs instruction", "Your turn"), then what it asks. */
   label: string;
   ask: string;

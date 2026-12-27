@@ -48,7 +48,7 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 `needs-you/`. One card for what a task or run needs from a person, the same wherever it shows. Its frame is the `Callout`'s `attention` tone, with the icon of its need or notification type.
 
-Its line opens with the need in words, "Needs human action." or "Needs instruction.", or with "Needs you." for anything else. What was sent about it (an error, a project problem) is inside the card.
+Its line opens with the need in words, "Needs human action." or "Needs instruction.", or with "Needs you." for anything else. What was sent about it (an error) is inside the card.
 
 Its buttons are always on a line of their own, at its left, and the action it asks for leads. The Inbox shows their keys on them (`a`, `x`).
 
