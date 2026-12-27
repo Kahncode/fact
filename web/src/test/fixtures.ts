@@ -18,6 +18,8 @@ export function notification(
     read_at: null,
     resolved_at: null,
     dedupe_key: "r1:gate:needs_human-1",
+    informs: false,
+    gate_id: "needs_human-1",
     task_key: "gh:Kahncode/fact#30",
     ...fields,
   };

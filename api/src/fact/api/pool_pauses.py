@@ -14,11 +14,11 @@ tests replace to move the clock.
 """
 
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from fact.api import audit
-from fact.core.model_columns import utcnow
+from fact.core.model_columns import as_utc, utcnow
 from fact.core.models import Run
 from fact.core.pool_pause import NO_END, SET_BY_FACT, PoolPause
 from fact.core.pools import RunnerPoolSettings
@@ -31,10 +31,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 def now() -> datetime:
     """Return the API's time for pauses (a test replaces `utcnow` here)."""
     return utcnow()
-
-
-def _aware(at: datetime) -> datetime:
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
 
 
 def _model(row: PoolPauseRow) -> PoolPause:
@@ -70,7 +66,7 @@ async def ended_since(session: AsyncSession, since: Mapping[str, datetime], at: 
     if not since:
         return []
     query = select(PoolPauseRow.pool, PoolPauseRow.paused_until).where(PoolPauseRow.pool.in_(since))
-    return [pool for pool, until in await session.execute(query) if since[pool] < _aware(until) <= at]
+    return [pool for pool, until in await session.execute(query) if since[pool] < until <= at]
 
 
 async def set_pause(  # noqa: PLR0913 - what a pause is made of
@@ -110,15 +106,15 @@ async def _put(  # noqa: PLR0913 - what a pause is made of
     where: tuple[str | None, int | None, str | None] = (None, None, None),
 ) -> tuple[PoolPause, bool]:
     """Do what `set_pause` says in the caller's transaction, which it commits."""
-    ends, at = NO_END if until is None else _aware(until), now()
+    ends, at = NO_END if until is None else as_utc(until), now()
     row = await session.get(PoolPauseRow, pool, populate_existing=True)
-    if row is not None and only_later and (row.no_end or _aware(row.paused_until) >= ends):
+    if row is not None and only_later and (row.no_end or row.paused_until >= ends):
         return _model(row), False
     if row is None:
         row = PoolPauseRow(pool=pool)
         session.add(row)
-    going = not anew and row.paused_until is not None and (row.no_end or _aware(row.paused_until) > at)
-    row.since = _aware(row.since or row.set_at) if going else at  # one pause follows another: paused since then
+    going = not anew and row.paused_until is not None and (row.no_end or row.paused_until > at)
+    row.since = (row.since or row.set_at) if going else at  # one pause follows another: paused since then
     row.paused_until, row.no_end, row.reason, row.set_by, row.set_at = ends, until is None, reason, set_by, at
     row.file, row.line, row.home_sha = where
     return _model(row), True

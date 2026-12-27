@@ -126,13 +126,9 @@ async def stale(session: AsyncSession, now: datetime, project: str) -> list[str]
     for full_name, home, pushed in repos:
         row = records.get(full_name.lower())
         moved = pushed is not None and full_name.lower() == home.lower() and row is not None and row.sha != pushed
-        if row is None or moved or _aware(row.read_at) < now - READ_AGAIN:
+        if row is None or moved or row.read_at < now - READ_AGAIN:
             found.setdefault(full_name.lower(), full_name)
     return sorted(found.values(), key=str.lower)
-
-
-def _aware(at: datetime) -> datetime:
-    return at if at.tzinfo is not None else at.replace(tzinfo=UTC)  # SQLite gives naive datetimes back
 
 
 async def read_stale(session: AsyncSession, app: GitHubApp, project: str) -> list[str]:

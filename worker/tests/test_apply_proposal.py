@@ -232,6 +232,7 @@ class PostingWriter(NumberingWriter):
         return await super().create(title, body, labels)
 
 
+@pytest.mark.real_betterleaks
 async def test_a_secret_scrubbed_from_an_issue_it_files_notifies_the_project_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

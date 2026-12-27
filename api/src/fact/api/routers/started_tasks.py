@@ -15,11 +15,12 @@ from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_project
 from fact.api.deps import get_session
+from fact.api.lookups import project_id_or_404
 from fact.core.enums import ChangeSetState, OutputType, RunStatus, RunTrigger
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_links import run_link
 from fact.core.started_tasks import StartedRun, StartedTasks
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,9 +37,7 @@ async def list_started_tasks(
 ) -> StartedTasks:
     """List the runs, not planning runs, started on each `key` of the project's tasks, oldest first."""
     await require_run_project(request, session, project)
-    project_id = await session.scalar(select(Project.id).where(Project.name == project))
-    if project_id is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    project_id = await project_id_or_404(session, project)
     query = (
         select(Run, Project.name)
         .join(Project, Project.id == Run.project_id)

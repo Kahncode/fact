@@ -47,11 +47,14 @@ async def test_deliveries_are_refused_while_webhooks_are_off(app: FastAPI, githu
     assert response.status_code == HTTPStatus.UNAUTHORIZED
 
 
-async def _open_run_on_pr(client: AsyncClient, n: int, status: str, output: str = "change_set") -> None:
+async def _open_run_on_pr(
+    client: AsyncClient, n: int, status: str, output: str = "change_set", prs: object = None
+) -> None:
     """Record an open run whose `output` holds the PR: its change set, or a planning commit's action (`fact.core.action_steps`)."""
     body = {"workflow_id": f"run-{n}", "project": PROJECT, "task_key": f"gh:{REPO}#{n}", "workflow_type": "standard"}
     run = (await client.post("/api/v1/run-records", json=body)).json()
-    await client.put(f"/api/v1/runs/{run['id']}/outputs/{output}", json={"output_type": output, "data": {"prs": [PR]}})
+    data = {"prs": [PR] if prs is None else prs}
+    await client.put(f"/api/v1/runs/{run['id']}/outputs/{output}", json={"output_type": output, "data": data})
     await client.patch(f"/api/v1/runs/{run['id']}", json={"status": status})
 
 
@@ -69,6 +72,17 @@ async def test_a_review_wakes_the_open_run_whose_change_set_holds_the_pr(
 
     expected = GitHubEvent(repo=REPO, number=40, event="pull_request_review")
     assert temporal.signals == [("run-1", GITHUB_EVENT, expected)]
+
+
+async def test_a_run_with_a_malformed_change_set_does_not_stop_another_from_waking(
+    client: AsyncClient, github_client: AsyncClient, temporal: SignalTemporal
+) -> None:
+    await _open_run_on_pr(client, 1, "waiting", prs=["not a PR", {"repo": REPO, "number": "forty"}])
+    await _open_run_on_pr(client, 2, "waiting")
+
+    await deliver(github_client, "pull_request_review", "d-1", REVIEW)
+
+    assert [workflow_id for workflow_id, _, _ in temporal.signals] == ["run-2"]
 
 
 async def test_a_check_suite_done_wakes_the_planning_run_waiting_for_its_plans_pr_to_merge(

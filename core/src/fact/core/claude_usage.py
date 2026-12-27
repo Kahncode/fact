@@ -8,9 +8,6 @@ Two sources feed the same `ClaudeUsage` model:
 - `parse_rate_limit_info(info)` reads the `rate_limit_event` that `claude -p --output-format stream-json` emits, which
   needs no token and costs nothing extra when a run is already in progress.
 
-`ClaudeUsage.resume_at()` says when everything is below a threshold again, so a caller can sleep (or a workflow
-can start a durable timer) until exactly then.
-
 `ClaudeUsage.full(thresholds)` applies one threshold per window (the scheduler's reserves).
 
 A refused read (`UsageRefusedError`) carries its status and the `Retry-After` it asked for, so the runner reads
@@ -27,11 +24,12 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
+from fact.core.model_columns import as_utc
 from pydantic import BaseModel, ConfigDict, field_validator
 
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
@@ -70,8 +68,7 @@ def retry_after_s(value: str | None, now: datetime | None = None) -> float | Non
         when = parsedate_to_datetime(value)
     except TypeError, ValueError:
         return None
-    when = when if when.tzinfo else when.replace(tzinfo=UTC)
-    return max(0.0, (when - (now or datetime.now(UTC))).total_seconds())
+    return max(0.0, (as_utc(when) - (now or datetime.now(UTC))).total_seconds())
 
 
 def oauth_get(url: str, token: str, *, timeout: float = 15) -> Any:  # noqa: ANN401 - any JSON
@@ -108,7 +105,7 @@ class UsageWindow(BaseModel):
     @classmethod
     def _aware(cls, value: datetime) -> datetime:
         """Take a reset time without an offset as UTC, so windows always compare."""
-        return value if value.tzinfo else value.replace(tzinfo=UTC)
+        return as_utc(value)
 
     def is_blocked(self, threshold: float) -> bool:
         return self.rejected or self.utilization >= threshold
@@ -128,11 +125,6 @@ class ClaudeUsage(BaseModel):
     def full(self, thresholds: Mapping[str, float]) -> tuple[UsageWindow, ...]:
         """Windows at or over their own threshold (0..1; 1.0 for a window not listed), or already rejecting."""
         return tuple(w for w in self.windows if w.is_blocked(thresholds.get(w.name, 1.0)))
-
-    def resume_at(self, threshold: float, margin: timedelta = timedelta(seconds=90)) -> datetime | None:
-        """When every blocked window has reset (plus a margin); None when nothing is blocked."""
-        blocked = self.blocked(threshold)
-        return max(w.resets_at for w in blocked) + margin if blocked else None
 
     def merge(self, newer: ClaudeUsage) -> ClaudeUsage:
         """Windows by name, the newer one winning; windows only in `self` are kept."""

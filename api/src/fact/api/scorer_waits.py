@@ -33,7 +33,7 @@ from typing import Any
 from fact.api.comparison_runs import counted_ids, scope_by_id
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.benchmarks import BenchmarkRun
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunStatus, RunTrigger
 from fact.core.exposures import RunExposure
 from fact.core.model_columns import utcnow
 from fact.core.models import Run
@@ -255,7 +255,7 @@ async def _open_sampled(session: AsyncSession, scorer: ScorerRow) -> set[str]:
     """Return the ids of the project's runs not ended yet that the scorer's sample takes."""
     query = select(Run.id).where(
         Run.project_id == scorer.project_id,
-        Run.status.in_([RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING]),
+        Run.status.in_(OPEN_RUN_STATUSES),
         Run.trigger != RunTrigger.SCORE,
         Run.built_in.is_(False),
     )

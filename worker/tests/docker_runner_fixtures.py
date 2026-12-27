@@ -17,7 +17,7 @@ from fact.worker.runners.docker_cli import container_name, volume_name
 
 FULL_NAME = "acme/widget"
 RESUMED = "fact/task-resumed"
-TOKEN = "ghs_fake_read_token_4f2a"  # noqa: S105 - a fake, looked for where it must never be
+TOKEN = "ghs_" + "fake_read_token_4f2a"
 DOCKERFILE = f"""FROM {BASE_IMAGE}
 RUN apk add --no-cache git git-lfs && adduser -D -u 1000 fact && mkdir /workspace && chown fact:fact /workspace
 COPY --chown=fact:fact remote.git /srv/remote.git

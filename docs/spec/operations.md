@@ -13,9 +13,9 @@ The factory database is the record and the one store backed up for recovery. Eve
 | Artifacts (Supabase Storage) | Logs, transcripts, saved agent sessions, handoff notes | None | History. A run whose saved session is missing opens a new one |
 | The `api` volume | Caches and tools only, once artifacts are in object storage | None | Nothing |
 
-After losing a day of the factory database, tasks come back from GitHub and PR states from the task sync. Notifications and costs since the backup are lost. A project registered or a pool token created since is redone by hand.
+After losing a day of the factory database, tasks come back from GitHub and PR states from the foreman's passes. Notifications and costs since the backup are lost. A project registered or a pool token created since is redone by hand.
 
-The task sync recreates the schedules, and workers register their versions again.
+The foreman recreates the schedules, and workers register their versions again.
 
 Storage is durable and nothing in it is needed to go on: a run's work is on its task branch.
 
@@ -35,7 +35,7 @@ Secrets live in Railway and in the operator's password manager. The Railway proj
 
 ### Runs reconcile between the two databases
 
-Each project's [sync pass](task-mirror.md#the-sync-job) compares its runs in the factory database with Temporal, in both directions. Either can be restored or lost alone, and the next pass puts them back in step.
+Each project's [pass](task-mirror.md#the-foreman) compares its runs in the factory database with Temporal, in both directions. Either can be restored or lost alone, and the next pass puts them back in step.
 
 A pass acts only on a run or workflow more than 5 minutes old, and only on Temporal's definite "not found", never while Temporal is out of reach.
 

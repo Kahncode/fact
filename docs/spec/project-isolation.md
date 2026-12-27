@@ -27,7 +27,7 @@ There are three places:
 
 | Place | Runs | Holds |
 | --- | --- | --- |
-| The factory: the API, the task sync, Temporal, the databases | The factory's own code: the API, the scheduler and the task sync. No workflow of any project | The GitHub App key, the service token, the signing keys |
+| The factory: the API, the foreman, Temporal, the databases | The factory's own code: the API, the scheduler and the foreman. No workflow of any project | The GitHub App key, the service token, the signing keys |
 | A project's runner, a long-lived process on a machine the project brings | In the project's namespace: its workflow code and fact's [built-in workflows](project-config.md#built-in-workflows), their control activities and their workspace activities | Its pool tokens, credentials the API mints per run, the secrets its harnesses reference |
 | The run's sandbox | The agent and the repository's code: setup, builds, tests, scripts | The tokens a command receives, for that command alone |
 

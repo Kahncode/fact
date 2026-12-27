@@ -9,8 +9,9 @@ from datetime import datetime
 from typing import Any
 
 from fact.core.db import Base
+from fact.core.model_columns import UTCDateTime
 from fact.core.runner_settings import RunType
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, false, text
+from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -35,7 +36,7 @@ class RunnerHeartbeat(Base):
     taken: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     hold: Mapped[str | None] = mapped_column(Text, nullable=True)  # why it advertises no free slot (Docker down)
     type: Mapped[RunType | None] = mapped_column(String(20), nullable=True)  # how it runs the pool, `docker` or `local`
-    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime())
     version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     runs: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     # unused since `harness_sign_ins` replaced it, kept: dropping it would break
@@ -57,14 +58,14 @@ class PoolPause(Base):
     __tablename__ = "pool_pauses"
 
     pool: Mapped[str] = mapped_column(String(200), primary_key=True)
-    paused_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    paused_until: Mapped[datetime] = mapped_column(UTCDateTime())
     reason: Mapped[str] = mapped_column(Text)
     set_by: Mapped[str] = mapped_column(String(300))  # `runner <machine id>`, `person <who>`, or `fact`
-    set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    set_at: Mapped[datetime] = mapped_column(UTCDateTime())
     no_end: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # when the pool became paused: kept while a pause is moved later or replaced before it ends, so a run a person
     # started meanwhile stays one started while the pool was paused (`PoolPause.holds`)
-    since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    since: Mapped[datetime | None] = mapped_column(UTCDateTime())
     # fact's pause for an error of a workflow's code: its file and line; NULL for every other pause
     file: Mapped[str | None] = mapped_column(String(500))
     line: Mapped[int | None] = mapped_column(Integer)
@@ -86,7 +87,7 @@ class GitHubDispatch(Base):
     repository: Mapped[str] = mapped_column(String(300))  # `owner/repo`, the project's repository it runs in
     # GitHub's id of the workflow run, in decimal: past 2**31 already, and Integer is the portable integer type
     actions_run_id: Mapped[str] = mapped_column(String(30), unique=True)
-    dispatched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    dispatched_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
 class RunToken(Base):
@@ -102,5 +103,5 @@ class RunToken(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())

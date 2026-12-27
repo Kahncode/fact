@@ -1,12 +1,7 @@
 import { createContext } from "react";
 
 import type { Schemas } from "@/api/client";
-import {
-  gateOf,
-  needOfItem,
-  type Notification,
-  type NotificationType,
-} from "@/components/inbox/model";
+import { needOfItem, type Notification, type NotificationType } from "@/components/inbox/model";
 
 // What a task or run needs from a person (`TaskNeeds`: its newest open inbox item asking for something), the one input
 // of the Needs you card wherever it shows.
@@ -53,7 +48,9 @@ export function needOf(item: Notification): Need {
     body: item.body,
     task_key: item.task_key ?? null,
     link: item.link ?? null,
-    gate_id: gateOf(item) ?? null,
+    gate_id: item.gate_id ?? null,
+    held_reason: item.held_reason ?? null,
+    review_reasons: item.review_reasons ?? null,
     refusal: item.refusal ?? null,
     dedupe_key: item.dedupe_key,
     // a gate's as the API says it (none: a choice, its buttons named below); a hold's from what held it, as the API reads it

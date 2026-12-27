@@ -69,7 +69,7 @@ fact's own project is public on production. What an anonymous viewer reads is sc
 | A docs website: SDK reference, writing a `.fact/`, setting up a runner | no issue |
 | Sign-ups | no issue |
 | The app's privacy policy and terms of service: pages, links and text. Nothing about either goes into the app before this | no issue |
-| Code quality monitoring with tare, and dead code removed in batches | #916, #1025 |
+| A monthly report of what got worse in the code, from tare's daily records. It waits for tare to measure the web code and name the offenders | #1631 |
 | Runs that no worker serves are detected and recovered | #374 |
 
 ## Now

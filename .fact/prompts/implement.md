@@ -30,7 +30,7 @@ Do a small task yourself: a subagent has to read the context again.
 ## Checking your work
 
 - Run each repository's lint and format checks: they take seconds, and a failure costs a whole round later.
-- Run only the tests relevant to what you changed: the tests of the code you touched and of what directly depends on it, a single file or test while you iterate. Never run the whole suite, and a package's whole test folder counts as the whole suite: run the test files of what you changed, even when the change spans several packages. The suite takes minutes, and fact runs the full checks itself once you finish and sends you any failure to fix.
+- Run the test files you wrote or changed, and the existing ones that cover the code you touched, by file name; a single test while you iterate. Once they pass, stop: fact then runs your test files again with a few that check the whole codebase, CI runs the full suite, and any failure comes back to you. Never run the whole suite, a package's test folder or `scripts/check.py test` yourself, even when the change spans several packages. An existing test your change could break is yours to find and run: nothing else runs it before CI.
 - If a check fails for a reason of the machine and not of your change (network or DNS, a package registry, a missing tool, disk space, Docker, a version mismatch: the error is about the environment and its traceback never reaches a file you changed): never edit code or tests to get around it. Answer `blocked` with the command and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
 $shared_waiting
 

@@ -36,8 +36,8 @@ from fact.core.enums import (
     StepStatus,
 )
 from fact.core.exposures import RunExposure  # noqa: F401 (registers its table on Base.metadata)
-from fact.core.mixin_columns import DeletedFiles, QuietTimes, WaitingStart
-from fact.core.model_columns import USD, _ts, new_id
+from fact.core.mixin_columns import DeletedFiles, NotificationReasons, QuietTimes, WaitingStart
+from fact.core.model_columns import USD, UTCDateTime, _ts, new_id
 from fact.core.organization_models import Organization
 from fact.core.prepared_session_models import PreparedSession  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.project_sync_models import ProjectSync
@@ -66,7 +66,6 @@ from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers it
 from sqlalchemy import (
     JSON,
     Boolean,
-    DateTime,
     Float,
     ForeignKey,
     Integer,
@@ -142,7 +141,7 @@ class Repository(Base):
     # who confirmed it (an admin of it on GitHub; None for the home of a project no person registered) and when: only a
     # confirmed repository gets a run's tokens (`docs/spec/project-isolation.md`, A repository is confirmed once)
     confirmed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
-    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class Run(WaitingStart, DeletedFiles, StageManifest, Base):
@@ -266,7 +265,7 @@ class Step(Base):
     outputs: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
-class Notification(Base):
+class Notification(NotificationReasons, Base):
     """
     Something a person should look at: a run waiting at a gate, PRs ready, a run that ended badly.
 

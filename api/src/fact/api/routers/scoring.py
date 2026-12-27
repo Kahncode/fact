@@ -15,7 +15,7 @@ Scorers' routes (`docs/spec/experiments.md`, Scorers; `fact.core.scorers`).
   own run token.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from http import HTTPStatus
 from typing import Annotated, Self
 
@@ -26,7 +26,7 @@ from fact.api.auth.policy import runner
 from fact.api.auth.resolvers import by_project
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
-from fact.api.routers.projects import find_project
+from fact.api.lookups import project_or_404, run_or_404
 from fact.api.scheduler import start_ready
 from fact.api.score_targets import score_targets
 from fact.api.scorer_list import ScorerOut, project_scorers, scorer_out
@@ -40,8 +40,8 @@ from fact.api.scorer_scores import (
     scored_runs,
 )
 from fact.api.scorer_waits import waiting_runs
-from fact.core.model_columns import utcnow
-from fact.core.models import Project, Run
+from fact.core.model_columns import as_utc, utcnow
+from fact.core.models import Project
 from fact.core.scorers import ScorerRow, ScoreTarget
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, model_validator
@@ -76,13 +76,9 @@ class ScoreStarted(BaseModel):
     waiting: int  # the runs waiting for the scorer now, at most `WAITING_SHOWN`
 
 
-def _utc(when: datetime) -> datetime:
-    return when if when.tzinfo else when.replace(tzinfo=UTC)
-
-
 async def _found(session: AsyncSession, project: str, name: str) -> tuple[Project, ScorerRow]:
     """Return the project's scorer still defined; 404 for none."""
-    owner = await find_project(session, project)
+    owner = await project_or_404(session, project)
     query = select(ScorerRow).where(
         ScorerRow.project_id == owner.id, ScorerRow.name == name, ScorerRow.deleted_at.is_(None)
     )
@@ -95,7 +91,7 @@ async def _found(session: AsyncSession, project: str, name: str) -> tuple[Projec
 @router.get("/projects/{project}/scorers", dependencies=READ)
 async def list_scorers(project: str, request: Request, session: Session) -> list[ScorerOut]:
     """List the project's scorers still defined, by name."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     return await project_scorers(request.app.state.settings, session, row)
 
 
@@ -134,7 +130,7 @@ async def score_past_runs(  # noqa: PLR0913, PLR0917 - the route's parameters
 ) -> ScoreStarted:
     """Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer."""
     row, scorer = await _found(session, project, name)
-    window = {"start": _utc(body.start).isoformat(), "end": _utc(body.end).isoformat()}
+    window = {"start": as_utc(body.start).isoformat(), "end": as_utc(body.end).isoformat()}
     # the same range asked again takes the place of the first
     others = [r for r in scorer.ranges or [] if (r.get("start"), r.get("end")) != (window["start"], window["end"])]
     asked = {**window, "asked_at": utcnow().isoformat(), "version": scorer.version}
@@ -155,9 +151,7 @@ async def read_score_targets(
 
     With `scored`, of that one alone; [] when the scoring run does not score it.
     """
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     runs = [each for each in run.scores_runs or [] if scored is None or each == scored]
     return await score_targets(request.app.state.settings, session, runs)

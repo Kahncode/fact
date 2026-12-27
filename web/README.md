@@ -21,7 +21,7 @@ In `web/`:
 
 `fact dev` starts the dev server by itself. To review the UI on made-up data, run `uv run python scripts/seeded_factory.py` from the repository root. The rest is in [commands](../docs/guides/commands.md).
 
-CI's `web` job runs all of these but the screenshots, plus `pnpm gen:api:check`, the file length check and `scripts/design_system.py --check`.
+CI's `web`, `web-tests` and `web-e2e` jobs run all of these but the screenshots, plus `pnpm gen:api:check`, the file length check and `scripts/design_system.py --check`.
 
 ### On the hosted factory's data
 
@@ -41,6 +41,7 @@ It needs an API token of yours ([the API tokens page](https://app.sofact.dev/acc
 - Never edit `src/api/schema.ts` or `src/api/limits.ts`: `pnpm gen:api` writes both from `api/openapi.json`, and CI fails while either is stale.
 - A call is unwrapped by `answered(api.GET(...), "could not load the run")`, which gives its data, or by `done(api.DELETE(...))` when its answer has no body (`src/api/refusal.ts`). Both throw the API's reason, after the optional words. Only a call that does more, such as accepting a 404 or reading a header, checks `response.ok` and throws `refusal(error, response)` itself. No call reads the answer's `detail` itself, and raw JSON never shows.
 - A map over an API enum (a status, an outcome, a notification type) is a `Record` keyed by its generated type, such as `Record<Schemas["RunStatus"], Status>`, never by `string` with a fallback, so a value missing from it fails the type-check. An inbox item's `notification_type` and an output's `state` are any text ([why](../docs/as-built/api.md#the-published-api)): check that the value is known before looking it up, as `lookOf` (`src/components/inbox/model.ts`) does.
+- What a task's labels mean (ready, planned, a human task, the labels no field shows) is asked of `src/lib/task-labels.ts`, which ignores their case as the API does. No other file compares a `fact:` or `type:human` label itself, except the optimistic label write (`src/api/task-label-queries.ts`), which takes the names from there.
 - A refused action shows `ActionError` beside its button. `ErrorState`, given the query's `error`, is for a page or a section that could not load.
 - A text field takes its limit from `LIMITS`, never a number typed here, and its form is off while the text is over it. `src/api/limits.test.ts` lists every limited request field with the file that uses it: add a new one there.
 - A prompt for a person's own agent links a page of the docs for agents only through `agentDocUrl` (`src/lib/agent-docs.ts`): its `AgentPage` is generated from the API's list, so a page that does not exist fails the type-check.

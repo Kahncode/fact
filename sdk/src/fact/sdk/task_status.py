@@ -55,4 +55,5 @@ class TaskStatusSteps(Component):
             key = self.run.input.task.key
             human = self.run.human
             title = held_title(human.task_name, reason)
-            await human.notify(NotificationType.TASK_HELD, title, held_text(key, reason), key="held")
+            body = held_text(key, reason)
+            await human.notify(NotificationType.TASK_HELD, title, body, key="held", held_reason=reason)

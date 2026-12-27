@@ -27,7 +27,7 @@ Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` 
 
 ### Try the API image
 
-CI's `images` job builds the `api` image, and checks that it migrates and serves `/health` and the UI on SQLite. By hand, with Docker:
+CI's `images` job builds the `api` image, and checks that it migrates and serves `/health` and the UI on SQLite (and builds the `demo` image and checks it serves a tiny bundle read only, `scripts/image_smoke.py --demo`). By hand, with Docker:
 
 ```
 docker build -f docker/api.Dockerfile -t fact-api .

@@ -59,7 +59,7 @@ Webhooks wake things up; GitHub stays the state.
 
 A delivery for a [quiet project](scheduling.md#pausing-a-project) is answered once its signature is checked, and nothing about it is read from or written to the database. GitHub sends an App's webhooks for every installed repository, so they cannot be switched off at the source.
 
-A delivery is verified by its HMAC and stored by its delivery id, so a duplicate does nothing. A delivery whose handling failed is forgotten, so its redelivery is handled. The sync job prunes ids older than 30 days.
+A delivery is verified by its HMAC and stored by its delivery id, so a duplicate does nothing. A delivery whose handling failed is forgotten, so its redelivery is handled. The foreman prunes ids older than 30 days.
 
 - Issue events hydrate the [task mirror](task-mirror.md) and call `start_next`.
 - A push that touches `.fact/` re-reads the project's [scheduled tasks](scheduled-tasks.md).
@@ -69,7 +69,7 @@ The App subscribes to: Issues, Issue comment, Label, Sub issues, Issue dependenc
 
 A run's waits poll at one interval whatever the webhooks: CI every 30 seconds, reviews and answers every 60 seconds, all with conditional requests. Each wait races its poll against the signal and polls at once when woken, rather than sitting out its retry backoff.
 
-A webhook therefore only wakes a wait sooner, and a lost delivery delays it by one interval at most. GitHub does not redeliver a failed delivery by itself; for tasks, the sync job recovers it.
+A webhook therefore only wakes a wait sooner, and a lost delivery delays it by one interval at most. GitHub does not redeliver a failed delivery by itself; for tasks, the foreman recovers it.
 
 A local factory polls the same way, with nothing to wake it. A smee.io channel can forward deliveries to it.
 

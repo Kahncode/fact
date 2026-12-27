@@ -34,11 +34,11 @@ from fact.api.auth.policy import runner
 from fact.api.auth.scope import caller_pools, pool_projects, require_project_pool
 from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
+from fact.api.lookups import project_or_404
 from fact.api.notification_resolve import key_prefix, resolve
 from fact.api.projects import registered, registered_ref
 from fact.api.quiet import leave_out
 from fact.api.routers.notifications import NotificationCreate, record_notification
-from fact.api.routers.projects import find_project
 from fact.api.run_counts import active_by_project
 from fact.api.schemas import ConfigPushes
 from fact.api.version_repositories import VersionRepositories, record_version
@@ -248,7 +248,7 @@ async def runner_version_repositories(
 ) -> VersionRepositories:
     """Record the repositories of a new version of a project of its pools; one it adds waits to be confirmed."""
     await own_project(request, session, project)
-    await record_version(session, await find_project(session, project), body)
+    await record_version(session, await project_or_404(session, project), body)
     await session.commit()
     return body
 

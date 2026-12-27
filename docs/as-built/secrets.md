@@ -32,13 +32,17 @@ For an interactive step with choices, the runner reports the names of every choi
 
 **betterleaks** finds what looks like a secret. fact runs the pinned binary once per call with its own configuration: the default rules plus fact's pool tokens, API tokens, run tokens and Claude Code's OAuth tokens.
 
-A repository cannot change that scan: its configuration, ignore file and allow comments are not read, configuration variables in the environment are dropped, and the working directory is an empty folder. Findings are never checked with a vendor.
+The pin is a 2.x release because 1.10.1 crashed at start on Windows, in the WebAssembly runtime of its regex library (`createChildModule`). With 32 scans started at once on `windows-latest`, it crashed in 100 of 13,504 scans, and in 3,088 of 4,800 when its compiled library was not yet cached. 2.0.3 crashed in none of 9,888 scans, so a crashed scan is not retried: it refuses like any scan that cannot run. It costs more to start: about 0.3 s of CPU a scan on Linux, where 1.10.1 took 0.1 s, since it prepares every rule at each start.
+
+A repository cannot change that scan: its configuration, ignore file and allow comments are not read, betterleaks' variables in the environment are dropped, and the working directory is an empty folder.
+
+Findings are never checked with a vendor. betterleaks can send what it finds to the credential's provider (`-v`, `--validate`, `--analyze`, `BETTERLEAKS_VALIDATE`, `BETTERLEAKS_ANALYZE`): no command of fact's passes those flags, and a scan gets neither variable, or gets it as `false` before a push. The flags, the environment and the reading of the report are shared by every scan, in `fact.core.betterleaks_scan`.
 
 **Held values** are the exact secrets the process holds, from its settings and what it was given since. Each is also looked for base64-encoded, percent-encoded and JSON-escaped, the longest first, and a key spanning several lines also line by line.
 
 A value under 8 characters is skipped, since replacing it would mangle ordinary text.
 
-A scan that cannot run raises an error, and what was about to be written is not.
+A scan that cannot run, or whose report does not say it completed, raises an error, and what was about to be written is not.
 
 A runner uses the held layer alone, with no subprocess, on each line a harness writes and on the step's result. For a reply streamed in pieces it keeps back an end that could begin a secret, so one written across two pieces is still caught whole.
 
@@ -92,7 +96,7 @@ A held secret in an added line or in a commit message refuses the push. The step
 
 A betterleaks finding alone is pushed with a warning and a `secret_scrubbed` notification, since a rule's finding may be a false positive.
 
-In a merge commit only a line new to every parent counts: what a parent brought is read in that parent's own commits.
+In a merge commit the held secrets are looked for only in lines new to every parent: what a parent brought is read in that parent's own commits. betterleaks leaves merge commits out ([pushes](pushes.md#the-secret-check)).
 
 A check that cannot run fails the push: nothing is pushed unchecked. The rest of a push is in [pushes](pushes.md).
 

@@ -4173,7 +4173,7 @@ export interface components {
              * @default feature
              * @enum {string}
              */
-            work_type: "feature" | "chore" | "bug" | "onboard";
+            work_type: "feature" | "chore" | "bug";
         };
         /**
          * BenchmarkRunAsk
@@ -5506,6 +5506,45 @@ export interface components {
          * @enum {string}
          */
         GateDecision: "approve" | "reject";
+        /**
+         * GateDetails
+         * @description What a gate says to the person deciding: small and JSON-serializable, kept on its step (`outputs.details`).
+         *
+         *     A project's gate may add keys of its own. One that gives a known key another shape is read without it (such as an
+         *     unknown `human_need`: the gate asks no need), and the value stays in what is stored.
+         */
+        GateDetails: {
+            /** Action */
+            action?: string | null;
+            /** Approval Ended Prs */
+            approval_ended_prs?: string[];
+            /** Approve Label */
+            approve_label?: string | null;
+            /** Awaiting Approval */
+            awaiting_approval?: components["schemas"]["HeldDeployment"][];
+            /** Decline Label */
+            decline_label?: string | null;
+            human_need?: components["schemas"]["HumanNeed"] | null;
+            /** Options */
+            options?: components["schemas"]["ChatQuestionOption"][];
+            /** Pr Heads */
+            pr_heads?: string[];
+            /** Prs */
+            prs?: string[];
+            /** Question */
+            question?: string | null;
+            /** Review Event Types */
+            review_event_types?: string[];
+            /** Stage */
+            stage?: string | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** GenerationOut */
         GenerationOut: {
             /** Current */
@@ -5705,6 +5744,20 @@ export interface components {
             runs: number;
             /** Success Rate */
             success_rate: number | null;
+        };
+        /**
+         * HeldDeployment
+         * @description A CI job the approved PR at `pr` waits on for a deployment approval.
+         */
+        HeldDeployment: {
+            /** Check */
+            check: string;
+            /** Environment */
+            environment: string;
+            /** Pr */
+            pr: string;
+            /** Url */
+            url: string;
         };
         /**
          * HeldRun
@@ -6011,12 +6064,16 @@ export interface components {
             body: string;
             /** Dedupe Key */
             dedupe_key: string;
+            /** Held Reason */
+            held_reason?: string | null;
             /** Link */
             link?: string | null;
             notification_type: components["schemas"]["NotificationType"];
             /** Project */
             project?: string | null;
             refusal?: components["schemas"]["Refusal"] | null;
+            /** Review Reasons */
+            review_reasons?: string[] | null;
             /** Run Id */
             run_id?: string | null;
             severity?: components["schemas"]["NotificationSeverity"] | null;
@@ -6050,9 +6107,18 @@ export interface components {
             decline_label?: string | null;
             /** Dedupe Key */
             dedupe_key: string;
+            /** Gate Id */
+            gate_id?: string | null;
+            /** Held Reason */
+            held_reason?: string | null;
             human_need?: components["schemas"]["HumanNeed"] | null;
             /** Id */
             id: number;
+            /**
+             * Informs
+             * @description Whether it only informs (`INFORMATIONAL_NOTIFICATION_TYPES`): it asks nothing, and reading it resolves it.
+             */
+            readonly informs: boolean;
             /** Link */
             link: string | null;
             /** Notification Type */
@@ -6066,6 +6132,8 @@ export interface components {
             refusal?: components["schemas"]["Refusal"] | null;
             /** Resolved At */
             resolved_at: string | null;
+            /** Review Reasons */
+            review_reasons?: string[] | null;
             /** Run Id */
             run_id: string | null;
             /** Severity */
@@ -6084,7 +6152,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
+        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
          * @description Where a project's onboarding stands, and what the prompt for the person's agent is written from.
@@ -6141,10 +6209,7 @@ export interface components {
         OpenGate: {
             /** Attempt */
             attempt: number;
-            /** Details */
-            details?: {
-                [key: string]: unknown;
-            };
+            details?: components["schemas"]["GateDetails"];
             /** Gate Id */
             gate_id: string;
             /**
@@ -8801,7 +8866,7 @@ export interface components {
         SteeringState: "queued" | "delivered";
         /**
          * SteeringStatus
-         * @description One instruction a person sent the run (`instruct`, `steer`) and where it is: queued, or delivered to which session.
+         * @description One instruction a person sent the run (`instruct`) and where it is: queued, or delivered to which session.
          */
         SteeringStatus: {
             /**
@@ -9249,7 +9314,7 @@ export interface components {
             /** Ready */
             ready?: boolean | null;
             /** Type */
-            type?: ("feature" | "chore" | "bug" | "onboard") | null;
+            type?: ("feature" | "chore" | "bug") | null;
         };
         /**
          * TaskNeeds
@@ -9267,6 +9332,8 @@ export interface components {
             decline_label?: string | null;
             /** Gate Id */
             gate_id?: string | null;
+            /** Held Reason */
+            held_reason?: string | null;
             human_need?: components["schemas"]["HumanNeed"] | null;
             /** Link */
             link?: string | null;
@@ -9275,6 +9342,8 @@ export interface components {
             notification_type: components["schemas"]["NotificationType"];
             /** Options */
             options?: components["schemas"]["ChatQuestionOption"][] | null;
+            /** Review Reasons */
+            review_reasons?: string[] | null;
             /** Run Id */
             run_id: string | null;
             /** Task Key */
@@ -9926,8 +9995,6 @@ export interface components {
             /** Attempt */
             attempt?: number | null;
             gate?: components["schemas"]["OpenGate"] | null;
-            /** Instructions */
-            instructions?: string[];
             /** Outcomes */
             outcomes?: components["schemas"]["StageOutcome"][];
             session?: components["schemas"]["SessionStatus"] | null;

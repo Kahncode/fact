@@ -12,7 +12,8 @@ limit counts from it (`docs/spec/upgrades.md`, Upgrades), and a runner started o
 from datetime import datetime
 
 from fact.core.db import Base
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from fact.core.model_columns import UTCDateTime
+from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -21,8 +22,8 @@ class FactoryVersion(Base):
 
     factory_sha: Mapped[str] = mapped_column(String(40), primary_key=True)
     fact_version: Mapped[str] = mapped_column(String(32))
-    current_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when the API first ran it
-    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # None: current
+    current_at: Mapped[datetime] = mapped_column(UTCDateTime())  # when the API first ran it
+    superseded_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # None: current
 
 
 class UpgradeRestart(Base):
@@ -38,11 +39,11 @@ class UpgradeRestart(Base):
     run_id: Mapped[str] = mapped_column(String(32), ForeignKey("runs.id"), primary_key=True)
     # `drain_limit`, `breaking` (a breaking upgrade's): why it was stopped
     cause: Mapped[str] = mapped_column(String(20))
-    stop_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when it was asked to stop
-    forced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # terminated then
+    stop_at: Mapped[datetime] = mapped_column(UTCDateTime())  # when it was asked to stop
+    forced_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # terminated then
     # a call is starting its task again since then; an old one died part way, and another call takes it over
-    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # its task started again
+    claimed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # its task started again
     note: Mapped[str | None] = mapped_column(Text, nullable=True)  # why its task was not started again, if it was not
 
 
@@ -60,6 +61,6 @@ class BreakingUpgrade(Base):
     factory_sha: Mapped[str] = mapped_column(String(40))  # the commit the deploy puts in place
     from_sha: Mapped[str] = mapped_column(String(40))  # the commit the API ran when it was prepared
     reasons: Mapped[str] = mapped_column(Text)  # why it is breaking, one line each (`breaking_between`)
-    prepared_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    prepared_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     outcome: Mapped[str | None] = mapped_column(String(20), nullable=True)  # `carried_out`, `withdrawn` or `expired`

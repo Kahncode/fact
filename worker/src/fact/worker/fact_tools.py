@@ -1,5 +1,5 @@
 """
-fact's SDK commands (`fact-check`, `fact-scaffold`) named alone by a `Script`: the run's worker's own fact version.
+fact's SDK commands (`fact-check`) named alone by a `Script`: the run's worker's own fact version.
 
 A `Script` whose command starts with one of `fact.core.fact_check.FACT_TOOLS` runs that command as the runner installed
 it ahead for the factory SHA the worker runs (`Runner.fact_tool`): on a `docker` runner beside `fact-harness` in its

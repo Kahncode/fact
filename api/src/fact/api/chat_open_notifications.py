@@ -18,11 +18,11 @@ the task's open mirror row), never the history of every run or message.
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from fact.api.counted_runs import counts_as_run
 from fact.api.mirror.compute import has_label, is_ready
-from fact.api.mirror.store import aware
 from fact.api.notification_resolve import resolve
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Notification, Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
@@ -47,11 +47,13 @@ class OpenChat:
 
 
 def _newest_counted() -> ColumnElement[bool]:
-    """Whether no counted run of the same task is newer than `Run` (`fact.api.run_start.counts_as_run`)."""
+    """Whether no counted run of the same task is newer than `Run` (`fact.api.counted_runs.counts_as_run`)."""
     newer = aliased(Run)
-    counted = or_(newer.status != RunStatus.FINISHED, newer.started_at.is_not(None), newer.ended_at.is_not(None))
     later = select(newer.id).where(
-        newer.project_id == Run.project_id, newer.task_key == Run.task_key, newer.created_at > Run.created_at, counted
+        newer.project_id == Run.project_id,
+        newer.task_key == Run.task_key,
+        newer.created_at > Run.created_at,
+        counts_as_run(newer),
     )
     return not_(exists(later))
 
@@ -103,7 +105,7 @@ async def notify_open_chats(session: AsyncSession, now: datetime, project_id: in
     sent: list[str] = []
     for chat in await _open_chats(session, project_id):
         message = await _last_message(session, chat.run)
-        if message is None or now - (aware(message.at) or now) < QUIET:
+        if message is None or now - message.at < QUIET:
             continue
         key = chat_open_key(chat.run.task_key, message.id)[:300]
         if await session.scalar(select(Notification.id).where(Notification.dedupe_key == key)) is not None:

@@ -55,7 +55,6 @@ def workspace_spec(cls: type[FactWorkflow], run: RunInput) -> WorkspaceSpec | No
         repos=run.repos,
         sandbox=cls.sandbox or STOCK_SANDBOX,
         sandbox_args=list(cls.sandbox_args),
-        shallow=cls.shallow_clone,
         light=True,
         chat=True,
     )

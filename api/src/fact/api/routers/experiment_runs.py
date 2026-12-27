@@ -19,8 +19,9 @@ from fact.api.auth.resolvers import by_project
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.experiments import declared
+from fact.api.lookups import project_or_404
 from fact.api.projects import ref_of
-from fact.api.routers.experiments import Name, experiment_project
+from fact.api.routers.experiments import Name
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.scheduler import start_ready
 from fact.core.benchmarks import Forced
@@ -52,7 +53,7 @@ async def run_on_task(  # noqa: PLR0913, PLR0917 - what a route takes
     background: BackgroundTasks,
 ) -> RunStarted:
     """Start a live run of the variant on the task; the start's refusals are `POST /runs`'s."""
-    row = await experiment_project(session, project)
+    row = await project_or_404(session, project)
     experiments = await declared(request.app.state.settings, ref_of(row))
     if experiments is None:
         detail = f"The .fact/project.yaml of {row.name} cannot be read: fix it to run an experiment"

@@ -42,7 +42,7 @@ Every start, by `start_next` or by hand, re-reads its task and is refused once t
 - a pool's pause or a project's daily budget hold [ending by itself](#a-hold-that-ends-by-itself);
 - a person's action.
 
-Each project's [sync pass](task-mirror.md#the-sync-job) ends by calling it. That is the safety net for an event that was missed.
+Each project's [pass](task-mirror.md#the-foreman) ends by calling it. That is the safety net for an event that was missed.
 
 Calls are serialized per project by a database lock, a Postgres advisory lock when hosted, so two never grant the same slot, even with several API replicas. Nothing is kept in process memory.
 
@@ -54,7 +54,7 @@ Why the heartbeat: it already comes every 30 seconds, so nothing new polls the d
 
 ### No timers in the API
 
-The API never schedules work on an in-process timer, neither a sleep until a due time nor a periodic loop. Time-based work is started from outside it: by the task sync, a service of its own, or by Temporal.
+The API never schedules work on an in-process timer, neither a sleep until a due time nor a periodic loop. Time-based work is started from outside it: by [the foreman](task-mirror.md#the-foreman), a service of its own, or by Temporal.
 
 Why: the API runs as several instances, so each would fire, and long-lived tasks in its event loop starve its requests.
 
@@ -164,7 +164,7 @@ A run in a long wait keeps no workspace and stays one run and one Temporal workf
 
 A run already under way always goes before new work.
 
-A slot held by a run that ended, or that Temporal no longer shows running, is freed by the task sync pass.
+A slot held by a run that ended, or that Temporal no longer shows running, is freed by the foreman's pass.
 
 ### Caps
 

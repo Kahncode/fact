@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from typing import Protocol
 
 from fact.api.project_access.github import AccessUnresolvedError, ResponseHook, resolve
-from fact.api.project_access.rows import aware, record
+from fact.api.project_access.rows import record
 from fact.api.quiet import is_quiet
 from fact.core.access_models import ProjectAccess, User
 from fact.core.enums import AccessRole, ProjectStatus
@@ -94,7 +94,7 @@ async def refresh_pairs(
 async def due_projects(session: AsyncSession, user: User, ttl: timedelta, now: datetime) -> list[Project]:
     """Return the accessible projects whose row for `user` is missing or older than `ttl`."""
     rows = await session.scalars(select(ProjectAccess).where(ProjectAccess.user_id == user.id))
-    fresh = {row.project_id for row in rows if now - aware(row.checked_at) <= ttl}
+    fresh = {row.project_id for row in rows if now - row.checked_at <= ttl}
     return [project for project in await accessible_projects(session) if project.id not in fresh]
 
 

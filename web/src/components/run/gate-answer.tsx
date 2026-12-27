@@ -14,9 +14,20 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-function details(step: Step): Record<string, unknown> {
+// As stored: only the keys given, and a project's own gate may give one another shape.
+type StoredDetails = {
+  [
+    Key in keyof Schemas["GateDetails"] as string extends Key
+      ? never
+      : number extends Key
+        ? never
+        : Key
+  ]?: unknown;
+};
+
+function details(step: Step): StoredDetails {
   const found = step.outputs?.details;
-  return found && typeof found === "object" ? (found as Record<string, unknown>) : {};
+  return found && typeof found === "object" ? found : {};
 }
 
 export function GateStep({

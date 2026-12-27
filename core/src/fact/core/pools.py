@@ -128,11 +128,6 @@ def keyed(project: str, pool: RunnerPoolSettings) -> RunnerPoolSettings:
     return pool.model_copy(update={"name": pool_key(project, pool.name)})
 
 
-def unkeyed(pool: RunnerPoolSettings) -> RunnerPoolSettings:
-    """Return a keyed pool as its owner declares it: its own name."""
-    return pool.model_copy(update={"name": pool.name.rpartition(KEY_SEPARATOR)[2]})
-
-
 def find_pool(pools: Iterable[RunnerPoolSettings], key: str) -> RunnerPoolSettings | None:
     """Return the pool of `pools` whose name (its key, when keyed) is `key`; None when none is."""
     return next((p for p in pools if p.name == key), None)

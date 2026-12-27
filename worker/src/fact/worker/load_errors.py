@@ -27,7 +27,7 @@ GIT = "git"  # git or the network: a clone, a fetch, `ls-remote`
 FILESYSTEM = "filesystem"  # a disk or file-system error
 LOAD = "load"  # any other failure of the machine
 BASE = "base"  # the cause when the version's base (`extends`, `fact.worker.bases`) is what fails
-SECRET = "secret"  # no longer raised: an open one of an older runner is swept  # noqa: S105  # pragma: allowlist secret
+SECRET = "secret"  # no longer raised: an open one of an older runner is swept  # noqa: S105
 
 
 class WorkflowLoadError(Exception):

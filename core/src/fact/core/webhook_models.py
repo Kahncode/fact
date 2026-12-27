@@ -3,7 +3,8 @@
 from datetime import datetime
 
 from fact.core.db import Base
-from sqlalchemy import DateTime, String
+from fact.core.model_columns import UTCDateTime
+from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -14,4 +15,4 @@ class WebhookDelivery(Base):
 
     id: Mapped[str] = mapped_column(String(100), primary_key=True)  # `X-GitHub-Delivery`
     event: Mapped[str] = mapped_column(String(100))  # `X-GitHub-Event`
-    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)  # pruned by age
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)  # pruned by age

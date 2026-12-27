@@ -18,11 +18,11 @@ from dataclasses import dataclass, replace
 
 from fact.api.comparison_runs import CountedRun, Scope, counted_runs, open_scopes, unreached
 from fact.api.forced_starts import declares
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.benchmarks import BenchmarkTask, Forced
 from fact.core.comparisons import Comparison, ComparisonEnding, ComparisonTask
 from fact.core.db import changed_rows
+from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
@@ -174,7 +174,7 @@ def wanted_runs(going: Going, busy: set[str]) -> list[WantedRun]:
 
 async def busy_tasks(session: AsyncSession, keys: set[str]) -> set[str]:
     """Return those of the tasks with a run in progress: a task has one at a time."""
-    query = select(Run.task_key).where(Run.task_key.in_(keys), Run.status.in_(ACTIVE_STATUSES)).distinct()
+    query = select(Run.task_key).where(Run.task_key.in_(keys), Run.status.in_(OPEN_RUN_STATUSES)).distinct()
     return set(await session.scalars(query))
 
 

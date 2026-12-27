@@ -1,4 +1,6 @@
 import pytest
+from fact.core.enums import HumanNeed
+from fact.core.gate_details import GateDetails
 from fact.core.notification_titles import gate_title, merge_refused_title, prs_ready_title, run_end_title, task_name
 from fact.core.types import PRRef
 
@@ -8,10 +10,13 @@ PRS = [PRRef(repo="acme/app", number=n, url=f"https://github.com/acme/app/pull/{
 @pytest.mark.parametrize(
     ("title", "says"),
     [
-        (gate_title("Export runs", {"human_need": "action"}), "Export runs needs you to do something"),
-        (gate_title("Export runs", {"human_need": "instruction"}), "Export runs needs your answer"),
-        (gate_title("Export runs", {"human_need": "retry"}), "Export runs is stuck: the checks still fail"),
-        (gate_title("Export runs", {}), "Export runs needs your decision"),
+        (gate_title("Export runs", GateDetails(human_need=HumanNeed.ACTION)), "Export runs needs you to do something"),
+        (gate_title("Export runs", GateDetails(human_need=HumanNeed.INSTRUCTION)), "Export runs needs your answer"),
+        (
+            gate_title("Export runs", GateDetails(human_need=HumanNeed.RETRY)),
+            "Export runs is stuck: the checks still fail",
+        ),
+        (gate_title("Export runs", GateDetails()), "Export runs needs your decision"),
         (prs_ready_title("Export runs", PRS[:1]), "Export runs: PR #7 is ready for your review"),
         (prs_ready_title("Export runs", PRS), "Export runs: 2 PRs are ready for your review"),
         (prs_ready_title("Export runs", []), "Export runs is ready for your review"),

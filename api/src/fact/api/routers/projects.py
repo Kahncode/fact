@@ -32,6 +32,7 @@ from fact.api.budgets import now, spends
 from fact.api.config_lines import section_lines
 from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
+from fact.api.lookups import project_or_404
 from fact.api.missed_fires import mark_missed
 from fact.api.pool_loads import pool_loads
 from fact.api.project_delete import ProjectBusyError, delete_rows, forget_files, open_runs, publish
@@ -112,14 +113,6 @@ def _out(project: Project, repos: list[RepositoryOut], running: int, viewer: Vie
     )
 
 
-async def find_project(session: AsyncSession, name: str, *, lock: bool = False) -> Project:
-    query = select(Project).where(Project.name == name)
-    project = await session.scalar(query.with_for_update(of=Project) if lock else query)
-    if project is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {name}")
-    return project
-
-
 @router.get("/projects", dependencies=[listed()])
 async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
     query = select(Project).order_by(byte_order(Project.name))
@@ -131,7 +124,7 @@ async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
 
 @router.get("/projects/{project}", dependencies=[project("read", by_project(), anonymous=True)])
 async def get_project(project: str, request: Request, session: Session) -> ProjectDetail:
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     out = await project_out(session, row, request.state.viewer, request.app.state.settings)
     if is_onboarding(row):  # a name and a home: nothing of its `.fact/` is read
         return ProjectDetail(**out.model_dump())
@@ -150,7 +143,7 @@ async def get_project(project: str, request: Request, session: Session) -> Proje
 @router.get("/projects/{project}/problems", dependencies=[project("read", by_project(), anonymous=True)])
 async def get_project_problems(project: str, request: Request, session: Session) -> list[ProjectProblem]:
     """List what stops or weakens the project now, ordered: errors, warnings, info, then the cases' order."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     return await project_problems(request.app.state.settings, session, row)
 
 
@@ -167,7 +160,7 @@ async def delete_project(
     """Delete the project and everything fact holds of it at once; its files and namespace go after, best effort."""
     if body.name != project:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"The name typed is not {project}")
-    row = await find_project(session, project, lock=True)
+    row = await project_or_404(session, project, lock=True)
     actor = await audit.actor_of(session, request.state.viewer, row)  # before its roles go with it
     try:
         deleted = await delete_rows(session, row)
@@ -186,7 +179,7 @@ async def delete_project(
 @router.post("/projects/{project}/pause", dependencies=[project("admin", by_project())])
 async def pause_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
     """Start nothing in the project by itself; runs already going continue, and Run now still starts."""
-    row = await find_project(session, project, lock=True)
+    row = await project_or_404(session, project, lock=True)
     if not row.paused:
         row.paused, row.paused_at = True, utcnow()
     await audit.record(session, request, "project.pause", project, project=row)
@@ -200,7 +193,7 @@ async def pause_project(project: str, request: Request, session: Session, backgr
 @router.post("/projects/{project}/resume", dependencies=[project("admin", by_project())])
 async def resume_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
     """Let fact start the project's work again, its missed scheduled tasks too, filling its pools after the response."""
-    row = await find_project(session, project, lock=True)
+    row = await project_or_404(session, project, lock=True)
     if row.paused:
         await mark_missed(session, row, utcnow())
         row.paused, row.paused_at = False, None
@@ -216,7 +209,7 @@ async def resume_project(project: str, request: Request, session: Session, backg
 @router.post("/projects/{project}/budget/lift", dependencies=[project("admin", by_project())])
 async def lift_budget(project: str, request: Request, session: Session, background: BackgroundTasks) -> DaySpend | None:
     """Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     row.budget_lifted_at = now()
     await audit.record(session, request, "project.budget_lift", project, project=row)
     await session.commit()

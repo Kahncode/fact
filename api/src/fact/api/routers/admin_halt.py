@@ -24,8 +24,8 @@ from fact.api.authors import LOCAL_AUTHOR, author_of
 from fact.api.deps import get_session
 from fact.api.factory_halt import HALT_REASON_MAX_CHARS, HaltOut
 from fact.api.routers.human import run_handle, touch
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.scheduler import start_all
+from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.logging import get_logger
 from fact.core.models import Run
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
@@ -116,7 +116,7 @@ async def stop_all(body: KillSwitchIn, request: Request, session: Session) -> Ru
     """
     reason = _reason(body)
     run_ids = list(
-        await session.scalars(select(Run.id).where(Run.status.in_(ACTIVE_STATUSES)).order_by(Run.created_at))
+        await session.scalars(select(Run.id).where(Run.status.in_(OPEN_RUN_STATUSES)).order_by(Run.created_at))
     )
     await audit.record(session, request, "runs.stop_all", SUBJECT, detail={"reason": reason, "runs": run_ids})
     await session.commit()

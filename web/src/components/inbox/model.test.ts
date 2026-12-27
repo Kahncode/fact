@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { askOf, gateOf, groupRows, reviewReasons, sortRows } from "@/components/inbox/model";
+import { askOf, groupRows, sortRows } from "@/components/inbox/model";
 import { notification } from "@/test/fixtures";
 
 const at = (day: number, hour: number) => new Date(2026, 10, day, hour).toISOString();
@@ -59,17 +59,13 @@ test("a row says what its item needs", () => {
     askOf(
       notification({
         notification_type: "task_held",
-        title: "gh:o/r#1 is held: 3 failed runs in a row",
+        held_reason: "3 failed runs in a row",
+        body: "**Needs you.**",
       }),
     ),
   ).toBe("3 failed runs in a row");
-});
-
-test("a gate notification names its gate; a review's reasons are read from its body", () => {
-  expect(gateOf(notification({ dedupe_key: "r1:gate:checks-2" }))).toBe("checks-2");
+  // sent before the reason was recorded: its body says it
   expect(
-    gateOf(notification({ notification_type: "run_failed", dedupe_key: "r1:run_failed" })),
-  ).toBeUndefined();
-  const body = "https://github.com/o/r/pull/1\n\nWhy a review:\n- touches the API\n- large diff";
-  expect(reviewReasons(body)).toEqual(["touches the API", "large diff"]);
+    askOf(notification({ notification_type: "task_held", body: "The last run failed." })),
+  ).toBe("The last run failed.");
 });

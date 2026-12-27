@@ -47,6 +47,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_inputs import CheckResult
     from fact.core.enums import HumanNeed, RunEndCause, StepExecutor, StepOutcome
     from fact.core.fact_check import FACT_CHECK
+    from fact.core.gate_details import GateDetails
     from fact.core.gates import GateDecision
     from fact.core.git_inputs import FactDirChangedInput, StepChangesInput
     from fact.core.harness_spec import Harness
@@ -168,11 +169,11 @@ def stuck(checks: Checks, failures: list[Failure], fixes: int) -> str:
 
 async def ask_a_person(checks: Checks, run: Run, failures: list[Failure], fixes: int) -> str | None:
     """Ask at the `needs_human` gate (the default `on_exhausted` slot): Try again loops with its note, a reject ends."""
-    details = {
-        "summary": f"{stuck(checks, failures, fixes)}.",
-        "human_need": HumanNeed.RETRY.value,
-        "stage": checks.failed_stage(failures),
-    }
+    details = GateDetails(
+        summary=f"{stuck(checks, failures, fixes)}.",
+        human_need=HumanNeed.RETRY,
+        stage=checks.failed_stage(failures),
+    )
     answer = await run.human.gate(QUESTION_STAGE, details)
     if answer.decision != GateDecision.APPROVE:
         return None

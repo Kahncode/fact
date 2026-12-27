@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Schemas } from "@/api/client";
 import { activeRunsQuery } from "@/api/home-queries";
 import { notificationsQuery } from "@/api/queries";
-import { groupRows, INFORMS, type InboxRow, type Notification } from "@/components/inbox/model";
+import { groupRows, type InboxRow, type Notification } from "@/components/inbox/model";
 
 // What Home's Needs you and Running read of the notifications and the runs (docs/spec/ui-home.md,
 // Home). What only informs (a run finished or failed, a step's notice) is not asked of you.
@@ -21,7 +21,7 @@ export function useOpenNotifications(project: string | undefined) {
 
 /** The rows that need a person, one per task, newest first, as the inbox groups them. */
 export function needsYouRows(items: readonly Notification[]): InboxRow[] {
-  return groupRows(items.filter((item) => !INFORMS.has(item.notification_type)));
+  return groupRows(items.filter((item) => !item.informs));
 }
 
 /** One task in flight: its newest run going, and what that run does now, in a few words. */

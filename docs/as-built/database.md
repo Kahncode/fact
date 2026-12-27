@@ -169,6 +169,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 
 - `notification_type`, `severity`: each type has a default severity its sender may override.
 - `dedupe_key`: unique, so one notification exists per run state however often it is sent.
+- `held_reason`, `review_reasons`: why a `task_held` holds its task and why a `prs_ready` needs a review, apart from the text; empty on the others, and when the sender gave none.
 - `run_id`, `project_id`, `task_key`: what it is about; each may be empty.
 - `read_at`, `resolved_at`: a person saw it, and what it asked for no longer applies ([gates and notifications](gates-and-notifications.md)).
 
@@ -224,6 +225,6 @@ Migrations are additive, because two worker generations share one database durin
 
 ## Tests on Postgres
 
-The tests run on SQLite. With `FACT_TEST_DATABASE_URL` naming a Postgres server, each core and API database test gets a database of its own there, dropped afterwards, as in CI's `postgres` job (3 shards, `testing/shard.py`).
+The tests run on SQLite. With `FACT_TEST_DATABASE_URL` naming a Postgres server, each core and API database test gets a database of its own there, dropped afterwards, as in CI's `postgres` job (2 shards, `testing/shard.py`).
 
 API tests get a copy of a database migrated once per session: copying a template is much faster than migrating each time. Tests of one engine's own mechanics run only on that engine.

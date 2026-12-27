@@ -1,13 +1,15 @@
+import shutil
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from fact.core.db import Base, create_engine, session_factory
+from fact.core.db import Base, create_engine, database_url, session_factory
 from fact.core.enums import RunStatus, StepExecutor, StepOutcome, StepStatus
-from fact.core.migrate import upgrade
 from fact.core.models import Project, Run, Step
+from fact.core.settings import Settings
 from sqlalchemy import JSON, URL, Boolean, Connection, DateTime, Float, Integer, Numeric, String, Text, TypeDecorator
 from sqlalchemy.exc import IntegrityError
 
@@ -15,10 +17,12 @@ UUID_HEX_LENGTH = 32
 
 
 @pytest.fixture
-def url(db_url: URL) -> URL:
-    """URL of a freshly migrated DB (migrated synchronously: Alembic starts its own event loop)."""
-    upgrade(db_url)
-    return db_url
+def url(tmp_path: Path, sqlite_at_head: Path, migrated_postgres: str | None) -> URL:
+    """URL of a DB of the test's own, a copy of the one the run migrated from empty."""
+    settings = Settings(data_dir=tmp_path, database_url=migrated_postgres)
+    if migrated_postgres is None:
+        shutil.copyfile(sqlite_at_head, settings.db_path)
+    return database_url(settings)
 
 
 def _run(project_id: int, n: int = 1) -> Run:

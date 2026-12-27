@@ -64,7 +64,8 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Human action (of a run)**: a step a run's agent reports that a person must take for the task's result to work. Each becomes a human task. A step the run itself cannot go past is a gate.
 - **Dropped**: said of a task closed without being done: not planned, or a duplicate.
 - **Task mirror**: fact's copy of its projects' tasks as last read from the tracker. It is a cache, never the truth.
-- **Task sync**: what keeps the mirror current.
+- **Task sync**: the reading that keeps the mirror current. It never starts a run.
+- **Foreman**: the always-on service that does what fact must do without being asked: it runs the sync, closes and restarts runs, and starts the next ones ([task mirror](task-mirror.md#the-foreman)). It is plain code, not an agent, and talks to no one. Not the scheduler, which picks the next task and which the API calls too.
 - **Starved (project)**: an active, unpaused project with no run going but those waiting on a person, no task next up, and no project problem that holds its runs: it has nothing to start. Home's Inbox shows it as **Nothing is running** ([ui-home.md](ui-home.md#homes-inbox)).
 
 ### Workflows and versions
@@ -139,7 +140,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 
 ### Compute
 
-- **Control plane**: the factory itself: the API, the task sync, Temporal and the stores. It hosts no worker: every run's compute is a project's ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
+- **Control plane**: the factory itself: the API, the foreman, Temporal and the stores. It hosts no worker: every run's compute is a project's ([fact never computes for a project](../adr/2026-12-23-fact-never-computes-for-a-project.md)).
 - **Runner**: a worker process that gives runs their compute, for one or more pools. A *persistent* one lives on an enrolled machine; an *ephemeral* one serves one run.
 - **Runner home**: the folder of an installed runner: its settings, pool tokens and fact versions.
 - **Runner pool**: a named place runs execute, owned by one project.

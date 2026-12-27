@@ -14,9 +14,10 @@ A session task's chat, or a results chat, is never settled so: Discard ends it, 
 being committed) refuses the answer (409), before anything is written.
 """
 
+from fact.api.counted_runs import last_open_or_started
 from fact.api.planning_sessions import proposal_settled
 from fact.api.repository_confirmations import project_repositories
-from fact.api.routers.planning_drafts import end_draft, last_run
+from fact.api.routers.planning_drafts import end_draft
 from fact.core.enums import RunOutcome, RunTrigger
 from fact.core.models import Project
 from fact.core.run_output_keys import ANSWERED
@@ -33,7 +34,7 @@ async def settle_chat(request: Request, session: AsyncSession, project: str, key
     row = await session.scalar(select(Project).where(Project.name == project))
     if row is None:
         return None
-    run = await last_run(session, row.id, key)
+    run = await last_open_or_started(session, key, project_id=row.id)
     if run is None or run.trigger != RunTrigger.PLAN or run.outcome == RunOutcome.SUCCEEDED:
         return None
     if await proposal_settled(session, run.id):

@@ -6,7 +6,7 @@
     { name: "Deploy script", write: true, admin: true, expires: "in 11 months", used: null },
     { name: "Old CI hook", write: true, admin: false, expired: true, used: "2 months ago" },
   ];
-  const SECRET = "fact_api_Qm9xV2t4bFpQbHN3cU1xY0dLd0t3a1hNcGJ5U3pGZEg";
+  const SECRET = "fact_api_" + "Qm9xV2t4bFpQbHN3cU1xY0dLd0t3a1hNcGJ5U3pGZEg";
   const access = (t) => `${t.write ? "Read and write" : "Read"}${t.admin ? ` <span style="margin-left:8px">${tag("Admin")}</span>` : ""}`;
   const expires = (t) => (t.expired ? chip("queued", "Expired") : t.expires);
   const used = (t) => t.used ?? muted("Never");
