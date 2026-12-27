@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Literal
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.ci_outputs import CIOutputs
     from fact.core.enums import RunEndCause, StepOutcome
     from fact.core.harness_spec import Harness
     from fact.core.types import PRRef, StepResult
@@ -146,9 +147,9 @@ class ChangeSetCI:
             failed = [(pr, r) for pr, r in results if r.outcome != StepOutcome.PASSED]
             if not failed:
                 return "passed"
-            if any(r.outputs.get("conflict") for _, r in failed):
+            if any(CIOutputs.of(r).conflict for _, r in failed):
                 return "conflict"
-            if stuck := [r.summary for _, r in failed if r.outputs.get("timed_out")]:
+            if stuck := [r.summary for _, r in failed if CIOutputs.of(r).timed_out]:
                 self.ci_timeout = "; ".join(stuck)
                 return "timed_out"  # a fix cannot make a stuck CI finish
             if fixes == limit:

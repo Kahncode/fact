@@ -152,7 +152,7 @@ async def test_an_answer_that_changed_the_workspace_is_refused_and_the_next_ment
         issue_answers=[[first], [second]],
         comments=[first, second],
         answers=[
-            refused.model_copy(update={"outputs": {**refused.outputs, "step_id": "step-answer"}}),
+            refused.model_copy(update={"step_id": "step-answer"}),
             answer("continue", instructions="Use the v2 API."),
         ],
         gate_decisions=None,

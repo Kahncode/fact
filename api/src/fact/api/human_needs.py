@@ -14,11 +14,11 @@ Any other notification type needs neither.
 """
 
 from collections.abc import Sequence
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 from fact.core.chat_questions import ChatQuestionOption, question_options
 from fact.core.enums import HumanNeed, NotificationType, StepExecutor
-from fact.core.gates import APPROVE_LABEL, DECLINE_LABEL
+from fact.core.gate_details import GateDetails, gate_details
 from fact.core.models import Notification, Step
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,28 +47,23 @@ def _held_need(item: Notification) -> ItemNeed:
     return ItemNeed(HumanNeed.INSTRUCTION if item.run_id else HumanNeed.ACTION)
 
 
-def _label(details: dict[str, Any], field: str) -> str | None:
-    label = details.get(field)
-    return label if isinstance(label, str) and label else None
-
-
-def options_of(details: dict[str, Any]) -> list[ChatQuestionOption]:
+def options_of(details: GateDetails) -> list[ChatQuestionOption]:
     """Return the options the question in a gate's details offers; none for an open question or another need."""
-    if details.get("human_need") != HumanNeed.INSTRUCTION:
+    if details.human_need != HumanNeed.INSTRUCTION:
         return []
-    return question_options(str(details.get("question") or ""), details.get("options") or [])
+    return question_options(details.question or "", details.options)
 
 
 def _gate_need(step: Step) -> tuple[str, ItemNeed] | None:
     outputs = step.outputs or {}
-    details, gate_id = outputs.get("details"), outputs.get("gate_id")
-    if not isinstance(gate_id, str) or not isinstance(details, dict):
+    gate_id = outputs.get("gate_id")
+    if not isinstance(gate_id, str):
         return None
-    need = details.get("human_need")
+    details = gate_details(outputs)
     return gate_id, ItemNeed(
-        HumanNeed(need) if need in {n.value for n in HumanNeed} else None,
-        _label(details, APPROVE_LABEL),
-        _label(details, DECLINE_LABEL),
+        details.human_need,
+        details.approve_label or None,
+        details.decline_label or None,
         options_of(details) or None,
     )
 

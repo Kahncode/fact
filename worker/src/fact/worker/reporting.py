@@ -284,7 +284,8 @@ class StepReporter(StepApi):
             log_ref = key if await ctx.upload(key, ctx.log_path) else None
             runtime = {"harness_version": ctx.harness_version, "served_model": ctx.served_model}
             await self._patch_step(ctx.step_id, result, log_ref, ctx.transcript_ref, started, runtime=runtime)
-        ctx.result = result.model_copy(update={"log_ref": log_ref, "transcript_ref": ctx.transcript_ref})
+        refs = {"log_ref": log_ref, "transcript_ref": ctx.transcript_ref}
+        ctx.result = result.model_copy(update={**refs, "step_id": ctx.step_id})
         log.info("step_finished", outcome=result.outcome, log_ref=log_ref, stage_id=ctx.stage_id)
 
     async def _notify_scrubbed(self, ctx: StepContext) -> None:

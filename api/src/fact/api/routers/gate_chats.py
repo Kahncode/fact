@@ -33,7 +33,6 @@ from fact.api.routers.run_start import RunStart, start_task
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.enums import RunOutcome
-from fact.core.gates import APPROVE_LABEL, DECLINE_LABEL
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
@@ -89,9 +88,9 @@ async def _read(session: AsyncSession, gate: Gate) -> GateChat:
         gate_id=gate.gate_id,
         gate_open=gate.is_open,
         question=gate.question,
-        human_need=gate.human_need,
-        approve_label=gate.label(APPROVE_LABEL),
-        decline_label=gate.label(DECLINE_LABEL),
+        human_need=gate.details.human_need,
+        approve_label=gate.details.approve_label,
+        decline_label=gate.details.decline_label,
         holds_plan=run is not None and await _holds_plan(session, run),
     )
 

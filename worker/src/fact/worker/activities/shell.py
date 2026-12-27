@@ -79,9 +79,7 @@ class ShellActivities:
         if step.result is None:
             msg = "step ended without a result"
             raise RuntimeError(msg)
-        if step.step_id is None:
-            return step.result
-        return step.result.model_copy(update={"outputs": {**step.result.outputs, "step_id": step.step_id}})
+        return step.result
 
     @activity.defn(name=FACT_DIR_CHANGED)
     async def fact_dir_changed(self, spec: FactDirChangedInput) -> bool:

@@ -138,7 +138,7 @@ class GateOpenedInput(_Input):
     attempt: int
     gate_id: str
     stage: str  # the gate's stage id, such as `needs_human`
-    details: dict[str, Any] = Field(default_factory=dict)
+    details: dict[str, Any] = Field(default_factory=dict)  # `GateDetails.stored`
     opened_at: datetime  # workflow time, so the step's wall time is the wait
 
 
@@ -151,7 +151,7 @@ class GateAnsweredInput(_Input):
     attempt: int
     gate_id: str
     stage: str  # the gate's stage id, such as `needs_human`
-    details: dict[str, Any] = Field(default_factory=dict)
+    details: dict[str, Any] = Field(default_factory=dict)  # `GateDetails.stored`
     decision: GateDecision
     note: str = ""
     outcome: StepOutcome  # `passed` for approve, `needs_human` for reject

@@ -37,6 +37,7 @@ with workflow.unsafe.imports_passed_through():
         UpdateChangeSetInput,
         WaitForCIInput,
     )
+    from fact.core.ci_outputs import ApprovalWait, CIOutputs
     from fact.core.enums import ChangeSetState, MergeReview, StepOutcome
     from fact.core.gates import wake_target
     from fact.core.review_inputs import AwaitedApproval
@@ -68,17 +69,17 @@ class PullRequestSteps(Component):
     def __init__(self, run: Run) -> None:
         super().__init__(run)
         # by PR, as the last wait for CI on it read them: its head, and its jobs waiting for a deployment approval
-        self._approvals: dict[tuple[str, int], tuple[PRRef, list[dict[str, str]]]] = {}
+        self._approvals: dict[tuple[str, int], tuple[PRRef, list[ApprovalWait]]] = {}
 
-    def approvals(self, prs: Sequence[PRRef]) -> list[dict[str, str]]:
-        """Return the CI jobs of `prs` waiting for a deployment approval at the last CI read: `{check, environment, url}`."""
+    def approvals(self, prs: Sequence[PRRef]) -> list[ApprovalWait]:
+        """Return the CI jobs of `prs` waiting for a deployment approval at the last CI read."""
         return [w for pr in prs for w in self._approvals.get((pr.repo, pr.number), (pr, []))[1]]
 
     def awaited(self, prs: Sequence[PRRef]) -> list[AwaitedApproval]:
         """Return the same for the review wait to watch: each PR at the head CI was read on, with its waiting checks."""
         found = [self._approvals.get((pr.repo, pr.number)) for pr in prs]
         return [
-            AwaitedApproval(pr=read, checks=sorted({w["check"] for w in waits}))
+            AwaitedApproval(pr=read, checks=sorted({w.check for w in waits}))
             for read, waits in filter(None, found)
             if waits
         ]
@@ -211,8 +212,7 @@ class PullRequestSteps(Component):
             if polled.head is not None:  # pushed to by someone else: the run ends, CI green or red
                 run.heads.check(polled.head)
             if polled.result is not None:
-                waits = polled.result.outputs.get("awaiting_approval") or []
-                self._approvals[pr.repo, pr.number] = (pr, [dict(w) for w in waits])
+                self._approvals[pr.repo, pr.number] = (pr, CIOutputs.of(polled.result).awaiting_approval)
                 return polled.result
             done = polled.done
             await run.wakes.sleep(targets, CI_POLL, since=mark)

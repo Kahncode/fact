@@ -34,7 +34,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.payload_text import cut_text
     from fact.core.review_inputs import AppSlugInput, Comment, WaitForAnswerInput
     from fact.sdk.component import Component
-    from fact.sdk.needs import Answered, Need, answer_context, answer_in_full, gate_comment, gate_details
+    from fact.sdk.needs import Answered, Need, answer_context, answer_in_full, gate_comment, need_details
 
 QUESTION_STAGE = "needs_human"  # the stage of the gate a question opens
 ANSWER_STAGE = "answer"
@@ -60,11 +60,11 @@ class AskSteps(Component):
         in the next one (`fact.sdk.long_waits`); each `answer` session prepares a workspace again, as any work does.
         """
         if self.run.input.dry:  # asks no one, on the task or in fact (`fact.sdk.dry_runs`)
-            raise self.run.dry_runs.refuse_person(stage_id, gate_details(stage_id, need))
+            raise self.run.dry_runs.refuse_person(stage_id, need_details(stage_id, need))
         issue = _issue(self.run.input.task.key)
         slug = await self._app_slug() if issue else None
         gate, step_id = await self.run.human.open_gate(
-            QUESTION_STAGE, gate_details(stage_id, need), gate_comment(stage_id, need, slug)
+            QUESTION_STAGE, need_details(stage_id, need), gate_comment(stage_id, need, slug)
         )
         thread: list[Comment] = []
         if issue and slug:

@@ -13,7 +13,6 @@ It is a planning session, whose proposal is the gate's answer or a plan (`fact.c
 """
 
 from dataclasses import dataclass
-from typing import Any
 
 from fact.api.human_needs import options_of
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
@@ -22,6 +21,7 @@ from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.builtin_workflows import GATE_CHAT_WORKFLOW
 from fact.core.chat_questions import numbered_options
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
+from fact.core.gate_details import GateDetails, gate_details
 from fact.core.models import Project, Run, Step
 from fact.core.notification_titles import task_name
 from fact.core.task_mirror_models import MirroredTask
@@ -41,9 +41,8 @@ class Gate:
     gate_id: str
 
     @property
-    def details(self) -> dict[str, Any]:
-        details = (self.step.outputs or {}).get("details")
-        return details if isinstance(details, dict) else {}
+    def details(self) -> GateDetails:
+        return gate_details(self.step.outputs)
 
     @property
     def is_open(self) -> bool:
@@ -53,17 +52,7 @@ class Gate:
     def question(self) -> str:
         """What it asks, as its card shows it: a question's options numbered under it."""
         listed = numbered_options(options_of(self.details))
-        return "\n\n".join(filter(None, [str(self.details.get("summary") or ""), listed]))
-
-    @property
-    def human_need(self) -> str | None:
-        need = self.details.get("human_need")
-        return need if isinstance(need, str) else None
-
-    def label(self, field: str) -> str | None:
-        """Return the name its workflow gave one of a choice's two buttons (`field`), if any."""
-        label = self.details.get(field)
-        return label if isinstance(label, str) else None
+        return "\n\n".join(filter(None, [self.details.summary, listed]))
 
 
 async def find_gate(session: AsyncSession, run_id: str, gate_id: str) -> Gate:

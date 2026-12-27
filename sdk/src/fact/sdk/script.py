@@ -235,11 +235,11 @@ class Script[I: BaseModel, O: BaseModel | None = None](Step):
     @staticmethod
     async def _correct(run: Run, step: StepResult) -> None:
         """Record the outcome the workflow gave the step in its row, which the activity reported `passed`."""
-        step_id = step.outputs.get("step_id")
-        if not isinstance(step_id, str):
+        if step.step_id is None:
             return  # the activity could not create the row: there is nothing to correct
-        outputs = {k: v for k, v in step.outputs.items() if k != "step_id"}
-        spec = StepOutcomeInput(run_id=run.input.run_id, step_id=step_id, outcome=step.outcome, outputs=outputs)
+        spec = StepOutcomeInput(
+            run_id=run.input.run_id, step_id=step.step_id, outcome=step.outcome, outputs=step.outputs
+        )
         await run.record(RECORD_STEP_OUTCOME, spec)
 
     def _input(self, value: BaseModel | dict[str, Any] | None) -> dict[str, Any]:

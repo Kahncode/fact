@@ -38,7 +38,7 @@ async def test_success_records_harness_model_usage_and_both_transcripts(env: Env
 
     assert got.outcome == "passed"
     assert got.summary == "Added the thing."
-    assert got.outputs == {**DONE, "step_id": (await env.step())["id"]}  # the row, for the workflow to correct
+    assert (got.outputs, got.step_id) == (DONE, (await env.step())["id"])  # the row, for the workflow to correct
     assert (got.usage, got.session_id) == (USAGE, "s-1")
 
     ((record,),) = [harness.records()]

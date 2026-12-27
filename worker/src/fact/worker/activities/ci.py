@@ -31,18 +31,18 @@ check whose summary names the environment and who rejected it.
 
 from collections.abc import Collection
 from dataclasses import replace
-from typing import Any
 
 import httpx
 from fact.core.activity_contract import WAIT_FOR_CI
 from fact.core.change_set_inputs import CIPoll, WaitForCIInput
+from fact.core.ci_outputs import ApprovalWait, CIFailure, CIOutputs
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.github.checks import CICheck
 from fact.core.payload_text import limit_text
 from fact.core.types import SUMMARY_MAX_BYTES, BranchHead
 from fact.worker.activities.ci_polls import CIPolls, Ending
-from fact.worker.ci_checks import ApprovalWait, job_log, rejection
+from fact.worker.ci_checks import job_log, rejection
 from fact.worker.ci_excerpt import excerpt
 from fact.worker.github_errors import raise_for_github
 from fact.worker.poll_cache import PollCache
@@ -60,11 +60,11 @@ def _non_retryable(message: str) -> ApplicationError:
     return ApplicationError(message, non_retryable=True)
 
 
-def _summary(failures: list[dict[str, Any]], total: int, sha: str) -> str:
-    names = ", ".join(f"{f['name']} ({f.get('rejected') or f['conclusion']})" for f in failures)
+def _summary(failures: list[CIFailure], total: int, sha: str) -> str:
+    names = ", ".join(f"{f.name} ({f.rejected or f.conclusion})" for f in failures)
     text = f"{len(failures)} of {total} CI checks failed on {sha[:12]}: {names}"
     for f in failures:
-        text += f"\n\n{f['name']}:\n{f['log_excerpt']}"
+        text += f"\n\n{f.name}:\n{f.log_excerpt}"
     return limit_text(text, SUMMARY_MAX_BYTES)
 
 
@@ -82,7 +82,7 @@ def _taken_over(head: BranchHead) -> Ending:
 
     async def end(step: StepContext) -> None:
         step.log(summary)
-        step.finish(StepOutcome.NEEDS_HUMAN, summary, {"taken_over": head.sha, "author": head.author})
+        step.finish(StepOutcome.NEEDS_HUMAN, summary, CIOutputs(taken_over=head.sha, author=head.author).stored())
 
     return end
 
@@ -170,12 +170,11 @@ class CIActivities(CIPolls):
         if checks is None:  # the last poll could not read CI, and the time is up
             summary = f"CI could not be read after {spec.waited_s / 60:.0f} min"
             step.log(summary)
-            step.finish(StepOutcome.FAILED_CHECKS, summary, {"timed_out": True, "pending": []})
+            step.finish(StepOutcome.FAILED_CHECKS, summary, CIOutputs(timed_out=True, pending=[]).stored())
             return
         awaiting = {w.check for w in waits}
         failed = [c for c in checks if c.failed]
         pending = [c.name for c in checks if not c.done and c.name not in awaiting]
-        approvals = {"awaiting_approval": [w.output() for w in waits]} if waits else {}
         for c in checks:
             step.log(f"{c.name}: {c.conclusion or c.status}")
         for w in waits:
@@ -183,7 +182,8 @@ class CIActivities(CIPolls):
         if timed_out and pending and not failed:
             summary = f"CI still running after {spec.waited_s / 60:.0f} min: {', '.join(pending)}"
             step.log(summary)
-            step.finish(StepOutcome.FAILED_CHECKS, summary, {"timed_out": True, "pending": pending, **approvals})
+            outputs = CIOutputs(timed_out=True, pending=pending, awaiting_approval=waits)
+            step.finish(StepOutcome.FAILED_CHECKS, summary, outputs.stored())
             return
         if not failed:
             sha = spec.pr.head_sha[:12]
@@ -194,35 +194,31 @@ class CIActivities(CIPolls):
             summary = (
                 f"{len(checks) - len(awaiting)} CI checks passed on {sha}; waiting for a deployment approval: {held}"
             )
-            step.finish(StepOutcome.PASSED, summary, {"head_sha": spec.pr.head_sha, "checks": len(checks), **approvals})
+            outputs = CIOutputs(head_sha=spec.pr.head_sha, checks=len(checks), awaiting_approval=waits)
+            step.finish(StepOutcome.PASSED, summary, outputs.stored())
             return
         token = await github.installation_token(spec.pr.repo)
         async with github.api_client(token.token) as client:
             failures = []
             for i, check in enumerate(failed):
                 failures.append(await self._failure(client, spec, step, check, fetch=i < MAX_LOGS))
-        outputs = {
-            "head_sha": spec.pr.head_sha,
-            "checks": len(checks),
-            "failures": failures,
-            "pending": pending,
-            **approvals,
-        }
-        step.finish(StepOutcome.FAILED_CHECKS, _summary(failures, len(checks), spec.pr.head_sha), outputs)
+        outputs = CIOutputs(
+            head_sha=spec.pr.head_sha,
+            checks=len(checks),
+            failures=failures,
+            pending=pending,
+            awaiting_approval=waits,
+        )
+        step.finish(StepOutcome.FAILED_CHECKS, _summary(failures, len(checks), spec.pr.head_sha), outputs.stored())
 
     async def _failure(
         self, client: httpx.AsyncClient, spec: WaitForCIInput, step: StepContext, check: CICheck, *, fetch: bool
-    ) -> dict[str, Any]:
+    ) -> CIFailure:
         """Describe a failed check for the fix session: an excerpt of its job log (whole as an artifact), else its output."""
-        failure: dict[str, Any] = {"name": check.name, "conclusion": check.conclusion, "url": check.url}
-        if check.job_id is not None:  # an Actions job: one a re-run can start again (`fact.sdk.ci_reruns`)
-            failure["job_id"] = check.job_id
-        text = check.output
-        if fetch and check.job_id is not None and (rejected := await self._rejection(client, spec, step, check)):
-            failure["rejected"] = rejected
-            failure["log_excerpt"] = rejected
-            return failure
+        text, rejected, log_ref = check.output, None, None
         if fetch and check.job_id is not None:
+            rejected = await self._rejection(client, spec, step, check)
+        if fetch and check.job_id is not None and not rejected:
             try:
                 text = await job_log(client, spec.pr.repo, check.job_id)
             except (GitHubError, httpx.HTTPError) as exc:  # logs expired or not reachable: the output will do
@@ -230,9 +226,16 @@ class CIActivities(CIPolls):
             else:
                 path = step.log_path.parent / f"job-{check.job_id}.log"
                 path.write_text(text, encoding="utf-8", newline="\n")
-                failure["log_ref"] = await step.attach(path.name, path)
-        failure["log_excerpt"] = excerpt(text, EXCERPT_BYTES)
-        return failure
+                log_ref = await step.attach(path.name, path)
+        return CIFailure(
+            name=check.name,
+            conclusion=check.conclusion,
+            url=check.url,
+            job_id=check.job_id,
+            rejected=rejected,
+            log_ref=log_ref,
+            log_excerpt=rejected or excerpt(text, EXCERPT_BYTES),
+        )
 
     @staticmethod
     async def _rejection(

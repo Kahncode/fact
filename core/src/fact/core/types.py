@@ -136,6 +136,7 @@ class StepResult(_Model):
     outcome: StepOutcome
     summary: str = Field(default="")
     outputs: dict[str, Any] = Field(default_factory=dict)
+    step_id: str | None = None  # the step's row, to correct it; None when it could not be created
     log_ref: ArtifactRef | None = None
     transcript_ref: ArtifactRef | None = None
     usage: Usage = Field(default_factory=Usage)

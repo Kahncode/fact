@@ -15,11 +15,12 @@ from dataclasses import dataclass
 
 import httpx
 from fact.core.change_set_inputs import WaitForCIInput
+from fact.core.ci_outputs import ApprovalWait, CIOutputs
 from fact.core.enums import StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.github.checks import CICheck, list_checks
 from fact.core.types import BranchHead, PRRef
-from fact.worker.ci_checks import ApprovalWait, approval_waits
+from fact.worker.ci_checks import approval_waits
 from fact.worker.github_errors import raise_for_github
 from fact.worker.merge_rules import EXPECTED, MergeRules, has_workflows, read_rules
 from fact.worker.pr_heads import pr_head
@@ -110,7 +111,7 @@ class CIPolls:
 
             async def conflict(step: StepContext) -> None:
                 step.log(summary)
-                step.finish(StepOutcome.FAILED_CHECKS, summary, {"checks": 0, "conflict": True})
+                step.finish(StepOutcome.FAILED_CHECKS, summary, CIOutputs(checks=0, conflict=True).stored())
 
             return conflict
         if rules.requires_checks or (workflows and spec.waited_s < spec.no_checks_grace_s):
@@ -119,7 +120,7 @@ class CIPolls:
 
         async def no_ci(step: StepContext) -> None:
             step.log(f"no CI check on the commit (mergeable_state {state}), {why}: nothing to wait for")
-            step.finish(StepOutcome.PASSED, f"no CI checks on {pr.head_sha[:12]}", {"checks": 0})
+            step.finish(StepOutcome.PASSED, f"no CI checks on {pr.head_sha[:12]}", CIOutputs(checks=0).stored())
 
         return no_ci
 

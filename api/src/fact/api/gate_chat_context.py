@@ -15,7 +15,6 @@ from fact.api.gate_chats import Gate
 from fact.api.mirror.store import find
 from fact.api.question_answers import said_in
 from fact.core.conversation_models import TaskMessage
-from fact.core.gates import APPROVE_LABEL, DECLINE_LABEL
 from fact.core.models import Run, RunOutputRow, Step
 from fact.core.payload_text import untrusted_block
 from sqlalchemy import func, select
@@ -69,10 +68,10 @@ def _conversation(heading: str, messages: list[TaskMessage]) -> list[str]:
 
 
 def _gate(gate: Gate) -> list[str]:
-    need = gate.human_need or "a choice: approve or decline"
+    need = gate.details.human_need or "a choice: approve or decline"
     lines = ["## The gate", "", f"Gate `{gate.gate_id}`, at stage `{gate.step.stage_id}`. It needs: {need}."]
-    if not gate.human_need:
-        approve, decline = gate.label(APPROVE_LABEL) or "Approve", gate.label(DECLINE_LABEL) or "Decline"
+    if not gate.details.human_need:
+        approve, decline = gate.details.approve_label or "Approve", gate.details.decline_label or "Decline"
         lines.append(f"Its two buttons: `{approve}` (`approve`) and `{decline}` (`reject`).")
     question = gate.question.strip() or "(it says nothing more)"
     return [
