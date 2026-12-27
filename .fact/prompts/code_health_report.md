@@ -13,7 +13,7 @@ git ls-tree --name-only origin/tare-data   # one <YYYY-MM-DD>.json per day
 git show origin/tare-data:<date>.json      # one record: always pipe it into a script, never print it
 ```
 
-A record is hundreds of KB, mostly import graphs: never print a whole one, nor `imports` and `type_only_imports` in it. Take the fields you need with a short script.
+A record is hundreds of KB, mostly import graphs: never print a whole one, nor the `imports` in it (or a list like it). Take the fields you need with a short script.
 
 1. **The newest record** is the last date. More than 3 days before today, it is a finding: the nightly job (`.github/workflows/tare.yaml`) stopped. File a task for it, which counts towards the five, and still compare.
 2. **The older record** is the one whose date is closest to one month before the newest. When the two are less than three weeks apart, say so and judge the changes with that in mind.
@@ -43,8 +43,8 @@ duplication/by_format/typescript
 duplication/by_format/tsx
 duplication/by_format/javascript
 plugins/python/import_graph/packages/*/modules
-plugins/python/import_graph/packages/*/runtime_cycles
-plugins/python/import_graph/packages/*/runtime_cycle_breakers
+plugins/python/import_graph/packages/*/cycles
+plugins/python/import_graph/packages/*/cycle_breakers
 plugins/python/cognitive_complexity
 plugins/python/complexity_cap
 plugins/python/type_looseness
@@ -56,20 +56,19 @@ plugins/python/dead_code/lines
 plugins/typescript/projects/*/files
 plugins/typescript/projects/*/packages
 plugins/typescript/projects/*/import_graph/modules
-plugins/typescript/projects/*/import_graph/runtime_cycles
-plugins/typescript/projects/*/import_graph/runtime_cycle_breakers
+plugins/typescript/projects/*/import_graph/cycles
+plugins/typescript/projects/*/import_graph/cycle_breakers
 plugins/typescript/projects/*/cognitive_complexity
 plugins/typescript/projects/*/complexity_cap
 plugins/typescript/projects/*/type_looseness/type_coverage
 plugins/typescript/projects/*/type_looseness/as_casts
 plugins/typescript/projects/*/type_looseness/non_null_assertions
 plugins/typescript/projects/*/suppressions
-plugins/typescript/projects/*/dead_code/unlisted
-plugins/typescript/projects/*/dead_code/files
-plugins/typescript/projects/*/dead_code/exports
-plugins/typescript/projects/*/dead_code/types
-plugins/typescript/projects/*/dead_code/enum_members
+plugins/typescript/projects/*/dead_code
 """.split()
+
+# Their keys are printed too: a newer tare adds fields to them.
+BLOCKS = ["functions", "plugins/python/import_graph/packages/*", "plugins/typescript/projects/*/import_graph"]
 
 def load(date):
     shown = subprocess.run(["git", "show", f"origin/tare-data:{date}.json"], capture_output=True, check=True)
@@ -78,22 +77,22 @@ def load(date):
 def short(value):
     if isinstance(value, list):
         return f"{len(value)} listed"
-    if isinstance(value, dict):  # the lists of the worst entries are read apart
-        return json.dumps({name: item for name, item in value.items() if name != "most_complex"})
+    if isinstance(value, dict):  # what a list names is read apart
+        return "{" + ", ".join(f"{name}: {short(item)}" for name, item in value.items()) + "}"
     return json.dumps(value)
 
-def find(node, parts, path=""):
+def find(node, parts, path="", show=short):
     if isinstance(node, dict) and "error" in node:
         yield path, "GAP: " + " ".join(str(node["error"]).split())[:120]
     elif node is None:
         yield path, "GAP: not in the record"
     elif not parts:
-        yield path, short(node)
+        yield path, show(node)
     elif parts[0] == "*":
         for name in node:
-            yield from find(node[name], parts[1:], f"{path}/{name}")
+            yield from find(node[name], parts[1:], f"{path}/{name}", show)
     else:
-        yield from find(node.get(parts[0]), parts[1:], f"{path}/{parts[0]}")
+        yield from find(node.get(parts[0]), parts[1:], f"{path}/{parts[0]}", show)
 
 def at(found, path):
     return next((shown for held, shown in found.items() if f"{path}/".startswith(f"{held}/")), "GAP: not in the record")
@@ -112,15 +111,20 @@ for measure in MEASURES:
         if not any(other.startswith(f"{path}/") for other in paths):  # else one date's gap covers what the other holds
             print(f"{path}\n  old {at(before, path)}\n  new {at(after, path)}")
     seen |= paths
+for block in BLOCKS:
+    for path, keys in find(new, block.split("/"), show=" ".join):
+        print(f"{path} holds: {keys}")
 EOF
 ```
 
 A path that ends early is a gap in everything below it.
 
+**The records may hold more than this task names.** tare follows its own `main` and adds fields: a list naming the worst functions, the import loops left without the type-only imports, or the figures of a web tool that failed until then. Look at the keys the script prints, read what a new one means in [tare's reference](https://github.com/Kahncode/tare/blob/main/docs/reference.md) (when you can open it), and prefer it where it is closer to what the table below asks for. Compare its figures only when both records hold it; what it names in the newest record helps you find the code either way.
+
 ## Compare only what both records measured
 
 - **A gap is never a zero and never an improvement.** A gap is a field the record does not hold, a `null`, an `{"error": ...}` or a `{"skipped": ...}`. Leave the measure out of the comparison, give the figure of the date that has one, and say the other is a gap.
-- **What the newest record could not measure is reported** in the summary, with the tool and the start of its error: a tool `missing` in `tools`, an `error`, or a web project whose `packages` have the `status` `failed`. A field this task names that the newest record lacks altogether is reported too.
+- **What the newest record could not measure is reported** in the summary, with the tool and the start of its error: a tool `missing` in `tools`, an `error`, or a web project whose `packages` have the `status` `failed`. A field this task names that the newest record lacks altogether is reported too. Web code measured by one record only has no trend: say so, and file nothing from that figure.
 - **A tool whose version changed** between the two records (`tools`) may count differently. Compare its measures with care, only trust a change you see in the code itself, and name the tool and both versions in the summary. tare follows its own `main`, so what it counts can change with its version (`tare`) and every tool unchanged: when a figure jumps, look at the days between the two records, and distrust a jump on one day that the code of that day does not explain.
 
 ## What to compare
@@ -129,18 +133,20 @@ Python is under `plugins/python`, web code under `plugins/typescript/projects/<w
 
 | Measure | Fields | What is behind it |
 | --- | --- | --- |
-| Import loops at runtime | `runtime_cycles` and `runtime_cycle_breakers` of each Python package (`import_graph/packages/<name>`) and web project (`import_graph`). Not `cycles` and `cycle_breakers`, which count type-only imports | The loops name their modules (files from the project's folder for web code); the breakers are the imports that close them. Python's loops are between the children of a package, not files |
-| Long functions | `functions/by_category/<app or test>/length`: `p95`, `max` and the `distribution` over 50 lines (`51-100`, `>100`), the limit in `AGENTS.md`; the same per language in `functions/by_language` | `functions/longest` |
-| Cyclomatic complexity | `functions/by_category/<app or test>/cyclomatic`; `over_cap` in `complexity_cap` | `functions/most_complex` |
-| Cognitive complexity | `cognitive_complexity`: `p95`, `max`, `over_limit` | `cognitive_complexity/most_complex` |
+| Import loops at runtime | `cycles` and `cycle_breakers` of each Python package (`import_graph/packages/<name>`) and web project (`import_graph`). They count type-only imports too | The loops name their modules (files from the project's folder for web code); the breakers are the imports that close them. Python's loops are between the children of a package, not files. Keep a loop only when it is still there without its type-only imports (under `if TYPE_CHECKING:`, `import type`): read them in the code |
+| Long functions | `functions/by_category/<app or test>/length`: `p95`, `max` and the `distribution` over 50 lines (`51-100`, `>100`), the limit in `AGENTS.md`; the same per language in `functions/by_language` | Search the code, as below |
+| Cyclomatic complexity | `functions/by_category/<app or test>/cyclomatic`: `p95`, `max`, `distribution`; `complexity_cap`: in Python `over_cap` | Search the code, as below |
+| Cognitive complexity | `cognitive_complexity`: in Python `p95`, `max`, `over_limit` | Search the code, as below |
 | Duplication | `duplication`: `percentage`, `duplicated_lines`, and `by_format` for `python`, `typescript`, `tsx` and `javascript` | `duplication/largest_blocks` (`first` and `second`, each a file and its lines) |
-| Type looseness | Python's `type_looseness`: `annotated_share`, `any`, `casts`. Web code's: `type_coverage` (`any`, `share`), `as_casts`, `non_null_assertions` | No list: search the code |
-| Suppressions | Python: `noqa`, `type_ignore`. Web code: `eslint_disable`, `ts_ignore`, `ts_expect_error`, `ts_nocheck` | No list: search the code, for `ty: ignore` too, which tare does not count |
-| Undeclared dependencies | Python: `missing` and `transitive` of each project in `dependencies/projects`. Web code: `dead_code/unlisted` | The names themselves: compare the names, not only how many |
-| File size | `lines/file_size`: `avg`, `p95`, `max` and the `distribution`. It counts data files too, so `max` is often one of them | No list: count the lines of the tracked files |
-| Dead code, for its trend only | Python's `dead_code`: `items`, `lines`. Web code's: `files`, `exports`, `types`, `enum_members` | None needed |
+| Type looseness | Python's `type_looseness`: `annotated_share`, `any`, `casts`. Web code's: `type_coverage`, `as_casts`, `non_null_assertions` | Search the code |
+| Suppressions | Python: `noqa`, `type_ignore`. Web code: `eslint_disable`, `ts_ignore`, `ts_expect_error`, `ts_nocheck` | Search the code, for `ty: ignore` too, which tare does not count |
+| Undeclared dependencies | Python: `missing` and `transitive` of each project in `dependencies/projects`. Web code: in `dead_code`, the packages imported and not declared | The names themselves: compare the names, not only how many |
+| File size | `lines/file_size`: `avg`, `p95`, `max` and the `distribution`. It counts data files too, so `max` is often one of them | Count the lines of the tracked files |
+| Dead code, for its trend only | Python's `dead_code`: `items`, `lines`. Web code's `dead_code` | None needed |
 
-`longest` and each `most_complex` hold an `app` and a `test` list of at most 20 entries, each with its `file`, `line`, `name` and `value`. Compare both records' lists to see what is new or grew; an entry missing from the older list may only have been past its 20th place.
+**Web code has gaps today.** In the record of 2026-12-26, a web project's `cognitive_complexity`, `complexity_cap`, `dead_code` and `type_coverage` hold only an `error`, and `as_casts` and `non_null_assertions` are `null`: their tools were missing. Once a record has them, the script prints the figures under their own names. Until then report the gaps, and judge web code by the measures that have figures.
+
+**Finding the functions behind a figure.** When the records do not name the worst functions, find them yourself, at both commits (`commit/sha` of each record), and compare the two lists. For Python, a short script with `ast` over `git show <sha>:<path>` gives each function's length and branches. For web code, start from the largest files and the ones that grew most (`git diff --stat <older sha> <newest sha> -- web site`). A record's list of the worst functions is cut at a fixed length: one missing from the older list may only have been past its end.
 
 ## Judge what is worse
 
