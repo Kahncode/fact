@@ -59,7 +59,7 @@ An interactive turn goes faster, since a person is reading: its events are pushe
 | Outcome | Run | `succeeded`, `nothing_to_do`, `failed`, `needs_human` or `stopped`, whatever the workflow: [runs](runs.md) |
 | Outputs | Run | What the run produced: a change set, a deployment and its URL, tasks, a proposal, a project |
 
-A cost is what the harness reported, else an estimate marked as one, for Codex alone. Without either it is unknown, never 0. Why: [A cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
+A cost is what the harness reported, else, for Codex alone, an estimate. Without either it is unknown, never 0. Why: [A cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
 A change set's open, merged and closed are states of that output, not outcomes of the run.
 
