@@ -17,7 +17,7 @@ from fact.api.temporal import TemporalConnection
 from fact.core import generations, pins, process_records
 from fact.core.activity_contract import workflow_queue
 from fact.core.builtin_workflows import builtin_queue
-from fact.core.enums import RunStatus
+from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.generations import Generation, version_id, worker_name
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
@@ -36,7 +36,6 @@ from temporalio.client import Client
 from temporalio.service import RPCError, RPCStatusCode
 
 TEMPORAL_TIMEOUT_S = 10.0  # every version together; the server is local
-OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 Version = tuple[str, str]  # (deployment name, build id)
 
 
@@ -149,7 +148,7 @@ async def open_runs_by_version(session: AsyncSession) -> dict[tuple[str, str], i
     query = (
         select(Project.name, Run.worker_version, func.count())
         .join(Project, Run.project_id == Project.id)
-        .where(Run.status.in_(OPEN), Run.worker_version.is_not(None))
+        .where(Run.status.in_(OPEN_RUN_STATUSES), Run.worker_version.is_not(None))
         .group_by(Project.name, Run.worker_version)
     )
     return {(name, str(version)): count for name, version, count in (await session.execute(query)).all()}

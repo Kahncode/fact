@@ -32,11 +32,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fact.api.chat_schemas import ChatCount, ChatOut, ChatState, ChatWorkflow
-from fact.api.run_start import ACTIVE_STATUSES
+from fact.api.counted_runs import open_or_started
 from fact.api.temporal import run_client
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import ChatRead, TaskMessage
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunStatus, RunTrigger
 from fact.core.gates import STATUS, WorkflowStatus
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -70,18 +70,19 @@ async def _last_runs(session: AsyncSession, projects: frozenset[int] | None, *, 
     `only_open`: of those, the runs still open, the only ones whose chat can wait on a person.
     """
     task = func.lower(Run.task_key)
-    counted = or_(Run.status.in_(ACTIVE_STATUSES), Run.started_at.is_not(None))
     scope = [Run.project_id.in_(projects)] if projects is not None else []
     planned = select(task).where(Run.trigger == RunTrigger.PLAN, *scope)
     rank = func.row_number().over(partition_by=(Run.project_id, task), order_by=(Run.created_at.desc(), Run.id.desc()))
-    latest = select(Run.id.label("id"), rank.label("rank")).where(counted, task.in_(planned), *scope).subquery()
+    latest = (
+        select(Run.id.label("id"), rank.label("rank")).where(open_or_started(), task.in_(planned), *scope).subquery()
+    )
     discarded = exists().where(
         RunOutputRow.run_id == Run.id, RunOutputRow.key == PROPOSAL_KEY, RunOutputRow.state.in_(SETTLED_PROPOSALS)
     )
     # a chat that opens its own PR stays once its run succeeded: an AI edit's, a results chat's
     own_prs = [Run.task_key.like(f"{INTERNAL_PREFIX}%/{start}%") for start in (EDIT_TASK_PREFIX, RESULTS_CHAT_PREFIX)]
     unsettled = or_(
-        Run.status.in_(ACTIVE_STATUSES), Run.outcome.is_(None), Run.outcome != RunOutcome.SUCCEEDED, *own_prs
+        Run.status.in_(OPEN_RUN_STATUSES), Run.outcome.is_(None), Run.outcome != RunOutcome.SUCCEEDED, *own_prs
     )
     query = (
         select(Run)
@@ -89,7 +90,7 @@ async def _last_runs(session: AsyncSession, projects: frozenset[int] | None, *, 
         .where(Run.trigger == RunTrigger.PLAN, unsettled, ~discarded)
     )
     if only_open:
-        query = query.where(Run.status.in_(ACTIVE_STATUSES))
+        query = query.where(Run.status.in_(OPEN_RUN_STATUSES))
     return list(await session.scalars(query))
 
 

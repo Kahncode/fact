@@ -21,6 +21,7 @@ from fact.api.auth.scope import require_run_pool
 from fact.api.comparison_analysis import comparison_data
 from fact.api.deps import get_session
 from fact.api.experiments import declared, experiment_data
+from fact.api.lookups import run_or_404
 from fact.api.projects import ref_of
 from fact.core.comparison_data import ComparisonData
 from fact.core.comparisons import Comparison
@@ -55,8 +56,7 @@ async def record_exposure(
     run_id: str, experiment: Experiment, body: ExposureIn, request: Request, session: Session
 ) -> ExposureOut:
     """Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent); 409 if built in."""
-    if (run := await session.get(Run, run_id)) is None:
-        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     if run.built_in:
         raise HTTPException(HTTPStatus.CONFLICT, f"Run {run_id} runs a built-in workflow: never in an experiment")
@@ -80,9 +80,7 @@ async def _exposure(session: AsyncSession, run_id: str, experiment: str) -> RunE
 
 async def _analysis_run(run_id: str, request: Request, session: AsyncSession) -> tuple[Run, Project | None]:
     """Return the run, and its project when it runs a built-in workflow."""
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     return run, await session.get(Project, run.project_id) if run.built_in else None
 

@@ -36,7 +36,7 @@ from fact.api.versions import current_build
 from fact.core.activity_contract import workflow_queue
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.db import changed_rows
-from fact.core.enums import RunOutcome, RunStatus
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome
 from fact.core.generations import SHORT_SHA
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -52,7 +52,6 @@ from temporalio.service import RPCError
 
 log = get_logger(__name__)
 
-OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 DRAIN_LIMIT, BREAKING = "drain_limit", "breaking"  # `UpgradeRestart.cause`
 # the stop's reason by cause, which the run's handoff note carries
 REASONS = {DRAIN_LIMIT: "upgrade", BREAKING: "breaking upgrade"}
@@ -132,7 +131,7 @@ async def _drained(state: State, session: AsyncSession, project_id: int) -> list
         .outerjoin(UpgradeRestart, UpgradeRestart.run_id == Run.id)
         .where(
             Run.project_id == project_id,
-            Run.status.in_(OPEN),
+            Run.status.in_(OPEN_RUN_STATUSES),
             Run.worker_version.is_not(None),
             ~Run.worker_version.startswith(f"{current[:SHORT_SHA]}+", autoescape=True),
             UpgradeRestart.run_id.is_(None),
@@ -202,7 +201,7 @@ async def move_on(state: State, run_id: str, *, restarts: bool) -> bool:
         restart, run = await session.get(UpgradeRestart, run_id), await session.get(Run, run_id)
         if restart is None or run is None:
             return False
-        if run.status in OPEN:
+        if run.status in OPEN_RUN_STATUSES:
             await _terminate_late(state, session, restart, run)
             return False
         return restarts and await _start_again(state, session, restart, run)

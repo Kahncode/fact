@@ -13,10 +13,9 @@ from urllib.parse import quote
 import httpx
 from fact.cli import api_client
 from fact.core.api_paths import API_PREFIX
-from fact.core.enums import RunStatus
+from fact.core.enums import OPEN_RUN_STATUSES, RunStatus
 
 HTTP_CONFLICT = 409
-OPEN_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
 RUNS_PAGE = 200  # the most `GET /runs` lists at once
 
 
@@ -68,7 +67,7 @@ class HttpUpgradeApi:
         """Every registered project's open runs (the registry is the API's)."""
         found: list[OpenRun] = []
         for project in [p["name"] for p in self._json("GET", "/projects")]:
-            for status in OPEN_STATUSES:
+            for status in OPEN_RUN_STATUSES:
                 found += [OpenRun(r["id"], r["task_key"], project) for r in self._all_runs(project, status)]
         return found
 

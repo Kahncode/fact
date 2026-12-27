@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from fact.api.task_schedules import with_prompt_text
+from fact.core.change_set_data import change_set_prs
 from fact.core.dry_run import BASES_FIELD, BUNDLES_FIELD, RESULT_KEY
 from fact.core.enums import StepExecutor
 from fact.core.models import Run, RunOutputRow, Step
@@ -151,9 +152,6 @@ def results_of(outputs: dict[str, RunOutputRow]) -> list[TargetResult]:
             for name, base in bases.items()
         ]
     change_set = outputs.get(CHANGE_SET_KEY)
-    prs = (change_set.data or {}).get("prs") if change_set is not None else None
-    found: dict[str, TargetResult] = {}
-    for pr in prs or []:
-        if isinstance(pr, dict) and pr.get("repo") and pr.get("head_sha"):
-            found[str(pr["repo"])] = TargetResult(full_name=str(pr["repo"]), head=str(pr["head_sha"]))
+    prs = change_set_prs(change_set.data) if change_set is not None else []
+    found = {pr.repo: TargetResult(full_name=pr.repo, head=pr.head_sha) for pr in prs if pr.head_sha}
     return list(found.values())

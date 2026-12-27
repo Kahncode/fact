@@ -26,11 +26,12 @@ from fact.api.auth.policy import home_admin, project
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.home_admin import grant_registrant, require_home_admin
+from fact.api.lookups import project_or_404
 from fact.api.onboarding import read_home, register
 from fact.api.onboarding_activation import HomeProblem, activate_if_ready, home_problem
 from fact.api.project_home import HomeError
 from fact.api.projects import is_onboarding, projects_by_home
-from fact.api.routers.projects import find_project, project_out
+from fact.api.routers.projects import project_out
 from fact.api.schemas import ProjectOut
 from fact.api.temporal_namespaces import ensure_namespace
 from fact.core.agent_docs import AgentPage, docs_url
@@ -132,14 +133,14 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
 @router.get("/projects/{project}/onboarding", dependencies=[USER, project("read", by_project())])
 async def get_onboarding(project: str, request: Request, session: Session) -> Onboarding:
     """Return whether the project is onboarding, what is wrong with its home's `.fact/`, and its prompt's facts."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     return await _onboarding(request, session, row)
 
 
 @router.post("/projects/{project}/onboarding/check", dependencies=[USER, project("write", by_project())])
 async def check_onboarding(project: str, request: Request, session: Session) -> Onboarding:
     """Read the home's `.fact/project.yaml` again and make the project live if it reads now (Check again)."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     await activate_if_ready(request.app.state, session, row)
     return await _onboarding(request, session, row)
 

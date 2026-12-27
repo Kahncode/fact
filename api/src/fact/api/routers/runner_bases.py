@@ -16,7 +16,7 @@ from typing import Annotated
 from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.deps import get_session
-from fact.api.projects import registered_ref
+from fact.api.lookups import ref_or_404
 from fact.api.routers.runner_projects import own_project
 from fact.core.github import GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.github import app as github_app
@@ -62,9 +62,7 @@ def _refused(home: str, repository: str) -> HTTPException:
 async def base_token(project: str, body: BaseTokenIn, request: Request, session: Session) -> BaseTokenOut:
     """Mint a read token of a project's home or base, through its home's own account's installation only."""
     await own_project(request, session, project)
-    ref = await registered_ref(session, project)
-    if ref is None:
-        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project: {project}")
+    ref = await ref_or_404(session, project)
     try:
         app = github_app.shared_app(request.app.state.settings)
     except GitHubAppConfigError as exc:

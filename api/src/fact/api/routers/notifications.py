@@ -21,6 +21,7 @@ from fact.api.auth.policy import runner
 from fact.api.auth.scope import refuse_pool_token, require_run_notification
 from fact.api.deps import get_session
 from fact.api.human_needs import ItemNeed, gate_id_of, human_needs
+from fact.api.lookups import project_id_or_404, run_or_404
 from fact.api.notification_resolve import notification_created
 from fact.core.chat_questions import ChatQuestionOption
 from fact.core.enums import (
@@ -31,9 +32,9 @@ from fact.core.enums import (
     NotificationType,
 )
 from fact.core.model_columns import utcnow
-from fact.core.models import Notification, Project, Run
+from fact.core.models import Notification, Run
 from fact.core.refusals import Refusal, RefusalClass, is_factory_problem
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -117,14 +118,11 @@ async def _by_key(session: AsyncSession, key: str) -> Notification | None:
 async def _addressed(session: AsyncSession, body: NotificationCreate) -> tuple[int | None, str | None]:
     """Return the project and task the notification is about: its run's, else the `project` named and no task."""
     if body.run_id is not None:
-        if (run := await session.get(Run, body.run_id)) is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {body.run_id}")
+        run = await run_or_404(session, body.run_id)
         return run.project_id, run.task_key
     if body.project is None:
         return None, None
-    if (project_id := await session.scalar(select(Project.id).where(Project.name == body.project))) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {body.project}")
-    return project_id, None
+    return await project_id_or_404(session, body.project), None
 
 
 async def _reopened(session: AsyncSession, existing: Notification, body: NotificationCreate) -> Notification:

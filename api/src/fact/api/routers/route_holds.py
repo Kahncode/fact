@@ -15,13 +15,13 @@ from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.benchmark_triggers import version_current
 from fact.api.deps import get_session
-from fact.api.projects import registered_ref
+from fact.api.lookups import ref_or_404
 from fact.api.quiet import served_again
 from fact.api.routers.runner_projects import own_project
 from fact.api.routing_holds import release_routing_holds
 from fact.api.scheduler import start_ready
 from fact.api.waiting_starts import waiting_runs
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,9 +52,7 @@ async def runner_release_route_holds(
     it was quiet (`fact.api.quiet`).
     """
     await own_project(request, session, project)
-    ref = await registered_ref(session, project)
-    if ref is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    ref = await ref_or_404(session, project)
     released = await release_routing_holds(request.app.state.settings, session, ref, body.build_id)
     woke = await served_again(session, ref.name)
     if released or woke or await waiting_runs(session, ref.name):

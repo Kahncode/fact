@@ -26,15 +26,15 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.benchmark_eligibility import can_add
 from fact.api.deps import get_session
+from fact.api.lookups import ref_or_404
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import read_internal
 from fact.api.mirror.refresh import rehydrate
 from fact.api.mirror.repos import synced_repos
-from fact.api.projects import registered, registered_ref
+from fact.api.projects import registered
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_schemas import RunOut
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.scheduler import start_ready
 from fact.api.task_chat_runs import open_chat_runs, task_run
 from fact.api.task_list import one_task
@@ -46,7 +46,7 @@ from fact.api.task_schedules import project_schedules, with_prompt_text
 from fact.api.task_schemas import TaskDetail, TaskOut
 from fact.api.task_totals import TaskTotals, task_totals
 from fact.core.config_files import ConfigError
-from fact.core.enums import RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, RunTrigger
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
@@ -72,17 +72,10 @@ router = APIRouter(prefix="/api/v1", dependencies=[USER])
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-async def _known(session: AsyncSession, project: str) -> None:
-    if await registered_ref(session, project) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
-
-
 @asynccontextmanager
 async def _source(settings: Settings, session: AsyncSession, project: str) -> AsyncGenerator[TaskSource]:
     """Open the project's task source; its failures become HTTP errors (404, 422, 502)."""
-    ref = await registered_ref(session, project)
-    if ref is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    ref = await ref_or_404(session, project)
     try:
         async with project_tasks(settings, ref) as tasks:
             if tasks is None:
@@ -100,7 +93,7 @@ async def _running(session: AsyncSession, project: str) -> set[str]:
     query = (
         select(Run.task_key)
         .join(Project, Project.id == Run.project_id)
-        .where(Project.name == project, Run.status.in_(ACTIVE_STATUSES))
+        .where(Project.name == project, Run.status.in_(OPEN_RUN_STATUSES))
     )
     return set((await session.scalars(query)).all())
 

@@ -20,6 +20,7 @@ from fact.api.auth.resolvers import by_gate, by_run
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
+from fact.api.lookups import run_or_404
 from fact.api.scheduler import run_ended
 from fact.api.stopped_run import FORCED, hold_and_stop
 from fact.api.temporal import run_client
@@ -80,9 +81,7 @@ class Stopped(Touched):
 
 
 async def run_handle(request: Request, session: AsyncSession, run_id: str) -> tuple[Run, WorkflowHandle]:
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     client = await run_client(request.app.state.temporal, session, run)
     return run, client.get_workflow_handle(run.workflow_id)  # in its project's namespace
 

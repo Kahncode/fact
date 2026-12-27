@@ -8,8 +8,8 @@ fires it missed. A run started by hand since then consumed the fires before it, 
 
 from datetime import datetime
 
+from fact.api.counted_runs import open_or_started
 from fact.api.schedule_switch import is_off
-from fact.core.enums import RunStatus
 from fact.core.models import Project, Run
 from fact.core.schedule_config import next_fire
 from fact.core.task_mirror_models import MirroredTask
@@ -21,8 +21,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 async def _last_runs(session: AsyncSession, project: Project, since: datetime) -> dict[str, datetime]:
     """Return when each task's last run since the pause was made, by lower-cased key; one that never started is none."""
     key = func.lower(Run.task_key)
-    ran = or_(Run.started_at.is_not(None), Run.status != RunStatus.FINISHED)
-    query = select(key, func.max(Run.created_at)).where(Run.project_id == project.id, Run.created_at > since, ran)
+    query = select(key, func.max(Run.created_at)).where(
+        Run.project_id == project.id, Run.created_at > since, open_or_started()
+    )
     return {str(task): made for task, made in await session.execute(query.group_by(key))}
 
 

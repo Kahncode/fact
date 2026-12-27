@@ -32,6 +32,7 @@ from fact.api.planning_sessions import edit_change_set_ended
 from fact.api.repository_confirmations import outside_project
 from fact.api.sync.budget import Budgets, SyncContext
 from fact.api.sync.github import repo_client
+from fact.core.change_set_data import StoredPR, change_set_prs
 from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunStatus
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
@@ -118,14 +119,16 @@ async def _recorded_merged(ctx: PrReads, row: RunOutputRow) -> dict[tuple[str, i
     found: dict[tuple[str, int], MergeReview] = {}
     for other in (await ctx.session.scalars(query)).all():
         review = MergeReview(other.data.get(MERGE_REVIEW_FIELD) or MergeReview.HUMAN_REVIEW)  # as `merge_review()`
-        for pr in other.data.get("prs", []):
-            found[pr["repo"], pr["number"]] = review
+        for pr in change_set_prs(other.data):
+            found[pr.repo, pr.number] = review
     return found
 
 
-async def _merge_review(ctx: PrReads, row: RunOutputRow, prs: list[dict[str, Any]]) -> MergeReview | None:
+async def _merge_review(
+    ctx: PrReads, row: RunOutputRow, prs: list[tuple[StoredPR, dict[str, Any]]]
+) -> MergeReview | None:
     """
-    Return how the change set whose PRs (`prs`, as GitHub returns them) all merged merged; None to leave it for later.
+    Return how the change set whose PRs (`prs`, each as stored and as GitHub returns it) all merged merged; None: leave it.
 
     A PR another run recorded merged merged as that run recorded it; one the App's bot user merged that no run recorded
     yet waits for the run that merged it to record it; any other a person merged, after its run ended.
@@ -133,8 +136,8 @@ async def _merge_review(ctx: PrReads, row: RunOutputRow, prs: list[dict[str, Any
     recorded = await _recorded_merged(ctx, row)
     slug = None
     reviews = []
-    for ref, pr in zip(row.data.get("prs", []), prs, strict=True):
-        review = recorded.get((ref["repo"], ref["number"]))
+    for ref, pr in prs:
+        review = recorded.get((ref.repo, ref.number))
         if review is None:
             if slug is None:
                 slug = (await ctx.app.app_info()).slug
@@ -148,14 +151,14 @@ async def _merge_review(ctx: PrReads, row: RunOutputRow, prs: list[dict[str, Any
 async def _ended(ctx: PrReads, row: RunOutputRow) -> _Ended | None:
     """Return the change set's end once every PR merged or closed; None while one is open, unread or to read again."""
     prs = []
-    for ref in row.data.get("prs", []):
-        pr = await _read_pr(ctx, ref["repo"], ref["number"])
+    for ref in change_set_prs(row.data):
+        pr = await _read_pr(ctx, ref.repo, ref.number)
         if pr is None or _pr_state(pr) == ChangeSetState.OPEN:
             return None
-        prs.append(pr)
+        prs.append((ref, pr))
     if not prs:
         return None
-    if not all(_pr_state(pr) == ChangeSetState.MERGED for pr in prs):
+    if not all(_pr_state(pr) == ChangeSetState.MERGED for _, pr in prs):
         return _Ended(ChangeSetState.CLOSED)
     review = await _merge_review(ctx, row, prs)
     return None if review is None else _Ended(ChangeSetState.MERGED, review)
@@ -164,7 +167,7 @@ async def _ended(ctx: PrReads, row: RunOutputRow) -> _Ended | None:
 async def _names_outside(session: AsyncSession, row: RunOutputRow) -> bool:
     """Whether the change set names a repository that is none of its run's project's."""
     project = await session.scalar(select(Project).join(Run, Run.project_id == Project.id).where(Run.id == row.run_id))
-    repos = [str(ref.get("repo", "")) for ref in row.data.get("prs", [])]
+    repos = [ref.repo for ref in change_set_prs(row.data)]
     outside = await outside_project(session, project, repos) if project is not None else repos
     if outside:
         log.debug("change_set_outside_project", run_id=row.run_id, repos=outside)

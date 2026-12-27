@@ -32,9 +32,8 @@ from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import internal_source, read_internal
 from fact.api.routers.project_task_ready import _write_through
 from fact.api.routers.project_tasks import Session, _check_key, _read, _running, _source
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.task_schemas import TaskOut
-from fact.core.enums import ChangeSetState, OutputType, RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, ChangeSetState, OutputType, RunTrigger
 from fact.core.gates import NOTE_MAX_CHARS
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
@@ -78,7 +77,7 @@ async def _working(session: AsyncSession, project: str) -> set[str]:
     query = (
         select(Run.task_key)
         .join(Project, Project.id == Run.project_id)
-        .where(Project.name == project, Run.status.in_(ACTIVE_STATUSES), Run.trigger != RunTrigger.PLAN)
+        .where(Project.name == project, Run.status.in_(OPEN_RUN_STATUSES), Run.trigger != RunTrigger.PLAN)
     )
     return set((await session.scalars(query)).all())
 

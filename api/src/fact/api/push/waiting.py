@@ -16,11 +16,10 @@ from urllib.parse import quote
 from fact.api.auth.access import NEEDS, RANK, Action, Viewer, lists_unaddressed
 from fact.api.authors import author_name
 from fact.api.push.checks import WAITING_TYPES
-from fact.api.run_counts import ACTIVE
 from fact.core.access_models import User
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import NotificationSeverity, NotificationType, RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, NotificationSeverity, NotificationType, RunTrigger
 from fact.core.models import MirroredTask, Notification, Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
 from fact.core.tasks import is_gate_chat_task, is_results_chat_task
@@ -107,7 +106,7 @@ async def _chats(session: AsyncSession, names: Mapping[int, str], author: str) -
         .outerjoin(MirroredTask, func.lower(MirroredTask.key) == func.lower(Run.task_key))
         .where(
             Run.trigger == RunTrigger.PLAN,
-            Run.status.in_(ACTIVE),
+            Run.status.in_(OPEN_RUN_STATUSES),
             Run.project_id.in_(names),
             TaskMessage.author_type != AuthorType.PERSON,
             wrote,

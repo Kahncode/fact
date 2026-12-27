@@ -10,6 +10,10 @@ class RunStatus(StrEnum):
     FINISHED = "finished"
 
 
+# an open run's statuses: every one before it ends
+OPEN_RUN_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
+
+
 class ProjectStatus(StrEnum):
     """Where a project stands (`docs/spec/onboarding.md`)."""
 
