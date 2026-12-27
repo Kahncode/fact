@@ -32,6 +32,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
+from fact.core.model_columns import as_utc
 from pydantic import BaseModel, ConfigDict, field_validator
 
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
@@ -70,8 +71,7 @@ def retry_after_s(value: str | None, now: datetime | None = None) -> float | Non
         when = parsedate_to_datetime(value)
     except TypeError, ValueError:
         return None
-    when = when if when.tzinfo else when.replace(tzinfo=UTC)
-    return max(0.0, (when - (now or datetime.now(UTC))).total_seconds())
+    return max(0.0, (as_utc(when) - (now or datetime.now(UTC))).total_seconds())
 
 
 def oauth_get(url: str, token: str, *, timeout: float = 15) -> Any:  # noqa: ANN401 - any JSON
@@ -108,7 +108,7 @@ class UsageWindow(BaseModel):
     @classmethod
     def _aware(cls, value: datetime) -> datetime:
         """Take a reset time without an offset as UTC, so windows always compare."""
-        return value if value.tzinfo else value.replace(tzinfo=UTC)
+        return as_utc(value)
 
     def is_blocked(self, threshold: float) -> bool:
         return self.rejected or self.utilization >= threshold

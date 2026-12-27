@@ -28,7 +28,7 @@ open runs, who spoke last in each and, as the list does, whether its session may
 """
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from fact.api.chat_schemas import ChatCount, ChatOut, ChatState, ChatWorkflow
@@ -124,7 +124,7 @@ async def _reads(session: AsyncSession, user_id: int | None, runs: list[Run]) ->
     rows = await session.execute(
         select(ChatRead.task_key, ChatRead.read_at).where(ChatRead.user_id == user_id, ChatRead.task_key.in_(keys))
     )
-    return {key.lower(): _utc(at) for key, at in rows}
+    return {key.lower(): at for key, at in rows}
 
 
 async def _ready(request: Request, session: AsyncSession, runs: list[Run]) -> set[str]:
@@ -152,10 +152,6 @@ async def _ready(request: Request, session: AsyncSession, runs: list[Run]) -> se
 
     found = await asyncio.gather(*(ready(run_id, handle) for run_id, handle in handles))
     return {run_id for run_id in found if run_id is not None}
-
-
-def _utc(at: datetime) -> datetime:
-    return at if at.tzinfo else at.replace(tzinfo=UTC)  # SQLite drops the zone; fact writes UTC only
 
 
 def _agent_spoke(run: Run, last: TaskMessage | None) -> bool:
@@ -221,7 +217,7 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
         key = run.task_key.lower()
         last, task = messages.get((run.project_id, key)), tasks.get(key)
         state = _state(run, last, ready)
-        at = _utc(last.at) if last is not None else _utc(run.created_at)
+        at = last.at if last is not None else run.created_at
         author = AuthorType(last.author_type) if last is not None else AuthorType.PERSON
         read = reads.get(key)
         chats.append(

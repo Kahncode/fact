@@ -26,10 +26,11 @@ from decimal import Decimal
 from fact.api.insight_days import action_days, cost_days
 from fact.api.insight_merges import merged_days
 from fact.api.insight_schemas import DayRuns, ProjectInsights
-from fact.api.insight_stages import per, stage_insights, utc
+from fact.api.insight_stages import per, stage_insights
 from fact.api.insight_usage import model_usage, token_totals
 from fact.api.run_predicates import Bucket, RunFacts, counts_for, run_facts
 from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus
+from fact.core.model_columns import as_utc
 from fact.core.models import Run, RunOutputRow, Step
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -79,8 +80,8 @@ class Window:
     @classmethod
     def of(cls, start: datetime | None, end: datetime | None, now: datetime) -> Window:
         """Return the window asked for; raise ValueError when it is empty or longer than `MAX_DAYS`."""
-        end = utc(end) if end is not None else now
-        start = utc(start) if start is not None else end - timedelta(days=DEFAULT_DAYS)
+        end = as_utc(end) if end is not None else now
+        start = as_utc(start) if start is not None else end - timedelta(days=DEFAULT_DAYS)
         if start >= end:
             msg = "`from` must be before `to`"
             raise ValueError(msg)
@@ -164,7 +165,7 @@ def _share(part: int, whole: int) -> float | None:
 def run_days(window: Window, seen: Seen) -> list[DayRuns]:
     counts: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for run in seen.runs:
-        counts[utc(run.created_at).date()][DAY_FIELDS[seen.facts[run.id].bucket]] += 1
+        counts[run.created_at.date()][DAY_FIELDS[seen.facts[run.id].bucket]] += 1
     return [DayRuns(day=day, **counts.get(day, {})) for day in window.days()]
 
 

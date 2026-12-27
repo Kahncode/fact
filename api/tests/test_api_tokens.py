@@ -152,4 +152,4 @@ async def test_last_used_moves_at_most_every_touch_interval(app: FastAPI) -> Non
         assert await api_tokens.use(app.state.sessions, token, now=at) is not None
     async with app.state.sessions() as session:
         used = await session.scalar(select(ApiToken.last_used_at))
-    assert api_tokens.aware(used) == T0 + api_tokens.TOUCH_EVERY
+    assert used == T0 + api_tokens.TOUCH_EVERY

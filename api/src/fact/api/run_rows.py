@@ -42,6 +42,7 @@ from fact.api.task_run_waits import manifests
 from fact.api.tracker_links import task_url
 from fact.core.change_set_data import change_set_prs
 from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus, StartedBy, StepStatus
+from fact.core.model_columns import as_utc
 from fact.core.models import Project, Run, Step
 from fact.core.task_mirror_models import MirroredTask
 from pydantic import BaseModel, Field, model_validator
@@ -113,10 +114,6 @@ class RunFilter(ProjectRunFilter):
         return self
 
 
-def _utc(moment: datetime) -> datetime:
-    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
-
-
 def filtered[*Ts](query: Select[*Ts], scope: RunFilter) -> Select[*Ts]:
     if scope.project is not None:
         query = query.where(Run.project_id.in_(select(Project.id).where(Project.name == scope.project)))
@@ -134,9 +131,9 @@ def filtered[*Ts](query: Select[*Ts], scope: RunFilter) -> Select[*Ts]:
         types = [scope.workflow_type] if isinstance(scope.workflow_type, str) else scope.workflow_type
         query = query.where(Run.workflow_type.in_(types))
     if scope.since is not None:
-        query = query.where(Run.created_at >= _utc(scope.since))
+        query = query.where(Run.created_at >= as_utc(scope.since))
     if scope.until is not None:
-        query = query.where(Run.created_at < _utc(scope.until))
+        query = query.where(Run.created_at < as_utc(scope.until))
     return query.where(*_insights_filters(scope))
 
 
@@ -166,7 +163,7 @@ def _insights_filters(scope: RunFilter) -> list[ColumnElement[bool]]:
 
 
 def _bounds(since: datetime | None, until: datetime | None) -> tuple[datetime | None, datetime | None]:
-    return (_utc(since) if since is not None else None, _utc(until) if until is not None else None)
+    return (as_utc(since) if since is not None else None, as_utc(until) if until is not None else None)
 
 
 async def _of_version(session: AsyncSession, scope: RunFilter) -> ColumnElement[bool] | None:
@@ -245,7 +242,7 @@ async def _current_stages(session: AsyncSession, runs: Sequence[Run]) -> dict[st
     floor = datetime.min.replace(tzinfo=UTC)
     latest: dict[str, Any] = {}
     for row in rows:
-        key = (row.status != StepStatus.FINISHED, _utc(row.started_at or row.queued_at or floor))
+        key = (row.status != StepStatus.FINISHED, row.started_at or row.queued_at or floor)
         if row.run_id not in latest or key >= latest[row.run_id][0]:
             latest[row.run_id] = (key, row)
     labels = await manifests(session, list(latest))

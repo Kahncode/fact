@@ -116,14 +116,12 @@ class PoolTokenCreated(BaseModel):
 
 
 def _out(row: PoolToken) -> PoolTokenOut:
-    created = tokens.aware(row.created_at)
-    assert created is not None  # noqa: S101 (a NOT NULL column)
     return PoolTokenOut(
         id=row.id,
         pool=row.pool,
         name=row.name,
-        created_at=created,
-        last_used_at=tokens.aware(row.last_used_at),
+        created_at=row.created_at,
+        last_used_at=row.last_used_at,
         machine_id=row.machine_id,
     )
 

@@ -62,7 +62,7 @@ async def _latest(session: AsyncSession, run_ids: list[str]) -> dict[str, Any]:
     latest: dict[str, Any] = {}
     for row in rows:
         moment = row.started_at or row.queued_at or floor
-        key = (row.status != StepStatus.FINISHED, moment if moment.tzinfo else moment.replace(tzinfo=UTC))
+        key = (row.status != StepStatus.FINISHED, moment)
         if row.run_id not in latest or key >= latest[row.run_id][0]:
             latest[row.run_id] = (key, row)
     return {run_id: row for run_id, (_, row) in latest.items()}

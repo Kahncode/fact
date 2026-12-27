@@ -21,7 +21,6 @@ from datetime import datetime, timedelta
 
 from fact.api.counted_runs import counts_as_run
 from fact.api.mirror.compute import has_label, is_ready
-from fact.api.mirror.store import aware
 from fact.api.notification_resolve import resolve
 from fact.api.quiet import not_about
 from fact.core.conversation_models import TaskMessage
@@ -113,7 +112,7 @@ async def notify_open_chats(session: AsyncSession, now: datetime, skip: Collecti
         if chat.row.project in skip:
             continue
         message = await _last_message(session, chat.run)
-        if message is None or now - (aware(message.at) or now) < QUIET:
+        if message is None or now - message.at < QUIET:
             continue
         key = chat_open_key(chat.run.task_key, message.id)[:300]
         if await session.scalar(select(Notification.id).where(Notification.dedupe_key == key)) is not None:

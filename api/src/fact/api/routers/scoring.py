@@ -15,7 +15,7 @@ Scorers' routes (`docs/spec/experiments.md`, Scorers; `fact.core.scorers`).
   own run token.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from http import HTTPStatus
 from typing import Annotated, Self
 
@@ -40,7 +40,7 @@ from fact.api.scorer_scores import (
     scored_runs,
 )
 from fact.api.scorer_waits import waiting_runs
-from fact.core.model_columns import utcnow
+from fact.core.model_columns import as_utc, utcnow
 from fact.core.models import Project
 from fact.core.scorers import ScorerRow, ScoreTarget
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
@@ -74,10 +74,6 @@ class ScoreStarted(BaseModel):
     scorer: str
     version: str
     waiting: int  # the runs waiting for the scorer now, at most `WAITING_SHOWN`
-
-
-def _utc(when: datetime) -> datetime:
-    return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
 async def _found(session: AsyncSession, project: str, name: str) -> tuple[Project, ScorerRow]:
@@ -134,7 +130,7 @@ async def score_past_runs(  # noqa: PLR0913, PLR0917 - the route's parameters
 ) -> ScoreStarted:
     """Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer."""
     row, scorer = await _found(session, project, name)
-    window = {"start": _utc(body.start).isoformat(), "end": _utc(body.end).isoformat()}
+    window = {"start": as_utc(body.start).isoformat(), "end": as_utc(body.end).isoformat()}
     # the same range asked again takes the place of the first
     others = [r for r in scorer.ranges or [] if (r.get("start"), r.get("end")) != (window["start"], window["end"])]
     asked = {**window, "asked_at": utcnow().isoformat(), "version": scorer.version}

@@ -21,7 +21,7 @@ call this API. Every time is the API's.
 
 from datetime import datetime
 
-from fact.api.upgrade_hold import CARRIED_OUT, aware, is_open, latest
+from fact.api.upgrade_hold import CARRIED_OUT, is_open, latest
 from fact.api.upgrade_restarts import BREAKING, REASONS, ask_to_stop, cancel, move_on, pending
 from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.logging import get_logger
@@ -64,8 +64,8 @@ def upgrade_out(row: BreakingUpgrade) -> UpgradeOut:
         factory_sha=row.factory_sha,
         from_sha=row.from_sha,
         reasons=row.reasons.splitlines(),
-        prepared_at=aware(row.prepared_at),
-        ended_at=None if row.ended_at is None else aware(row.ended_at),
+        prepared_at=row.prepared_at,
+        ended_at=row.ended_at,
         outcome=row.outcome,
     )
 

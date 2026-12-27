@@ -64,18 +64,15 @@ class ApiTokenCreated(BaseModel):
 
 
 def _out(row: ApiToken, now: datetime) -> ApiTokenOut:
-    created, expires = tokens.aware(row.created_at), tokens.aware(row.expires_at)
-    assert created is not None  # noqa: S101 (a NOT NULL column)
-    assert expires is not None  # noqa: S101 (a NOT NULL column)
     return ApiTokenOut(
         id=row.id,
         name=row.name,
         write=row.write,
         admin=row.admin,
-        created_at=created,
-        expires_at=expires,
+        created_at=row.created_at,
+        expires_at=row.expires_at,
         expired=tokens.expired(row, now),
-        last_used_at=tokens.aware(row.last_used_at),
+        last_used_at=row.last_used_at,
     )
 
 

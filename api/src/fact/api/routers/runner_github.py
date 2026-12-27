@@ -102,7 +102,7 @@ async def _prepared_repositories(request: Request, session: AsyncSession, run_id
     row = await session.get(PreparedSession, run_id)
     if row is None or caller_run(request) is not None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
-    if access != "read" or datetime.now(UTC) - row.created_at.replace(tzinfo=UTC) > PREPARED_TTL + DISCARD_MARGIN:
+    if access != "read" or datetime.now(UTC) - row.created_at > PREPARED_TTL + DISCARD_MARGIN:
         raise HTTPException(HTTPStatus.CONFLICT, f"prepared run {run_id} gets no {access} GitHub token")
     project = await session.scalar(select(Project).where(Project.name == row.project))
     await require_member_pool(request, project)

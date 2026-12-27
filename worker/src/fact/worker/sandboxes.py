@@ -15,10 +15,11 @@ image a target of the same bake file given to it as a named context (`sandbox_ba
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
 from fact.core.logging import get_logger
+from fact.core.model_columns import as_utc
 from fact.core.sandbox_contract import STOCK_ARG
 from fact.core.sandboxes import (
     LABEL_NAME,
@@ -141,7 +142,7 @@ def parse_created(text: str) -> datetime | None:
         created = datetime.fromisoformat(text)
     except ValueError:
         return None
-    return created.astimezone(UTC) if created.tzinfo is not None else created.replace(tzinfo=UTC)
+    return as_utc(created)
 
 
 async def image_created(tag: str, cwd: Path) -> datetime | None:

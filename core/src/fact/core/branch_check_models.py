@@ -4,7 +4,8 @@ from datetime import datetime
 from typing import Any
 
 from fact.core.db import Base
-from sqlalchemy import JSON, Boolean, DateTime, String
+from fact.core.model_columns import UTCDateTime
+from sqlalchemy import JSON, Boolean, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -23,4 +24,4 @@ class BranchChecks(Base):
     sha: Mapped[str] = mapped_column(String(64))  # the branch's head commit it was read at
     red: Mapped[bool] = mapped_column(Boolean)  # a check run or status on that commit concluded failed
     failed: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)  # each failed check: `name`, `url`
-    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    read_at: Mapped[datetime] = mapped_column(UTCDateTime())

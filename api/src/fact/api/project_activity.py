@@ -81,7 +81,7 @@ async def _merged(session: AsyncSession, start: datetime) -> dict[int, dict[date
     )
     found: dict[int, dict[date, int]] = defaultdict(lambda: defaultdict(int))
     for project_id, merged_at, data in (await session.execute(query)).all():
-        day = merged_at.astimezone(UTC).date() if merged_at.tzinfo else merged_at.date()
+        day = merged_at.date()
         found[project_id][day] += max(1, len(change_set_prs(data)))
     return found
 

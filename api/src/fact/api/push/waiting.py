@@ -10,7 +10,7 @@ A person's own pause, of a project or of a pool, stops the project but waits on 
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from urllib.parse import quote
 
 from fact.api.auth.access import NEEDS, RANK, Action, Viewer, lists_unaddressed
@@ -121,6 +121,5 @@ async def _chats(session: AsyncSession, names: Mapping[int, str], author: str) -
             continue
         project = names[project_id]
         url = f"/projects/{quote(project, safe='')}/chats/{quote(task_key, safe='')}"
-        since = at if at.tzinfo else at.replace(tzinfo=UTC)  # SQLite drops the zone; fact writes UTC only
-        found.append(Waiting(f"chat:{message_id}", title or task_key, f"{project}: your turn", url, since, run_id))
+        found.append(Waiting(f"chat:{message_id}", title or task_key, f"{project}: your turn", url, at, run_id))
     return found

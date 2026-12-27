@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from fact.core.model_columns import utcnow
 from fact.core.scheduler_models import FactoryHalt
 from fastapi import HTTPException, status
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 HALT_ID = 1
@@ -26,12 +26,6 @@ class HaltOut(BaseModel):
     halted_at: datetime
     set_by: str  # a person's GitHub login, `signed in locally`, or `service token`
     reason: str
-
-    @field_validator("halted_at")
-    @classmethod
-    def _aware(cls, value: datetime) -> datetime:
-        """SQLite returns naive datetimes: they are UTC."""
-        return value if value.tzinfo else value.replace(tzinfo=UTC)
 
     def detail(self) -> str:
         """Say it: `the factory is halted since 2026-12-13 10:00 UTC by ada: a bad release`."""
