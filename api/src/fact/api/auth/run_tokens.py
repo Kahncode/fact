@@ -13,7 +13,7 @@ Random, shown once and stored only as its SHA-256 (`run_tokens`). Never log one.
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from fact.api.auth.pool_tokens import aware, token_hash
+from fact.api.auth.pool_tokens import token_hash
 from fact.core.enums import RunStatus
 from fact.core.models import Run
 from fact.core.runner_models import RunToken
@@ -30,8 +30,7 @@ def live(status: str, ended_at: datetime | None, now: datetime) -> bool:
     """Tell whether a run with `status` that ended at `ended_at` still takes its credentials at `now`."""
     if status != RunStatus.FINISHED:
         return True
-    ended = aware(ended_at)
-    return ended is not None and now < ended + ENDED_GRACE
+    return ended_at is not None and now < ended_at + ENDED_GRACE
 
 
 async def create(session: AsyncSession, run_id: str, now: datetime | None = None) -> tuple[str, datetime]:
@@ -54,6 +53,6 @@ async def run_of(sessions: async_sessionmaker[AsyncSession], token: str, now: da
             .where(RunToken.token_hash == token_hash(token))
         )
         row = found.first()
-    if row is None or not live(row.status, row.ended_at, now) or (aware(row.expires_at) or now) <= now:
+    if row is None or not live(row.status, row.ended_at, now) or row.expires_at <= now:
         return None
     return row.id

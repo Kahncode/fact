@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from fact.api.run_start import counts_as_run
+from fact.api.counted_runs import counts_as_run
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun
 from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger

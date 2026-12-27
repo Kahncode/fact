@@ -62,12 +62,8 @@ async def ended_runs(body: EndedRunsIn, request: Request, session: Session) -> E
         else []
     )
     runs = [
-        EndedRun(run_id=run.id, ended_at=_utc(run.ended_at))
+        EndedRun(run_id=run.id, ended_at=run.ended_at)
         for run in found
         if run.ended_at is not None and await _own(request, session, run)
     ]
     return EndedRunsOut(now=datetime.now(UTC), runs=sorted(runs, key=lambda r: r.run_id))
-
-
-def _utc(value: datetime) -> datetime:
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)  # SQLite returns naive UTC

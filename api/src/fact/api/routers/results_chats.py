@@ -22,6 +22,7 @@ from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
 from fact.api.authors import author_of
 from fact.api.deps import get_session
+from fact.api.lookups import project_or_404
 from fact.api.planning_sessions import session_not_started
 from fact.api.projects import is_onboarding
 from fact.api.question_answers import message_text
@@ -40,7 +41,6 @@ from fact.api.results_chats import (
 from fact.api.results_endings import work_out
 from fact.api.results_rights import changes_files
 from fact.api.routers.planning_drafts import DraftDiscarded, discard
-from fact.api.routers.projects import find_project
 from fact.api.routers.run_start import RunStart, start_task
 from fact.core.models import Project
 from fact.core.settings import Settings
@@ -99,7 +99,7 @@ async def read_results_chat(  # noqa: PLR0913, PLR0917 - the route's parameters
     key: Annotated[str | None, Query(max_length=200)] = None,
 ) -> ResultsChat:
     """Read the subject's open chat (`subject`, `name`: `key` null when it has none), or the chat of task `key`."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     settings: Settings = request.app.state.settings
     if key is not None:
         return await _read(settings, session, row, chat_of(key), await find_chat(session, row.name, key))
@@ -160,7 +160,7 @@ async def message_results_chat(
     """Start the subject's chat on the message, or go on with its draft or its open PR (module docstring)."""
     if not message_text(body.message, body.answers).strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     if is_onboarding(row):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{row.name} is onboarding: it has no results to talk about yet")
     title = await subject_title(request.app.state.settings, session, row, body.subject, body.name)
@@ -184,7 +184,7 @@ async def discard_results_chat(
     project: str, key: Annotated[str, Query(max_length=200)], request: Request, session: Session
 ) -> DraftDiscarded:
     """End the chat without its draft: its run cancelled, its work branch deleted, its task closed; 409 with an open PR."""
-    row = await find_project(session, project)
+    row = await project_or_404(session, project)
     await find_chat(session, row.name, key)
     await _refuse_member(request, session, row, key)
     discarded = await discard(request, session, row.id, key, [row.home_repo])

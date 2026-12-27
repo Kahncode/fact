@@ -23,15 +23,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import NOTIFY, RECORD_GATE_ANSWERED, RECORD_GATE_OPENED
     from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, NotifyInput
     from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome
-    from fact.core.gates import (
-        APPROVE_LABEL,
-        DECLINE_LABEL,
-        GateAnswer,
-        GateDecision,
-        OpenGate,
-        StageOutcome,
-        WorkflowStatus,
-    )
+    from fact.core.gate_details import GateDetails
+    from fact.core.gates import GateAnswer, GateDecision, OpenGate, StageOutcome, WorkflowStatus
     from fact.core.notification_titles import gate_need, gate_title, prs_ready_title, task_name
     from fact.core.types import PRRef
     from fact.sdk.steering import SteeringSteps
@@ -44,10 +37,14 @@ TITLE_MAX_CHARS = 300
 KEY_MAX_CHARS = 300  # `NotifyInput` refuses longer: a ValidationError would fail the workflow task
 
 
-def gate_labels(details: dict[str, Any] | None, approve: str | None, decline: str | None) -> dict[str, Any]:
+def gate_labels(details: GateDetails | dict[str, Any] | None, approve: str | None, decline: str | None) -> GateDetails:
     """Return the gate's details with the names its workflow gave its two buttons, those it gave."""
-    given = {APPROVE_LABEL: approve, DECLINE_LABEL: decline}
-    return {**(details or {}), **{field: label for field, label in given.items() if label}}
+    labelled = GateDetails.model_validate(details or {}).model_copy()
+    if approve:
+        labelled.approve_label = approve
+    if decline:
+        labelled.decline_label = decline
+    return labelled
 
 
 def gate_id(stage_id: str, attempt: int) -> str:
@@ -68,7 +65,7 @@ class HumanSteps(SteeringSteps):
     async def gate(
         self,
         stage: str | Stage,
-        details: dict[str, Any] | None = None,
+        details: GateDetails | dict[str, Any] | None = None,
         *,
         approve: str | None = None,
         decline: str | None = None,
@@ -84,9 +81,7 @@ class HumanSteps(SteeringSteps):
         await workflow.wait_condition(lambda: gate.gate_id in self._answers)
         return await self.close_gate(gate, step_id)
 
-    async def open_gate(
-        self, stage: str | Stage, details: dict[str, Any] | None = None, need: str = ""
-    ) -> tuple[OpenGate, str | None]:
+    async def open_gate(self, stage: str | Stage, details: GateDetails, need: str = "") -> tuple[OpenGate, str | None]:
         """
         Open a gate without waiting: record its step, notify, report `gate_opened`; return it and its step id.
 
@@ -102,7 +97,7 @@ class HumanSteps(SteeringSteps):
             stage=stage_id,
             stage_id=stage_id,
             attempt=attempt,
-            details=details or {},
+            details=details,
             opened_at=workflow.now(),
         )
         self._open_gates[gate.gate_id] = gate
@@ -145,12 +140,15 @@ class HumanSteps(SteeringSteps):
         key: str = "",
         *,
         severity: NotificationSeverity | None = None,
+        held_reason: str | None = None,
+        review_reasons: Sequence[str] = (),
     ) -> None:
         """
         Tell a person through a notification, best effort: a failed one is logged, and the run goes on.
 
         One notification per run and `key` (`notification_type` if empty): calling again with the same one changes nothing.
-        `severity` None is the notification type's default.
+        `severity` None is the notification type's default. `held_reason` (a `task_held`'s) and `review_reasons` (a
+        `prs_ready`'s) say why it asks, for what shows them apart from its text.
         """
         run_id = self.run.input.run_id
         spec = NotifyInput(
@@ -161,6 +159,8 @@ class HumanSteps(SteeringSteps):
             body=body,
             link=link or self.run.input.run_url or None,
             dedupe_key=f"{run_id}:{key or notification_type}"[:KEY_MAX_CHARS],
+            held_reason=held_reason,
+            review_reasons=list(review_reasons) or None,
         )
         try:
             await self.run.activity(NOTIFY, spec, int)
@@ -180,12 +180,12 @@ class HumanSteps(SteeringSteps):
         body = body or ", ".join(pr.url for pr in prs)
         if reasons:
             body += "\n\nWhy a review:\n" + "\n".join(f"- {r}" for r in reasons)
-        await self.notify(NotificationType.PRS_READY, title, body, link, key)
+        await self.notify(NotificationType.PRS_READY, title, body, link, key, review_reasons=reasons)
         await self.run.reviews.request_first_reviews(prs)
 
     async def _notify_gate(self, gate: OpenGate) -> None:
         """Notify `gate_waiting` with the gate's summary alone: the Inbox card says how to answer it, by its need."""
-        body = str(gate.details.get("summary", ""))
+        body = gate.details.summary
         title = gate_title(self.task_name, gate.details)
         await self.notify(NotificationType.GATE_WAITING, title, body, key=f"gate:{gate.gate_id}")
 
@@ -237,7 +237,7 @@ class HumanSteps(SteeringSteps):
             attempt=gate.attempt,
             gate_id=gate.gate_id,
             stage=gate.stage,
-            details=gate.details,
+            details=gate.details.stored(),
             opened_at=gate.opened_at,
         )
 
@@ -252,7 +252,7 @@ class HumanSteps(SteeringSteps):
             attempt=gate.attempt,
             gate_id=gate.gate_id,
             stage=gate.stage,
-            details=gate.details,
+            details=gate.details.stored(),
             decision=answer.decision,
             note=answer.note,
             outcome=outcome,

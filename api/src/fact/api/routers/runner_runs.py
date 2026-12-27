@@ -19,6 +19,7 @@ from fact.api.auth import RUNNER, run_tokens
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
+from fact.api.lookups import run_or_404
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -43,9 +44,7 @@ class RunTokenOut(BaseModel):
 
 async def _own_run(request: Request, session: AsyncSession, run_id: str, body: RunTokenIn) -> Run:
     """Return the active run `run_id` of `body.project` and `body.workflow_id`; refuse any other."""
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     project = await session.scalar(select(Project).where(func.lower(Project.name) == body.project.lower()))
     if project is None or run.project_id != project.id:

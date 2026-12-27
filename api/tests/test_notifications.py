@@ -37,6 +37,30 @@ async def test_same_dedupe_key_is_one_notification(client: AsyncClient) -> None:
     assert [(n["id"], n["body"], n["read_at"]) for n in listed] == [(first.json()["id"], "checks red", None)]
 
 
+async def test_an_item_says_whether_it_informs_its_gate_and_why_it_asks(client: AsyncClient) -> None:
+    run_id = await _run_id(client)
+    sent: list[tuple[str, str, dict[str, object]]] = [
+        ("gate_waiting", f"{run_id}:gate:checks-2", {}),
+        ("run_failed", f"{run_id}:run_failed", {}),
+        ("prs_ready", f"{run_id}:prs_ready", {"review_reasons": ["touches the API", "large diff"]}),
+        ("task_held", f"{run_id}:held", {"held_reason": "the run needs you"}),
+    ]
+    for notification_type, key, reasons in sent:
+        body = _body(run_id, key, notification_type=notification_type, **reasons)
+        assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
+
+    items = (await client.get("/api/v1/notifications")).json()["items"]
+    fields = ("informs", "gate_id", "review_reasons", "held_reason")
+    assert {i["notification_type"]: tuple(i[f] for f in fields) for i in items} == {
+        "gate_waiting": (False, "checks-2", None, None),
+        "run_failed": (True, None, None, None),
+        "prs_ready": (False, None, ["touches the API", "large diff"], None),
+        "task_held": (False, None, None, "the run needs you"),
+    }
+    needs = (await client.get(f"/api/v1/runs/{run_id}")).json()["needs"]  # the newest asking for something
+    assert (needs["held_reason"], needs["review_reasons"]) == ("the run needs you", None)
+
+
 async def test_a_stored_row_of_a_type_fact_no_longer_has_is_listed(app: FastAPI, client: AsyncClient) -> None:
     run_id = await _run_id(client)
     retired = "draft-saved".replace("-", "_")  # spelled so a search for the removed name finds no use of it

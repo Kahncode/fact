@@ -12,6 +12,8 @@ SCRUBBED = frozenset({
     "lost_runs.note",  # a refused restart's error
     "notifications.title",
     "notifications.body",
+    "notifications.held_reason",
+    "notifications.review_reasons",  # a classifier's reasons, an agent's words
     "notifications.refusal",  # a refused version's error, from the project's code
     "pending_instructions.body",
     "pool_audit_log.detail",  # what a machine lacks, in a workflow's words

@@ -3979,6 +3979,126 @@
         "title": "GateDecision",
         "type": "string"
       },
+      "GateDetails": {
+        "additionalProperties": true,
+        "description": "What a gate says to the person deciding: small and JSON-serializable, kept on its step (`outputs.details`).\n\nA project's gate may add keys of its own. One that gives a known key another shape is read without it (such as an\nunknown `human_need`: the gate asks no need), and the value stays in what is stored.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "approval_ended_prs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Approval Ended Prs",
+            "type": "array"
+          },
+          "approve_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approve Label"
+          },
+          "awaiting_approval": {
+            "items": {
+              "$ref": "#/components/schemas/HeldDeployment"
+            },
+            "title": "Awaiting Approval",
+            "type": "array"
+          },
+          "decline_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decline Label"
+          },
+          "human_need": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanNeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/ChatQuestionOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "pr_heads": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pr Heads",
+            "type": "array"
+          },
+          "prs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Prs",
+            "type": "array"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "review_event_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Event Types",
+            "type": "array"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "title": "GateDetails",
+        "type": "object"
+      },
       "GenerationOut": {
         "properties": {
           "current": {
@@ -4522,6 +4642,35 @@
           "previous"
         ],
         "title": "Headline",
+        "type": "object"
+      },
+      "HeldDeployment": {
+        "description": "A CI job the approved PR at `pr` waits on for a deployment approval.",
+        "properties": {
+          "check": {
+            "title": "Check",
+            "type": "string"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "pr": {
+            "title": "Pr",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check",
+          "environment",
+          "url",
+          "pr"
+        ],
+        "title": "HeldDeployment",
         "type": "object"
       },
       "HeldRun": {
@@ -5351,6 +5500,17 @@
             "title": "Dedupe Key",
             "type": "string"
           },
+          "held_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Reason"
+          },
           "link": {
             "anyOf": [
               {
@@ -5385,6 +5545,20 @@
                 "type": "null"
               }
             ]
+          },
+          "review_reasons": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reasons"
           },
           "run_id": {
             "anyOf": [
@@ -5492,6 +5666,28 @@
             "title": "Dedupe Key",
             "type": "string"
           },
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id"
+          },
+          "held_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Reason"
+          },
           "human_need": {
             "anyOf": [
               {
@@ -5505,6 +5701,12 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "informs": {
+            "description": "Whether it only informs (`INFORMATIONAL_NOTIFICATION_TYPES`): it asks nothing, and reading it resolves it.",
+            "readOnly": true,
+            "title": "Informs",
+            "type": "boolean"
           },
           "link": {
             "anyOf": [
@@ -5580,6 +5782,20 @@
             ],
             "title": "Resolved At"
           },
+          "review_reasons": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reasons"
+          },
           "run_id": {
             "anyOf": [
               {
@@ -5623,7 +5839,8 @@
           "created_at",
           "read_at",
           "resolved_at",
-          "dedupe_key"
+          "dedupe_key",
+          "informs"
         ],
         "title": "NotificationOut",
         "type": "object"
@@ -5785,9 +6002,7 @@
             "type": "integer"
           },
           "details": {
-            "additionalProperties": true,
-            "title": "Details",
-            "type": "object"
+            "$ref": "#/components/schemas/GateDetails"
           },
           "gate_id": {
             "title": "Gate Id",
@@ -14422,6 +14637,17 @@
             ],
             "title": "Gate Id"
           },
+          "held_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Reason"
+          },
           "human_need": {
             "anyOf": [
               {
@@ -14463,6 +14689,20 @@
               }
             ],
             "title": "Options"
+          },
+          "review_reasons": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reasons"
           },
           "run_id": {
             "anyOf": [

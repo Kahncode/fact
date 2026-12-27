@@ -11,8 +11,8 @@ from itertools import zip_longest
 from typing import Any
 
 from fact.api.comparison_runs import counted_runs, scope_by_id
+from fact.api.counted_runs import counts_as_run
 from fact.api.experiments import ended_exposed, latest_scores
-from fact.api.run_start import counts_as_run
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun
 from fact.core.comparisons import Comparison
 from fact.core.enums import RunOutcome, RunStatus, StepExecutor

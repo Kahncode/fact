@@ -9,7 +9,6 @@ one run at once then sees the first one's step, and never stores a sum that miss
 writer at a time, the lock is a no-op.
 """
 
-from datetime import UTC, datetime
 from typing import Any
 
 from fact.api.events import ChangeType, changed
@@ -21,16 +20,11 @@ from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.functions import FunctionElement
 
 
-def _aware(value: datetime) -> datetime:
-    # SQLite returns naive datetimes; they were stored as UTC.
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
-
-
 def step_machine_seconds(step: Step) -> float:
     """Wall time of a step minus the human wait inside it (a gate's wait is not machine time)."""
     if step.started_at is None or step.ended_at is None:
         return 0.0
-    elapsed = (_aware(step.ended_at) - _aware(step.started_at)).total_seconds()
+    elapsed = (step.ended_at - step.started_at).total_seconds()
     return max(elapsed - step.wait_seconds, 0.0)
 
 

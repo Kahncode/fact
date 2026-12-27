@@ -4,7 +4,7 @@ import pytest
 from fact.core.enums import HumanNeed, StepOutcome
 from fact.core.gates import GateAnswer, GateDecision
 from fact.core.types import StepResult
-from fact.sdk.needs import Answered, Need, answer_in_full, gate_details, need_of, resume_context
+from fact.sdk.needs import Answered, Need, answer_in_full, need_details, need_of, resume_context
 
 BLOCKED = "I am blocked and cannot go on: no key\n\nHow should I proceed?"
 V1 = {"label": "v1", "meaning": "What clients call today.", "recommended": False}
@@ -69,12 +69,12 @@ def test_a_questions_options_are_asked_with_it_and_an_actions_are_not() -> None:
     outputs = {"question": "Which API?", "options": [V1, V2]}
     asked = need_of(StepResult(outcome=StepOutcome.NEEDS_HUMAN, outputs=outputs))
     assert asked is not None
-    assert gate_details("implement", asked)["options"] == [V1, V2]
+    assert need_details("implement", asked).stored()["options"] == [V1, V2]
 
     acts = {"human_need": "action", "action": "Add the secret", "options": [V1, V2]}
     action = need_of(StepResult(outcome=StepOutcome.NEEDS_HUMAN, outputs=acts))
     assert action is not None
-    assert "options" not in gate_details("implement", action)
+    assert "options" not in need_details("implement", action).stored()
 
 
 def test_options_the_card_cannot_show_are_kept_in_the_questions_text() -> None:

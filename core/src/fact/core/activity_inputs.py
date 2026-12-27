@@ -138,7 +138,7 @@ class GateOpenedInput(_Input):
     attempt: int
     gate_id: str
     stage: str  # the gate's stage id, such as `needs_human`
-    details: dict[str, Any] = Field(default_factory=dict)
+    details: dict[str, Any] = Field(default_factory=dict)  # `GateDetails.stored`
     opened_at: datetime  # workflow time, so the step's wall time is the wait
 
 
@@ -151,7 +151,7 @@ class GateAnsweredInput(_Input):
     attempt: int
     gate_id: str
     stage: str  # the gate's stage id, such as `needs_human`
-    details: dict[str, Any] = Field(default_factory=dict)
+    details: dict[str, Any] = Field(default_factory=dict)  # `GateDetails.stored`
     decision: GateDecision
     note: str = ""
     outcome: StepOutcome  # `passed` for approve, `needs_human` for reject
@@ -171,6 +171,8 @@ class NotifyInput(_Input):
     link: str | None = None
     dedupe_key: str = Field(max_length=300)  # such as `<run id>:gate:<gate id>`: one per run state
     task_key: str | None = None  # the task it is about when not its run's, such as a task the run filed
+    held_reason: str | None = None  # a `task_held`'s: why its task is held
+    review_reasons: list[str] | None = None  # a `prs_ready`'s: why its PRs need a review
 
 
 class HandoffStep(_Input):

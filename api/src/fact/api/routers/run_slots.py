@@ -20,10 +20,10 @@ from fact.api.auth import RUNNER
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
+from fact.api.lookups import run_or_404
 from fact.api.pool_loads import pool_loads, record_grant
 from fact.api.pools import run_pools
 from fact.api.run_holds import run_hold
-from fact.api.run_totals import lock_run
 from fact.api.scheduler import start_ready
 from fact.core.enums import RunStatus
 from fact.core.model_columns import utcnow
@@ -33,7 +33,7 @@ from fact.core.pool_pause import PoolHoldAnswer
 from fact.core.pools import find_pool
 from fact.core.settings import Settings
 from fact.core.slot_grants import GrantedPool
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -78,10 +78,7 @@ async def change_slot(
     run_id: str, body: SlotChange, request: Request, session: Session, background: BackgroundTasks
 ) -> RunSlot:
     """Give the run's slot back (`ask: false`) or ask for one (`ask: true`); an ended run holds none and asks none."""
-    if not await lock_run(session, run_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
-    run = await session.get(Run, run_id)
-    assert run is not None  # noqa: S101 - locked just above
+    run = await run_or_404(session, run_id, lock=True)
     await require_run_pool(request, session, run)
     settings = request.app.state.settings
     held = run.holds_slot
@@ -106,8 +103,6 @@ async def change_slot(
 @router.get("/runs/{run_id}/pool-hold", dependencies=[RUNNER, runner(run=True)])
 async def read_pool_hold(run_id: str, request: Request, session: Session) -> PoolHoldAnswer:
     """Say what holds the run before its next step that needs the runner: its pool's pause; none when it may go on."""
-    run = await session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    run = await run_or_404(session, run_id)
     await require_run_pool(request, session, run)
     return PoolHoldAnswer(hold=await run_hold(request.app.state.settings, session, run))

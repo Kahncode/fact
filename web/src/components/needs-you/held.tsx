@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
-import { isHuman, taskQuery, useReleaseTask } from "@/api/task-queries";
+import { taskQuery, useReleaseTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { DiscardPlan } from "@/components/needs-you/discard-plan";
@@ -16,6 +16,7 @@ import { TASK_WORDS } from "@/lib/answer-words";
 import { overLimit } from "@/lib/limits";
 import { chatHoldsPlan, chatStarted } from "@/lib/planning-draft";
 import { sentence } from "@/lib/format";
+import { isHumanTask } from "@/lib/task-labels";
 import { Button } from "@/components/ui/button";
 
 // A held task's card (it carries `fact:needs-human`), by its need (docs/spec/ui-inbox.md, Needs you
@@ -158,7 +159,7 @@ export function HeldCard({
       typed={instructions}
     />
   );
-  if (!runId && task.data && isHuman(task.data)) {
+  if (!runId && task.data && isHumanTask(task.data)) {
     return (
       <HumanTaskCard
         project={project}

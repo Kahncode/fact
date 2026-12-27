@@ -177,8 +177,7 @@ class LifecycleSteps(Component):
         agent step is the one that produced them, and its side panel lists them. Nothing when the Apply wrote none.
         """
         step = self.run.last_step
-        step_id = step.outputs.get("step_id") if step is not None else None
-        if step is None or not isinstance(step_id, str) or not (created or edited):
+        if step is None or step.step_id is None or not (created or edited):
             return
         earlier = step.outputs.get(TASKS_KEY)
         earlier = earlier if isinstance(earlier, dict) else {}
@@ -188,9 +187,8 @@ class LifecycleSteps(Component):
         }
         outputs = {**step.outputs, TASKS_KEY: tasks}
         self.run.last_step = step.model_copy(update={"outputs": outputs})
-        recorded = {k: v for k, v in outputs.items() if k != "step_id"}
         await self.run.record(
-            RECORD_STEP_OUTCOME, StepOutcomeInput(run_id=self.run.input.run_id, step_id=step_id, outputs=recorded)
+            RECORD_STEP_OUTCOME, StepOutcomeInput(run_id=self.run.input.run_id, step_id=step.step_id, outputs=outputs)
         )
 
     def change_set_state(self) -> str | None:

@@ -1,7 +1,6 @@
 """`TaskFilter` as SQL over the task mirror: what the list matches, and its orders. `fact.api.task_list` reads by them."""
 
 from collections.abc import Collection, Sequence
-from datetime import UTC
 from typing import Any
 
 from fact.api.mirror.compute import labels_name
@@ -17,6 +16,7 @@ from fact.api.mirror.conditions import (
 from fact.api.task_facts import ProjectFacts
 from fact.api.task_filter import CLOSED_SHOWN, QueueGroup, TaskFilter, TaskSort
 from fact.api.task_groups import among, queue_group, shown_state
+from fact.core.model_columns import as_utc
 from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import TaskState
@@ -80,7 +80,7 @@ def _fields(filters: TaskFilter) -> list[Condition]:
         found.append(scheduled if filters.scheduled else not_(scheduled))
     if filters.closed_since is not None:
         since = filters.closed_since
-        found.append(MirroredTask.closed_at >= (since if since.tzinfo else since.replace(tzinfo=UTC)).astimezone(UTC))
+        found.append(MirroredTask.closed_at >= as_utc(since))
     return found
 
 

@@ -99,15 +99,14 @@ class PathLimitSteps(Component):
         else:
             summary = f"{stage_id} is read-only but changed the workspace, so it was restored: {listed}"
         outcome = StepOutcome.FAILED_ERROR if step.outcome == StepOutcome.PASSED else step.outcome
-        step_id = step.outputs.get("step_id")
-        outputs = {k: v for k, v in step.outputs.items() if k != "step_id"} | {"outside_paths": outside}
+        outputs = step.outputs | {"outside_paths": outside}
         corrected = step.model_copy(
             update={"outcome": outcome, "summary": limit_text(summary, SUMMARY_MAX_BYTES), "outputs": outputs}
         )
         workflow.logger.warning("%s", corrected.summary)
         run.human.note_outcome(stage_id, run.attempts(stage_id), outcome)
-        if isinstance(step_id, str):  # the activity created the step's row: record the outcome there
-            spec = StepOutcomeInput(run_id=run.input.run_id, step_id=step_id, outcome=outcome, outputs=outputs)
+        if step.step_id is not None:  # the activity created the step's row: record the outcome there
+            spec = StepOutcomeInput(run_id=run.input.run_id, step_id=step.step_id, outcome=outcome, outputs=outputs)
             await run.record(RECORD_STEP_OUTCOME, spec)
         return corrected
 

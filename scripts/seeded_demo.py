@@ -179,6 +179,7 @@ async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -
         "notification_type": "prs_ready",
         "title": "task:seed-passed: PR #7 is ready for your review",
         "body": body,
+        "review_reasons": ["touches the API"],
     }
     await _notify(client, runs["seed-passed"], "prs_ready", ready)
     await _notify(client, runs["seed-failed-again"], f"task_filed:{FILED_TASK}", FILED)

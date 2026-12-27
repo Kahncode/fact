@@ -248,8 +248,10 @@ class ReviewWaitSteps(DeploymentWaits):
     ) -> None:
         """End the wait's step; its `details` record the events that ended it (`review_event_types`, in PR order)."""
         ended = [pr_key(e.pr) for e in events if e.review_event_type in APPROVAL_ENDING_EVENTS]
-        seen = {"review_event_types": [e.review_event_type for e in events], "approval_ended_prs": ended}
-        gate = gate.model_copy(update={"details": {**gate.details, **seen}})
+        details = gate.details.model_copy()
+        details.review_event_types = [e.review_event_type for e in events]
+        details.approval_ended_prs = ended
+        gate = gate.model_copy(update={"details": details})
         outcome = StepOutcome.PASSED if decision == GateDecision.APPROVE else StepOutcome.NEEDS_HUMAN
         answer = GateAnswer(gate_id=gate.gate_id, decision=decision, note=cut_text(note, NOTE_MAX_CHARS))
         human = self.run.human

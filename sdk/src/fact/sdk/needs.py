@@ -1,7 +1,7 @@
 """
 What a blocked session needs from a person, in words: read from its answer, asked, and told back to it once answered.
 
-`need_of` reads the need from the session's structured answer, `gate_details` and `gate_comment` ask it (in fact and on
+`need_of` reads the need from the session's structured answer, `need_details` and `gate_comment` ask it (in fact and on
 the issue), `answer_context` gives it to the `answer` session, and `resume_context` resumes the blocked session.
 A question may come with options (`fact.core.chat_questions.ChatQuestionOption`, as a chat's): they are listed numbered
 wherever it is asked, and an answer that only names one, by its number or its label, becomes the option's label and
@@ -9,8 +9,6 @@ line (`answer_in_full`).
 
 Plain functions of data only; `fact.sdk.asking` opens the gate and waits.
 """
-
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 from temporalio import workflow
@@ -24,6 +22,7 @@ with workflow.unsafe.imports_passed_through():
         question_options,
     )
     from fact.core.enums import HumanNeed, StepOutcome
+    from fact.core.gate_details import GateDetails
     from fact.core.gates import GateAnswer
     from fact.core.payload_text import cut_text, limit_text
     from fact.core.review_inputs import Comment
@@ -149,14 +148,16 @@ def _quote(text: str) -> str:
     return "\n".join(f"> {line}" for line in text.splitlines())
 
 
-def gate_details(stage_id: str, need: Need) -> dict[str, Any]:
+def need_details(stage_id: str, need: Need) -> GateDetails:
     """Return the gate's details: `human_need`, with the `action` steps or the `question` and its `options`."""
     if need.human_need == HumanNeed.ACTION:
-        summary, field = f"{stage_id} needs you to act: {need.text}", "action"
-    else:
-        summary, field = f"{stage_id} asks: {need.text}", "question"
-    details = {"summary": summary, "human_need": need.human_need.value, field: need.text, "stage": stage_id}
-    return {**details, "options": [each.model_dump() for each in need.options]} if need.options else details
+        summary = f"{stage_id} needs you to act: {need.text}"
+        return GateDetails(summary=summary, human_need=need.human_need, action=need.text, stage=stage_id)
+    summary = f"{stage_id} asks: {need.text}"
+    details = GateDetails(summary=summary, human_need=need.human_need, question=need.text, stage=stage_id)
+    if need.options:
+        details.options = need.options
+    return details
 
 
 def gate_comment(stage_id: str, need: Need, slug: str | None) -> str:

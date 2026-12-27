@@ -7,22 +7,17 @@ type Live = Schemas["WorkflowStatus"];
 type Hold = Schemas["RunHold"];
 
 /** A CI job an approved PR's merge waits on a person's deployment approval for (`fact.sdk.deployment_waits`). */
-export interface AwaitedDeployment {
-  check: string;
-  environment: string;
-  url: string;
-  pr: string;
-}
+type HeldDeployment = Schemas["HeldDeployment"];
 
 /** The jobs the run's open review wait holds an approval for: none unless it waits for a deployment approval. */
-export function awaitedDeployments(run: Pick<Run, "steps">): AwaitedDeployment[] {
+export function awaitedDeployments(run: Pick<Run, "steps">): HeldDeployment[] {
   const open = run.steps.findLast((step) => step.status !== "finished");
   if (open?.stage_id !== "wait_for_review") return [];
-  const details = open.outputs?.details as { awaiting_approval?: AwaitedDeployment[] } | undefined;
+  const details = open.outputs?.details as Partial<Schemas["GateDetails"]> | undefined;
   return details?.awaiting_approval ?? [];
 }
 
-function deploymentText(jobs: readonly AwaitedDeployment[]): string {
+function deploymentText(jobs: readonly HeldDeployment[]): string {
   const places = jobs.map((job) => `${job.environment} on ${job.url}`);
   return `Waiting for a deployment approval: ${[...new Set(places)].join(", ")}`;
 }
@@ -50,8 +45,8 @@ export function waitReason(run: Run, live: Live | undefined): string | null {
   if (run.status === "finished") return null;
   if (run.pool_hold) return holdText(run.pool_hold);
   if (live?.gate) {
-    const summary = live.gate.details?.summary;
-    return `Waiting for you: ${typeof summary === "string" && summary ? summary : live.gate.stage}`;
+    const summary = live.gate.details?.summary ?? "";
+    return `Waiting for you: ${summary === "" ? live.gate.stage : summary}`;
   }
   if (live?.waiting) return `Waiting: ${live.waiting}`;
   if (run.status !== "waiting") return null;

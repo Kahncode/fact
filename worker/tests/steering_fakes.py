@@ -71,8 +71,10 @@ class SteeringFakes(FakeActivities):
         if self.interrupted:
             msg = "the worker stopped during the implement session"
             raise ApplicationError(msg, "s-1", type=AGENT_INTERRUPTED, non_retryable=True)
-        outputs = {"title": "feat(widget): add the widget", "step_id": "st-implement"}
-        return StepResult(outcome=StepOutcome.PASSED, summary="done", outputs=outputs, session_id="s-1")
+        outputs = {"title": "feat(widget): add the widget"}
+        return StepResult(
+            outcome=StepOutcome.PASSED, summary="done", outputs=outputs, step_id="st-implement", session_id="s-1"
+        )
 
     @activity.defn(name=DELIVER_STEERING)
     async def deliver_steering(self, spec: DeliverSteeringInput) -> bool:

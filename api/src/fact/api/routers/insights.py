@@ -10,10 +10,9 @@ from fact.api.deps import get_session
 from fact.api.insight_schemas import ProjectInsights, WorkflowInsights
 from fact.api.insight_workflow import UnknownVersionError, workflow_insights
 from fact.api.insights import Window, project_insights
+from fact.api.lookups import project_id_or_404
 from fact.core import clock
-from fact.core.models import Project
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
@@ -24,13 +23,6 @@ To = Annotated[datetime | None, Query(alias="to", description="Runs created befo
 Version = Annotated[
     int | None, Query(ge=1, description="Count only this workflow version's runs in the headline numbers and stages")
 ]
-
-
-async def _project_id(session: AsyncSession, project: str) -> int:
-    found = await session.scalar(select(Project.id).where(Project.name == project))
-    if found is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
-    return found
 
 
 def _window(start: datetime | None, end: datetime | None) -> Window:
@@ -48,7 +40,7 @@ async def get_project_insights(project: str, session: Session, start: From = Non
     At most 366 days; `days` lists every UTC day of the window, empty ones included.
     """
     window = _window(start, end)
-    return await project_insights(session, project, await _project_id(session, project), window)
+    return await project_insights(session, project, await project_id_or_404(session, project), window)
 
 
 @router.get(
@@ -64,7 +56,7 @@ async def get_workflow_insights(  # noqa: PLR0913, PLR0917 - path, window and ve
     With `version`, the headline numbers, the stages and the manifest are that version's (404 for an unknown one).
     """
     window = _window(start, end)
-    project_id = await _project_id(session, project)
+    project_id = await project_id_or_404(session, project)
     try:
         return await workflow_insights(session, project, project_id, workflow_type, window, version=version)
     except UnknownVersionError as exc:

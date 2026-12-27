@@ -58,8 +58,7 @@ class DaySpend(BaseModel):
             return False
         if not by_person:
             return True
-        started = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
-        return self.reached_at is not None and started < self.reached_at
+        return self.reached_at is not None and created_at < self.reached_at
 
     def detail(self, project: str) -> str:
         """`project fact reached its daily budget of $20.00 ($20.41 spent today): held until 2026-12-18 00:00 UTC`."""
@@ -85,7 +84,7 @@ def day_spend(
     budget = None if budget_usd is None else Decimal(str(budget_usd))
     spent, unknown = Decimal(0), 0
     reached = start if budget == 0 else None  # a budget of 0 spends nothing: held all day
-    for ended, cost in sorted(((_aware(e), c) for e, c in costs), key=lambda found: found[0]):
+    for ended, cost in sorted(costs, key=lambda found: found[0]):
         if ended < start:
             continue
         if cost is None:
@@ -94,7 +93,7 @@ def day_spend(
         spent += cost
         if reached is None and budget is not None and spent >= budget:
             reached = ended
-    lifted = lifted_at is not None and _aware(lifted_at) >= start
+    lifted = lifted_at is not None and lifted_at >= start
     return DaySpend(
         day=start.date(),
         budget_usd=budget,
@@ -104,8 +103,3 @@ def day_spend(
         lifted=lifted,
         resets_at=next_day(at),
     )
-
-
-def _aware(at: datetime) -> datetime:
-    """SQLite returns naive datetimes: they are UTC."""
-    return at if at.tzinfo else at.replace(tzinfo=UTC)

@@ -30,9 +30,10 @@ from http import HTTPStatus
 from croniter import croniter
 from fact.api.analyses import Analysed, analysed, analysis_key, start_analysis
 from fact.api.background_waiting import GOING, scoring_hold
+from fact.api.counted_runs import counts_as_run
 from fact.api.experiments import declared
 from fact.api.projects import ref_of
-from fact.api.run_start import active_run_id, counts_as_run
+from fact.api.run_start import active_run_id
 from fact.api.scorer_waits import runs_to_analyse, waiting_requests
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.exposures import RunExposure
@@ -211,10 +212,6 @@ async def _anchor(session: AsyncSession, project: Project, experiment: str) -> d
     return await session.scalar(first.where(Run.project_id == project.id, RunExposure.experiment == experiment))
 
 
-def _utc(when: datetime) -> datetime:
-    return when if when.tzinfo else when.replace(tzinfo=UTC)
-
-
 async def start_due_analyses(state: State, now: datetime | None = None) -> list[str]:
     """
     Ask for the analyses whose `analyze` cron fired since their anchor (`_anchor`); return the run ids started.
@@ -233,7 +230,7 @@ async def start_due_analyses(state: State, now: datetime | None = None) -> list[
             async with state.sessions() as session:
                 anchor = await _anchor(session, project, name)
                 fired = croniter(config.analyze, now).get_prev(datetime)
-                if anchor is None or _utc(fired) <= _utc(anchor):
+                if anchor is None or fired <= anchor:
                     continue
                 try:
                     asked = await request_analysis(state, session, project, name, config.scorers, by_cron=True)

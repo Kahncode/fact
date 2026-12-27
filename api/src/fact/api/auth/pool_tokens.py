@@ -32,11 +32,6 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def aware(moment: datetime | None) -> datetime | None:
-    """SQLite drops the zone: every moment stored here is UTC."""
-    return moment.replace(tzinfo=UTC) if moment is not None and moment.tzinfo is None else moment
-
-
 class OtherMachineError(Exception):
     """A token bound to one machine came from another: that machine connects with a token of its own."""
 
@@ -168,7 +163,7 @@ async def use(
             return None
         if row.machine_id is not None and machine_id is not None and row.machine_id != machine_id:
             raise OtherMachineError(row.name, row.pool)
-        used = aware(row.last_used_at)
+        used = row.last_used_at
         if used is None or now - used >= TOUCH_EVERY:
             row.last_used_at = now
             await session.commit()

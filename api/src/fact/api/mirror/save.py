@@ -32,7 +32,7 @@ from fact.api.mirror.derived import settle
 from fact.api.mirror.issue import TRUSTED, UNTRUSTED, Issue, Ref
 from fact.api.mirror.links import load_links, lowered, references
 from fact.api.mirror.repos import SyncedRepos
-from fact.api.mirror.store import aware, link_runs, minimal_row, remove
+from fact.api.mirror.store import link_runs, minimal_row, remove
 from fact.api.notification_resolve import task_released
 from fact.core.task_mirror_models import MirroredTask, distinct_keys
 from fact.core.tasks.github_fields import priority, work_type
@@ -108,7 +108,7 @@ async def save_issues(  # noqa: PLR0913 - what was read, when, and how to mark i
 
 def _read_since(row: MirroredTask | None, now: datetime) -> bool:
     """Whether the row was read from GitHub after `now`: what was read then is older."""
-    read = aware(row.synced_at) if row is not None else None
+    read = row.synced_at if row is not None else None
     return read is not None and read > now
 
 
@@ -200,7 +200,7 @@ def _assign(row: MirroredTask, values: Mapping[str, object]) -> set[str]:
     differs = set()
     for name, value in values.items():
         current = getattr(row, name)
-        if (aware(current) if isinstance(current, datetime) else current) != value:
+        if current != value:
             setattr(row, name, value)
             differs.add(name)
     return differs
@@ -221,7 +221,7 @@ def _trust(row: MirroredTask, issue: Issue) -> dict[str, object]:
 def _fill(row: MirroredTask, issue: Issue, project: str | None, *, body_missing: bool) -> set[str]:
     """Write what differs of the issue to its row, its links with it; return the names of what did."""
     full, was_minimal = project is not None and issue.fact_labelled, row.minimal
-    updated = aware(row.updated_at) != issue.updated_at
+    updated = row.updated_at != issue.updated_at
     values: dict[str, object] = {
         "minimal": not full,
         "project": project if full else None,
@@ -231,7 +231,7 @@ def _fill(row: MirroredTask, issue: Issue, project: str | None, *, body_missing:
         "state": issue.state,
         "close_reason": issue.close_reason,
         "closed_at": issue.closed_at,
-        "created_at": issue.created_at or aware(row.created_at),
+        "created_at": issue.created_at or row.created_at,
         "labels": row.labels if sorted(row.labels or []) == sorted(issue.labels) else issue.labels,
         "priority": priority(issue.labels),
         "work_type": work_type(issue.labels),
@@ -246,7 +246,7 @@ def _fill(row: MirroredTask, issue: Issue, project: str | None, *, body_missing:
 
 def _read_too_soon(row: MirroredTask) -> bool:
     """Whether the row was last read within the second its issue was updated in, so an edit since shows no new time."""
-    read, updated = aware(row.synced_at), aware(row.updated_at)
+    read, updated = row.synced_at, row.updated_at
     return read is not None and updated is not None and read - updated < SAME_SECOND
 
 

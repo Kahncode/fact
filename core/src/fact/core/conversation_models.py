@@ -4,7 +4,8 @@ from datetime import datetime
 from typing import Any
 
 from fact.core.db import Base
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from fact.core.model_columns import UTCDateTime
+from sqlalchemy import JSON, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -32,7 +33,7 @@ class TaskMessage(Base):
     # (`QuestionAnswer`), which `body` says too
     questions: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
     answers: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
-    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when it was said
+    at: Mapped[datetime] = mapped_column(UTCDateTime())  # when it was said
 
 
 class PendingInstruction(Base):
@@ -50,7 +51,7 @@ class PendingInstruction(Base):
     task_key: Mapped[str] = mapped_column(String(200), index=True)
     author: Mapped[str] = mapped_column(String(200))
     body: Mapped[str] = mapped_column(Text)
-    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when it was given
+    at: Mapped[datetime] = mapped_column(UTCDateTime())  # when it was given
     run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), index=True)  # the run that took it
 
 
@@ -65,4 +66,4 @@ class ChatRead(Base):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     task_key: Mapped[str] = mapped_column(String(200), primary_key=True)
-    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    read_at: Mapped[datetime] = mapped_column(UTCDateTime())

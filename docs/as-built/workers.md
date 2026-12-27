@@ -142,6 +142,8 @@ A failure to record a run's start or end is a warning, never the run's failure. 
 
 `record_step_outcome` corrects a step after its activity reported it: the outcome and outputs of a `Script` whose result does not match its output model, the tasks an Apply filed, or an interactive turn's timings, which it also logs as one `interactive_turn_timing` event.
 
+Both `record_step_*` activities find the row by `StepResult.step_id`, which the worker sets on every reported step's result, apart from its `outputs`. It is `None` when the API could not create the row, and the correction is then skipped.
+
 `record_step_instructions` replaces a step's list of instructions with every one its session received, its context's and then those taken while it ran. It is called once the step ended, only when some reached the running session.
 
 `read_started_tasks` reads which tasks a planning commit edits a run has started, and `apply_proposal` reads it again before it writes ([planning](planning.md), Started tasks).

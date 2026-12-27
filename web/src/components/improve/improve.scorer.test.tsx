@@ -86,6 +86,7 @@ test("a held scorer needs you in the list and on its page until its card's Resch
     run_id: "scoring-3",
     notification_type: "task_held",
     title: `${key} is held: the last 3 runs failed in a row`,
+    held_reason: "the last 3 runs failed in a row",
     body: "",
     task_key: key,
     link: null,

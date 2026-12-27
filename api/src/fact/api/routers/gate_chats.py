@@ -23,17 +23,16 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate
 from fact.api.authors import author_of
+from fact.api.counted_runs import last_open_or_started
 from fact.api.deps import get_session
 from fact.api.gate_chat_context import gate_context
-from fact.api.gate_chats import Gate, chat_key, chat_task, find_gate, last_run, project_of
+from fact.api.gate_chats import Gate, chat_key, chat_task, find_gate, project_of
 from fact.api.mirror.store import find
 from fact.api.planning_sessions import reopen_session_task, session_not_started
 from fact.api.question_answers import Answers, message_text
 from fact.api.routers.run_start import RunStart, start_task
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.conversation import MESSAGE_MAX_CHARS
-from fact.core.enums import RunOutcome
-from fact.core.gates import APPROVE_LABEL, DECLINE_LABEL
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.run_output_keys import PROPOSAL_KEY, SETTLED_PROPOSALS
@@ -77,21 +76,21 @@ async def _read(session: AsyncSession, gate: Gate) -> GateChat:
     name = await project_of(session, gate.run)
     key = chat_key(name, gate.run.id, gate.gate_id)
     task = await find(session, key)
-    run = await last_run(session, key) if task is not None else None
+    run = await last_open_or_started(session, key) if task is not None else None
     return GateChat(
         key=task.key if task is not None else key,
         project=name,
         run_id=run.id if run is not None else None,
-        running=run is not None and run.status in ACTIVE_STATUSES,
+        running=run is not None and run.status in OPEN_RUN_STATUSES,
         gate_run_id=gate.run.id,
         gate_project=await session.scalar(select(Project.name).where(Project.id == gate.run.project_id)) or "",
         task_key=gate.run.task_key,
         gate_id=gate.gate_id,
         gate_open=gate.is_open,
         question=gate.question,
-        human_need=gate.human_need,
-        approve_label=gate.label(APPROVE_LABEL),
-        decline_label=gate.label(DECLINE_LABEL),
+        human_need=gate.details.human_need,
+        approve_label=gate.details.approve_label,
+        decline_label=gate.details.decline_label,
         holds_plan=run is not None and await _holds_plan(session, run),
     )
 
@@ -129,8 +128,8 @@ async def open_gate_chat(run_id: str, gate_id: str, body: GateChatIn, request: R
     if not gate.is_open:
         raise HTTPException(status.HTTP_409_CONFLICT, "The gate is closed: it has no chat now")
     task = await chat_task(session, gate)
-    run = await last_run(session, task.key)
-    if run is not None and run.status in ACTIVE_STATUSES:
+    run = await last_open_or_started(session, task.key)
+    if run is not None and run.status in OPEN_RUN_STATUSES:
         raise HTTPException(status.HTTP_409_CONFLICT, "The gate's chat is open: send it the message")
     if task.state != "open":  # a start that failed closed it: the gate is still open
         await reopen_session_task(session, task)

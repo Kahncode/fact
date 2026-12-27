@@ -18,7 +18,7 @@ from typing import Any
 
 from fact.api.mirror import to_read
 from fact.api.mirror.issue import names_task
-from fact.api.mirror.store import aware, mirrored
+from fact.api.mirror.store import mirrored
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
 from fact.core.github.app_models import split_full_name
@@ -77,7 +77,7 @@ async def read_changes(ctx: SyncContext, repo: str) -> Changes:
         log.info("task_sync_rate_floor", repo=repo, budgets=budgets.of(repo))
         found.skipped = True
         return found
-    asked = aware(cursor.since)
+    asked = cursor.since
     await session.commit()  # no transaction is open while GitHub answers
     if asked is None:
         return found
@@ -100,12 +100,12 @@ async def read_changes(ctx: SyncContext, repo: str) -> Changes:
             found.issues += len(items)
             url = response.links.get("next", {}).get("url")
             etag = response.headers.get("ETag") if pages == 1 and not url else None
-            if newest is not None and newest > (aware(cursor.since) or asked):
+            if newest is not None and newest > (cursor.since or asked):
                 cursor.since = newest
             cursor.budgets, cursor.updated_at = budgets.of(repo), datetime.now(UTC)
             await session.commit()
     if not found.not_modified:  # an ETag holds only for the URL it answered: one page, `since` unchanged
-        cursor.etag = etag if aware(cursor.since) == asked else None
+        cursor.etag = etag if cursor.since == asked else None
     cursor.budgets = budgets.of(repo)
     await session.commit()
     return found

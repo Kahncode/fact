@@ -43,6 +43,8 @@ Opening a gate reports `gate_opened` to the task's source, and answering the las
 
 The gate's `details` say what it needs, and the API reads it back from the gate's step. It is never stored on the notification.
 
+Their known keys are the fields of `GateDetails` (`core/src/fact/core/gate_details.py`), which the SDK writes and the API reads with `gate_details(step.outputs)`. A project's gate may add its own keys. A known key given in another shape is stored as given and read as absent, so a gate with a malformed `human_need` is a choice.
+
 - `human_need: action`: work only a person can do, then Done.
 - `human_need: instruction`: a decision or information, as the answer to a question. The question may offer `options`, 2 to 4 of the chats' own (`fact.core.chat_questions.ChatQuestionOption`). The API returns them beside the `human_need`, the card lists them, and the issue's comment and the gate's chat number them. Options the card could not show (a single one, two with one label, two recommended) are written into the question's text instead, so what the agent wrote is never lost.
 - `human_need: retry`: checks out of fixes. The buttons are Try again, with optional instructions, and Stop, which is the run page's Stop, so the run ends `stopped`.
@@ -85,7 +87,7 @@ The key carries the run's state, so an activity retry, a replay or a second call
 
 A notification belongs to its run's project, else to the `project` named, else to none. Its severity is its notification type's default unless the sender gives one. Title and key hold at most 300 characters.
 
-The titles of the framework's own notifications are written in one place, `fact.core.notification_titles`: the task's title (its key when it has none), then what happened or what is needed. A gate's follows its `human_need`. The web reads why a task is held out of a `task_held`'s title, after "is held:".
+The titles of the framework's own notifications are written in one place, `fact.core.notification_titles`: the task's title (its key when it has none), then what happened or what is needed. A gate's follows its `human_need`. Why a task is held and why PRs need a review are also recorded apart, by the sender, in `held_reason` and `review_reasons`, for the web to show. The API derives `gate_id` (from the key) and `informs` (from the type). The web parses none of these four out of a sentence, so a title or a body can be reworded freely.
 
 ### Notification types
 

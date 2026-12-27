@@ -13,21 +13,20 @@ It is a planning session, whose proposal is the gate's answer or a plan (`fact.c
 """
 
 from dataclasses import dataclass
-from typing import Any
 
 from fact.api.human_needs import options_of
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import find
-from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.builtin_workflows import GATE_CHAT_WORKFLOW
 from fact.core.chat_questions import numbered_options
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
+from fact.core.gate_details import GateDetails, gate_details
 from fact.core.models import Project, Run, Step
 from fact.core.notification_titles import task_name
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import gate_chat_name, internal_key
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,9 +40,8 @@ class Gate:
     gate_id: str
 
     @property
-    def details(self) -> dict[str, Any]:
-        details = (self.step.outputs or {}).get("details")
-        return details if isinstance(details, dict) else {}
+    def details(self) -> GateDetails:
+        return gate_details(self.step.outputs)
 
     @property
     def is_open(self) -> bool:
@@ -53,17 +51,7 @@ class Gate:
     def question(self) -> str:
         """What it asks, as its card shows it: a question's options numbered under it."""
         listed = numbered_options(options_of(self.details))
-        return "\n\n".join(filter(None, [str(self.details.get("summary") or ""), listed]))
-
-    @property
-    def human_need(self) -> str | None:
-        need = self.details.get("human_need")
-        return need if isinstance(need, str) else None
-
-    def label(self, field: str) -> str | None:
-        """Return the name its workflow gave one of a choice's two buttons (`field`), if any."""
-        label = self.details.get(field)
-        return label if isinstance(label, str) else None
+        return "\n\n".join(filter(None, [self.details.summary, listed]))
 
 
 async def find_gate(session: AsyncSession, run_id: str, gate_id: str) -> Gate:
@@ -81,18 +69,6 @@ async def find_gate(session: AsyncSession, run_id: str, gate_id: str) -> Gate:
 
 def chat_key(project: str, run_id: str, gate_id: str) -> str:
     return internal_key(project, gate_chat_name(run_id, gate_id))
-
-
-async def last_run(session: AsyncSession, key: str) -> Run | None:
-    """Return the chat task's newest run that is open or started (a start that never reached Temporal is skipped)."""
-    query = (
-        select(Run)
-        .where(func.lower(Run.task_key) == key.lower())
-        .where(Run.status.in_(ACTIVE_STATUSES) | Run.started_at.is_not(None))
-        .order_by(Run.created_at.desc(), Run.id.desc())
-        .limit(1)
-    )
-    return await session.scalar(query)
 
 
 async def project_of(session: AsyncSession, run: Run) -> str:

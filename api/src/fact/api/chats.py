@@ -28,15 +28,15 @@ open runs, who spoke last in each and, as the list does, whether its session may
 """
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from fact.api.chat_schemas import ChatCount, ChatOut, ChatState, ChatWorkflow
-from fact.api.run_start import ACTIVE_STATUSES
+from fact.api.counted_runs import open_or_started
 from fact.api.temporal import run_client
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import ChatRead, TaskMessage
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, RunStatus, RunTrigger
 from fact.core.gates import STATUS, WorkflowStatus
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
@@ -70,18 +70,19 @@ async def _last_runs(session: AsyncSession, projects: frozenset[int] | None, *, 
     `only_open`: of those, the runs still open, the only ones whose chat can wait on a person.
     """
     task = func.lower(Run.task_key)
-    counted = or_(Run.status.in_(ACTIVE_STATUSES), Run.started_at.is_not(None))
     scope = [Run.project_id.in_(projects)] if projects is not None else []
     planned = select(task).where(Run.trigger == RunTrigger.PLAN, *scope)
     rank = func.row_number().over(partition_by=(Run.project_id, task), order_by=(Run.created_at.desc(), Run.id.desc()))
-    latest = select(Run.id.label("id"), rank.label("rank")).where(counted, task.in_(planned), *scope).subquery()
+    latest = (
+        select(Run.id.label("id"), rank.label("rank")).where(open_or_started(), task.in_(planned), *scope).subquery()
+    )
     discarded = exists().where(
         RunOutputRow.run_id == Run.id, RunOutputRow.key == PROPOSAL_KEY, RunOutputRow.state.in_(SETTLED_PROPOSALS)
     )
     # a chat that opens its own PR stays once its run succeeded: an AI edit's, a results chat's
     own_prs = [Run.task_key.like(f"{INTERNAL_PREFIX}%/{start}%") for start in (EDIT_TASK_PREFIX, RESULTS_CHAT_PREFIX)]
     unsettled = or_(
-        Run.status.in_(ACTIVE_STATUSES), Run.outcome.is_(None), Run.outcome != RunOutcome.SUCCEEDED, *own_prs
+        Run.status.in_(OPEN_RUN_STATUSES), Run.outcome.is_(None), Run.outcome != RunOutcome.SUCCEEDED, *own_prs
     )
     query = (
         select(Run)
@@ -89,7 +90,7 @@ async def _last_runs(session: AsyncSession, projects: frozenset[int] | None, *, 
         .where(Run.trigger == RunTrigger.PLAN, unsettled, ~discarded)
     )
     if only_open:
-        query = query.where(Run.status.in_(ACTIVE_STATUSES))
+        query = query.where(Run.status.in_(OPEN_RUN_STATUSES))
     return list(await session.scalars(query))
 
 
@@ -123,7 +124,7 @@ async def _reads(session: AsyncSession, user_id: int | None, runs: list[Run]) ->
     rows = await session.execute(
         select(ChatRead.task_key, ChatRead.read_at).where(ChatRead.user_id == user_id, ChatRead.task_key.in_(keys))
     )
-    return {key.lower(): _utc(at) for key, at in rows}
+    return {key.lower(): at for key, at in rows}
 
 
 async def _ready(request: Request, session: AsyncSession, runs: list[Run]) -> set[str]:
@@ -151,10 +152,6 @@ async def _ready(request: Request, session: AsyncSession, runs: list[Run]) -> se
 
     found = await asyncio.gather(*(ready(run_id, handle) for run_id, handle in handles))
     return {run_id for run_id in found if run_id is not None}
-
-
-def _utc(at: datetime) -> datetime:
-    return at if at.tzinfo else at.replace(tzinfo=UTC)  # SQLite drops the zone; fact writes UTC only
 
 
 def _agent_spoke(run: Run, last: TaskMessage | None) -> bool:
@@ -220,7 +217,7 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
         key = run.task_key.lower()
         last, task = messages.get((run.project_id, key)), tasks.get(key)
         state = _state(run, last, ready)
-        at = _utc(last.at) if last is not None else _utc(run.created_at)
+        at = last.at if last is not None else run.created_at
         author = AuthorType(last.author_type) if last is not None else AuthorType.PERSON
         read = reads.get(key)
         chats.append(

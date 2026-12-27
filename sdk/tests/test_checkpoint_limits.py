@@ -6,7 +6,9 @@ only), and the warning a passed step that made one gets; and what a writing step
 counts alone.
 """
 
+import logging
 from typing import Any, cast
+from unittest.mock import MagicMock
 
 import pytest
 from fact.core.activity_contract import BRANCH_HEADS, WORKTREE_STATES
@@ -15,6 +17,7 @@ from fact.core.git_inputs import CheckpointResult, StepChanges
 from fact.core.step_inputs import StepOutcomeInput
 from fact.core.types import StepResult, WorkspaceHandle
 from fact.sdk.checkpoints import CheckpointSteps, wip_message
+from temporalio import workflow
 
 HANDLE = WorkspaceHandle(run_id="run-1", root="/w", task_queue="runner-local-1", repos={"acme/widget": "/w/widget"})
 
@@ -30,6 +33,10 @@ class _Run:
         self.reads = 0
         self.input = RunInputStub()
         self.recorded: list[tuple[str, object]] = []
+        self.human = MagicMock()
+
+    def attempts(self, _stage_id: str) -> int:
+        return 1
 
     async def record(self, name: str, spec: object) -> None:
         self.recorded.append((name, spec))
@@ -103,7 +110,7 @@ async def test_a_passed_step_that_left_work_uncommitted_gets_a_warning_on_its_ro
     run = _Run()
     checkpoints = CheckpointSteps(cast("Any", run))
     checkpoints.committed = ("acme/widget",)
-    passed = StepResult(outcome=StepOutcome.PASSED, outputs={"step_id": "s-1", "warning": "earlier"})
+    passed = StepResult(outcome=StepOutcome.PASSED, step_id="s-1", outputs={"warning": "earlier"})
 
     recorded = await checkpoints.record_changes(passed)
 
@@ -122,7 +129,7 @@ async def test_a_passed_step_that_left_work_uncommitted_gets_a_warning_on_its_ro
 async def test_a_step_s_changes_go_on_its_outputs_as_counts_and_on_its_row_as_the_artifact() -> None:
     run = _Run()
     checkpoints = CheckpointSteps(cast("Any", run))
-    step = StepResult(outcome=StepOutcome.PASSED, outputs={"step_id": "s-1", "summary": "done"})
+    step = StepResult(outcome=StepOutcome.PASSED, step_id="s-1", outputs={"summary": "done"})
     assert await checkpoints.record_changes(step) == step  # nothing changed: nothing recorded
     assert run.recorded == []
     ref = "runs/run-1/implement/1/changes.json"
@@ -131,7 +138,7 @@ async def test_a_step_s_changes_go_on_its_outputs_as_counts_and_on_its_row_as_th
     recorded = await checkpoints.record_changes(step)
 
     counts = {"files_changed": 2, "lines_added": 5, "lines_removed": 1}
-    assert recorded.outputs == {"step_id": "s-1", "summary": "done"} | counts
+    assert recorded.outputs == {"summary": "done"} | counts
     ((_, spec),) = run.recorded
     assert isinstance(spec, StepOutcomeInput)
     assert (spec.step_id, spec.outputs, spec.changes_ref, spec.outcome) == (
@@ -140,3 +147,15 @@ async def test_a_step_s_changes_go_on_its_outputs_as_counts_and_on_its_row_as_th
         ref,
         None,
     )
+
+
+async def test_a_step_refused_for_its_paths_keeps_its_row_so_a_later_correction_lands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(workflow, "logger", logging.getLogger("workflow"))  # Temporal's needs a workflow
+    checkpoints = CheckpointSteps(cast("Any", _Run()))
+    step = StepResult(outcome=StepOutcome.PASSED, outputs={"summary": "done"}, step_id="s-1")
+
+    refused = await checkpoints.refuse_step("learn", step, {"acme/widget": ["README.md"]}, ("docs/**",))
+
+    assert (refused.outcome, refused.step_id) == (StepOutcome.FAILED_ERROR, "s-1")

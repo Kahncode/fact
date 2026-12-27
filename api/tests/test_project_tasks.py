@@ -202,7 +202,11 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
                     "gate",
                     "waiting",
                     None,
-                    {"details": {"awaiting_approval": [{"check": "plan", "environment": "prod", "url": "u"}]}},
+                    {
+                        "details": {
+                            "awaiting_approval": [{"check": "plan", "environment": "prod", "url": "u", "pr": "p"}]
+                        }
+                    },
                 )
             ],
         ),
