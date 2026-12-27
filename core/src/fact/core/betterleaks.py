@@ -10,7 +10,7 @@ be asked for on any host (`linux_platform()`), for the binaries a sandbox needs.
 
 Standard library only: the images run this file alone at build, with `release_download.py` beside it, before the
 workspace is installed (`python betterleaks.py /opt/fact/tools`, see `docker/api.Dockerfile`). `scripts/install_tools.py`
-installs it for the tests and a developer.
+installs it for the tests and a developer, whose git hook runs it (`installed`).
 """
 
 import importlib.util
@@ -156,7 +156,18 @@ def binary(platform: str, data_dir: Path) -> Path:
     return install(data_dir / "tools", platform)
 
 
+def installed() -> Path:
+    """Return this machine's binary installed ahead, an image's or `scripts/install_tools.py`'s: never a download."""
+    platform = host_platform()
+    for root in (PREINSTALLED, release_download.tools_dir()):
+        path = install_dir(root, platform) / _executable(platform)
+        if path.is_file():
+            return path
+    msg = f"betterleaks {VERSION} is not installed: run `uv run --no-project python -I scripts/install_tools.py` once"
+    raise BetterleaksError(msg)
+
+
 if __name__ == "__main__":
     # An image's build: `python betterleaks.py <root>` installs this machine's binary under <root> and checks it runs
-    installed = install(Path(sys.argv[1]), host_platform())
-    subprocess.run([installed, "version"], check=True)  # noqa: S603 (the binary just checked)
+    executable = install(Path(sys.argv[1]), host_platform())
+    subprocess.run([executable, "version"], check=True)  # noqa: S603 (the binary just checked)

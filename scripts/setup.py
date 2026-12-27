@@ -17,12 +17,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STEPS: list[tuple[list[str], Path]] = [
     (["uv", "sync"], ROOT),
-    # the hook every worktree shares (scripts/git_hook.py), and the tools its checks use
+    # the hook every worktree shares (scripts/git_hook.py); its checks run what the other steps install
     (["uv", "run", "python", "scripts/git_hook.py"], ROOT),
-    (["uv", "run", "pre-commit", "install-hooks"], ROOT),
     (["pnpm", "install", "--frozen-lockfile"], ROOT / "web"),
     # the pinned tools, through the shared downloader (retried, checked against their SHA-256), where the tests find
-    # them, as CI's install step does: betterleaks for their scans (conftest.py), the Temporal CLI's dev server and the
+    # them, as CI's install step does: betterleaks for their scans (conftest.py) and the git hook's, the Temporal CLI's dev server and the
     # time-skipping server (testing/temporal_server.py); a test never downloads them, and once installed they are reused
     (["uv", "run", "--no-project", "python", "-I", "scripts/install_tools.py"], ROOT),
 ]

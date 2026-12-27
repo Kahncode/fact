@@ -1,37 +1,46 @@
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
-    hooks:
-      - id: check-added-large-files
-      - id: check-json
-      - id: check-toml
-      - id: check-yaml
-        args:
-          - --unsafe
-        exclude: ^deploy/temporal/config\.yaml$ # a Go template the server renders (`# enable-template`)
-
-  # the staged changes, with fact's config only, as CI scans the commits (`.github/betterleaks.toml`); pre-commit builds
-  # the pinned release with Go, which it downloads itself when none is installed
-  - repo: https://github.com/betterleaks/betterleaks
-    rev: v2.0.3
-    hooks:
-      - id: betterleaks
-        args: ["--config", ".github/betterleaks.toml", "--no-allow-signatures", "--no-banner"]
-
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    # Ruff version.
-    rev: v0.17.6
-    hooks:
-      # Run the linter.
-      - id: ruff-check
-        types: [python]
-        args: [--fix]
-      # Run the formatter.
-      - id: ruff-format
-        types: [python]
-
+  # Every hook runs a tool the setup installed already (`uv sync`, scripts/install_tools.py), at the version the rest of
+  # the checks use. Add no remote repository: pre-commit would build it an environment of its own in every run's sandbox.
   - repo: local
     hooks:
+      - id: check-added-large-files
+        name: check-added-large-files
+        entry: uv run check-added-large-files
+        language: system
+      - id: check-json
+        name: check-json
+        entry: uv run check-json
+        language: system
+        types: [json]
+      - id: check-toml
+        name: check-toml
+        entry: uv run check-toml
+        language: system
+        types: [toml]
+      - id: check-yaml
+        name: check-yaml
+        entry: uv run check-yaml --unsafe
+        language: system
+        types: [yaml]
+        exclude: ^deploy/temporal/config\.yaml$ # a Go template the server renders (`# enable-template`)
+      # the staged changes, with fact's config only, as CI scans the commits (`.github/betterleaks.toml`)
+      - id: betterleaks
+        name: betterleaks
+        entry: uv run python scripts/staged_secrets.py
+        language: system
+        pass_filenames: false
+      - id: ruff-check
+        name: ruff-check
+        entry: uv run ruff check --force-exclude --fix
+        language: system
+        types: [python]
+        require_serial: true
+      - id: ruff-format
+        name: ruff-format
+        entry: uv run ruff format --force-exclude
+        language: system
+        types: [python]
+        require_serial: true
       # Package boundaries ([tool.importlinter] in pyproject.toml) and no import loops (importlinter-cycles.toml);
       # checks the whole import graph, so it runs once.
       - id: lint-imports
