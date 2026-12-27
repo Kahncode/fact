@@ -223,7 +223,7 @@ A runner may revoke only the token it sends, so `leave` and `uninstall` leave no
 
 ### The heartbeat
 
-A heartbeat carries the machine's slots and the free ones. Each pool in it carries the ids of its runs holding one on that machine, how the runner runs the pool and the runner's fact version. Settings shows each runner's runs from it.
+A heartbeat carries the machine's slots and the free ones. Each pool in it carries the ids of its runs holding one on that machine, how the runner runs the pool and the runner's fact version. For a pool whose project does not run on the machine, it says whether the project is loading, failed to load or stopped, and why ([project problems](project-problems.md)). Settings shows each runner's runs from it.
 
 **The heartbeat says how each harness signs in.** For each harness the machine runs, the ones ticked in `join`, it says `subscription`, `api key` or `missing`, never a value. `fact runner status` and the runner's row in Settings show them, such as "Codex: missing".
 
