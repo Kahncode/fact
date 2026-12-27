@@ -17,7 +17,7 @@ Each is one file, `.fact/schedules/<name>.yaml`, in the project's home repositor
 | `priority` | Default `high`. At equal priority a due scheduled task goes before every other task ([order](scheduling.md#order)) |
 | `type` | The work type, default `chore` |
 | `complexity` | Default `standard` |
-| `enabled` | Default true; false removes the task, as code |
+| `starts_as` | `ready` (default) or `planned`: whether the task is on or [off](#switching-one-off) when it first appears |
 
 Why `high`: people rely on a scheduled task coming at its time, and a busy project never reaches its low tasks. They cannot pile up, as each has one run at a time.
 
@@ -25,7 +25,7 @@ It runs on the project's runner pool. `fact.sdk.check` validates each file: the 
 
 Its key is `fact:<project>/<name>`, where `<name>` is the file's stem. Renaming a file makes a new task.
 
-Deleting the file, or `enabled: false`, removes the task from the mirror. A row a run references stays, closed. A file whose key a task fact created already holds is skipped until it is renamed.
+Deleting the file removes the task from the mirror. A row a run references stays, closed. A file whose key a task fact created already holds is skipped until it is renamed.
 
 ## Switching one off
 
@@ -33,7 +33,9 @@ A person turns a scheduled task off and on in the UI, with no commit. Off is `fa
 
 An off task ignores its fires. Nothing becomes due, so turning it on again starts nothing at once.
 
-Why both a switch and `enabled`: the file is the definition, and a toggle in the UI must not need a commit. `enabled: false` stays the off switch in code.
+`fact:planned` on the row is the only switch. `starts_as: planned` adds a task that is off from the start, for a person to turn on. fact reads it only when it creates the row or opens it again after the file was gone; changing it later does nothing, so a commit never undoes a person's choice.
+
+Why no off switch in the file: two switches can disagree, and a task the file turned off was missing from the UI, where nobody could see it or run it by hand.
 
 ## The mirror row
 
