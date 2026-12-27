@@ -5,10 +5,13 @@ Run the checks a change needs: `.fact/repo.yaml`'s `lint` and `test`, the Checks
 
 No mode runs both. `lint` fixes what it can (ruff, ESLint, Prettier) before the checks that only report; the run's lint
 step commits those fixes. CI's own lint never fixes. The changed paths are the diff of `origin/<default branch>...HEAD`
-plus uncommitted and untracked files (`--paths` gives them instead); `plan` maps them to commands the way CI's `paths`
-job does, so a change that is only docs runs nothing (but the size check of a changed root `AGENTS.md`) and a change to
-one package runs its tests and its dependents'. CI runs the full suite on every PR (`.github/workflows/ci.yaml`); this
-is the quick local pass before it, never a replacement.
+plus uncommitted and untracked files (`--paths` gives them instead).
+
+`lint` follows the paths the way CI's `paths` job does. `test` is a short rule on purpose: the test files the change adds
+or edits, and `WHOLE_CODEBASE_TESTS`, the ones a change anywhere can break. It does not guess which other tests a change
+could break: the session that wrote it ran those, and CI runs the full suite on every PR (`.github/workflows/ci.yaml`).
+In `web/`, Vitest finds the tests that import a changed file. A change that is only docs runs nothing (but the size
+check of a changed root `AGENTS.md`).
 
 Each command is printed as `$ ...` before it runs, as the setup step logs its commands (`scripts/setup.py`). A failure
 does not stop the others, so one run shows every failure; the exit code is 1 when any failed.
@@ -26,12 +29,29 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parent.parent
 MODES = ("lint", "test")
 
-# A change to a package runs its tests and those of the packages that import it ([tool.importlinter]).
-PACKAGES = ("core", "api", "worker", "sdk", "cli", "harness")
-DEPENDENTS = {"core": ("api", "worker", "sdk", "cli", "harness"), "sdk": ("worker",)}
+# Tests that check the whole codebase (its routes, models, migrations, SDK, workflows), so a change to a file they never
+# name can break them. Each one is run by every change to Python: keep the list short and its tests fast.
+WHOLE_CODEBASE_TESTS = (
+    "api/tests/test_audit.py",
+    "api/tests/test_auth.py",
+    "api/tests/test_openapi_compat.py",
+    "api/tests/test_route_matrix.py",
+    "api/tests/test_route_policies.py",
+    "api/tests/test_routes.py",
+    "api/tests/test_scrubbing.py",
+    "core/tests/test_migrations_additive.py",
+    "core/tests/test_models.py",
+    "core/tests/test_version.py",
+    "scripts/tests/test_demo_snapshot.py",
+    "sdk/tests/test_activities.py",
+    "sdk/tests/test_api_snapshot.py",
+    "sdk/tests/test_check.py",
+    "worker/tests/test_in_process_state.py",
+)
 DOC_FILES = {"AGENTS.md", "CLAUDE.md"}
 # The web UI and the files it is generated from; site/ has its own CI job and is not set up locally.
 WEB = ("web/", "web/design/", "api/openapi.json")
+WEB_SOURCES = "web/src/"
 WEB_TEXTS = "core/src/fact/core/rootless_docker/"  # shown by the UI word for word
 NOT_PYTHON = ("web/", "site/")
 MASKS = ("web/public/brand/pencil/", "site/src/assets/pencil/")  # committed, made by scripts/pencil_masks.py
@@ -57,9 +77,9 @@ def uv(*argv: str) -> Command:
     return Command(("uv", "run", *argv))
 
 
-def pnpm(script: str) -> Command:
+def pnpm(*argv: str) -> Command:
     # in web/ itself: corepack picks pnpm's version from the nearest package.json (scripts/setup.py says why)
-    return Command(("pnpm", script), "web")
+    return Command(("pnpm", *argv), "web")
 
 
 def is_docs(path: str) -> bool:
@@ -75,30 +95,9 @@ def is_python(path: str) -> bool:
     return not is_docs(path) and not path.startswith(NOT_PYTHON)
 
 
-def _test_targets(paths: list[str], exists: Callable[[str], bool]) -> list[str] | None:
-    """Return the pytest arguments the paths need: test folders and files, `None` for the whole suite, `[]` for none."""
-    folders: set[str] = set()
-    files: list[str] = []
-    for path in paths:
-        top, _, rest = path.partition("/")
-        if is_docs(path):
-            continue
-        if top in PACKAGES and rest:
-            if rest.startswith("tests/") and PurePosixPath(path).name.startswith("test_"):
-                if exists(path):
-                    files.append(path)
-                continue
-            folders.update(f"{package}/tests" for package in (top, *DEPENDENTS.get(top, ())))
-        elif top == "scripts" and rest:
-            if rest.startswith("tests/") and PurePosixPath(path).name.startswith("test_"):
-                if exists(path):
-                    files.append(path)
-                continue
-            folders.add("scripts/tests")
-        elif is_python(path):
-            return None  # pyproject.toml, uv.lock, conftest.py, .fact/, .github/...: anything may depend on it
-    ordered = [f"{package}/tests" for package in (*PACKAGES, "scripts") if f"{package}/tests" in folders]
-    return ordered + [file for file in dict.fromkeys(files) if file.split("/", 1)[0] + "/tests" not in folders]
+def is_test(path: str) -> bool:
+    name = PurePosixPath(path).name
+    return is_python(path) and name.startswith("test_") and name.endswith(".py")
 
 
 def lint_commands(paths: list[str]) -> list[Command]:
@@ -136,13 +135,16 @@ def lint_commands(paths: list[str]) -> list[Command]:
 
 def test_commands(paths: list[str], exists: Callable[[str], bool]) -> list[Command]:
     commands: list[Command] = []
-    targets = _test_targets(paths, exists)
-    if targets is None:
-        commands.append(uv("pytest"))
-    elif targets:
-        commands.append(uv("pytest", *targets))
-    if any(is_web(path) for path in paths):
-        commands.append(pnpm("test"))
+    if any(is_python(path) for path in paths):
+        changed = [path for path in paths if is_test(path) and exists(path)]
+        commands.append(uv("pytest", *dict.fromkeys([*changed, *WHOLE_CODEBASE_TESTS])))
+    web = [path for path in paths if is_web(path)]
+    if web:
+        sources = [path.removeprefix(WEB[0]) for path in web if path.startswith(WEB_SOURCES) and exists(path)]
+        # a file no test imports (the design, a config, the API's schema, a deleted one) may matter to any of them
+        commands.append(
+            pnpm("exec", "vitest", "related", "--run", *sources) if len(sources) == len(web) else pnpm("test")
+        )
     return commands
 
 
@@ -174,7 +176,12 @@ def git(*argv: str) -> str | None:
     if program is None:
         return None
     done = subprocess.run(  # noqa: S603
-        [program, "-c", "core.quotepath=off", *argv], cwd=ROOT, capture_output=True, text=True, check=False
+        [program, "-c", "core.quotepath=off", *argv],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
     )
     return done.stdout if done.returncode == 0 else None
 

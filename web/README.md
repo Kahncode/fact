@@ -21,7 +21,7 @@ In `web/`:
 
 `fact dev` starts the dev server by itself. To review the UI on made-up data, run `uv run python scripts/seeded_factory.py` from the repository root. The rest is in [commands](../docs/guides/commands.md).
 
-CI's `web` job runs all of these but the screenshots, plus `pnpm gen:api:check`, the file length check and `scripts/design_system.py --check`.
+CI's `web`, `web-tests` and `web-e2e` jobs run all of these but the screenshots, plus `pnpm gen:api:check`, the file length check and `scripts/design_system.py --check`.
 
 ### On the hosted factory's data
 

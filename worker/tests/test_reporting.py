@@ -256,6 +256,7 @@ async def test_a_retired_key_takes_no_live_upload_after_the_one_in_flight(
 GITHUB_TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"[:36]  # made up
 
 
+@pytest.mark.real_betterleaks
 async def test_a_secret_scrubbed_from_a_post_warns_on_the_step_and_notifies_once(
     client: AsyncClient, run_id: str, tmp_path: Path
 ) -> None:

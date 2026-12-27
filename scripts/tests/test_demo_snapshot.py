@@ -34,6 +34,8 @@ from demo_snapshot_tables import SnapshotError  # noqa: E402
 from fact.core.secrets import SecretsError  # noqa: E402
 from fact.core.stage_manifest_models import shape_hash  # noqa: E402
 
+pytestmark = pytest.mark.real_betterleaks
+
 EDITS = """
 leave_out:
   - run: left

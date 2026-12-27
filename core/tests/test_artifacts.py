@@ -87,6 +87,7 @@ def test_bad_key_on_open(tmp_path: Path) -> None:
 TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # a token shape betterleaks knows
 
 
+@pytest.mark.real_betterleaks
 async def test_a_text_a_factory_process_writes_is_stored_scrubbed(tmp_path: Path) -> None:
     store = LocalArtifactStore(tmp_path, held={"service token": "service-token-9f2c"})
     store.put_bytes("runs/r/handoff.md", f"token {TOKEN}, key service-token-9f2c".encode())
