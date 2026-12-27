@@ -93,11 +93,11 @@ export function InboxList({
   );
   const factory = rows.filter(isFactory);
   const others = rows.filter((row) => !isFactory(row));
-  if (factory.length === 0 && !starved) return itemList("Items", others);
   // the starved rows go between the open and the resolved ones, so only they split the list
   const isOpen = (row: InboxRow) => !starved || row.items[0]?.resolved_at === null;
   const open = others.filter(isOpen);
   const resolved = others.filter((row) => !isOpen(row));
+  // one shape whatever it holds: starved projects or factory items read late never mount the rows again
   return (
     <div className="flex flex-col gap-3">
       {factory.length > 0 && (

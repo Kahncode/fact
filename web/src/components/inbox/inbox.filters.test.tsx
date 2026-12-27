@@ -202,3 +202,16 @@ test("every row is under exactly one filter, by its need, then its severity; a s
       .map((list) => list.getAttribute("aria-label")),
   ).toEqual(["Items", "Starved projects", "Resolved items"]);
 });
+
+test("a starved project read after the items leaves their rows mounted", async () => {
+  const project = { starved: false };
+  serve([notification({ id: 1, created_at: "2026-11-29T09:00:00Z" })], project);
+  const { client } = renderWithRouter(<OpenInbox />);
+  const row = await within(await unresolvedList()).findByRole("button");
+
+  project.starved = true;
+  await client.invalidateQueries({ queryKey: ["projects"] });
+
+  expect(await screen.findByRole("link", { name: /Nothing is running/ })).toBeInTheDocument();
+  expect(row).toBeInTheDocument();
+});
