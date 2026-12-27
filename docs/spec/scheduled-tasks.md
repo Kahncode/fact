@@ -17,7 +17,6 @@ Each is one file, `.fact/schedules/<name>.yaml`, in the project's home repositor
 | `priority` | Default `high`. At equal priority a due scheduled task goes before every other task ([order](scheduling.md#order)) |
 | `type` | The work type, default `chore` |
 | `complexity` | Default `standard` |
-| `starts_as` | `ready` (default) or `planned`: whether the task is on or [off](#switching-one-off) when it first appears |
 
 Why `high`: people rely on a scheduled task coming at its time, and a busy project never reaches its low tasks. They cannot pile up, as each has one run at a time.
 
@@ -33,7 +32,7 @@ A person turns a scheduled task off and on in the UI, with no commit. Off is `fa
 
 An off task ignores its fires. Nothing becomes due, so turning it on again starts nothing at once.
 
-`fact:planned` on the row is the only switch. `starts_as: planned` adds a task that is off from the start, for a person to turn on. fact reads it only when it creates the row or opens it again after the file was gone; changing it later does nothing, so a commit never undoes a person's choice.
+`fact:planned` on the row is the only switch. A new scheduled task is on.
 
 Why no off switch in the file: two switches can disagree, and a task the file turned off was missing from the UI, where nobody could see it or run it by hand.
 
