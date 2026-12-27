@@ -64,6 +64,7 @@ class ReadyTask(_Model):
     priority: Priority = "medium"
     due: bool = False  # a scheduled task whose fire no run consumed yet: before every other task of its priority
     waiting_on: list[str] = Field(default_factory=list)  # dependencies not done yet
+    waits_on_hidden: bool = False  # waits on a linked issue fact cannot see, which `waiting_on` cannot name
     gated_by: str | None = None  # the nearest ancestor not marked ready
     failed_runs: int = 0  # failed runs in a row, counted since the last run a person started
     last_run_id: str | None = None  # its newest counted run, if any

@@ -8614,6 +8614,11 @@
             },
             "title": "Waiting On",
             "type": "array"
+          },
+          "waits_on_hidden": {
+            "default": false,
+            "title": "Waits On Hidden",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14547,6 +14552,11 @@
             },
             "title": "Waiting On",
             "type": "array"
+          },
+          "waits_on_hidden": {
+            "default": false,
+            "title": "Waits On Hidden",
+            "type": "boolean"
           }
         },
         "required": [
@@ -15051,6 +15061,11 @@
             },
             "title": "Waiting On",
             "type": "array"
+          },
+          "waits_on_hidden": {
+            "default": false,
+            "title": "Waits On Hidden",
+            "type": "boolean"
           }
         },
         "required": [

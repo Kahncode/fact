@@ -41,7 +41,7 @@ What the task itself refuses is checked before Temporal is needed, so an unknown
 | The task is closed | 409 |
 | The issue's text is [not trusted](task-holds.md#only-trusted-text-runs), but for a planning session | 409 |
 | An ancestor is not marked ready, unless overridden (`not_ready_ancestor`) | 409 |
-| A dependency is not done, unless overridden (`missing_deps`) | 409 |
+| A dependency is not done, unless overridden (`missing_deps`), or a [hidden link](task-mirror.md#hidden-links) stands for one (`missing_deps` cannot name it) | 409 |
 | A planning session's task, a gate's chat, a chat on results or a person's task, started as anything but Plan or Chat | 409 |
 | A person's Run now on a task held, an idea or not marked ready ([Run now](task-holds.md#run-now)) | 409 |
 | `restart_of` names a [dry run](experiments-and-benchmarks.md#dry-runs), as a restart is a live run | 409 |

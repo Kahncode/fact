@@ -55,6 +55,12 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     { lineType: "keys", keys: ["gh:acme/app#241"] },
   ],
   [
+    "hidden blocker",
+    held({ task_hold: "dependency", waiting_on: [], blocked_by: [], waits_on_hidden: true }),
+    "Ready",
+    { lineType: "text", text: "a blocker fact cannot see" },
+  ],
+  [
     "parent",
     held({ task_hold: "parent", gated_by: "gh:acme/app#230", blocked_by: ["gh:acme/app#230"] }),
     "Ready",

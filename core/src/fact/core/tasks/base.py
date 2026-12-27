@@ -193,6 +193,10 @@ class TaskSource(Protocol):
         """Whether every task in `task.depends_on` is done."""
         ...
 
+    async def waits_on_hidden(self, key: str) -> bool:
+        """Whether task `key` waits on a linked task the source shows it has, but not which: it may not start."""
+        ...
+
     async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
         """
         Return task `key` with its state (`fact.core.tasks.views.open_state`), open or closed; None when there is none.
@@ -258,11 +262,14 @@ def drop_comment(author: str, note: str = "") -> str:
     return f"{said}\n\n{note.strip()}" if note.strip() else said
 
 
-def source_for(config: ProjectConfig, settings: Settings, *, app: GitHubAccess | None = None) -> TaskSource | None:
+def source_for(
+    config: ProjectConfig, settings: Settings, *, app: GitHubAccess | None = None, link_repos: Collection[str] = ()
+) -> TaskSource | None:
     """
     Return the task source the project's `.fact/project.yaml` names; None when it names none (internal tasks only).
 
-    A `github` source uses `app` (a project run's control activities pass their run-scoped access), else the process's shared App (`GitHubAppConfigError` while it is not configured).
+    A `github` source uses `app` (a project run's control activities pass their run-scoped access), else the process's shared App (`GitHubAppConfigError` while it is not configured). `link_repos`:
+    the task repositories the shared App also reads an issue's links in; a run's access reaches its own project's alone.
     """
     source = config.task_source
     if source is None:
@@ -270,4 +277,7 @@ def source_for(config: ProjectConfig, settings: Settings, *, app: GitHubAccess |
     from fact.core.github.app import shared_app  # noqa: PLC0415 - keep GitHub out of this module's imports
     from fact.core.tasks.github_issues import GitHubIssuesSource  # noqa: PLC0415 - it imports this module
 
-    return GitHubIssuesSource(source.repo, app or shared_app(settings))
+    if app is not None:
+        return GitHubIssuesSource(source.repo, app)
+    shared = shared_app(settings)
+    return GitHubIssuesSource(source.repo, shared, lambda repo: shared.links_token(repo, link_repos))

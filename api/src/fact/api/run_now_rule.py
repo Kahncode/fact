@@ -8,7 +8,7 @@ The factory's own starts and Run on a task have their own refusals, never this o
 
 from collections.abc import Sequence
 
-from fact.core.holds import NEEDS_HUMAN
+from fact.core.holds import HIDDEN_BLOCKER, NEEDS_HUMAN
 from fact.core.tasks import is_gate_chat_task, is_issue, is_results_chat_task, is_session_task
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, is_human_task
 from fact.core.tasks.issue_trust import Distrust, describe
@@ -59,8 +59,8 @@ def gated_refusal(key: str, ancestor: str) -> str:
     return f"{key} is under {ancestor}, which is not marked ready"
 
 
-def waiting_refusal(key: str, waiting_on: Sequence[str]) -> str:
-    return f"{key} waits on {', '.join(waiting_on)}"
+def waiting_refusal(key: str, waiting_on: Sequence[str], *, hidden: bool = False) -> str:
+    return f"{key} waits on {', '.join([*waiting_on, *([HIDDEN_BLOCKER] if hidden else [])])}"
 
 
 def run_now_refusal(  # noqa: PLR0913 - one argument per fact the rule reads
@@ -71,6 +71,7 @@ def run_now_refusal(  # noqa: PLR0913 - one argument per fact the rule reads
     running: bool,
     gated_by: str | None,
     waiting_on: Sequence[str],
+    waits_on_hidden: bool = False,
     distrust: Distrust | None = None,
 ) -> str | None:
     """Why a person may not start the task now; None when they may."""
@@ -80,6 +81,6 @@ def run_now_refusal(  # noqa: PLR0913 - one argument per fact the rule reads
         return untrusted_refusal(key, distrust)
     if gated_by is not None:
         return gated_refusal(key, gated_by)
-    if waiting_on:
-        return waiting_refusal(key, waiting_on)
+    if waiting_on or waits_on_hidden:
+        return waiting_refusal(key, waiting_on, hidden=waits_on_hidden)
     return f"{key} already has an active run" if running else None

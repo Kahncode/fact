@@ -13,7 +13,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import NamedTuple
 
-from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
+from fact.core.holds import HIDDEN_BLOCKER, NEEDS_HUMAN, RELEASE_HINT
 from fact.core.pool_choice import PoolPick, given, pick, pick_for
 from fact.core.scheduler import (
     Hold,
@@ -45,7 +45,9 @@ _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
     Hold.FACTORY: lambda _: FACTORY_HELD,
     Hold.NEEDS_HUMAN: lambda _: f"carries `{NEEDS_HUMAN}`: {RELEASE_HINT}",
     Hold.PARENT: lambda t: f"waits for its ancestor {t.gated_by} to be marked ready",
-    Hold.DEPENDENCY: lambda t: "waits on " + ", ".join(t.waiting_on),
+    Hold.DEPENDENCY: lambda t: (
+        "waits on " + ", ".join([*t.waiting_on, *([HIDDEN_BLOCKER] if t.waits_on_hidden else [])])
+    ),
     Hold.CHAT_OPEN: lambda _: (
         "a chat is open on it: settle or discard the chat, or start it with Run now on its Tasks page"
     ),

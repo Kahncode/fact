@@ -105,6 +105,7 @@ def task_info(task: Task, row: MirroredTask | None, trigger: RouteTrigger, missi
         ready=internal or READY_LABEL in labels,  # an internal task is ready once created
         blocked_by=missing_deps,
         idea=IDEA_LABEL in labels,
+        waits_on_hidden=row is not None and row.waits_on_hidden,
     )
     return TaskInfo(
         key=task.key,

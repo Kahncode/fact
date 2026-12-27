@@ -43,6 +43,11 @@ CASES: dict[str, Case] = {
     "20": ({"labels": [READY]}, "running", "in_review", "running"),
     "21": ({"labels": [READY]}, "ready", "needs_you", "needs_you"),  # at the failure cap
     "22": ({"labels": [READY], "state": "closed", "close_reason": "completed"}, "closed", "done", None),
+    "25": ({"labels": [READY], "hidden_blocker": True}, "blocked", "ready", "waiting"),
+    "26": ({"labels": [READY], "parent": "25"}, "blocked", "ready", "waiting"),  # an ancestor's blocker holds it
+    "27": ({"labels": [READY], "hidden_sub_issue": True}, "blocked", "ready", "waiting"),
+    "28": ({"labels": [READY], "parent": "27"}, "ready", "ready", "next"),  # an ancestor's sub-issue does not
+    "29": ({"labels": [HUMAN, HELD], "hidden_blocker": True}, "planned", "planned", None),
     "nightly": ({"cron": "0 4 * * *"}, "planned", "ready", None),  # between its fires
     "off": ({"cron": "0 4 * * *", "labels": [PLANNED]}, "planned", "planned", None),
     "created-1": ({}, "ready", "ready", "next"),
@@ -92,11 +97,16 @@ async def rows(app: FastAPI) -> None:
 
 
 async def _names(client: AsyncClient, **params: str) -> dict[str, dict[str, Any]]:
-    response = await client.get(TASKS, params=params)
-    assert response.status_code == 200, response.text  # noqa: PLR2004
-    page = response.json()
-    assert page["total"] == len(page["tasks"])
-    return {t["title"]: t for t in page["tasks"]}
+    tasks: list[dict[str, Any]] = []
+    while True:  # page after page
+        response = await client.get(TASKS, params={**params, "offset": str(len(tasks))})
+        assert response.status_code == 200, response.text  # noqa: PLR2004
+        page = response.json()
+        tasks += page["tasks"]
+        if not page["tasks"] or len(tasks) == page["total"]:
+            break
+    assert page["total"] == len(tasks)
+    return {t["title"]: t for t in tasks}
 
 
 @pytest.mark.usefixtures("rows")

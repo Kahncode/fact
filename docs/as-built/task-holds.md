@@ -14,7 +14,7 @@ A hold is the reason a ready task waits. It is shown, never hidden: the preview,
 | `incompatible` | its project's `fact` range excludes this version, or its settings cannot be read | the project changes it |
 | `needs_human` | it carries `fact:needs-human` | a person releases it, or a routing hold's cause is fixed |
 | `parent` | an ancestor is not marked ready | the ancestor is |
-| `dependency` | a dependency is not done | it is |
+| `dependency` | a dependency is not done, or a [hidden link](task-mirror.md#hidden-links) stands for one | it is, or the link is gone or readable |
 | `chat_open` | a [chat is open on it](#a-chat-open-on-a-ready-task) | the chat is committed, answered or discarded, or a person starts the task |
 | `failure_cap` | its last runs failed | a person starts it, or releases it |
 | `pool_paused`, `runners`, `cap` | its [runner pool](runner-pools.md) takes no new run | the pool does again |
@@ -28,7 +28,7 @@ An incompatible project and the halt refuse every start.
 
 `fact.api.run_now_rule` is the one rule saying why a person may not start a task by hand, and its words. `POST /runs` answers 409 with them, and every task's answer carries them as `run_now_refusal` (null: it may), so the web shows Run now from it and keeps no rule of its own. A list decides it from the rows it already read.
 
-It refuses a task that is closed, a planning session's, a gate's chat, a chat on results or a person's, held (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency, or with an active run. A task at the failure cap whose label a person removed, one with a chat open and one in a paused project are not refused.
+It refuses a task that is closed, a planning session's, a gate's chat, a chat on results or a person's, held (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency or a [hidden link](task-mirror.md#hidden-links), or with an active run. A task at the failure cap whose label a person removed, one with a chat open and one in a paused project are not refused.
 
 `override_deps` skips the ancestor and the dependencies. Plan and Chat are refused neither for a hold nor for an idea. The factory's own starts (the scheduler, restarts, dry, scoring and benchmark runs) and Run on a task have their own refusals: `start_task` applies this rule's hold, idea and ready checks only with `run_now`, which `POST /runs` sets unless the body is a scheduled start or a restart.
 
@@ -46,7 +46,7 @@ Adding the hold never removes `fact:ready`. `fact.core.tasks.events.hold` adds t
 - The run that reaches the [failure cap](#failure-cap).
 - A [routing failure](#routing-holds) of a scheduled start.
 - Text that is [not trusted](#only-trusted-text-runs).
-- A parent or dependency in a repository no project syncs.
+- A parent or dependency in a repository no project syncs, or a [hidden link](task-mirror.md#hidden-links).
 - An open gate, until it is answered.
 - A person, or a planning session, that puts the label on.
 
@@ -90,7 +90,7 @@ A human task is an issue labeled `type:human`, with `fact:needs-human`: a step o
 
 It is never ready, whatever else it carries, `fact:ready` included: `fact.api.mirror.compute.is_marked_ready` says no, so the scheduler never offers it. Mark ready and the sidebar's Ready field refuse it (409), and so does every start but Chat's (`fact.api.run_start_find.task_to_start`, 409). The sidebar shows its Ready switch off and disabled, with the reason. The Type field leaves `type:human` alone, as it does `type:epic`.
 
-It is due once everything it depends on is closed and every ancestor is ready (`compute.human_waits_on`). A dependency closed without completing counts too, so the person decides whether the task still makes sense. Until then its state is `planned`, with what it waits on in `blocked_by` (`fact.core.tasks.views.open_state`'s `human_waits`), and it has no `task_held`.
+It is due once everything it depends on is closed, no [link is hidden](task-mirror.md#hidden-links) and every ancestor is ready (`compute.human_waits`). A dependency closed without completing counts too, so the person decides whether the task still makes sense. Until then its state is `planned`, with what it waits on in `blocked_by` (`fact.core.tasks.views.open_state`'s `human_waits`), and it has no `task_held`.
 
 `fact.api.human_tasks.notify_due` sends its one `task_held` once it is due. It runs after each hydrate (`fact.api.mirror.hydrate`) and each batch of the to-read list, over the rows its [save](task-mirror.md#saving-issues) read, every one the change can move with the ancestors and dependencies its rules read, so a write-through closing its last blocker brings it in at once, and in each sync pass's sweep, which reads the held tasks, their ancestors and their dependencies, never the whole mirror. `held_notifications.notify_held` sends none for a human task unless `notify_due` asks. A dependency closed without completing is named in the body.
 
