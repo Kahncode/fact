@@ -1,5 +1,5 @@
 """
-Scheduled tasks fire through Temporal Schedules: the task sync keeps one per enabled file, and a fire marks it due.
+Scheduled tasks fire through Temporal Schedules: the task sync keeps one per file, and a fire marks it due.
 
 The Schedules are checked on Temporal's local dev server (the time-skipping one does not implement them).
 """
