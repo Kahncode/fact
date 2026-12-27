@@ -18,7 +18,6 @@ Server push over SSE: open pages learn about changes without polling (`docs/spec
   for a write whose notice was lost. The one path the UI reads output through: an
   anonymous visitor of a public project reads it too, the stored bytes as a member does, as the runner scrubbed them
   before uploading (`docs/spec/access.md`, Auth: Views, not files; Secrets are scrubbed on write).
-- `GET /steps/{id}/output/{log|transcript|raw_transcript}/stream`: the same by step id, signed in only.
 - `POST /stream/events`: changes another process committed (the task sync pass, `events.Forwarder`), published here.
 """
 
@@ -33,7 +32,7 @@ from typing import Annotated
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.access import Action, Principal, Viewer, can
 from fact.api.auth.policy import project, service, stream
-from fact.api.auth.resolvers import by_run, by_step
+from fact.api.auth.resolvers import by_run
 from fact.api.events import Broker, ChangeEvent, Topic
 from fact.api.stream_access import AnonymousSlot, scope_of
 from fact.core.artifacts import ArtifactStat, ArtifactStore, LocalArtifactStore, step_key
@@ -162,9 +161,12 @@ async def attempt_output_stream(  # noqa: PLR0913, PLR0917 - the attempt's path,
     last_event_id: LastEventId = None,
 ) -> EventSourceResponse:
     """
-    Stream a step attempt's output from byte `offset`, then each appended chunk, as the step route does.
+    Stream a step attempt's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each chunk.
 
     The output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).
+    Events: `output`, data `{"offset", "text"}` with `offset` (also the event id) the byte to resume from; `reset`
+    when the file was emptied for a retried attempt (start again at 0); `end` once the step ended and the whole file
+    was sent, after which the stream closes (the client closes its EventSource, or it would reconnect).
 
     The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in or an
     anonymous visitor of a public project, the text is as stored: the runner scrubbed it before uploading.
@@ -175,33 +177,6 @@ async def attempt_output_stream(  # noqa: PLR0913, PLR0917 - the attempt's path,
         step = await session.scalar(query)
     if step is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown step")
-    return _stream_output(request, step, name, last_event_id if last_event_id is not None else offset)
-
-
-@router.get(
-    "/steps/{step_id}/output/{name}/stream",
-    dependencies=[USER, project("read", by_step())],
-    response_class=EventSourceResponse,
-)
-async def output_stream(
-    step_id: str,
-    name: OutputName,
-    request: Request,
-    offset: Annotated[int, Query(ge=0)] = 0,
-    last_event_id: Annotated[int | None, Header(ge=0)] = None,
-) -> EventSourceResponse:
-    """
-    Stream a step's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each appended chunk.
-
-    Events: `output`, data `{"offset", "text"}` with `offset` (also the event id) the byte to resume from; `reset`
-    when the file was emptied for a retried attempt (start again at 0); `end` once the step ended and the whole file
-    was sent, after which the stream closes (the client closes its EventSource, or it would reconnect).
-    """
-    sessions: async_sessionmaker[AsyncSession] = request.app.state.sessions
-    async with sessions() as session:
-        step = await session.get(Step, step_id)
-    if step is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown step: {step_id}")
     return _stream_output(request, step, name, last_event_id if last_event_id is not None else offset)
 
 

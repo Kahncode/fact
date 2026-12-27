@@ -222,19 +222,8 @@ export interface paths {
         post?: never;
         delete?: never;
         options?: never;
-        /**
-         * Artifact Size
-         * @description Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist.
-         */
-        head: operations["artifact_size_api_v1_artifacts__key__head"];
-        /**
-         * Append Artifact
-         * @description Append the body to a running step's `output.log`, `transcript.jsonl` or `events.jsonl` at `offset`; return the size.
-         *
-         *     Bytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused
-         *     (409, with the current size to resend from).
-         */
-        patch: operations["append_artifact_api_v1_artifacts__key__patch"];
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/auth/local/codes": {
@@ -385,26 +374,6 @@ export interface paths {
          *     One about a repository only quiet projects use is answered and forgotten (`fact.api.quiet.QuietRepositories`).
          */
         post: operations["github_webhook_api_v1_github_webhook_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/insights": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Insights
-         * @description Count every project's runs created in [`from`, `to`) together, as a project's insights count its own (Home).
-         */
-        get: operations["get_insights_api_v1_insights_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -742,26 +711,6 @@ export interface paths {
          * @description Return how far the project's fill still going is; null without one.
          */
         get: operations["read_benchmark_fill_api_v1_projects__project__benchmarks_fill_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/benchmarks/points": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Latest Benchmark Points
-         * @description Return each benchmark task's latest point, in task order; a task with none is left out.
-         */
-        get: operations["latest_benchmark_points_api_v1_projects__project__benchmarks_points_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3044,23 +2993,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runs/{run_id}/outputs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Outputs */
-        get: operations["list_outputs_api_v1_runs__run_id__outputs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/runs/{run_id}/outputs/{key}": {
         parameters: {
             query?: never;
@@ -3068,11 +3000,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Output
-         * @description Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none.
-         */
-        get: operations["get_output_api_v1_runs__run_id__outputs__key__get"];
+        get?: never;
         /**
          * Record Output
          * @description Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).
@@ -3379,9 +3307,12 @@ export interface paths {
         };
         /**
          * Attempt Output Stream
-         * @description Stream a step attempt's output from byte `offset`, then each appended chunk, as the step route does.
+         * @description Stream a step attempt's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each chunk.
          *
          *     The output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).
+         *     Events: `output`, data `{"offset", "text"}` with `offset` (also the event id) the byte to resume from; `reset`
+         *     when the file was emptied for a retried attempt (start again at 0); `end` once the step ended and the whole file
+         *     was sent, after which the stream closes (the client closes its EventSource, or it would reconnect).
          *
          *     The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in or an
          *     anonymous visitor of a public project, the text is as stored: the runner scrubbed it before uploading.
@@ -3472,23 +3403,6 @@ export interface paths {
         };
         /** Scheduler State */
         get: operations["scheduler_state_api_v1_scheduler_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/scheduler/active": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Active Runs */
-        get: operations["active_runs_api_v1_scheduler_active_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3608,30 +3522,6 @@ export interface paths {
         head?: never;
         /** Update Step */
         patch: operations["update_step_api_v1_steps__step_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/steps/{step_id}/output/{name}/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Output Stream
-         * @description Stream a step's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each appended chunk.
-         *
-         *     Events: `output`, data `{"offset", "text"}` with `offset` (also the event id) the byte to resume from; `reset`
-         *     when the file was emptied for a retried attempt (start again at 0); `end` once the step ended and the whole file
-         *     was sent, after which the stream closes (the client closes its EventSource, or it would reconnect).
-         */
-        get: operations["output_stream_api_v1_steps__step_id__output__name__stream_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/v1/stream": {
@@ -4139,14 +4029,6 @@ export interface components {
             };
             /** Variant */
             variant: string;
-        };
-        /**
-         * ArtifactSize
-         * @description Bytes an artifact holds: where the next append starts, or a reader resumes (`Range: bytes=<size>-`).
-         */
-        ArtifactSize: {
-            /** Size */
-            size: number;
         };
         /**
          * ArtifactUrl
@@ -5866,49 +5748,6 @@ export interface components {
             scorers: number;
         };
         /**
-         * Insights
-         * @description The numbers of every project's runs together (Home at `/`).
-         */
-        Insights: {
-            /** Action Days */
-            action_days: components["schemas"]["DayActions"][];
-            /** Auto Merged Share */
-            auto_merged_share: number | null;
-            /** Cost Days */
-            cost_days: components["schemas"]["DayCost"][];
-            /** Cost Per Task Usd */
-            cost_per_task_usd: string | null;
-            /** Cost Unknown Steps */
-            cost_unknown_steps: number;
-            /** Cost Usd */
-            cost_usd: string;
-            /** Days */
-            days: components["schemas"]["DayRuns"][];
-            /**
-             * From
-             * Format: date-time
-             */
-            from: string;
-            /** Merged Days */
-            merged_days: components["schemas"]["DayMerges"][];
-            /** Models */
-            models: components["schemas"]["ModelUsage"][];
-            /** Needed Person Share */
-            needed_person_share: number | null;
-            /** Runs */
-            runs: number;
-            /** Stages */
-            stages: components["schemas"]["StageInsight"][];
-            /** Tasks Done */
-            tasks_done: number;
-            /**
-             * To
-             * Format: date-time
-             */
-            to: string;
-            tokens: components["schemas"]["TokenTotals"];
-        };
-        /**
          * InstructionDelivery
          * @description How an instruction reached the step's session.
          * @enum {string}
@@ -6952,7 +6791,10 @@ export interface components {
              */
             visibility: "private" | "public";
         };
-        /** ProjectInsights */
+        /**
+         * ProjectInsights
+         * @description The numbers of a project's runs together.
+         */
         ProjectInsights: {
             /** Action Days */
             action_days: components["schemas"]["DayActions"][];
@@ -10660,79 +10502,6 @@ export interface operations {
             };
         };
     };
-    artifact_size_api_v1_artifacts__key__head: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    append_artifact_api_v1_artifacts__key__patch: {
-        parameters: {
-            query: {
-                offset: number;
-            };
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArtifactSize"];
-                };
-            };
-            /** @description The offset is past the end */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArtifactSize"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     create_sign_in_code_api_v1_auth_local_codes_post: {
         parameters: {
             query?: never;
@@ -10920,40 +10689,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookAck"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_insights_api_v1_insights_get: {
-        parameters: {
-            query?: {
-                /** @description Runs created at or after; default `to` - 30 days */
-                from?: string | null;
-                /** @description Runs created before; default now */
-                to?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Insights"];
                 };
             };
             /** @description Validation Error */
@@ -11654,37 +11389,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FillProgress"] | null;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    latest_benchmark_points_api_v1_projects__project__benchmarks_points_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PointOut"][];
                 };
             };
             /** @description Validation Error */
@@ -15553,69 +15257,6 @@ export interface operations {
             };
         };
     };
-    list_outputs_api_v1_runs__run_id__outputs_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OutputOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_output_api_v1_runs__run_id__outputs__key__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OutputOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     record_output_api_v1_runs__run_id__outputs__key__put: {
         parameters: {
             query?: never;
@@ -16267,26 +15908,6 @@ export interface operations {
             };
         };
     };
-    active_runs_api_v1_scheduler_active_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActiveRuns"];
-                };
-            };
-        };
-    };
     scheduler_off_api_v1_scheduler_off_post: {
         parameters: {
             query?: never;
@@ -16428,40 +16049,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StepOut"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    output_stream_api_v1_steps__step_id__output__name__stream_get: {
-        parameters: {
-            query?: {
-                offset?: number;
-            };
-            header?: {
-                "last-event-id"?: number | null;
-            };
-            path: {
-                step_id: string;
-                name: components["schemas"]["OutputName"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {

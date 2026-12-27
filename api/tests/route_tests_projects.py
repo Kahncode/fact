@@ -78,9 +78,6 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_experiments.test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_it_cost",
         "test_benchmark_tasks.test_a_benchmark_task_written_by_hand_names_every_base_and_deletes_keeping_its_history",
     ],
-    ("/api/v1/projects/{project}/benchmarks/points", "GET"): [
-        "test_benchmark_tasks.test_points_report_medians_of_cost_machine_time_and_each_score_and_the_runtime_versions_seen",
-    ],
     ("/api/v1/projects/{project}/benchmarks/fill", "GET"): [
         "test_benchmark_fills.test_a_benchmark_task_says_where_it_stands_against_the_current_key_and_the_fill_how_far_it_is",
     ],
@@ -128,7 +125,6 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/onboarding/check", "POST"): [
         "test_project_onboarding.test_check_again_reads_the_home_and_says_what_is_wrong_until_its_file_reads",
     ],
-    ("/api/v1/insights", "GET"): ["test_insights.test_insights_across_projects_count_every_projects_runs"],
     ("/api/v1/projects/{project}/insights", "GET"): [
         "test_insights.test_project_insights_count_each_number",
         "test_insight_scope.test_an_empty_window_has_no_shares_and_every_day",

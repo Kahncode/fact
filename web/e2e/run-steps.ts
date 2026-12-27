@@ -22,6 +22,13 @@ export async function runOf(page: Page, taskKey: string): Promise<string> {
   return run.id;
 }
 
+/** Writes an artifact whole again with `text` added at its end, as a worker's live upload does. */
+export async function appendArtifact(request: APIRequestContext, key: string, text: string) {
+  const held = await request.get(`/api/v1/artifacts/${key}`);
+  expect(held.ok()).toBe(true);
+  await writeArtifact(request, key, (await held.text()) + text);
+}
+
 /** Writes an artifact whole, as a worker does. */
 export async function writeArtifact(request: APIRequestContext, key: string, text: string) {
   const response = await request.put(`/api/v1/artifacts/${key}`, { data: text });

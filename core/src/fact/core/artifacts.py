@@ -5,14 +5,13 @@ A store scrubs every text artifact it is given before storing it (`put_bytes`, `
 `docs/spec/secrets.md`, Secrets are scrubbed on write): a UTF-8 text goes through `fact.core.secrets` with the secrets
 the process holds (`held`), anything else is stored as is. A failed scan raises `SecretsError` and stores nothing. The
 one exception is what a runner wrote, which it scrubbed itself: its presigned upload to the local store
-(`put_stream(..., scrub=False)`, as S3 stores it) and the live append (`append`).
+(`put_stream(..., scrub=False)`, as S3 stores it).
 """
 
 import asyncio
 import os
 import secrets
 import shutil
-import sys
 import tempfile
 from collections.abc import AsyncIterable, Collection, Generator
 from contextlib import contextmanager
@@ -25,7 +24,6 @@ from fact.core.secrets import Held, scrub
 PresignMethod = Literal["GET", "PUT"]
 TMP_DIR = ".tmp"
 STEP_LOGS = "step-logs"  # under a machine's `data_dir`: `step-logs/<run_id>/`, the step logs its runner kept
-_WINDOWS_LOCK_OFFSET = 2**31 - 2  # Windows locks byte ranges (32-bit offsets): one byte far past any log
 _RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 
 
@@ -42,37 +40,6 @@ def scrubbed(data: bytes, held: Held) -> bytes:
 
 class InvalidArtifactKeyError(ValueError):
     """The key is empty, absolute, or would leave the store root."""
-
-
-@contextmanager
-def _locked(f: BinaryIO) -> Generator[None]:
-    """Hold an exclusive lock on the open file, across processes and threads, for the body."""
-    if sys.platform == "win32":
-        import msvcrt  # noqa: PLC0415
-
-        f.seek(_WINDOWS_LOCK_OFFSET)
-        msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
-        try:
-            yield
-        finally:
-            f.seek(_WINDOWS_LOCK_OFFSET)
-            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
-    else:
-        import fcntl  # noqa: PLC0415
-
-        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
-
-
-class AppendOffsetError(ValueError):
-    """An append starts past the end of the file: a chunk before it is missing. `size` is the file's current size."""
-
-    def __init__(self, key: str, offset: int, size: int) -> None:
-        super().__init__(f"Append to {key!r} at offset {offset}, but it holds {size} bytes")
-        self.size = size
 
 
 class ArtifactStat(NamedTuple):
@@ -274,21 +241,3 @@ class LocalArtifactStore:
             shutil.rmtree(path)
         else:
             path.unlink(missing_ok=True)
-
-    def append(self, key: str, offset: int, data: bytes) -> int:
-        """
-        Write `data` at byte `offset` of the artifact and return its new size; a runner's live output, scrubbed by it.
-
-        Idempotent: bytes already written (a retried chunk, or one the end-of-step upload already covered) are skipped,
-        so a chunk is never written twice. An offset past the end raises `AppendOffsetError`: a chunk is missing.
-        The file is locked from reading its size to the write, so two requests with the same chunk add it once.
-        """
-        path = self.path_for(key)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("ab") as f, _locked(f):
-            size = f.seek(0, os.SEEK_END)
-            if offset > size:
-                raise AppendOffsetError(key, offset, size)
-            if (new := data[size - offset :]) != b"":
-                f.write(new)
-            return size + len(new)

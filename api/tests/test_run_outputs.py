@@ -16,7 +16,7 @@ async def test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run(
     merged = await client.put(url, json={**body, "state": "merged"})
 
     assert merged.json()["state"] == "merged"
-    (listed,) = (await client.get(f"/api/v1/runs/{run['id']}/outputs")).json()
+    (listed,) = (await client.get(f"/api/v1/runs/{run['id']}")).json()["outputs"]
     assert (listed["key"], listed["output_type"], listed["state"], listed["pushed"]) == (
         "change_set",
         "change_set",
@@ -24,25 +24,23 @@ async def test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run(
         True,
     )
     assert listed["data"] == {"prs": PRS}
-    assert [o["state"] for o in (await client.get(f"/api/v1/runs/{run['id']}")).json()["outputs"]] == ["merged"]
     assert [o["state"] for o in (await client.get("/api/v1/runs")).json()[0]["outputs"]] == ["merged"]
     proposal = {"output_type": "proposal", "data": {"create": [{"ref": "api", "title": "API"}]}}
     await client.put(f"/api/v1/runs/{run['id']}/outputs/proposal", json=proposal)
-    read = await client.get(f"/api/v1/runs/{run['id']}/outputs/proposal")
-    assert (read.json()["output_type"], read.json()["data"]) == ("proposal", proposal["data"])
-    assert (await client.get(f"/api/v1/runs/{run['id']}/outputs/nope")).status_code == HTTPStatus.NOT_FOUND
+    _, read = (await client.get(f"/api/v1/runs/{run['id']}")).json()["outputs"]
+    assert (read["output_type"], read["data"]) == ("proposal", proposal["data"])
 
 
 async def test_a_change_set_naming_a_repository_outside_the_project_is_refused(client: AsyncClient) -> None:
     run = (await client.post("/api/v1/run-records", json=RUN)).json()
-    outputs = f"/api/v1/runs/{run['id']}/outputs"
+    url = f"/api/v1/runs/{run['id']}"
     prs = [*PRS, {**PRS[0], "repo": "Kahncode/remote"}]  # the home of another project
 
     body = {"output_type": "change_set", "state": "open", "data": {"prs": prs}}
-    refused = await client.put(f"{outputs}/change_set", json=body)
+    refused = await client.put(f"{url}/outputs/change_set", json=body)
 
     assert refused.status_code == HTTPStatus.FORBIDDEN
-    assert (await client.get(outputs)).json() == []
+    assert (await client.get(url)).json()["outputs"] == []
 
 
 async def test_an_output_of_an_unknown_run_or_output_type_is_refused(client: AsyncClient) -> None:

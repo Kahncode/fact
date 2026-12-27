@@ -79,7 +79,6 @@ project.
 | `GET /api/v1/projects/{project}/benchmarks` | read | Return the project's benchmark tasks, oldest first, each with where it stands and its newest points. |
 | `POST /api/v1/projects/{project}/benchmarks` | write | Add a benchmark task: a copy of a task of the project, or written by hand. |
 | `GET /api/v1/projects/{project}/benchmarks/fill` | read | Return how far the project's fill still going is; null without one. |
-| `GET /api/v1/projects/{project}/benchmarks/points` | read | Return each benchmark task's latest point, in task order; a task with none is left out. |
 | `POST /api/v1/projects/{project}/benchmarks/run` | write | Fill the current key's point of one benchmark task, or of every one; a full point is never run again. |
 | `POST /api/v1/projects/{project}/budget/lift` | admin | Lift the daily budget's hold for the rest of the UTC day: its held runs and tasks go on, after the response. |
 | `POST /api/v1/projects/{project}/catch-up` | write | Read a quiet project again from GitHub after the response, at most once every few minutes. |
@@ -149,8 +148,6 @@ project.
 | `POST /api/v1/runs/{run_id}/gates/{gate_id}/chat/prepare` | write | Prepare the person's session of the gate's chat, kept under its task's project; none once it closed. |
 | `POST /api/v1/runs/{run_id}/instructions` | write | Send instructions to the run: its running agent session takes them where it can, else its next one. |
 | `GET /api/v1/runs/{run_id}/moves` | read | Every move a run of this run's workflow version ever made: what its graph draws beside its declarations. |
-| `GET /api/v1/runs/{run_id}/outputs` | read | List Outputs |
-| `GET /api/v1/runs/{run_id}/outputs/{key}` | read | Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none. |
 | `GET /api/v1/runs/{run_id}/scores` | read | Read the run's scores, by name then scorer. |
 | `GET /api/v1/runs/{run_id}/session` | read | Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none. |
 | `POST /api/v1/runs/{run_id}/session/apply` | write | Apply the session's current output (the workflow's apply callable); 409 when there is none to apply. |
@@ -160,8 +157,7 @@ project.
 | `POST /api/v1/runs/{run_id}/session/messages` | write | Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`). |
 | `PUT /api/v1/runs/{run_id}/session/output` | write | Replace the step's current output with the person's edit (a card edited in the planning view). |
 | `POST /api/v1/runs/{run_id}/session/pause` | write | Pause the session: a planning session's run ends `stopped` at once, keeping its draft (a message resumes it). |
-| `GET /api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream` | read | Stream a step attempt's output from byte `offset`, then each appended chunk, as the step route does. |
+| `GET /api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream` | read | Stream a step attempt's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each chunk. |
 | `GET /api/v1/runs/{run_id}/status` | read | Query the workflow's own view: current stage and attempt, the open gate, why it waits, outcomes so far. |
 | `POST /api/v1/runs/{run_id}/stop` | write | Cancel the run's workflow with a reason; it ends `stopped`, leaving a handoff note, its branch and its PRs. |
 | `GET /api/v1/search` | read | Find projects, tasks and runs; nothing for no text. |
-| `GET /api/v1/steps/{step_id}/output/{name}/stream` | read | Stream a step's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each appended chunk. |

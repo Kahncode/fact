@@ -597,20 +597,6 @@
         "title": "ArmSummary",
         "type": "object"
       },
-      "ArtifactSize": {
-        "description": "Bytes an artifact holds: where the next append starts, or a reader resumes (`Range: bytes=<size>-`).",
-        "properties": {
-          "size": {
-            "title": "Size",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "size"
-        ],
-        "title": "ArtifactSize",
-        "type": "object"
-      },
       "ArtifactUrl": {
         "description": "A presigned URL: send `method` to `url` with no credential of your own, until `expires_at`.",
         "properties": {
@@ -4658,135 +4644,6 @@
         "title": "ImproveCounts",
         "type": "object"
       },
-      "Insights": {
-        "description": "The numbers of every project's runs together (Home at `/`).",
-        "properties": {
-          "action_days": {
-            "items": {
-              "$ref": "#/components/schemas/DayActions"
-            },
-            "title": "Action Days",
-            "type": "array"
-          },
-          "auto_merged_share": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Auto Merged Share"
-          },
-          "cost_days": {
-            "items": {
-              "$ref": "#/components/schemas/DayCost"
-            },
-            "title": "Cost Days",
-            "type": "array"
-          },
-          "cost_per_task_usd": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cost Per Task Usd"
-          },
-          "cost_unknown_steps": {
-            "title": "Cost Unknown Steps",
-            "type": "integer"
-          },
-          "cost_usd": {
-            "title": "Cost Usd",
-            "type": "string"
-          },
-          "days": {
-            "items": {
-              "$ref": "#/components/schemas/DayRuns"
-            },
-            "title": "Days",
-            "type": "array"
-          },
-          "from": {
-            "format": "date-time",
-            "title": "From",
-            "type": "string"
-          },
-          "merged_days": {
-            "items": {
-              "$ref": "#/components/schemas/DayMerges"
-            },
-            "title": "Merged Days",
-            "type": "array"
-          },
-          "models": {
-            "items": {
-              "$ref": "#/components/schemas/ModelUsage"
-            },
-            "title": "Models",
-            "type": "array"
-          },
-          "needed_person_share": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Needed Person Share"
-          },
-          "runs": {
-            "title": "Runs",
-            "type": "integer"
-          },
-          "stages": {
-            "items": {
-              "$ref": "#/components/schemas/StageInsight"
-            },
-            "title": "Stages",
-            "type": "array"
-          },
-          "tasks_done": {
-            "title": "Tasks Done",
-            "type": "integer"
-          },
-          "to": {
-            "format": "date-time",
-            "title": "To",
-            "type": "string"
-          },
-          "tokens": {
-            "$ref": "#/components/schemas/TokenTotals"
-          }
-        },
-        "required": [
-          "from",
-          "to",
-          "runs",
-          "days",
-          "merged_days",
-          "cost_days",
-          "action_days",
-          "tasks_done",
-          "cost_usd",
-          "cost_unknown_steps",
-          "cost_per_task_usd",
-          "needed_person_share",
-          "auto_merged_share",
-          "stages",
-          "tokens",
-          "models"
-        ],
-        "title": "Insights",
-        "type": "object"
-      },
       "InstructionDelivery": {
         "description": "How an instruction reached the step's session.",
         "enum": [
@@ -7582,6 +7439,7 @@
         "type": "object"
       },
       "ProjectInsights": {
+        "description": "The numbers of a project's runs together.",
         "properties": {
           "action_days": {
             "items": {
@@ -7695,6 +7553,7 @@
         "required": [
           "from",
           "to",
+          "project",
           "runs",
           "days",
           "merged_days",
@@ -7708,8 +7567,7 @@
           "auto_merged_share",
           "stages",
           "tokens",
-          "models",
-          "project"
+          "models"
         ],
         "title": "ProjectInsights",
         "type": "object"
@@ -17234,100 +17092,6 @@
         },
         "summary": "Get Artifact"
       },
-      "head": {
-        "description": "Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist.",
-        "operationId": "artifact_size_api_v1_artifacts__key__head",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "title": "Key",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Artifact Size"
-      },
-      "patch": {
-        "description": "Append the body to a running step's `output.log`, `transcript.jsonl` or `events.jsonl` at `offset`; return the size.\n\nBytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused\n(409, with the current size to resend from).",
-        "operationId": "append_artifact_api_v1_artifacts__key__patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "title": "Key",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": true,
-            "schema": {
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArtifactSize"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArtifactSize"
-                }
-              }
-            },
-            "description": "The offset is past the end"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Append Artifact"
-      },
       "put": {
         "operationId": "put_artifact_api_v1_artifacts__key__put",
         "parameters": [
@@ -17578,75 +17342,6 @@
           }
         },
         "summary": "Github Webhook"
-      }
-    },
-    "/api/v1/insights": {
-      "get": {
-        "description": "Count every project's runs created in [`from`, `to`) together, as a project's insights count its own (Home).",
-        "operationId": "get_insights_api_v1_insights_get",
-        "parameters": [
-          {
-            "description": "Runs created at or after; default `to` - 30 days",
-            "in": "query",
-            "name": "from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date-time",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Runs created at or after; default `to` - 30 days",
-              "title": "From"
-            }
-          },
-          {
-            "description": "Runs created before; default now",
-            "in": "query",
-            "name": "to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date-time",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Runs created before; default now",
-              "title": "To"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Insights"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Insights"
       }
     },
     "/api/v1/invitations": {
@@ -18655,50 +18350,6 @@
           }
         },
         "summary": "Read Benchmark Fill"
-      }
-    },
-    "/api/v1/projects/{project}/benchmarks/points": {
-      "get": {
-        "description": "Return each benchmark task's latest point, in task order; a task with none is left out.",
-        "operationId": "latest_benchmark_points_api_v1_projects__project__benchmarks_points_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PointOut"
-                  },
-                  "title": "Response Latest Benchmark Points Api V1 Projects  Project  Benchmarks Points Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Latest Benchmark Points"
       }
     },
     "/api/v1/projects/{project}/benchmarks/run": {
@@ -25582,98 +25233,7 @@
         "summary": "Get Run Moves"
       }
     },
-    "/api/v1/runs/{run_id}/outputs": {
-      "get": {
-        "operationId": "list_outputs_api_v1_runs__run_id__outputs_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OutputOut"
-                  },
-                  "title": "Response List Outputs Api V1 Runs  Run Id  Outputs Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Outputs"
-      }
-    },
     "/api/v1/runs/{run_id}/outputs/{key}": {
-      "get": {
-        "description": "Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none.",
-        "operationId": "get_output_api_v1_runs__run_id__outputs__key__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "maxLength": 100,
-              "title": "Key",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OutputOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Output"
-      },
       "put": {
         "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).\n\nA change set recorded `merged` or `closed` resolves the run's `prs_ready`. One naming a repository that is none of\nthe project's is refused (403): a run gets no token to open a PR there.",
         "operationId": "record_output_api_v1_runs__run_id__outputs__key__put",
@@ -26359,7 +25919,7 @@
     },
     "/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream": {
       "get": {
-        "description": "Stream a step attempt's output from byte `offset`, then each appended chunk, as the step route does.\n\nThe output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).\n\nThe step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in or an\nanonymous visitor of a public project, the text is as stored: the runner scrubbed it before uploading.",
+        "description": "Stream a step attempt's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each chunk.\n\nThe output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).\nEvents: `output`, data `{\"offset\", \"text\"}` with `offset` (also the event id) the byte to resume from; `reset`\nwhen the file was emptied for a retried attempt (start again at 0); `end` once the step ended and the whole file\nwas sent, after which the stream closes (the client closes its EventSource, or it would reconnect).\n\nThe step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in or an\nanonymous visitor of a public project, the text is as stored: the runner scrubbed it before uploading.",
         "operationId": "attempt_output_stream_api_v1_runs__run_id__stages__stage_id__attempts__attempt__output__name__stream_get",
         "parameters": [
           {
@@ -26607,24 +26167,6 @@
         "summary": "Scheduler State"
       }
     },
-    "/api/v1/scheduler/active": {
-      "get": {
-        "operationId": "active_runs_api_v1_scheduler_active_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActiveRuns"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Active Runs"
-      }
-    },
     "/api/v1/scheduler/off": {
       "post": {
         "operationId": "scheduler_off_api_v1_scheduler_off_post",
@@ -26839,75 +26381,6 @@
           }
         },
         "summary": "Update Step"
-      }
-    },
-    "/api/v1/steps/{step_id}/output/{name}/stream": {
-      "get": {
-        "description": "Stream a step's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each appended chunk.\n\nEvents: `output`, data `{\"offset\", \"text\"}` with `offset` (also the event id) the byte to resume from; `reset`\nwhen the file was emptied for a retried attempt (start again at 0); `end` once the step ended and the whole file\nwas sent, after which the stream closes (the client closes its EventSource, or it would reconnect).",
-        "operationId": "output_stream_api_v1_steps__step_id__output__name__stream_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "step_id",
-            "required": true,
-            "schema": {
-              "title": "Step Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/OutputName"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "last-event-id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Last-Event-Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Output Stream"
       }
     },
     "/api/v1/stream": {

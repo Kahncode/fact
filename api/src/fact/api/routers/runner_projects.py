@@ -39,7 +39,6 @@ from fact.api.projects import registered, registered_ref
 from fact.api.quiet import leave_out
 from fact.api.routers.notifications import NotificationCreate, record_notification
 from fact.api.routers.projects import find_project
-from fact.api.routers.scheduler import ActiveRuns
 from fact.api.run_counts import active_by_project
 from fact.api.schemas import ConfigPushes
 from fact.api.version_repositories import VersionRepositories, record_version
@@ -72,6 +71,10 @@ class RunnerProject(BaseModel):
     status: Literal["onboarding", "active"] = "active"  # `onboarding`: the runner loads none of it yet
     # the pushes GitHub's webhook recorded for its config, None while webhooks are off (`fact.api.config_pushes`)
     config_pushes: ConfigPushes | None = None
+
+
+class ActiveRuns(BaseModel):
+    active: int
 
 
 class RunnerRefusal(BaseModel):

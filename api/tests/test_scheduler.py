@@ -163,12 +163,6 @@ async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(client
     assert {(t["hold"], t["hold_detail"]) for t in held} == {("factory", "held by a factory problem: see Home")}
 
 
-async def test_active_runs(client: AsyncClient) -> None:
-    await add_run(client, 1, "gh:acme/app#6", status="waiting")  # waiting at a gate: counts
-    await add_run(client, 2, "gh:acme/app#4", **FAILED)
-    assert (await client.get("/api/v1/scheduler/active")).json() == {"active": 1}
-
-
 async def test_a_project_the_newest_worker_generation_refused_starts_nothing(app: FastAPI, client: AsyncClient) -> None:
     reason = f"project {PROJECT} declares fact '~0.0' in .fact/project.yaml, but this is fact {VERSION}"
     directory = generations.generations_dir(app.state.settings.data_dir)

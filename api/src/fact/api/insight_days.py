@@ -1,5 +1,5 @@
 """
-Cost per day and human actions per day (`docs/spec/ui-insights.md`, Insights), of one project or every one.
+Cost per day and human actions per day (`docs/spec/ui-insights.md`, Insights), of one project.
 
 - Cost per day: each finished step's reported cost on the UTC day it ended, whenever its run was created; a step that
   ran an agent without reporting a cost counts on its day as unknown, never as 0 (as `fact.api.run_totals` does).
@@ -34,15 +34,14 @@ HUMAN_ACTION_NOTIFICATION_TYPES = (
 )
 
 
-async def cost_days(session: AsyncSession, window: Window, *, project_id: int | None) -> list[DayCost]:
+async def cost_days(session: AsyncSession, window: Window, *, project_id: int) -> list[DayCost]:
     """Sum the known cost of the steps that ended on each day of the window, count those that reported none and their runs."""
     query = (
         select(NotNullable(Step.ended_at), Step.cost_usd, Step.run_id)
         .where(*costed_steps(window.start, window.end))
         .join(Run, Run.id == Step.run_id)
+        .where(counts_for(project_id))
     )
-    if project_id is not None:
-        query = query.where(counts_for(project_id))
     cost: dict[date, Decimal] = defaultdict(Decimal)
     unknown: dict[date, int] = defaultdict(int)
     runs: dict[date, set[str]] = defaultdict(set)
@@ -63,15 +62,14 @@ def _day_end(day: date, window: Window) -> datetime:
     return min(datetime.combine(day + timedelta(days=1), time(), tzinfo=UTC), window.end)
 
 
-async def action_days(session: AsyncSession, window: Window, *, project_id: int | None) -> list[DayActions]:
+async def action_days(session: AsyncSession, window: Window, *, project_id: int) -> list[DayActions]:
     """Count the human actions opened and resolved on each day, and those still open at its end."""
     query = select(Notification.created_at, Notification.resolved_at).where(
         Notification.notification_type.in_(HUMAN_ACTION_NOTIFICATION_TYPES),
         Notification.created_at < window.end,
         or_(Notification.resolved_at.is_(None), Notification.resolved_at >= window.start),
+        Notification.project_id == project_id,
     )
-    if project_id is not None:
-        query = query.where(Notification.project_id == project_id)
     found = (await session.execute(query)).all()  # read back as aware UTC (`UTCDateTime`)
     opened = Counter(created.date() for created, _ in found)
     resolved = Counter(done.date() for _, done in found if done is not None)

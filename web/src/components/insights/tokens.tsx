@@ -113,7 +113,7 @@ export function TokensTable({
 export function TokensSection({
   insights,
 }: {
-  insights: Pick<Schemas["Insights"], "tokens" | "models">;
+  insights: Pick<Schemas["ProjectInsights"], "tokens" | "models">;
 }) {
   return (
     <section aria-labelledby="insights-tokens" className="flex flex-col gap-2">
