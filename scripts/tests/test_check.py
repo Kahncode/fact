@@ -40,8 +40,10 @@ FACT_CHECK = [
     "uv run python -m fact.sdk.check builtin/.fact",
 ]
 AGENT_DOCS = ["uv run python scripts/agent_docs.py --check"]
-WEB_LINT = ["(in web/) pnpm lint:fix", "(in web/) pnpm format", "(in web/) pnpm typecheck"]
-LENGTHS_AND_WEB_LINT = [*WEB_LINT, *LENGTHS]  # the lengths last: the fixers change them
+WEB_TYPES = ["(in web/) pnpm typecheck"]
+WEB_LINT = ["(in web/) pnpm lint:fix", "(in web/) pnpm format", *WEB_TYPES]
+ESLINT = "(in web/) pnpm exec eslint --fix --no-warn-ignored"
+PRETTIER = "(in web/) pnpm exec prettier --write --ignore-unknown"
 
 
 def planned(paths: list[str], *modes: str, **kwargs: object) -> list[str]:
@@ -102,15 +104,24 @@ def test_a_deleted_test_file_is_not_run() -> None:
         (["sdk/src/fact/sdk/checks.py"], LINT + FACT_CHECK + AGENT_DOCS + LENGTHS),
         ([".fact/prompts/implement.md"], LINT + FACT_CHECK + LENGTHS),
         (["builtin/.fact/workflows/edit.py"], LINT + FACT_CHECK + LENGTHS),
-        (["web/src/app.tsx"], LENGTHS_AND_WEB_LINT),
-        (["web/design/tokens.json"], LENGTHS_AND_WEB_LINT),
-        (["api/openapi.json"], LINT + AGENT_DOCS + WEB_LINT + LENGTHS),
-        (["core/src/fact/core/rootless_docker/account.txt"], LINT + AGENT_DOCS + WEB_LINT + LENGTHS),
+        # the lengths last: the fixers change them
+        (
+            ["web/design/tokens.json", "web/src/app.tsx", "web/src/gone.ts"],
+            [f"{ESLINT} src/app.tsx", f"{PRETTIER} design/tokens.json src/app.tsx", *WEB_TYPES, *LENGTHS],
+        ),
+        (["web/src/gone.ts"], WEB_TYPES + LENGTHS),
+        (["web/eslint.config.js", "web/src/app.tsx"], WEB_LINT + LENGTHS),
+        (["api/openapi.json"], LINT + AGENT_DOCS + WEB_TYPES + LENGTHS),
+        (["core/src/fact/core/rootless_docker/account.txt"], LINT + AGENT_DOCS + WEB_TYPES + LENGTHS),
         (["site/src/pages/index.astro"], LENGTHS),
     ],
 )
 def test_lint_runs_the_python_checks_and_the_web_ones_by_path(paths: list[str], lint: list[str]) -> None:
-    assert planned(paths, "lint") == lint
+    assert planned(paths, "lint", exists=lambda path: "gone" not in path) == lint
+
+
+def test_the_files_that_lint_the_whole_ui_exist() -> None:
+    assert [path for path in check.WEB_LINT_CONFIG if not (check.ROOT / path).is_file()] == []
 
 
 @pytest.mark.parametrize(
