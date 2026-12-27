@@ -3,7 +3,7 @@
 import pytest
 from fact.core.github import GitHubError
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit
-from fact.core.tasks.proposals import apply, marker, with_criteria
+from fact.core.proposal_apply import apply, marker, with_criteria
 from fake_github_tracker import REPO, FakeTracker, source
 from pydantic import ValidationError
 

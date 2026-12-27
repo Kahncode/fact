@@ -30,7 +30,7 @@ LINT = [
     "uv run ruff check --fix .",
     "uv run ruff format .",
     "uv run ty check",
-    "uv run lint-imports",
+    "uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml",
     "uv run python scripts/docs_inert.py",
     "uv run python scripts/release_downloads.py",
     "uv run python scripts/process_liveness.py",

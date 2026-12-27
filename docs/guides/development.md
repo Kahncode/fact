@@ -105,6 +105,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | `fact.yaml` | The factory settings every factory shares. Your machine's own go in `fact.local.yaml`, git-ignored |
 | `fact.production.yaml` | The hosted factory's overlay (`FACT_ENV=production`) |
 | `pyproject.toml` | The uv workspace, fact's version, and the ruff, ty, import-linter and pytest settings |
+| `importlinter-cycles.toml` | The import-linter rule against import loops inside a package ([why its own file](../as-built/README.md#package-dependencies)) |
 | `core/` | `fact.core`: settings, logging, database models, migrations, artifact store, shared types |
 | `api/` | `fact.api`: the FastAPI app |
 | `worker/` | `fact.worker`: the Temporal workers and activities |
@@ -144,7 +145,7 @@ fact commits no skill of its own. Skills come from the `kahnclaude` plugin, enab
 | Site | Astro (static), Tailwind CSS, pnpm | |
 | Lint and format | ruff check (`select = ALL`), ruff format (120 columns) | Enforced by pre-commit |
 | Types | ty, on each package's `src/` (`[tool.ty]`) | Fast enough to run on the whole code at every check (about a third of pyright's time), and from the makers of uv and ruff. [Type checking](#type-checking) |
-| Package boundaries | import-linter | Checked by pre-commit and CI |
+| Package boundaries, no import loops | import-linter | Checked by pre-commit and CI |
 | Tests | pytest with pytest-asyncio (auto mode), pytest-timeout (60 s), pytest-randomly and pytest-xdist | A deadlocked test fails with its stack; the order is shuffled on each run |
 
 The API started from [Kahncode/py-fastapi-template](https://github.com/Kahncode/py-fastapi-template).

@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from fact.core.local_auth import read_local_token
-from fact.core.settings import Settings, get_settings
+from fact.core.settings import Settings, get_settings, pool_token
 
 
 def _url_password(url: str) -> list[str]:
@@ -51,7 +51,7 @@ def held_from_settings(settings: Settings) -> dict[str, str]:
     }
     held = {name: secret.get_secret_value() for name, secret in named.items() if secret is not None}
     for entry in settings.runner.pools:  # each pool token the runner joins with
-        if (token := entry.pool_token()) is not None:
+        if (token := pool_token(entry)) is not None:
             held[f"pool token of {entry.pool}"] = token.get_secret_value()
     held["GitHub App key"] = _app_key(settings) or ""
     held["local token"] = read_local_token(settings) or ""

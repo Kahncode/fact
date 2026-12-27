@@ -16,7 +16,7 @@ from typing import Literal
 
 from dotenv import dotenv_values
 from fact.core.runner_home import pool_env_file, runner_home
-from fact.core.runner_settings import RunnerSettings
+from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings_sections import (
     AccessSettings,
     ApiSettings,
@@ -118,6 +118,14 @@ def pool_dotenv_values(pool: str) -> dict[str, str]:
     """Return the variables `pools/<project>.<pool>.env` beside `fact.yaml` sets for that pool alone (none: no file)."""
     path = pool_env_file(config_file().parent, pool)
     return {k: v for k, v in dotenv_values(path).items() if v is not None} if path.is_file() else {}
+
+
+def pool_token(entry: RunnerPool) -> SecretStr | None:
+    """Return the pool's token: `token`, else the value of `token_env` (environment first, then `.env`)."""
+    if entry.token is not None or entry.token_env is None:
+        return entry.token
+    value = os.environ.get(entry.token_env) or dotenv_values_here().get(entry.token_env)
+    return SecretStr(value) if value else None
 
 
 def _resolve_env() -> str:

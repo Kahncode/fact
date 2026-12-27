@@ -6,7 +6,7 @@ How fact reads a project's tasks and reports back to them: the task source inter
 
 Every caller reaches a project's tasks through the async `TaskSource` protocol (`core/src/fact/core/tasks/base.py`). The caller never knows which tracker a task lives in.
 
-`source_for(project_config, settings, app=)` returns a `GitHubIssuesSource` for `task_source: {type: github, repo: owner/repo}` in `.fact/project.yaml`. It returns None when the project names no `task_source`: such a project has only internal tasks.
+`source_for(project_config, settings, app=)` (`core/src/fact/core/tasks/sources.py`) returns a `GitHubIssuesSource` for `task_source: {type: github, repo: owner/repo}` in `.fact/project.yaml`. It returns None when the project names no `task_source`: such a project has only internal tasks.
 
 A GitHub source uses the access passed as `app` (a run's control activities pass their run-scoped access), else the process's shared App. An App that is not configured raises `GitHubAppConfigError`.
 
@@ -157,7 +157,7 @@ It never raises. The status is only shown to people, so fact decides nothing fro
 
 ## Applying a proposal
 
-`apply` (`core/src/fact/core/tasks/proposals.py`) writes a [planning](planning.md) proposal through the source's `TaskWriter`, which only GitHub implements. A repeated ref, an unknown one or a cycle is refused.
+`apply` (`core/src/fact/core/proposal_apply.py`) writes a [planning](planning.md) proposal through the source's `TaskWriter`, which only GitHub implements. A repeated ref, an unknown one or a cycle is refused.
 
 Tasks are created in dependency order: each after its parent and its blockers, with its labels, then its parent link, its blocked-by links and its status (Backlog when planned, Todo when ready, none for an idea). Edits to existing tasks come after.
 

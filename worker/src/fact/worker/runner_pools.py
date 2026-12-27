@@ -31,7 +31,7 @@ from fact.core.pools import pool_owner, pool_slug
 from fact.core.runner_auth import NO_POOL
 from fact.core.runner_home import SLOTS_SUBDIR, SOURCE_OWNER
 from fact.core.runner_settings import RunnerPool
-from fact.core.settings import Settings
+from fact.core.settings import Settings, pool_token
 from fact.worker.machine_slots import MachineSlots
 from fact.worker.namespaces import TemporalClients
 from fact.worker.slots import Slots
@@ -53,7 +53,7 @@ def pools_problem(settings: Settings, named: tuple[str, ...]) -> str:
     entries = wanted(settings, named)
     if not entries:
         return NO_POOL
-    if missing := [key for key, entry in entries.items() if entry.pool_token() is None]:
+    if missing := [key for key, entry in entries.items() if pool_token(entry) is None]:
         return (
             f"runner pools {', '.join(missing)} have no pool token: a runner has one for each pool it serves "
             "(`--token`, or the variable its entry's `token_env` names)"

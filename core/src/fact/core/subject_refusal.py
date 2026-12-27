@@ -2,7 +2,7 @@
 Whether a planning proposal fits what it says of its session's own tracker task (`docs/spec/planning-sessions.md`, A plan).
 
 Checked before anything lands (`fact.sdk.planning`), and again before the first task is written
-(`fact.core.tasks.proposals.apply`). What fact's own runs decide, such as a started task, is `fact.core.started_tasks`'.
+(`fact.core.proposal_apply.apply`). What fact's own runs decide, such as a started task, is `fact.core.started_tasks`'.
 """
 
 from fact.core.plan_subjects import AnswerAction, SubjectFate

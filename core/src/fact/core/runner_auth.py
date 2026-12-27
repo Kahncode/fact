@@ -24,7 +24,7 @@ import socket
 from collections.abc import Mapping
 
 from fact.core.runner_home import DATA_DIR_VAR
-from fact.core.settings import CONFIG_VAR, Settings, config_file, reads_runner_home
+from fact.core.settings import CONFIG_VAR, Settings, config_file, pool_token, reads_runner_home
 
 MACHINE_HEADER = "X-Fact-Machine-Id"
 POOL_TOKENS_HEADER = "X-Fact-Pool-Tokens"  # the runner's other pools' tokens, beside its Bearer one
@@ -42,7 +42,7 @@ def default_machine_id() -> str:
 
 def pool_tokens(settings: Settings) -> list[str]:
     """Return the pool token of each pool the runner serves, in its order (`runner.pools`), those it has."""
-    tokens = [entry.pool_token() for entry in settings.runner.pools]
+    tokens = [pool_token(entry) for entry in settings.runner.pools]
     return [token.get_secret_value() for token in tokens if token is not None]
 
 
@@ -54,7 +54,7 @@ NO_POOL = (
 
 def token_problem(settings: Settings) -> str:
     """Why the runner's pools cannot be served with their credentials ("" when they can): each has its pool token."""
-    missing = [entry.pool for entry in settings.runner.pools if entry.pool_token() is None]
+    missing = [entry.pool for entry in settings.runner.pools if pool_token(entry) is None]
     if missing:
         return (
             f"runner pools {', '.join(missing)} have no pool token: a runner has one for each pool it serves "
@@ -93,7 +93,7 @@ def runner_env(settings: Settings) -> dict[str, str]:
     if settings.runner.pools:
         entries = []
         for entry in settings.runner.pools:
-            token = entry.pool_token()
+            token = pool_token(entry)
             item = entry.env_entry()
             if token is not None:
                 item["token"] = token.get_secret_value()

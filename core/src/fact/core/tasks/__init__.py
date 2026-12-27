@@ -29,7 +29,6 @@ from fact.core.tasks.base import (
     parse_key,
     safe_key,
     session_task_number,
-    source_for,
 )
 from fact.core.tasks.github_issues import GitHubIssuesSource
 from fact.core.tasks.internal import InternalTask, InternalTasks, InternalTaskSource
@@ -42,6 +41,7 @@ from fact.core.tasks.results_keys import (
     results_chat_of,
     results_chats_prefix,
 )
+from fact.core.tasks.sources import source_for
 from fact.core.tasks.views import TaskState, TaskView
 from fact.core.tasks.work_branches import draft_branch, opens_own_pr, planning_branch
 

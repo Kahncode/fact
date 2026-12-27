@@ -32,10 +32,11 @@ repos:
 
   - repo: local
     hooks:
-      # Package boundaries ([tool.importlinter] in pyproject.toml); checks the whole import graph, so it runs once.
+      # Package boundaries ([tool.importlinter] in pyproject.toml) and no import loops (importlinter-cycles.toml);
+      # checks the whole import graph, so it runs once.
       - id: lint-imports
         name: lint-imports
-        entry: uv run lint-imports
+        entry: uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml
         language: system
         types: [python]
         pass_filenames: false
