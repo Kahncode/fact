@@ -1,6 +1,7 @@
 // Settings: Connect a runner (web/src/components/runners/connect-runner.tsx and its steps), open in a pool card: where
 // it runs, what the machine needs (per OS, or a server's sudo block), the command with its new token, then the wait for
-// the runner, which turns into Connected. Onboarding shows the same panel without Close.
+// the runner, which turns into Connected. On a local factory (`fact dev`, local-steps.tsx): the command and the wait
+// alone. Onboarding shows the same panel without Close.
 (() => {
   const P = SETTINGS_PARTS;
   const KEY = `${DATA.project}/docker`;
@@ -8,6 +9,7 @@
   const TOKEN = "fact_pool_example-token-shown-once";
   const INSTALL = `uv tool install "fact-cli @ git+https://github.com/Kahncode/fact@${SHA}#subdirectory=cli"`;
   const join = (type = "") => `fact runner join --api https://app.sofact.dev --pool ${KEY} --token ${TOKEN}${type}`;
+  const LOCAL_JOIN = `uv run fact runner join --dev --pool ${KEY} --token ${TOKEN}`;
   const UV = { Windows: 'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"', macOS: "curl -LsSf https://astral.sh/uv/install.sh | sh", Linux: "curl -LsSf https://astral.sh/uv/install.sh | sh" };
   const WHERE = [
     ["My computer", "Windows, macOS or Linux, under your own account. It starts when you sign in."],
@@ -59,13 +61,15 @@ docker info --format '{{.SecurityOptions}}' | grep -q rootless`;
     const before = {
       "A Linux server": `<p>Switch to the runner's account. If sudo asks for a password, it is yours:</p>${P.copyBox("sudo -iu fact", "the account switch")}<p>Then, in that shell, start its Docker, install the runner and join this pool:</p>`,
       "A machine already running a fact runner": "<p>Run it on that machine, signed in as the account its runner uses.</p>",
+      Local: "<p>Run it in your checkout of fact, on this machine.</p>",
     }[where] ?? "";
     const server = `${ACCOUNT_SETUP} &&\n\n# Installs uv, if missing, then the runner, and joins this pool\n{ [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"; } &&\n{ command -v uv >/dev/null || ${UV.Linux}; } &&\n${INSTALL} &&\n${join()}`;
-    const text = { "A Linux server": server, "A machine already running a fact runner": join() }[where] ?? `${INSTALL}\n${join()}`;
+    const text = { "A Linux server": server, "A machine already running a fact runner": join(), Local: LOCAL_JOIN }[where] ?? `${INSTALL}\n${join()}`;
     const replaced = o.replaces ? "<p>This command has a new token. The one made before no longer works.</p>" : "";
     const name = `<div style="max-width:240px">${field("", { label: "Name this runner", value: o.replaces ? "Runner 6" : "Runner 3", disabled: o.token === "making" })}</div>`;
     const box = o.token === "making" ? loading("Making the token…") : o.token === "error" ? errorBox("Could not make the token: the API did not answer.") : P.copyBox(text, "the command");
-    return `${before}${replaced}${name}${box}<p class="fx-help">The token is shown once, joins this pool only and works on one machine. Remove the runner here any time.</p><p>It then asks the rest in the terminal: Docker or not, how many tasks at once, the harnesses and how each signs in. Secrets stay on the machine; fact never sees them.</p>`;
+    const secrets = where === "Local" ? "Secrets stay in that checkout's <code>.env</code>." : "Secrets stay on the machine; fact never sees them.";
+    return `${before}${replaced}${name}${box}<p class="fx-help">The token is shown once, joins this pool only and works on one machine. Remove the runner here any time.</p><p>It then asks the rest in the terminal: Docker or not, how many tasks at once, the harnesses and how each signs in. ${secrets}</p>`;
   }
 
   function waiting(where, o) {
@@ -76,24 +80,25 @@ docker info --format '{{.SecurityOptions}}' | grep -q rootless`;
       return connected;
     }
     const server = where === "A Linux server";
+    const local = where === "Local";
     const items = [
-      `Run <code>fact runner status</code>${server ? " as <code>fact</code>" : ""}: it says whether the runner is running and what it misses. <code>fact runner start</code> starts it.`,
+      local ? "Check that <code>uv run fact dev</code> is running in that checkout: its output says what the runner waits for." : `Run <code>fact runner status</code>${server ? " as <code>fact</code>" : ""}: it says whether the runner is running and what it misses. <code>fact runner start</code> starts it.`,
       ...(server ? ["It says there is no systemd user session: type <code>exit</code> to go back to your own account, run the server setup again, then the two commands after it."] : []),
       `Run <code>docker ps</code>. If it fails, ${server ? "the Docker of <code>fact</code> is not running: type <code>exit</code> to go back to your own account, run the server setup again, then the two commands after it." : "start Docker."}`,
     ];
-    return `<p class="fx-waitline" role="status"><span class="ring" aria-hidden="true"></span>Waiting for your runner to connect. It takes about a minute once the commands are done.</p><details class="fx-trouble"${o.trouble ? " open" : ""}><summary>Troubleshooting</summary><ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul></details>`;
+    return `<p class="fx-waitline" role="status"><span class="ring" aria-hidden="true"></span>Waiting for your runner to connect. ${local ? "It takes a few seconds once the command is done." : "It takes about a minute once the commands are done."}</p><details class="fx-trouble"${o.trouble ? " open" : ""}><summary>Troubleshooting</summary><ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul></details>`;
   }
 
   /** The panel. o: where, os, account, bad (account refused), token (making, error), replaces, connected, trouble. */
   function connectPanel(o = {}) {
     const where = o.where ?? "My computer";
-    const list = [["", P.radioCards("Where will it run?", WHERE, where)]];
+    const list = where === "Local" ? [] : [["", P.radioCards("Where will it run?", WHERE, where)]];
     if (where === "A Linux server") list.push(["Prepare the server", prepare(o.account ?? "fact", o.bad)]);
     else if (where === "My computer") list.push(["Install what it needs", requirements(o.os ?? "macOS")]);
-    list.push([where === "A machine already running a fact runner" ? "Join this pool" : "Install the runner", command(where, o)]);
+    list.push([["A machine already running a fact runner", "Local"].includes(where) ? "Join this pool" : "Install the runner", command(where, o)]);
     list.push([o.connected ? "Your runner is connected" : "Waiting for your runner", waiting(where, o)]);
     const top = `<div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><h2 style="font-size:18px;line-height:28px">Connect a runner to <span style="font-family:var(--font-mono);font-size:16px">${DATA.project} / docker</span></h2>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close" })}</div>`;
-    return `<div class="fx-surface stack" style="gap:16px" role="region" aria-label="Connect a runner">${top}${P.steps(list)}</div>`;
+    return `<div class="fx-surface stack" style="gap:16px" role="region" aria-label="Connect a runner">${top}${o.load === "steps" ? loading("Loading the steps…") : P.steps(list)}</div>`;
   }
   P.connectPanel = connectPanel;
 
@@ -111,6 +116,10 @@ docker info --format '{{.SecurityOptions}}' | grep -q rootless`;
     "Connected, loading the project": { where: "A Linux server", connected: true, load: "loading" },
     "Connected, load failed": { where: "A Linux server", connected: true, load: "failed" },
     "Replacing a token": { replaces: true },
+    "Loading the steps": { load: "steps" },
+    "Local factory": { where: "Local" },
+    "Local factory, troubleshooting": { where: "Local", trouble: true },
+    "Local factory, connected": { where: "Local", connected: true },
   };
 
   const draw = (state, n) => {
@@ -125,7 +134,7 @@ docker info --format '{{.SecurityOptions}}' | grep -q rootless`;
     area: "Settings",
     name: "Settings: Connect a runner",
     tab: "Settings",
-    note: "From a bare machine to a connected runner: where it runs decides the commands, each to copy in order, each saying whose account runs it. The terminal asks the rest; secrets stay on the machine.",
+    note: "From a bare machine to a connected runner: where it runs decides the commands, each to copy in order, each saying whose account runs it. The terminal asks the rest; secrets stay on the machine. On a local factory, run by fact dev, one command joins the pool to its own runner.",
     states: Object.keys(STATES),
     desktop: (state) => draw(state, false),
     phone: (state) => draw(state, true),

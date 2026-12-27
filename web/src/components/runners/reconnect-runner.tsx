@@ -1,5 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 
+import { versionQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { Code } from "@/components/runners/setup-parts";
@@ -24,6 +26,7 @@ export function ReconnectRunner({
   onClose: () => void;
 }) {
   const titleId = useId();
+  const local = useQuery(versionQuery).data?.local_factory; // its runner is `fact dev`'s, not a service
   return (
     <Surface aria-labelledby={titleId} role="region" className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
@@ -44,12 +47,21 @@ export function ReconnectRunner({
                 Last seen <RelativeTime value={runner.last_seen} />.{" "}
               </>
             )}
-            Its token still works. Check that the machine is on and online, then start its runner
-            there, signed in as the account the runner uses:
+            Its token still works.{" "}
+            {local
+              ? "Start fact dev in your checkout of fact, on this machine:"
+              : "Check that the machine is on and online, then start its runner there, signed in as the account the runner uses:"}
           </p>
-          <Code text="fact runner start" label="The start command" />
+          <Code text={local ? "uv run fact dev" : "fact runner start"} label="The start command" />
           <p className="text-sm">
-            Still disconnected after a minute? <code>fact runner status</code> says what it misses.
+            Still disconnected after a minute?{" "}
+            {local ? (
+              "Its output says what the runner misses."
+            ) : (
+              <>
+                <code>fact runner status</code> says what it misses.
+              </>
+            )}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" size="sm" writes onClick={onSetUpAgain}>

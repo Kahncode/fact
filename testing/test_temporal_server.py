@@ -4,9 +4,9 @@ import os
 from pathlib import Path
 
 import pytest
-import temporal_cli
 import temporal_server
 import temporal_test_server
+from fact.core import temporal_cli
 from temporalio.testing import WorkflowEnvironment
 
 TESTING = Path(__file__).resolve().parent

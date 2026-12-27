@@ -82,8 +82,9 @@
     `<section class="fx-set-section" id="runners"><div class="fx-set-h"><h2>Runners</h2>${P.pen()}</div>${P.line(`The machines that run this project's tasks. Declared in <code>${P.FILE}</code>; connected from here.${several ? " A run goes to the pool of highest priority that can take it." : ""}`)}${bodyHtml}</section>`;
   Object.assign(P, { poolCard, runnersSection });
 
-  const reconnect = () =>
-    card(`<div class="stack" style="gap:12px"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><h2 style="font-size:18px;line-height:28px">Reconnect <span style="font-family:var(--font-mono);font-size:16px">old-laptop</span></h2>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close" })}</div><p style="font-size:14px">Last seen 3 days ago. Its token still works. Check that the machine is on and online, then start its runner there, signed in as the account the runner uses:</p>${P.copyBox("fact runner start", "the start command")}<p style="font-size:14px">Still disconnected after a minute? <code>fact runner status</code> says what it misses.</p><div class="row" style="flex-wrap:wrap">${btn("Set it up again", { size: "sm", icon: "retry", to: ["settings-connect", "Replacing a token"] })}<span class="fx-help">For a machine that was reset or lost its token: makes a new token, and this one stops working.</span></div></div>`);
+  /** A Disconnected runner's panel; `local`: a local factory's, whose runner is `fact dev`'s. */
+  const reconnect = (local = false) =>
+    card(`<div class="stack" style="gap:12px"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><h2 style="font-size:18px;line-height:28px">Reconnect <span style="font-family:var(--font-mono);font-size:16px">old-laptop</span></h2>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close" })}</div><p style="font-size:14px">Last seen 3 days ago. Its token still works. ${local ? "Start fact dev in your checkout of fact, on this machine:" : "Check that the machine is on and online, then start its runner there, signed in as the account the runner uses:"}</p>${P.copyBox(local ? "uv run fact dev" : "fact runner start", "the start command")}<p style="font-size:14px">Still disconnected after a minute? ${local ? "Its output says what the runner misses." : "<code>fact runner status</code> says what it misses."}</p><div class="row" style="flex-wrap:wrap">${btn("Set it up again", { size: "sm", icon: "retry", to: ["settings-connect", "Replacing a token"] })}<span class="fx-help">For a machine that was reset or lost its token: makes a new token, and this one stops working.</span></div></div>`);
 
   const ALL = ["mbp", "build", "studio", "ci", "fresh", "broke", "old"];
   const gpu = (n) => poolCard("gpu", { cap: 3 }, n);
@@ -102,6 +103,7 @@
     Removing: (n) => poolCard("docker", { keys: ["mbp", "build", "studio"], removing: "studio" }, n),
     "Remove error": (n) => poolCard("docker", { keys: ["mbp", "build", "studio"], removeError: "studio" }, n),
     "Reconnect a runner": (n) => poolCard("docker", { keys: ["mbp", "old"], panel: reconnect() }, n),
+    "Reconnect a runner, local factory": (n) => poolCard("docker", { keys: ["mbp", "old"], panel: reconnect(true) }, n),
     "No pool: config unreadable": () => P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"] })),
     Loading: () => loading("Loading the runners…"),
     Error: () => errorBox("Could not load the runners: the API did not answer."),

@@ -81,6 +81,12 @@ def config_file() -> Path:
     return REPO_ROOT / "fact.yaml" if runs_from_checkout() else runner_home() / "fact.yaml"
 
 
+def overlay_file(env: str) -> Path:
+    """Path of the overlay read over `config_file()` when `FACT_ENV` is `env`: `fact.<env>.yaml` beside it."""
+    base = config_file()
+    return base.with_name(f"{base.stem}.{env}{base.suffix}")
+
+
 def reads_runner_home() -> bool:
     """Whether the settings are the runner home's `fact.yaml` (`fact runner join`), which the runner reads again."""
     return config_file().resolve().parent == runner_home().resolve()
@@ -233,15 +239,13 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,  # noqa: ARG003
         file_secret_settings: PydanticBaseSettingsSource,  # noqa: ARG003
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        base = config_file()
-        overlay = base.with_name(f"{base.stem}.{_resolve_env()}{base.suffix}")
         # Highest priority first. Missing YAML files are skipped by YamlConfigSettingsSource.
         return (
             init_settings,
             EnvSettingsSource(settings_cls),
             DotEnvSettingsSource(settings_cls, env_file=_dotenv_path()),
-            _ExpandingYamlSource(settings_cls, yaml_file=overlay),
-            _ExpandingYamlSource(settings_cls, yaml_file=base),
+            _ExpandingYamlSource(settings_cls, yaml_file=overlay_file(_resolve_env())),
+            _ExpandingYamlSource(settings_cls, yaml_file=config_file()),
         )
 
 

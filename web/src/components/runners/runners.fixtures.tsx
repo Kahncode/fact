@@ -72,6 +72,8 @@ export const PROJECT = {
 export interface State {
   pools: Pool[];
   calls: string[];
+  /** The factory is one run by `fact dev`. */
+  local?: boolean;
 }
 
 export function serve(state: State) {
@@ -84,6 +86,7 @@ export function serve(state: State) {
       response(200).json({
         fact_version: "0.15.0",
         factory_sha: SHA,
+        local_factory: state.local ?? false,
         open: [],
         telemetry: NO_TELEMETRY,
         agents: AGENTS,

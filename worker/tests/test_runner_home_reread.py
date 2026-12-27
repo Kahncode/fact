@@ -69,7 +69,8 @@ def test_an_unchanged_home_is_read_again_only_every_read_again_s(home: Path) -> 
 
 
 @pytest.mark.parametrize(
-    "change", ["fact.yaml", ".env", "pools/acme.docker.env added", "pools/acme.docker.env removed"]
+    "change",
+    ["fact.yaml", "fact.local.yaml added", ".env", "pools/acme.docker.env added", "pools/acme.docker.env removed"],
 )
 def test_a_home_file_changed_added_or_removed_is_read_at_the_next_look(home: Path, change: str) -> None:
     _write_home(home, {"acme/docker": "tok-acme"})
@@ -82,6 +83,8 @@ def test_a_home_file_changed_added_or_removed_is_read_at_the_next_look(home: Pat
 
     if change == "fact.yaml":
         _write_home(home, {"acme/docker": "tok-acme", "beta/box": "tok-beta"})
+    elif change == "fact.local.yaml added":  # a checkout's, which `fact runner join --dev` writes
+        (home / "fact.local.yaml").write_text("runner: {slots: 2}\n", encoding="utf-8")
     elif change == ".env":
         (home / ".env").write_text("FACT_POOL_TOKEN_1=tok-acme\nSHARED=1\n", encoding="utf-8")
     elif change.endswith("added"):
@@ -141,6 +144,20 @@ async def test_new_slots_wake_the_heartbeat_alone(home: Path) -> None:
     assert pools.machine.size == 3  # noqa: PLR2004
     assert await _woken(heartbeat)
     assert not await _woken(config)  # no pool added: no project to load
+
+
+async def test_a_token_replaced_in_the_env_file_is_sent_from_the_next_read(home: Path) -> None:
+    _write_home(home, {"acme/docker": "tok-acme"})
+    settings = Settings()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_answer)) as http:
+        set_credential(http, settings, "pc")
+        pools = RunnerPools(settings, None)
+        pools.start()
+        _write_home(home, {"acme/docker": "tok-new"})  # joined again with a new token: the same entry
+
+        assert not await read_again(pools, http, "pc", Settings)
+
+        assert http.headers["Authorization"] == "Bearer tok-new"
 
 
 async def test_a_woken_advertiser_beats_at_once_not_at_its_next_heartbeat() -> None:

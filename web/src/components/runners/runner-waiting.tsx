@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Callout } from "@/components/ui/callout";
 import type { Where } from "@/lib/runner-setup";
 import type { Runner, RunType } from "@/lib/runners";
@@ -32,7 +34,8 @@ function ProjectLoad({ runner }: { runner: Runner }) {
   );
 }
 
-function NothingYet({
+/** What to check when none connects to a hosted factory: the runner's service, a server's session, Docker. */
+export function HostedTroubleshooting({
   where,
   account,
   runType,
@@ -43,55 +46,51 @@ function NothingYet({
 }) {
   const server = where === "server";
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-xs text-sage-ink">Troubleshooting</summary>
-      <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
-        <li>
-          Run <code>fact runner status</code>
-          {server && (
-            <>
-              {" "}
-              as <code>{account}</code>
-            </>
-          )}
-          : it says whether the runner is running and what it misses. <code>fact runner start</code>{" "}
-          starts it.
-        </li>
+    <>
+      <li>
+        Run <code>fact runner status</code>
         {server && (
-          <li>
-            It says there is no systemd user session: type <code>exit</code> to go back to your own
-            account, run the server setup again, then the two commands after it.
-          </li>
+          <>
+            {" "}
+            as <code>{account}</code>
+          </>
         )}
-        {runType === "docker" && (
-          <li>
-            Run <code>docker ps</code>. If it fails,{" "}
-            {server ? (
-              <>
-                the Docker of <code>{account}</code> is not running: type <code>exit</code> to go
-                back to your own account, run the server setup again, then the two commands after
-                it.
-              </>
-            ) : (
-              "start Docker."
-            )}
-          </li>
-        )}
-      </ul>
-    </details>
+        : it says whether the runner is running and what it misses. <code>fact runner start</code>{" "}
+        starts it.
+      </li>
+      {server && (
+        <li>
+          It says there is no systemd user session: type <code>exit</code> to go back to your own
+          account, run the server setup again, then the two commands after it.
+        </li>
+      )}
+      {runType === "docker" && (
+        <li>
+          Run <code>docker ps</code>. If it fails,{" "}
+          {server ? (
+            <>
+              the Docker of <code>{account}</code> is not running: type <code>exit</code> to go back
+              to your own account, run the server setup again, then the two commands after it.
+            </>
+          ) : (
+            "start Docker."
+          )}
+        </li>
+      )}
+    </>
   );
 }
 
 export function RunnerWaiting({
   connected,
-  where,
-  account,
-  runType,
+  waiting,
+  children,
 }: {
   connected: Runner | undefined;
-  where: Where;
-  account: string;
-  runType: RunType;
+  /** What it waits for, and how long it takes. */
+  waiting: string;
+  /** Troubleshooting's list items, for when nothing comes. */
+  children: ReactNode;
 }) {
   if (connected) {
     return (
@@ -106,10 +105,11 @@ export function RunnerWaiting({
   }
   return (
     <>
-      <Waiting>
-        Waiting for your runner to connect. It takes about a minute once the commands are done.
-      </Waiting>
-      <NothingYet where={where} account={account} runType={runType} />
+      <Waiting>{waiting}</Waiting>
+      <details className="text-sm">
+        <summary className="cursor-pointer text-xs text-sage-ink">Troubleshooting</summary>
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">{children}</ul>
+      </details>
     </>
   );
 }

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 import temporal_server
+from fact.cli import dev_setup
 from fact.cli.cleanup import run_cleanup
 from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, DevLock
@@ -110,6 +111,7 @@ def test_every_old_version_stays_when_temporal_cannot_be_started(
     stopped: Settings, source: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(shutil, "which", lambda _name: None)
+    monkeypatch.setattr(dev_setup, "tools_dir", lambda: source / "no-tools")
     lines: list[str] = []
 
     run_cleanup(stopped, Report(dry_run=False, echo=lines.append), None, repo=source)

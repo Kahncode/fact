@@ -102,6 +102,26 @@ test("a machine already running a runner gets the join line alone", async () => 
   expect(state.calls).toEqual(["token Runner 4"]); // the same token, not a second one
 });
 
+test("a local factory gives the command of fact dev's runner alone, with nothing to install", async () => {
+  const state: State = { pools: [pool()], calls: [], local: true };
+  serve(state);
+  renderWithRouter(<RunnersSection project={PROJECT} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Connect a runner" }));
+  const panel = await screen.findByRole("region", { name: "Connect a runner to acme / default" });
+
+  expect((await within(panel).findByLabelText("The command")).textContent).toBe(
+    `uv run fact runner join --dev --pool acme/default --token ${TOKEN}`,
+  );
+  expect(
+    within(panel)
+      .getAllByRole("heading")
+      .map((h) => h.textContent),
+  ).toEqual(["Connect a runner to acme / default", "Join this pool", "Waiting for your runner"]);
+  expect(within(panel).queryByRole("radio")).not.toBeInTheDocument();
+  expect(panel).toHaveTextContent("uv run fact dev");
+  expect(panel).not.toHaveTextContent(/fact runner (start|status)/);
+});
+
 test("a token waiting to connect opens Connect a runner from its row, a new token taking its place", async () => {
   const state: State = { pools: [pool()], calls: [] };
   serve(state);

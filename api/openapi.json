@@ -15951,6 +15951,10 @@
             "title": "Factory Sha",
             "type": "string"
           },
+          "local_factory": {
+            "title": "Local Factory",
+            "type": "boolean"
+          },
           "open": {
             "items": {
               "$ref": "#/components/schemas/OpenVersionOut"
@@ -15975,6 +15979,7 @@
         "required": [
           "fact_version",
           "factory_sha",
+          "local_factory",
           "open",
           "telemetry",
           "agents"

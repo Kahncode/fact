@@ -45,6 +45,7 @@ function serveProjects() {
       response(200).json({
         fact_version: "0.4.1",
         factory_sha: SHA,
+        local_factory: false,
         open: [],
         telemetry: NO_TELEMETRY,
         agents: AGENTS,
