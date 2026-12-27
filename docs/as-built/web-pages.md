@@ -58,10 +58,8 @@ Plan and Chat, on every card, start the chat with the click ([Starting a chat](#
 
 ### Refusals
 
-The card of a refusal says whose problem it is, by the refusal's class. A project's own refused version has none: it is in the project's banner. The cause and its subject are read from the notification's key, so the error's text is never parsed.
+The card of a refusal says whose problem it is, by the refusal's class. A `project` or an `access` refusal has none: it is in the [project's banner](project-problems.md#the-banner). The cause and its subject are read from the notification's key, so the error's text is never parsed.
 
-- `project` leads to the file and line at the refused commit, with **Fix with AI** first for an admin. In fact, it starts an AI edit whose first message holds the whole error, the commit and the factory's fact version. With the person's agent, the prompt holds the same.
-- `access` leads to the project's Settings.
 - `factory` says that no change in a project fixes it and what whoever runs the factory must do. A missing harness also links the project's config, which could name another.
 - `machine` names the runner and its pool, says that no change in `.fact/` fixes it and what to do on that machine, and an admin's **Open Runners** leads to the project's Runners.
 

@@ -44,6 +44,8 @@ A refused version's file is linked at the refused commit, or on the home's defau
 
 A line's actions are an admin's, except a red branch's **Plan**, for whoever may write. It starts a chat on the failed checks with the click, or opens the one still open on the same checks (`home/plan-red-branch.tsx`).
 
+**Fix with AI** (`needs-you/fix-with-ai.tsx`) starts an AI edit whose first message holds the whole error, the commit when known and the factory's fact version. With the person's agent, the prompt holds the same.
+
 ## Stored as notifications
 
 Each problem is also stored as a notification, so that what reads every project's problems does it in a query or two: Home's rows, the devices and [`starved`](projects.md#a-starved-project). No Inbox lists one, open or resolved, and no count holds it (`fact.api.project_problem_items.is_problem`): not the Inbox tab, a project's Home, `needs-you-counts` or Insights' human actions.
@@ -78,7 +80,7 @@ The same pass sends the daily budget's warning: once a project's spend of the da
 
 ## Home's row
 
-`GET /api/v1/problems-to-fix` returns one row for each project the person's pages list that has a problem to fix, the most severe project first: the headline and severity of its most severe one, how many more problems the project has, and since when. `fact.api.project_problems.has_row` alone decides which problems count as one to fix, beside the rule for their severity. "More" counts every other problem, a pause included, as the banner's "+2 more" does.
+`GET /api/v1/problems-to-fix` returns one row for each project the person's pages list that has a problem to fix, the most severe project first: the headline and severity of its most severe one, how many more problems the project has, and since when. `fact.api.project_problems.has_row` alone decides which problems count as one to fix, beside the rule for their severity: `config_refused`, `access_refused`, `no_runner`, `pool_misconfigured`, `default_branch_red`, and a `runner_problem` while it is an error. "More" counts every other problem, a pause included, as the banner's "+2 more" does.
 
 It takes three queries at most, whatever the number of projects (`fact.api.project_problem_rows`). Home's Overview and Home's Inbox show the rows first, in the Inbox under **All** and its severity's filter, and count each as one. The row links to the project.
 
@@ -123,7 +125,7 @@ A `machine` refusal becomes a `runner_problem` item of the project whose pool th
 
 A refused machine can serve several pools of the project. It takes no work of the pool its refusal names and of the pools its heartbeat holds, and counts as working in its others: Docker down on a machine that also serves a `local` pool stops only its Docker pool. When the refusal names no pool and the machine holds none, it takes no work of any.
 
-A machine that disconnects with its refusal open is in no pool's list any more. Its problem is judged on the pool the refusal names; when it names none, it is an error only while no runner of any of the project's pools can work.
+A machine that disconnects with its refusal open is in no pool's list any more. Its problem is judged on the pools its refusals name; when they name none, it is an error only while no runner of any of the project's pools can work.
 
 ### Resolving a refusal
 
