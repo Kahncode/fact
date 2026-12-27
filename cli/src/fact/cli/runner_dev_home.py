@@ -16,7 +16,7 @@ from fact.cli.use import copy_to_pins
 from fact.core.atomic_files import write_whole
 from fact.core.runner_home import runner_home
 from fact.core.runner_settings import RunnerSettings
-from fact.core.settings import AppEnv, Settings, config_file, overlay_file
+from fact.core.settings import REPO_ROOT, AppEnv, Settings, config_file, overlay_file
 
 SECTION = "runner"
 
@@ -60,7 +60,7 @@ def dev_home(settings: Settings) -> DevHome:
     if source is None:
         msg = "`fact dev` is not running, and --dev sets up its runner: start `uv run fact dev`, then run this again"
         raise HomeError(msg)
-    if source.name and source.resolve() != home.folder.resolve():
+    if source.name and source.resolve() != REPO_ROOT.resolve():
         msg = f"`fact dev` runs from {source}: run this command there"
         raise HomeError(msg)
     return home

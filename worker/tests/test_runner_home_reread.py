@@ -100,28 +100,34 @@ class _StopError(Exception):
     pass
 
 
+@pytest.mark.parametrize("while_loading", [False, True])  # joined before the runner looks, as its projects load
 async def test_a_pool_joined_while_it_runs_is_read_within_a_look_and_wakes_its_heartbeat_and_config_round(
-    home: Path,
+    home: Path, *, while_loading: bool
 ) -> None:
     _write_home(home, {"acme/docker": "tok-acme"})
     looks: list[float] = []
 
+    def join() -> None:
+        _write_home(home, {"acme/docker": "tok-acme", "beta/box": "tok-beta"})
+
     async def sleep(seconds: float) -> None:  # one look: `join` writes the home before it, the next one stops
         looks.append(seconds)
-        if len(looks) == 1:
-            _write_home(home, {"acme/docker": "tok-acme", "beta/box": "tok-beta"})
-        else:
+        if len(looks) > 1:
             raise _StopError
+        if not while_loading:
+            join()
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(_answer)) as http:
-        settings = Settings()
+        watch, settings = HomeWatch(home, 0.0), Settings()
         set_credential(http, settings, "pc")
         pools = RunnerPools(settings, None)
         pools.start()
+        if while_loading:
+            join()
         heartbeat, config = Wake(), Wake()
         wakes = Wakes(heartbeat=heartbeat, config=config)
         with pytest.raises(_StopError):
-            await keep_reading(pools, http, "pc", Settings, wakes=wakes, home=home, sleep=sleep, clock=lambda: 0.0)
+            await keep_reading(pools, http, "pc", Settings, wakes=wakes, watch=watch, sleep=sleep, clock=lambda: 0.0)
 
     assert pools.served == ["acme/docker", "beta/box"]  # read with the clock still at its start
     assert all(seconds <= 1 for seconds in looks)

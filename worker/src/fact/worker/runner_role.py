@@ -47,6 +47,7 @@ connects to Temporal with a JWT the API issues and replaces it before it expires
 
 import asyncio
 import os
+import time
 from collections import ChainMap
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
@@ -58,7 +59,7 @@ from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.logging import configure_logging, get_logger
 from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import default_machine_id, runner_headers
-from fact.core.settings import Settings, get_settings
+from fact.core.settings import Settings, config_file, get_settings
 from fact.worker.bases import Bases
 from fact.worker.builtin_versions import builtin_versions
 from fact.worker.capacity import Advertiser
@@ -77,7 +78,7 @@ from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
 from fact.worker.route_holds import release_route_holds
 from fact.worker.run_github import api_github
-from fact.worker.runner_config import Reissue, Wakes, checked_settings, keep_reading
+from fact.worker.runner_config import HomeWatch, Reissue, Wakes, checked_settings, keep_reading
 from fact.worker.runner_pools import RunnerPools, pools_problem
 from fact.worker.runner_rounds import config_rounds
 from fact.worker.runners import LocalRunner
@@ -180,9 +181,9 @@ def _log_started(
 
 async def run_runner(generation: str | None = None, options: RunnerOptions | None = None) -> None:
     options = options or RunnerOptions()
-    settings = get_settings()
-    configure_logging(settings.env)
-    settings = checked_settings(settings, os.environ)
+    watch = HomeWatch(config_file().parent, time.monotonic())  # before the read: no later change is missed
+    configure_logging(get_settings().env)
+    settings = checked_settings(get_settings(), os.environ)
     if problem := pools_problem(settings, options.pools):
         raise ValueError(problem)
     # each pool's token, never the factory's credential
@@ -247,7 +248,13 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         )
         # it reads its pools again: one joined or left with no restart, advertised and loaded at once
         reading = keep_reading(
-            pools, http, machine_.id, type(settings), reissue=reissue, wakes=Wakes(advertiser.woken, versions.woken)
+            pools,
+            http,
+            machine_.id,
+            type(settings),
+            reissue=reissue,
+            wakes=Wakes(advertiser.woken, versions.woken),
+            watch=watch,
         )
         stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(reading))
         stack.push_async_callback(versions.aclose)

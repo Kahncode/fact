@@ -33,7 +33,8 @@ from fact.core.runner_home import pool_env_file, runner_home
 from fact.core.runner_settings import RunType
 from fact.core.settings import get_settings
 
-DEV_WAIT_S = 60.0  # how long `join --dev` waits: with its first pool, `fact dev` starts its runner first
+# how long `join --dev` waits: `fact dev` starts its runner for the first pool, which takes a minute with no GitHub App
+DEV_WAIT_S = 90.0
 JOIN_WAIT_S = 15.0  # how long `join` waits for a running runner to connect its pool: it reads the home within a second
 NOTHING_GIVEN = "without a terminal to ask in, name what to change: --slots, --type or --env-file"
 ALL_POOLS = Option[str | None](None, "All pools", "slots, harnesses, sign-ins shared by every pool")

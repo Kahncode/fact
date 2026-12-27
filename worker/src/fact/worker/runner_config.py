@@ -137,12 +137,17 @@ async def keep_reading(  # noqa: PLR0913
     *,
     reissue: Reissue | None = None,
     wakes: Wakes | None = None,
-    home: Path | None = None,
+    watch: HomeWatch | None = None,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> None:
-    """`read_again` once a file of `home` (the settings' folder) changed, or `READ_AGAIN_S` passed, until canceled."""
-    watch = HomeWatch(home or config_file().parent, clock())
+    """
+    `read_again` once a settings file changed, or `READ_AGAIN_S` passed, until canceled.
+
+    `watch` is the one made before the settings were first read (default: from now): the runner loads its projects
+    in between, for minutes at times, and a pool joined meanwhile is then read at the first look.
+    """
+    watch = watch or HomeWatch(config_file().parent, clock())
     while True:
         await sleep(LOOK_S)
         if not watch.due(clock()):

@@ -220,7 +220,7 @@ With `--dev`, `join` and `configure` set up `fact dev`'s own runner. They ask th
 
 They differ from the plain commands so:
 
-- the API is the settings' own, and no service is installed or started: `join` waits up to 60 s for the pool to connect, as `fact dev` starts its runner for the first one;
+- the API is the settings' own, and no service is installed or started: `join` waits up to 90 s for the pool to connect, as `fact dev` starts its runner for the first one, which takes a minute more without a GitHub App;
 - `fact dev` must be running, from this same checkout (its lock file names it); otherwise they say so and change nothing. Why the same: each write replaces the pins' copies, so another worktree's `.env` would take the place of the factory's;
 - a sign-in is for every local project, so `--env-file` is refused and `configure --dev` asks only how a pool runs;
 - any Docker is taken, a system daemon on Linux included.

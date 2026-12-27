@@ -11,7 +11,7 @@ from dotenv import dotenv_values
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.harness_setup import CLAUDE
 from fact.cli.runner_dev_home import with_section
-from fact.core.settings import Settings
+from fact.core.settings import REPO_ROOT, Settings
 from runner_home_fakes import FakeService, api, docker_info, home, service  # noqa: F401 - fixtures
 from runner_join_fakes import CLAUDE_TOKEN, Person, _run, machine, person  # noqa: F401 - fixtures
 
@@ -32,9 +32,9 @@ def checkout(home: Path, settings: Settings) -> Path:  # noqa: ARG001 - `home` f
 
 
 @pytest.fixture
-def running(checkout: Path, settings: Settings) -> Iterator[None]:
+def running(settings: Settings) -> Iterator[None]:
     """Hold the lock as the `fact dev` of the checkout does."""
-    lock = DevLock(settings.data_dir / LOCK_NAME, source=checkout)
+    lock = DevLock(settings.data_dir / LOCK_NAME, source=REPO_ROOT)
     lock.acquire()
     yield
     lock.release()
