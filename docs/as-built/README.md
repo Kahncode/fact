@@ -87,7 +87,7 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | Images and deployment | `docker/`, `deploy/`, `.railway/` | The images, fact's Temporal server and the Railway project as code. |
 | Brand sources | `brand/` | The avatar, the share image and the pencil masks' sources. |
 | Agent tooling | `.claude/` | The settings enabling the `kahnclaude` plugin. |
-| tare | [Kahncode/tare](https://github.com/Kahncode/tare) | External: the codebase metrics dashboard. fact only runs its GitHub Action once a day, at tare's `main`, and nothing imports it. |
+| tare | [Kahncode/tare](https://github.com/Kahncode/tare) | External: the codebase metrics dashboard. fact only runs its GitHub Action once a day, at tare's `main`, and nothing imports it. The monthly `code_health_report` scheduled task reads its records from the branch `tare-data`. |
 
 ## Package Dependencies
 
