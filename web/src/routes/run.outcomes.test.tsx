@@ -125,6 +125,7 @@ test("the task's newest run, failed, starts the task again with Run now", async 
     hold: null,
     hold_detail: "",
     failed_runs: 1,
+    waits_on_hidden: false,
     task_hold: null,
     task_hold_detail: "",
     body: "",

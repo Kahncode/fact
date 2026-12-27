@@ -41,15 +41,19 @@ def decide(
     waiting: Sequence[Waiting], known: Sequence[str], shown: Sequence[str], view: InView, now: datetime
 ) -> Decision:
     """Return what the device that knows `known` and holds a notification of `shown` is sent now."""
-    keys = {each.key for each in waiting}
+    keys = {key for each in waiting for key in each.keys}
     kept = keys.intersection(known)
-    due = [each for each in waiting if each.key not in kept and (each.chat_run_id or each.since + WAITS_FOR <= now)]
+    due = [
+        each
+        for each in waiting
+        if not kept.issuperset(each.keys) and (each.chat_run_id or each.since + WAITS_FOR <= now)
+    ]
     if any(not _before_them(each, view) for each in due):
-        everything = [each.key for each in waiting]
+        everything = [key for each in waiting for key in each.keys]
         return Decision(everything, everything, _message(waiting, alert=True), alert=True)
-    kept |= {each.key for each in due}
-    counted = [each for each in waiting if each.key in kept]
-    left = [each.key for each in counted]
+    kept |= {key for each in due for key in each.keys}
+    counted = [each for each in waiting if not kept.isdisjoint(each.keys)]
+    left = [key for each in counted for key in each.keys if key in kept]
     if not set(shown) - keys:
         return Decision(left, list(shown))
     return Decision(left, left, _message(counted, alert=False))

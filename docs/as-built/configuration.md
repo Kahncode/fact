@@ -20,6 +20,8 @@ From lowest to highest priority:
 
 `FACT_ENV` (`local`, `test`, `dev`, `production`) picks the overlay file and defaults to `local`. The hosted factory's overlay is `fact.production.yaml`.
 
+The `local` overlay, `fact.local.yaml`, is git-ignored: it holds what is one machine's own, its runner's pools, slots and harnesses, and any setting its owner overrides. `fact runner join --dev` and `configure --dev` write its `runner` section, and no command writes `fact.yaml`, which holds only the defaults every factory shares. A pin has its own copy ([pinning](factory-cli.md#pinning-the-factory)).
+
 `FACT_CONFIG` names another `fact.yaml`. The overlay and `.env` are read from the same folder, whichever file is used. Tests unset it, so they always read the checkout's own file.
 
 Without `FACT_CONFIG`, the file is the repository root's when fact runs from a checkout, and the runner home's when it was installed ([runners](runners.md)).
@@ -46,7 +48,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `session_secret` | Signs the UI's session cookie outside dev, and derives the key pair that signs what [devices](gates-and-notifications.md#on-a-device) are sent. |
 | `service_token` | The credential of the hosted task sync. |
 | `temporal_jwt_key` | The RSA key the API signs runners' Temporal JWTs with; unset, it issues none. |
-| `projects` | Deprecated: imported once into the registry at the API's start, in a dev environment only. |
+| `projects` | Deprecated: imported once into the registry at the API's start, in a dev environment only. The committed `fact.yaml` lists none. |
 
 ### Sections
 
@@ -66,8 +68,9 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `supabase` | `url`, `audience`, `publishable_key` of the hosted sign-in, and `secret_key`, with which an invitation creates the account ([auth](auth.md#invitations)). |
 | `email` | `resend_api_key` and `sender` (`fact <no-reply@sofact.dev>`) of the email fact sends itself, an invitation. Without the key, none. |
 | `sentry`, `posthog` | Error reports and analytics; nothing is sent while they are unset ([observability](observability.md)). |
-| `claude` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05, `usage_source` `stream` or `login`. The reserve covers a Codex subscription too ([usage watch](runner-pools.md#usage-watch)). |
-| `runner` | `slots`: how many runs this machine takes at once, 1 by default. `pools`: the pools its runner serves, each with its token and how it runs it ([runners](runners.md)). `harnesses`: those fact ships that the machine runs (`claude-code`, `codex`, `pi`), as ticked in `fact runner join`. |
+| `claude` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05, `usage_source` `stream` or `login`: the share of each window of the Claude account left to the person ([usage watch](runner-pools.md#usage-watch)). |
+| `codex` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05: the same for the Codex account. |
+| `runner` | `slots`: how many runs this machine takes at once, 1 by default. `pools`: the pools its runner serves, each with its token and how it runs it ([runners](runners.md)). `harnesses`: those fact ships that the machine runs (`claude-code`, `codex`, `pi`), as ticked in `fact runner join`. The committed `fact.yaml` sets none of them. |
 
 There is no factory-wide cap on runs. A pool may state its own, `max_concurrent_runs`; without one, its runners' free slots alone limit it ([slots](scheduler.md#slots)). A pool belongs to one project.
 
@@ -75,7 +78,7 @@ A project's config that declares two pools of one name is refused. So are two `r
 
 ### Runner-local settings
 
-`runner.*`, `claude.*`, `worker.keep_awake` and `sentry.report_errors` are read only by `fact runner`, from the configuration of the machine it runs on. The API never reads them, so the hosted factory's values do nothing for a runner elsewhere.
+`runner.*`, `claude.*`, `codex.*`, `worker.keep_awake` and `sentry.report_errors` are read only by `fact runner`, from the configuration of the machine it runs on. The API never reads them, so the hosted factory's values do nothing for a runner elsewhere.
 
 How a machine runs a pool is the runner's own choice, so a project's config never reaches into another person's machine.
 
@@ -180,4 +183,4 @@ The stage settings and `step_defaults` travel in the run's input, so workflow co
 
 `schedules/<name>.yaml` is one scheduled task, named by the file. It has a `title`, a 5-field `cron` read in UTC, the `workflow` to run, and exactly one of `prompt` (a file of `prompts/`) or `body`.
 
-`priority` (`high`), `type` (`chore`), `complexity` (`standard`) and `enabled` (true) are optional. The default is high because people rely on a scheduled task coming at its time. Firing is in [internal tasks](internal-tasks.md).
+`priority` (`high`), `type` (`chore`) and `complexity` (`standard`) are optional. The default is high because people rely on a scheduled task coming at its time. Firing is in [internal tasks](internal-tasks.md).

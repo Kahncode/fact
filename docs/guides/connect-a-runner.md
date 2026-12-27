@@ -127,10 +127,25 @@ A running runner serves a pool joined later within seconds, without a restart: `
 
 **To change anything later**, run `fact runner configure`. It asks what to configure:
 
-- **All pools**, the default: how many runs this machine takes at once, which harnesses it runs, and the sign-ins every pool shares.
+- **All pools**, the default: how many runs this machine takes at once, which harnesses it runs, the sign-ins every pool shares, and how much of each subscription is left to you.
 - One pool, by name: how this machine runs it, and its own sign-ins, such as another Claude account for that project. Removing a pool's own sign-in puts it back on the shared one.
 
 `fact runner configure <project>/<pool>` goes straight to that pool, and `fact runner configure --slots 6` changes the slots alone. The runner applies a change at once, with no restart.
+
+**The usage reserve is the share of your subscription fact leaves you.** With a reserve of 10%, the runner pauses its pools once 90% of a usage window is used, until that window resets; tasks already running go on. Claude and Codex each have their own, 10% of the five-hour window and 5% of the weekly one by default. To change them, run `fact runner configure`, choose **All pools**, and answer in percent after the sign-ins. A runner already running applies the change within seconds, but a pause already set keeps its end: **Resume** the pool to end it sooner. `fact runner status` shows the reserves. An API key has no usage window, so no reserve.
+
+They are kept in the runner home's `fact.yaml`, as shares from 0 to 1:
+
+```yaml
+claude:
+  reserve:
+    five_hour: 0.1
+    weekly: 0.05
+codex:
+  reserve:
+    five_hour: 0.1
+    weekly: 0.05
+```
 
 What `join` is told is not asked: `--type local` runs the pool on the machine itself instead of in containers, `--slots <n>` sets how many runs go at once, and `--env-file <path>` gives a file of secrets to that pool alone. `--yes` asks nothing. Secrets go in the runner home's `.env`, or in the pool's own file, which wins over it. `--no-service` runs the runner in the foreground instead.
 
@@ -142,7 +157,7 @@ To try it, press **Run now** on a task of the project: its run page shows the st
 
 **The `fact` command is updated by hand.** `fact runner update` brings it to the factory's version. `fact runner status` says when it is needed, and so do `join` and `configure`. It runs while runs are going on and interrupts none: only the launcher is replaced, and the runner's workers keep running. A `fact` installed before this command existed needs the install line above once more, with `--force`. An older `fact`, whose update stopped the runner, still does on its own update, and refuses while runs are going on unless `--force`; from the next update on, the runs carry on.
 
-**A missing or refused credential pauses the pool.** The runner serves the project whatever secrets it holds. A step that needs one it lacks, or whose credential the provider refuses, pauses the pool, and one item in the Inbox names the machine and what it lacks. Run `fact runner configure` on that machine for a harness's, or add a script's secret to the runner home's `.env` or the pool's own file, then **Resume** the pool: the runs that waited go on.
+**A missing or refused credential pauses the pool.** The runner serves the project whatever secrets it holds. A step that needs one it lacks, or whose credential the provider refuses, pauses the pool, and the project's banner names the machine and what it lacks. Run `fact runner configure` on that machine for a harness's, or add a script's secret to the runner home's `.env` or the pool's own file, then **Resume** the pool: the runs that waited go on.
 
 **Pool tokens are its only credentials.** It refuses to start while its `.env` or environment holds `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_PRIVATE_KEY` or `FACT_GITHUB_APP_PRIVATE_KEY_PATH`.
 

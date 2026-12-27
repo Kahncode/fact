@@ -7,6 +7,8 @@ Each reads its candidates alone, by what the mirror stores of them (`fact.api.mi
 - A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue
   done, so it adds `fact:needs-human` and comments which reference it is, once per reference (`held_for`); a person
   releases it by removing the label (Run now stays off while the reference is listed in `blocked_by`).
+- A ready task waiting on a link GitHub shows it has but not what it names (`waits_on_hidden`) is held the same way, with a
+  comment that says so, once the pass has read the link again with a token that reaches every synced repository.
 - A `fact:ready` issue whose text is untrusted (`fact.core.tasks.issue_trust`) is held through the task hold
   (`fact.core.tasks.events.hold`, keeping `fact:ready`), with a comment naming who made it untrusted, how, and how a
   maintainer releases it; once per `<how>:<login>` (`trust_held_for`, cleared once it is trusted again), and never
@@ -20,7 +22,8 @@ from collections.abc import Callable
 from functools import partial
 
 import httpx
-from fact.api.mirror.compute import Rows, ancestors, dependencies, has_label, labels_name
+from fact.api.mirror import to_read
+from fact.api.mirror.compute import HELD_FOR_HIDDEN, Rows, ancestors, dependencies, has_label, labels_name
 from fact.api.mirror.conditions import blocked, marked_ready, running
 from fact.api.mirror.conditions import is_issue as is_issue_row
 from fact.api.mirror.conflicts import committed, is_conflict
@@ -41,7 +44,7 @@ from fact.core.task_mirror_models import MirroredTask, TaskLinkType
 from fact.core.tasks import GitHubIssuesSource, parse_key
 from fact.core.tasks.events import hold
 from fact.core.tasks.issue_trust import Distrust, untrusted_text
-from sqlalchemy import ColumnElement, func, not_, select
+from sqlalchemy import ColumnElement, func, not_, or_, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,6 +62,15 @@ def unreadable_text(task_key: str, ref: str) -> str:
         f"fact cannot tell whether {ref} is done: it is in {repo}, a repository no fact project syncs, so the "
         f"scheduler will not start this task on its own. To release {task_key}, remove "
         f"its `{NEEDS_HUMAN}` label."
+    )
+
+
+def hidden_text(task_key: str) -> str:
+    return (
+        f"fact will not start this task: GitHub shows that {task_key}, or a parent of it, waits on a blocker or a "
+        "sub-issue fact cannot see, in a repository no fact project syncs or the fact GitHub App does not reach. To "
+        "release it, remove that link, or give fact access to the repository (install the App on it and make it a "
+        f"project's task repository), then remove the task's `{NEEDS_HUMAN}` label."
     )
 
 
@@ -137,35 +149,55 @@ def _references(row: MirroredTask, rows: Rows) -> list[tuple[str, str]]:
     return found
 
 
-async def _unreadable(ctx: SyncContext) -> dict[str, str]:
-    """Return the ready tasks to hold, by key, each with the reference no project syncs."""
+async def _hidden_not_read(session: AsyncSession, ready: list[MirroredTask], rows: Rows) -> set[str]:
+    """
+    Return the tasks of `ready` waiting on a hidden link this pass did not read again, theirs or an ancestor's.
+
+    The pass listed each issue with one (`fact.api.sync.unannounced`): one still on the list was not read since.
+    """
+    chains = {row.key: {k.lower() for k in [row.key, *ancestors(row, rows)]} for row in ready if row.waits_on_hidden}
+    listed = await to_read.still_listed(session, set().union(*chains.values()))
+    return {key for key, chain in chains.items() if chain & listed}
+
+
+async def _unreadable(ctx: SyncContext, *, links_whole: bool) -> dict[str, str]:
+    """Return the ready tasks to hold, by key, each with the reference no project syncs, or `HELD_FOR_HIDDEN`."""
     session, synced = ctx.session, ctx.synced
-    names_any = has_link(*TaskLinkType)
+    names_any = or_(has_link(*TaskLinkType), MirroredTask.waits_on_hidden.is_(True))
     ready = await _ready(ctx, MirroredTask.trust == TRUSTED, not_(labels_name(NEEDS_HUMAN)), names_any)
+    if not links_whole:
+        ready = [row for row in ready if not row.waits_on_hidden]
     rows = await with_dependencies(session, ready)
+    not_read = await _hidden_not_read(session, ready, rows)
+    ready = [row for row in ready if row.key not in not_read]
     await learn(session, synced, {repo for row in ready for _, repo in _references(row, rows)})
-    found = {row.key: unreadable_reference(row, rows, synced) for row in ready}
+    found = {
+        row.key: HELD_FOR_HIDDEN if row.waits_on_hidden else unreadable_reference(row, rows, synced) for row in ready
+    }
     held_for = {row.key: (row.held_for or "").lower() for row in ready}
     return {key: ref for key, ref in found.items() if ref is not None and held_for[key] != ref.lower()}
 
 
-async def hold_unreadable(ctx: SyncContext) -> list[str]:
+async def hold_unreadable(ctx: SyncContext, *, links_whole: bool) -> list[str]:
     """
-    Hold each ready task waiting on an issue no project syncs, once per such issue; return their keys.
+    Hold each ready task waiting on an issue no project syncs, or GitHub does not show, once each; return their keys.
 
     None while this project's config cannot be read, or another's never was: which repositories nobody syncs is not
-    known.
+    known. `links_whole`: the pass read its to-read list with tokens that reach every synced repository. Without it no
+    task is held for a hidden link, which may be in one of them; the task waits all the same, and a later pass holds it.
     """
     held: list[str] = []
     session, app = ctx.session, ctx.app
     if ctx.synced.unreadable or await any_unread(session):
         return held
-    unreadable = await _unreadable(ctx)
+    unreadable = await _unreadable(ctx, links_whole=links_whole)
     await session.commit()  # no transaction is open while GitHub answers
     for key, ref in unreadable.items():
         try:
             await _writer(app, key).set_labels(key, add=[NEEDS_HUMAN], remove=[])
-            await _writer(app, key).comment(key, unreadable_text(key, ref))
+            await _writer(app, key).comment(
+                key, hidden_text(key) if ref == HELD_FOR_HIDDEN else unreadable_text(key, ref)
+            )
         except (GitHubError, httpx.HTTPError) as exc:
             log.warning("task_hold_failed", task_key=key, error=str(exc))
             continue

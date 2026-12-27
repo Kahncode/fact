@@ -3,6 +3,7 @@ import json
 
 import pytest
 from fact.core.github import GitHubApp, GitHubError
+from fact.core.github.app_repositories import LINK_READS
 from fact.core.github.pages import GitHubListTooLongError
 from fake_github_app import INSTALLATION_ID, FakeGitHub, clock, fake, gh, rsa_key  # noqa: F401 - fixtures
 
@@ -55,3 +56,27 @@ async def test_is_public_reads_the_repository_now(gh: GitHubApp, fake: FakeGitHu
 
     assert (private, public) == (False, True)
     assert fake.paths().count("GET /repos/Kahncode/fact") == len([private, public])  # read each time
+
+
+def _mints(fake: FakeGitHub) -> list[dict]:
+    return [json.loads(r.content) for r in fake.requests if r.url.path.endswith("/access_tokens")]
+
+
+async def test_links_token_reads_the_owners_repositories_alone(gh: GitHubApp, fake: FakeGitHub) -> None:
+    fake.installed = {"kahncode/fact", "kahncode/site"}
+
+    token = await gh.links_token("Kahncode/fact", ["Kahncode/site", "kahncode/fact", "other/lib"])
+
+    assert _mints(fake) == [{"repositories": ["fact", "site"], "permissions": LINK_READS}]
+    assert set(LINK_READS.values()) == {"read"}
+    assert (await gh.installation_token("Kahncode/fact")).token != token.token  # a write never gets it
+
+
+async def test_links_token_leaves_out_a_repository_the_app_no_longer_reaches(gh: GitHubApp, fake: FakeGitHub) -> None:
+    fake.installed = {"kahncode/fact", "kahncode/site"}
+    others = ["Kahncode/gone", "Kahncode/site"]
+
+    token = await gh.links_token("Kahncode/fact", others)
+
+    assert _mints(fake)[-1] == {"repositories": ["fact", "site"], "permissions": LINK_READS}
+    assert await gh.links_token("Kahncode/fact", others) is token  # kept: it is not refused again at each read

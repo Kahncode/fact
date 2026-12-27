@@ -7,9 +7,11 @@ for its own machine, a problem of its pool's project. It resolves its projects' 
 
 from http import HTTPStatus
 
+from fact.core.models import Notification
 from fastapi import FastAPI
 from httpx import AsyncClient
 from runner_github_env import runner_headers
+from sqlalchemy import select
 
 POOL, RESOLVE = "fact/docker", "/api/v1/runner/refusals/resolve"
 MACHINE = {
@@ -27,21 +29,21 @@ PROJECT |= {"file": ".fact/project.yaml", "line": 3}
 
 
 async def test_a_refusal_is_listed_with_its_class_and_every_other_notification_with_none(client: AsyncClient) -> None:
+    refusal = {**PROJECT, "class": "factory", "project": "fact"}  # a project's own is in its banner alone
     refused = {
         "notification_type": "error",
-        "project": "fact",
         "title": "refused",
-        "dedupe_key": "version_refused:fact:a:",
+        "dedupe_key": "factory_refused:harness:codex",
     }
     assert (
-        await client.post("/api/v1/notifications", json={**refused, "refusal": PROJECT})
+        await client.post("/api/v1/notifications", json={**refused, "refusal": refusal})
     ).status_code == HTTPStatus.CREATED
     other = {"notification_type": "error", "title": "something else", "dedupe_key": "other"}
     assert (await client.post("/api/v1/notifications", json=other)).status_code == HTTPStatus.CREATED
 
     listed = (await client.get("/api/v1/notifications")).json()["items"]
 
-    assert {n["dedupe_key"]: n["refusal"] for n in listed} == {"version_refused:fact:a:": PROJECT, "other": None}
+    assert {n["dedupe_key"]: n["refusal"] for n in listed} == {"factory_refused:harness:codex": refusal, "other": None}
 
 
 async def test_a_factory_problem_sent_again_after_it_was_resolved_is_back_in_the_inbox(
@@ -98,13 +100,15 @@ async def test_a_runner_refuses_and_resolves_with_no_project_only_its_own_machin
     ).status_code == HTTPStatus.NO_CONTENT
 
     fact = (await client.get("/api/v1/projects/fact")).json()
-    (listed,) = (await client.get("/api/v1/notifications", params={"resolved": "all"})).json()["items"]
-    assert (listed["dedupe_key"], listed["project_id"], listed["refusal"]) == (
+    async with app.state.sessions() as session:
+        refusals = Notification.dedupe_key.startswith("machine_refused:")
+        stored = (await session.scalars(select(Notification).where(refusals))).one()
+    assert (stored.dedupe_key, stored.project_id, stored.refusal) == (
         "machine_refused:fact:pc:docker",
         fact["id"],
         MACHINE,
     )
-    assert listed["resolved_at"] is not None
+    assert stored.resolved_at is not None
 
 
 async def test_a_runner_resolves_its_projects_refusals_and_only_refusals(app: FastAPI, client: AsyncClient) -> None:

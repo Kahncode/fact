@@ -82,8 +82,8 @@ def idea() -> Condition:
 
 
 def waits() -> Condition:
-    """Whether the row waits on a dependency not done."""
-    return not_(empty(MirroredTask.waiting_on))
+    """Whether the row waits on a dependency not done, or on a link GitHub does not show."""
+    return or_(not_(empty(MirroredTask.waiting_on)), MirroredTask.waits_on_hidden.is_(True))
 
 
 def blocked() -> Condition:

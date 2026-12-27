@@ -36,7 +36,7 @@ idle (`light_sessions.py`).
 It serves fact's built-in workflows for each of those projects whose `.fact/project.yaml` reads, apart from its own
 versions, so a refused `.fact/` leaves them served (`builtin_versions.py`). It reads its settings again within a second of a change to its home (`runner_config.keep_reading`): a pool `join`
 added is served, with its token on every call, advertised and its project loaded at once (its heartbeat and config
-round woken), and one `leave` removed is served no more (`runner_pools.py`), with no restart; slots, limits, type too.
+round woken), and one `leave` removed is served no more (`runner_pools.py`), with no restart; slots, limits, type and usage reserves too.
 
 Every token its commands need, and the identity its clones commit as, come from the API
 for its runs (`run_github.py`). Every call it makes to the API carries the pool token of each pool it serves and its
@@ -47,6 +47,7 @@ connects to Temporal with a JWT the API issues and replaces it before it expires
 
 import asyncio
 import os
+import time
 from collections import ChainMap
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
@@ -56,10 +57,9 @@ import httpx
 from fact.core import generations
 from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.logging import configure_logging, get_logger
-from fact.core.pools import pool_owner
 from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import default_machine_id, runner_headers
-from fact.core.settings import Settings, get_settings
+from fact.core.settings import Settings, config_file, get_settings
 from fact.worker.bases import Bases
 from fact.worker.builtin_versions import builtin_versions
 from fact.worker.capacity import Advertiser
@@ -78,13 +78,13 @@ from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
 from fact.worker.route_holds import release_route_holds
 from fact.worker.run_github import api_github
-from fact.worker.runner_config import Reissue, Wakes, checked_settings, keep_reading
+from fact.worker.runner_config import HomeWatch, Reissue, Wakes, checked_settings, keep_reading
 from fact.worker.runner_pools import RunnerPools, pools_problem
 from fact.worker.runner_rounds import config_rounds
 from fact.worker.runners import LocalRunner
 from fact.worker.sandbox_refresh import refresh_served
 from fact.worker.secrets import runner_secrets
-from fact.worker.serving_holds import ServingHolds, replaces_older
+from fact.worker.serving_holds import holds_of, replaces_older, serving_of
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
 from fact.worker.usage_watch import UsageWatch, bills_api
 from fact.worker.version_workers import Machine, VersionWorkers
@@ -181,9 +181,9 @@ def _log_started(
 
 async def run_runner(generation: str | None = None, options: RunnerOptions | None = None) -> None:
     options = options or RunnerOptions()
-    settings = get_settings()
-    configure_logging(settings.env)
-    settings = checked_settings(settings, os.environ)
+    watch = HomeWatch(config_file().parent, time.monotonic())  # before the read: no later change is missed
+    configure_logging(get_settings().env)
+    settings = checked_settings(get_settings(), os.environ)
     if problem := pools_problem(settings, options.pools):
         raise ValueError(problem)
     # each pool's token, never the factory's credential
@@ -193,7 +193,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool (no new run then)
         pools = runner_pools(settings, clients, options, generation=generation, holds=holds)
         machine_ = Machine(machine_id, pools.slots, pools=pools.pools)
-        unserved = ServingHolds(pools.served, replaces=replaces_older(settings, generation))
+        unserved = holds_of(pools, replaces=replaces_older(settings, generation))
         run_github = await api_github(http, settings.api_url, settings.github_api_url)  # None: the API has no App
         await start_runner_reports(settings, http, stack, run_github)  # fact's own bugs to the factory's Sentry
         local = LocalRunner(settings, github=run_github)
@@ -203,7 +203,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             settings.api_url,
             machine_.id,
             pools.served,
-            settings.claude,
+            lambda: pools.settings,  # as read last
             newest=lambda: False,
             # an API key alone bills the API: no Claude subscription to watch
             watch_claude=not all(bills_api(runner_secrets(pool)) for pool in (None, *pools.served)),
@@ -215,6 +215,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             machine_.slots,
             usage,
             holds=ChainMap(holds, pools.switching, unserved),  # ty: ignore[invalid-argument-type] - only its first mapping is ever written
+            serving_state=lambda pool: None if pool in holds or pool in pools.switching else unserved.state(pool),
             pools=pools.pools,
             harnesses=lambda: pools.settings.runner.harnesses,  # as read last
             record=heartbeat_path(settings.data_dir, generation),
@@ -247,16 +248,20 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         )
         # it reads its pools again: one joined or left with no restart, advertised and loaded at once
         reading = keep_reading(
-            pools, http, machine_.id, type(settings), reissue=reissue, wakes=Wakes(advertiser.woken, versions.woken)
+            pools,
+            http,
+            machine_.id,
+            type(settings),
+            reissue=reissue,
+            wakes=Wakes(advertiser.woken, versions.woken),
+            watch=watch,
         )
         stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(reading))
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
         await _make_current(clients, served, http, settings)
         await builtins.sync()  # each project's built-in workflows, whether its own load or not
-        unserved.started(
-            lambda pool: versions.workers.serves(pool_owner(pool)) and workers.serves(pool), advertiser.woken
-        )
+        unserved.started(serving_of(versions, workers), advertiser.woken)
         if generation is not None:  # through its start: `fact dev` keeps it, and stops what no run needs any more
             generations.mark_started(generations.generations_dir(settings.data_dir), generation)
         _log_started(settings, generation, machine_, served.projects)

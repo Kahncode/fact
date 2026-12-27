@@ -8,7 +8,7 @@ Everything that configures a project is code in its `.fact/` folder. The UI show
 
 Config lives in git in two sets that never share a file:
 
-- **Factory settings** (`fact.yaml`, overridden per deployment) hold what a deployment of fact decides: its machine and processes, its scheduler policy.
+- **Factory settings** (`fact.yaml`, overridden per deployment) hold what a deployment of fact decides: its machine and processes, its scheduler policy. Under `fact dev`, what belongs to one machine is in `fact.local.yaml`, never committed ([connecting a runner](connecting-a-runner.md#where-a-machines-own-settings-go)).
 - **Project config** (`.fact/`) holds how a project's tasks run.
 
 A project owns its config in its own source control. fact is a project of itself, so its own project config is its `.fact/` and never `fact.yaml`.

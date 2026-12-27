@@ -67,7 +67,7 @@ Each chart counts a day by what it is about, so a run can count on different day
 
 - **Merged**: a change set counts once, however many PRs it holds. Its merge time is its output row's last write: the row is written last when it is recorded merged, so no merge time has to be stored. It splits by whether someone acted on the run before the merge: a touch, an answered gate or a wait for review.
 - **Cost**: a run can span days, so its own total would put it all on one. The chart can therefore differ from the window's total cost.
-- **Human actions**: open gates, PRs ready for review, held tasks and errors. Each day also counts those still open at its end. A task with several counts several times, though the Inbox shows one row.
+- **Human actions**: open gates, PRs ready for review, held tasks and errors, but no [project problem](project-problems.md#stored-as-notifications). Each day also counts those still open at its end. A task with several counts several times, though the Inbox shows one row.
 
 ## One workflow
 
@@ -97,7 +97,7 @@ Why the first move: a run that loops takes several edges out of one stage (back 
 
 ## Project activity
 
-`GET /project-activity` answers, in one read, what Home's project cards, the Projects page and the open project switcher show: runs going, tasks next up (the [scheduler's](scheduler.md#preview) own answer), PRs merged on each of the last 7 UTC days, the latest merge, and the failed runs and known cost of those days. Here each PR counts, not each change set.
+`GET /project-activity` answers, in one read, what Home's project cards, the Projects page and the open project switcher show: runs going, tasks next up (the [scheduler's](scheduler.md#preview) own answer), PRs merged on each of the last 7 UTC days, the latest merge, and the failed runs (which no page shows) and known cost of those days. Here each PR counts, not each change set.
 
 ## From a count to its runs
 

@@ -4,8 +4,7 @@ import { useAgentStart } from "@/components/agent-prompt/use-agent-start";
 import { useChatStart } from "@/components/agent-prompt/use-chat-start";
 import { ActionError } from "@/components/ui/action-error";
 
-// Plan, on a red default branch (docs/spec/project-problems.md, Default branch red), of its banner line and its Inbox
-// card.
+// Plan, on a red default branch (docs/spec/project-problems.md, Default branch red), of its banner line.
 
 /**
  * Plan starts a new chat, its default message sent with the click with the failed checks as data, or opens the one
@@ -21,7 +20,6 @@ export function PlanRedBranch({
   title: string;
   detail: string;
 }) {
-  const checks = detail.replace(/\s*This item leaves the inbox[^\n]*$/, "");
   const chat = useChatStart(project);
   const plan = useAgentStart({
     label: "Plan",
@@ -29,10 +27,10 @@ export function PlanRedBranch({
     chat: {
       chat: "plan",
       message: `${title}. Find the cause and plan the fix.`,
-      attached: { source: "the failed checks", text: checks },
+      attached: { source: "the failed checks", text: detail },
     },
     inFact: () => {
-      chat.start({ chat: "plan" }, redBranchMessage(checks));
+      chat.start({ chat: "plan" }, redBranchMessage(detail));
     },
   });
   return (

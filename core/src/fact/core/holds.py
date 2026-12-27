@@ -11,6 +11,7 @@ Plain strings only, so workflow code (`fact.sdk`) can import this module.
 """
 
 NEEDS_HUMAN = "fact:needs-human"
+HIDDEN_BLOCKER = "a blocker fact cannot see"  # what a task waits on when GitHub shows no more of it
 # how a person releases a held task, in the UI's words
 RELEASE_HINT = "Reschedule the task from its Needs you card in fact (your inbox, or the task's page)"
 

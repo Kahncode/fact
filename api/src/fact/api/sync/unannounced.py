@@ -5,6 +5,7 @@ In the repositories the pass reads (`SyncContext.repos`):
 
 - An open ready issue whose trust is undecided (a permission lookup failed, or GitHub had not shown its `fact:ready`
   label event yet: `fact.api.mirror.trust`), so it runs at the next pass that can decide.
+- An open task with a link GitHub did not show: nothing tells when its repository comes within reach.
 - An issue whose state was never read.
 
 In any other:
@@ -43,14 +44,14 @@ async def list_unannounced(ctx: SyncContext) -> set[str]:
     """Put them on the list and commit; return their repositories, lower-cased."""
     session, repo, state = ctx.session, func.lower(MirroredTask.repo), MirroredTask.state
     mine = repo.in_([each.lower() for each in ctx.repos])
-    undecided = and_(
-        MirroredTask.minimal.is_(False), MirroredTask.trust.is_(None), state == "open", labels_name(READY_LABEL)
-    )
+    undecided = and_(MirroredTask.trust.is_(None), state == "open", labels_name(READY_LABEL))
+    hidden = or_(MirroredTask.hidden_blocker.is_(True), MirroredTask.hidden_sub_issue.is_(True))
+    again = and_(MirroredTask.minimal.is_(False), or_(undecided, hidden))
     moved = and_(MirroredTask.project == ctx.project, MirroredTask.minimal.is_(False))
     query = (
         select(MirroredTask.key, repo)
         .where(MirroredTask.repo.is_not(None), or_(state.is_(None), state != "closed"))
-        .where(or_(and_(mine, or_(undecided, state.is_(None))), and_(not_(mine), or_(moved, _named(ctx)))))
+        .where(or_(and_(mine, or_(again, state.is_(None))), and_(not_(mine), or_(moved, _named(ctx)))))
     )
     found = (await session.execute(query)).all()
     await to_read.add(session, [key for key, _ in found])

@@ -21,7 +21,7 @@ view grows without bound, and on the hosted factory crossed the database's egres
 from collections.abc import Collection, Iterable
 
 from fact.api.mirror.compute import Rows, labels_name
-from fact.api.mirror.conditions import Condition, empty, offered, running, start_order_sql
+from fact.api.mirror.conditions import Condition, offered, running, start_order_sql, waits
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.links import MAX_ANCESTORS, load_links
 from fact.api.mirror.store import find_many
@@ -132,7 +132,7 @@ async def candidate_rows(
             MirroredTask.state == "open",
             or_(MirroredTask.key.startswith(INTERNAL_PREFIX, autoescape=True), issue_ready),
             not_(labels_name(NEEDS_HUMAN)),
-            empty(MirroredTask.waiting_on),
+            not_(waits()),
             not_(_run_in_progress()),
             *where,
         )

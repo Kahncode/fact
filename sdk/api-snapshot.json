@@ -1456,10 +1456,6 @@
       "cron": {
         "type": "string"
       },
-      "enabled": {
-        "default": true,
-        "type": "boolean"
-      },
       "priority": {
         "default": "high",
         "enum": [
@@ -2738,5 +2734,5 @@
       "passed": 0
     }
   },
-  "version": "0.35.1"
+  "version": "0.36.0"
 }

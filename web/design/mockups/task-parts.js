@@ -105,7 +105,7 @@ const TASK_PAGE_PARTS = (() => {
   function relations(t) {
     if (t.internal) return "";
     const r = t.relations ?? {};
-    const waiting = r.waiting ? section("Waiting on", keys(r.waiting, "Waiting at a gate")) : "";
+    const waiting = r.hidden ? section("Waiting on", muted("a blocker fact cannot see")) : r.waiting ? section("Waiting on", keys(r.waiting, "Waiting at a gate")) : "";
     return section("Parent", keys(r.parent)) + waiting + section("Sub-issues", NONE) + section("Depends on", keys(r.depends, "Waiting at a gate")) + section("Blocks", keys(r.blocks, "Blocked by another task"));
   }
   const SCHEDULE = `<div class="fx-kv"><div><dl><dt>Cron</dt><dd style="font-family:var(--font-sans)"><span class="fx-cron" style="align-items:flex-end"><span class="c">0 5 1 * * <span>UTC</span></span><span class="e">At 05:00, on day 1 of the month</span></span></dd><dt>Next fire</dt><dd style="font-family:var(--font-sans)">in 9 days</dd><dt>File</dt><dd><a href="#" style="font-size:12px;color:var(--ink);word-break:break-all">.fact/schedules/dependency-review.yaml</a></dd></dl></div></div>`;

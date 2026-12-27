@@ -56,7 +56,7 @@ Read the ones covering an area before changing it. An ADR is never rewritten: a 
 - [Runs are pinned to the version they started on](adr/2026-11-25-pinned-runs-worker-versioning.md), 2026-11-25
 - [Cloud on Railway and Supabase, with Temporal self-hosted](adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md), 2026-11-27
 - [The framework owns the lifecycle, the project owns the graph](adr/2026-11-27-framework-owns-the-lifecycle-project-owns-the-graph.md), 2026-11-27
-- [An unknown cost is NULL, never 0 and never estimated](adr/2026-11-27-unknown-cost-is-null.md), 2026-11-27
+- [An unknown cost is NULL, never 0 and never estimated](adr/2026-11-27-unknown-cost-is-null.md), 2026-11-27 (superseded)
 - [The worker never runs where the agent runs](adr/2026-11-28-the-worker-never-runs-where-the-agent-runs.md), 2026-11-28
 - [Runs never move to another version](adr/2026-11-29-runs-never-move-to-another-version.md), 2026-11-29 (superseded)
 - [fact builds its own Temporal server, for its authorizer](adr/2026-11-30-temporal-server-with-own-authorizer.md), 2026-11-30
@@ -70,6 +70,7 @@ Read the ones covering an area before changing it. An ADR is never rewritten: a 
 - [Choosing the workflow is a project hook](adr/2026-12-10-workflow-routing-is-a-project-hook.md), 2026-12-10
 - [Projects share workflows by extending a base](adr/2026-12-13-projects-extend-a-base.md), 2026-12-13
 - [A version drains for a day](adr/2026-12-19-a-version-drains-for-a-day.md), 2026-12-19
+- [A cost no harness reports is estimated from a price table](adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md), 2026-12-27
 
 ## Research
 

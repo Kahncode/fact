@@ -36,7 +36,7 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
   };
 }
 
-/** `acme` has two tasks that need you and one chat; every project, four items and three chats. */
+/** `acme` has two tasks that need you and one chat; every project, four items, a project with a problem and three chats. */
 function serve({ waiting }: { waiting: boolean }) {
   server.use(
     http.get("/api/v1/projects", ({ response }) =>
@@ -54,6 +54,21 @@ function serve({ waiting }: { waiting: boolean }) {
     ),
     http.get("/api/v1/notifications", ({ response }) =>
       response(200).json({ items: [], count: waiting ? 4 : 0 }),
+    ),
+    http.get("/api/v1/problems-to-fix", ({ response }) =>
+      response(200).json(
+        waiting
+          ? [
+              {
+                project: "acme",
+                headline: "No runner connected",
+                severity: "error",
+                more: 1,
+                since: "2026-11-29T10:00:00Z",
+              },
+            ]
+          : [],
+      ),
     ),
     http.get("/api/v1/chat-count", ({ response }) =>
       response(200).json({ your_turn: waiting ? 3 : 0 }),
@@ -107,7 +122,7 @@ test("a project's tabs count the project, the header's icons every project", asy
 
   await screen.findByTestId("tabs");
   await expect.poll(() => counted("tabs")).toEqual(["Inbox2", "Chats1"]);
-  await expect.poll(() => icon(/^Notifications/)?.textContent).toBe("4");
+  await expect.poll(() => icon(/^Notifications/)?.textContent).toBe("5");
   await expect.poll(() => icon(/^Chats/)?.textContent).toBe("3");
   expect(icon(/^Chats/)).toHaveAttribute("href", "/chats");
 });
@@ -117,8 +132,8 @@ test("Home's tabs count every project, in the tab row and the bottom bar", async
   renderShell(undefined, true);
 
   await screen.findByTestId("tabs");
-  await expect.poll(() => counted("tabs")).toEqual(["Inbox4", "Chats3"]);
-  expect(counted("bar")).toEqual(["4Inbox", "3Chats"]);
+  await expect.poll(() => counted("tabs")).toEqual(["Inbox5", "Chats3"]);
+  expect(counted("bar")).toEqual(["5Inbox", "3Chats"]);
 });
 
 test("nothing waiting shows no badge", async () => {

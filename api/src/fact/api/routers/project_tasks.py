@@ -77,7 +77,7 @@ async def _source(settings: Settings, session: AsyncSession, project: str) -> As
     """Open the project's task source; its failures become HTTP errors (404, 422, 502)."""
     ref = await ref_or_404(session, project)
     try:
-        async with project_tasks(settings, ref) as tasks:
+        async with project_tasks(settings, session, ref) as tasks:
             if tasks is None:
                 detail = f"Project {project} names no task source in its .fact/project.yaml"
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)

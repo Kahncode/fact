@@ -10,6 +10,7 @@ from fact.cli import machine_size, runner_docker
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.harness_setup import HARNESSES
 from fact.cli.runner_home import Home
+from fact.cli.runner_reserves import reserve_lines
 from fact.cli.runner_service import ServiceState
 from fact.core.capacity import GONE_AFTER
 from fact.core.runner_home import HEARTBEATS_SUBDIR, pool_env_file
@@ -81,21 +82,22 @@ def error_reports(data: dict[str, Any]) -> str:
 
 
 def status_lines(home: Home, now: datetime | None = None, *, service: ServiceState | None = None) -> list[str]:
-    """Return what `fact runner status` prints: the home, the service, the runner, its error reports, each pool, Docker."""
+    """Return what `fact runner status` prints: the home, the service, the runner, its usage reserves and error reports, each pool, Docker."""
     data = home.read()
     entries = home.entries(data)
-    running = runner_running(home.folder)
+    running = runner_running(home.data_dir)
     lines = [
-        f"Runner home: {home.folder}",
-        f"API: {(data.get('api') or {}).get('url') or 'none'}",
+        home.named,
+        f"API: {home.api or (data.get('api') or {}).get('url') or 'none'}",
         *([f"Service: {service}"] if service is not None else []),
         f"Runner: {'running' if running else 'not running'}",
         f"Slots: {(data.get('runner') or {}).get('slots') or 1}, shared by its pools",
+        *([] if home.dev else reserve_lines(home)),
         f"Error reports: {error_reports(data)}",
     ]
     if not entries:
         return [*lines, "No pool: `fact runner join --api <url> --pool <project>/<pool> --token <token>`"]
-    beats = heartbeats(home.folder, now or datetime.now(UTC)) if running else []
+    beats = heartbeats(home.data_dir, now or datetime.now(UTC)) if running else []
     in_docker = any(entry.get("type", "docker") == "docker" for entry in entries)
     docker = machine_size.docker() if in_docker else None
     for entry in entries:
@@ -111,17 +113,18 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
             lines.append(f"  Docker: {runner_docker.described(docker)}")
         if home.token(entry) is None:
             lines.append(f"  no token: {entry.get('token_env') or 'token_env'} is not in {home.dotenv}")
-        lines += [line for p in seen for line in _sign_in_lines(p.get("harness_sign_ins", {}))]
+        lines += [line for p in seen for line in _sign_in_lines(p.get("harness_sign_ins", {}), home.configure)]
         if lacking := sorted({name for p in seen for name in p.get("script_secrets_missing", [])}):
-            where = f"set it in {home.dotenv}, or in {pool_env_file(home.folder, pool)} for this pool alone"
+            alone = "" if home.dev else f", or in {pool_env_file(home.folder, pool)} for this pool alone"
+            where = f"set it in {home.dotenv}{alone}"
             lines.append(f"  Script secrets missing: {', '.join(lacking)} ({where})")
-    return [*lines, *(runner_docker.status_notices(docker) if in_docker else [])]
+    return [*lines, *(runner_docker.status_notices(docker, any_docker=home.dev) if in_docker else [])]
 
 
-def _sign_in_lines(sign_ins: dict[str, str]) -> list[str]:
+def _sign_in_lines(sign_ins: dict[str, str], configure: str) -> list[str]:
     """Return how each harness signs in for a pool, one line each, with the command that fixes a missing one."""
     names = {h.id: h.name for h in HARNESSES}
-    fix = " (`fact runner configure` signs it in)"
+    fix = f" (`{configure}` signs it in)"
     return [f"  {names.get(h, h)}: {how}{fix if how == 'missing' else ''}" for h, how in sign_ins.items()]
 
 

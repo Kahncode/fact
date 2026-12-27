@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 from fact.api.human_tasks import notify_due
 from fact.api.mirror.graphql import read_one
-from fact.api.mirror.repos import SyncedRepos
+from fact.api.mirror.repos import SyncedRepos, link_repos
 from fact.api.mirror.save import save_issues
 from fact.api.mirror.trust import judge
 from fact.core.github.app import GitHubApp
@@ -35,7 +35,7 @@ async def hydrate(
     repo = parse_key(key).repo
     assert repo is not None  # noqa: S101 - the route takes only `gh:` keys
     now = now or datetime.now(UTC)
-    token = await app.installation_token(repo)
+    token = await app.links_token(repo, await link_repos(session))
     async with app.api_client(token.token) as client:
         issue = await read_one(client, key)
         if issue is not None:

@@ -1,5 +1,5 @@
 """
-Which repositories the mirror syncs: each `github` project's task repository.
+Which repositories the mirror syncs: each `github` project's task repository, and those links are read in.
 
 `synced_repos` reads every project's config. A sync pass, and a start, are about one project: `project_repos` reads that
 one's alone, and keeps its task repository on its row (`projects.task_repo`), where the others' passes find who syncs a
@@ -17,8 +17,8 @@ from fact.core.logging import get_logger
 from fact.core.models import Project
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
-from fact.core.task_mirror_models import MirroredTask
-from sqlalchemy import func, not_, select, update
+from fact.core.task_mirror_models import MirroredTask, TaskCursor
+from sqlalchemy import exists, func, not_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -35,6 +35,26 @@ class SyncedRepos:
         """Return the project whose task repository `repo` is; None when no project syncs it."""
         found = self.github.get(repo.lower())
         return found[1] if found else None
+
+
+async def link_repos(session: AsyncSession) -> list[str]:
+    """
+    Return the task repositories an issue's links are read in (`GitHubApp.links_token`): those with a sync cursor.
+
+    From the database alone, as every read of an issue asks: no project's config is read for it.
+    """
+    return list(await session.scalars(select(TaskCursor.repo).order_by(TaskCursor.repo)))
+
+
+async def links_reach_all(session: AsyncSession) -> bool:
+    """
+    Whether `link_repos` holds every active project's task repository: a link read before may be hidden for want of one.
+
+    From the database alone; a project whose config was never read is `any_unread`'s.
+    """
+    read = exists().where(func.lower(TaskCursor.repo) == func.lower(Project.task_repo))
+    unreached = (Project.status == ProjectStatus.ACTIVE, Project.task_repo != "", not_(read))
+    return await session.scalar(select(Project.id).where(*unreached).limit(1)) is None
 
 
 async def known_repos(session: AsyncSession, project: str) -> set[str]:

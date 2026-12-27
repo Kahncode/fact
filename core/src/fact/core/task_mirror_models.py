@@ -103,10 +103,17 @@ class MirroredTask(Base):
     # closed without completing), and whether all of them are its own open sub-issues
     waits_on_open: Mapped[bool | None] = mapped_column(Boolean)
     waits_on_sub_issues: Mapped[bool | None] = mapped_column(Boolean)
+    # links the tracker shows the issue has, but not what they name (a repository fact cannot see), as last read
+    hidden_blocker: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    hidden_sub_issue: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # computed as `waiting_on` is: it has one of them, or an ancestor a hidden blocker
+    waits_on_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     updated_at: Mapped[datetime | None] = _ts()  # the tracker's
     synced_at: Mapped[datetime | None] = _ts()  # last written from the tracker
     relations_synced_at: Mapped[datetime | None] = _ts()  # last written with its relations
-    held_for: Mapped[str | None] = mapped_column(String(300))  # the unreadable reference it was held for, once
+    held_for: Mapped[str | None] = mapped_column(
+        String(300)
+    )  # the unreadable reference it was held for, once, or `hidden`
     # whether an issue's text may reach an agent (`fact.core.tasks.issue_trust`): `trusted`, `untrusted`, or None when
     # not decided (not read since it changed, not ready, or a permission lookup failed); only a trusted issue is ready
     trust: Mapped[str | None] = mapped_column(String(20))

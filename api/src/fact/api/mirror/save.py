@@ -41,7 +41,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 # GitHub's `updated_at` counts whole seconds: a row read this soon after it may have missed an edit of the same second
 SAME_SECOND = timedelta(seconds=2)
-_RULES_READ = {"state", "close_reason", "labels", "minimal", "parent"}  # what `compute.set_blocking` reads of a row
+# what `compute.set_blocking` reads of a row
+_RULES_READ = {"state", "close_reason", "labels", "minimal", "parent", "hidden_blocker", "hidden_sub_issue"}
 _LISTS = ("sub_issues", "blockers", "depends_on")
 
 
@@ -237,6 +238,8 @@ def _fill(row: MirroredTask, issue: Issue, project: str | None, *, body_missing:
         "priority": priority(issue.labels),
         "work_type": work_type(issue.labels),
         "updated_at": issue.updated_at,
+        "hidden_blocker": issue.hidden_blocker,
+        "hidden_sub_issue": issue.hidden_sub_issue,
     } | _trust(row, issue)
     if full and (body_missing or was_minimal or updated):
         row.body = issue.body

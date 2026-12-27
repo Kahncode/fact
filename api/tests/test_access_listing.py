@@ -27,6 +27,7 @@ LISTS = [
     "/api/v1/notifications?resolved=all",
     "/api/v1/project-activity",
     "/api/v1/needs-you-counts",
+    "/api/v1/problems-to-fix",
     "/api/v1/runs",
 ]
 

@@ -1,6 +1,6 @@
 """The project registry: projects created through the API, checked against a fake GitHub, and fact.yaml's imported once."""
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from pathlib import Path
@@ -54,6 +54,10 @@ class FakeHomes:
             msg = f"the App is not installed on {full_name}"
             raise GitHubNotFoundError(msg, 404)
         return _Token(f"tok-{full_name}")
+
+    async def links_token(self, full_name: str, others: Collection[str]) -> _Token:
+        del others
+        return await self.installation_token(full_name)
 
     async def app_info(self) -> AppInfo:
         return AppInfo()

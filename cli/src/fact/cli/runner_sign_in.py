@@ -41,7 +41,7 @@ class Held:
         return "a subscription" if self.way == "subscription" else "an API key"
 
 
-def offer_install(prompts: Prompts, harness: Harness) -> None:
+def offer_install(prompts: Prompts, harness: Harness, configure: str = Home.configure) -> None:
     """Install a harness this machine lacks, by its official line, once the person agrees."""
     if harness_setup.find(harness.command) is not None:
         return
@@ -51,7 +51,31 @@ def offer_install(prompts: Prompts, harness: Harness) -> None:
     if harness_setup.install(harness):
         prompts.say(f"Installed {harness.name}.")
     else:
-        prompts.say(f"{harness.name} did not install: run the line above, then `fact runner configure`.")
+        prompts.say(f"{harness.name} did not install: run the line above, then `{configure}`.")
+
+
+def held_sign_in(home: Home, pool: str | None, harness: Harness) -> Held | None:
+    """Return what the runner signs `harness` in with for `pool` (None: every pool), its subscription first."""
+    if harness.subscription and (file := _file_of(home, pool, harness.subscription)):
+        return Held("subscription", harness.subscription, file)
+    own = _own_file(home, pool)
+    found = [Held("api key", key, file) for key in harness.api_keys if (file := _file_of(home, pool, key))]
+    return next((h for h in found if h.file == own), found[0] if found else None)
+
+
+def _own_file(home: Home, pool: str | None) -> Path | None:
+    return pool_env_file(home.folder, pool) if pool else None
+
+
+def _file_of(home: Home, pool: str | None, name: str) -> Path | None:
+    """Return the file of the runner home holding the secret or login file `name`, the pool's own first."""
+    if name == CODEX.subscription:
+        return held_login(pool, name)
+    for file in filter(None, (_own_file(home, pool), home.dotenv)):
+        values = home.env(file)
+        if name in values:  # set empty in the pool's own file, the shared one is not used
+            return file if values[name] else None
+    return None
 
 
 @dataclass(frozen=True)
@@ -69,32 +93,15 @@ class SignInSetup:
 
     @property
     def _own(self) -> Path | None:
-        return pool_env_file(self.home.folder, self.pool) if self.pool else None
+        return _own_file(self.home, self.pool)
 
     @property
     def _codex(self) -> CodexSignIn:
-        return CodexSignIn(self.home.folder, self.pool, self.prompts)
-
-    def held(self, harness: Harness) -> Held | None:
-        """Return what the runner signs `harness` in with for this pool, its subscription first; None: nothing."""
-        if harness.subscription and (file := self._file_of(harness.subscription)):
-            return Held("subscription", harness.subscription, file)
-        found = [Held("api key", key, file) for key in harness.api_keys if (file := self._file_of(key))]
-        return next((h for h in found if h.file == self._own), found[0] if found else None)
-
-    def _file_of(self, name: str) -> Path | None:
-        """Return the file of the runner home holding the secret or login file `name`, the pool's own first."""
-        if name == CODEX.subscription:
-            return held_login(self.pool, name)
-        for file in filter(None, (self._own, self.home.dotenv)):
-            values = self.home.env(file)
-            if name in values:  # set empty in the pool's own file, the shared one is not used
-                return file if values[name] else None
-        return None
+        return CodexSignIn(self.home.logins, self.pool, self.prompts, self.home.configure)
 
     def ask(self, harness: Harness, *, installed: bool) -> None:
         """Ask how `harness` signs in, unless the person keeps how it does. `installed`: its install was offered."""
-        held = self.held(harness)
+        held = held_sign_in(self.home, self.pool, harness)
         if held is not None:
             now = f"{harness.name} signs in with {held.how}, {held.name} in {held.file}."
             if self.prompts.confirm(f"{now} Keep it?"):
@@ -103,7 +110,7 @@ class SignInSetup:
 
     def ask_own(self, harness: Harness, *, installed: bool) -> None:
         """Say where the pool gets `harness`'s sign-in now, then keep it, give its own or go back to the shared one."""
-        held, own = self.held(harness), self._own_names(harness)
+        held, own = held_sign_in(self.home, self.pool, harness), self._own_names(harness)
         if held is None:
             now = f"{harness.name} has no sign-in for {self.pool}."
         else:
@@ -132,7 +139,7 @@ class SignInSetup:
         if CLAUDE_KEY in names and not self.home.env(self._own).get(CLAUDE_TOKEN):  # set empty for that key, Pi's too
             self._forget_own(CLAUDE_TOKEN)
         self.prompts.say(f"Removed {', '.join(names)} of {self.pool} alone.")
-        if self.held(harness) is None:
+        if held_sign_in(self.home, self.pool, harness) is None:
             self.prompts.say(f"No shared sign-in for {harness.name}: `fact runner configure`, All pools, gives one.")
 
     def _give(self, harness: Harness, held: Held | None, *, installed: bool) -> None:
@@ -151,14 +158,14 @@ class SignInSetup:
     def _claude_token(self, *, installed: bool) -> None:
         self.prompts.say("Claude Code signs in with a token: follow the steps, then paste the token it prints.")
         if not installed:  # a sandbox has its own: here it only makes the token
-            offer_install(self.prompts, CLAUDE)
+            offer_install(self.prompts, CLAUDE, self.home.configure)
         if not harness_setup.make_claude_token():
             self.prompts.say("Make it with `claude setup-token`, here in another terminal or on any other machine.")
         self._secret(CLAUDE_TOKEN)
 
     def _codex_login(self, *, installed: bool) -> None:
         if not installed:  # a sandbox has its own: here it only makes the login
-            offer_install(self.prompts, CODEX)
+            offer_install(self.prompts, CODEX, self.home.configure)
         self._codex.sign_in(everyone=self._everyone("Codex login"))
 
     def _everyone(self, what: str) -> bool:
@@ -177,12 +184,16 @@ class SignInSetup:
         saved = self._secret(key)
         if harness is CLAUDE and saved is not None:
             self._end_token(saved)
-        elif harness is CODEX and (file := self._file_of(key)) and (saved or not self.alone or file == self._own):
+        elif (
+            harness is CODEX
+            and (file := _file_of(self.home, self.pool, key))
+            and (saved or not self.alone or file == self._own)
+        ):
             self._codex.drop_for_key(everyone=file != self._own)  # the key given now or before
 
     def _end_token(self, saved: Path) -> None:
         """Stop using Claude Code's token where its API key was `saved`: it would win over the key."""
-        held = self.held(CLAUDE)
+        held = held_sign_in(self.home, self.pool, CLAUDE)
         if saved == self._own:  # empty here, it hides the shared one, also one given later, from this pool alone
             self.home.set_env(CLAUDE_TOKEN, "", self._own)
         else:

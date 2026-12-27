@@ -8,7 +8,6 @@ The Tasks page's half of the GitHub Issues task source: one task's view.
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
-import httpx
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, has_label, is_human_task, label_names
 from fact.core.tasks.views import TaskView, is_running, open_state
 
@@ -21,12 +20,11 @@ def issue_url(issue: dict[str, Any], repo: str) -> str:
 
 
 class GitHubIssueViews:
-    async def _view(
-        self: GitHubIssuesSource, client: httpx.AsyncClient, issue: dict[str, Any], running: Collection[str]
-    ) -> TaskView:
-        task = await self._task(client, issue)
+    async def _view(self: GitHubIssuesSource, issue: dict[str, Any], running: Collection[str]) -> TaskView:
+        task = await self._task(issue)
         gate = await self.not_ready_ancestor(task.key)
         blocked_by = (*([gate] if gate else []), *await self._waiting_on(task))
+        hidden = await self.waits_on_hidden(task.key)
         human = is_human_task(label_names(issue))  # never ready
         state = open_state(
             closed=issue.get("state") == "closed",
@@ -35,7 +33,8 @@ class GitHubIssueViews:
             ready=has_label(issue, READY_LABEL) and not human,
             blocked_by=blocked_by,
             idea=has_label(issue, IDEA_LABEL),
-            human_waits=human and await self._human_waits(gate, blocked_by),
+            human_waits=human and (hidden or await self._human_waits(gate, blocked_by)),
+            waits_on_hidden=hidden,
         )
         return TaskView(
             task=task,
@@ -45,6 +44,7 @@ class GitHubIssueViews:
             parent=await self._parent(task.key),
             sub_issues=tuple(self._sub_issues.get(task.key.lower(), [])),
             url=issue_url(issue, self.repo),
+            waits_on_hidden=hidden,
         )
 
     async def _human_waits(self: GitHubIssuesSource, gate: str | None, blocked_by: tuple[str, ...]) -> bool:
@@ -65,5 +65,4 @@ class GitHubIssueViews:
         issue = await self._issue(key)
         if issue is None or "pull_request" in issue:
             return None
-        async with self._client(self.repo) as client:
-            return await self._view(client, issue, running)
+        return await self._view(issue, running)

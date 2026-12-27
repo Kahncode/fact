@@ -129,7 +129,11 @@ def _stop(home: Home) -> bool:
 
 
 def _hand_over(version: Path, *, start: bool) -> None:
-    """Run the new version's `fact runner update --finish`: on Windows it outlives this command, whose files it replaces."""
+    """
+    Run the new version's `fact runner update --finish`: on Windows it outlives this command, whose files it replaces.
+
+    It runs in the user's home: `python -m` imports from its working folder first, and the person may be in any.
+    """
     windows = sys.platform == "win32"
     pids = ",".join(str(p) for p in own_pids()) if windows else ""
     argv = [str(venv_python(version)), "-m", "fact.cli.main", "runner", "update", "--finish", pids]
@@ -137,9 +141,9 @@ def _hand_over(version: Path, *, start: bool) -> None:
     env = plain_env(os.environ)
     if windows:
         typer.echo("Finishing in this window: keep it open until it says the update is done.")
-        subprocess.Popen(argv, env=env)  # noqa: S603 - an argument list, no shell
+        subprocess.Popen(argv, cwd=Path.home(), env=env)  # noqa: S603 - an argument list, no shell
         return
-    if subprocess.run(argv, env=env, check=False).returncode != 0:  # noqa: S603
+    if subprocess.run(argv, cwd=Path.home(), env=env, check=False).returncode != 0:  # noqa: S603
         msg = "the update did not finish"
         raise HomeError(msg)
 
@@ -181,7 +185,8 @@ def _finish(home: Home, pids: list[int], *, start: bool) -> None:
         raise HomeError(FROM_CHECKOUT)
     try:
         _wait_ended(pids)
-        done = subprocess.run([_uv(), "--quiet", *install_command(repository, sha)[1:]], check=False)  # noqa: S603
+        argv = [_uv(), "--quiet", *install_command(repository, sha)[1:]]
+        done = subprocess.run(argv, cwd=Path.home(), check=False)  # noqa: S603
         if done.returncode != 0:
             msg = f"`fact` is not updated. Run it by hand: {_by_hand(repository, sha)}"
             raise HomeError(msg)

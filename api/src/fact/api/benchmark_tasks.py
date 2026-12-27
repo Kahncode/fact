@@ -66,7 +66,7 @@ async def copy_task(  # noqa: PLR0913 - where the task is read from, each a keyw
     if refused is not None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, refused)
     try:
-        found = await find_task(settings, await registered(session), key, project.name, trust=False)
+        found = await find_task(settings, session, await registered(session), key, project.name, trust=False)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     task = found.check.task

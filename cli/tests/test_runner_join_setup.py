@@ -42,6 +42,8 @@ def test_join_asks_for_all_the_machine_needs_and_never_shows_a_secret(
     assert (runner["slots"], runner["harnesses"]) == (3, ["claude-code"])
     assert runner["pools"] == [{"pool": "acme/docker", "token_env": "FACT_POOL_TOKEN_1", "type": "docker"}]
     assert f"CLAUDE_CODE_OAUTH_TOKEN={CLAUDE_TOKEN}" in (home / ".env").read_text(encoding="utf-8")
+    assert not any("How much" in q for q in person.asked)  # a reserve is `configure`'s to ask
+    assert any("`fact runner configure`, All pools" in line for line in person.told)
     assert service.calls == ["install", "start"]
     assert CLAUDE_TOKEN not in output + "".join(person.told) + (home / "fact.yaml").read_text(encoding="utf-8")
 

@@ -9,17 +9,20 @@ runner asks the API nothing about its pools, so the API is a stand-in that refus
 """
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
 import pytest
 import yaml
+from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from fact.core.runner_auth import POOL_TOKENS_HEADER
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.worker.capacity import Advertiser
 from fact.worker.runner_config import READ_AGAIN_S, HomeWatch, Wakes, keep_reading, read_again, set_credential
 from fact.worker.runner_pools import RunnerPools
 from fact.worker.secrets import runner_secrets
+from fact.worker.usage_watch import UsageWatch
 from fact.worker.wake import Wake
 
 API = "http://api.test"
@@ -69,7 +72,8 @@ def test_an_unchanged_home_is_read_again_only_every_read_again_s(home: Path) -> 
 
 
 @pytest.mark.parametrize(
-    "change", ["fact.yaml", ".env", "pools/acme.docker.env added", "pools/acme.docker.env removed"]
+    "change",
+    ["fact.yaml", "fact.local.yaml added", ".env", "pools/acme.docker.env added", "pools/acme.docker.env removed"],
 )
 def test_a_home_file_changed_added_or_removed_is_read_at_the_next_look(home: Path, change: str) -> None:
     _write_home(home, {"acme/docker": "tok-acme"})
@@ -82,6 +86,8 @@ def test_a_home_file_changed_added_or_removed_is_read_at_the_next_look(home: Pat
 
     if change == "fact.yaml":
         _write_home(home, {"acme/docker": "tok-acme", "beta/box": "tok-beta"})
+    elif change == "fact.local.yaml added":  # a checkout's, which `fact runner join --dev` writes
+        (home / "fact.local.yaml").write_text("runner: {slots: 2}\n", encoding="utf-8")
     elif change == ".env":
         (home / ".env").write_text("FACT_POOL_TOKEN_1=tok-acme\nSHARED=1\n", encoding="utf-8")
     elif change.endswith("added"):
@@ -97,28 +103,34 @@ class _StopError(Exception):
     pass
 
 
+@pytest.mark.parametrize("while_loading", [False, True])  # joined before the runner looks, as its projects load
 async def test_a_pool_joined_while_it_runs_is_read_within_a_look_and_wakes_its_heartbeat_and_config_round(
-    home: Path,
+    home: Path, *, while_loading: bool
 ) -> None:
     _write_home(home, {"acme/docker": "tok-acme"})
     looks: list[float] = []
 
+    def join() -> None:
+        _write_home(home, {"acme/docker": "tok-acme", "beta/box": "tok-beta"})
+
     async def sleep(seconds: float) -> None:  # one look: `join` writes the home before it, the next one stops
         looks.append(seconds)
-        if len(looks) == 1:
-            _write_home(home, {"acme/docker": "tok-acme", "beta/box": "tok-beta"})
-        else:
+        if len(looks) > 1:
             raise _StopError
+        if not while_loading:
+            join()
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(_answer)) as http:
-        settings = Settings()
+        watch, settings = HomeWatch(home, 0.0), Settings()
         set_credential(http, settings, "pc")
         pools = RunnerPools(settings, None)
         pools.start()
+        if while_loading:
+            join()
         heartbeat, config = Wake(), Wake()
         wakes = Wakes(heartbeat=heartbeat, config=config)
         with pytest.raises(_StopError):
-            await keep_reading(pools, http, "pc", Settings, wakes=wakes, home=home, sleep=sleep, clock=lambda: 0.0)
+            await keep_reading(pools, http, "pc", Settings, wakes=wakes, watch=watch, sleep=sleep, clock=lambda: 0.0)
 
     assert pools.served == ["acme/docker", "beta/box"]  # read with the clock still at its start
     assert all(seconds <= 1 for seconds in looks)
@@ -141,6 +153,49 @@ async def test_new_slots_wake_the_heartbeat_alone(home: Path) -> None:
     assert pools.machine.size == 3  # noqa: PLR2004
     assert await _woken(heartbeat)
     assert not await _woken(config)  # no pool added: no project to load
+
+
+async def test_a_reserve_changed_alone_wakes_the_heartbeat_and_holds_the_usage_seen_before(home: Path) -> None:
+    _write_home(home, {"acme/docker": "tok-acme"})
+    paused: list[str] = []
+
+    def pause(request: httpx.Request) -> httpx.Response:
+        paused.append(request.url.path)
+        return httpx.Response(204)
+
+    settings = Settings()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(pause)) as http:
+        set_credential(http, settings, "pc")
+        pools = RunnerPools(settings, None)
+        pools.start()
+        now = datetime(2026, 12, 2, tzinfo=UTC)
+        watch = UsageWatch(http, API, "pc", pools.served, lambda: pools.settings, clock=lambda: now)
+        window = UsageWindow(name="codex_weekly", utilization=0.7, resets_at=now + timedelta(days=1))
+        await watch.observe(ClaudeUsage(windows=(window,)))
+        assert paused == []
+        with (home / "fact.yaml").open("a", encoding="utf-8") as config:
+            config.write("codex: {reserve: {weekly: 0.3}}\n")
+        heartbeat = Wake()
+
+        assert not await read_again(pools, http, "pc", Settings, wakes=Wakes(heartbeat))
+        await watch.round()
+
+    assert await _woken(heartbeat)  # its round runs the watch's
+    assert paused == ["/api/v1/pools/acme/docker/pause"]
+
+
+async def test_a_token_replaced_in_the_env_file_is_sent_from_the_next_read(home: Path) -> None:
+    _write_home(home, {"acme/docker": "tok-acme"})
+    settings = Settings()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_answer)) as http:
+        set_credential(http, settings, "pc")
+        pools = RunnerPools(settings, None)
+        pools.start()
+        _write_home(home, {"acme/docker": "tok-new"})  # joined again with a new token: the same entry
+
+        assert not await read_again(pools, http, "pc", Settings)
+
+        assert http.headers["Authorization"] == "Bearer tok-new"
 
 
 async def test_a_woken_advertiser_beats_at_once_not_at_its_next_heartbeat() -> None:

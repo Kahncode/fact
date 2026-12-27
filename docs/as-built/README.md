@@ -81,13 +81,13 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | Site | `site/` | The public website `sofact.dev`; see `site/README.md`. |
 | fact's project config | `.fact/` | fact's own workflows, prompts, hooks, schedules, scorers and sandbox, and the stock base projects extend. |
 | Built-in workflows | `builtin/.fact/` | AI edit, the analysis of an experiment or a comparison, a gate's chat and a chat on results, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
-| Factory settings | `fact.yaml`, `fact.production.yaml` | The `fact dev` settings and the hosted factory's overlay. |
+| Factory settings | `fact.yaml`, `fact.local.yaml`, `fact.production.yaml` | The defaults, one machine's own (git-ignored) and the hosted factory's overlay. |
 | Scripts | `scripts/` | Development, snapshot, seeding, demo and deploy scripts, all Python. |
 | Test helpers | `testing/`, `conftest.py` | Shards, the shared test Temporal server and stand-ins every package's tests share. |
 | Images and deployment | `docker/`, `deploy/`, `.railway/` | The images, fact's Temporal server and the Railway project as code. |
 | Brand sources | `brand/` | The avatar, the share image and the pencil masks' sources. |
 | Agent tooling | `.claude/` | The settings enabling the `kahnclaude` plugin. |
-| tare | [Kahncode/tare](https://github.com/Kahncode/tare) | External: the codebase metrics dashboard. fact only runs its GitHub Action once a day, at tare's `main`, and nothing imports it. |
+| tare | [Kahncode/tare](https://github.com/Kahncode/tare) | External: the codebase metrics dashboard. fact only runs its GitHub Action once a day, at tare's `main`, and nothing imports it. The monthly `code_health_report` scheduled task reads its records from the branch `tare-data`. |
 
 ## Package Dependencies
 
@@ -103,7 +103,7 @@ graph TD
     harness["fact-harness"] --> core
 ```
 
-The boundaries are import-linter contracts in `[tool.importlinter]` of `pyproject.toml`, checked by `uv run lint-imports` in pre-commit and CI:
+The boundaries are import-linter contracts in `[tool.importlinter]` of `pyproject.toml`; `uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml` checks them and the loop rule below in pre-commit, CI and `scripts/check.py lint`:
 
 | Contract | What it refuses |
 | --- | --- |
@@ -113,6 +113,8 @@ The boundaries are import-linter contracts in `[tool.importlinter]` of `pyprojec
 | Nothing of the factory imports the harnesses | Harness code running in a factory process. |
 
 Why: agents write most of the code, so a broken boundary has to fail pre-commit and CI rather than wait for a reviewer to notice it.
+
+Inside `fact.core`, `fact.cli`, `fact.worker`, `fact.sdk` and `fact.harness`, no two sibling modules import each other, directly or through others, at any depth: an `acyclic_siblings` contract in `importlinter-cycles.toml`, with no ignored import. An import inside a function counts; one under `TYPE_CHECKING` does not, as it never runs. It has a file of its own because `exclude_type_checking_imports` holds for a whole file, and the boundaries above count type-only imports. Both files run with `--no-cache`: grimp's cache shares file times between the two graphs but not their imports, so the second would read stale ones and miss a new loop. `fact.api` is not under it yet ([the design](../spec/overview.md#code-depends-one-way)).
 
 Fix a violation rather than loosen a contract. An exception goes in `ignore_imports` with a follow-up issue.
 
@@ -164,7 +166,8 @@ On Windows that check waits on the process's own handle. An exited process stays
 | `tools/` | The betterleaks binary, where no image provides it. |
 | `github-job/` | The log of a GitHub runners job. |
 | `local-token` | The local service credential, which the task sync and the CLI send to the API. |
-| `fact-dev.lock`, `fact-dev.pin` | The lock allowing one `fact dev` per data folder, and the pin that one runs from. |
+| `github-app-later` | Set when a person left the GitHub App for later: `fact dev` asks again only with `--configure`. |
+| `fact-dev.lock`, `fact-dev.pin` | The lock allowing one `fact dev` per data folder, which names its source tree, and the pin that one runs from. |
 
 `fact cleanup` removes the files of old versions and ended runs; `fact reset` empties the folder ([factory CLI](factory-cli.md)).
 
@@ -227,6 +230,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 ### Operating it
 
 - [Factory CLI](factory-cli.md): `fact dev`, the supervisor, cleanup, the runner service.
+- [Setting up a runner](runner-setup.md): the runner home, `join`, `configure`, `leave`, `status`, and `--dev`.
 - [Upgrades](upgrades.md): generations, following a ref, the hosted upgrade.
 
 ### The UI and the rest

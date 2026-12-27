@@ -1,8 +1,8 @@
 """
 The sections of the factory settings (`fact.core.settings.Settings`), and a registered project's reference.
 
-The sections: Temporal, the UI, the API, the task sync, access, the interactive sessions, Claude, the worker,
-upgrades, GitHub runners, Supabase, the artifact store, and the error reports and analytics (Sentry, PostHog).
+The sections: Temporal, the UI, the API, the task sync, access, the interactive sessions, Claude, Codex, the
+worker, upgrades, GitHub runners, Supabase, the artifact store, and the error reports and analytics (Sentry, PostHog).
 """
 
 from datetime import timedelta
@@ -102,17 +102,23 @@ class InteractiveSettings(_Section):
     idle_stop: timedelta = Field(default=timedelta(minutes=30), gt=timedelta(0))
 
 
-class ClaudeReserve(_Section):  # share of each Claude and Codex usage window a runner leaves to the person (0..1)
+class UsageReserve(_Section):
+    """The share of each usage window of a subscription a runner leaves to the person (0..1)."""
+
     five_hour: float = Field(default=0.10, ge=0, le=1)
     weekly: float = Field(default=0.05, ge=0, le=1)  # Claude's `seven_day*` windows, Codex's weekly ones
 
 
 class ClaudeSettings(_Section):
     # a runner pauses the pools it serves once a window of its account reaches `1 - reserve` (`fact.core.usage_reserve`)
-    reserve: ClaudeReserve = Field(default_factory=ClaudeReserve)
+    reserve: UsageReserve = Field(default_factory=UsageReserve)
     # where the runner learns its account's windows: `stream`, from its agent steps alone; `login`, also from the usage
     # endpoint read with this machine's own Claude Code login (at most every 5 minutes), the same account as the agents'
     usage_source: Literal["stream", "login"] = "stream"
+
+
+class CodexSettings(_Section):
+    reserve: UsageReserve = Field(default_factory=UsageReserve)  # as Claude's, for the windows of the Codex account
 
 
 class WorkerSettings(_Section):

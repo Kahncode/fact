@@ -41,7 +41,6 @@ class ScheduleConfig(BaseModel):
     priority: Priority = "high"  # people rely on it coming at its time; it has one run at a time, so none pile up
     type: TaskType = "chore"
     complexity: Complexity = "standard"
-    enabled: bool = True  # false is the off switch
 
     @field_validator("cron")
     @classmethod

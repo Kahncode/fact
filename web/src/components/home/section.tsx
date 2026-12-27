@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { HeadingCount, Section } from "@/components/ui/heading";
 
-// A Home section (docs/spec/ui-home.md, Home): its heading, with its count, opens the page that lists
-// all of it (Inbox the inbox, Queue the Tasks page's queue, Running the runs, Finished the Tasks page's Finished),
-// and its list shows only the first few (`HOME_SHOWN`), saying how many more that page has. Side by side, two
+// A Home section (docs/spec/ui-home.md, Home): its heading, with its count, opens the page that lists all of it (Your
+// projects the projects, Inbox the inbox, Queue the Tasks page's queue, Running the runs, Finished the Tasks page's
+// Finished), and its list shows only the first few (`HOME_SHOWN`), saying how many more that page has. Side by side, two
 // sections' cards stretch to the taller one (`grow`), so a short list leaves no gap under its card. It is the shared
 // `Section` with the heading as its link.
 

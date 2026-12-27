@@ -2,7 +2,7 @@
 `apply_proposal`: write a planning proposal once a person committed it, or a run nobody watches files it (`report`).
 
 The control zone holds the tracker's write access, the planning agent never does: the activity writes the proposal
-through the project's task source (`fact.core.tasks.proposals.apply`: parents first, sub-issues, blocked-by links,
+through the project's task source (`fact.core.proposal_apply.apply`: parents first, sub-issues, blocked-by links,
 statuses, then the edits, then the session's own task as the proposal's `subject` says; labels fact does not define
 are dropped and logged), then asks the API to hydrate every task it wrote, so the mirror has them when it returns. A
 proposal whose subject does not fit the session's tracker task (`task_key`), such as one leaving an idea an idea, is
@@ -37,6 +37,7 @@ from fact.core.github import GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.plan_subjects import PlanEnding, SubjectFate
 from fact.core.proposal import ApplyProposalInput, ApplyResult, ProposedTask
+from fact.core.proposal_apply import TaskWriter, apply
 from fact.core.settings import get_settings
 from fact.core.started_tasks import (
     STARTED_TASK_ERROR,
@@ -46,7 +47,6 @@ from fact.core.started_tasks import (
     started_refusal,
 )
 from fact.core.tasks import is_internal
-from fact.core.tasks.proposals import TaskWriter, apply
 from fact.worker.activities.task_status import TaskStatusActivities
 from fact.worker.factory_api import accepted
 from fact.worker.github_errors import permanent

@@ -7,10 +7,13 @@ from typing import Any
 
 import yaml
 from dotenv import dotenv_values
+from fact.cli.runner_service import SERVICE_LOG
 from fact.core.atomic_files import write_whole
 from fact.core.runner_home import DATA_DIR_VAR
 from fact.core.runner_settings import RunnerSettings
 from fact.core.settings import CONFIG_VAR, reset_settings
+from fact.core.settings_sections import UsageReserve
+from pydantic import ValidationError
 
 CONFIG = "fact.yaml"
 DOTENV = ".env"
@@ -22,11 +25,19 @@ class HomeError(RuntimeError):
 
 
 class Home:
-    """A runner home's files: `fact.yaml`, `.env` and the pools' env files."""
+    """A runner home's files: `fact.yaml`, `.env` and the pools' env files (`fact dev`'s: `fact.cli.runner_dev_home`)."""
+
+    dev = False
+    configure = "fact runner configure"  # the command that changes it
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.config, self.dotenv = folder / CONFIG, folder / DOTENV
+        self.data_dir = folder  # its runner's lock and heartbeats
+        self.logins = folder  # the harnesses' login files
+        self.api: str | None = None  # known without `config`
+        self.named = f"Runner home: {folder}"
+        self.not_connected = f"See {folder / SERVICE_LOG}, then `fact runner status`."
 
     def read(self) -> dict[str, Any]:
         """Return `fact.yaml` as written (`{}` when there is none)."""
@@ -42,6 +53,14 @@ class Home:
         """Write `fact.yaml` whole, once its `runner` section validates."""
         RunnerSettings.model_validate(data.get("runner", {}))
         write_whole(self.config, yaml.safe_dump(data, sort_keys=False))
+
+    def reserve(self, section: str) -> UsageReserve:
+        """Return the usage reserve the `section` of an account sets (`claude`, `codex`), else the default one."""
+        try:
+            return UsageReserve.model_validate((self.read().get(section) or {}).get("reserve") or {})
+        except ValidationError as exc:
+            msg = f"`{section}.reserve` in {self.config} takes `five_hour` and `weekly`, each a share from 0 to 1"
+            raise HomeError(msg) from exc
 
     def entries(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         """Return `runner.pools` of `data`, made a list in it."""

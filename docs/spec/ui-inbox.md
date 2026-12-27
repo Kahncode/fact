@@ -34,8 +34,13 @@ Filters, each with its count:
 | Needs human action | An agent's action gate, a deployment to approve, and a hold no run made |
 | Needs instruction | An agent's question, a hold after a run's end, checks out of fixes, and a gate that names no need |
 | Reviews | PRs to review |
-| Ideas | Tasks a run filed |
-| Failures | Failed runs, and in Home's Inbox the factory's problems |
+| Errors | Every other error: a failed run, a refused project version, a factory problem |
+| Warnings | Every other warning: a scrubbed secret, a chat that keeps a task from starting, a project where [nothing is running](ui-home.md#homes-inbox) |
+| Info | Everything else: a task a run filed (an idea), a finished run, a step's notice |
+
+Each row is under exactly one filter besides All, so their counts add up to All's. The last three go by the notification's [severity](notifications.md).
+
+Why severity only sorts what waits on no answer: a gate is a warning and a review is info, so by severity alone what a person must do would be mixed with news.
 
 The list is sorted by priority or by newest. The **Resolved** switch adds the resolved items, dimmed, below the open ones.
 

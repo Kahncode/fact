@@ -8,14 +8,15 @@ a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
 some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass. It does the
 same for a hold that ended by itself since the last heartbeat (`_holds_ended`): a pool's pause at its time, a project's
-daily budget at 00:00 UTC. For each pool that had
-no connected runner before, it keeps its project's Inbox items of its problems (`no_runner` resolved,
-`fact.api.project_problem_inbox.keep_soon`). A pool
+daily budget at 00:00 UTC. For each pool this
+machine was not connected to, or whose hold it starts or stops saying, it keeps its project's stored problems
+(`fact.api.project_problem_inbox.keep_soon`): another runner that works makes a runner's problem a warning. A pool
 token reaches only its own pool (a runner sending several, theirs) and names its machine in `X-Fact-Machine-Id`,
 which must be the body's; a token's first heartbeat binds it to that machine (`pool_tokens.bind`), and from then on a
 call with it from another machine is refused (403).
 A machine not connected to a pool before (its first heartbeat there, or back after `GONE_AFTER`) sends a `project` hint
-of the pool's project down `/stream`, so Settings' Runners and Connect a runner see it connect at once.
+of the pool's project down `/stream`, so Settings' Runners and Connect a runner see it connect at once; so does a
+change of its `serving_state` (its project loaded, failed, or its workers stopped).
 
 `DELETE /api/v1/runner/heartbeat`: the runner stopped (`fact runner stop`), so it shows disconnected at once instead of
 after `GONE_AFTER`; its next heartbeat connects it again.
@@ -89,6 +90,17 @@ async def _check_caller(request: Request, session: AsyncSession, body: RunnerHea
         raise HTTPException(HTTPStatus.FORBIDDEN, str(pool_tokens.OtherMachineError(token.name, token.pool)))
 
 
+def _changed(body: RunnerHeartbeatIn, before: dict[str, list[RunnerSeen]]) -> list[str]:
+    """Return the pools this machine was not connected to, or whose project it now loads, serves or lost."""
+    states = {
+        pool: runner.serving_state
+        for pool, runners in before.items()
+        for runner in runners
+        if runner.machine_id == body.machine_id
+    }
+    return [p.pool for p in body.pools if p.pool not in states or states[p.pool] != p.serving_state]
+
+
 async def _holds_ended(
     session: AsyncSession, pools: list[str], before: dict[str, list[RunnerSeen]], now: datetime
 ) -> set[str]:
@@ -105,6 +117,12 @@ async def _holds_ended(
     return ended | ({pool_owner(pool) for pool in before} & owners) - seen_today
 
 
+def _turned(before: list[RunnerSeen], machine_id: str, hold: str | None) -> bool:
+    """Whether the machine connects to the pool with this heartbeat, or starts or stops holding its slots there."""
+    was = next((runner for runner in before if runner.machine_id == machine_id), None)
+    return was is None or bool(was.hold) != bool(hold)
+
+
 @router.put("/runner/heartbeat", dependencies=[RUNNER, runner(pool=True)])
 async def runner_heartbeat(
     body: RunnerHeartbeatIn, request: Request, session: Session, background: BackgroundTasks
@@ -114,14 +132,13 @@ async def runner_heartbeat(
     now = utcnow()
     before = await capacity.connected(session, now)
     woke = await capacity.record(session, body.machine_id, body.pools, now)
-    arrived = [p.pool for p in body.pools if body.machine_id not in {r.machine_id for r in before.get(p.pool, [])}]
-    await _hint_changed(request, session, arrived)
+    await _hint_changed(request, session, _changed(body, before))
     ended = await _holds_ended(session, [p.pool for p in body.pools], before, now)
     for owner in sorted({pool_owner(p) for p in woke} | ended):
         background.add_task(start_ready, request.app.state, owner)
-    if joined := [p.pool for p in body.pools if not before.get(p.pool)]:
+    if turned := [p.pool for p in body.pools if _turned(before.get(p.pool, []), body.machine_id, p.hold)]:
         state = request.app.state
-        background.add_task(keep_soon, state.settings, state.sessions, [pool_owner(p) for p in joined])
+        background.add_task(keep_soon, state.settings, state.sessions, [pool_owner(p) for p in turned])
     return RunnerHeartbeatOut(woke=woke)
 
 

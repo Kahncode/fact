@@ -13,6 +13,7 @@ import { formatDuration, taskRunSeconds } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
 import { isInternalKey, shortKey } from "@/lib/task-key";
+import { HIDDEN_BLOCKER } from "@/lib/task-status";
 import { foldKeys, KEYS_IN_SECTION, KEYS_ON_LINE } from "@/lib/task-waits";
 import { Button } from "@/components/ui/button";
 import { KeyValue } from "@/components/ui/key-value";
@@ -145,9 +146,10 @@ function Relations({ project, task }: { project: string; task: Detail }) {
           }
         />
       </Section>
-      {task.state !== "needs_human" && task.blocked_by.length > 0 && (
+      {task.state !== "needs_human" && (task.blocked_by.length > 0 || task.waits_on_hidden) && (
         <Section term="Waiting on">
-          <KeyList project={project} keys={task.blocked_by} />
+          {task.blocked_by.length > 0 && <KeyList project={project} keys={task.blocked_by} />}
+          {task.waits_on_hidden && <p className="text-muted-foreground">{HIDDEN_BLOCKER}</p>}
         </Section>
       )}
       <Section term="Sub-issues">

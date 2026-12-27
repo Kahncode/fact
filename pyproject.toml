@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.35.1"
+version = "0.36.0"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -121,8 +121,8 @@ unused-ignore-comment = "error" # an ignore goes once ty finds nothing on its li
 error-on-warning = true
 
 [tool.importlinter]
-# Package boundaries from docs/as-built/README.md (Package Dependencies), checked by `uv run lint-imports` in pre-commit
-# and CI. Project workflows (.fact/workflows/) are loaded by path, so `python -m fact.sdk.check .fact` checks their
+# Package boundaries from docs/as-built/README.md (Package Dependencies), checked by
+# `uv run lint-imports --no-cache pyproject.toml importlinter-cycles.toml` in pre-commit and CI (no import loops: that second file). Project workflows (.fact/workflows/) are loaded by path, so `python -m fact.sdk.check .fact` checks their
 # imports.
 root_packages = [
     "fact.core",

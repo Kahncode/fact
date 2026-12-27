@@ -86,6 +86,19 @@ async def test_a_transient_load_failure_is_tried_again_and_only_logged() -> None
     assert world.refusals == []
 
 
+async def test_why_a_projects_newest_load_failed_is_known_from_the_first_failure_until_it_loads() -> None:
+    world = World(failing=[WorkflowLoadError("git clone failed")])
+    versions = await _started(world)
+    world.head = NEW_SHA
+
+    await versions.check()
+    assert [versions.failure("acme").error, world.refusals] == ["git clone failed", []]
+    await versions.check()
+
+    assert versions.failure("acme") is None
+    await versions.aclose()
+
+
 async def test_the_same_sha_failing_transiently_round_after_round_is_notified_once() -> None:
     world = World(failing=[WorkflowLoadError("git clone failed")] * (TRANSIENT_ROUNDS + 2))
     versions = await _started(world)

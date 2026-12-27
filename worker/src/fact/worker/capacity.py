@@ -2,12 +2,12 @@
 A runner's live capacity: the slots it advertises (`docs/spec/project-isolation.md`, Control and runners).
 
 `Advertiser` runs one round every `HEARTBEAT_S`, or at once when woken (`woken`: the runner's settings read again
-changed its pools, slots, a pool's type or limits, `runner_config.read_again`): a round of the runner's usage watch (`usage_watch.UsageWatch`, which
+changed its pools, slots, a pool's type or limits, or a usage reserve, `runner_config.read_again`): a round of the runner's usage watch (`usage_watch.UsageWatch`, which
 pauses the pools it serves once its Claude account reaches its reserve), then the heartbeat (`PUT /runner/heartbeat`):
 its machine id, and for each pool it serves how it runs it (`type`), the machine's slots and the free ones (those no
 workspace holds, of any pool), whether other pools share them (`shared`: never which), none free while the pool is held
 (Docker unavailable on a `docker` pool, `docker_watch.py`; changing its type, `pool_switch.py`; its project's
-workflows not running here, `serving_holds.py`), with the reason as its `hold`, the ids of the runs holding its slots (`Slots.held`), its fact version and how each harness the machine
+workflows not running here, `serving_holds.py`, then also its `serving_state`), with the reason as its `hold`, the ids of the runs holding its slots (`Slots.held`), its fact version and how each harness the machine
 runs signs in for the pool (`sign_ins_held`, read at each heartbeat, never a value). No usage: usage never stops a runner's slots,
 it pauses its pools in the factory. After each agent step it
 hands the windows the step's stream reported to the watch and advertises at once. An API out of reach is logged.
@@ -30,7 +30,7 @@ from typing import Any
 import httpx
 from fact.core.api_paths import api_path
 from fact.core.atomic_files import write_whole
-from fact.core.capacity import HEARTBEAT_S
+from fact.core.capacity import HEARTBEAT_S, ServingState
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.logging import get_logger
 from fact.core.pools import pool_slug
@@ -57,6 +57,7 @@ class Advertiser:
         watch: UsageWatch | None = None,
         *,
         holds: Mapping[str, str] | None = None,
+        serving_state: Callable[[str], ServingState | None] = lambda _pool: None,
         pools: Mapping[str, RunnerPool] | None = None,
         harnesses: Callable[[], Sequence[str] | None] = lambda: None,
         record: Path | None = None,
@@ -65,6 +66,7 @@ class Advertiser:
         self._http, self._base = http, api_path(api_url)
         self._machine_id, self._slots, self._watch = machine_id, slots, watch
         self._holds = holds if holds is not None else {}  # pool to why it takes no run (`docker_watch.DockerWatch`)
+        self._serving_state = serving_state  # set for a pool held because its project does not run (`serving_holds`)
         self._pools = pools if pools is not None else {}  # how it runs each pool (`runner_pools.RunnerPools.pools`)
         self._harnesses = harnesses  # those the machine runs now (`RunnerSettings.harnesses`)
         self._record = record  # where the last heartbeat is written, for `fact runner status`
@@ -89,6 +91,7 @@ class Advertiser:
                 "shared": len(self._slots) > 1,
                 "free": 0 if pool in self._holds else _open_slots(s, elsewhere),
                 "hold": self._holds.get(pool),
+                "serving_state": self._serving_state(pool),
                 "runs": sorted({*s.held, *elsewhere.get(pool_slug(pool), ())}),
                 "version": VERSION,
                 "harness_sign_ins": sign_ins_held(self._harnesses(), pool),

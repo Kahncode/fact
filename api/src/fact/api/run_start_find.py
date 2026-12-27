@@ -45,7 +45,7 @@ async def find_to_start(
             found = await find_internal(settings, session, projects, body.task_key, body.project)
         else:
             projects = await registered(session)
-            found = await find_task(settings, projects, body.task_key, body.project, trust=not plan)
+            found = await find_task(settings, session, projects, body.task_key, body.project, trust=not plan)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     except ConfigError as exc:
@@ -77,8 +77,9 @@ def _refuse_blocked(key: str, found: FoundTask) -> None:
     if ancestor := found.check.gated_by:
         detail = {"message": gated_refusal(key, ancestor), "not_ready_ancestor": ancestor}
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    if missing := found.check.missing_deps:
-        detail = {"message": waiting_refusal(key, missing), "missing_deps": missing}
+    missing, hidden = found.check.missing_deps, found.check.waits_on_hidden
+    if missing or hidden:
+        detail = {"message": waiting_refusal(key, missing, hidden=hidden), "missing_deps": missing}
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
 
 

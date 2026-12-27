@@ -14,10 +14,10 @@
   function row(p) {
     const state = chip(STATUS[p.state], p.state);
     const to = p.state === "Onboarding" ? ["onboarding"] : ["project-home", p.state === "Paused" ? "Paused" : undefined];
-    if (p.state === "Onboarding") return { cells: [nameCell(p), state, "", "", `<span class="cap">Setting up: its setup PR waits to be merged</span>`, "", ""], to };
-    return { cells: [nameCell(p), state, n(p.needsYou, p.needsYou > 0), n(`${p.running} · ${p.next}`), merged(p), n(p.failed), n(p.cost)], to };
+    if (p.state === "Onboarding") return { cells: [nameCell(p), state, "", "", `<span class="cap">Setting up: its setup PR waits to be merged</span>`, ""], to };
+    return { cells: [nameCell(p), state, n(p.needsYou, p.needsYou > 0), n(`${p.running} · ${p.next}`), merged(p), n(p.cost)], to };
   }
-  const COLUMNS = ["Project", "State", ["Needs you", "num"], ["Running · next", "num"], "Merged, 7 days", ["Failed runs", "num"], ["Cost, 7 days", "num"]];
+  const COLUMNS = ["Project", "State", ["Needs you", "num"], ["Running · next", "num"], "Merged, 7 days", ["Cost, 7 days", "num"]];
   const count = (state) => ALL.filter((p) => p.state === state).length;
   const toolbar = (text = "", on = "All", c = [ALL.length, count("Active"), count("Onboarding"), count("Paused")]) =>
     `<div class="row" style="flex-wrap:wrap;gap:12px">${field("Search by name or repository", { size: "sm", width: 288, value: text || undefined })}${seg([["All", c[0]], ["Active", c[1]], ["Onboarding", c[2]], ["Paused", c[3]]], on)}</div>`;
@@ -38,7 +38,7 @@
     facts:
       p.state === "Onboarding"
         ? [dot("running"), "Onboarding", mono(p.repo)]
-        : [dot(STATUS[p.state]), p.state, p.needsYou ? `<b style="color:var(--ink)">${p.needsYou} need you</b>` : "0 need you", `${p.running} running, ${p.next} next`, `${H.total(p)} merged`, ...(Number(p.failed) ? [`${p.failed} failed`] : []), mono(p.cost)],
+        : [dot(STATUS[p.state]), p.state, p.needsYou ? `<b style="color:var(--ink)">${p.needsYou} need you</b>` : "0 need you", `${p.running} running, ${p.next} next`, `${H.total(p)} merged`, mono(p.cost)],
     end: "",
     to: p.state === "Onboarding" ? ["onboarding"] : ["project-home"],
   });

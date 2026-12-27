@@ -63,11 +63,10 @@ from fact.core.git_inputs import (
     WorkspaceChangedInput,
 )
 from fact.worker.activities.plan_push import CHECKPOINT_STAGE, PlanPushActivities
-from fact.worker.activities.push_common import Branch, last_attempt, secret_refused
+from fact.worker.activities.push_common import Branch, last_attempt, push_checkpoint_branch
 from fact.worker.git_push import (
     PushError,
     PushRefusedError,
-    PushRejectedError,
     PushSecretError,
     ahead_of_default,
     push_branch,
@@ -229,25 +228,9 @@ class PushActivities(PlanPushActivities):
     ) -> CheckpointResult:
         pushed: dict[str, str] = {}
         for branch in branches:
-            step.log(f"## {branch.repo.full_name}: {branch.name} at {branch.head[:12]}")
+            url = self._runner.remote_url(branch.repo.full_name)
             try:
-                pushed[branch.repo.full_name] = await push_branch(
-                    branch.git,
-                    branch.name,
-                    url=self._runner.remote_url(branch.repo.full_name),
-                    default_branch=branch.repo.default_branch,
-                    token=token,
-                    log=step.log,
-                    held=held,
-                    found=step.pushed_secrets.extend,
-                )
-            except PushRejectedError as exc:
-                foreign = f"{branch.repo.full_name}: {exc}; the branch was taken over"
-                step.log(foreign)
-                step.finish(StepOutcome.NEEDS_HUMAN, foreign, outputs={"pushed": pushed, "foreign": foreign})
-                return CheckpointResult(pushed=pushed, recorded=True, foreign=foreign)
-            except PushSecretError as exc:  # never retried: the commits keep it
-                return secret_refused(branch.repo.full_name, exc, pushed, step)
+                ended = await push_checkpoint_branch(branch, pushed, step, url=url, token=token, held=held)
             except PushError as exc:
                 if not isinstance(exc, PushRefusedError) and not last_attempt():  # a refusal never passes on a retry
                     raise
@@ -255,6 +238,8 @@ class PushActivities(PlanPushActivities):
                 step.log(warning)
                 step.finish(StepOutcome.FAILED_ERROR, warning, outputs={"pushed": pushed, "warning": warning})
                 return CheckpointResult(pushed=pushed, recorded=True, warning=warning)
+            if ended is not None:
+                return ended
         heads = ", ".join(f"{name} at {sha[:12]}" for name, sha in pushed.items())
         step.finish(StepOutcome.PASSED, f"pushed {heads}", outputs={"pushed": pushed})
         return CheckpointResult(pushed=pushed, recorded=True)

@@ -135,6 +135,7 @@ function serveLive() {
       response(200).json({
         fact_version: "0.28.0",
         factory_sha: "3e1f9c2",
+        local_factory: false,
         open: [],
         telemetry: NO_TELEMETRY,
         agents: AGENTS,

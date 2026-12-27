@@ -21,6 +21,7 @@ export const HELD: Schemas["TaskDetail"] = {
   hold: "paused",
   hold_detail: "project acme is paused",
   failed_runs: 0,
+  waits_on_hidden: false,
   task_hold: "needs_human",
   task_hold_detail: "",
   run_now_refusal:

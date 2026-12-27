@@ -49,7 +49,7 @@ At the root there are only fixed words:
 
 | Path | Page |
 | --- | --- |
-| `/` | Home's Overview: what needs you first, then your projects |
+| `/` | Home's Overview: your projects first, then what needs you |
 | `/inbox` | Home's Inbox: every project's inbox; `?item=<id>` opens an item |
 | `/chats` | Home's Chats: every project's chats |
 | `/projects` | Every project |

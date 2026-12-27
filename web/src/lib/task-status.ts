@@ -134,8 +134,12 @@ const HOLD_WORDS: Partial<Record<NonNullable<Task["hold"]>, string>> = {
   pool_paused: "pool paused",
 };
 
+/** What a task waits on when GitHub shows it has a blocker or sub-issue, in a repository fact cannot see. */
+export const HIDDEN_BLOCKER = "a blocker fact cannot see";
+
 /** The tasks it waits on: its open sub-issues as a count when that is all, else the keys. */
 function waitingDetail(task: Task, keys: readonly string[]): StatusDetail {
+  if (keys.length === 0 && task.waits_on_hidden) return text(HIDDEN_BLOCKER);
   if (isParentAtWork(task, keys)) return text(plural(task.sub_issues.length, "open sub-issue"));
   return { lineType: "keys", keys };
 }
@@ -203,8 +207,8 @@ function stateStatus(task: Task): TaskStatus {
       return status("ready");
     default:
       // a human task waiting to be due names what it waits on (docs/spec/ui-tasks.md, Task state)
-      if (isHumanTask(task) && task.blocked_by.length > 0) {
-        return status("planned", { lineType: "keys", keys: task.blocked_by });
+      if (isHumanTask(task) && (task.blocked_by.length > 0 || task.waits_on_hidden)) {
+        return status("planned", waitingDetail(task, task.blocked_by));
       }
       return status(
         "planned",

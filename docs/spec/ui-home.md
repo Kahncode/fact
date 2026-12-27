@@ -18,7 +18,18 @@ Deleting the last project lands there too, with its notice.
 
 ### The user home
 
-The user home (`/`) is the Overview of every project: what needs you, then your projects, and nothing else. It has no lists of running or finished work, no numbers or charts across projects, no banner for a paused pool.
+The user home (`/`) is the Overview of every project: your projects, then what needs you, and nothing else. It has no lists of running or finished work, no numbers or charts across projects, no banner for a paused pool.
+
+Why the projects first: with many projects running, their cards are the best place to see what is going on, and each says how many of its tasks need you.
+
+**Your projects** is a row of cards, one per active project, those with tasks needing you first, then by name. Each card is a link as a whole, with an arrow, and shows:
+
+- the project's name, and that it is paused when it is;
+- how many of its tasks need you;
+- its runs going and next up;
+- the change sets merged in the last 7 days, with a 7-day line and when it last merged.
+
+The heading is a link to `/projects`, like the other Home sections' headings.
 
 **Needs you** shows the first 5 of what waits on the person across projects, and how many more there are: a row for each project with a [problem to fix](project-problems.md), then the rows of the inbox by priority, and after them the chats whose turn it is, newest first. Rows carry no action buttons.
 
@@ -29,22 +40,13 @@ Why chats here and not in the Inbox: it is the one place that holds everything a
 
 Why a short list and not the inbox itself: with many projects, their cards and a full inbox push each other off the page, and answering several items in a row needs a page of its own. It is also how a project's home shows its inbox.
 
-**Your projects** is a row of cards, one per active project, those with tasks needing you first, then by name. Each card is a link as a whole, with an arrow, and shows:
-
-- the project's name, and that it is paused when it is;
-- how many of its tasks need you;
-- its runs going and next up;
-- the change sets merged in the last 7 days, with a 7-day line and when it last merged.
-
-The heading's **All projects** opens `/projects`.
-
 ### Home's Inbox
 
 Home's Inbox (`/inbox`) is the inbox across projects: the same page as a project's [Inbox](ui-inbox.md), its controls in the left sidebar, with the project's name as a square chip on each row. With nothing open, no controls, list or pane show; the empty state's sketch fills the page.
 
 **A project with a problem to fix** has one row, above every item: the project's most severe problem, "Project problem", and "2 more in the project" when it has others. It opens the project, whose banner says all of it and holds the action. Which problems have a row is in [project-problems.md](project-problems.md#project-problems): never a pause, by a person, a usage reserve or the daily budget.
 
-**Nothing is running** is a row for a [starved](glossary.md#tasks) project: active, not paused, writable by you, no run going except those waiting on you, nothing in Next up, and no [project problem](project-problems.md) that holds its runs. The row's subtitle reads "The queue is empty." It opens the project's Queue, whose held groups show what could be released. It is read from state and never stored, so it goes as soon as a task is next up or a run starts.
+**Nothing is running** is a row for a [starved](glossary.md#tasks) project: active, not paused, writable by you, no run going except those waiting on you, nothing in Next up, and no [project problem](project-problems.md) that holds its runs. The row's subtitle reads "The queue is empty." It opens the project's Queue, whose held groups show what could be released. It is read from state and never stored, so it goes as soon as a task is next up or a run starts. It is a warning: it shows under All and Warnings, which count it, after the open items and above the resolved ones.
 
 Why only starved: every other reason nothing runs is already in front of you. A problem that holds the project's runs has its banner and, unless it is a pause, its own row here, and a task next up starts as soon as the scheduler gets to it, since a pool serves one project and a slot taken means a run of this project is going. The row is only for the one cause nothing else shows: there is no work to start.
 
@@ -96,7 +98,7 @@ The table is sorted by what needs you. A row shows:
 - the project's name over its home repository;
 - its state: Active, Onboarding or Paused;
 - how many of its tasks need you, its runs going and next up;
-- over the last 7 days: change sets merged (the line, the count, the last merge), failed runs and cost.
+- over the last 7 days: change sets merged (the line, the count, the last merge) and cost.
 
 An onboarding project's row says it is onboarding instead of its numbers. The row opens its setup, any other row the project.
 

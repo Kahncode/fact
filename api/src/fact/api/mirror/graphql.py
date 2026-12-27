@@ -1,6 +1,9 @@
 """
 The mirror's GraphQL reads, each with the issues' relations: one task, a batch, and a repository's open tasks by page.
 
+The client's token decides which linked issues GitHub shows (`GitHubApp.links_token`); `fact.api.mirror.issue` tells when
+one is hidden.
+
 A row with a node id is read through `nodes(ids: [...])`; one without (a `Depends on` reference never read yet) by
 its repository and number, as an aliased `issueOrPullRequest`. A node GitHub answers null (`NOT_FOUND`) is gone: a
 deleted issue, or one the App can no longer see. A repository GitHub answers null for is not an issue gone: `read_one`
@@ -31,7 +34,8 @@ fragment Item on Node {{
     labels(first: 100) {{ nodes {{ name }} }}
     parent {{ ...Ref }}
     subIssues(first: 100) {{ nodes {{ ...Ref }} }}
-    blockedBy(first: 100) {{ nodes {{ ...Ref }} }}
+    blockedBy(first: 100) {{ nodes {{ ...Ref }} pageInfo {{ hasNextPage }} }}
+    issueDependenciesSummary {{ totalBlockedBy }}
     {HISTORY_FIELDS}
   }}
   ... on PullRequest {{ id number title state merged updatedAt closedAt repository {{ nameWithOwner }} }}

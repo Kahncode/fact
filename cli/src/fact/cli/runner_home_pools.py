@@ -1,8 +1,8 @@
 """Join and leave a pool in the runner home: its token checked and revoked through the API, its entry and its token."""
 
 import shutil
-from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +18,7 @@ from fact.core.pools import pool_owner
 from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, default_machine_id
 from fact.core.runner_home import pool_env_file
 from fact.core.runner_settings import DOCKER_ONLY_FIELDS, RunnerPool, RunType
+from fact.core.settings_sections import UsageReserve
 from pydantic import ValidationError
 
 TRANSPORT: httpx.BaseTransport | None = None  # tests put a stand-in API here
@@ -123,10 +124,15 @@ def check_join(home: Home, *, api: str, pool: str, token: str) -> None:
 
 @dataclass(frozen=True)
 class Machine:
-    """What the machine sets for every pool it serves: its slots and the harnesses it runs, by name (None: as it is)."""
+    """
+    What the machine sets for every pool it serves: its slots and the harnesses it runs, by name (None: as it is).
+
+    `reserves`: the usage reserve of each account given, by its settings section (`claude`, `codex`).
+    """
 
     slots: int | None = None
     harnesses: list[str] | None = None
+    reserves: Mapping[str, UsageReserve] = field(default_factory=dict)
 
 
 def add_pool(  # noqa: PLR0913 - what `join` takes
@@ -180,8 +186,10 @@ def _put_entry(
 
 
 def _put_machine(data: dict[str, Any], machine: Machine) -> None:
-    given = {k: v for k, v in asdict(machine).items() if v is not None}
+    given = {k: v for k, v in (("slots", machine.slots), ("harnesses", machine.harnesses)) if v is not None}
     data["runner"] = {**given, **{k: v for k, v in data["runner"].items() if k not in given}}
+    for section, reserve in machine.reserves.items():
+        data[section] = {**(data.get(section) or {}), "reserve": reserve.model_dump()}
 
 
 def change_pool(home: Home, pool: str | None, *, run_type: RunType | None, machine: Machine) -> None:

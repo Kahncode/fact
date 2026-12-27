@@ -5,8 +5,8 @@ project passes: when each project's next sync pass is due, who holds the one goi
 list's leases and a row of the daily work; the passes' rows and columns and `projects.first_sync_retry_at` are left in place, unused.
 
 Revision ID: 8e2f6a4c1d70
-Revises: b7d4e2f90a16
-Create Date: 2026-12-27 11:00:00.000000
+Revises: d5f7b1a3c862
+Create Date: 2026-12-27 13:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "8e2f6a4c1d70"
-down_revision: str | None = "b7d4e2f90a16"
+down_revision: str | None = "d5f7b1a3c862"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

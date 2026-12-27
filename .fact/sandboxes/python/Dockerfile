@@ -27,7 +27,7 @@ RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps --only-shel
 
 # The Temporal servers the tests start, so a run's tests never download one (a download fails on a network or clock
 # hiccup in the container): the Java test server for `start_time_skipping` and the Temporal CLI's dev server for
-# `start_local`, at /opt/temporal, where testing/temporal_server.py looks first. Their versions are testing/temporal_cli.py's
+# `start_local`, at /opt/temporal, where testing/temporal_server.py looks first. Their versions are core/src/fact/core/temporal_cli.py's
 # and testing/temporal_test_server.py's `VERSION` (testing/test_temporal_server.py checks they match): change them together.
 ARG TEMPORAL_TEST_SERVER_VERSION=1.42.0
 ARG TEMPORAL_CLI_VERSION=1.10.2

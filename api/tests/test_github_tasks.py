@@ -57,8 +57,9 @@ def _fakes(app: FastAPI, github: FakeIssues) -> FakeTemporal:
     return temporal
 
 
-async def test_find_an_issue_and_build_its_run_input(settings: Settings) -> None:
-    found = await find_task(settings, list(settings.projects), "gh:acme/app#12", None)
+async def test_find_an_issue_and_build_its_run_input(app: FastAPI, settings: Settings) -> None:
+    async with app.state.sessions() as session:
+        found = await find_task(settings, session, list(settings.projects), "gh:acme/app#12", None)
     assert found.check.missing_deps == []
     assert found.check.task.type == "bug"
     spec = run_input(

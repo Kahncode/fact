@@ -9,9 +9,9 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.core.github import FACT_LABELS, GitHubApp
-from fact.core.github.setup_reads import repository_setup
 from fact.core.repository_setup import access, branch_rules, checklist, merge, secret_scanning
 from fact.core.repository_setup_models import MergePolicy, Read, RepositoryReads, SetupCheckId, SetupStatus
+from fact.core.repository_setup_reads import repository_setup
 
 HOME = "acme/app"
 OTHER = "acme/lib"

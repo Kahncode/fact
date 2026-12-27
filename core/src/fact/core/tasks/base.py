@@ -1,10 +1,10 @@
 """
 The task source interface: how fact reads work from a tracker and reports back to it.
 
-Every caller (the scheduler, a person's Run now, the worker's activities) goes through `TaskSource` and `source_for`, so it
-does not care which tracker a task lives in. Keys carry their source: `gh:owner/repo#12` is a GitHub issue
-(`GitHubIssuesSource`), and `fact:<project>/<name>` an internal task, whose source is the factory itself
-(`fact.core.tasks.internal`): a scheduled task, or one fact created.
+Every caller (the scheduler, a person's Run now, the worker's activities) goes through `TaskSource` and `source_for`
+(`fact.core.tasks.sources`), so it does not care which tracker a task lives in. Keys carry their source:
+`gh:owner/repo#12` is a GitHub issue (`GitHubIssuesSource`), and `fact:<project>/<name>` an internal task, whose source
+is the factory itself (`fact.core.tasks.internal`): a scheduled task, or one fact created.
 """
 
 import re
@@ -17,9 +17,6 @@ from fact.core.tasks.views import TaskView
 from fact.core.types import PRRef, Task
 
 if TYPE_CHECKING:
-    from fact.core.github.access import GitHubAccess
-    from fact.core.project_config import ProjectConfig
-    from fact.core.settings import Settings
     from fact.core.tasks.issue_trust import Distrust
 
 GITHUB_PREFIX = "gh:"
@@ -193,6 +190,10 @@ class TaskSource(Protocol):
         """Whether every task in `task.depends_on` is done."""
         ...
 
+    async def waits_on_hidden(self, key: str) -> bool:
+        """Whether task `key` waits on a linked task the source shows it has, but not which: it may not start."""
+        ...
+
     async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
         """
         Return task `key` with its state (`fact.core.tasks.views.open_state`), open or closed; None when there is none.
@@ -256,18 +257,3 @@ def drop_comment(author: str, note: str = "") -> str:
     """Write the comment a dropped task gets: who dropped it from fact, then the person's note when there is one."""
     said = f"Dropped by `{author}` from fact."
     return f"{said}\n\n{note.strip()}" if note.strip() else said
-
-
-def source_for(config: ProjectConfig, settings: Settings, *, app: GitHubAccess | None = None) -> TaskSource | None:
-    """
-    Return the task source the project's `.fact/project.yaml` names; None when it names none (internal tasks only).
-
-    A `github` source uses `app` (a project run's control activities pass their run-scoped access), else the process's shared App (`GitHubAppConfigError` while it is not configured).
-    """
-    source = config.task_source
-    if source is None:
-        return None
-    from fact.core.github.app import shared_app  # noqa: PLC0415 - keep GitHub out of this module's imports
-    from fact.core.tasks.github_issues import GitHubIssuesSource  # noqa: PLC0415 - it imports this module
-
-    return GitHubIssuesSource(source.repo, app or shared_app(settings))

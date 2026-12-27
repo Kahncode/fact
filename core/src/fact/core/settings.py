@@ -16,12 +16,13 @@ from typing import Literal
 
 from dotenv import dotenv_values
 from fact.core.runner_home import pool_env_file, runner_home
-from fact.core.runner_settings import RunnerSettings
+from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings_sections import (
     AccessSettings,
     ApiSettings,
     ArtifactStoreSettings,
     ClaudeSettings,
+    CodexSettings,
     ConcurrencySettings,
     EmailSettings,
     GitHubRunnersSettings,
@@ -81,6 +82,12 @@ def config_file() -> Path:
     return REPO_ROOT / "fact.yaml" if runs_from_checkout() else runner_home() / "fact.yaml"
 
 
+def overlay_file(env: str) -> Path:
+    """Path of the overlay read over `config_file()` when `FACT_ENV` is `env`: `fact.<env>.yaml` beside it."""
+    base = config_file()
+    return base.with_name(f"{base.stem}.{env}{base.suffix}")
+
+
 def reads_runner_home() -> bool:
     """Whether the settings are the runner home's `fact.yaml` (`fact runner join`), which the runner reads again."""
     return config_file().resolve().parent == runner_home().resolve()
@@ -112,6 +119,14 @@ def pool_dotenv_values(pool: str) -> dict[str, str]:
     """Return the variables `pools/<project>.<pool>.env` beside `fact.yaml` sets for that pool alone (none: no file)."""
     path = pool_env_file(config_file().parent, pool)
     return {k: v for k, v in dotenv_values(path).items() if v is not None} if path.is_file() else {}
+
+
+def pool_token(entry: RunnerPool) -> SecretStr | None:
+    """Return the pool's token: `token`, else the value of `token_env` (environment first, then `.env`)."""
+    if entry.token is not None or entry.token_env is None:
+        return entry.token
+    value = os.environ.get(entry.token_env) or dotenv_values_here().get(entry.token_env)
+    return SecretStr(value) if value else None
 
 
 def _resolve_env() -> str:
@@ -164,6 +179,7 @@ class Settings(BaseSettings):
     api: ApiSettings = Field(default_factory=ApiSettings)
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
+    codex: CodexSettings = Field(default_factory=CodexSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     interactive: InteractiveSettings = Field(default_factory=InteractiveSettings)
     access: AccessSettings = Field(default_factory=AccessSettings)
@@ -233,15 +249,13 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,  # noqa: ARG003
         file_secret_settings: PydanticBaseSettingsSource,  # noqa: ARG003
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        base = config_file()
-        overlay = base.with_name(f"{base.stem}.{_resolve_env()}{base.suffix}")
         # Highest priority first. Missing YAML files are skipped by YamlConfigSettingsSource.
         return (
             init_settings,
             EnvSettingsSource(settings_cls),
             DotEnvSettingsSource(settings_cls, env_file=_dotenv_path()),
-            _ExpandingYamlSource(settings_cls, yaml_file=overlay),
-            _ExpandingYamlSource(settings_cls, yaml_file=base),
+            _ExpandingYamlSource(settings_cls, yaml_file=overlay_file(_resolve_env())),
+            _ExpandingYamlSource(settings_cls, yaml_file=config_file()),
         )
 
 

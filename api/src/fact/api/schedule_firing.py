@@ -7,8 +7,8 @@ The file is the only source and the Temporal Schedule a derived copy: once the t
 `fact-schedule-<project>-<name>`, firing on the row's cron in UTC by starting the built-in workflow `fire_schedule` with
 the task's key, which the project's runner serves (`fact.core.builtin_workflows.builtin_queue`). A missing one is created, one whose cron, key or format changed is updated (its note says all three, so a
 Schedule already in step costs one describe, which also says whether it is paused; `SCHEDULE_FORMAT` goes up with any change to the action or spec built
-here, so existing Schedules take it at the next pass), and every `fact-schedule-*` Schedule without a row is deleted: a file gone or
-disabled, a renamed one, or one a failed pass left behind.
+here, so existing Schedules take it at the next pass), and every `fact-schedule-*` Schedule without a row is deleted: a file gone,
+a renamed one, or one a failed pass left behind.
 
 A paused project's Schedules are kept, paused: pausing and resuming a project brings its own in step after the response
 (`follow_pause`), and every later sync keeps them so. The fires missed meanwhile are the resume's to make up

@@ -75,6 +75,16 @@ async def is_due(session: AsyncSession, repo: str, now: datetime) -> bool:
     return await session.scalar(query) is not None
 
 
+async def still_listed(session: AsyncSession, keys: Collection[str]) -> set[str]:
+    """Return those of `keys`, lower-cased, that are on the list: not read since they were added."""
+    wanted, found = sorted({key.lower() for key in keys}), set[str]()
+    for start in range(0, len(wanted), CHUNK):
+        found |= set(
+            await session.scalars(select(TaskToRead.key).where(TaskToRead.key.in_(wanted[start : start + CHUNK])))
+        )
+    return found
+
+
 async def take(session: AsyncSession, repo: str, now: datetime, limit: int) -> list[Listed]:
     """Return the next issues of `repo` to read, the oldest first; they stay on the list until `take_off`."""
     query = (

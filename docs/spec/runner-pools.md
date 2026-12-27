@@ -196,19 +196,35 @@ Usage reported in heartbeats would not hold: the worker generations of a machine
 
 ### The usage reserve
 
-The reserve covers every subscription a harness fact ships signs in with: Claude's and Codex's, with the same defaults. A plan has the windows its provider gives it, a five-hour one, weekly ones, or weekly ones alone, and the reserve watches those it has.
+The reserve covers every subscription a harness fact ships signs in with: Claude's and Codex's. Each provider has its own windows and its own reserve, with a field for each window it is known to have:
+
+| Setting | Window | Left to the person by default |
+| --- | --- | --- |
+| `claude.reserve.five_hour` | Claude's five-hour window | 10% |
+| `claude.reserve.weekly` | Claude's weekly windows | 5% |
+| `codex.reserve.five_hour` | Codex's five-hour window | 10% |
+| `codex.reserve.weekly` | Codex's weekly window | 5% |
+| `codex.reserve.monthly` | Codex's 30-day window, the free plan's only one | 5% |
+
+A plan has some of its provider's windows, and the reserve watches those it has.
+
+The two providers share no window names, model or defaults in the code, even where they are equal today. Why: their plans and limits change independently, and mapping one onto the other hides a window the other does not have.
+
+A window fact does not know has no reserve and pauses the pools only once it is used up. The agent step that saw it carries a warning naming it and its length, so that it gets a field of its own.
 
 Every runner process on a machine, a draining generation's included, learns its account's windows from the stream of each agent step it runs, and pauses from them.
 
 With `claude.usage_source: login`, the newest generation's runner also reads the usage endpoint with the machine's own Claude Code login, at most every 5 minutes. The token agents run with cannot read it, so the person declares that the login is the same account.
 
-When a window reaches the share left to the person (`claude.reserve`), the runner pauses every pool it serves, since they share the machine's account. The five-hour window counts as reached at 90%, the weekly ones at 95%.
+When a window reaches the share left to the person, the runner pauses every pool it serves, since they share the machine's account. With a reserve of 10%, a window counts as reached at 90%.
+
+The person sets each reserve with [`fact runner configure`](connecting-a-runner.md#what-configure-asks), and every runner process on the machine, a draining generation's included, applies a change within seconds, as it does its slots. A pause already written keeps its end: a person resumes the pool to end it sooner.
 
 The pause lasts until that window's reset plus 90 seconds. The runner neither reads nor writes until then.
 
 Runners on other machines signed in to the same subscription see the same windows in their own steps and pause their own pools, so pools are never linked in configuration.
 
-The `claude.*` settings are the machine's own, read from its `fact.yaml`, `.env` and variables, never from the hosted factory.
+The `claude.*` and `codex.*` settings are the machine's own, read from its `fact.yaml`, `.env` and variables, never from the hosted factory.
 
 The reserve is the share left so that runs in progress can finish.
 
@@ -228,7 +244,7 @@ This is the framework's, for every harness that reports a refusal, so no workflo
 
 A project may set `budget_usd_per_day` in its `.fact/project.yaml`. None set: no limit.
 
-What counts is the cost its runs' steps reported since 00:00 UTC, dry, scoring and benchmark runs included. A step with no known cost counts nothing, since a cost is never estimated ([unknown cost](../adr/2026-11-27-unknown-cost-is-null.md)), and the project's page says how many there were.
+What counts is the cost of its runs' steps since 00:00 UTC, dry, scoring and benchmark runs included. An [estimated cost](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md) counts like a reported one. A step with no known cost counts nothing, and the project's page says how many there were.
 
 At 80% the project's admins get a warning. At 100% the project is held until 00:00 UTC, by the same rule as a paused pool: no new task starts, and runs going hold at their next step that needs the runner. A restart is held too, as by a pause. Only this project is held. A running session finishes, so a day can go over by what it costs.
 

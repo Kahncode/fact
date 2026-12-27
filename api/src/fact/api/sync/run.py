@@ -14,7 +14,7 @@ applies (`fact.api.notification_sweep.resolve_stale`) and adds the `task_held` o
 (`fact.api.held_notifications.notify_held_tasks`; a human task once due, `fact.api.human_tasks.notify_due_of`) and the
 `chat_open` of each forgotten chat holding a ready task (`fact.api.chat_open_notifications`), reads again the default
 branch checks of each of its repositories whose record is older than its head or than a few minutes
-(`fact.api.branch_checks.read_stale`, with the App), keeps the Inbox items of its problems
+(`fact.api.branch_checks.read_stale`, with the App), keeps its stored problems
 (`fact.api.project_problem_inbox.keep_soon`: no runner, a pool or the project paused, a default branch red), and frees
 the slot (or the request for one) of every run of its that ended still holding it (`fact.api.slots.free_ended`).
 
@@ -46,7 +46,7 @@ from fact.api.chat_open_notifications import notify_open_chats
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.human_tasks import notify_due_of
 from fact.api.mirror.conflicts import committed, is_conflict
-from fact.api.mirror.repos import SyncedRepos, project_repos
+from fact.api.mirror.repos import SyncedRepos, links_reach_all, project_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.project_access import Limits, Refreshed, refresh_pairs, stale_pairs
 from fact.api.project_problem_inbox import keep_soon
@@ -157,6 +157,7 @@ async def _read_list(ctx: SyncContext, report: SyncReport, reader: ListReader) -
 
 async def _tasks(ctx: SyncContext, report: SyncReport, reader: ListReader, first_asked_at: datetime | None) -> None:
     """Read the project's issues, whole when its first sync is asked for, then act on them."""
+    links_whole = False  # a first sync does not read again an issue whose link was hidden
     if first_asked_at is not None:
         done = await read_first(ctx, reader, first_asked_at)
         report.first_synced, report.retry_at, report.listed = done.whole, done.retry_at, done.listed
@@ -164,9 +165,10 @@ async def _tasks(ctx: SyncContext, report: SyncReport, reader: ListReader, first
     else:
         await _changes(ctx, report)
         await _compare(ctx, report)
+        links_whole = await links_reach_all(ctx.session)  # asked before the list is read
         await _read_list(ctx, report, reader)
     report.closed_parents = await close_finished_parents(ctx)
-    report.held = await hold_unreadable(ctx)
+    report.held = await hold_unreadable(ctx, links_whole=links_whole)
     report.held += await hold_untrusted(ctx)
 
 

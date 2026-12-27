@@ -114,7 +114,7 @@ def lint_commands(paths: list[str]) -> list[Command]:
             uv("ruff", "check", "--fix", "."),
             uv("ruff", "format", "."),
             uv("ty", "check"),
-            uv("lint-imports"),
+            uv("lint-imports", "--no-cache", "pyproject.toml", "importlinter-cycles.toml"),
             uv("python", "scripts/docs_inert.py"),
             uv("python", "scripts/release_downloads.py"),
             uv("python", "scripts/process_liveness.py"),

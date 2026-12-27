@@ -144,7 +144,7 @@ Each refusal is classed where it is raised, by where its fix is made (`core/src/
 | `factory` | A `fact` range above this version, two projects sharing a home | At the next commit or restart |
 | `machine` | Docker down, a git, network or file failure, ty missing or failing | Every round |
 
-A `project`, `factory` or `access` refusal is notified at once. A `machine` one is only logged until the same commit failed 3 rounds in a row. A version that loads but cannot be made current counts as a `machine` failure.
+A `project`, `factory` or `access` refusal is notified at once. A `machine` one is only logged until the same commit failed 3 rounds in a row; a runner that serves no version of the project shows the cause in its hold from the first failure ([project problems](project-problems.md)). A version that loads but cannot be made current counts as a `machine` failure.
 
 A failed image build is not repeated every round, as a commit has to fix it. Its notification is keyed by the version and not by the message, so changing build output does not notify again.
 

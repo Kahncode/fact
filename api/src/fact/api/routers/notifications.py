@@ -10,7 +10,7 @@ The inbox is one list filtered by scope (project, resolved, notification type, s
 every notification matching its filters, for its badge. Read and resolved are separate: the API resolves a
 notification once what it asked for no longer applies (`fact.api.notification_resolve`), never because someone asked
 it to. The one resolution a caller asks for is a runner's of a refusal it sent, once what refused it passes
-(`fact.api.routers.runner_projects`).
+(`fact.api.routers.runner_refusals`).
 """
 
 from datetime import datetime

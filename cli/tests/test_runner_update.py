@@ -46,10 +46,11 @@ def _commit(monkeypatch: pytest.MonkeyPatch, sha: str | None) -> None:
 
 
 def _ran(monkeypatch: pytest.MonkeyPatch, code: int = 0) -> list[list[str]]:
-    """Record the programs `update` starts, waited for or not, and start none."""
+    """Record the programs `update` starts in the user's home, waited for or not, and start none."""
     ran: list[list[str]] = []
 
-    def run(argv: list[str], **_: object) -> SimpleNamespace:
+    def run(argv: list[str], *, cwd: Path, **_: object) -> SimpleNamespace:
+        assert cwd == Path.home()
         ran.append(argv)
         return SimpleNamespace(returncode=code)
 

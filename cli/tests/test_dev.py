@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 import typer
-from fact.cli import dev, dev_commands
+from fact.cli import dev, dev_commands, dev_setup
 from fact.cli.dev_lock import DevLock
 from fact.cli.main import app
 from fact.core import generations
@@ -42,7 +42,9 @@ def test_build_commands(settings: Settings, tmp_path: Path) -> None:
     assert runner.wait_for == ("localhost", 7300)  # it starts once Temporal listens
 
 
-def test_dev_fails_without_temporal(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001
+@pytest.mark.usefixtures("settings")
+def test_dev_fails_without_temporal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(dev_setup, "tools_dir", lambda: tmp_path / "no-tools")
     monkeypatch.setattr(dev.shutil, "which", lambda _: None)
     called = []
     monkeypatch.setattr(dev, "run_all", called.append)

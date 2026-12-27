@@ -58,7 +58,9 @@ test("the steps come first, one row per attempt, and the graph is one tap away",
 
   await page.getByRole("button", { name: "Graph", exact: true }).click();
   await expect(steps(page)).toHaveCount(0);
-  await graph.getByRole("button", { name: /^Wait for review, Passed/ }).click(); // the canvas opens on it
+  // the canvas opens on it, by the keyboard: it pans as it opens, and Playwright's click, finding the node unstable,
+  // scrolls the canvas to it, which React Flow undoes, moving the node from under the pointer
+  await graph.getByRole("button", { name: /^Wait for review, Passed/ }).press("Enter");
   await expect(page.getByRole("main", { name: "Step Wait for review" })).toBeVisible();
 });
 

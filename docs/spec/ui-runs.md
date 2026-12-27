@@ -118,7 +118,9 @@ Usage shows the run's time, turns, peak context, tokens and cost in one table.
 
 Its total row adds the columns, except peak context, which is the largest step's.
 
-A cost the harness did not report reads unknown, never $0. The total adds the known costs and says how many are unknown. A step that was cut short says so. Why: [unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
+The model shown is the one that ran: the one the provider served, else, when the harness reported none, the one the code asked for. A step whose code names no model so still shows its model. Where the two differ, the one asked for is said beside it.
+
+A cost neither reported nor estimated reads unknown, never $0. An estimated one is shown like a reported one. The total adds the known costs and says how many are unknown. A step that was cut short says so. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
 Each column, the four token types included, is explained once, in its header's tooltip.
 

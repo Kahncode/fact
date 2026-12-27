@@ -14,6 +14,8 @@ chat's (`results-<subject>.<name>.<n>`) tasks are internal tasks of the project 
 
 from pathlib import Path
 
+from fact.core.settings import REPO_ROOT
+
 BUILTIN_DIR = "builtin"  # the folder of fact's repository holding the built-in workflows' `.fact/`
 BUILTIN_QUEUE_PREFIX = "builtin-"  # `builtin-<project>`: each project's built-in workflows, a deployment of their own
 EDIT_WORKFLOW = "edit"  # AI edit (`builtin/.fact/workflows/edit.py`), its session tasks' workflow
@@ -26,11 +28,7 @@ BUILTIN_WORKFLOWS = frozenset({EDIT_WORKFLOW, ANALYZE_WORKFLOW, GATE_CHAT_WORKFL
 
 def builtin_root(root: Path | None = None) -> Path:
     """Return the folder holding the built-in workflows' `.fact/` in the factory checkout at `root` (this one's)."""
-    if root is None:
-        from fact.core.settings import REPO_ROOT  # noqa: PLC0415 - settings import `experiments`, which imports this
-
-        root = REPO_ROOT
-    return root / BUILTIN_DIR
+    return (root or REPO_ROOT) / BUILTIN_DIR
 
 
 def builtin_queue(project: str) -> str:

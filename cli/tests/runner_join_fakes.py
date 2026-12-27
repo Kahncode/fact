@@ -26,6 +26,7 @@ class Person:
         self.answers: dict[str, Any] = {}
         self.asked: list[str] = []
         self.told: list[str] = []
+        self.refused: list[str] = []  # what `text` answers were refused, and asked again
         self.offered: dict[str, Any] = {}
         self.hints: dict[str, list[str]] = {}  # of each choice's options
         self.choices: dict[str, list[Any]] = {}  # their values
@@ -57,6 +58,11 @@ class Person:
 
     def number(self, question: str, default: int) -> int:
         return self._answer(question, default)
+
+    def text(self, question: str, default: str, problem: Callable[[str], str]) -> str:
+        while problem(typed := self._answer(question, default)):
+            self.refused.append(typed)
+        return typed
 
     def confirm(self, question: str, *, default: bool = True) -> bool:
         return self._answer(question, default)

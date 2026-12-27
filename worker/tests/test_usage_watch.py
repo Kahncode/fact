@@ -14,7 +14,8 @@ import httpx
 import pytest
 from fact.core import claude_usage
 from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageWindow, parse_rate_limit_info
-from fact.core.settings_sections import ClaudeSettings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ClaudeSettings, CodexSettings
 from fact.core.usage_reserve import RESET_MARGIN
 from fact.harness.codex.usage_windows import rollout_windows
 from fact.worker.usage_watch import REFUSED_PAUSE, REFUSED_REASON, Refusal, UsageWatch, bills_api, read_login_usage
@@ -76,8 +77,9 @@ async def api() -> AsyncIterator[tuple[httpx.AsyncClient, list[tuple[str, dict, 
 
 
 def _watch(http: httpx.AsyncClient, clock: Clock, source: str = "stream", **kwargs: object) -> UsageWatch:
-    claude = ClaudeSettings(usage_source=source)  # the default reserve: five_hour 10%, weekly 5%
-    return UsageWatch(http, "http://api.test", "pc-1", POOLS, claude, clock=clock, **kwargs)
+    # the default reserves: five_hour 10%, weekly 5%
+    settings = Settings(claude=ClaudeSettings(usage_source=source), codex=CodexSettings())
+    return UsageWatch(http, "http://api.test", "pc-1", POOLS, lambda: settings, clock=clock, **kwargs)
 
 
 @pytest.mark.parametrize(("window", "full"), [("five_hour", 0.90), ("seven_day", 0.95), ("seven_day_opus", 0.95)])
