@@ -123,9 +123,9 @@ function Items({
         taskOf={found.taskOf}
         empty={emptyText(notificationType)}
         starved={
-          starvedShown && (
+          starvedShown ? (
             <StarvedProjectRows projects={starved} showProject={project === undefined} />
-          )
+          ) : undefined
         }
         onClear={
           all
