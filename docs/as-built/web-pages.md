@@ -4,7 +4,7 @@ What each page reads and does, where the code alone does not make it plain. What
 
 ## Home
 
-`/` is Home's Overview: what needs you across projects, then your projects, those needing you first. With no project, it sends you to New project.
+`/` is Home's Overview: your projects, those needing you first, then what needs you across them. With no project, it sends you to New project.
 
 Needs you there is the first 5 rows of Home's Inbox by priority, then the chats that are your turn while there is room, and says how many more of each there are. A row has no action button: it opens the item in Home's Inbox, or the chat in Home's Chats (`home/overview-needs-you.tsx`).
 
@@ -22,9 +22,9 @@ A project's Inbox (`/projects/<project>/inbox`) and Home's (`/inbox`, every proj
 
 Open items are grouped in one row per task, sorted by the task's priority as the scheduler ranks it, or newest first. An item about no project is the factory's; it leads Home's Inbox, under Factory, and never shows in a project's.
 
-The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, ideas and failures. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
+The controls are in the left sidebar. The filters are the two needs (human action, instruction), reviews, then errors, warnings and info by the item's `severity`; `filterOf` (`inbox/model.ts`) puts each item under exactly one. Resolved adds the resolved rows below the open ones, so nothing open moves. The list reads the newest 100 and says when there are more.
 
-A [starved](projects.md#a-starved-project) project the viewer may write to also has a row, **Nothing is running**, linking to its queue. The page only filters the list of projects on `starved`. The row follows a run's or a notification's change within about 10 seconds ([live updates](web-app.md#live-updates)).
+A [starved](projects.md#a-starved-project) project the viewer may write to also has a row, **Nothing is running**, linking to its queue. It is counted and shown under All and Warnings, after the open rows. The page only filters the list of projects on `starved`. The row follows a run's or a notification's change within about 10 seconds ([live updates](web-app.md#live-updates)).
 
 An item is opened by its id in the address (`?item=`). One the list does not hold, such as an older one a device's notification names, is read by its id. One that a filter hides is not opened: from 1024 px the Inbox selects another. An item with no project opens in Home's Inbox, since there is no project's Inbox to open it in.
 

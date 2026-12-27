@@ -25,8 +25,9 @@ const NO_COUNTS: Record<NotificationTypeFilter, undefined> = {
   action: undefined,
   instruction: undefined,
   prs_ready: undefined,
-  run_failed: undefined,
-  task_filed: undefined,
+  error: undefined,
+  warning: undefined,
+  info: undefined,
 };
 
 function emptyText(notificationType: NotificationTypeChoice): string {
@@ -65,7 +66,7 @@ export function Inbox(props: InboxProps) {
       </>
     );
   }
-  const sidebar = <Controls inbox={inbox} />;
+  const sidebar = <Controls inbox={inbox} starved={starved.length} />;
   const items = <Items inbox={inbox} project={project} selected={selected} starved={starved} />;
   if (narrow) {
     return (
@@ -81,12 +82,14 @@ export function Inbox(props: InboxProps) {
   );
 }
 
-function Controls({ inbox: { controls, found } }: { inbox: InboxState }) {
+/** The sidebar; a starved project is a row too, which All and Warnings count. */
+function Controls({ inbox: { controls, found }, starved }: { inbox: InboxState; starved: number }) {
+  const { counts, total } = found;
   return (
     <InboxSideNav
       value={controls.notificationType}
-      counts={found.counts ?? NO_COUNTS}
-      total={found.total}
+      counts={counts ? { ...counts, warning: counts.warning + starved } : NO_COUNTS}
+      total={total === undefined ? undefined : total + starved}
       onChange={controls.setNotificationType}
       sort={controls.sort}
       onSort={controls.setSort}
@@ -97,7 +100,7 @@ function Controls({ inbox: { controls, found } }: { inbox: InboxState }) {
   );
 }
 
-/** The list: the starved projects, then every row; across projects each names its own. */
+/** The list: every row, the starved projects (a warning) after the open ones; across projects each names its own. */
 function Items({
   inbox: { controls, found, stored, cursor, open, nameOf },
   project,
@@ -111,15 +114,19 @@ function Items({
 }) {
   const { notificationType, setNotificationType } = controls;
   const all = notificationType === "all";
+  const starvedShown = starved.length > 0 && (all || notificationType === "warning");
   return (
     <section aria-label="Inbox items" className="flex min-w-0 flex-col gap-3">
-      <StarvedProjectRows projects={starved} showProject={project === undefined} />
       <InboxList
         list={found.list}
         rows={found.rows}
         taskOf={found.taskOf}
         empty={emptyText(notificationType)}
-        hideEmpty={starved.length > 0 && all}
+        starved={
+          starvedShown ? (
+            <StarvedProjectRows projects={starved} showProject={project === undefined} />
+          ) : undefined
+        }
         onClear={
           all
             ? undefined

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { notificationsQuery, type NotificationQuery } from "@/api/queries";
 import type { NotificationTypeChoice } from "@/components/inbox/inbox-filters";
 import {
+  filterOf,
   groupRows,
   NOTIFICATION_TYPE_FILTERS,
   sortRows,
@@ -22,7 +23,7 @@ export function isFactory(row: InboxRow): boolean {
 function ofNotificationType(row: InboxRow, notificationType: NotificationTypeChoice): boolean {
   if (notificationType === "all") return true;
   const [item] = row.items;
-  return item !== undefined && NOTIFICATION_TYPE_FILTERS[notificationType].matches(item);
+  return item !== undefined && filterOf(item) === notificationType;
 }
 
 function countNotificationTypes(rows: readonly InboxRow[]): Record<NotificationTypeFilter, number> {

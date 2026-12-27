@@ -6,8 +6,8 @@ import { DeletedNotice } from "@/components/projects/deleted-notice";
 import { useProjectSummaries } from "@/components/projects/summary";
 import { Page } from "@/components/page";
 
-// The user home, Home's Overview (docs/spec/ui-home.md, The user home): what needs you across projects, then your
-// projects, each card a link to it. Nothing else: what runs and what finished are on each project. Before there is a
+// The user home, Home's Overview (docs/spec/ui-home.md, The user home): your projects, each card a link to it, then
+// what needs you across projects. Nothing else: what runs and what finished are on each project. Before there is a
 // project of your own, New project instead: creating one is the only thing to do. Deleting a project lands here with
 // its name in the history entry (`HistoryState`), shown as a notice until dismissed.
 
@@ -22,8 +22,8 @@ export function UserHome({ onDismissDeleted }: { onDismissDeleted: () => void })
   return (
     <Page title="Home">
       {deletedProject && <DeletedNotice project={deletedProject} onDismiss={onDismissDeleted} />}
-      <OverviewNeedsYou />
       <YourProjects summaries={summaries} />
+      <OverviewNeedsYou />
     </Page>
   );
 }
