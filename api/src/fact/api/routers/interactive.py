@@ -9,7 +9,7 @@ workflow records through `record_message` (`PUT /runs/{id}/messages/{key}`, `run
 Discard, which ends a planning session and deletes its draft, is a task's route (`fact.api.routers.planning_drafts`).
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Any
 
 from fact.api import analytics_tasks, audit
@@ -287,6 +287,4 @@ async def _message(session: AsyncSession, run_id: str, key: str) -> TaskMessage 
 
 
 def _out(row: TaskMessage) -> MessageOut:
-    out = MessageOut.model_validate(row)
-    at = out.at if out.at.tzinfo else out.at.replace(tzinfo=UTC)  # SQLite drops the zone; fact writes UTC only
-    return out.model_copy(update={"at": at.astimezone(UTC)})
+    return MessageOut.model_validate(row)

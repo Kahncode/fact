@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal
 
 from fact.api.insight_schemas import Figures, Spread, StageDay, TimeDay
-from fact.api.insight_stages import SUCCEEDED, per, utc
+from fact.api.insight_stages import SUCCEEDED, per
 from fact.api.run_totals import step_machine_seconds
 from fact.core.enums import RunStatus, StepStatus
 from fact.core.models import Run, Step
@@ -44,7 +44,7 @@ def spread(values: Sequence[float]) -> Spread | None:
 def total_seconds(run: Run) -> float | None:
     if run.started_at is None or run.ended_at is None:
         return None
-    return (utc(run.ended_at) - utc(run.started_at)).total_seconds()
+    return (run.ended_at - run.started_at).total_seconds()
 
 
 def success_rate(runs: Sequence[Run]) -> float | None:
@@ -82,7 +82,7 @@ def _by_end_day(runs: Sequence[Run]) -> dict[date, list[Run]]:
     days: dict[date, list[Run]] = defaultdict(list)
     for run in runs:
         if run.ended_at is not None:
-            days[utc(run.ended_at).date()].append(run)
+            days[run.ended_at.date()].append(run)
     return days
 
 
@@ -148,7 +148,7 @@ def _stage_day(day: date, pairs: Sequence[_InRun]) -> StageDay:
 
 def stage_days(days: Sequence[date], ended: Sequence[Run], steps: Sequence[Step]) -> dict[str, list[StageDay]]:
     """For each stage, one entry per day: its time and cost per run over the runs that ended that day and reached it."""
-    end_day = {r.id: utc(r.ended_at).date() for r in ended if r.ended_at is not None}
+    end_day = {r.id: r.ended_at.date() for r in ended if r.ended_at is not None}
     values: dict[str, dict[date, list[_InRun]]] = defaultdict(lambda: defaultdict(list))
     for (run_id, stage_id), pair in _stage_runs(steps).items():
         if run_id in end_day:

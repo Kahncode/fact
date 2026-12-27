@@ -15,7 +15,7 @@ import re
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict
 
 # where a pause without end puts `pool_pauses.paused_until`, which is NOT NULL: a reader predating `no_end` sees it hold
 NO_END = datetime(9999, 1, 1, tzinfo=UTC)
@@ -52,12 +52,6 @@ class PoolPause(BaseModel):
     line: int | None = None
     home_sha: str | None = None  # the home's commit holding `file`; None when the file is not the home's own
 
-    @field_validator("paused_until", "set_at", "since")
-    @classmethod
-    def _aware(cls, value: datetime | None) -> datetime | None:
-        """SQLite returns naive datetimes: they are UTC."""
-        return value if value is None or value.tzinfo else value.replace(tzinfo=UTC)
-
     @property
     def misconfigured(self) -> bool:
         """Whether fact set it: a machine of the pool is not set up for its work, or a workflow's code failed (`file`)."""
@@ -74,8 +68,7 @@ class PoolPause(BaseModel):
         """
         if not by_person:
             return True
-        started = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
-        return started < (self.since or self.set_at)
+        return created_at < (self.since or self.set_at)
 
     def detail(self) -> str:
         """`pool docker is paused until 2026-12-02 18:01 UTC by runner pc-1: five_hour at 91%`."""

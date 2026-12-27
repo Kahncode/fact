@@ -17,7 +17,7 @@ Times are compared in Python, not SQL: SQLite returns them naive (UTC).
 
 from collections import defaultdict
 from collections.abc import Collection
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated
 
 from fact.core.capacity import GONE_AFTER, RunnerSeen, SignIn
@@ -50,12 +50,8 @@ class PoolSlots(BaseModel):
     shared: bool = False  # other pools use the runner's slots too
 
 
-def _aware(at: datetime) -> datetime:
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
-
-
 def _connected(row: RunnerHeartbeat, now: datetime) -> bool:
-    return not row.stopped and now - _aware(row.last_seen) < GONE_AFTER
+    return not row.stopped and now - row.last_seen < GONE_AFTER
 
 
 def _seen(row: RunnerHeartbeat) -> RunnerSeen:
@@ -63,7 +59,7 @@ def _seen(row: RunnerHeartbeat) -> RunnerSeen:
         machine_id=row.machine_id,
         slots=row.slots,
         free=max(row.free - row.taken, 0),
-        last_seen=_aware(row.last_seen),
+        last_seen=row.last_seen,
         hold=row.hold,
         type=row.type,
         version=row.version,

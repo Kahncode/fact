@@ -68,7 +68,7 @@ async def pending(session: AsyncSession, project_id: int, task_key: str) -> list
         .order_by(PendingInstruction.at, PendingInstruction.id)
     )
     rows = (await session.scalars(query)).all()
-    return [Pending(row.id, RunInstruction(author=row.author, at=_utc(row.at), text=row.body)) for row in rows]
+    return [Pending(row.id, RunInstruction(author=row.author, at=row.at, text=row.body)) for row in rows]
 
 
 async def take(session: AsyncSession, run: Run, taken: list[Pending]) -> None:
@@ -92,7 +92,3 @@ async def take(session: AsyncSession, run: Run, taken: list[Pending]) -> None:
                 at=each.instruction.at,
             )
         )
-
-
-def _utc(at: datetime) -> datetime:
-    return at.replace(tzinfo=UTC) if at.tzinfo is None else at.astimezone(UTC)  # SQLite drops the zone

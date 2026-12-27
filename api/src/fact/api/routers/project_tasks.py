@@ -155,7 +155,7 @@ async def _hydrate_later(state: State, key: str) -> None:
 
 def _stale(row: MirroredTask) -> bool:
     """Tell whether the row was synced longer ago than `VIEW_HYDRATE_AFTER` (or never)."""
-    synced = mirror_store.aware(row.synced_at)
+    synced = row.synced_at
     return synced is None or datetime.now(UTC) - synced >= VIEW_HYDRATE_AFTER
 
 
