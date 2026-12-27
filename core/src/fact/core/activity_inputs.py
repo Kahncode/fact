@@ -171,6 +171,8 @@ class NotifyInput(_Input):
     link: str | None = None
     dedupe_key: str = Field(max_length=300)  # such as `<run id>:gate:<gate id>`: one per run state
     task_key: str | None = None  # the task it is about when not its run's, such as a task the run filed
+    held_reason: str | None = None  # a `task_held`'s: why its task is held
+    review_reasons: list[str] | None = None  # a `prs_ready`'s: why its PRs need a review
 
 
 class HandoffStep(_Input):

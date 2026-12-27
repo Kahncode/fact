@@ -10,7 +10,13 @@ test.each([
   "Scrub off the event loop.\n---\nLeft by fact run [abc](http://x) on gh:o/r#7. PR: http://pr.",
   "Scrub off the event loop.\n---",
 ])("a filed idea's text is never a heading and leaves out its run: %j", async (body) => {
-  const item = notification({ notification_type: "task_filed", task_key: null, body });
+  const item = notification({
+    notification_type: "task_filed",
+    informs: true,
+    gate_id: null,
+    task_key: null,
+    body,
+  });
   renderWithRouter(<FiledCard item={item} project="demo" />);
 
   expect((await screen.findByText("Scrub off the event loop.")).tagName).toBe("P");

@@ -6,6 +6,7 @@ import { TaskLink } from "@/components/links";
 import { CardBadge, ReadyToggle, type CardText } from "@/components/plan/card-parts";
 import { Chips, OpenButton, Opened, Shell, type CardProps } from "@/components/plan/proposal-cards";
 import { lineDiff, type TaskEdit } from "@/lib/proposal";
+import { isMarkedReady } from "@/lib/task-labels";
 import { cn } from "@/lib/utils";
 
 // A card of the Tasks tab for an edit of an existing task: its old title struck through, a collapsible diff of its
@@ -64,7 +65,7 @@ export function EditCard({
   const body = edit.body ?? current?.body ?? "";
   const criteria = edit.acceptance_criteria ?? current?.acceptance_criteria ?? [];
   const title = edit.title ?? current?.title ?? edit.key;
-  const ready = edit.ready ?? current?.labels.includes("fact:ready") ?? false;
+  const ready = edit.ready ?? (current ? isMarkedReady(current) : false);
   const labels = [...(edit.add_labels ?? []), ...(edit.remove_labels ?? []).map((l) => `-${l}`)];
   return (
     <Shell label={title} depth={depth}>

@@ -165,6 +165,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 
 - `notification_type`, `severity`: each type has a default severity its sender may override.
 - `dedupe_key`: unique, so one notification exists per run state however often it is sent.
+- `held_reason`, `review_reasons`: why a `task_held` holds its task and why a `prs_ready` needs a review, apart from the text; empty on the others.
 - `run_id`, `project_id`, `task_key`: what it is about; each may be empty.
 - `read_at`, `resolved_at`: a person saw it, and what it asked for no longer applies ([gates and notifications](gates-and-notifications.md)).
 

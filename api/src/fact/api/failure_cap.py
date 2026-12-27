@@ -85,6 +85,7 @@ async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
             severity=DEFAULT_SEVERITY[NotificationType.TASK_HELD],
             title=held_title(task_name(task_key, row.title if row else None), reason),
             body=held_text(task_key, reason),
+            held_reason=reason,
             dedupe_key=held_key(last),
         )
     )

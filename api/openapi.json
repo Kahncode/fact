@@ -5351,6 +5351,17 @@
             "title": "Dedupe Key",
             "type": "string"
           },
+          "held_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Reason"
+          },
           "link": {
             "anyOf": [
               {
@@ -5385,6 +5396,20 @@
                 "type": "null"
               }
             ]
+          },
+          "review_reasons": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reasons"
           },
           "run_id": {
             "anyOf": [
@@ -5492,6 +5517,28 @@
             "title": "Dedupe Key",
             "type": "string"
           },
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id"
+          },
+          "held_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Reason"
+          },
           "human_need": {
             "anyOf": [
               {
@@ -5505,6 +5552,12 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "informs": {
+            "description": "Whether it only informs (`INFORMATIONAL_NOTIFICATION_TYPES`): it asks nothing, and reading it resolves it.",
+            "readOnly": true,
+            "title": "Informs",
+            "type": "boolean"
           },
           "link": {
             "anyOf": [
@@ -5580,6 +5633,20 @@
             ],
             "title": "Resolved At"
           },
+          "review_reasons": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reasons"
+          },
           "run_id": {
             "anyOf": [
               {
@@ -5623,7 +5690,8 @@
           "created_at",
           "read_at",
           "resolved_at",
-          "dedupe_key"
+          "dedupe_key",
+          "informs"
         ],
         "title": "NotificationOut",
         "type": "object"
@@ -14422,6 +14490,17 @@
             ],
             "title": "Gate Id"
           },
+          "held_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Reason"
+          },
           "human_need": {
             "anyOf": [
               {
@@ -14463,6 +14542,20 @@
               }
             ],
             "title": "Options"
+          },
+          "review_reasons": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reasons"
           },
           "run_id": {
             "anyOf": [

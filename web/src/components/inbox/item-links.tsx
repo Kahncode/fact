@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { Icon } from "@/components/icons";
 import { stageOf } from "@/components/inbox/item-stage";
-import { gateOf, gateStage, type Notification, type RunDetail } from "@/components/inbox/model";
+import { gateStage, type Notification, type RunDetail } from "@/components/inbox/model";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { failedStep } from "@/components/needs-you/need";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -20,8 +20,7 @@ function keyLabel(project: string, taskKey: string): string {
 /** The step a run link opens at: the failed one of a failed run, the gate's of a question, else the latest. */
 function stepOf(item: Notification, run: RunDetail | undefined): string | undefined {
   if (item.notification_type === "run_failed") return failedStep(run);
-  const gate = gateOf(item);
-  const at = gate ? gateStage(gate) : undefined;
+  const at = item.gate_id ? gateStage(item.gate_id) : undefined;
   const steps = run?.steps ?? [];
   const gateStep = at
     ? steps.findLast((s) => s.stage_id === at.stage && s.attempt === at.attempt)

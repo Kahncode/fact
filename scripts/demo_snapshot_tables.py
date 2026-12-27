@@ -49,7 +49,7 @@ KEPT: dict[str, frozenset[str]] = {
     }),
     "notifications": frozenset({
         "id", "run_id", "project_id", "task_key", "notification_type", "severity", "title", "body", "link",
-        "created_at", "read_at", "resolved_at", "dedupe_key", "refusal",
+        "created_at", "read_at", "resolved_at", "dedupe_key", "refusal", "held_reason", "review_reasons",
     }),
     "task_messages": frozenset({
         "id", "project_id", "task_key", "run_id", "key", "stage_id", "author_type", "author", "source", "body",

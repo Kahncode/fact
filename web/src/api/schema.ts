@@ -6011,12 +6011,16 @@ export interface components {
             body: string;
             /** Dedupe Key */
             dedupe_key: string;
+            /** Held Reason */
+            held_reason?: string | null;
             /** Link */
             link?: string | null;
             notification_type: components["schemas"]["NotificationType"];
             /** Project */
             project?: string | null;
             refusal?: components["schemas"]["Refusal"] | null;
+            /** Review Reasons */
+            review_reasons?: string[] | null;
             /** Run Id */
             run_id?: string | null;
             severity?: components["schemas"]["NotificationSeverity"] | null;
@@ -6050,9 +6054,18 @@ export interface components {
             decline_label?: string | null;
             /** Dedupe Key */
             dedupe_key: string;
+            /** Gate Id */
+            gate_id?: string | null;
+            /** Held Reason */
+            held_reason?: string | null;
             human_need?: components["schemas"]["HumanNeed"] | null;
             /** Id */
             id: number;
+            /**
+             * Informs
+             * @description Whether it only informs (`INFORMATIONAL_NOTIFICATION_TYPES`): it asks nothing, and reading it resolves it.
+             */
+            readonly informs: boolean;
             /** Link */
             link: string | null;
             /** Notification Type */
@@ -6066,6 +6079,8 @@ export interface components {
             refusal?: components["schemas"]["Refusal"] | null;
             /** Resolved At */
             resolved_at: string | null;
+            /** Review Reasons */
+            review_reasons?: string[] | null;
             /** Run Id */
             run_id: string | null;
             /** Severity */
@@ -9267,6 +9282,8 @@ export interface components {
             decline_label?: string | null;
             /** Gate Id */
             gate_id?: string | null;
+            /** Held Reason */
+            held_reason?: string | null;
             human_need?: components["schemas"]["HumanNeed"] | null;
             /** Link */
             link?: string | null;
@@ -9275,6 +9292,8 @@ export interface components {
             notification_type: components["schemas"]["NotificationType"];
             /** Options */
             options?: components["schemas"]["ChatQuestionOption"][] | null;
+            /** Review Reasons */
+            review_reasons?: string[] | null;
             /** Run Id */
             run_id: string | null;
             /** Task Key */

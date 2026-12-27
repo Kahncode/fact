@@ -6,7 +6,6 @@ import type { Schemas } from "@/api/client";
 import { projectQuery, runQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { LinkifiedText } from "@/components/linkified-text";
-import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { ChatOpenCard } from "@/components/needs-you/chat-open";
 import { GateCard, OwnGate } from "@/components/needs-you/gate";
@@ -17,7 +16,6 @@ import { ProblemCard } from "@/components/needs-you/problem";
 import { RefusalCard } from "@/components/needs-you/refusal";
 import { Button } from "@/components/ui/button";
 import { homeBranch } from "@/lib/github";
-import { heldReason } from "@/lib/holds";
 import { awaitedDeployments } from "@/lib/run-wait";
 
 // The Needs you card (docs/spec/ui-inbox.md, Needs you card): what a task or run needs from a person and
@@ -86,8 +84,7 @@ function ErrorFix({ need, project }: { need: Need; project: string | undefined }
 }
 
 /** A review's reasons, or nothing. */
-function reasonsList(body: string): ReactNode {
-  const reasons = reviewReasons(body);
+function reasonsList(reasons: readonly string[]): ReactNode {
   if (reasons.length === 0) return undefined;
   return (
     <ul aria-label="Why a review" className="list-disc pl-5">
@@ -134,7 +131,7 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
   return (
     <NeedsYouCard
       reason="The pull request waits for your review."
-      body={reasonsList(need.body)}
+      body={reasonsList(need.review_reasons ?? [])}
       more={
         runId !== here && (
           <RunLink project={project} runId={runId}>
@@ -228,7 +225,7 @@ function NeedCard(props: NeedsYouProps) {
         project={project}
         taskKey={taskKey}
         runId={need.run_id}
-        reason={heldReason(need.title)}
+        reason={need.held_reason ?? undefined}
         body={need.body}
         showRun={need.run_id !== here}
         handoffRef={need.run_id === here ? undefined : run?.handoff_ref}

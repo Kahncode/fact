@@ -2,14 +2,14 @@
 Groups of columns `fact.core.models` mixes into its tables, each about one part of fact.
 
 What a project's row and a run's keep of its pauses and its quiet times (`fact.api.quiet`), which are themselves never
-stored, and what a run's keeps of its files once they are old (`fact.api.sync.run_files`).
+stored, what a run's keeps of its files once they are old (`fact.api.sync.run_files`), and why a notification asks.
 """
 
 from datetime import datetime
 from typing import Any
 
 from fact.core.model_columns import _ts
-from sqlalchemy import JSON, Boolean, Index, false
+from sqlalchemy import JSON, Boolean, Index, Text, false
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
 
@@ -31,6 +31,15 @@ class WaitingStart:
 
     # a start waiting for a runner to serve its project, quiet until then (`fact.api.waiting_starts`); None: started
     waiting_start: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+
+
+class NotificationReasons:
+    """Columns of `notifications`: why it asks, apart from its title and body, as its sender recorded it."""
+
+    # a `task_held`'s: why its task is held, in a few words; None when it says what to do instead
+    held_reason: Mapped[str | None] = mapped_column(Text)
+    # a `prs_ready`'s: why its PRs need a person's review; None without any
+    review_reasons: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
 
 
 class DeletedFiles:
