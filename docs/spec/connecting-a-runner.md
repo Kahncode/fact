@@ -253,11 +253,52 @@ The authority's private key and the token signing key never leave the factory.
 
 ## Local dev runs the same split
 
-`fact dev` starts a runner serving every local project's pool and hosting those projects' workflows. The runner starts without the App key's and the service token's variables.
+`fact dev` starts a runner itself, beside Temporal, the API, the task sync and the UI. It serves the pools joined with `fact runner join --dev` and hosts their projects' workflows, from the code `fact dev` runs, uncommitted changes included. The runner starts without the App key's and the service token's variables.
 
 It and the API share SQLite, the local artifact folder, the Temporal dev server and the local auth provider.
 
 Nothing in the split is exercised only in the cloud.
+
+### `fact dev` sets itself up
+
+At a terminal, `fact dev` checks what it needs before it starts anything, and asks only about what is missing. With everything there it asks nothing.
+
+1. **Tools.** Temporal is the one on the `PATH`, else the pinned one of `~/.fact/tools`; with neither, `fact dev` offers to install the pinned one there. pnpm missing is said with its fix, then Check again.
+2. **The GitHub App.** Its ID and the path of its private key, checked by loading the key. The person may leave it for later: `fact dev` starts without it and says so in one line at each start.
+
+`fact dev --configure` asks again about what is set too, the current values as the defaults. Without a terminal it asks nothing: a missing tool stops it, naming the fix.
+
+`--pinned` and `--follow` ask before they start the pinned version, never from inside it.
+
+The runner is not asked about here. With no pool joined, `fact dev` starts without a runner and points to Connect a runner.
+
+### Connecting a local project
+
+A project added to a local factory is connected as a hosted one is, once: **Connect a runner** makes a token and gives one command, run from the checkout of fact.
+
+```
+uv run fact runner join --dev --pool <project>/<pool> --token <token>
+```
+
+`--dev` sets up `fact dev`'s own runner. It asks what `join` asks, checks the token with the local API, and installs no service. The runner serves the pool within seconds, the first one or one more, without a restart of `fact dev`, and again at each later start. `fact runner configure --dev` changes the answers.
+
+Why not the plain `join`: it would set up a second runner, a service that starts at sign-in even with `fact dev` off, runs committed versions only, and joins one factory, so not the hosted one too.
+
+Why `fact dev` does not make the tokens by itself: it would save one paste per project, for a path that exists only locally. This one is the path every person takes.
+
+With `--dev`, a sign-in is for every local project: it asks no scope. Any Docker is accepted ([Docker on a Linux server](#docker-on-a-linux-server)).
+
+### Where a machine's own settings go
+
+| File | Holds |
+| --- | --- |
+| `fact.yaml`, committed | The defaults every factory shares. No pool, no slots, no project |
+| `fact.local.yaml`, git-ignored | This machine's: slots, harnesses, pools, and any setting its owner overrides |
+| `.env`, git-ignored | Secrets: the pool tokens, the harnesses' sign-ins, the GitHub App's ID and key path |
+
+No command of fact writes to `fact.yaml`. A pinned factory has its own copy of the two ignored files, and what `--dev` or `--configure` changes reaches the versions that are running too.
+
+A new local factory starts with no project: a person adds each in the UI.
 
 ## Still open
 
