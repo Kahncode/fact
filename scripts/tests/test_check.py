@@ -147,3 +147,8 @@ def test_a_failure_does_not_stop_the_others_and_fails_the_run(capsys: pytest.Cap
 def test_main_with_only_docs_runs_nothing_and_says_why(capsys: pytest.CaptureFixture[str]) -> None:
     assert check.main(["test", "--paths", "docs/spec/README.md"]) == 0
     assert "only docs" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("mask", ["web/public/brand/pencil/cups-line.webp", "site/src/assets/pencil/cups-line.webp"])
+def test_a_changed_pencil_mask_is_checked_against_its_source(mask: str) -> None:
+    assert "uv run python scripts/pencil_masks.py --check" in planned([mask], "lint")
