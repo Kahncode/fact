@@ -290,13 +290,3 @@ Only a person who may write the project makes fact read the tracker. Anyone else
 The page adds what the task needs from a person (the newest open notification that asks for something), the planning run that created the task, and the task's runs.
 
 `POST /projects/{project}/tasks/{key}/sync` hydrates an issue now. It answers 422 for an internal task, whose row is already its truth.
-
-## Search
-
-`GET /search` finds projects by name, tasks, and runs by id prefix or by their task. It reads the mirror only, never a tracker, and searches only the projects the viewer may see. Bodies, comments and transcripts are not searched. It returns 5 projects, 5 tasks and 5 runs by default, at most 20 of each (`limit`). `project` searches one project alone, and `benchmarkable` keeps only the tasks that can be [added to the benchmarks](experiments-and-benchmarks.md#benchmarks).
-
-A task matches by key, by issue number in any project, or when every word is in its title, in any order. An exact key or number comes first, then a title that starts with the text, then the rest; open before closed, then the most recently updated.
-
-## Open tasks for deduplication
-
-`GET /projects/{project}/open-tasks` lists a project's open idea, planned, ready and human issues for a run that checks its follow-ups and human actions against them (an issue labelled `type:human` is in the state `human`, whatever else it carries). It gives the first 600 characters of each body and says when there is more. It lists at most 300 tasks, the most recently updated first, and counts the rest, so the answer fits a Temporal payload. Internal tasks are left out.

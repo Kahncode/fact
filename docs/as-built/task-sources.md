@@ -65,7 +65,7 @@ A dependency GitHub answers 404 for is not done, and `task_issue_unreadable` is 
 
 Parents, blockers and sub-issues in another private repository count like any other. In the API the source reads them with the [links token](github.md#tokens); a run's source reads them with its run's own, which reaches its own project's repositories alone.
 
-A blocker GitHub still does not show is noticed from the issue's `issue_dependencies_summary`: more blockers counted (`total_blocked_by`, open and closed) than listed. `waits_on_hidden` answers whether the issue or an ancestor has one, and every start but one overriding dependencies is then refused (409), as for a dependency not done. What the mirror does with it, and what cannot be noticed, is in [hidden links](task-mirror.md#hidden-links).
+A blocker GitHub still does not show is noticed from a null in the list, or from the issue's `issue_dependencies_summary`: more blockers counted (`total_blocked_by`, open and closed) than listed. A sub-issue is noticed from a null alone. `waits_on_hidden` answers whether the issue has either, or an ancestor such a blocker, and every start but one overriding dependencies is then refused (409), as for a dependency not done. What the mirror does with it, and what cannot be noticed, is in [hidden links](task-mirror.md#hidden-links).
 
 ### Parents
 

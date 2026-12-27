@@ -1,6 +1,6 @@
 # Task lists
 
-How a project's tasks are listed, filtered, counted and placed in the queue. What the page shows is in the spec: [the Tasks page](../spec/ui-tasks.md).
+How a project's tasks are listed, filtered, counted, placed in the queue and searched. What the page shows is in the spec: [the Tasks page](../spec/ui-tasks.md).
 
 Three routes (`api/src/fact/api/routers/task_lists.py`) read the [task mirror](task-mirror.md), never the tracker:
 
@@ -30,6 +30,16 @@ What SQL cannot decide of runs is read first as small sets of keys (`task_facts.
 
 A task among the preview's first 50 has the position the preview gives it. A ready task past them has its holds decided the same way (`candidates.held_tasks`) and no position.
 
-`optimistic_queue.py` decides which held tasks of the preview join Next up, and after which. They are listed there and not among the held, so both counts are the server's. Next up lists the numbered tasks, then those that join, then the other ready tasks in start order.
+`optimistic_queue.py` decides which held tasks of the preview join Next up, and after which. They are listed there and not among the held, so both counts are the server's. A task waiting on a [hidden link](task-mirror.md#hidden-links) never joins, as nothing tells when that one is done. Next up lists the numbered tasks, then those that join, then the other ready tasks in start order.
 
 A paused project's ready tasks that nothing else holds stay in Next up, none counted as startable now.
+
+## Search
+
+`GET /search` finds projects by name, tasks, and runs by id prefix or by their task. It reads the mirror only, never a tracker, and searches only the projects the viewer may see. Bodies, comments and transcripts are not searched. It returns 5 projects, 5 tasks and 5 runs by default, at most 20 of each (`limit`). `project` searches one project alone, and `benchmarkable` keeps only the tasks that can be [added to the benchmarks](experiments-and-benchmarks.md#benchmarks).
+
+A task matches by key, by issue number in any project, or when every word is in its title, in any order. An exact key or number comes first, then a title that starts with the text, then the rest; open before closed, then the most recently updated.
+
+## Open tasks for deduplication
+
+`GET /projects/{project}/open-tasks` lists a project's open idea, planned, ready and human issues for a run that checks its follow-ups and human actions against them (an issue labelled `type:human` is in the state `human`, whatever else it carries). It gives the first 600 characters of each body and says when there is more. It lists at most 300 tasks, the most recently updated first, and counts the rest, so the answer fits a Temporal payload. Internal tasks are left out.

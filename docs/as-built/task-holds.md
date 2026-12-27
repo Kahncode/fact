@@ -28,7 +28,7 @@ An incompatible project and the halt refuse every start.
 
 `fact.api.run_now_rule` is the one rule saying why a person may not start a task by hand, and its words. `POST /runs` answers 409 with them, and every task's answer carries them as `run_now_refusal` (null: it may), so the web shows Run now from it and keeps no rule of its own. A list decides it from the rows it already read.
 
-It refuses a task that is closed, a planning session's, a gate's chat, a chat on results or a person's, held (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency, or with an active run. A task at the failure cap whose label a person removed, one with a chat open and one in a paused project are not refused.
+It refuses a task that is closed, a planning session's, a gate's chat, a chat on results or a person's, held (`fact:needs-human`), an idea or otherwise not marked ready (issues only: a scheduled task starts whether due or not, on or off), whose text is not trusted, under an ancestor not ready or waiting on a dependency or a [hidden link](task-mirror.md#hidden-links), or with an active run. A task at the failure cap whose label a person removed, one with a chat open and one in a paused project are not refused.
 
 `override_deps` skips the ancestor and the dependencies. Plan and Chat are refused neither for a hold nor for an idea. The factory's own starts (the scheduler, restarts, dry, scoring and benchmark runs) and Run on a task have their own refusals: `start_task` applies this rule's hold, idea and ready checks only with `run_now`, which `POST /runs` sets unless the body is a scheduled start or a restart.
 
@@ -46,7 +46,7 @@ Adding the hold never removes `fact:ready`. `fact.core.tasks.events.hold` adds t
 - The run that reaches the [failure cap](#failure-cap).
 - A [routing failure](#routing-holds) of a scheduled start.
 - Text that is [not trusted](#only-trusted-text-runs).
-- A parent or dependency in a repository no project syncs.
+- A parent or dependency in a repository no project syncs, or a [hidden link](task-mirror.md#hidden-links).
 - An open gate, until it is answered.
 - A person, or a planning session, that puts the label on.
 
