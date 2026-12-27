@@ -3,28 +3,28 @@ Keeping a project's problems (`fact.api.project_problems`) as stored notificatio
 
 Each problem's item exists while its case lasts (reopened when it comes back) and is resolved once it passes; a worker's
 refusal is its own notification, which the worker resolves, and only gets the problem's title and severity here. So
-every reader has the severity the banner computes. The task sync's pass keeps every project's (`keep_all`), and the
-events that change them keep their project's at once (`keep_soon`).
+every reader has the severity the banner computes. Each task sync pass, and the events that change them, keep their
+project's (`keep_soon`); a project falling quiet gets no pass, and its last run's end resolves those of its runners
+(`fact.api.notification_resolve.run_changed`).
 
 The same pass sends a project's daily budget warning (`warn_budget`): once its spend of the day reaches 80% of its
 budget, one `budget_warning` item a day, keyed `budget_warning:<project>:<UTC day>`; it only informs, in the Inbox.
 """
 
-from collections.abc import Collection, Iterable
+from collections.abc import Iterable
 
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved
-from fact.api.project_problem_items import KEPT, KEPT_PREFIXES, RUNNER_HELD, is_kept, is_problem, machine_of
+from fact.api.project_problem_items import KEPT, KEPT_PREFIXES, is_kept, is_problem, machine_of
 from fact.api.project_problem_model import ProblemCase, ProjectProblem
 from fact.api.project_problem_state import state_of
 from fact.api.project_problems import problems_of
-from fact.api.quiet import is_quiet
 from fact.core.budget import DaySpend
 from fact.core.enums import NotificationSeverity, NotificationType, ProjectStatus
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project
 from fact.core.settings import Settings
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
@@ -118,29 +118,8 @@ async def keep_project(settings: Settings, session: AsyncSession, project: Proje
     await session.commit()
 
 
-async def keep_all(settings: Settings, session: AsyncSession, skip: Collection[str] = ()) -> None:
-    """
-    Keep the stored problems of every project not in `skip` (the task sync's pass): one failing never stops the others.
-
-    A project that fell quiet with a problem of its runners open is kept once more: they serve it no more, as they
-    should, so the problem passes.
-    """
-    of_runners = or_(
-        Notification.notification_type == NotificationType.NO_RUNNER,
-        Notification.dedupe_key.startswith(RUNNER_HELD, autoescape=True),
-    )
-    left = exists().where(Notification.project_id == Project.id, Notification.resolved_at.is_(None), of_runners)
-    kept = or_(Project.name.not_in(skip), and_(is_quiet(), left))
-    for project in list(await session.scalars(select(Project).where(kept).order_by(Project.id))):
-        try:
-            await keep_project(settings, session, project)
-        except Exception as exc:  # noqa: BLE001 - its config unreadable, a race: the next pass
-            await session.rollback()
-            log.warning("project_problems_not_kept", project=project.name, error=str(exc))
-
-
 async def keep_soon(settings: Settings, sessions: async_sessionmaker[AsyncSession], names: Iterable[str]) -> None:
-    """Keep the named projects' stored problems now, after an event that changes them (a background task): best effort."""
+    """Keep the named projects' stored problems now: a sync pass, or an event that changes them. Best effort."""
     async with sessions() as session:
         for name in sorted(set(names)):
             project = await session.scalar(select(Project).where(Project.name == name))

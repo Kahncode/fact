@@ -67,7 +67,7 @@ A worker's refusal is its own notification. A `factory_held` problem of a refusa
 
 **One severity.** The stored title and severity are the computed `headline` and `severity`, for a worker's refusal too (`keep_notifications`), whatever it was sent with. So a refused version is stored as a warning while the previous one runs, and a runner's problem as an error once no runner of its pool can work.
 
-Every task sync pass brings the stored problems of every project that is not [quiet](scheduler.md#a-quiet-project) up to date; a project that fails is logged and does not stop the others. A project that fell quiet with `no_runner` or a runner's own hold open is kept once more, since its runners rightly stop serving it. Some events do it at once for their project:
+Each task sync pass brings its project's stored problems up to date; a [quiet project](scheduler.md#a-quiet-project) gets no pass. When the last run of a paused project ends, `no_runner` and a runner's own hold are resolved in the same transaction (`fact.api.notification_resolve.fell_quiet`), since its runners rightly stop serving it. Some events bring a project's problems up to date at once:
 
 - a project or pool paused or resumed;
 - a runner connecting to a pool, or starting or ending a hold there;

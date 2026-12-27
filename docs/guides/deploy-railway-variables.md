@@ -82,7 +82,7 @@ Railway's checkout leaves out git LFS files, so the `api` image's `lfs` stage fe
 
 All are in the file, as references to `api`'s: `FACT_DATABASE_URL`, `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_ID`, `FACT_GITHUB_APP_PRIVATE_KEY`, `FACT_SENTRY__DSN`, `FACT_POSTHOG__API_KEY` and `FACT_POSTHOG__HOST`.
 
-It is the task sync service, always on, one instance, restarted whenever it stops. A full pass starts an hour after the last one started (`task_sync.interval_seconds`) and stops itself after 55 minutes (`task_sync.max_seconds`). Two passes never overlap, not even while a deploy runs the old and the new instance together: they share a lease in the database.
+It is the task sync service, always on, one instance, restarted whenever it stops. Each project gets a pass about an hour after its last one started (`task_sync.interval_seconds`), which stops itself after 10 minutes (`task_sync.max_seconds`); 3 projects are passed over at once (`task_sync.passes_at_once`). A project never gets two passes at once, not even while a deploy runs the old and the new instance together: a pass holds its project in the database.
 
 ### `temporal-ui`
 
@@ -105,13 +105,13 @@ fact's own bugs go to Sentry and product analytics to PostHog, both in the EU an
 
 1. **Sentry project.** Create an organization in the EU data region (`de.sentry.io`) and a Python project `fact`. Its DSN (**Project Settings > Client Keys**) is `FACT_SENTRY__DSN` on `api`, referenced by `sync`. The UI and the runners read it from `GET /api/v1/version`.
 2. **Readable stack traces in the UI.** Create an organization auth token (**Settings > Developer Settings > Organization Tokens**), which may upload source maps and create releases. Set it as `SENTRY_AUTH_TOKEN` on `api`. The build uploads the source maps and keeps them out of the image. A failed upload only warns in the build log.
-3. **Cron monitors.** Nothing to create: each check-in declares its own, so `sync` and `temporal` appear in **Crons** after the first deploy with the DSN.
+3. **Cron monitors.** Nothing to create: each check-in declares its own, so `temporal` appears in **Crons** after the first deploy with the DSN.
 4. **Uptime monitor.** In **Alerts > Uptime Monitors > Add**: URL `https://api.sofact.dev/health`, method `GET`, interval 1 minute, environment `production`. Sentry retries a failure before it calls the API down.
 5. **Alerts.** Monitors are the only thing that alerts. In **Alerts > Create Alert**, for the uptime monitor and each cron monitor, notify the factory's admins by email when it goes down and when it recovers. Remove the issue alert rule Sentry creates with a new project, so a new error emails no one.
 6. **PostHog project.** Create one in the EU cloud. Its project API key is `FACT_POSTHOG__API_KEY` on `api`, referenced by `sync`.
 7. **PostHog settings.** Turn on **Cookieless server hash mode**: a signed-out viewer of a public project is counted without cookies, and PostHog drops such events otherwise. Leave autocapture, heatmaps, session replay and surveys off.
 8. **Set the values** of `FACT_SENTRY__DSN`, `SENTRY_AUTH_TOKEN` and `FACT_POSTHOG__API_KEY` on `api` in Railway, then deploy the change. `.railway/railway.py` already declares them.
 
-The `sync` monitor expects a full pass an hour after the last one started, whatever the minute: late after 10 minutes, at most 60 minutes a pass. The `temporal` monitor expects a check-in every 5 minutes, which `sync` sends only once Temporal answered it, and counts it missed after 15.
+The task sync's passes check in nowhere. The `temporal` monitor expects a check-in every 5 minutes, which `sync` sends only once Temporal answered it, and counts it missed after 15.
 
 `sentry.environment` (`production`) and `sentry.traces_sample_rate` (`0.1`, the share of requests and activities traced) are in `fact.production.yaml`. `FACT_SENTRY__ENVIRONMENT` and `FACT_SENTRY__TRACES_SAMPLE_RATE` override them.

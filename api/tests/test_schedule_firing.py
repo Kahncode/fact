@@ -14,7 +14,6 @@ import temporal_server
 from fact.api.mirror import store
 from fact.api.schedule_firing import ScheduleSync, Wanted, put_schedules, sync_schedules
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.activity_contract import FIRE_SCHEDULE
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.enums import ProjectStatus
@@ -24,6 +23,7 @@ from fact.core.task_mirror_models import MirroredTask
 from fake_schedules import FakeSchedules
 from fastapi import FastAPI
 from httpx import AsyncClient
+from pass_env import sync_pass
 from runner_github_env import runner_headers
 from scheduler_env import add_run, write_config
 from sqlalchemy import update
@@ -235,7 +235,8 @@ async def test_each_projects_schedules_are_in_its_own_namespace_and_one_out_of_r
         await session.commit()
         temporal = PerNamespace("fact-down")
 
-        await sync_schedules(session, temporal)
+        for name in ("down", "a", "a-b"):
+            await sync_schedules(session, temporal, name)
 
     kept = {n: {i: s.action.args for i, s in c.schedules.items()} for n, c in temporal.clients.items() if c.schedules}
     assert kept == {  # the two share an id, each in its namespace

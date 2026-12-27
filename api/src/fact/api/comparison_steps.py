@@ -3,7 +3,7 @@ What moves a comparison on (`docs/spec/benchmarks.md`, Its runs): its next runs,
 
 `settle` works out from the runs that count (`fact.api.comparison_runs`) which tasks run no more (their run succeeded
 without reaching the experiment's code, or the task was deleted) and which comparisons are done. It runs at each
-benchmark run's end, before each background start and at each full sync pass (`settle_open`), and is safe to repeat:
+benchmark run's end, before each background start and at each sync pass of the project, and is safe to repeat:
 nothing is kept but in the database. A comparison that finishes asks for its report in the same transaction, so it is
 asked once whatever restarts (`fact.api.analysis_requests` starts it once its runs are scored).
 
@@ -122,17 +122,8 @@ async def _ask_report(session: AsyncSession, comparison_id: int) -> None:
     )
 
 
-async def settle_open(state: State) -> None:
-    """`settle` for every project with a comparison going: what a run's end left undone when the API restarted."""
-    async with state.sessions() as session:
-        ids = list(await session.scalars(select(Comparison.project_id).where(Comparison.ended_at.is_(None)).distinct()))
-    for project_id in ids:
-        async with state.sessions() as session:
-            await settle(session, project_id)
-
-
 async def settle_project(state: State, project: str) -> None:
-    """`settle` for a project by name, as one of its benchmark runs ends."""
+    """`settle` for a project by name: as one of its benchmark runs ends, and at its sync pass, which a restart missed."""
     async with state.sessions() as session:
         project_id = await session.scalar(select(Project.id).where(Project.name == project))
         if project_id is not None:

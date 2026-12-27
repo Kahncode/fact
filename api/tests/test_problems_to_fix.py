@@ -7,12 +7,12 @@ from typing import Any
 
 import pytest
 from fact.api.auth import pool_tokens
-from fact.api.project_problem_inbox import keep_all
 from fact.core.branch_check_models import BranchChecks
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project
 from fastapi import FastAPI
 from httpx import AsyncClient
+from problems_env import keep
 from sqlalchemy import select
 
 ROWS = "/api/v1/problems-to-fix"
@@ -96,8 +96,7 @@ async def test_no_runner_and_a_red_branch_are_one_row_that_counts_the_other(app:
     async with app.state.sessions() as session, session.begin():
         red = {"red": True, "failed": [{"name": "check"}], "read_at": utcnow()}
         session.add(BranchChecks(full_name="kahncode/fact", branch="main", sha="a" * 40, **red))
-    async with app.state.sessions() as session:
-        await keep_all(app.state.settings, session)
+    await keep(app)
 
     (row,) = [row for row in (await client.get(ROWS)).json() if row["project"] == "fact"]
 

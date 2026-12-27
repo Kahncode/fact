@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 from fact.api import pool_pauses, pools, project_home
 from fact.api.project_home import HomeAccessError
-from fact.api.project_problem_inbox import keep_all
 from fact.core import generations
 from fact.core.generations import Generation
 from fact.core.models import Run
@@ -19,7 +18,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from problems_env import POOL, PROBLEMS, heartbeat, keep, problems, stored
 from scheduler_env import add_run
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 REFUSAL = {"class": "project", "home_sha": "a" * 40, "file": ".fact/project.yaml", "line": 3}
 
@@ -126,17 +125,17 @@ async def test_no_runner_connected_is_an_error_stored_until_one_connects(app: Fa
     assert (await problems(client), await stored(app)) == ([], [])
 
 
-async def test_a_project_falling_quiet_has_no_runners_problem_left_after_the_next_pass(
+async def test_a_project_falling_quiet_has_no_runners_problem_left_once_its_last_run_ended(
     app: FastAPI, client: AsyncClient
 ) -> None:
     await add_run(client, 1, "fact:fact/a", project="fact", status="running")
     assert (await client.post("/api/v1/projects/fact/pause")).status_code == HTTPStatus.OK
     assert ("no_runner", "error") in await stored(app)
-    async with app.state.sessions() as session, session.begin():
-        await session.execute(update(Run).values(status="finished"))
 
     async with app.state.sessions() as session:
-        await keep_all(app.state.settings, session, skip={"fact"})  # the pass skips a quiet project
+        run_id = await session.scalar(select(Run.id))
+    ended = await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": "succeeded"})
+    assert ended.status_code == HTTPStatus.OK
 
     assert await stored(app) == [("project_paused", "info")]
 

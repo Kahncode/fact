@@ -33,9 +33,9 @@ def test_build_commands(settings: Settings, tmp_path: Path) -> None:
     assert Path(temporal.argv[temporal.argv.index("--db-filename") + 1]) == tmp_path / "data" / "temporal.db"
     assert temporal.argv[temporal.argv.index("--port") + 1] == "7300"  # from settings.temporal.address
     assert api.argv[-2:] == ["-m", "fact.api"]
-    assert (sync.name, sync.argv[-6:]) == (  # the service: a full pass every dev_interval_seconds
+    assert (sync.name, sync.argv[-6:]) == (  # the service: each project due every dev_interval_seconds
         "sync",
-        ["-m", "fact.api.sync", "--interval-seconds", "120.0", "--max-seconds", "60.0"],
+        ["-m", "fact.api.sync", "--interval-seconds", "600.0", "--max-seconds", "60.0"],
     )
     assert sync.wait_for == (settings.api.host, settings.api.port)  # once the API (which migrates the database) is up
     assert (runner.name, runner.argv[-4:]) == ("worker-runner", ["-m", "fact.worker", "--role", "runner"])

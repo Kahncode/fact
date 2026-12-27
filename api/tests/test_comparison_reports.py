@@ -18,7 +18,7 @@ from benchmark_env import (
 from comparison_env import COMPARISONS, RARE, going_runs, read_comparison, ready, start_comparison
 from fact.api import scheduler
 from fact.api.analysis_requests import start_scored
-from fact.api.comparison_steps import settle_open
+from fact.api.comparison_steps import settle_project
 from fact.api.scorer_tasks import keep_scorers
 from fact.core.comparison_data import ComparisonReport
 from fact.core.enums import OutputType
@@ -74,9 +74,9 @@ async def test_a_finished_comparison_gets_one_report_once_its_last_run_is_scored
     assert (scoring["state"], scoring["runs_left_to_score"]) == ("finished", 2)
     await _score(client, first.run_id)
     assert (await read_comparison(client, comparison_id))["runs_left_to_score"] == 1
-    assert await start_scored(app.state) == []
+    assert await start_scored(app.state, PROJECT) == []
     await _score(client, last.run_id)
-    [run_id] = await start_scored(app.state)
+    [run_id] = await start_scored(app.state, PROJECT)
 
     [analysis] = _analyses(temporal)
     assert (analysis.run_id, analysis.task.key) == (run_id, f"fact:{PROJECT}/analyze-comparison.{comparison_id}")
@@ -84,8 +84,8 @@ async def test_a_finished_comparison_gets_one_report_once_its_last_run_is_scored
     assert (going["runs_left_to_score"], going["analysis_run_id"], going["report"]) == (None, run_id, None)
     ended = {"status": "finished", "outcome": "succeeded", "ended_at": "2026-12-26T09:00:00Z"}
     assert (await client.patch(f"/api/v1/runs/{run_id}", json=ended)).status_code == HTTPStatus.OK
-    await settle_open(app.state)
-    assert await start_scored(app.state) == []
+    await settle_project(app.state, PROJECT)
+    assert await start_scored(app.state, PROJECT) == []
     assert len(_analyses(temporal)) == 1
 
 
@@ -108,9 +108,9 @@ async def test_a_comparison_whose_last_runs_end_was_missed_by_a_restart_is_repor
         await end_run(client, last, "cfg-1", reached=RARE)
     assert _analyses(temporal) == []
 
-    for _ in range(2):  # what each full sync pass does
-        await settle_open(app.state)
-        await start_scored(app.state)
+    for _ in range(2):  # what each sync pass of the project does
+        await settle_project(app.state, PROJECT)
+        await start_scored(app.state, PROJECT)
 
     assert (await read_comparison(client, comparison_id))["state"] == "finished"
     assert len(_analyses(temporal)) == 1
@@ -130,7 +130,7 @@ async def test_a_stopped_comparison_is_reported_on_only_once_asked_and_its_runs_
     await client.post(f"{COMPARISONS}/{comparison_id}/stop")
     await _score(client, first.run_id)
 
-    assert await start_scored(app.state) == []
+    assert await start_scored(app.state, PROJECT) == []
     asked = await client.post(analyze)
     assert (asked.status_code, asked.json()) == (HTTPStatus.CREATED, {"run_id": None, "runs_left_to_score": 1})
     assert _analyses(temporal) == []  # its run in progress has not ended yet

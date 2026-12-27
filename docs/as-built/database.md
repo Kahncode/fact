@@ -94,6 +94,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `prepared_sessions` | A chat's session prepared before its first message, one per person and project: its reserved run id, taken by that message's run ([Interactive sessions](interactive-sessions.md#prepared-sessions)). |
 | `reported_commands` | The commands (skills, `/compact`) each repository's sessions last reported, per harness: a chat's command menu. |
 | `webhook_deliveries` | The ids of the webhook deliveries received. |
+| `sync_leases` | The to-read list's leases, one row per repository read ([task mirror](task-mirror.md#the-to-read-list)), and when the task sync's [daily work](task-mirror.md#the-task-sync) last ran. |
 | `usage_gate` | Retired: nothing reads or writes it, and it stays until a breaking migration drops it. |
 
 The factory stores no usage window and no harness credential: both belong to the runner that holds the account.
@@ -106,6 +107,9 @@ The factory stores no usage window and no harness credential: both belong to the
 - `paused`: fact starts nothing in it by itself ([projects](projects.md#pausing-a-project)); runs under way continue and Run now still works. With no run open the project is quiet, which is never stored ([scheduler](scheduler.md#a-quiet-project)).
 - `paused_at`: when it was paused, null while it is not. A resume reads from it which scheduled tasks missed a fire ([internal tasks](internal-tasks.md#a-paused-project)).
 - `caught_up_at`: when it was last caught up from GitHub while quiet.
+- `sync_due_at` (indexed), `sync_started_at`: when its next sync pass is due, and when its last one started ([task mirror](task-mirror.md#the-task-sync)).
+- `sync_holder`, `sync_expires_at`: the pass that holds it, and when that hold ends unless renewed.
+- `task_repo`: its task repository as its config last named it, empty when its tasks are fact's own, null while its config was never read.
 - `left_out_at`: when a runner was first told to stop serving it, as it was quiet; null once one serves it again ([run start](run-start.md#a-start-in-a-quiet-project)).
 - `visibility`: `private` or `public`, set by an admin through the API, never from `.fact/`.
 - `path`: an optional local checkout.

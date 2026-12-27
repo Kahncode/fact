@@ -8,7 +8,6 @@ import pytest
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror import store as mirror_store
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.audit_models import AuditEntry
 from fact.core.github import app as github_app
 from fact.core.models import Project
@@ -18,6 +17,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import sync_pass
 from people import cookie_headers, person
 from sqlalchemy import select
 

@@ -15,8 +15,6 @@ from fact.api.analytics import AnalyticsEvent
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.closed_runs import record_closed_runs
-from fact.api.sync.full_pass import sync_and_start
-from fact.api.sync.run import sync_pass
 from fact.core.enums import ChangeSetState, MergeReview, RunOutcome, RunStatus
 from fact.core.models import Notification, Run, RunOutputRow
 from fact.core.run_output_keys import change_set_output
@@ -25,6 +23,7 @@ from fact.core.types import PRRef, RunResult
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import pass_projects, sync_pass
 from scheduler_env import Closed, FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
 from task_repo import PROJECT
@@ -102,7 +101,7 @@ async def test_a_run_whose_workflow_succeeded_is_recorded_finished_and_its_slot_
     result = RunResult(outcome=RunOutcome.SUCCEEDED, outputs=[change_set_output([PR], ChangeSetState.MERGED)])
     temporal.closed[FIRST] = Closed(WorkflowExecutionStatus.COMPLETED, CLOSED_AT, result)
 
-    report = await sync_and_start(app.state, None, Deadline(60))
+    report = await pass_projects(app.state, None, Deadline(60))
 
     run = await _run(app, run_id)
     assert (run.status, run.outcome, run.holds_slot) == (RunStatus.FINISHED, RunOutcome.SUCCEEDED, False)
@@ -130,7 +129,7 @@ async def test_a_completed_workflow_whose_end_was_never_reported_is_recorded_fro
             await env.client.execute_workflow(EndedUnreported.run, id=FIRST, task_queue="ends")
         app.state.temporal = OneClient(env.client)
 
-        recorded = await record_closed_runs(app.state)
+        recorded = await record_closed_runs(app.state, PROJECT)
 
     run = await _run(app, run_id)
     assert recorded == [FIRST]
@@ -143,7 +142,7 @@ async def test_a_run_whose_workflow_was_terminated_is_recorded_as_a_forced_stop(
     run_id = await _running(app)
     temporal.closed[FIRST] = Closed(WorkflowExecutionStatus.TERMINATED, CLOSED_AT)
 
-    report = await sync_and_start(app.state, None, Deadline(60))
+    report = await pass_projects(app.state, None, Deadline(60))
 
     run = await _run(app, run_id)
     assert (run.status, run.outcome, run.holds_slot) == (RunStatus.FINISHED, RunOutcome.STOPPED, False)
@@ -171,7 +170,7 @@ async def test_an_open_or_young_run_is_left_alone(
     if closed is not None:
         temporal.closed[FIRST] = Closed(closed, CLOSED_AT, RunResult(outcome=RunOutcome.SUCCEEDED))
 
-    report = await sync_and_start(app.state, None, Deadline(60))
+    report = await pass_projects(app.state, None, Deadline(60))
 
     assert (await _run(app, run_id)).status == RunStatus.RUNNING
     assert (report.reconciled, temporal.started) == ([], [FIRST])
@@ -187,7 +186,7 @@ async def test_the_scheduler_s_run_recorded_ended_by_the_sync_sends_its_events_w
     )
     temporal.closed[FIRST] = Closed(WorkflowExecutionStatus.COMPLETED, CLOSED_AT, result)
 
-    await sync_and_start(app.state, None, Deadline(60))
+    await pass_projects(app.state, None, Deadline(60))
 
     run = await _run(app, run_id)
     started = posthog.of(AnalyticsEvent.RUN_STARTED)[0]

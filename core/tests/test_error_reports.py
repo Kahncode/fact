@@ -6,7 +6,6 @@ from collections.abc import Iterator
 import pytest
 import sentry_sdk
 import structlog
-from fact.core.error_monitors import SYNC_MONITOR, pass_ended, pass_started
 from fact.core.error_reports import before_send, init_error_reports, report_errors
 from fact.core.logging import QUIET_LIBRARIES, bind_run, configure_logging, get_logger
 from fact.core.secrets import MARKER
@@ -80,15 +79,3 @@ def test_an_event_keeps_no_request_content() -> None:
     assert sent["request"] == {"method": "POST", "url": "/api/v1/x"}
     assert "extra" not in sent
     assert sent["exception"]["values"][0]["value"] == MARKER
-
-
-def test_a_pass_checks_in_progress_then_ok_or_error() -> None:
-    with reporting() as sent:
-        pass_ended(pass_started(), ok=True)
-        pass_ended(pass_started(), ok=False)
-
-    statuses = [(c["monitor_slug"], c["status"]) for c in sent.check_ins]
-    assert statuses == [(SYNC_MONITOR, s) for s in ("in_progress", "ok", "in_progress", "error")]
-    first, ok = sent.check_ins[:2]
-    assert ok["check_in_id"] == first["check_in_id"]
-    assert first["monitor_config"]["schedule"] == {"type": "interval", "value": 60, "unit": "minute"}

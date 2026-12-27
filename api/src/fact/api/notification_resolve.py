@@ -34,7 +34,8 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   `runner_problem` keyed `machine_refused:<project>:<machine id>:<cause>`, resolved with the runner's own key.
 - a project's problems kept from state (`fact.api.project_problem_items.KEPT_PREFIXES`), by
   `fact.api.project_problem_inbox`, resolved once their cause passes (a task sync pass, or the event that clears it: a
-  runner connecting, a resume, a default branch's checks passing).
+  runner connecting, a resume, a default branch's checks passing). Those of its runners also once the project falls
+  quiet with its last run's end (`fell_quiet`): no pass comes, and its runners rightly stop serving it.
 
 The task sync's sweep (`fact.api.notification_sweep`) catches, from state alone, what an event missed.
 
@@ -48,7 +49,9 @@ asks for are a runner's of the refusals it sent (`POST /runner/refusals/resolve`
 from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.deployment_resolve import ended_by, moved_past, older_of
 from fact.api.events import ChangeType, changed
+from fact.api.project_problem_items import RUNNER_HELD
 from fact.api.push.checks import check_now
+from fact.api.quiet import is_quiet
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import (
     INFORMATIONAL_NOTIFICATION_TYPES,
@@ -63,7 +66,7 @@ from fact.core.enums import (
 )
 from fact.core.gate_details import gate_details
 from fact.core.model_columns import utcnow
-from fact.core.models import Notification, Run, Step
+from fact.core.models import Notification, Project, Run, Step
 from fact.core.review_inputs import ANSWERING_REVIEW_EVENTS
 from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -177,7 +180,11 @@ async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None
 
 
 async def run_changed(session: AsyncSession, run: Run, was: str) -> None:
-    """Resolve an ended run's gates; a stopped run's failure; a committed planning run's `chat_open`."""
+    """
+    Resolve an ended run's gates; a stopped run's failure; a committed planning run's `chat_open`.
+
+    And the problems of its project's runners when it was the last one open of a paused project (`fell_quiet`).
+    """
     if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED:  # recorded again: nothing new happened
         return
     notification_types: tuple[str, ...] = (NotificationType.GATE_WAITING, NotificationType.DEPLOYMENT_APPROVAL)
@@ -190,6 +197,16 @@ async def run_changed(session: AsyncSession, run: Run, was: str) -> None:
             Notification.notification_type == NotificationType.CHAT_OPEN,
             func.lower(Notification.task_key) == run.task_key.lower(),
         )
+    await fell_quiet(session, run.project_id)
+
+
+async def fell_quiet(session: AsyncSession, project_id: int) -> None:
+    """Resolve the problems of the project's runners if it is quiet (`fact.api.quiet`), as it is once its last run ended."""
+    if await session.scalar(select(Project.id).where(Project.id == project_id, is_quiet())) is None:
+        return
+    held = Notification.dedupe_key.startswith(RUNNER_HELD, autoescape=True)
+    of_runners = or_(Notification.notification_type == NotificationType.NO_RUNNER, held)
+    await resolve(session, Notification.project_id == project_id, of_runners)
 
 
 async def run_created(session: AsyncSession, run: Run) -> None:

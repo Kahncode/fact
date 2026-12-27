@@ -57,6 +57,7 @@ class Fake:
     labeled_at: int = 1
     edits: list[tuple[str, int]] = field(default_factory=list)  # (editor, minute) of each body edit
     bots: frozenset[str] = frozenset({BOT})  # the logins above that are bots
+    repo: str = REPO
 
 
 @dataclass
@@ -81,9 +82,8 @@ class MirrorGitHub(FakePulls):
         self.issues[n].updated = self.clock
 
     def repo_of(self, n: int) -> str:
-        """Return the repository issue `n` is in: the one served, unless a fake of several says (`linked_github`)."""
-        del n
-        return REPO
+        """Return the repository issue `n` is in: its own, unless a fake of several says (`linked_github`)."""
+        return self.issues[n].repo
 
     # REST
 
@@ -105,14 +105,13 @@ class MirrorGitHub(FakePulls):
 
     def _listing(self, request: httpx.Request) -> httpx.Response:
         params = request.url.params
+        issues = {n: f for n, f in self.issues.items() if request.url.path == f"/repos/{self.repo_of(n)}/issues"}
         if params["state"] == "open":  # the Tasks page's listing: open issues in GitHub's default order
-            found = [self._rest(n, f) for n, f in sorted(self.issues.items(), reverse=True) if f.state == "open"]
+            found = [self._rest(n, f) for n, f in sorted(issues.items(), reverse=True) if f.state == "open"]
         else:
             assert params["state"] == "all"
             assert (params["sort"], params["direction"]) == ("updated", "asc")
-            found = sorted(
-                (self._rest(n, f) for n, f in self.issues.items()), key=lambda i: (i["updated_at"], i["number"])
-            )
+            found = sorted((self._rest(n, f) for n, f in issues.items()), key=lambda i: (i["updated_at"], i["number"]))
         since = datetime.fromisoformat(params["since"]) if "since" in params else None
         found = [i for i in found if since is None or datetime.fromisoformat(i["updated_at"]) >= since]
         page = int(params.get("page", "1"))

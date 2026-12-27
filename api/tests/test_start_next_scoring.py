@@ -20,7 +20,6 @@ from fact.api.scheduler import start_next
 from fact.api.scorer_tasks import keep_scorers
 from fact.api.scorer_waits import MAX_TRIES, waiting_runs
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.enums import RunTrigger
 from fact.core.models import Project, Run
 from fact.core.scorers import ScorerRow, ScorerSpec, sampled
@@ -29,6 +28,7 @@ from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from runner_github_env import runner_headers
 from scheduler_env import FakeTemporal, connect_runner, write_config
 from scoring_env import FIRST, SCORER, TASK, VERSION, ended_runs

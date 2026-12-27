@@ -26,7 +26,7 @@ Once the variables are set, the services come up in this order by themselves:
 1. `temporal-db`;
 2. `temporal`, whose log ends with the `default` namespace registered;
 3. `api`, its migrations first, then `/health` answers;
-4. `sync`, the always-on task sync service, whose first full pass starts as soon as it is up (`task_sync_done` in its log).
+4. `sync`, the always-on task sync service, which passes over each project due as soon as it is up (`task_sync_done` in its log, one per project).
 
 ### A new service
 
@@ -50,7 +50,7 @@ When that step fails, the new version is live and the job is red, with the HTTP 
 
 The commit is deployed explicitly because an apply never moves one: Railway's Infrastructure as Code holds configuration only. An apply also keeps a key the file no longer names, a branch trigger included. Railway's own deploys on a push were rejected, as they would neither wait for CI nor keep pushes in order.
 
-`sync` is an always-on service with no healthcheck: its deploy counts once `railway redeploy` succeeds, and the job then waits for the API alone. While Railway replaces it, the old and the new instance share the full pass's lease in the database, so their passes never overlap; the old one stops at its next safe point on SIGTERM, and a pass it had to cut starts again in the new one.
+`sync` is an always-on service with no healthcheck: its deploy counts once `railway redeploy` succeeds, and the job then waits for the API alone. While Railway replaces it, each pass holds its project in the database, so the old and the new instance never pass over the same one; the old one stops at its next safe point on SIGTERM, and a project whose pass it had to cut gets a new one at once.
 
 `temporal` is redeployed only when its image changed, since its restart drops every worker's connection.
 

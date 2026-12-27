@@ -17,7 +17,6 @@ import pytest
 from fact.api.mirror import store
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -26,6 +25,7 @@ from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from scheduler_env import FakeTemporal, add_run, connect_runner, write_config
 from sqlalchemy import select, update
 from task_repo import PROJECT, write

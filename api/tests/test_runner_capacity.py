@@ -15,13 +15,13 @@ from fact.api.auth import pool_tokens
 from fact.api.pool_loads import pool_loads
 from fact.api.scheduler import start_all, start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.model_columns import utcnow
 from fact.core.pools import RunnerPoolSettings, keyed
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from scheduler_env import FakeTemporal, connect_runner, write_config
 from task_repo import PROJECT
 

@@ -14,12 +14,12 @@ import pytest
 from acme_github import DEEP, LATER, NEXT, WAITING
 from fact.api.mirror import store
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from runner_github_env import runner_headers
 from scheduler_env import POOL, FakeTemporal, connect_runner, write_config
 from task_repo import PROJECT

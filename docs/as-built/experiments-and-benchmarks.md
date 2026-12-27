@@ -167,7 +167,7 @@ Its answer is the run's `report` output: `continue`, `ship` or `drop`, a confide
 
 **Its scorers run first** (`fact.api.analysis_requests`). Asking for an analysis stores the experiment, its scorers and the moment (`analysis_requests`). It covers the experiment's live runs that had ended by then, exposed in either arm or forced, that a scorer it lists has never scored: they are read from state, never stored run by run. They wait for their scorers in the usual batches, and the analysis run starts by itself once every one is scored or out of tries. With no scorer listed, or nothing left to score, it starts at once and nothing is stored.
 
-That is checked whenever a run of the project ends and at each full sync pass, so a restart of the API loses nothing. A start that is refused is tried again at the next check.
+That is checked whenever a run of the project ends and at each sync pass of the project, so a restart of the API loses nothing. A start that is refused is tried again at the next check.
 
 A scorer held by the failure cap or by `fact:needs-human`, or deleted, does not hold the analysis back. The analysis reads how many of the exposed runs it compares each scorer left without a score (`ExperimentData.unscored`), those that ended while others were scored included, and its prompt has the report say so. In a paused project no scoring run starts, so an analysis with runs left to score waits until the project is resumed; with none left, one a person asked for starts and the cron's waits.
 
@@ -245,7 +245,7 @@ Its runs are never listed on it. They are found through what they ran (`fact.api
 
 A run still needs a point (`benchmark_runs.point_id`). The default's is the task's ordinary one at the current key, so the timeline shows it too. A variant's names the variant, and only holds its runs. `benchmark_runs.comparison_id` says which comparison started a run.
 
-`fact.api.comparison_steps` moves comparisons on, from the database alone, at each benchmark run's end, before each background start and at each full sync pass:
+`fact.api.comparison_steps` moves comparisons on, from the database alone, at each benchmark run's end, before each background start and at each sync pass of the project:
 
 - **Next run.** On each task with no run going, the variant with the fewest runs is next, so they take turns. Comparisons go before the fill, the oldest first, each run at the version current when it starts.
 - **A task is left out**, with the reason, when a run of it succeeded without an exposure to the experiment, or when the benchmark task was deleted. The others go on.
@@ -268,7 +268,7 @@ The results (`fact.api.comparison_results`) give each variant's ended and succee
 
 What was compared is not in the answer's schema, so the workflow checks it: a report that does not rank every variant and the default once, whose best variant is not the first ranked, or that says `ship` or `try_live` with the default as the best is asked for once more, then the run fails.
 
-A comparison that finishes asks for its report itself, in the transaction that ends it (`comparison_steps.settle`, a row of `analysis_requests`), so one end never asks twice. The request waits as an experiment's does ([Analysis](#analysis)), for the comparison's runs still going and for those its scorers have left to score, a run done before it that no benchmark setting had scored included. The full sync pass makes up for a run's end the API missed as it restarted. The report's run is a start of fact's own: in a paused project it waits.
+A comparison that finishes asks for its report itself, in the transaction that ends it (`comparison_steps.settle`, a row of `analysis_requests`), so one end never asks twice. The request waits as an experiment's does ([Analysis](#analysis)), for the comparison's runs still going and for those its scorers have left to score, a run done before it that no benchmark setting had scored included. The project's sync pass makes up for a run's end the API missed as it restarted. The report's run is a start of fact's own: in a paused project it waits.
 
 One that was stopped or ended early asks for none, nor does one that finished before fact wrote reports. **Analyze** asks for it, on any comparison that ended.
 

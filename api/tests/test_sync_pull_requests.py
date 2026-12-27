@@ -15,7 +15,6 @@ from fact.api.auth.webhook import signature
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.store import find
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
 from fact.core.models import Notification, RunOutputRow
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -23,6 +22,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import BOT, write_issues_config
 from mirror_github import REPO, FakeApp, MirrorGitHub
+from pass_env import sync_pass
 from sqlalchemy import update
 
 RUN = {"workflow_id": "wf-1", "project": "issues", "task_key": "gh:acme/app#1", "workflow_type": "standard"}

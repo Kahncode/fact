@@ -2,7 +2,7 @@
 
 from http import HTTPStatus
 
-from fact.api.project_problem_inbox import keep_all
+from fact.api.project_problem_inbox import keep_soon
 from fact.core.models import Notification, Project
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -35,5 +35,4 @@ async def heartbeat(client: AsyncClient, machine: str, hold: str | None = None) 
 
 
 async def keep(app: FastAPI) -> None:
-    async with app.state.sessions() as session:
-        await keep_all(app.state.settings, session)
+    await keep_soon(app.state.settings, app.state.sessions, ["fact"])

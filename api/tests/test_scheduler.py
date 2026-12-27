@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 from fact.api.candidates import ready_tasks
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core import generations
 from fact.core.generations import Generation
 from fact.core.scheduler import ReadyTasks
@@ -15,6 +14,7 @@ from fact.core.version import VERSION
 from fastapi import FastAPI, status
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import sync_pass
 from scheduler_env import POOL, add_run, connect_runner, write_config
 from task_repo import PROJECT, PROJECT_YAML, write
 

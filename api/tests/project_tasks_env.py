@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import sync_pass
 
 READY, PLANNED, NEEDS_HUMAN = "fact:ready", "fact:planned", "fact:needs-human"
 TASKS = f"/api/v1/projects/{PROJECT}/tasks"

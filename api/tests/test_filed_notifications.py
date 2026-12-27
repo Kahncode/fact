@@ -14,6 +14,7 @@ from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
+from pass_env import id_of
 
 NOW = datetime(2026, 12, 2, tzinfo=UTC)
 FILED = "gh:o/r#7"
@@ -110,7 +111,7 @@ async def test_the_sweep_resolves_one_whose_task_was_triaged_unseen(client: Asyn
     async with app.state.sessions() as session:
         session.add(MirroredTask(key=FILED, project="fact", title="t", state="open", labels=["fact:planned"]))
         await session.commit()
-        await resolve_stale(session)
+        await resolve_stale(session, await id_of(session, "fact"))
         await session.commit()
     assert await _open(client) == [FILED]  # still planned, and never run
 
@@ -119,6 +120,6 @@ async def test_the_sweep_resolves_one_whose_task_was_triaged_unseen(client: Asyn
         assert row is not None
         row.labels = ["fact:ready"]
         await session.commit()
-        await resolve_stale(session)
+        await resolve_stale(session, await id_of(session, "fact"))
         await session.commit()
     assert await _open(client) == []

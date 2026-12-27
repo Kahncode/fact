@@ -4,7 +4,7 @@ What starts a benchmark fill on its own (`fact.api.benchmark_fills`): a version 
 - `version_current`: a project's runner made a version current (`POST .../route-holds/release`, its build id and fact
   version). The key it records (`record_current`) changed: a comparison of a variant the project no longer declares
   ends (`end_undeclared`), and with `benchmarks.on_change` (default true), every benchmark task's new point is filled.
-- `drift_due`: at each task sync pass, a project with benchmark tasks whose `drift` cron fired since its last drift
+- `drift_due`: at each sync pass of its own, a project with benchmark tasks whose `drift` cron fired since its last drift
   fill (or since its key was made current, the first time) gets a drift fill: every full point of the current key gets
   a new one. Read from state each pass, as nothing in the API ticks. A paused project gets none: one whose cron fired
   meanwhile drifts at the first pass after its resume.
@@ -70,22 +70,19 @@ async def version_current(state: State, project: str, build_id: str, fact_versio
     await start_ready(state, project)
 
 
-async def drift_due(state: State, now: datetime) -> list[str]:
-    """Start a drift fill for each project not paused whose `drift` cron fired since its last one; return those projects."""
-    drifted: list[str] = []
+async def drift_due(state: State, project: str, now: datetime) -> bool:
+    """Start the project's drift fill if its `drift` cron fired since its last one and it is not paused; whether it did."""
     async with state.sessions() as session:
         query = select(Project).join(BenchmarkState, BenchmarkState.project_id == Project.id)
-        query = query.where(Project.paused.is_(False)).order_by(Project.name)
-        projects = list(await session.scalars(query))
-    for project in projects:
-        try:
-            if await _drift(state, project, now):
-                drifted.append(project.name)
-        except Exception:
-            log.exception("benchmark_drift_failed", project=project.name)
-    for name in drifted:
-        await start_ready(state, name)
-    return drifted
+        row = await session.scalar(query.where(Project.name == project, Project.paused.is_(False)))
+    try:
+        if row is None or not await _drift(state, row, now):
+            return False
+    except Exception:
+        log.exception("benchmark_drift_failed", project=project)
+        return False
+    await start_ready(state, project)
+    return True
 
 
 async def _drift(state: State, project: Project, now: datetime) -> bool:

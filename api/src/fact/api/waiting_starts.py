@@ -11,6 +11,7 @@ again, routes it and fills this same row (`fill`), which waits again when Tempor
 from typing import Any
 
 from fact.api.events import ChangeType, changed
+from fact.api.notification_resolve import fell_quiet
 from fact.api.pool_loads import record_grant
 from fact.api.run_start import FoundTask, run_experiments
 from fact.api.run_start_checks import refuse_start
@@ -143,6 +144,7 @@ async def give_up(session: AsyncSession, run_id: str, why: str) -> None:
     if run is None or run.status != RunStatus.QUEUED or run.waiting_start is None:
         return
     run.status, run.outcome = RunStatus.FINISHED, RunOutcome.FAILED
+    await fell_quiet(session, run.project_id)
     same_task = func.lower(MirroredTask.key) == func.lower(run.task_key)
     title = await session.scalar(select(MirroredTask.title).where(same_task).limit(1))
     session.add(

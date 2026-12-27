@@ -19,13 +19,13 @@ from fact.api.project_lock import ProjectLease
 from fact.api.routers.run_start import RunStart, RunStarted
 from fact.api.scheduler import BUSY, LEASE_LOST, OFF, start_all, start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.models import Run
 from fact.core.scheduler_models import ProjectLock
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
+from pass_env import sync_pass
 from scheduler_env import (
     BETA,
     BETA_POOL,

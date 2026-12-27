@@ -17,7 +17,6 @@ import pytest
 from fact.api.project_problem_inbox import keep_project
 from fact.api.scheduler import start_next, start_ready
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.audit_models import AuditEntry
 from fact.core.enums import NotificationType, StepStatus
 from fact.core.models import Notification, Project, Step
@@ -26,6 +25,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from mirror_github import FakeApp
+from pass_env import sync_pass
 from people import admin_cookie, cookie_headers
 from scheduler_env import BETA, BETA_POOL, FakeTemporal, beta_tasks, connect_runner, set_due, write_config
 from sqlalchemy import func, select

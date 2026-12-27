@@ -10,7 +10,6 @@ from fact.api.mirror import store
 from fact.api.project_schedules import read_schedules
 from fact.api.schedule_firing import wanted_schedules
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
 from fact.core.enums import NotificationType
 from fact.core.models import Notification, Project, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -18,6 +17,7 @@ from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from mirror_github import START, FakeApp, MirrorGitHub
+from pass_env import sync_pass
 from scheduler_env import write_config
 from sqlalchemy import select
 from task_repo import PROJECT, write
@@ -115,8 +115,8 @@ async def test_a_file_gone_closes_a_row_its_runs_reference_and_releases_it(app: 
         held = await session.scalar(select(Notification).where(Notification.dedupe_key == "held"))
         assert held is not None
         assert held.resolved_at is not None
-        assert not any(
-            (await wanted_schedules(session)).values()
+        assert (
+            await wanted_schedules(session, PROJECT) == {}
         )  # a kept row has no Temporal Schedule: it never fires again
     assert gone.due_since is None
 

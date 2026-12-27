@@ -26,14 +26,15 @@ from fact.api.mirror import store, to_read
 from fact.api.mirror.conflicts import committed, is_conflict
 from fact.api.mirror.graphql import BATCH, Wanted, read_batch, read_one
 from fact.api.mirror.issue import Issue
-from fact.api.mirror.repos import SyncedRepos, link_repos, synced_repos
+from fact.api.mirror.repos import SyncedRepos, learn, link_repos, synced_repos
 from fact.api.mirror.save import Saved, save_issues
 from fact.api.mirror.to_read import Listed
 from fact.api.mirror.trust import judge
 from fact.api.projects import registry
 from fact.api.sync.budget import Budgets
 from fact.api.sync.github import repo_client
-from fact.api.sync.lease import Lease, LostLeaseError, holder_id, live_subject
+from fact.api.sync.lease import Lease, is_held
+from fact.api.sync.renewal import LostHoldError, holder_id
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
@@ -56,6 +57,7 @@ class ListReader:
     app: GitHubApp
     rate_floor: int = 0  # leave a repository whose GraphQL budget is under it; the API reads whatever is left
     stopped: Callable[[], bool] = lambda: False  # asked between batches: a time box, a service that stops
+    synced: SyncedRepos | None = None  # who syncs what, as one project's pass knows it; None: every config is read
 
 
 @dataclass
@@ -108,7 +110,7 @@ async def read_repo(reader: ListReader, repo: str, woke: Callable[[set[str]], Aw
         async with reader.sessions() as session:
             if not await to_read.is_due(session, repo, utcnow()):
                 return done
-            if await live_subject(session, lease_name(repo)) is not None:  # a burst's others: only read, never written
+            if await is_held(session, lease_name(repo)):  # a burst's others: only read, never written
                 return done
         lease = Lease(reader.sessions, lease_name(repo), holder_id())
         if not await lease.acquire(repo.lower()):
@@ -116,7 +118,7 @@ async def read_repo(reader: ListReader, repo: str, woke: Callable[[set[str]], Aw
         try:
             async with lease.held():
                 batch = await _batch(reader, repo, budgets)
-        except LostLeaseError:  # another reader took it over
+        except LostHoldError:  # another reader took it over
             return done
         finally:
             await lease.release()
@@ -151,9 +153,10 @@ async def _put_off(reader: ListReader, items: Collection[Listed]) -> None:
 
 
 async def _read_and_save(reader: ListReader, repo: str, items: list[Listed], budgets: Budgets) -> ListRead:
-    refs = await registry(reader.sessions)
+    refs = await registry(reader.sessions) if reader.synced is None else []
     async with reader.sessions() as session:
-        synced = await synced_repos(session, reader.settings, refs, reader.app)
+        synced = reader.synced or await synced_repos(session, reader.settings, refs, reader.app)
+        await learn(session, synced, [repo])
         rows = await store.find_many(session, [item.key for item in items])
         links = await link_repos(session)
     follows_all = synced.project_of(repo) is not None
