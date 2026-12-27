@@ -76,7 +76,7 @@ It starts nothing and files nothing. Why: an issue filed per failed job would st
 - A commit with no check at all is green, once it is a couple of minutes old; a fresh push lists none yet.
 - It follows the failed checks from one red commit to the next, goes once the branch is green, and comes back when it turns red again.
 
-fact keeps a record of each repository's default branch, updated on GitHub's webhooks for checks, statuses and pushes. Each task sync also reads the branches whose record is out of date, so a lost webhook, or a factory without webhooks, settles within minutes. Showing the problem never calls GitHub.
+fact keeps a record of each repository's default branch, updated on GitHub's webhooks for checks, statuses and pushes. Each of the foreman's passes also reads the branches whose record is out of date, so a lost webhook, or a factory without webhooks, settles within minutes. Showing the problem never calls GitHub.
 
 **Plan**, for whoever may write, opens a new chat with the failed checks as its first message, [sent with the click](planning-sessions.md#starting).
 

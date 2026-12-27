@@ -49,7 +49,7 @@ A fire starts `fire_schedule`, a [built-in workflow](project-config.md#built-in-
 
 A project with no runner connected fires nothing. Its tasks could not run anyway, and a fire missed is caught up as any other ([Due](#due)).
 
-Why Temporal: [the API has no timers](scheduling.md#no-timers-in-the-api), the task sync's hourly pass is too coarse. Temporal times it durably.
+Why Temporal: [the API has no timers](scheduling.md#no-timers-in-the-api), the foreman's hourly pass is too coarse. Temporal times it durably.
 
 Temporal never starts the project's workflow itself, because that would bypass `start_next`, its slots and its caps.
 
