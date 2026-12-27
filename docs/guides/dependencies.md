@@ -18,7 +18,7 @@ It is provided ahead, in the first of these places that fits:
 | A run's sandbox (agents, checks, tests) | The sandbox image, at build |
 | A hosted service | Its image in `docker/`, at build |
 | CI | The image the job runs in or, without one, the install step at the start of the job, from GitHub's cache |
-| A developer's machine | `scripts/setup.py`, once, into `~/.fact/tools/`, shared by every checkout and worktree: Windows Firewall keeps its rules by executable path, and asked again for each worktree's own copy |
+| A developer's machine | `scripts/setup.py`, once, into `~/.fact/tools/`, shared by every checkout and worktree: Windows Firewall keeps its rules by executable path, and asked again for each worktree's own copy. `fact dev` offers to install the Temporal CLI there when a person at the terminal has none |
 | A runner's host | Its setup: `fact runner join` and `configure` run a harness's official installer once the person agrees. Checked when the runner starts |
 
 ## The antipattern: live downloads

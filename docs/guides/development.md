@@ -9,7 +9,7 @@ How to set up fact for development, its repository layout, its stack and its ver
 | Python 3.15 and uv | Everything |
 | git LFS | The assets are in LFS: `fact use` needs it; an installed runner does not |
 | Node.js 22 or later and pnpm | `fact dev` always runs the UI and `fact use` builds it |
-| The Temporal CLI (`temporal`) on PATH | `fact dev` |
+| The Temporal CLI | `fact dev`: the one on the `PATH`, else the pinned one `scripts/setup.py` puts in `~/.fact/tools/`, which `fact dev` also offers to install |
 | Docker Desktop (Linux containers), running | `fact dev`'s runner runs `docker` pools in containers |
 
 `corepack enable` installs the pnpm version `web/package.json` pins. Node.js 25 and later no longer bundle corepack: run `npm install -g corepack` first.
@@ -24,17 +24,28 @@ uv run python scripts/setup.py
 
 It runs `uv sync`, installs the git hooks and the web UI's dependencies, and puts the pinned betterleaks, Temporal CLI and Temporal time-skipping test server the tests use in `~/.fact/tools/` (`scripts/install_tools.py`, through the shared downloader `fact.core.release_download`, as CI's install step does: [Dependencies](dependencies.md)). Each step is also a command of its own ([Commands](commands.md#install)).
 
-Copy `.env.example` to `.env` for local secrets. `.env` is git-ignored: secrets live only there.
+Then start it:
 
-Set `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`. `claude_code()` signs in with it, or with `ANTHROPIC_API_KEY` when it is not set, and the runner gives it to the agent sessions alone. A step that needs a secret its runner lacks pauses the pool until you resume it.
+```
+uv run fact dev
+```
 
-`fact dev` starts its runner once it has a pool to serve, and says so until then. A runner serves a pool only with its pool token. For fact's own project, whose pool `docker` is declared under `pools` in `.fact/project.yaml` (key `fact/docker`), once the project is registered:
+At a terminal it asks for what is still missing: the Temporal CLI, pnpm and the [GitHub App](#github-app-for-development), which may wait. `uv run fact dev --configure` asks again.
 
-1. Make a token of `fact/docker` in fact's Settings, Runners.
-2. Put it in `.env` as `FACT_POOL_TOKEN_1`.
-3. Add the pool to `runner.pools` in `fact.yaml`: `{pool: fact/docker, type: docker, token_env: FACT_POOL_TOKEN_1}`.
+A local factory starts with no project. Add one in the UI, then connect it: **Connect a runner**, at the end of its onboarding or in its Settings, makes a token and gives one command, to run in this checkout while `fact dev` runs.
 
-The runner starts within seconds, with no restart of `fact dev`. Without one, nothing runs: no task, no scheduled task, no AI edit.
+```
+uv run fact runner join --dev --pool <project>/<pool> --token <token>
+```
+
+It asks how this machine runs the pool, how many runs at once, which harnesses it runs and how each signs in. `fact dev`'s runner serves the pool within seconds, with no restart, and again at each start. The same command connects each other project, and `uv run fact runner configure --dev` changes the answers. Without a pool nothing runs: no task, no scheduled task, no AI edit.
+
+What is this machine's own is in two git-ignored files, which these commands write and you may edit:
+
+- `fact.local.yaml`: the pools, slots and harnesses, and any setting of `fact.yaml` you override;
+- `.env`: the secrets, and only there. `.env.example` lists them.
+
+A step that needs a secret its runner lacks pauses the pool until you resume it.
 
 ## GitHub App for development
 
@@ -60,7 +71,7 @@ Subscribe it to: Issues, Issue comment, Label, Sub issues, Issue dependencies, P
 
 Then generate a private key, keep it outside any repository, and install the App on selected repositories only.
 
-Set `FACT_GITHUB_APP_ID` (the App ID or the Client ID; GitHub accepts either) and `FACT_GITHUB_APP_PRIVATE_KEY_PATH` in `.env`. A relative path resolves from the folder holding `fact.yaml`.
+Give its ID (the App ID or the Client ID; GitHub accepts either) and the key's file to `uv run fact dev --configure`, which checks the key and saves both, or set `FACT_GITHUB_APP_ID` and `FACT_GITHUB_APP_PRIVATE_KEY_PATH` in `.env` yourself. A relative path resolves from the folder holding `fact.yaml`.
 
 Check the result in a project's Settings tab, **Repository setup**. The hosted App needs more: [Deploy accounts](deploy-accounts.md#the-github-app).
 
@@ -91,7 +102,7 @@ Each Python package has its code in `src/fact/<name>/` and its tests in `tests/`
 | Path | What |
 | --- | --- |
 | `AGENTS.md`, `CLAUDE.md` | Instructions for agents; `CLAUDE.md` only imports `AGENTS.md` |
-| `fact.yaml` | The factory settings of `fact dev`. Its `projects` list is deprecated: imported once into the registry, in dev only |
+| `fact.yaml` | The factory settings every factory shares. Your machine's own go in `fact.local.yaml`, git-ignored |
 | `fact.production.yaml` | The hosted factory's overlay (`FACT_ENV=production`) |
 | `pyproject.toml` | The uv workspace, fact's version, and the ruff, ty, import-linter and pytest settings |
 | `core/` | `fact.core`: settings, logging, database models, migrations, artifact store, shared types |

@@ -18,8 +18,6 @@ The CLI operates a machine and nothing more. Everything a person does with tasks
 
 `fact dev` starts Temporal's dev server, the API and a runner, and keeps them running. The runner starts once Temporal's port accepts connections.
 
-It needs `temporal` and `pnpm` on the `PATH` and fails with an install hint without them.
-
 Temporal's port is the one of `temporal.address`, passed with `--port`; its UI is on 8233. Why: without `--port` the dev server always listens on its default, and a changed address would point the workers at nothing.
 
 Once Temporal is up, `fact dev` sets the `default` namespace's retention to `temporal.retention_days` (30), as the dev server has no flag for it. The API registers each project's namespace with the same one.
@@ -34,11 +32,25 @@ Once the API is up, it prints and opens a one-time link that signs the browser i
 
 What `fact dev` itself says is appended, with the time, to `run/fact-dev.log`.
 
+### What it asks first
+
+Before it starts or pins anything, the `fact dev` a person starts looks for what it needs (`dev_setup.py`). At a terminal it asks about what is missing, and only that; with everything there it asks nothing.
+
+1. **The Temporal CLI**: the one on the `PATH`, else the pinned one in `~/.fact/tools` (`fact.core.temporal_cli`, the one pin `scripts/install_tools.py` and the tests use too). With neither, it offers to install the pinned one there.
+2. **pnpm**: its fix, then Check again.
+3. **The GitHub App**: its ID and the file of its private key, saved to `.env` once the key loads. A key that does not is refused with the reason. An empty answer leaves the App for later: `<data_dir>/github-app-later` keeps that, so later starts do not ask again and say it in one line each.
+
+`fact dev --configure` asks about the App again, with what is set as the defaults. Without a terminal nothing is asked, and a missing tool stops `fact dev`, naming its fix.
+
+Under `--pinned` and `--follow` the launcher asks, before anything runs from the pin, and the answers reach every pin's `.env`. It puts the Temporal CLI it found on the pin's `PATH`. Why: the pin may name another version, which nobody installed.
+
 ### Its runner's pools
 
-`fact dev`'s runner is like any other: it serves the pools `runner.pools` names, each with its pool token, and nothing else (`dev_runner.py`). The factory's own credential is never a runner credential, so nothing makes a token for it: a person creates one in the project's Settings, Runners, puts it in `.env` and names the pool in `fact.yaml`.
+`fact dev`'s runner is like any other: it serves the pools `runner.pools` names, each with its pool token, and nothing else (`dev_runner.py`). The factory's own credential is never a runner credential, so nothing makes a token for it: a person presses Connect a runner in the project's Settings and runs the command it gives, [`fact runner join --dev`](#setting-up-fact-devs-runner).
 
 Until a pool and its token are there, no runner starts, and `fact dev` says once what is missing. It reads the settings again at each check, so the runner starts by itself once they are.
+
+The runner reads its pools itself, from the `fact.local.yaml` and `.env` of the checkout it runs from, and again as soon as one changes. `fact dev` gives it none in its environment. Why: a variable wins over the files at every later read, so a second pool would need a restart.
 
 Why `fact dev` still counts its generation as started then: with no runner to wait for, an upgrade would never complete.
 
@@ -82,13 +94,13 @@ A running `fact dev` notices a stop file it did not write, or a child that exite
 
 `fact use <ref>` fetches, resolves `origin/<ref>` before `<ref>` (`HEAD` is always the local one), and checks the commit out as a detached worktree of the source repository at `<data_dir>/pinned/factory/<sha>`.
 
-It then fetches LFS files, copies the source tree's `.env`, runs `uv sync --locked`, builds the UI and writes the SHA to `pinned/current`. Without git LFS or pnpm it fails before fetching anything.
+It then fetches LFS files, copies the source tree's `.env` and `fact.local.yaml`, runs `uv sync --locked`, builds the UI and writes the SHA to `pinned/current`. Without git LFS or pnpm it fails before fetching anything.
 
 Why a worktree of the source repository: it has the developer's refs, so any branch, tag or SHA can be pinned.
 
 `fact dev --pinned` runs the API and the runner from that checkout's own `.venv`. Agents that work on fact therefore never edit the running factory ([runners](runners.md), The local runner).
 
-A pinned factory reads its own committed `fact.yaml` and its copy of `.env`. Why: settings must match the code that reads them. A factory pointed at the source tree's older `fact.yaml` once refused to start. Secrets are copied, not pointed at; a relative key path therefore resolves inside the pin.
+A pinned factory reads its own committed `fact.yaml` and its copies of `.env` and `fact.local.yaml`. What `fact dev --configure` and `fact runner join --dev` write is copied to every pin at once (`use.copy_to_pins`), so the versions running take it too; a hand edit reaches the next pin. Why: settings must match the code that reads them. A factory pointed at the source tree's older `fact.yaml` once refused to start. Secrets are copied, not pointed at; a relative key path therefore resolves inside the pin, and `fact dev` saves an absolute one.
 
 ## `fact runner`
 
@@ -201,6 +213,17 @@ When that Docker is rootless but cannot apply the CPU, memory or process limit, 
 - **A pool** (`PoolSetup`) asks how this machine runs it, offers a `local` one the installs it lacks, then says for each harness the machine runs where the pool gets its sign-in. The person keeps that, gives one for this pool alone, or removes its own to use the shared one again. Claude Code and Pi read the same `ANTHROPIC_API_KEY`, so removing it for one removes it for both.
 
 With an option `configure` changes that alone and asks nothing, as does `join` for what its options give. `--slots` needs no pool. `--type` and `--env-file` change the pool named, else the only one joined, else the one the person picks; without a terminal the command fails and names the pools.
+
+#### Setting up `fact dev`'s runner
+
+With `--dev`, `join` and `configure` set up `fact dev`'s own runner. They ask the same questions, but write to the checkout they run from (`runner_dev_home.py`): the pools, slots and harnesses to `fact.local.yaml`, the tokens and secrets to `.env`. Only the `runner` section of `fact.local.yaml` is written again; its other lines stay as they are, comments included. Codex's login stays in the runner home's folder, where every runner of the account reads it.
+
+They differ from the plain commands so:
+
+- the API is the settings' own, and no service is installed or started: `join` waits up to 60 s for the pool to connect, as `fact dev` starts its runner for the first one;
+- `fact dev` must be running, from this same checkout (its lock file names it); otherwise they say so and change nothing. Why the same: each write replaces the pins' copies, so another worktree's `.env` would take the place of the factory's;
+- a sign-in is for every local project, so `--env-file` is refused and `configure --dev` asks only how a pool runs;
+- any Docker is taken, a system daemon on Linux included.
 
 `fact runner leave` refuses while the pool has runs going on, unless `--force`, because they reach the API with its token and would fail.
 

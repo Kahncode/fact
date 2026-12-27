@@ -22,6 +22,8 @@ No name a person chooses starts with `_` (422): that prefix is for what fact nam
 
 ### Projects listed in `fact.yaml`
 
+The committed `fact.yaml` lists none: a new local factory starts with no project, and a person adds each in the UI.
+
 At start, in a development environment only, the API imports each project `fact.yaml` still lists whose name the registry lacks, and logs a deprecation warning. Elsewhere the list is ignored.
 
 An existing project is never changed by the import, so one edited through the API keeps its values. A deleted project that `fact.yaml` still lists comes back at the next start.
