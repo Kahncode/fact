@@ -103,38 +103,39 @@ export function lookOf(item: Pick<Notification, "notification_type" | "human_nee
   };
 }
 
-function ofTypes(...notificationTypes: NotificationType[]) {
-  const shown: ReadonlySet<string> = new Set(notificationTypes);
-  return (item: Notification) => shown.has(item.notification_type);
-}
-
 /**
- * The inbox's filters, each its name, its icon and the items it shows: the two needs first (an action gate and a run-less
- * hold under Needs human action, a question and a hold after a run's end under Needs instruction), then notification
- * types; an item none matches shows under All only.
+ * The inbox's filters, each its name and its icon: first what waits on an answer (an action gate and a run-less hold
+ * under Needs human action, a question and a hold after a run's end under Needs instruction, a review), then the rest by
+ * severity. Each item is under exactly one (`filterOf`), so their counts add up to All's.
  */
 export const NOTIFICATION_TYPE_FILTERS = {
   action: {
     label: NEED_LOOKS.action.label,
     icon: NEED_LOOKS.action.icon,
     empty: "Nothing needs your action",
-    matches: (item: Notification) => needOfItem(item) === "action",
   },
   instruction: {
     label: NEED_LOOKS.instruction.label,
     icon: NEED_LOOKS.instruction.icon,
     empty: "Nothing needs your instruction",
-    matches: (item: Notification) => ["instruction", "retry"].includes(needOfItem(item) ?? ""),
   },
-  prs_ready: { label: "Reviews", icon: "pr", matches: ofTypes("prs_ready") },
-  task_filed: { label: "Ideas", icon: "planned", matches: ofTypes("task_filed") },
-  run_failed: { label: "Failures", icon: "failed", matches: ofTypes("run_failed", "error") },
-} as const satisfies Record<
-  string,
-  { label: string; icon: IconName; empty?: string; matches: (item: Notification) => boolean }
->;
+  prs_ready: { label: "Reviews", icon: "pr" },
+  error: { label: "Errors", icon: "failed" },
+  warning: { label: "Warnings", icon: "error" },
+  info: { label: "Info", icon: "info" },
+} as const satisfies Record<string, { label: string; icon: IconName; empty?: string }>;
 
 export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
+
+/** The one filter that shows the item: its need's, Reviews, else its severity's. */
+export function filterOf(
+  item: Pick<Notification, "notification_type" | "human_need" | "run_id" | "severity">,
+): NotificationTypeFilter {
+  const need = needOfItem(item);
+  if (need) return need === "action" ? "action" : "instruction";
+  if (item.notification_type === "prs_ready") return "prs_ready";
+  return item.severity === "error" || item.severity === "warning" ? item.severity : "info";
+}
 
 /** Each notification type in a few words, for the pane's line of what is asked. */
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {

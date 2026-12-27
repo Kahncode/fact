@@ -2,9 +2,9 @@
 // Include), the list, and the opened item's pane beside it; in the narrow layout the list, and each item its own page.
 (() => {
   const { ITEMS, row, rows, tile, code, LOOKS } = INBOX;
-  const FILTERS = [["All", "inbox"], ["Needs human action", "needsHuman"], ["Needs instruction", "question"], ["Reviews", "pr"], ["Ideas", "planned"], ["Failures", "failed"]];
-  const COUNTS = { All: 13, "Needs human action": 3, "Needs instruction": 4, Reviews: 1, Ideas: 1, Failures: 1 };
-  const EMPTIED = { ...COUNTS, All: 12, Reviews: 0 };
+  const FILTERS = [["All", "inbox"], ["Needs human action", "needsHuman"], ["Needs instruction", "question"], ["Reviews", "pr"], ["Errors", "failed"], ["Warnings", "error"], ["Info", "info"]];
+  const COUNTS = { All: 12, "Needs human action": 3, "Needs instruction": 4, Reviews: 1, Errors: 1, Warnings: 2, Info: 1 };
+  const EMPTIED = { ...COUNTS, All: 11, Reviews: 0 };
 
   /** `InboxSideNav`: Show (each filter and its count), Sort by, Include (the Resolved switch). */
   INBOX.side = ({ show = "All", counts = COUNTS, resolved = false, dash = false } = {}) => {
@@ -89,7 +89,7 @@
   };
 
   /** `SideNavSheet`'s button, under the title, and the sheet it opens. */
-  INBOX.viewButton = (label = "All", count = 13, name = "inbox") => btn(`${label} ${mono(`<b>${count}</b>`)}`, { icon: name, after: "picker", size: "lg" });
+  INBOX.viewButton = (label = "All", count = COUNTS.All, name = "inbox") => btn(`${label} ${mono(`<b>${count}</b>`)}`, { icon: name, after: "picker", size: "lg" });
   INBOX.viewSheet = (counts = COUNTS) =>
     sheet([{ title: "Show" }, ...FILTERS.map(([label, name]) => ({ row: [name, label, counts[label]], current: label === "All" })), { title: "Sort by" }, { row: ["queue", "Priority"], current: true }, { row: ["time", "Newest"] }, { title: "Include" }, { html: `<div class="it">${toggle("Resolved", "", false)}</div>` }], "Inbox");
 

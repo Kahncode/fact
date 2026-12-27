@@ -1,8 +1,9 @@
 // Inbox: Home's Inbox (`/inbox`, spec ui-home.md, Home's Inbox): every project's inbox in one, each row tagged with its
-// project, a project with a problem or running nothing as its own row, and the factory's problems grouped first under Factory.
+// project, a project with a problem as its own row first, then the factory's problems under Factory, and a project running
+// nothing last.
 (() => {
   const { ITEMS, row, rows, needsCard, gateCard } = INBOX;
-  const COUNTS = { All: 17, "Needs human action": 3, "Needs instruction": 5, Reviews: 2, Ideas: 1, Failures: 2 };
+  const COUNTS = { All: 17, "Needs human action": 3, "Needs instruction": 5, Reviews: 2, Errors: 3, Warnings: 3, Info: 1 };
 
   Object.assign(INBOX.TASKS, {
     "#87": { title: "Reconcile the March statements", state: ["waiting", "Needs you"], priority: "high", labels: ["type:feature", "complexity:standard"], text: ["Match each bank line of March to a ledger entry and list what is left over."], runs: [["waiting", "run_01JF3T6L", "Implement", "15 min ago"]] },
@@ -46,7 +47,7 @@
   function list(opened) {
     const factory = `<p class="fx-igroup">Factory</p>${rows(row(FACTORY.row, { opened: opened === FACTORY, to: ["home-inbox", FACTORY.state] }))}`;
     const others = PROJECT_ROWS.map((each) => row(ROW_TITLE(each), { opened: opened === each, to: target(each) })).join("");
-    return `${rows(INBOX.problemRow("atlas", PROBLEM, "2 more in the project") + INBOX.starvedRow("ledger"))}<div class="stack" style="gap:4px">${factory}</div>${rows(others)}`;
+    return `${rows(INBOX.problemRow("atlas", PROBLEM, "2 more in the project"))}<div class="stack" style="gap:4px">${factory}</div>${rows(others + INBOX.starvedRow("ledger"))}`;
   }
 
   const OPENS = { "Every project": [FACTORY, {}], "Factory problem": [FACTORY, {}], "A project's item": [QUESTION, {}], "Read-only project": [QUESTION, { readOnly: true }], "Views sheet": [FACTORY, {}] };
@@ -70,11 +71,11 @@
     if (state === "Loading") return head + loading("Loading the inbox…");
     if (state === "Error") return head + errorBox("Could not load the inbox: the API did not answer.");
     const problem = `<div class="it"${go("project-home", "Several problems")}>${INBOX.tile("error")}<span class="x"><b>${INBOX.code(PROBLEM)}</b><span class="cap" style="font-size:13px">2 more in the project</span><span class="sub">${tag("atlas", true)}<span>Project problem</span><span>5 min</span></span></span></div>`;
-    const starved = `<div class="fx-list">${problem}<div class="it"${go("tasks")}><span style="color:var(--status-waiting)">${icon("queue", "lg")}</span><span class="x"><b>Nothing is running</b><span class="cap" style="font-size:13px">The queue is empty.</span><span class="sub">${tag("ledger", true)}</span></span></div></div>`;
+    const starved = `<div class="fx-list"><div class="it"${go("tasks")}><span style="color:var(--status-waiting)">${icon("queue", "lg")}</span><span class="x"><b>Nothing is running</b><span class="cap" style="font-size:13px">The queue is empty.</span><span class="sub">${tag("ledger", true)}</span></span></div></div>`;
     const factory = `<p class="fx-igroup" style="padding:0">Factory</p>${INBOX.phoneRows([{ r: FACTORY.row, to: ["home-inbox", FACTORY.state] }])}`;
     const entries = PROJECT_ROWS.map((each) => ({ r: ROW_TITLE(each), to: target(each) }));
     const sheetOpen = state === "Views sheet" ? INBOX.viewSheet(COUNTS) : "";
-    return head + INBOX.viewButton("All", COUNTS.All) + starved + factory + INBOX.phoneRows(entries) + sheetOpen;
+    return head + INBOX.viewButton("All", COUNTS.All) + `<div class="fx-list">${problem}</div>` + factory + INBOX.phoneRows(entries) + starved + sheetOpen;
   }
   const onList = (state) => state === "Every project" || state === "Views sheet" || LIST_STATES.includes(state);
 
@@ -90,7 +91,7 @@
     name: "Home: Inbox",
     frame: "home",
     tab: "Inbox",
-    note: "Every project's inbox in one place, each item tagged with its project. A project with a problem and one with nothing running are a row each, which opens the project; then the factory's problems.",
+    note: "Every project's inbox in one place, each item tagged with its project. A project with a problem is a row, which opens the project; then the factory's problems, the items, and last the projects with nothing running.",
     states: ["Every project", "Factory problem", "A project's item", "Read-only project", "Views sheet", "Empty", "Loading", "Error"],
     desktop,
     phone,
