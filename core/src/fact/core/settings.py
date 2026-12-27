@@ -22,6 +22,7 @@ from fact.core.settings_sections import (
     ApiSettings,
     ArtifactStoreSettings,
     ClaudeSettings,
+    CodexSettings,
     ConcurrencySettings,
     EmailSettings,
     GitHubRunnersSettings,
@@ -178,6 +179,7 @@ class Settings(BaseSettings):
     api: ApiSettings = Field(default_factory=ApiSettings)
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
+    codex: CodexSettings = Field(default_factory=CodexSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     interactive: InteractiveSettings = Field(default_factory=InteractiveSettings)
     access: AccessSettings = Field(default_factory=AccessSettings)

@@ -85,6 +85,11 @@ def test_join_dev_asks_and_saves_to_the_checkouts_own_files_and_its_pins(
     _run("runner", "configure", "--dev")
     assert len(person.asked) == 2  # noqa: PLR2004 - which pool, and how it runs: no sign-in of its own
 
+    person.answers = {}  # All pools
+    _run("runner", "configure", "--dev")
+    assert any("How many runs" in question for question in person.asked)
+    assert not any("How much" in question for question in person.asked)  # the settings files hold the usage reserves
+
 
 @pytest.mark.usefixtures("api", "machine")
 @pytest.mark.parametrize("source", [None, "elsewhere"])

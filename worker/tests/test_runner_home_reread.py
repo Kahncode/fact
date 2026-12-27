@@ -9,17 +9,20 @@ runner asks the API nothing about its pools, so the API is a stand-in that refus
 """
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
 import pytest
 import yaml
+from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from fact.core.runner_auth import POOL_TOKENS_HEADER
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.worker.capacity import Advertiser
 from fact.worker.runner_config import READ_AGAIN_S, HomeWatch, Wakes, keep_reading, read_again, set_credential
 from fact.worker.runner_pools import RunnerPools
 from fact.worker.secrets import runner_secrets
+from fact.worker.usage_watch import UsageWatch
 from fact.worker.wake import Wake
 
 API = "http://api.test"
@@ -150,6 +153,35 @@ async def test_new_slots_wake_the_heartbeat_alone(home: Path) -> None:
     assert pools.machine.size == 3  # noqa: PLR2004
     assert await _woken(heartbeat)
     assert not await _woken(config)  # no pool added: no project to load
+
+
+async def test_a_reserve_changed_alone_wakes_the_heartbeat_and_holds_the_usage_seen_before(home: Path) -> None:
+    _write_home(home, {"acme/docker": "tok-acme"})
+    paused: list[str] = []
+
+    def pause(request: httpx.Request) -> httpx.Response:
+        paused.append(request.url.path)
+        return httpx.Response(204)
+
+    settings = Settings()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(pause)) as http:
+        set_credential(http, settings, "pc")
+        pools = RunnerPools(settings, None)
+        pools.start()
+        now = datetime(2026, 12, 2, tzinfo=UTC)
+        watch = UsageWatch(http, API, "pc", pools.served, lambda: pools.settings, clock=lambda: now)
+        window = UsageWindow(name="codex_weekly", utilization=0.7, resets_at=now + timedelta(days=1))
+        await watch.observe(ClaudeUsage(windows=(window,)))
+        assert paused == []
+        with (home / "fact.yaml").open("a", encoding="utf-8") as config:
+            config.write("codex: {reserve: {weekly: 0.3}}\n")
+        heartbeat = Wake()
+
+        assert not await read_again(pools, http, "pc", Settings, wakes=Wakes(heartbeat))
+        await watch.round()
+
+    assert await _woken(heartbeat)  # its round runs the watch's
+    assert paused == ["/api/v1/pools/acme/docker/pause"]
 
 
 async def test_a_token_replaced_in_the_env_file_is_sent_from_the_next_read(home: Path) -> None:

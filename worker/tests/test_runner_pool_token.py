@@ -19,7 +19,6 @@ from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, runner_hea
 from fact.core.runner_models import PoolPause, RunnerHeartbeat
 from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings import Settings
-from fact.core.settings_sections import ClaudeSettings
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.activities.shell import ShellActivities, ShellStepInput
 from fact.worker.activities.workspace import WorkspaceActivities
@@ -111,7 +110,7 @@ async def test_a_runner_with_only_its_pool_token_heartbeats_and_runs_a_runs_work
         assert await api_active_runs(API, http)() == 1  # its keep-awake
 
         slots = Slots(POOL, MachineSlots(1), tmp_path / "slots.json")
-        watch = UsageWatch(http, API, MACHINE, [POOL], ClaudeSettings())
+        watch = UsageWatch(http, API, MACHINE, [POOL], lambda: runner)
         await Advertiser(http, API, MACHINE, {POOL: slots}, watch).after_step(FULL)  # pauses its pool, then beats
         async with app.state.sessions() as session:
             (beat,) = await session.scalars(select(RunnerHeartbeat))

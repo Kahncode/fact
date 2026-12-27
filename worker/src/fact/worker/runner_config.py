@@ -7,7 +7,8 @@ A runner holds no GitHub App key and no service token: `checked_settings` refuse
 removed is served no more (`runner_pools.py`), without a restart. `keep_reading` looks at the modification times of the
 home's `fact.yaml`, `fact.local.yaml` (a checkout's, under `fact dev`), `.env` and `pools/*.env` every `LOOK_S` (stats alone: nothing is read while they stay the same)
 and reads the settings again once one changed, a file added or removed included, and every `READ_AGAIN_S` whatever
-they say. A read that changed the runner's settings wakes its heartbeat (`capacity.Advertiser`), and one that added a
+they say. A read that changed the runner's settings, or its accounts' usage reserves, wakes its heartbeat and the usage
+watch that runs with it (`capacity.Advertiser`), and one that added a
 pool its config round too (`config_versions.ConfigVersions`): a pool joined is advertised and its project loaded within
 seconds, not at their next interval.
 """
@@ -102,7 +103,7 @@ async def read_again(  # noqa: PLR0913 - the runner's pools, credential and the 
 
     A pool joined: its token on every call from now on, then served (`RunnerPools.reread`); a pool left: no longer
     served, its token no longer sent. Settings that do not read (a hand edit with a mistake) change nothing. A change
-    (pools, slots, a pool's type or limits) wakes `wakes.heartbeat`; a pool added, `wakes.config` too.
+    (pools, slots, a pool's type or limits, a usage reserve) wakes `wakes.heartbeat`; a pool added, `wakes.config` too.
     """
     try:
         fresh = read()
@@ -115,7 +116,9 @@ async def read_again(  # noqa: PLR0913 - the runner's pools, credential and the 
     headers = runner_headers(fresh, machine_id)
     # against what it sends: the settings it had read their tokens from `.env` now, so a token replaced there is no change
     same_credential = all(http.headers.get(name) == headers.get(name) for name in CREDENTIAL_HEADERS)
-    if fresh.runner == pools.settings.runner and same_credential:
+    held = pools.settings
+    same = (fresh.runner, fresh.claude, fresh.codex) == (held.runner, held.claude, held.codex)
+    if same and same_credential:
         return False
     set_credential(http, fresh, machine_id)
     added, left = pools.reread(fresh)

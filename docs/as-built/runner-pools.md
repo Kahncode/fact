@@ -138,7 +138,9 @@ The factory stores no usage window and never reads, stores or hands out a Claude
 
 ### The reserve
 
-A window is full when its use reaches 1 minus its reserve, or when the account is already refused. `claude.reserve.five_hour` is 0.10 and `claude.reserve.weekly` 0.05, so the watch acts at 90% of the five-hour window and 95% of each weekly one. Codex's windows have the same reserve, from the same settings (`core/src/fact/core/usage_reserve.py`).
+A window is full when its use reaches 1 minus its reserve, or when the account is already refused. Each account has its own reserve, `claude.reserve` and `codex.reserve` (`core/src/fact/core/usage_reserve.py`). In both, `five_hour` is 0.10 and `weekly` 0.05 by default, so the watch acts at 90% of the five-hour window and 95% of each weekly one. A full window of either account pauses every pool.
+
+The watch reads the reserves from the settings as read last. A changed one wakes the heartbeat, whose round runs the watch, in every runner process, a draining version's included (`runner_config.read_again`): it applies within seconds, to the usage already seen too. A pause already written keeps its end. [`fact runner configure`](runner-setup.md#joining-and-leaving-a-pool) sets them.
 
 Only the windows the plan has are looked at, so a plan with weekly windows alone, Claude's or Codex's, is watched on those. A window of another length counts as full at 100%.
 

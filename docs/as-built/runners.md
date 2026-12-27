@@ -118,7 +118,7 @@ The harnesses are `runner.harnesses` of its `fact.yaml` (`fact.local.yaml` under
 
 A pool on hold advertises no free slot, with the reason. Its slots then poll for no run, past-cap claims included.
 
-The heartbeat carries no usage. A runner whose Claude account reaches its reserve pauses its pools instead ([runner pools](runner-pools.md)).
+The heartbeat carries no usage. A runner whose Claude or Codex account reaches its reserve pauses its pools instead ([usage watch](runner-pools.md#usage-watch)).
 
 Each heartbeat is also written to `<data_dir>/run/heartbeats/<generation>.json`, which `fact runner status` reads. That file alone also names, per pool, the secrets the `Script` steps of the project's versions running here need and the machine lacks (`script_secrets_missing`, `VersionWorkers.scripts_missing`), read at each heartbeat. Only the generation advertising the machine writes one ([runner pools](runner-pools.md#capacity)).
 

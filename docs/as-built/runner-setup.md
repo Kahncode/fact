@@ -6,7 +6,7 @@ What `fact runner join`, `configure`, `leave` and `status` read and write on a m
 
 The runner home is `FACT_DATA_DIR`, else `%LOCALAPPDATA%\fact` on Windows, `~/Library/Application Support/fact` on macOS, and `$XDG_DATA_HOME/fact` or `~/.local/share/fact` on Linux. An installed `fact` takes it as its data folder.
 
-- `fact.yaml`: the API's URL, `runner.slots` and `runner.harnesses` for the whole machine, and `runner.pools`, each entry naming the variable of its token. It never holds a token.
+- `fact.yaml`: the API's URL, `runner.slots` and `runner.harnesses` for the whole machine, `runner.pools`, each entry naming the variable of its token, and the usage reserves, `claude.reserve` and `codex.reserve`. It never holds a token.
 - `.env`: the pool tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares.
 - `pools/<project>.<pool>.env`: a pool's own secrets.
 - `codex/auth.json`, or `pools/<project>.<pool>/codex/auth.json` for one pool alone: a Codex login, which Codex refreshes in place ([harness adapters](harness-adapters.md#sign-in-and-configuration-1)).
@@ -43,7 +43,7 @@ When that Docker is rootless but cannot apply the CPU, memory or process limit, 
 
 `fact runner configure` asks first what to configure, with what is set as the defaults: **All pools**, the default, or one pool joined. `configure <project>/<pool>` goes straight to that pool.
 
-- **All pools** (`MachineSetup` in `runner_setup.py`) asks the slots, the harnesses and how each signs in, and keeps a sign-in for every pool: `.env`, or the runner home's Codex login. A pool's own sign-in stays and still wins for it. A machine never asked its harnesses has those it can sign in ticked, for one pool alone too. A harness unticked keeps its secrets.
+- **All pools** (`MachineSetup` in `runner_setup.py`) asks the slots, the harnesses and how each signs in, and keeps a sign-in for every pool: `.env`, or the runner home's Codex login. A pool's own sign-in stays and still wins for it. A machine never asked its harnesses has those it can sign in ticked, for one pool alone too. A harness unticked keeps its secrets. Then, for each harness ticked that signs in with a subscription, for every pool or for one alone, it asks the [usage reserve](runner-pools.md#the-reserve) of the five-hour window and of the weekly one, in percent (`runner_reserves.py`), and keeps them as shares in `claude.reserve` and `codex.reserve`. `join` does not ask them, and names `configure`. A `FACT_CLAUDE__RESERVE__*` or `FACT_CODEX__RESERVE__*` variable, in `.env` too, wins over the file.
 - **A pool** (`PoolSetup`) asks how this machine runs it, offers a `local` one the installs it lacks, then says for each harness the machine runs where the pool gets its sign-in. The person keeps that, gives one for this pool alone, or removes its own to use the shared one again. Claude Code and Pi read the same `ANTHROPIC_API_KEY`, so removing it for one removes it for both.
 
 With an option `configure` changes that alone and asks nothing, as does `join` for what its options give. `--slots` needs no pool. `--type` and `--env-file` change the pool named, else the only one joined, else the one the person picks; without a terminal the command fails and names the pools.
@@ -54,15 +54,16 @@ It removes the entry first, waits up to 150 s until no heartbeat lists the pool 
 
 `leave` keeps the pool's env file and its own Codex login, which a person gave.
 
-`fact runner status` shows the service, the machine's slots, and per pool whether it is connected, its runs, how each harness signs in, with the command that fixes a missing one, the secrets its project's scripts name and the machine lacks, with the files to set them in, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
+`fact runner status` shows the service, the machine's slots, the usage reserves of each harness signed in with a subscription, and per pool whether it is connected, its runs, how each harness signs in, with the command that fixes a missing one, the secrets its project's scripts name and the machine lacks, with the files to set them in, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
 
 ## Setting up `fact dev`'s runner
 
-With `--dev`, `join` and `configure` set up `fact dev`'s own runner. They ask the same questions, but write to the checkout they run from (`runner_dev_home.py`): the pools, slots and harnesses to `fact.local.yaml`, the tokens and secrets to `.env`. Only the `runner` section of `fact.local.yaml` is written again; its other lines stay as they are, comments included. Codex's login stays in the runner home's folder, where every runner of the account reads it.
+With `--dev`, `join` and `configure` set up `fact dev`'s own runner. They ask the same questions, the usage reserves apart, but write to the checkout they run from (`runner_dev_home.py`): the pools, slots and harnesses to `fact.local.yaml`, the tokens and secrets to `.env`. Only the `runner` section of `fact.local.yaml` is written again; its other lines stay as they are, comments included. Codex's login stays in the runner home's folder, where every runner of the account reads it.
 
 They differ from the plain commands so:
 
 - the API is the settings' own, and no service is installed or started: `join` waits up to 90 s for the pool to connect, as `fact dev` starts its runner for the first one, which takes a minute more without a GitHub App;
 - `fact dev` must be running, from this same checkout (its lock file names it), and `FACT_ENV` must be `local`, the only one that reads `fact.local.yaml`; otherwise they say so and change nothing. Why the same checkout: each write replaces the pins' copies, so another worktree's `.env` would take the place of the factory's;
 - a sign-in is for every local project, so `--env-file` is refused and `configure --dev` asks only how a pool runs;
+- the usage reserves are neither asked nor shown: its runner reads them from the settings files;
 - any Docker is taken, a system daemon on Linux included.
