@@ -10,6 +10,7 @@ from fact.cli import machine_size, runner_docker
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.harness_setup import HARNESSES
 from fact.cli.runner_home import Home
+from fact.cli.runner_reserves import reserve_lines
 from fact.cli.runner_service import ServiceState
 from fact.core.capacity import GONE_AFTER
 from fact.core.runner_home import HEARTBEATS_SUBDIR, pool_env_file
@@ -81,7 +82,7 @@ def error_reports(data: dict[str, Any]) -> str:
 
 
 def status_lines(home: Home, now: datetime | None = None, *, service: ServiceState | None = None) -> list[str]:
-    """Return what `fact runner status` prints: the home, the service, the runner, its error reports, each pool, Docker."""
+    """Return what `fact runner status` prints: the home, the service, the runner, its usage reserves and error reports, each pool, Docker."""
     data = home.read()
     entries = home.entries(data)
     running = runner_running(home.data_dir)
@@ -91,6 +92,7 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
         *([f"Service: {service}"] if service is not None else []),
         f"Runner: {'running' if running else 'not running'}",
         f"Slots: {(data.get('runner') or {}).get('slots') or 1}, shared by its pools",
+        *reserve_lines(home),
         f"Error reports: {error_reports(data)}",
     ]
     if not entries:

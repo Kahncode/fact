@@ -10,7 +10,7 @@ import yaml
 from dotenv import dotenv_values
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.harness_setup import CLAUDE
-from fact.cli.runner_dev_home import with_section
+from fact.cli.runner_dev_home import with_section, with_value
 from fact.core.settings import REPO_ROOT, Settings
 from runner_home_fakes import FakeService, api, docker_info, home, service  # noqa: F401 - fixtures
 from runner_join_fakes import CLAUDE_TOKEN, Person, _run, machine, person  # noqa: F401 - fixtures
@@ -86,6 +86,30 @@ def test_join_dev_asks_and_saves_to_the_checkouts_own_files_and_its_pins(
     assert len(person.asked) == 2  # noqa: PLR2004 - which pool, and how it runs: no sign-in of its own
 
 
+@pytest.mark.usefixtures("running", "api", "machine")
+def test_configure_dev_saves_the_reserves_beside_what_the_file_says_and_in_the_pins(
+    checkout: Path, settings: Settings, person: Person
+) -> None:
+    with (checkout / "fact.yaml").open("a", encoding="utf-8") as committed:
+        committed.write("claude:\n  reserve:\n    weekly: 0.2\n")
+    local = checkout / "fact.local.yaml"
+    account = "claude:\n  # my own account\n  usage_source: login # the same\n"
+    local.write_text(LOCAL + account, encoding="utf-8")
+    person.answers = {"Which harnesses": [[CLAUDE]], "CLAUDE_CODE_OAUTH_TOKEN": CLAUDE_TOKEN}
+    _run(*JOIN)
+    assert local.read_text(encoding="utf-8").endswith(account)  # `join` asks no reserve
+    person.answers = {"five-hour": "30"}
+
+    _run("runner", "configure", "--dev")
+
+    written = local.read_text(encoding="utf-8")
+    # the weekly one offered is the committed file's
+    assert written.endswith(f"{account}  reserve: {{five_hour: 0.3, weekly: 0.2}}\n")
+    assert "# the port\n" in written
+    pin = settings.pinned_dir / "factory" / ("a" * 40)
+    assert (pin / "fact.local.yaml").read_text(encoding="utf-8") == written
+
+
 @pytest.mark.usefixtures("api", "machine")
 @pytest.mark.parametrize("source", [None, "elsewhere"])
 def test_dev_changes_nothing_without_the_fact_dev_of_this_checkout(
@@ -116,3 +140,25 @@ def test_dev_changes_nothing_without_the_fact_dev_of_this_checkout(
 )
 def test_a_section_is_replaced_and_the_rest_stays_as_written(text: str, expected: str) -> None:
     assert with_section(text, "runner", {"slots": 1}) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("", "c:\n  r:\n    w: 0.2\n"),
+        ("a: 1 # one\n", "a: 1 # one\nc:\n  r:\n    w: 0.2\n"),
+        (
+            "c:\n  r:\n    w: 0.1 # mine\n    # note\n    f: 1\nb: 2\n",
+            "c:\n  r:\n    w: 0.2 # mine\n    # note\n    f: 1\nb: 2\n",
+        ),
+        (
+            "c:\n    r:\n        f: 1 # one\n\n# b's\nb: 2",
+            "c:\n    r:\n        f: 1 # one\n        w: 0.2\n\n# b's\nb: 2",
+        ),
+        ("c: {u: x, r: {f: 1}} # mine\nb: 2\n", "c: {u: x, r: {f: 1, w: 0.2}} # mine\nb: 2\n"),
+        ("c: # mine\nb: 2\n", "c: {r: {w: 0.2}} # mine\nb: 2\n"),
+        ("{b: 2}", "{b: 2, c: {r: {w: 0.2}}}"),
+    ],
+)
+def test_one_value_is_set_and_the_rest_stays_as_written(text: str, expected: str) -> None:
+    assert with_value(text, ("c", "r", "w"), 0.2) == expected

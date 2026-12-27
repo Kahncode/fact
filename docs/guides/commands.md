@@ -135,7 +135,7 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | Do | Command |
 | --- | --- |
 | Join a pool from this machine | `fact runner join --api <url> --pool <project>/<pool> --token <token>` (`--type docker\|local`, `--slots <n>`, `--env-file <path>`, `--no-service`, `--yes` to ask nothing) |
-| Change what all pools share (slots, harnesses, sign-ins), or how this machine runs one pool and its own sign-ins | `fact runner configure [<project>/<pool>]` (`--slots <n>` for the machine; `--type docker\|local`, `--env-file <path>` for a pool) |
+| Change what all pools share (slots, harnesses, sign-ins, usage reserves), or how this machine runs one pool and its own sign-ins | `fact runner configure [<project>/<pool>]` (`--slots <n>` for the machine; `--type docker\|local`, `--env-file <path>` for a pool) |
 | Connect a project of the local factory, run in its checkout while `fact dev` runs | `uv run fact runner join --dev --pool <project>/<pool> --token <token>` (`--type`, `--slots`, `--yes`) |
 | Change what the local factory's runner was told | `uv run fact runner configure --dev [<project>/<pool>]` (`--slots`, `--type`) |
 | Leave a pool, revoking its token | `fact runner leave <project>/<pool>` (`--force`) |

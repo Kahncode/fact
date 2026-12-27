@@ -102,6 +102,57 @@ def test_all_pools_asks_the_machines_settings_and_shares_what_is_given(joined: H
     assert not (joined.folder / "pools").exists()
 
 
+def test_all_pools_asks_the_reserves_of_each_subscription_and_keeps_the_other_settings(
+    joined: Home, person: Person
+) -> None:
+    login = joined.folder / "codex" / "auth.json"
+    login.parent.mkdir()
+    login.write_text("login", encoding="utf-8")
+    joined.set_env("GEMINI_API_KEY", "key")
+    data = joined.read()
+    data |= {"claude": {"usage_source": "login", "reserve": {"five_hour": 0.25}}, "sentry": {"report_errors": False}}
+    joined.write(data)
+    person.answers = {
+        "Which harnesses": (CLAUDE, CODEX, PI),
+        "Claude Code's five-hour": ["101", "-1", "nan", "half", "30%"],
+        "Codex's weekly": "12.5",
+    }
+
+    _run("runner", "configure")
+
+    asked = {q.split("How much of ")[1].split(" window")[0]: d for q, d in person.offered.items() if "How much" in q}
+    assert asked == {
+        "Claude Code's five-hour": "25",
+        "Claude Code's weekly": "5",
+        "Codex's five-hour": "10",
+        "Codex's weekly": "5",
+    }
+    assert person.refused == ["101", "-1", "nan", "half"]
+    assert any("(25 pauses the runner at 75% used)" in q for q in person.asked)
+    written = joined.read()
+    assert written.pop("claude") == {"usage_source": "login", "reserve": {"five_hour": 0.3, "weekly": 0.05}}
+    assert written.pop("codex") == {"reserve": {"five_hour": 0.1, "weekly": 0.125}}
+    runner = {**data.pop("runner"), "harnesses": ["claude-code", "codex", "pi"]}
+    assert written == {**{k: v for k, v in data.items() if k != "claude"}, "runner": runner}
+
+    shown = [line for line in _run("runner", "status").splitlines() if line.startswith("Usage reserve")]
+    assert shown == [
+        "Usage reserve, Claude Code: 30% of the five-hour window, 5% of the weekly one",
+        "Usage reserve, Codex: 10% of the five-hour window, 12.5% of the weekly one",
+    ]
+
+
+def test_a_harness_with_an_api_key_has_no_reserve(joined: Home, person: Person) -> None:
+    joined.set_env("CLAUDE_CODE_OAUTH_TOKEN", None)
+    joined.set_env("ANTHROPIC_API_KEY", "sk-ant-api")
+
+    _run("runner", "configure")
+
+    assert not any("How much" in q for q in person.asked)
+    assert not {"claude", "codex"} & set(joined.read())
+    assert "Usage reserve" not in _run("runner", "status")
+
+
 def test_a_machine_never_asked_its_harnesses_has_those_it_signs_in_ticked(joined: Home, person: Person) -> None:
     data = joined.read()
     del data["runner"]["harnesses"]

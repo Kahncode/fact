@@ -1,8 +1,8 @@
 """
 The questions of `fact runner join` and `configure` (`docs/spec/connecting-a-runner.md`, What `join` asks).
 
-The machine's (`MachineSetup`): how many runs it takes at once, which harnesses it runs and how each signs in for every
-pool. A pool's (`PoolSetup`): how this machine runs it, and its own sign-ins. `join` asks both in one flow, `configure`
+The machine's (`MachineSetup`): how many runs it takes at once, which harnesses it runs, how each signs in for every
+pool, and, for `configure` alone, how much of each subscription is left to the person (`fact.cli.runner_reserves`). A pool's (`PoolSetup`): how this machine runs it, and its own sign-ins. `join` asks both in one flow, `configure`
 one or the other. An answer is asked only when it was not given as an option. The secrets go to the runner home as they
 are given (`fact.cli.runner_sign_in`), so one quitting halfway keeps them; the rest is saved by the caller.
 """
@@ -14,7 +14,8 @@ from fact.cli.harness_setup import HARNESSES, Harness
 from fact.cli.prompts import Option, Prompts
 from fact.cli.runner_home import Home, HomeError
 from fact.cli.runner_home_pools import Machine
-from fact.cli.runner_sign_in import SignInSetup, offer_install
+from fact.cli.runner_reserves import ask_reserves, subscribed
+from fact.cli.runner_sign_in import SignInSetup, held_sign_in, offer_install
 from fact.core.machine_docker import MachineDocker
 from fact.core.runner_settings import RunType
 
@@ -33,12 +34,12 @@ class MachineSetup:
     prompts: Prompts
 
     def ask(self) -> Machine:
-        """Ask the slots, the harnesses and their shared sign-ins, what is set as the defaults."""
+        """Ask the slots, the harnesses, their shared sign-ins and usage reserves, what is set as the defaults."""
         run_types = {e.get("type", "docker") for e in self.home.entries(self.home.read())}
         slots = self.ask_slots(in_docker="docker" in run_types)
         picked = self.pick_harnesses([h for h in HARNESSES if self._runs(h)])
         self.sign_in(picked, SignInSetup(self.home, None, self.prompts), local="local" in run_types)
-        return Machine(slots, [h.id for h in picked])
+        return Machine(slots, [h.id for h in picked], ask_reserves(self.home, self.prompts, picked))
 
     def recorded(self) -> list[Harness] | None:
         """Return the harnesses the machine runs; None: it was never asked."""
@@ -50,7 +51,7 @@ class MachineSetup:
         if (recorded := self.recorded()) is not None:
             return harness in recorded
         pools = [str(e.get("pool")) for e in self.home.entries(self.home.read())]
-        return any(SignInSetup(self.home, pool, self.prompts).held(harness) for pool in (None, *pools))
+        return any(held_sign_in(self.home, pool, harness) for pool in (None, *pools))
 
     def sign_in(self, harnesses: list[Harness], sign_ins: SignInSetup, *, local: bool) -> None:
         """Ask how each harness signs in, after its install where a `local` pool runs it: a sandbox image has them all."""
@@ -109,6 +110,11 @@ class PoolSetup:
         picked = self._machine.pick_harnesses(self._machine.recorded() or [])
         sign_ins = SignInSetup(self.home, None if self.home.dev else self.pool, self.prompts)
         self._machine.sign_in(picked, sign_ins, local=run_type == "local")
+        if any(subscribed(self.home, h, self.pool) for h in picked):
+            self.prompts.say(
+                "fact pauses before it uses up a subscription, to leave you a share: "
+                f"`{self.home.configure}`, All pools, changes how much."
+            )
         return run_type, Machine(slots, [h.id for h in picked])
 
     def ask(self) -> RunType:
@@ -118,7 +124,7 @@ class PoolSetup:
         sign_ins = SignInSetup(self.home, self.pool, self.prompts, alone=True)
         harnesses = self._machine.recorded()
         if harnesses is None:  # never asked: it runs those that sign in
-            harnesses = [h for h in HARNESSES if sign_ins.held(h)]
+            harnesses = [h for h in HARNESSES if held_sign_in(self.home, self.pool, h)]
         if not harnesses:
             self.prompts.say(f"This machine runs no harness yet: `{self.home.configure}`, All pools, adds one.")
         for harness in harnesses if local else []:

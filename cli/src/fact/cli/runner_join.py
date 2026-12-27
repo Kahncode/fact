@@ -2,7 +2,7 @@
 `fact runner join` and `configure`: set this machine up to run a pool, by asking (`connecting-a-runner.md`).
 
 `join` adds a pool to the runner home, after the API took its token, and `configure` changes what every pool shares
-(All pools: slots, harnesses, sign-ins) or one pool joined. With a person at the terminal they ask what the options do not say (`fact.cli.runner_setup`); with
+(All pools: slots, harnesses, sign-ins, usage reserves) or one pool joined. With a person at the terminal they ask what the options do not say (`fact.cli.runner_setup`); with
 `--yes`, or no terminal, they ask nothing, and `configure` changes what its options name alone. A runner running reads
 the home again within a second of a change (`fact.worker.runner_config.keep_reading`), so neither needs a restart:
 `join` waits up to `JOIN_WAIT_S` for its pool to be connected, then shows the status. With no runner running, `join`
@@ -37,7 +37,7 @@ from fact.core.settings import get_settings
 DEV_WAIT_S = 90.0
 JOIN_WAIT_S = 15.0  # how long `join` waits for a running runner to connect its pool: it reads the home within a second
 NOTHING_GIVEN = "without a terminal to ask in, name what to change: --slots, --type or --env-file"
-ALL_POOLS = Option[str | None](None, "All pools", "slots, harnesses, sign-ins shared by every pool")
+ALL_POOLS = Option[str | None](None, "All pools", "slots, harnesses, sign-ins and usage reserves shared by every pool")
 NO_API = "Missing option '--api' (the factory API's URL), or --dev for the factory `fact dev` runs here"
 DEV_REFUSES = (
     "--dev takes no --api, --env-file or --no-service: it uses this factory's API and `fact dev`'s runner, and each "
@@ -183,7 +183,7 @@ def configure(
     dev: DevOption = False,
 ) -> None:
     """
-    Change what all pools share (slots, harnesses, sign-ins), or how one pool runs and its own sign-ins.
+    Change what all pools share (slots, harnesses, sign-ins, usage reserves), or how one pool runs and its own sign-ins.
 
     An option changes that alone and asks nothing else; `--type` and `--env-file` are one pool's.
     """

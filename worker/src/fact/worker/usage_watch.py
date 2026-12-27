@@ -13,8 +13,8 @@ runner process on a machine, a draining generation's included, learns its accoun
   `READ_INTERVAL`; a refusal backs off locally (`Retry-After`, else `READ_INTERVAL` doubled per refusal in a row, at
   most `MAX_BACKOFF`).
 
-When a window reaches `1 - claude.reserve` (`fact.core.usage_reserve`: five-hour 90%, weekly 95% by default, Claude's
-and Codex's alike, over the windows the plan has) it writes a pause for every pool it serves (`PUT /api/v1/pools/{project}/{pool}/pause`; they share the machine's account) until that
+When a window reaches `1 - reserve`, its own account's (`claude.reserve`, `codex.reserve`, `fact.core.usage_reserve`:
+five-hour 90%, weekly 95% by default, over the windows the plan has), as the settings were read last, it writes a pause for every pool it serves (`PUT /api/v1/pools/{project}/{pool}/pause`; they share the machine's account) until that
 window's reset plus `RESET_MARGIN`, with the windows and their utilization as the reason, then sleeps until the pause
 ends: it neither reads nor writes meanwhile. A session the account refused (`refused`, a `Refusal` from any harness that
 reports one) pauses them too, until the limit's reset plus `RESET_MARGIN`, else for `REFUSED_PAUSE`; the run waits for
@@ -36,8 +36,8 @@ from fact.core.api_paths import api_path
 from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageUnavailableError
 from fact.core.logging import get_logger
 from fact.core.runner_auth import MACHINE_HEADER
-from fact.core.settings_sections import ClaudeSettings
-from fact.core.usage_reserve import RESET_MARGIN, full_reason, is_codex, paused_until, reserve_windows
+from fact.core.settings import Settings
+from fact.core.usage_reserve import RESET_MARGIN, Reserves, full_reason, is_codex, paused_until, reserve_windows
 
 log = get_logger(__name__)
 
@@ -86,7 +86,7 @@ class UsageWatch:
         api_url: str,
         machine_id: str,
         pools: Sequence[str],
-        claude: ClaudeSettings,
+        settings: Callable[[], Settings],
         *,
         newest: Callable[[], bool] = lambda: True,
         watch_claude: bool = True,
@@ -95,7 +95,8 @@ class UsageWatch:
     ) -> None:
         self._http, self._base, self._machine_id = http, api_path(api_url), machine_id
         # the pools it pauses, by key: the runner's own list, so a pool it serves later is paused too
-        self._pools, self._claude, self._read, self._clock = pools, claude, read, clock
+        self._pools, self._read, self._clock = pools, read, clock
+        self._settings = settings  # as read last: a reserve changed holds from the next decision
         self._watch_claude = watch_claude  # False: an API key pays for Claude, only a Codex subscription is watched
         self.newest = newest  # whether it reads the endpoint, set once it knows its generation (`still_newest`)
         self.usage = ClaudeUsage()
@@ -144,7 +145,7 @@ class UsageWatch:
         if not self._active(now):
             return
         due = self._next_read is None or now >= self._next_read
-        if self._watch_claude and self._claude.usage_source == "login" and due and self.newest():
+        if self._watch_claude and self._settings().claude.usage_source == "login" and due and self.newest():
             await self._read_login(now)
         await self._decide()
 
@@ -162,13 +163,14 @@ class UsageWatch:
         self.usage = self.usage.merge(read)
 
     async def _decide(self) -> None:
-        now = self._clock()
-        full = paused_until(self.usage, self._claude, now)
+        now, settings = self._clock(), self._settings()
+        reserves = Reserves(settings.claude.reserve, settings.codex.reserve)
+        full = paused_until(self.usage, reserves, now)
         refused = self._refused_until if self._refused_until is not None and self._refused_until > now else None
         if full is None and refused is None:
             return
         until = max(at for at in (full, refused) if at is not None)
-        reasons = [full_reason(reserve_windows(self.usage, self._claude))] if full is not None else []
+        reasons = [full_reason(reserve_windows(self.usage, reserves))] if full is not None else []
         reason = "; ".join([*reasons, *([REFUSED_REASON] if refused is not None else [])])
         written = [await self._write(pool, until, reason) for pool in self._pools]
         if all(written):  # one not written: the next round writes again (a runner only moves the end later)

@@ -127,10 +127,25 @@ A running runner serves a pool joined later within seconds, without a restart: `
 
 **To change anything later**, run `fact runner configure`. It asks what to configure:
 
-- **All pools**, the default: how many runs this machine takes at once, which harnesses it runs, and the sign-ins every pool shares.
+- **All pools**, the default: how many runs this machine takes at once, which harnesses it runs, the sign-ins every pool shares, and how much of each subscription is left to you.
 - One pool, by name: how this machine runs it, and its own sign-ins, such as another Claude account for that project. Removing a pool's own sign-in puts it back on the shared one.
 
 `fact runner configure <project>/<pool>` goes straight to that pool, and `fact runner configure --slots 6` changes the slots alone. The runner applies a change at once, with no restart.
+
+**The usage reserve is the share of your subscription fact leaves you.** With a reserve of 10%, the runner pauses its pools once 90% of a usage window is used, until that window resets; tasks already running go on. Claude and Codex each have their own, 10% of the five-hour window and 5% of the weekly one by default. To change them, run `fact runner configure`, choose **All pools**, and answer in percent after the sign-ins. A runner already running applies the change within seconds, but a pause already set keeps its end: **Resume** the pool to end it sooner. `fact runner status` shows the reserves. An API key has no usage window, so no reserve.
+
+They are kept in the runner home's `fact.yaml`, as shares from 0 to 1:
+
+```yaml
+claude:
+  reserve:
+    five_hour: 0.1
+    weekly: 0.05
+codex:
+  reserve:
+    five_hour: 0.1
+    weekly: 0.05
+```
 
 What `join` is told is not asked: `--type local` runs the pool on the machine itself instead of in containers, `--slots <n>` sets how many runs go at once, and `--env-file <path>` gives a file of secrets to that pool alone. `--yes` asks nothing. Secrets go in the runner home's `.env`, or in the pool's own file, which wins over it. `--no-service` runs the runner in the foreground instead.
 

@@ -8,9 +8,9 @@ from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.run_history import RunRecord, run_history_hold
 from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks
-from fact.core.settings_sections import ClaudeSettings
+from fact.core.settings_sections import UsageReserve
 from fact.core.start_queue import queue
-from fact.core.usage_reserve import RESET_MARGIN, full_reason, paused_until, reserve_windows
+from fact.core.usage_reserve import RESET_MARGIN, Reserves, full_reason, paused_until, reserve_windows
 
 RESET = datetime(2026, 11, 26, 18, 0, tzinfo=UTC)
 FAILED = RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.FAILED, trigger=RunTrigger.SCHEDULER)
@@ -78,6 +78,9 @@ def test_run_history_hold(history: list[RunRecord], expected: tuple[bool, int, H
     assert run_history_hold(history, max_failed=3) == expected
 
 
+DEFAULTS = Reserves(UsageReserve(), UsageReserve())
+
+
 def _usage(**utilization: float) -> ClaudeUsage:
     return ClaudeUsage(
         windows=tuple(UsageWindow(name=n, utilization=u, resets_at=RESET) for n, u in utilization.items())
@@ -97,22 +100,28 @@ def _usage(**utilization: float) -> ClaudeUsage:
     ],
 )
 def test_per_window_reserves(utilization: dict[str, float], full: list[str]) -> None:
-    windows = reserve_windows(_usage(**utilization), ClaudeSettings())
+    windows = reserve_windows(_usage(**utilization), DEFAULTS)
     assert [w.name for w in windows if w.full] == full
+
+
+def test_each_account_is_held_to_its_own_reserve() -> None:
+    reserves = Reserves(claude=UsageReserve(five_hour=0.7, weekly=0), codex=UsageReserve(five_hour=0, weekly=0.4))
+    usage = _usage(five_hour=0.3, seven_day=0.99, codex_five_hour=0.99, codex_weekly=0.6)
+    assert [w.name for w in reserve_windows(usage, reserves) if w.full] == ["five_hour", "codex_weekly"]
 
 
 def test_rejecting_window_is_full_and_reasons_name_it() -> None:
     usage = ClaudeUsage(windows=(UsageWindow(name="five_hour", utilization=0.1, resets_at=RESET, rejected=True),))
-    windows = reserve_windows(usage, ClaudeSettings())
+    windows = reserve_windows(usage, DEFAULTS)
     assert windows[0].full
     assert full_reason(windows) == "five_hour 10% (reserve 10%)"
 
 
 def test_an_account_inside_its_reserve_is_paused_until_its_reset() -> None:
     usage = _usage(five_hour=0.95, seven_day=0.2)
-    assert paused_until(usage, ClaudeSettings(), RESET - timedelta(hours=1)) == RESET + RESET_MARGIN
-    assert paused_until(usage, ClaudeSettings(), RESET + RESET_MARGIN) is None  # reset: no longer full
-    assert paused_until(_usage(five_hour=0.5), ClaudeSettings(), RESET - timedelta(hours=1)) is None
+    assert paused_until(usage, DEFAULTS, RESET - timedelta(hours=1)) == RESET + RESET_MARGIN
+    assert paused_until(usage, DEFAULTS, RESET + RESET_MARGIN) is None  # reset: no longer full
+    assert paused_until(_usage(five_hour=0.5), DEFAULTS, RESET - timedelta(hours=1)) is None
 
 
 def test_a_task_under_a_parent_not_ready_waits_for_it() -> None:

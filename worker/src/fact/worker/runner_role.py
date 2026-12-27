@@ -36,7 +36,7 @@ idle (`light_sessions.py`).
 It serves fact's built-in workflows for each of those projects whose `.fact/project.yaml` reads, apart from its own
 versions, so a refused `.fact/` leaves them served (`builtin_versions.py`). It reads its settings again within a second of a change to its home (`runner_config.keep_reading`): a pool `join`
 added is served, with its token on every call, advertised and its project loaded at once (its heartbeat and config
-round woken), and one `leave` removed is served no more (`runner_pools.py`), with no restart; slots, limits, type too.
+round woken), and one `leave` removed is served no more (`runner_pools.py`), with no restart; slots, limits, type and usage reserves too.
 
 Every token its commands need, and the identity its clones commit as, come from the API
 for its runs (`run_github.py`). Every call it makes to the API carries the pool token of each pool it serves and its
@@ -203,7 +203,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             settings.api_url,
             machine_.id,
             pools.served,
-            settings.claude,
+            lambda: pools.settings,  # as read last
             newest=lambda: False,
             # an API key alone bills the API: no Claude subscription to watch
             watch_claude=not all(bills_api(runner_secrets(pool)) for pool in (None, *pools.served)),

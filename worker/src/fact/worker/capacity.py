@@ -2,7 +2,7 @@
 A runner's live capacity: the slots it advertises (`docs/spec/project-isolation.md`, Control and runners).
 
 `Advertiser` runs one round every `HEARTBEAT_S`, or at once when woken (`woken`: the runner's settings read again
-changed its pools, slots, a pool's type or limits, `runner_config.read_again`): a round of the runner's usage watch (`usage_watch.UsageWatch`, which
+changed its pools, slots, a pool's type or limits, or a usage reserve, `runner_config.read_again`): a round of the runner's usage watch (`usage_watch.UsageWatch`, which
 pauses the pools it serves once its Claude account reaches its reserve), then the heartbeat (`PUT /runner/heartbeat`):
 its machine id, and for each pool it serves how it runs it (`type`), the machine's slots and the free ones (those no
 workspace holds, of any pool), whether other pools share them (`shared`: never which), none free while the pool is held
