@@ -83,7 +83,7 @@ from fact.worker.runner_rounds import config_rounds
 from fact.worker.runners import LocalRunner
 from fact.worker.sandbox_refresh import refresh_served
 from fact.worker.secrets import runner_secrets
-from fact.worker.serving_holds import ServingHolds, replaces_older, serving_of
+from fact.worker.serving_holds import holds_of, replaces_older, serving_of
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
 from fact.worker.usage_watch import UsageWatch, bills_api
 from fact.worker.version_workers import Machine, VersionWorkers
@@ -192,7 +192,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool (no new run then)
         pools = runner_pools(settings, clients, options, generation=generation, holds=holds)
         machine_ = Machine(machine_id, pools.slots, pools=pools.pools)
-        unserved = ServingHolds(pools.served, replaces=replaces_older(settings, generation))
+        unserved = holds_of(pools, replaces=replaces_older(settings, generation))
         run_github = await api_github(http, settings.api_url, settings.github_api_url)  # None: the API has no App
         await start_runner_reports(settings, http, stack, run_github)  # fact's own bugs to the factory's Sentry
         local = LocalRunner(settings, github=run_github)

@@ -3,14 +3,23 @@
 import asyncio
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from config_world import OLD_SHA, version
 from fact.core.capacity import ServingState
 from fact.core.pools import pool_owner
-from fact.worker.serving_holds import Cause, Serving, ServingHolds
+from fact.core.runner_settings import RunnerPool, RunnerSettings
+from fact.core.settings import Settings
+from fact.worker import sandboxes
+from fact.worker.load_errors import Refused
+from fact.worker.runner_pools import RunnerPools
+from fact.worker.runners.base import ExecExit, ExecLine
+from fact.worker.serving_holds import Cause, Serving, ServingHolds, holds_of, serving_of
 from fact.worker.version_stacks import WorkerStacks
 from fact.worker.wake import Wake
+from pydantic import SecretStr
 
 POOLS = ["acme/pc"]
 
@@ -89,3 +98,57 @@ async def test_workers_that_cannot_start_or_that_end_say_why() -> None:
 
 def test_an_upgrade_holds_nothing_while_the_older_generation_still_runs_the_projects() -> None:
     assert dict(ServingHolds(POOLS, replaces=True)) == {}
+
+
+def test_a_pool_left_and_joined_again_loads_anew(tmp_path: Path) -> None:
+    def settings(*keys: str) -> Settings:
+        entries = [RunnerPool(pool=key, token=SecretStr("t")) for key in keys]
+        return Settings(data_dir=tmp_path, api={"url": "http://api.test"}, runner=RunnerSettings(pools=entries))
+
+    pools, served = RunnerPools(settings(*POOLS), None), [True]
+    pools.start()
+    holds = holds_of(pools, replaces=False)
+    holds.started(_serving(lambda _pool: served[0]), Wake())
+    assert holds.state("acme/pc") is None
+
+    pools.reread(settings())
+    served[0] = False
+    pools.reread(settings(*POOLS))
+
+    assert holds.state("acme/pc") == ServingState.LOADING
+
+
+@pytest.mark.parametrize(("running", "state"), [(True, ServingState.LOADING), (False, ServingState.FAILED)])
+def test_a_newer_versions_failed_load_fails_no_pool_while_a_version_runs(*, running: bool, state: ServingState) -> None:
+    refused = Refused("acme", ".fact/ fails fact.sdk.check")
+    versions = SimpleNamespace(
+        workers=SimpleNamespace(serves=lambda _project: running, project_failure=lambda _project: None),
+        failure=lambda _project: refused,
+        watches=lambda _project: True,
+    )
+    workers = SimpleNamespace(serves=lambda _pool: False, failure=lambda _pool: None)
+    holds = ServingHolds(POOLS, replaces=False)
+    holds.started(serving_of(versions, workers), Wake())  # ty: ignore[invalid-argument-type] - stand-ins
+
+    assert holds.state("acme/pc") == state
+
+
+async def test_a_failed_sandbox_build_is_held_saying_what_ended_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def spawned(*_args: object) -> None:
+        return None
+
+    async def output(*_args: object):  # noqa: ANN202
+        yield ExecLine(text="#5 [2/2] RUN make")
+        yield ExecLine(text="ERROR: failed to solve: no space left on device")
+        yield ExecLine(text="View build details: docker-desktop://dashboard/build/1")
+        yield ExecExit(exit_code=1)
+
+    monkeypatch.setattr(sandboxes, "spawn", spawned)
+    monkeypatch.setattr(sandboxes, "stream", output)
+    build = sandboxes.SandboxBuild("acme", "base", Path("sandbox"), "tag")
+    with pytest.raises(sandboxes.SandboxError) as failed:
+        await sandboxes.run_build(build, [])
+    holds = ServingHolds(POOLS, replaces=False)
+    holds.started(_serving(lambda _pool: False, Cause(str(failed.value))), Wake())
+
+    assert holds["acme/pc"].endswith("(exit 1): ERROR: failed to solve: no space left on device")

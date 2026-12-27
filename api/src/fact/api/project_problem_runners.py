@@ -29,17 +29,7 @@ def runner_problems(state: ProblemState, *, access_refused: bool = False) -> lis
     for item in state.notifications:
         if item.notification_type == NotificationType.RUNNER_PROBLEM and (machine := _machine_of(item)):
             refused.setdefault(machine, item)
-    # each machine under the first pool that lists it: a runner serving several of them is one machine
-    pool_of: dict[str, str] = {}
-    held: dict[str, RunnerSeen] = {}
-    loading: set[str] = set()
-    for pool in state.pools:
-        for runner in pool.runners:
-            pool_of.setdefault(runner.machine_id, pool.pool)
-            if runner.serving_state == ServingState.LOADING:
-                loading.add(runner.machine_id)
-            elif runner.hold and not state.quiet:  # a runner holds a pool whose project it does not serve
-                held.setdefault(runner.machine_id, runner)
+    pool_of, held, loading = _machines(state)
     working = set(pool_of) - set(held) - set(refused) - loading
     severity = NotificationSeverity.WARNING if working else NotificationSeverity.ERROR
     after = (
@@ -73,6 +63,25 @@ def runner_problems(state: ProblemState, *, access_refused: bool = False) -> lis
     # a refused machine no pool lists now: its refusal names no pool, the project's first stands for it
     first = state.pools[0].pool
     return [p.model_copy(update={"pool": pool_of.get(p.machine_id or "", first)}) for p in found]
+
+
+def _machines(state: ProblemState) -> tuple[dict[str, str], dict[str, RunnerSeen], set[str]]:
+    """
+    Return the pool of each machine of the project's pools, the held ones, and those loading it.
+
+    Each machine is under the first pool that lists it: a runner serving several of them is one machine.
+    """
+    pool_of: dict[str, str] = {}
+    held: dict[str, RunnerSeen] = {}
+    loading: set[str] = set()
+    for pool in state.pools:
+        for runner in pool.runners:
+            pool_of.setdefault(runner.machine_id, pool.pool)
+            if runner.serving_state == ServingState.LOADING:
+                loading.add(runner.machine_id)
+            elif runner.hold and not state.quiet:  # a runner holds a pool whose project it does not serve
+                held.setdefault(runner.machine_id, runner)
+    return pool_of, held, loading
 
 
 def _cannot_load(project: str, runner: RunnerSeen) -> bool:

@@ -22,6 +22,7 @@ from fact.core.payload_text import cut_text
 from fact.core.pools import pool_owner
 from fact.core.settings import Settings
 from fact.worker.config_versions import ConfigVersions
+from fact.worker.runner_pools import RunnerPools
 from fact.worker.version_workers import VersionWorkers
 from fact.worker.wake import Wake
 
@@ -57,6 +58,9 @@ def serving_of(versions: ConfigVersions, workers: VersionWorkers) -> Serving:
 
     def failure(pool: str) -> Cause | None:
         project = pool_owner(pool)
+        if versions.workers.serves(project):  # a version runs: a newer one that failed to load keeps no pool from it
+            lost = workers.failure(pool)
+            return None if lost is None else Cause(lost)
         if lost := versions.workers.project_failure(project) or workers.failure(pool):
             return Cause(lost)
         refused = versions.failure(project)
@@ -80,6 +84,10 @@ class ServingHolds(Mapping[str, str]):
         self._serving = serving
         heartbeat.set()
 
+    def forget(self, pool: str) -> None:
+        """Forget that `pool`, which the runner left, was served: joined again, it loads anew."""
+        self._served.discard(pool)
+
     def state(self, pool: str) -> ServingState | None:
         """Return why `pool` is held, as a state; None when it is not."""
         held = self._held(pool)
@@ -88,7 +96,6 @@ class ServingHolds(Mapping[str, str]):
     def _held(self, pool: str) -> tuple[ServingState, str] | None:
         project = pool_owner(pool)
         if not project or pool not in self._pools:
-            self._served.discard(pool)
             return None
         loading = ServingState.LOADING, f"still getting the {project} project ready"
         if self._serving is None:
@@ -122,6 +129,13 @@ class ServingHolds(Mapping[str, str]):
     def __len__(self) -> int:
         """Count the pools held now."""
         return sum(1 for _ in self)
+
+
+def holds_of(pools: RunnerPools, *, replaces: bool) -> ServingHolds:
+    """Return the holds of the pools `pools` serves, forgetting each one it leaves."""
+    holds = ServingHolds(pools.served, replaces=replaces)
+    pools.on_left = holds.forget
+    return holds
 
 
 def _short(error: str) -> str:
