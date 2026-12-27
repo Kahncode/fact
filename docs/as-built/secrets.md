@@ -32,7 +32,7 @@ For an interactive step with choices, the runner reports the names of every choi
 
 **betterleaks** finds what looks like a secret. fact runs the pinned binary once per call with its own configuration: the default rules plus fact's pool tokens, API tokens, run tokens and Claude Code's OAuth tokens.
 
-The pin is a 2.x release because 1.10.1 crashed at start on Windows, in the WebAssembly runtime of its regex library (`createChildModule`). With 32 scans started at once on `windows-latest`, it crashed in 100 of 13,504 scans, and in 3,088 of 4,800 when its compiled library was not yet cached. 2.0.3 crashed in none of 9,888 scans, so a crashed scan is not retried: it refuses like any scan that cannot run.
+The pin is a 2.x release because 1.10.1 crashed at start on Windows, in the WebAssembly runtime of its regex library (`createChildModule`). With 32 scans started at once on `windows-latest`, it crashed in 100 of 13,504 scans, and in 3,088 of 4,800 when its compiled library was not yet cached. 2.0.3 crashed in none of 9,888 scans, so a crashed scan is not retried: it refuses like any scan that cannot run. It costs more to start: about 0.3 s of CPU a scan on Linux, where 1.10.1 took 0.1 s, since it prepares every rule at each start.
 
 A repository cannot change that scan: its configuration, ignore file and allow comments are not read, betterleaks' variables in the environment are dropped, and the working directory is an empty folder.
 
