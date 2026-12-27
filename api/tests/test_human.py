@@ -3,12 +3,13 @@
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import temporal_server
 from analytics_stub import StubPostHog
 from fact.api.analytics import AnalyticsEvent
+from fact.api.routers.human import send_answer
 from fact.core.access_models import User
 from fact.core.gates import (
     ANSWER_GATE,
@@ -21,12 +22,12 @@ from fact.core.gates import (
     WorkflowStatus,
 )
 from fact.core.models import Run, Step
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
 from people import admin_cookie, cookie_headers
 from sqlalchemy import select
 from temporalio import workflow
-from temporalio.client import Client
+from temporalio.client import Client, WorkflowHandle, WorkflowUpdateRPCTimeoutOrCancelledError
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
@@ -162,6 +163,23 @@ async def test_unknown_run_and_bad_bodies(client: AsyncClient) -> None:
     assert bad.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
     too_long = await client.post(f"/api/v1/runs/{run_id}/instructions", json={"text": "x" * (STEER_MAX_CHARS + 1)})
     assert too_long.status_code == HTTPStatus.UNPROCESSABLE_CONTENT  # the workflow drops longer, never cuts it
+
+
+async def test_gate_answer_timeout_says_no_worker() -> None:
+    class TimedOutHandle:
+        async def execute_update(self, *_args: object, **_kwargs: object) -> None:
+            raise WorkflowUpdateRPCTimeoutOrCancelledError
+
+    run = Run(workflow_id="run-gate-timeout")
+    with pytest.raises(HTTPException) as caught:
+        await send_answer(
+            run, cast("WorkflowHandle", TimedOutHandle()), GateAnswer(gate_id=GATE_ID, decision="approve")
+        )
+
+    assert (caught.value.status_code, caught.value.detail) == (
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "No worker answered for run-gate-timeout: is the project's worker running?",
+    )
 
 
 async def test_answering_a_gate_sends_gate_answered_by_its_person_with_its_need_and_time_open(
