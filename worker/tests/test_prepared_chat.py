@@ -49,7 +49,7 @@ def runner(settings: Settings, remote: Path) -> LocalRunner:
 
 def _spec(branch: str) -> WorkspaceSpec:
     repo = RepoCheckout(full_name="acme/widget", default_branch="main", branch=branch)
-    return WorkspaceSpec(run_id=RUN, task_key="fact:acme/plan-1", repos=[repo], light=True, chat=True, shallow=True)
+    return WorkspaceSpec(run_id=RUN, task_key="fact:acme/plan-1", repos=[repo], light=True, chat=True)
 
 
 def _activities(runner: LocalRunner, settings: Settings) -> PreparedActivities:

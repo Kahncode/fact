@@ -59,7 +59,7 @@ The task stays open after that run. It closes `completed` once the PR merged, or
 
 ### fact's tools in the sandbox
 
-AI edit's sandbox runs `fact-check` (and `fact-scaffold`) of the worker's own fact version, which the runner installed ahead. Its `Script` steps name the command alone (`run=["fact-check", ".fact"]`). The `script_step` activity resolves a command of `fact.core.fact_check.FACT_TOOLS` to the copy the runner installed (`fact.worker.fact_tools`, `Runner.fact_tool`):
+AI edit's sandbox runs `fact-check` of the worker's own fact version, which the runner installed ahead. Its `Script` steps name the command alone (`run=["fact-check", ".fact"]`). The `script_step` activity resolves a command of `fact.core.fact_check.FACT_TOOLS` to the copy the runner installed (`fact.worker.fact_tools`, `Runner.fact_tool`):
 
 - A `docker` runner keeps it beside `fact-harness` in the read-only harness volume of the factory SHA (`fact.worker.runners.sandbox_harness`), which installs `fact-sdk` there too.
 - A `local` runner takes it from the worker's own environment: the runner's version venv, or a checkout's.

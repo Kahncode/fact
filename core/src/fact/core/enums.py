@@ -170,7 +170,6 @@ class NotificationType(StrEnum):
     CHAT_OPEN = "chat_open"
     TASK_FILED = "task_filed"  # a run created a task on its own (a `report`, a follow-up): news, not a request
     STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
-    DRAFT_SAVED = "draft_saved"  # retired (13 Dec 2026): nothing sends it, a draft waits in Chats; kept for older rows
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
     # a secret was scrubbed from what a step posted to GitHub: rotate a real one
     SECRET_SCRUBBED = "secret_scrubbed"  # noqa: S105
@@ -220,7 +219,6 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.CHAT_OPEN: NotificationSeverity.WARNING,
     NotificationType.TASK_FILED: NotificationSeverity.INFO,
     NotificationType.STEP_NOTICE: NotificationSeverity.INFO,
-    NotificationType.DRAFT_SAVED: NotificationSeverity.INFO,
     NotificationType.ERROR: NotificationSeverity.ERROR,
     NotificationType.SECRET_SCRUBBED: NotificationSeverity.WARNING,  # its sender says error for a secret fact holds
     NotificationType.NO_RUNNER: NotificationSeverity.ERROR,

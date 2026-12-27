@@ -208,7 +208,6 @@
   "sdk/tests/test_human.py": 0.0,
   "sdk/tests/test_interactive_turns.py": 0.0,
   "sdk/tests/test_review.py": 0.0,
-  "sdk/tests/test_scaffold.py": 0.5,
   "sdk/tests/test_sessions.py": 0.0,
   "sdk/tests/test_step_defaults.py": 0.0,
   "sdk/tests/test_types.py": 0.0,

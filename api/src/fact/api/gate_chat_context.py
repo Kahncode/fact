@@ -74,8 +74,6 @@ def _gate(gate: Gate) -> list[str]:
     if not gate.human_need:
         approve, decline = gate.label(APPROVE_LABEL) or "Approve", gate.label(DECLINE_LABEL) or "Decline"
         lines.append(f"Its two buttons: `{approve}` (`approve`) and `{decline}` (`reject`).")
-    if card := gate.details.get("card"):
-        lines.append(f"Its card: `{card}` (onboarding's {card} step).")
     question = gate.question.strip() or "(it says nothing more)"
     return [
         *lines,

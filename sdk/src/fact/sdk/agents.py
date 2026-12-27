@@ -22,7 +22,7 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import AGENT_STEP, RECORD_STEP_INSTRUCTIONS
     from fact.core.enums import HumanNeed, StepOutcome
-    from fact.core.gates import GateDecision
+    from fact.core.gates import GateDecision, SteeringInstruction
     from fact.core.harness_spec import LIVE_SESSION, RESUME, STEER, Harness
     from fact.core.step_inputs import AgentStepInput, StepInstructionsInput
     from fact.core.types import StepResult, WorkspaceHandle
@@ -48,6 +48,7 @@ with workflow.unsafe.imports_passed_through():
 if TYPE_CHECKING:
     from fact.sdk.run import Run
 
+NOTE_AUTHOR = "unknown"  # who wrote a gate's note queued as an instruction: a gate's answer does not say
 NOTHING_TO_DO = "nothing_to_do"  # an answer's `status` when nothing in the repositories needs changing
 
 
@@ -114,7 +115,8 @@ class AgentSteps(Component):
             await (self.run.workspace() if set_up else self.run.checkout())
             if supersede_on_base_merge and self.run.base_sync.base_merges > merges:
                 workflow.logger.info("%s: the branch took the base since the question; not resuming", stage_id)
-                self.run.human.steer(answered.answer.note)  # an empty note queues nothing
+                note = SteeringInstruction(text=answered.answer.note, author=NOTE_AUTHOR)
+                self.run.human.steer(note)  # an empty note queues nothing
                 return superseded(need)
             reply = resume_context(need, answered)
             over = f"{context}\n\n{reply}"  # no session to resume: start it over, answered
