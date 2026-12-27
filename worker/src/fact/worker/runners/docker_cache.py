@@ -41,7 +41,7 @@ TokenEnv = Callable[[], Awaitable[dict[str, str]]]
 async def run(
     container: str, argv: Sequence[str], cwd: PurePosixPath, env: Mapping[str, str], *, answers: Sequence[int] = ()
 ) -> str:
-    """Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0 or `answers`."""
+    """Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0 or `answers` when it printed nothing."""
     lines: list[str] = []
     code = -1
     async for item in docker_exec.exec_stream(container, argv, cwd, env, ExecOptions(TIMEOUT)):
@@ -50,7 +50,7 @@ async def run(
         else:
             code = item.exit_code
     out = "\n".join(lines)
-    if code not in (0, *answers):
+    if code != 0 and (code not in answers or out.strip()):
         msg = f"{' '.join(argv[:2])} failed ({code}) in {container}: {out}"
         raise RunnerError(msg)
     return out

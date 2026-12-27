@@ -70,14 +70,25 @@ async def test_a_task_branch_pushed_to_the_remote_is_resumed(
     assert _warnings(logs) == []
 
 
+@pytest.mark.parametrize(
+    ("code", "output"),
+    [
+        (128, ["fatal: not a git repository"]),  # git's own failure
+        # the answer's code with output: `docker exec` on a container that is gone
+        (1, ["Error response from daemon: No such container"]),
+    ],
+)
 async def test_a_git_failure_other_than_no_branch_fails_the_prepare_naming_its_output(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    code: int,
+    output: list[str],
 ) -> None:
-    fake = fake_docker(monkeypatch, Remote(exit=128, output=["fatal: not a git repository"]))
+    fake = fake_docker(monkeypatch, Remote(exit=code, output=output))
 
     with (
         structlog.testing.capture_logs() as logs,
-        pytest.raises(RunnerError, match=r"\(128\).*fatal: not a git repository"),
+        pytest.raises(RunnerError, match=rf"\({code}\).*{output[0]}"),
     ):
         await _prepare(fake, settings, "run-broken")
 

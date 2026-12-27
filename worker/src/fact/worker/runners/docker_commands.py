@@ -4,7 +4,7 @@ Fact's own commands in a run's container (`DockerRunner`): run, written files, t
 A command of fact's own (a clone's git, the container's set-up, a file written whole) runs through `docker exec` as
 `Runner.exec` does, with a timeout and the container started when it is stopped; its failure is a warning and a
 `RunnerError` carrying the output. The one exception is a command asking a question, whose other exit codes are
-`answers` (`fact.worker.runners.repo_cache.Git`).
+`answers` (`fact.worker.runners.repo_cache.Git`) when it printed nothing: the same code with output is a failure.
 """
 
 from collections.abc import Mapping, Sequence
@@ -58,7 +58,8 @@ class DockerCommands:
         """
         Run a command of fact's own in `container`; its output, or `RunnerError` with it unless it exits 0.
 
-        `answers` are the other exit codes that answer a question (`repo_cache.Git`): neither a warning nor an error.
+        `answers` are the other exit codes that answer a question (`repo_cache.Git`) when it printed nothing: neither a
+        warning nor an error.
         """
         lines: list[str] = []
         code = -1
@@ -68,7 +69,7 @@ class DockerCommands:
             else:
                 code = item.exit_code
         out = "\n".join(lines)
-        if code not in (0, *answers):
+        if code != 0 and (code not in answers or out.strip()):
             log.warning(
                 "container_command_failed", container=container, argv=list(argv[:2]), exit_code=code, output=out
             )

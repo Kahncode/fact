@@ -26,7 +26,7 @@ Why a full clone and not worktrees of one mirror: worktrees share the mirror's `
 
 The task branch is checked out from `origin/<branch>` when it exists, else from `origin/<default branch>`. A task has one active run at a time, so the branch is always the task's own.
 
-Whether it exists is asked with `git rev-parse --verify --quiet refs/remotes/origin/<branch>` (`repo_cache.pushed`, which both runners use, for a full clone and for a clone of the cache). Git exits 1 for a new task's branch, which is its answer and is logged nowhere; any other exit code, or a container that is gone, fails `prepare` with the command's output, since starting from the default branch would then lose the earlier work.
+Whether it exists is asked with `git rev-parse --verify --quiet refs/remotes/origin/<branch>` (`repo_cache.pushed`, which both runners use, for a full clone and for a clone of the cache). Git exits 1 for a new task's branch, which is its answer and is logged nowhere. The answer counts only when the command printed nothing: any other exit code, or the same code 1 with output (a broken ref's warning, `docker exec` on a container that is gone), fails `prepare` with the command's output, since starting from the default branch would then lose the earlier work.
 
 git LFS must be installed on the host: `prepare` fails with an install hint without it.
 

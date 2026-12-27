@@ -109,7 +109,7 @@ class LocalClones:
         proc = await spawn(["git", *args], cwd, build_env(_GIT_ENV))
         lines = [item.text async for item in stream(proc, GIT_TIMEOUT) if isinstance(item, ExecLine)]
         out = "\n".join(lines)
-        if proc.returncode not in (0, *answers):
+        if proc.returncode != 0 and (proc.returncode not in answers or out.strip()):
             log.warning("git_failed", args=list(args), exit_code=proc.returncode, output=out)
             msg = f"git {' '.join(args)} failed ({proc.returncode}): {out}"
             raise RunnerError(msg)

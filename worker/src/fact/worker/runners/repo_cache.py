@@ -50,8 +50,8 @@ class Git(Protocol):
     """
     Run `git <args>` in `cwd`, with a read token when `network`; its output, or `RunnerError` unless it exits 0.
 
-    A command asking a question gets `answers`: the other exit codes that are its answer, logged nowhere and raised
-    not at all, its output returned the same (`pushed`).
+    A command asking a question gets `answers`: the other exit codes that are its answer when it printed nothing,
+    logged nowhere and raised not at all; the same code with output is a failure like any other (`pushed`).
     """
 
     async def __call__(
@@ -104,8 +104,9 @@ async def pushed(git: Git, ref: str, cwd: PurePath) -> bool:
     """
     Whether the clone at `cwd` has `ref` (a task branch on its origin): git answers `NO` for no, and prints nothing.
 
-    Any other failure is the command's (`RunnerError` with its output): read as "not pushed", the clone would start
-    from the default branch without the earlier work.
+    Exit 1 with output is no answer but a failure (a broken ref's warning, `docker exec` on a container that is gone):
+    any other failure is the command's (`RunnerError` with its output), since read as "not pushed" the clone would
+    start from the default branch without the earlier work.
     """
     found = await git(["rev-parse", "--verify", "--quiet", ref], cwd, answers=(NO,))
     return bool(found.strip())
