@@ -9,26 +9,14 @@ A job whose deployment was rejected ends failed before any step ran; `rejection`
 """
 
 import re
-from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from fact.core.ci_outputs import ApprovalWait
 from fact.core.github.checks import CICheck
 
 WAITING = "waiting"  # a check run held by a deployment protection rule, among others
 _TIMESTAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ", re.MULTILINE)  # each Actions log line starts with one
-
-
-@dataclass(frozen=True)
-class ApprovalWait:
-    """A check waiting for a person to approve a deployment to `environment`, on the Actions run at `url`."""
-
-    check: str
-    environment: str
-    url: str
-
-    def output(self) -> dict[str, str]:
-        return {"check": self.check, "environment": self.environment, "url": self.url}
 
 
 def _run_url(job: dict[str, Any], full_name: str) -> str:
@@ -60,7 +48,9 @@ async def approval_waits(client: httpx.AsyncClient, full_name: str, checks: list
             names = [str((d.get("environment") or {}).get("name") or "") for d in items if isinstance(d, dict)]
             pending[run_id] = [n for n in names if n]
         url = _run_url(job, full_name)
-        waits.extend(ApprovalWait(check.name, environment, url) for environment in pending.get(run_id, []))
+        waits.extend(
+            ApprovalWait(check=check.name, environment=environment, url=url) for environment in pending.get(run_id, [])
+        )
     return waits
 
 

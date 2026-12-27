@@ -18,6 +18,7 @@ from fact.core.action_steps import ActionProgress
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS
 from fact.core.enums import StepOutcome
+from fact.core.gate_details import GateDetails
 from pydantic import BaseModel, ConfigDict, Field
 
 ANSWER_GATE = "answer_gate"  # update: `GateAnswer` in, nothing out; refused if the gate is not open
@@ -32,10 +33,6 @@ GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a 
 SEND_MESSAGE = "send_message"
 # what a session answers a `change` with once it took one: the API reads it as taken
 ALREADY_CHANGES = "this chat already changes files"
-
-# in a gate's `details`: the names its workflow gave its two buttons (`self.gate(..., approve=, decline=)`)
-APPROVE_LABEL = "approve_label"
-DECLINE_LABEL = "decline_label"
 
 NOTE_MAX_CHARS = 4000
 STEER_MAX_CHARS = 8000
@@ -78,7 +75,7 @@ class OpenGate(_Model):
     stage: str  # the gate's stage id, such as `needs_human` or `plan_approval`
     stage_id: str  # the gate's step is this stage, at `attempt`
     attempt: int
-    details: dict[str, Any] = Field(default_factory=dict)  # small and JSON-serializable, for the person deciding
+    details: GateDetails = Field(default_factory=GateDetails)
     opened_at: datetime
 
 

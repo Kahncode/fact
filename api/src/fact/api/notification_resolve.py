@@ -62,6 +62,7 @@ from fact.core.enums import (
     StepExecutor,
     StepStatus,
 )
+from fact.core.gate_details import gate_details
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Run, Step
 from fact.core.review_inputs import ANSWERING_REVIEW_EVENTS
@@ -138,8 +139,7 @@ async def notification_created(session: AsyncSession, notification: Notification
 
 def answers_review(step: Step) -> bool:
     """Whether a finished `wait_for_review` step answered the run's review request: not a Comment review alone."""
-    details = (step.outputs or {}).get("details") or {}
-    return any(event in ANSWERING_REVIEW_EVENTS for event in details.get("review_event_types") or ())
+    return any(event in ANSWERING_REVIEW_EVENTS for event in gate_details(step.outputs).review_event_types)
 
 
 async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None:

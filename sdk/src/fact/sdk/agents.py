@@ -289,11 +289,10 @@ class AgentSteps(Component):
     async def _record_instructions(self, spec: AgentStepInput, result: StepResult) -> None:
         """Record on the step's row the instructions its session took while it ran, after those of its context."""
         during = self.run.human.delivered_while_running(spec.stage_id, spec.attempt)
-        step_id = result.outputs.get("step_id")
-        if not during or not isinstance(step_id, str):
+        if not during or result.step_id is None:
             return
         instructions = [*spec.instructions, *during]
         await self.run.record(
             RECORD_STEP_INSTRUCTIONS,
-            StepInstructionsInput(run_id=spec.run_id, step_id=step_id, instructions=instructions),
+            StepInstructionsInput(run_id=spec.run_id, step_id=result.step_id, instructions=instructions),
         )

@@ -134,13 +134,11 @@ class CheckpointSteps(PathLimitSteps):
         if warning is not None:
             earlier = outputs.get("warning")
             outputs["warning"] = f"{earlier}\n{warning}" if earlier else warning
-        step_id = outputs.get("step_id")
-        if isinstance(step_id, str):
-            recorded = {k: v for k, v in outputs.items() if k != "step_id"}
+        if step.step_id is not None:
             spec = StepOutcomeInput(
                 run_id=self.run.input.run_id,
-                step_id=step_id,
-                outputs=recorded,
+                step_id=step.step_id,
+                outputs=outputs,
                 changes_ref=changes.ref if changes is not None else None,
             )
             await self.run.record(RECORD_STEP_OUTCOME, spec)

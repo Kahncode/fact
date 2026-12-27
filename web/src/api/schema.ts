@@ -5506,6 +5506,45 @@ export interface components {
          * @enum {string}
          */
         GateDecision: "approve" | "reject";
+        /**
+         * GateDetails
+         * @description What a gate says to the person deciding: small and JSON-serializable, kept on its step (`outputs.details`).
+         *
+         *     A project's gate may add keys of its own. One that gives a known key another shape is read without it (such as an
+         *     unknown `human_need`: the gate asks no need), and the value stays in what is stored.
+         */
+        GateDetails: {
+            /** Action */
+            action?: string | null;
+            /** Approval Ended Prs */
+            approval_ended_prs?: string[];
+            /** Approve Label */
+            approve_label?: string | null;
+            /** Awaiting Approval */
+            awaiting_approval?: components["schemas"]["HeldDeployment"][];
+            /** Decline Label */
+            decline_label?: string | null;
+            human_need?: components["schemas"]["HumanNeed"] | null;
+            /** Options */
+            options?: components["schemas"]["ChatQuestionOption"][];
+            /** Pr Heads */
+            pr_heads?: string[];
+            /** Prs */
+            prs?: string[];
+            /** Question */
+            question?: string | null;
+            /** Review Event Types */
+            review_event_types?: string[];
+            /** Stage */
+            stage?: string | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** GenerationOut */
         GenerationOut: {
             /** Current */
@@ -5705,6 +5744,20 @@ export interface components {
             runs: number;
             /** Success Rate */
             success_rate: number | null;
+        };
+        /**
+         * HeldDeployment
+         * @description A CI job the approved PR at `pr` waits on for a deployment approval.
+         */
+        HeldDeployment: {
+            /** Check */
+            check: string;
+            /** Environment */
+            environment: string;
+            /** Pr */
+            pr: string;
+            /** Url */
+            url: string;
         };
         /**
          * HeldRun
@@ -6156,10 +6209,7 @@ export interface components {
         OpenGate: {
             /** Attempt */
             attempt: number;
-            /** Details */
-            details?: {
-                [key: string]: unknown;
-            };
+            details?: components["schemas"]["GateDetails"];
             /** Gate Id */
             gate_id: string;
             /**

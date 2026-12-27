@@ -40,8 +40,8 @@ class Reporter:
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
         self.steps.append(spec)
-        outputs = {"status": "done", "summary": "the report", "step_id": "step-report", **self.answer}
-        return StepResult(outcome=StepOutcome.PASSED, summary="the report", outputs=outputs)
+        outputs = {"status": "done", "summary": "the report", **self.answer}
+        return StepResult(outcome=StepOutcome.PASSED, summary="the report", outputs=outputs, step_id="step-report")
 
     @activity.defn(name=APPLY_PROPOSAL)
     async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:

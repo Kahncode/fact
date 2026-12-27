@@ -183,7 +183,7 @@ async def test_a_review_reply_that_changed_the_workspace_is_refused_posts_nothin
     outside = {REPO: ["src/widget.py"]}
     reply = _reply("implement", "Rename `widget` to `gadget`.")
     fakes = FakeActivities(review_script=["changes_requested"], comments=[COMMENT], changed_read_only=[{}, outside])
-    fakes.review_reply = [reply.model_copy(update={"outputs": {**reply.outputs, "step_id": "step-reply"}})]
+    fakes.review_reply = [reply.model_copy(update={"step_id": "step-reply"})]
     result, _ = await run_standard(fakes, "run-reply-refused", workflow_cls=Reviewed)
 
     assert result.outcome == RunOutcome.FAILED

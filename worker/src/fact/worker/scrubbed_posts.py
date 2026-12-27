@@ -132,8 +132,8 @@ async def report_scrubbed(  # noqa: PLR0913 - the step, what it posted, and the 
         return
     warning = scrub_warning(fields)
     earlier = step_outputs.get("warning")
-    outputs = {k: v for k, v in step_outputs.items() if k != "step_id"}
-    outputs["warning"] = f"{earlier}\n{warning}" if earlier and warning not in str(earlier) else warning
+    said = f"{earlier}\n{warning}" if earlier and warning not in str(earlier) else warning
+    outputs = {**step_outputs, "warning": said}
     url = api_path(api_url, f"/steps/{step_id}")
     try:
         (await http.patch(url, json={"outputs": outputs})).raise_for_status()

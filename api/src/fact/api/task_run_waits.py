@@ -19,6 +19,7 @@ from typing import Any
 from fact.api.run_schemas import CurrentStage
 from fact.core.activity_contract import WAIT_FOR_CI, WAIT_FOR_REVIEW
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
+from fact.core.gate_details import gate_details
 from fact.core.models import Run, Step
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -73,7 +74,7 @@ async def _held(session: AsyncSession, steps: Sequence[Any]) -> set[str]:
     if not ids:
         return set()
     rows = await session.execute(select(Step.run_id, Step.outputs).where(Step.id.in_(ids)))
-    return {run_id for run_id, outputs in rows if ((outputs or {}).get("details") or {}).get("awaiting_approval")}
+    return {run_id for run_id, outputs in rows if gate_details(outputs).awaiting_approval}
 
 
 async def manifests(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
