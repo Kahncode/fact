@@ -15,7 +15,7 @@ from fact.worker.capacity import Advertiser
 from fact.worker.machine_generations import FRESH, MachineGenerations, heartbeat_path
 from fact.worker.machine_slots import MachineSlots
 from fact.worker.runner_pools import SLOTS_SUBDIR
-from fact.worker.serving_holds import ServingHolds
+from fact.worker.serving_holds import Serving, ServingHolds
 from fact.worker.slots import Slots
 from fact.worker.wake import Wake
 
@@ -63,7 +63,7 @@ def _advertiser(  # noqa: PLR0913 - one generation's runner, as `run_runner` bui
         slots.claim(run_id, f"wf-{run_id}")
     holds = ServingHolds([POOL], replaces=replaces)
     if serving is not None:  # None: still starting
-        holds.started(serving, Wake())
+        holds.started(Serving(serving, lambda _project: True, lambda _pool: None), Wake())
     return Advertiser(
         http,
         "http://api.test",
@@ -110,7 +110,7 @@ async def test_a_gone_generations_slots_take_none_and_the_newest_still_holds_wha
 
     pool = api.pools[POOL]
     assert (pool["runs"], pool["free"]) == ([], 0)
-    assert pool["hold"] == "it could not get the acme project running, its log says why"
+    assert pool["hold"] == "still getting the acme project ready"
 
 
 async def test_a_new_generation_takes_over_at_its_first_heartbeat_with_no_gap_and_no_hold(data_dir: Path) -> None:

@@ -190,6 +190,10 @@ class TaskSource(Protocol):
         """Whether every task in `task.depends_on` is done."""
         ...
 
+    async def waits_on_hidden(self, key: str) -> bool:
+        """Whether task `key` waits on a linked task the source shows it has, but not which: it may not start."""
+        ...
+
     async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
         """
         Return task `key` with its state (`fact.core.tasks.views.open_state`), open or closed; None when there is none.

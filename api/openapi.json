@@ -7141,6 +7141,16 @@
             "title": "Runs",
             "type": "array"
           },
+          "serving_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServingState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shared": {
             "default": false,
             "title": "Shared",
@@ -8604,6 +8614,11 @@
             },
             "title": "Waiting On",
             "type": "array"
+          },
+          "waits_on_hidden": {
+            "default": false,
+            "title": "Waits On Hidden",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10985,6 +11000,16 @@
             "title": "Runs",
             "type": "array"
           },
+          "serving_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServingState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shared": {
             "default": false,
             "title": "Shared",
@@ -11313,6 +11338,16 @@
             },
             "title": "Runs",
             "type": "array"
+          },
+          "serving_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServingState"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shared": {
             "default": false,
@@ -12184,6 +12219,16 @@
         ],
         "title": "ServedIn",
         "type": "object"
+      },
+      "ServingState": {
+        "description": "Why a runner holds a pool whose project it does not run (`fact.worker.serving_holds`).",
+        "enum": [
+          "loading",
+          "failed",
+          "stopped"
+        ],
+        "title": "ServingState",
+        "type": "string"
       },
       "SessionIn": {
         "properties": {
@@ -14507,6 +14552,11 @@
             },
             "title": "Waiting On",
             "type": "array"
+          },
+          "waits_on_hidden": {
+            "default": false,
+            "title": "Waits On Hidden",
+            "type": "boolean"
           }
         },
         "required": [
@@ -15011,6 +15061,11 @@
             },
             "title": "Waiting On",
             "type": "array"
+          },
+          "waits_on_hidden": {
+            "default": false,
+            "title": "Waits On Hidden",
+            "type": "boolean"
           }
         },
         "required": [
@@ -15911,6 +15966,10 @@
             "title": "Factory Sha",
             "type": "string"
           },
+          "local_factory": {
+            "title": "Local Factory",
+            "type": "boolean"
+          },
           "open": {
             "items": {
               "$ref": "#/components/schemas/OpenVersionOut"
@@ -15935,6 +15994,7 @@
         "required": [
           "fact_version",
           "factory_sha",
+          "local_factory",
           "open",
           "telemetry",
           "agents"

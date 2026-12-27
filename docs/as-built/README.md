@@ -81,13 +81,13 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | Site | `site/` | The public website `sofact.dev`; see `site/README.md`. |
 | fact's project config | `.fact/` | fact's own workflows, prompts, hooks, schedules, scorers and sandbox, and the stock base projects extend. |
 | Built-in workflows | `builtin/.fact/` | AI edit, the analysis of an experiment or a comparison, a gate's chat and a chat on results, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
-| Factory settings | `fact.yaml`, `fact.production.yaml` | The `fact dev` settings and the hosted factory's overlay. |
+| Factory settings | `fact.yaml`, `fact.local.yaml`, `fact.production.yaml` | The defaults, one machine's own (git-ignored) and the hosted factory's overlay. |
 | Scripts | `scripts/` | Development, snapshot, seeding, demo and deploy scripts, all Python. |
 | Test helpers | `testing/`, `conftest.py` | Shards, the shared test Temporal server and stand-ins every package's tests share. |
 | Images and deployment | `docker/`, `deploy/`, `.railway/` | The images, fact's Temporal server and the Railway project as code. |
 | Brand sources | `brand/` | The avatar, the share image and the pencil masks' sources. |
 | Agent tooling | `.claude/` | The settings enabling the `kahnclaude` plugin. |
-| tare | [Kahncode/tare](https://github.com/Kahncode/tare) | External: the codebase metrics dashboard. fact only runs its GitHub Action once a day, at tare's `main`, and nothing imports it. |
+| tare | [Kahncode/tare](https://github.com/Kahncode/tare) | External: the codebase metrics dashboard. fact only runs its GitHub Action once a day, at tare's `main`, and nothing imports it. The monthly `code_health_report` scheduled task reads its records from the branch `tare-data`. |
 
 ## Package Dependencies
 
@@ -166,7 +166,8 @@ On Windows that check waits on the process's own handle. An exited process stays
 | `tools/` | The betterleaks binary, where no image provides it. |
 | `github-job/` | The log of a GitHub runners job. |
 | `local-token` | The local service credential, which the task sync and the CLI send to the API. |
-| `fact-dev.lock`, `fact-dev.pin` | The lock allowing one `fact dev` per data folder, and the pin that one runs from. |
+| `github-app-later` | Set when a person left the GitHub App for later: `fact dev` asks again only with `--configure`. |
+| `fact-dev.lock`, `fact-dev.pin` | The lock allowing one `fact dev` per data folder, which names its source tree, and the pin that one runs from. |
 
 `fact cleanup` removes the files of old versions and ended runs; `fact reset` empties the folder ([factory CLI](factory-cli.md)).
 
@@ -196,7 +197,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 - [Task sources](task-sources.md): reading tasks from GitHub Issues and writing back.
 - [Task mirror](task-mirror.md): the cached tasks, hydration, the to-read list, the sync pass and its daily comparison, lost runs.
 - [Internal tasks](internal-tasks.md): scheduled tasks and the ones fact creates.
-- [Task lists](task-lists.md): the Tasks page's pages, groups and counts, in SQL.
+- [Task lists](task-lists.md): the Tasks page's pages, groups and counts, in SQL, and the search.
 - [Scheduler](scheduler.md): `start_next`, its triggers, slots and the preview.
 - [Task holds](task-holds.md): why a ready task does not start, and what releases it.
 
@@ -229,6 +230,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 ### Operating it
 
 - [Factory CLI](factory-cli.md): `fact dev`, the supervisor, cleanup, the runner service.
+- [Setting up a runner](runner-setup.md): the runner home, `join`, `configure`, `leave`, `status`, and `--dev`.
 - [Upgrades](upgrades.md): generations, following a ref, the hosted upgrade.
 
 ### The UI and the rest

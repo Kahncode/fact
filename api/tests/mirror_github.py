@@ -16,6 +16,7 @@ Each write bumps the issue's `updated_at`, as GitHub does; adding a blocked-by l
 import hashlib
 import json
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -79,6 +80,11 @@ class MirrorGitHub(FakePulls):
         self.clock += 1
         self.issues[n].updated = self.clock
 
+    def repo_of(self, n: int) -> str:
+        """Return the repository issue `n` is in: the one served, unless a fake of several says (`linked_github`)."""
+        del n
+        return REPO
+
     # REST
 
     def _rest(self, n: int, f: Fake) -> dict[str, Any]:
@@ -93,8 +99,8 @@ class MirrorGitHub(FakePulls):
             "created_at": _created(n),
             "updated_at": _iso(f.updated),
             "closed_at": None if f.closed is None else _iso(f.closed),
-            "repository_url": f"https://gh.test/repos/{REPO}",
-            "html_url": f"https://github.test/{REPO}/issues/{n}",
+            "repository_url": f"https://gh.test/repos/{self.repo_of(n)}",
+            "html_url": f"https://github.test/{self.repo_of(n)}/issues/{n}",
         }
 
     def _listing(self, request: httpx.Request) -> httpx.Response:
@@ -176,7 +182,7 @@ class MirrorGitHub(FakePulls):
             "number": n,
             "state": f.state.upper(),
             "stateReason": f.reason.upper() if f.reason else None,
-            "repository": {"nameWithOwner": REPO},
+            "repository": {"nameWithOwner": self.repo_of(n)},
         }
 
     def node(self, n: int) -> dict[str, Any] | None:
@@ -283,6 +289,9 @@ class FakeApp:
 
     async def installation_token(self, full_name: str) -> _Token:
         return _Token(f"tok-{full_name}")
+
+    async def links_token(self, full_name: str, others: Collection[str]) -> _Token:
+        return _Token("tok-" + ",".join([full_name, *(o for o in others if o != full_name)]))
 
     async def app_info(self) -> AppInfo:
         return AppInfo()

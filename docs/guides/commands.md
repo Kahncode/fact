@@ -108,6 +108,7 @@ Never start, stop or re-pin the running factory while developing, unless the per
 | Do | Command |
 | --- | --- |
 | Run Temporal, the API, the runner and the UI from the source tree | `uv run fact dev` |
+| Change what `fact dev` asked at its first start, the GitHub App | `uv run fact dev --configure` (also with `--pinned`, `--follow`) |
 | Pin a version | `uv run fact use <ref>` |
 | Run the pinned version | `uv run fact dev --pinned` |
 | Run pinned, and upgrade each time `main` moves | `uv run fact dev --follow main` |
@@ -125,7 +126,7 @@ The scheduler is on unless `fact scheduler off` turned it off; an API restart ke
 
 `fact cleanup` is safe at any time, with the factory running or stopped, and never touches an open run. It deletes the artifacts, step logs and workspaces of every ended run and keeps their database rows, so costs stay. `--older-than` only keeps what more recent runs left.
 
-`fact reset` refuses while `fact dev` runs. `.env`, the source tree and GitHub's labels stay, so a `fact:needs-human` issue stays held.
+`fact reset` refuses while `fact dev` runs. `.env`, `fact.local.yaml`, the source tree and GitHub's labels stay, so a `fact:needs-human` issue stays held.
 
 ## Runners
 
@@ -135,6 +136,8 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | --- | --- |
 | Join a pool from this machine | `fact runner join --api <url> --pool <project>/<pool> --token <token>` (`--type docker\|local`, `--slots <n>`, `--env-file <path>`, `--no-service`, `--yes` to ask nothing) |
 | Change what all pools share (slots, harnesses, sign-ins), or how this machine runs one pool and its own sign-ins | `fact runner configure [<project>/<pool>]` (`--slots <n>` for the machine; `--type docker\|local`, `--env-file <path>` for a pool) |
+| Connect a project of the local factory, run in its checkout while `fact dev` runs | `uv run fact runner join --dev --pool <project>/<pool> --token <token>` (`--type`, `--slots`, `--yes`) |
+| Change what the local factory's runner was told | `uv run fact runner configure --dev [<project>/<pool>]` (`--slots`, `--type`) |
 | Leave a pool, revoking its token | `fact runner leave <project>/<pool>` (`--force`) |
 | See the service and each pool | `fact runner status` |
 | Start or stop the service | `fact runner start`, `fact runner stop` |

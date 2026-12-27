@@ -4,7 +4,7 @@ Pin the Temporal servers the tests start to the versions the locked `temporalio`
 `uv run --no-project python -I scripts/update_temporal_tools.py` reads `temporalio`'s version in `uv.lock`, asks Temporal
 which time-skipping test server and which CLI that SDK downloads, and when one differs from its pin writes the new
 version and the SHA-256s its release publishes into the pin (`testing/temporal_test_server.py`,
-`testing/temporal_cli.py`) and the version into the sandbox image (`.fact/sandboxes/python/Dockerfile`). Pins that
+`core/src/fact/core/temporal_cli.py`) and the version into the sandbox image (`.fact/sandboxes/python/Dockerfile`). Pins that
 match change nothing. `.github/workflows/temporal-tools.yaml` runs it on Dependabot's pull requests. Standard library
 only: it needs no workspace.
 """
@@ -20,9 +20,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "core" / "src"), str(ROOT / "testing")]
 
-import temporal_cli  # noqa: E402
 import temporal_test_server  # noqa: E402
-from fact.core.release_download import download  # noqa: E402 - from the checkout, put on the path above
+from fact.core import temporal_cli  # noqa: E402 - from the checkout, put on the path above
+from fact.core.release_download import download  # noqa: E402
 
 DOCKERFILE = ".fact/sandboxes/python/Dockerfile"
 
@@ -50,7 +50,7 @@ TOOLS = (
     ),
     Tool(
         name="cli",
-        pin="testing/temporal_cli.py",
+        pin="core/src/fact/core/temporal_cli.py",
         image_arg="TEMPORAL_CLI_VERSION",
         version=temporal_cli.VERSION,
         release_url=temporal_cli.RELEASE_URL,

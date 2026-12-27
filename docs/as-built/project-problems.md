@@ -14,7 +14,7 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `factory_held` | the `fact` range needs a newer fact, or an open factory refusal names the project | error |
 | `access_refused` | GitHub refuses fact the project's home or its base: an open `access` refusal | error, or warning while a runner runs the project |
 | `no_runner` | no runner of any of its pools is connected; a project with `github` pools alone, or a [quiet one](scheduler.md#a-quiet-project), never has this | error |
-| `runner_problem` | a runner holds its slots (Docker down, the project not running on it) or refused the project; one per machine | error, or warning while another runner of its pools can work |
+| `runner_problem` | a runner holds its slots (Docker down, the project failed or stopped on it) or refused the project; one per machine | error, or warning while another runner of its pools can work |
 | `pool_misconfigured` | fact paused one of its pools: a step found its machine not set up for its work ([runner pools](runner-pools.md#runner-configuration-errors)), or a workflow's code raised an error ([run lifecycle](run-lifecycle.md#workflow-code-errors)); one per pool | error |
 | `pool_reserve` | a runner paused one of its pools for its usage; one per pool | warning |
 | `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
@@ -26,7 +26,9 @@ The list orders errors, then warnings, then info, and within a severity the orde
 
 The API's own read of `.fact/project.yaml` counts for `config_refused` only when the file is missing, does not parse or does not validate, and only while no worker's refusal says it already. A read that fails because GitHub is unreachable neither raises nor clears it.
 
-`access_refused` says that GitHub refuses fact a repository, and its banner links to the refusal's Inbox item, which leads to Settings, before the error. A runner that holds its slots only because no version of the project runs on it is then not listed as a `runner_problem`: its hold says to read its log, while the refusal has the cause. A hold for another reason, such as Docker down, is still listed.
+`access_refused` says that GitHub refuses fact a repository, and its banner links to the refusal's Inbox item, which leads to Settings, before the error. A runner that holds its slots only because it could not load the project is then not listed as a `runner_problem`: the refusal has the cause. A hold for another reason, such as Docker down, is still listed.
+
+A runner that does not run a pool's project says which of three states it is in (`serving_state` in its heartbeat, `fact.worker.serving_holds`): `loading` (its first load has not ended: no problem, and no free slot), `failed` (the hold carries the first line of the load's error, from the first failure on, and says it is tried again) or `stopped` (its workers ran and stopped, with why). A runner sending no state is listed as any other hold. Which pools were served is kept in the process alone, so after a restart a pool loads again.
 
 A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner and Inbox card show **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.
 

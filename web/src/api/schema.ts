@@ -6647,6 +6647,7 @@ export interface components {
             pool: string;
             /** Runs */
             runs?: string[];
+            serving_state?: components["schemas"]["ServingState"] | null;
             /**
              * Shared
              * @default false
@@ -7252,6 +7253,11 @@ export interface components {
             task_key: string;
             /** Waiting On */
             waiting_on?: string[];
+            /**
+             * Waits On Hidden
+             * @default false
+             */
+            waits_on_hidden: boolean;
         };
         /** RecordedMessageIn */
         RecordedMessageIn: {
@@ -8034,6 +8040,7 @@ export interface components {
             name: string | null;
             /** Runs */
             runs?: components["schemas"]["HeldRun"][];
+            serving_state?: components["schemas"]["ServingState"] | null;
             /**
              * Shared
              * @default false
@@ -8145,6 +8152,7 @@ export interface components {
             machine_id: string;
             /** Runs */
             runs?: string[];
+            serving_state?: components["schemas"]["ServingState"] | null;
             /**
              * Shared
              * @default false
@@ -8501,6 +8509,12 @@ export interface components {
             /** Factory Sha */
             factory_sha: string;
         };
+        /**
+         * ServingState
+         * @description Why a runner holds a pool whose project it does not run (`fact.worker.serving_holds`).
+         * @enum {string}
+         */
+        ServingState: "loading" | "failed" | "stopped";
         /** SessionIn */
         SessionIn: {
             /** Choice */
@@ -9301,6 +9315,11 @@ export interface components {
             url: string | null;
             /** Waiting On */
             waiting_on?: string[];
+            /**
+             * Waits On Hidden
+             * @default false
+             */
+            waits_on_hidden: boolean;
         };
         /**
          * TaskLabelsIn
@@ -9434,6 +9453,11 @@ export interface components {
             url: string | null;
             /** Waiting On */
             waiting_on?: string[];
+            /**
+             * Waits On Hidden
+             * @default false
+             */
+            waits_on_hidden: boolean;
         };
         /**
          * TaskPage
@@ -9804,6 +9828,8 @@ export interface components {
             fact_version: string;
             /** Factory Sha */
             factory_sha: string;
+            /** Local Factory */
+            local_factory: boolean;
             /** Open */
             open: components["schemas"]["OpenVersionOut"][];
             telemetry: components["schemas"]["TelemetryOut"];

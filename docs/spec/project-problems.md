@@ -142,6 +142,8 @@ GitHub refuses the factory one of the project's repositories, as when the App lo
 
 Docker missing or stopped, no network to GitHub, a disk or file-system error, or a harness input missing on that machine. It is tried again at each round and notified only once it lasts ([sandboxes.md](sandboxes.md)).
 
+**A runner still loading the project is no problem.** Its first load, which may build a sandbox image, shows as progress in Settings and Connect a runner. A load that fails, or workers that stop, show as the runner's problem with the cause and that it is tried again.
+
 **A runner of a project's pool is the project's problem.** Every member sees it in the project's banner, which names the machine and the fix on it ("Runner `studio-mac`: Docker is not running. Start it there."), with **Open Runners** for an admin. It is case 5 above.
 
 ## Factory problems

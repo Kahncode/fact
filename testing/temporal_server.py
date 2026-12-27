@@ -5,7 +5,7 @@ Every test that starts a `WorkflowEnvironment` comes here. fact's sandbox image 
 `SERVERS_DIR` (`.fact/sandboxes/python/Dockerfile`), so a run's tests never depend on the network or the container's
 clock to fetch one.
 
-- `start_local`, the Temporal CLI's dev server: the image's, else the pinned one in `~/.fact/tools/` (`temporal_cli.py`), else
+- `start_local`, the Temporal CLI's dev server: the image's, else the pinned one in `~/.fact/tools/` (`fact.core.temporal_cli`), else
   the `temporal` on PATH. Without any it fails, saying how to install one: a test never downloads it nor skips.
 - `start_time_skipping`, the Java test server: the image's, else the pinned one in `~/.fact/tools/` (`temporal_test_server.py`).
   Without either it fails, saying how to install it: temporalio never downloads its default one.
@@ -19,8 +19,8 @@ from collections.abc import Sequence
 from datetime import timedelta
 from pathlib import Path
 
-import temporal_cli
 import temporal_test_server
+from fact.core import temporal_cli
 from fact.core.release_download import tools_dir
 from temporalio.converter import DataConverter
 from temporalio.testing import WorkflowEnvironment

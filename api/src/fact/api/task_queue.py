@@ -102,6 +102,7 @@ class MirroredView(BaseModel):
     state: str
     blocked_by: list[str]
     waiting_on: list[str]  # its dependencies not done (the mirror's `waiting_on`), part of `blocked_by`
+    waits_on_hidden: bool  # it also waits on a linked issue fact cannot see, which no key names
     gated_by: str | None  # its nearest ancestor not marked ready, part of `blocked_by`
     close_reason: str | None  # a closed task's: `completed`, `not_planned`, `duplicate`
     labels: list[str]
@@ -156,6 +157,7 @@ def view_of(row: MirroredTask, rows: Rows, *, running: bool, planned: Planned) -
         blocked_by=blocked_by,
         idea=has_label(row, IDEA_LABEL),
         human_waits=is_human(row) and (row.gated_by is not None or waits_on_open),
+        waits_on_hidden=row.waits_on_hidden,
     )
     return MirroredView(
         key=row.key,
@@ -164,6 +166,7 @@ def view_of(row: MirroredTask, rows: Rows, *, running: bool, planned: Planned) -
         state=state,
         blocked_by=blocked_by,
         waiting_on=list(row.waiting_on or []),
+        waits_on_hidden=row.waits_on_hidden,
         gated_by=row.gated_by,
         close_reason=row.close_reason if row.state == "closed" else None,
         labels=labels,
@@ -185,6 +188,7 @@ def view_of(row: MirroredTask, rows: Rows, *, running: bool, planned: Planned) -
             running=running,
             gated_by=row.gated_by,
             waiting_on=row.waiting_on or [],
+            waits_on_hidden=row.waits_on_hidden,
             distrust=distrust_of(row) if is_issue(row.key) and row.trust != TRUSTED else None,
         ),
     )

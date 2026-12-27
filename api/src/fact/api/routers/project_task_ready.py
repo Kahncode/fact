@@ -53,6 +53,7 @@ def _marked_ready(view: TaskView, running: set[str]) -> TaskView:
         running=is_running(view.task.key, running),
         ready=True,
         blocked_by=view.blocked_by,
+        waits_on_hidden=view.waits_on_hidden,
     )
     return replace(view, labels=labels, state=state)
 
@@ -66,6 +67,7 @@ def _released(view: TaskView, running: set[str]) -> TaskView:
         running=is_running(view.task.key, running),
         ready=any(n.lower() == READY_LABEL for n in labels),
         blocked_by=view.blocked_by,
+        waits_on_hidden=view.waits_on_hidden,
         idea=any(n.lower() == IDEA_LABEL.lower() for n in labels),
     )
     return replace(view, task=view.task.model_copy(update={"needs_human": False}), labels=labels, state=state)

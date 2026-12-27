@@ -3,6 +3,7 @@ What a pass puts on the to-read list that no event, change or comparison would: 
 
 - An open ready issue whose trust is undecided (a permission lookup failed, or GitHub had not shown its `fact:ready`
   label event yet: `fact.api.mirror.trust`), so it runs at the next pass that can decide.
+- An open task with a link GitHub did not show: nothing tells when its repository comes within reach.
 - An issue whose state was never read.
 - An issue a task names in a repository the pass does not read (`SyncedRepos.asleep`, or one no project syncs): its
   changes are not listed, and the task waits on its state.
@@ -25,13 +26,14 @@ async def list_unannounced(session: AsyncSession, synced: SyncedRepos) -> set[st
     asleep = sorted(synced.asleep)
     awake = sorted(synced.github.keys() - synced.asleep)
     undecided = and_(MirroredTask.trust.is_(None), state == "open", labels_name(READY_LABEL))
+    hidden = or_(MirroredTask.hidden_blocker.is_(True), MirroredTask.hidden_sub_issue.is_(True))
     task = and_(MirroredTask.minimal.is_(False), repo.not_in(asleep))
     query = (
         select(MirroredTask.key, repo)
         .where(MirroredTask.repo.is_not(None), or_(state.is_(None), state != "closed"))
         .where(
             or_(
-                and_(task, repo.in_(awake), undecided),
+                and_(task, repo.in_(awake), or_(undecided, hidden)),
                 and_(state.is_(None), repo.in_(awake)),
                 and_(repo.not_in(awake), or_(task, named_outside(asleep))),
             )

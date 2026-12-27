@@ -28,5 +28,5 @@ async def key_source(
     if is_internal(key):
         yield internal_source(session)
         return
-    async with project_tasks(settings, ref) as tasks:
+    async with project_tasks(settings, session, ref) as tasks:
         yield tasks.source if tasks is not None else None

@@ -168,6 +168,7 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
         blocked_by=[*([gated] if gated else []), *(row.waiting_on or [])],
         idea=has_label(row, IDEA_LABEL),
         human_waits=human_waits(row, rows),
+        waits_on_hidden=row.waits_on_hidden,
     )
     return SearchTask(
         key=row.key,

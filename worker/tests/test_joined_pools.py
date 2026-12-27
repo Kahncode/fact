@@ -88,6 +88,7 @@ async def test_a_joined_pool_whose_images_fail_is_tried_again_and_the_others_go_
         _join(workers, SPARE, "docker")
         await join_pools(workers)
         assert fake.running == [PC]
+        assert workers.failure(SPARE) == "the image does not build"
 
         failing = False
         await join_pools(workers)

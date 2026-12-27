@@ -1,4 +1,4 @@
-"""Scheduled tasks in the task sync: each enabled `.fact/schedules/<name>.yaml` is a mirror row `fact:<project>/<name>`."""
+"""Scheduled tasks in the task sync: each `.fact/schedules/<name>.yaml` is a mirror row `fact:<project>/<name>`."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -82,11 +82,7 @@ async def test_labels_survive_a_pass_the_off_switch_included(app: FastAPI, check
     assert row.labels == ["fact:planned", "fact:needs-human"]
 
 
-@pytest.mark.parametrize("change", ["delete", "disable"])
-async def test_a_file_gone_or_disabled_closes_a_row_its_runs_reference_and_releases_it(
-    app: FastAPI, checkout: Path, change: str
-) -> None:
-    path = checkout / ".fact/schedules/a.yaml"
+async def test_a_file_gone_closes_a_row_its_runs_reference_and_releases_it(app: FastAPI, checkout: Path) -> None:
     write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
     row = await _row(app)
     assert row is not None
@@ -107,10 +103,7 @@ async def test_a_file_gone_or_disabled_closes_a_row_its_runs_reference_and_relea
         )
         await session.commit()
 
-    if change == "delete":
-        path.unlink()
-    else:
-        path.write_text(SCHEDULE + "enabled: false\n", encoding="utf-8")
+    (checkout / ".fact/schedules/a.yaml").unlink()
 
     gone = await _row(app)  # a run references it: kept, closed, never unlinked
     assert gone is not None

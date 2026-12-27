@@ -24,7 +24,7 @@ runs:
       continue-on-error: true
       with:
         path: ~/.fact/tools
-        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.tools }}-${{ hashFiles('core/src/fact/core/betterleaks.py', 'testing/temporal_cli.py', 'testing/temporal_test_server.py') }}
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.tools }}-${{ hashFiles('core/src/fact/core/betterleaks.py', 'core/src/fact/core/temporal_cli.py', 'testing/temporal_test_server.py') }}
     - name: Install what is missing
       shell: bash
       env:
@@ -36,4 +36,4 @@ runs:
       continue-on-error: true
       with:
         path: ~/.fact/tools
-        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.tools }}-${{ hashFiles('core/src/fact/core/betterleaks.py', 'testing/temporal_cli.py', 'testing/temporal_test_server.py') }}
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.tools }}-${{ hashFiles('core/src/fact/core/betterleaks.py', 'core/src/fact/core/temporal_cli.py', 'testing/temporal_test_server.py') }}

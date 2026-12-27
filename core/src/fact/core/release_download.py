@@ -7,7 +7,7 @@ once. The final error names the URL, the attempts and the last failure. `downloa
 what has none: a release's own list of checksums (`scripts/update_temporal_tools.py`), never a file that is run.
 
 Every pinned tool goes through it: betterleaks (`fact.core.betterleaks`), the Temporal CLI and the time-skipping test
-server (`testing/temporal_cli.py`, `testing/temporal_test_server.py`), all installed by `scripts/install_tools.py` (CI's
+server (`core/src/fact/core/temporal_cli.py`, `testing/temporal_test_server.py`), all installed by `scripts/install_tools.py` (CI's
 `.github/actions/tools`, `scripts/setup.py`). `scripts/release_downloads.py` (CI's `lint`) refuses a release download
 anywhere else. They go into `tools_dir()`, one folder per machine. Standard library only, and importing nothing of fact: the images run `betterleaks.py` alone at build,
 with this file beside it, before the workspace is installed.

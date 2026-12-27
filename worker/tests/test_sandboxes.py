@@ -39,7 +39,7 @@ class Plain(Workflow):
         return None
 """
 CONFIG = """name: p
-fact: "~0.35"
+fact: "~0.36"
 repositories: [{full_name: acme/home, role: app}]
 pools: [{name: docker}]
 default_sandbox: base

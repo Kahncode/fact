@@ -31,7 +31,7 @@ from fact.api.deps import get_session
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import all_pools
 from fact.core.auth_models import PoolToken
-from fact.core.capacity import RunnerSeen, SignIn
+from fact.core.capacity import RunnerSeen, ServingState, SignIn
 from fact.core.models import Run
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import RunnerPoolSettings, find_pool, pool_key, pool_owner
@@ -82,6 +82,7 @@ class RunnerOut(BaseModel):
     last_seen: datetime | None = None  # None: bound, yet no heartbeat of this pool is kept
     version: str | None = None  # its fact version
     hold: str | None = None  # why it takes no new run (Docker not running)
+    serving_state: ServingState | None = None  # when the hold is that it does not run the pool's project
     harness_sign_ins: dict[str, SignIn] = Field(default_factory=dict)  # by name, each harness its machine runs
     runs: list[HeldRun] = Field(default_factory=list)
 

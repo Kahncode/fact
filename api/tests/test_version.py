@@ -43,6 +43,7 @@ async def test_version_names_the_apis_and_every_version_with_open_runs_oldest_fi
     body = (await client.get("/api/v1/version")).json()
 
     assert (body["fact_version"], body["factory_sha"]) == ("0.2.0", NEW)
+    assert body["local_factory"] is True  # the tests' environment is a dev one, as `fact dev`'s
     stray, old, new = body["open"]
     assert (stray["factory_sha"], stray["fact_version"], stray["superseded_at"]) == (UNRECORDED, None, None)
     assert (old["factory_sha"], old["fact_version"], old["open_runs"]) == (OLD, "0.1.0", 2)

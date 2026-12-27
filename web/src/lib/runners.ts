@@ -24,7 +24,12 @@ export function installCommand(sha: string): string {
   return `uv tool install "fact-cli @ git+${FACT_REPOSITORY}@${sha}#subdirectory=cli"`;
 }
 
-/** The join line: `--type local` only for a machine running the pool without a sandbox (`docker` is the default). */
+/** `--type local` only for a machine running the pool without a sandbox (`docker` is the default). */
+function typeOption(runType: RunType): string {
+  return runType === "local" ? " --type local" : "";
+}
+
+/** The join line of a hosted factory. */
 export function joinCommand({
   api,
   pool,
@@ -36,8 +41,20 @@ export function joinCommand({
   token: string;
   runType: RunType;
 }): string {
-  const type = runType === "local" ? " --type local" : "";
-  return `fact runner join --api ${api} --pool ${pool} --token ${token}${type}`;
+  return `fact runner join --api ${api} --pool ${pool} --token ${token}${typeOption(runType)}`;
+}
+
+/** The join line of a local factory: `fact dev`'s own runner takes the pool, from the checkout it is run in. */
+export function localJoinCommand({
+  pool,
+  token,
+  runType,
+}: {
+  pool: string;
+  token: string;
+  runType: RunType;
+}): string {
+  return `uv run fact runner join --dev --pool ${pool} --token ${token}${typeOption(runType)}`;
 }
 
 /** The OS this browser runs on: the machine to connect is often this one. */
@@ -57,10 +74,16 @@ export function nextRunnerName(pool: Pool | undefined): string {
 /** What a quiet project's runners are, paused with nothing open: not serving it, which is no problem. */
 export const IDLE = { status: "queued", label: "Idle" } as const;
 
-/** A runner's state: Connected, Disconnected, what holds it (Docker down), or Idle while its project is `quiet`. */
+/**
+ * A runner's state: Connected, Disconnected, Loading the project, why the project does not run, what holds it (Docker
+ * down), or Idle while its project is `quiet`.
+ */
 export function runnerState(runner: Runner, quiet = false): { status: Status; label: string } {
   if (quiet) return IDLE;
   if (!runner.connected) return { status: "queued", label: "Disconnected" };
+  if (runner.serving_state === "loading")
+    return { status: "running", label: "Loading the project" };
+  if (runner.serving_state) return { status: "failed", label: runner.hold ?? "Not running" };
   if (runner.hold) return { status: "waiting", label: runner.hold };
   return { status: "passed", label: "Connected" };
 }

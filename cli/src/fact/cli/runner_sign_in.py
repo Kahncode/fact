@@ -41,7 +41,7 @@ class Held:
         return "a subscription" if self.way == "subscription" else "an API key"
 
 
-def offer_install(prompts: Prompts, harness: Harness) -> None:
+def offer_install(prompts: Prompts, harness: Harness, configure: str = Home.configure) -> None:
     """Install a harness this machine lacks, by its official line, once the person agrees."""
     if harness_setup.find(harness.command) is not None:
         return
@@ -51,7 +51,7 @@ def offer_install(prompts: Prompts, harness: Harness) -> None:
     if harness_setup.install(harness):
         prompts.say(f"Installed {harness.name}.")
     else:
-        prompts.say(f"{harness.name} did not install: run the line above, then `fact runner configure`.")
+        prompts.say(f"{harness.name} did not install: run the line above, then `{configure}`.")
 
 
 @dataclass(frozen=True)
@@ -73,7 +73,7 @@ class SignInSetup:
 
     @property
     def _codex(self) -> CodexSignIn:
-        return CodexSignIn(self.home.folder, self.pool, self.prompts)
+        return CodexSignIn(self.home.logins, self.pool, self.prompts, self.home.configure)
 
     def held(self, harness: Harness) -> Held | None:
         """Return what the runner signs `harness` in with for this pool, its subscription first; None: nothing."""
@@ -151,14 +151,14 @@ class SignInSetup:
     def _claude_token(self, *, installed: bool) -> None:
         self.prompts.say("Claude Code signs in with a token: follow the steps, then paste the token it prints.")
         if not installed:  # a sandbox has its own: here it only makes the token
-            offer_install(self.prompts, CLAUDE)
+            offer_install(self.prompts, CLAUDE, self.home.configure)
         if not harness_setup.make_claude_token():
             self.prompts.say("Make it with `claude setup-token`, here in another terminal or on any other machine.")
         self._secret(CLAUDE_TOKEN)
 
     def _codex_login(self, *, installed: bool) -> None:
         if not installed:  # a sandbox has its own: here it only makes the login
-            offer_install(self.prompts, CODEX)
+            offer_install(self.prompts, CODEX, self.home.configure)
         self._codex.sign_in(everyone=self._everyone("Codex login"))
 
     def _everyone(self, what: str) -> bool:

@@ -159,7 +159,7 @@ When the API does not answer, or answers 404 from before these routes, nothing i
 
 ### `GET /version`
 
-`GET /api/v1/version` is public and read-only. It gives the API's fact version and factory SHA, where the UI and runners report errors, and the public address of Temporal.
+`GET /api/v1/version` is public and read-only. It gives the API's fact version and factory SHA, whether it is a local factory (`local_factory`, from `Settings.is_dev_environment`), which decides the steps Connect a runner shows, where the UI and runners report errors, and the public address of Temporal.
 
 Its `agents` is what a prompt for a person's coding agent names (`fact.core.agent_docs`, `fact.core.fact_check`): `docs_url`, the index of the [docs for agents](api.md#the-docs-for-agents) the API serves, on the factory's own address, and `check_command`, the one line that runs `fact-check .fact` with only `uv` at the API's commit, or at `main` when the commit is `unknown`.
 

@@ -2,7 +2,8 @@
 `<data_dir>/fact-dev.lock`: one `fact dev` or runner per data directory.
 
 An OS file lock, so the OS releases it when its process dies however it dies; the file holds the holder's pid and what
-it is (`fact dev`, `fact runner`), for the message a second one prints. On Windows the lock covers one byte far past the pid, so the pid stays readable.
+it is (`fact dev`, `fact runner`), for the message a second one prints, and the source tree of a `fact dev`, which
+`fact runner join --dev` must run from. On Windows the lock covers one byte far past the pid, so the pid stays readable.
 
 `<data_dir>/fact-dev.pin` names the pin a `fact dev --in-pin` holding the lock runs from (its code and `.venv`), so
 `fact cleanup` keeps that pin: it has no process record, and it stays on an older pin while newer ones leave `cli/`
@@ -52,8 +53,8 @@ def try_lock(fh: IO[bytes]) -> bool:
 
 
 class DevLock:
-    def __init__(self, path: Path, holder: str = FACT_DEV) -> None:
-        self.path, self.holder = path, holder
+    def __init__(self, path: Path, holder: str = FACT_DEV, source: Path | None = None) -> None:
+        self.path, self.holder, self._source = path, holder, source
         self._fh: IO[bytes] | None = None
 
     def acquire(self) -> None:
@@ -63,10 +64,10 @@ class DevLock:
         fh = self.path.open("r+b")
         if not try_lock(fh):
             fh.close()
-            raise AlreadyRunningError(self.path, *self._held_by())
+            raise AlreadyRunningError(self.path, *self._held_by()[:2])
         fh.seek(0)
         fh.truncate()
-        fh.write(f"{os.getpid()}\n{self.holder}\n".encode())
+        fh.write(f"{os.getpid()}\n{self.holder}\n{self._source or ''}\n".encode())
         fh.flush()
         self._fh = fh
 
@@ -79,12 +80,19 @@ class DevLock:
         with fh:
             return not try_lock(fh)  # closing the file releases a lock taken here
 
-    def _held_by(self) -> tuple[str, str]:
-        """Return the holder's pid and what it is, "" for what the file does not say."""
+    def running_dev(self) -> Path | None:
+        """Return the source tree of the `fact dev` holding the lock now (an empty path: it did not say); None: none."""
+        if not self.held():
+            return None
+        _, holder, source = self._held_by()
+        return Path(source) if holder == FACT_DEV else None
+
+    def _held_by(self) -> tuple[str, str, str]:
+        """Return the holder's pid, what it is and its source tree, "" for what the file does not say."""
         with contextlib.suppress(OSError):
-            pid, _, holder = self.path.read_text(encoding="utf-8").strip().partition("\n")
-            return pid, holder
-        return "", ""
+            pid, holder, source, *_ = [*self.path.read_text(encoding="utf-8").splitlines(), "", "", ""]
+            return pid, holder, source
+        return "", "", ""
 
     def release(self) -> None:
         """Close the file, which releases the lock; the file stays (deleting it would race a new holder)."""

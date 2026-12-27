@@ -26,7 +26,8 @@ async def join_pools(workers: VersionWorkers) -> None:
                 if on_one.run_as.type == "docker":
                     await sandboxes_ready(on_one, on_one.run_as, machine.images)
                 await stacks.start(on_one)
-            except Exception:
+            except Exception as exc:
+                stacks.failed(on_one, exc)
                 log.exception("pool_workers_not_started", project=version.project, version=version.version, pool=pool)
                 continue
             log.info("pool_workers_started", project=version.project, version=version.version, pool=pool)

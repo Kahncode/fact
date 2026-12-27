@@ -60,6 +60,13 @@ class _OwnTask:
             await self._task
         self._task.add_done_callback(self._ended)
 
+    def error(self) -> str | None:
+        """Return why the workers ended by themselves; None while they run."""
+        if not self._task.done():
+            return None
+        exc = None if self._task.cancelled() else self._task.exception()
+        return "they ended" if exc is None else str(exc) or type(exc).__name__
+
     def _ended(self, task: asyncio.Task[None]) -> None:
         if not task.cancelled() and (exc := task.exception()) is not None:
             project, version = stack_key(self._version)
@@ -81,6 +88,7 @@ class WorkerStacks:
     ) -> None:
         self._start, self._key = start, key
         self._stacks: dict[tuple[str, str], _OwnTask] = {}
+        self._failures: dict[tuple[str, str], str] = {}  # why the last start of a stack failed
 
     def running(self, version: ProjectWorkflows) -> bool:
         """Return whether this project's version has its workers: started, and not ended by a fatal error since."""
@@ -94,11 +102,36 @@ class WorkerStacks:
     async def start(self, version: ProjectWorkflows) -> None:
         """Start the version's workers; nothing is kept (all closed again) if they fail to start."""
         own = _OwnTask(self._start(version), version)
-        await own.started()
+        try:
+            await own.started()
+        except Exception as exc:
+            self.failed(version, exc)
+            raise
+        self._failures.pop(self._key(version), None)
         self._stacks[self._key(version)] = own
+
+    def failed(self, version: ProjectWorkflows, exc: Exception) -> None:
+        """Remember why the version's workers could not start."""
+        self._failures[self._key(version)] = str(exc) or type(exc).__name__
+
+    def failure(self, version: ProjectWorkflows) -> str | None:
+        """Return why the version has no workers running: its last start failed, or they ended; None for neither."""
+        return self._failure(self._key(version))
+
+    def project_failure(self, project: str) -> str | None:
+        """Return why a version of `project` has no workers running, if one says."""
+        keys = [k for k in (*self._failures, *self._stacks) if k[0] == project]
+        return next((why for k in keys if (why := self._failure(k)) is not None), None)
+
+    def _failure(self, key: tuple[str, str]) -> str | None:
+        if key in self._failures:
+            return self._failures[key]
+        stack = self._stacks.get(key)
+        return None if stack is None else stack.error()
 
     async def stop(self, version: ProjectWorkflows) -> None:
         """Stop this project's version's workers, and only those."""
+        self._failures.pop(self._key(version), None)
         stack = self._stacks.pop(self._key(version), None)
         if stack is not None:
             await stack.aclose()
@@ -111,6 +144,8 @@ class WorkerStacks:
 
     async def reconcile(self, served: list[ProjectWorkflows]) -> None:
         """Start again the workers of each served version that has none; a failure is logged, tried next round."""
+        wanted = {self._key(version) for version in served}
+        self._failures = {key: why for key, why in self._failures.items() if key in wanted}
         for version in served:
             if self.running(version):
                 continue
