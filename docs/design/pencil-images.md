@@ -39,6 +39,8 @@ The masks are committed beside the code that shows them, in git LFS like every i
 
 Every build that uses the masks gets the real files, whether or not its checkout fetched LFS. CI's `site` job checks out with LFS. The other builds fill the pointers themselves from GitHub's LFS batch API, each file checked against its size and SHA-256: the site's `prebuild` (`site/scripts/lfs-fetch.ts`) and the api image's `lfs` stage (`deploy/api/lfs_fetch.py`).
 
+A mask is never edited by hand: CI's `lint` job fails when a committed mask does not match its source (`scripts/pencil_masks.py --check`).
+
 The site has a fetch script of its own so that a Cloudflare build needs no Python and no path outside `site/`.
 
 ### When the masks are made

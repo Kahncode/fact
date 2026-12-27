@@ -39,6 +39,7 @@ fact's sandbox image already has the last three. A test never downloads them: wi
 - A package runs its own tests and its dependents': `core` runs all six, `sdk` also runs `worker`. A changed test file runs itself, and `scripts/` its own tests.
 - Anything else outside docs (`pyproject.toml`, `uv.lock`, `conftest.py`, `.fact/`) runs the full suite.
 - `web/`, `api/openapi.json` and `core/src/fact/core/rootless_docker/` (the setup steps the UI shows) run `pnpm lint:fix`, `format`, `typecheck` and `test` in `web/`.
+- A committed pencil mask (`web/public/brand/pencil/`, `site/src/assets/pencil/`) runs `pencil_masks.py --check`.
 - Any change but docs runs `file_lengths.py`, last.
 
 It prints each command as `$ ...`, and a failure does not stop the others. Its `lint` fixes what it can; CI's never fixes. Put the mode before `--paths`, which takes every argument after it.
@@ -99,7 +100,7 @@ CI fails on a stale generated file, the site's figures aside. Never edit one by 
 
 Move fact's [version](development.md#versions) before `sdk_snapshot.py`: it refuses while the version has not moved far enough. Run `agent_docs.py` last, after the other snapshots, which it reads.
 
-The pre-commit hook runs `pencil_masks.py` when a source or the script changes, and fails when a mask changed: commit again with the masks.
+The pre-commit hook runs `pencil_masks.py` when a source or the script changes, and fails when a mask changed: commit again with the masks. It does not run when only a mask changes: `scripts/check.py lint` and CI's `lint` job check that each mask matches its source.
 
 ## Run the factory
 
@@ -157,6 +158,8 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | Migrate the factory database to head and exit | `uv run python -m fact.core.migrate` |
 | Build the API image | `docker build -f docker/api.Dockerfile -t fact-api .` |
 | Check the built API image | `uv run --no-project python scripts/image_smoke.py fact-api` |
+| Build the demo image | `docker build -f docker/demo.Dockerfile -t fact-demo .` |
+| Check the built demo image, on a tiny bundle the check writes | `uv run --no-project python scripts/image_smoke.py --demo fact-demo` |
 
 An API migrates its database when it starts, so never point one at the running factory's data folder. To try a change on real data, copy the database into a folder of its own and set `FACT_DATA_DIR` to it.
 
