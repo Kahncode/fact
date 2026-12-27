@@ -1,12 +1,13 @@
 """
 A project's `runner_problem` cases: one per runner of its pools that has one (`fact.api.project_problems`, case 5).
 
-A runner held because no version of the project runs on it (`not_running_hold`) is not one while GitHub refuses fact
-the project's repository: `access_refused` says why, and the runner's own hold would only point at its log.
+A runner still loading the project (`ServingState.LOADING`) is no problem. One whose load failed (`FAILED`, or a runner
+sending no state held by `not_running_hold`) is not one while GitHub refuses fact the project's repository:
+`access_refused` says why.
 """
 
 from fact.api.project_problem_model import ProblemCase, ProblemState, ProjectProblem, problem_of, refusal_of
-from fact.core.capacity import RunnerSeen, not_running_hold
+from fact.core.capacity import RunnerSeen, ServingState, not_running_hold
 from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.models import Notification
 from fact.core.refusals import MACHINE_REFUSED
@@ -22,7 +23,6 @@ MACHINE_PROBLEM = "it cannot load the project"
 
 def runner_problems(state: ProblemState, *, access_refused: bool = False) -> list[ProjectProblem]:
     """One problem per machine of the project's pools that has one: its refusals first, else what its heartbeat says."""
-    explained = not_running_hold(state.project) if access_refused else None
     if not state.pools:
         return []
     refused: dict[str, Notification] = {}
@@ -32,18 +32,23 @@ def runner_problems(state: ProblemState, *, access_refused: bool = False) -> lis
     # each machine under the first pool that lists it: a runner serving several of them is one machine
     pool_of: dict[str, str] = {}
     held: dict[str, RunnerSeen] = {}
+    loading: set[str] = set()
     for pool in state.pools:
         for runner in pool.runners:
             pool_of.setdefault(runner.machine_id, pool.pool)
-            if runner.hold and not state.quiet:  # a runner holds a pool whose project it does not serve
+            if runner.serving_state == ServingState.LOADING:
+                loading.add(runner.machine_id)
+            elif runner.hold and not state.quiet:  # a runner holds a pool whose project it does not serve
                 held.setdefault(runner.machine_id, runner)
-    working = set(pool_of) - set(held) - set(refused)
+    working = set(pool_of) - set(held) - set(refused) - loading
     severity = NotificationSeverity.WARNING if working else NotificationSeverity.ERROR
     after = (
         " The project's other runners carry on." if working else " Nothing in this project runs on it in the meantime."
     )
     found = []
-    shown = {machine for machine, runner in held.items() if runner.hold != explained}
+    shown = {
+        machine for machine, runner in held.items() if not (access_refused and _cannot_load(state.project, runner))
+    }
     for machine in sorted(set(refused) | shown):
         if (item := refused.get(machine)) is not None:
             cause = item.dedupe_key.rsplit(":", 1)[-1]
@@ -68,6 +73,11 @@ def runner_problems(state: ProblemState, *, access_refused: bool = False) -> lis
     # a refused machine no pool lists now: its refusal names no pool, the project's first stands for it
     first = state.pools[0].pool
     return [p.model_copy(update={"pool": pool_of.get(p.machine_id or "", first)}) for p in found]
+
+
+def _cannot_load(project: str, runner: RunnerSeen) -> bool:
+    """Whether the runner holds only because it could not load the project."""
+    return runner.serving_state == ServingState.FAILED or runner.hold == not_running_hold(project)
 
 
 def _machine_of(item: Notification) -> str | None:

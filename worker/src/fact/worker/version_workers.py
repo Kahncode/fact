@@ -154,6 +154,12 @@ class VersionWorkers:
         found = [v for v in self.on_pools.values() if v[0].project == pool_owner(pool)]
         return all(stacks.running(on_pool(v, pool, self.machine)) for v, stacks in found)
 
+    def failure(self, pool: str) -> str | None:
+        """Return why a version of the pool's project has no workers on it, if its start or their end says."""
+        found = [v for v in self.on_pools.values() if v[0].project == pool_owner(pool)]
+        reasons = (stacks.failure(on_pool(v, pool, self.machine)) for v, stacks in found)
+        return next((why for why in reasons if why is not None), None)
+
     def scripts_missing(self, pool: str) -> list[str]:
         """Return the secrets the `Script` steps of the pool's project's versions running here need and it lacks."""
         found = [v for v, _ in self.on_pools.values() if v.project == pool_owner(pool)]

@@ -51,7 +51,7 @@ The Runners section has one card per pool the project declares. Only the project
 - how it runs the pool, Docker or Local, from its heartbeat;
 - its slots and those free;
 - how each harness the machine runs [signs in](connecting-a-runner.md#the-heartbeat), such as "Codex: missing";
-- its hold, such as "Docker is not running"; a runner unseen for 2 minutes shows Disconnected;
+- its hold, such as "Docker is not running"; Loading the project while its first load runs; why it failed to load or its workers stopped; a runner unseen for 2 minutes shows Disconnected;
 - the runs it holds, each a link;
 - **Remove**, a bin icon, which revokes its token; the runner drops the pool at its next call.
 
@@ -84,7 +84,7 @@ Why: on a server, the install and join lines alone fail, because an account, its
    - on a server, **Prepare the server**: one block of `sudo` commands, the only step with admin rights (below);
    - no such step for a machine that already runs a runner.
 3. **The command**: install fact at the factory's version, then `fact runner join` with a new pool token in it. On a server it comes after the switch to the runner's account, and installs uv first. A machine that already runs a runner gets the join line alone.
-4. **Waiting for your runner**: "Waiting for your runner to connect. It takes about a minute once the commands are done.", with **Troubleshooting** folded under it for when nothing comes. It turns into "Connected: `<machine id>`" live, once the first heartbeat arrives. Its words speak of what the person sees (the runner connecting), never of the mechanism (heartbeats).
+4. **Waiting for your runner**: "Waiting for your runner to connect. It takes about a minute once the commands are done.", with **Troubleshooting** folded under it for when nothing comes. It turns into "Connected: `<machine id>`" live, once the first heartbeat arrives. Under it, while the runner loads the project: "Loading the project on it. Building a sandbox image takes a few minutes.", or why the load failed. Its words speak of what the person sees (the runner connecting), never of the mechanism (heartbeats).
 
 The terminal asks the rest: Docker or not, slots, harnesses and how each signs in ([what `join` asks](connecting-a-runner.md#what-join-asks)). The panel says so beside the command, and asks none of it itself.
 

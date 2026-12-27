@@ -7141,6 +7141,16 @@
             "title": "Runs",
             "type": "array"
           },
+          "serving_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServingState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shared": {
             "default": false,
             "title": "Shared",
@@ -10985,6 +10995,16 @@
             "title": "Runs",
             "type": "array"
           },
+          "serving_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServingState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shared": {
             "default": false,
             "title": "Shared",
@@ -11313,6 +11333,16 @@
             },
             "title": "Runs",
             "type": "array"
+          },
+          "serving_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServingState"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shared": {
             "default": false,
@@ -12184,6 +12214,16 @@
         ],
         "title": "ServedIn",
         "type": "object"
+      },
+      "ServingState": {
+        "description": "Why a runner holds a pool whose project it does not run (`fact.worker.serving_holds`).",
+        "enum": [
+          "loading",
+          "failed",
+          "stopped"
+        ],
+        "title": "ServingState",
+        "type": "string"
       },
       "SessionIn": {
         "properties": {

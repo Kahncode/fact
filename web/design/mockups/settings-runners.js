@@ -11,6 +11,8 @@
     build: ["build-01", "Runner 2", "Docker", 4, 3, true, [run("run_01JF3K7P", "Show merged PRs per day on Insights")], "8 s ago", "0.28.3", "Connected", "passed", ["Claude Code: api key", "Codex: api key"]],
     studio: ["studio-mac", "Runner 3", "Local", 2, 2, false, [], "30 s ago", "0.28.1", "Connected", "passed", ["Claude Code: api key", "Codex: missing"]],
     ci: ["ci-box", "Runner 4", "Docker", 2, 2, false, [], "5 s ago", "0.28.3", "Docker is not running", "waiting", ["Claude Code: api key"]],
+    fresh: ["new-pc", "Runner 7", "Docker", 2, 0, false, [], "4 s ago", "0.28.3", "Loading the project", "running", ["Claude Code: api key"]],
+    broke: ["full-disk", "Runner 8", "Docker", 2, 0, false, [], "9 s ago", "0.28.3", "it could not get the atlas project running, and tries again shortly: no space left on device", "failed", ["Claude Code: api key"]],
     old: ["old-laptop", "Runner 5", "Docker", 2, 0, false, [], "3 days ago", "0.27.4", "Disconnected", "queued", ["Claude Code: subscription"]],
   };
   const TOKEN = "Runner 6";
@@ -83,7 +85,7 @@
   const reconnect = () =>
     card(`<div class="stack" style="gap:12px"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><h2 style="font-size:18px;line-height:28px">Reconnect <span style="font-family:var(--font-mono);font-size:16px">old-laptop</span></h2>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close" })}</div><p style="font-size:14px">Last seen 3 days ago. Its token still works. Check that the machine is on and online, then start its runner there, signed in as the account the runner uses:</p>${P.copyBox("fact runner start", "the start command")}<p style="font-size:14px">Still disconnected after a minute? <code>fact runner status</code> says what it misses.</p><div class="row" style="flex-wrap:wrap">${btn("Set it up again", { size: "sm", icon: "retry", to: ["settings-connect", "Replacing a token"] })}<span class="fx-help">For a machine that was reset or lost its token: makes a new token, and this one stops working.</span></div></div>`);
 
-  const ALL = ["mbp", "build", "studio", "ci", "old"];
+  const ALL = ["mbp", "build", "studio", "ci", "fresh", "broke", "old"];
   const gpu = (n) => poolCard("gpu", { cap: 3 }, n);
   const STATES = {
     Connected: (n) => poolCard("docker", { keys: ["mbp", "build"], priority: 10 }, n) + gpu(n),

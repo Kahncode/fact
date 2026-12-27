@@ -67,14 +67,21 @@ test("Connect a runner shows the command with a new token once, then Connected a
   expect(within(panel).getByRole("status")).toHaveTextContent("Waiting for your runner to connect");
 
   state.pools = [
-    pool({ connections: [KRYOPC, STUDIO, { ...KRYOPC, token_id: 9, machine_id: "new-pc" }] }),
+    pool({
+      connections: [
+        KRYOPC,
+        STUDIO,
+        { ...KRYOPC, token_id: 9, machine_id: "new-pc", serving_state: "loading" },
+      ],
+    }),
   ];
   await expect.poll(() => hint).toBeDefined();
   hint?.();
 
   await expect
-    .poll(() => within(panel).getByRole("status").textContent)
+    .poll(() => within(panel).getAllByRole("status")[0]?.textContent)
     .toBe("Connected: new-pc, 2 slots.");
+  expect(panel).toHaveTextContent("Loading the project on it.");
   expect(state.calls).toEqual(["token Runner 4"]);
 });
 
