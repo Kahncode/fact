@@ -27,9 +27,9 @@ from fact.worker.activities.push_common import (
     Branch,
     Clone,
     last_attempt,
-    secret_refused,
+    push_checkpoint_branch,
 )
-from fact.worker.git_push import PushError, PushRejectedError, PushSecretError, push_branch, took
+from fact.worker.git_push import PushError, took
 from fact.worker.path_limit import refuse_outside
 from fact.worker.plan_changes import FileChange, work_changes
 from fact.worker.plan_land import commit_pending, stopped_merge
@@ -109,25 +109,10 @@ class PlanPushActivities(LandPlanActivities):
             if branch is None:
                 continue
             if branch.head not in known and not branch.on_default:
-                step.log(f"## {branch.repo.full_name}: {branch.name} at {branch.head[:12]}")
-                try:
-                    pushed[branch.repo.full_name] = await push_branch(
-                        branch.git,
-                        branch.name,
-                        url=self._runner.remote_url(branch.repo.full_name),
-                        default_branch=branch.repo.default_branch,
-                        token=token,
-                        log=step.log,
-                        held=held,
-                        found=step.pushed_secrets.extend,
-                    )
-                except PushRejectedError as exc:
-                    foreign = f"{branch.repo.full_name}: {exc}; the branch was taken over"
-                    step.log(foreign)
-                    step.finish(StepOutcome.NEEDS_HUMAN, foreign, outputs={"pushed": pushed, "foreign": foreign})
-                    return CheckpointResult(pushed=pushed, recorded=True, foreign=foreign)
-                except PushSecretError as exc:
-                    return secret_refused(branch.repo.full_name, exc, pushed, step)
+                url = self._runner.remote_url(branch.repo.full_name)
+                ended = await push_checkpoint_branch(branch, pushed, step, url=url, token=token, held=held)
+                if ended is not None:
+                    return ended
             started = time.monotonic()
             changes += await work_changes(clone.git, clone.repo.full_name, clone.repo.default_branch)
             step.log(f"read the work branch's changes in {took(started)}")
