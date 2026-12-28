@@ -18,7 +18,7 @@ from fact.api.auth.access import NEEDS, RANK, Action, Viewer, lists_unaddressed
 from fact.api.authors import author_name
 from fact.api.project_problem_items import is_problem
 from fact.api.project_problem_rows import to_fix
-from fact.api.push.checks import ASKING_TYPES
+from fact.api.push_checks import ASKING_TYPES
 from fact.core.access_models import User
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage

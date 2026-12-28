@@ -27,7 +27,7 @@ to-read list; the comparison, once a day per repository (`fact.api.sync.compare`
 adds those GitHub did not list. The pass then reads what is due on the list of those repositories
 (`fact.api.sync.read_list`), so the actions see the mirror current. No closed task is read on a schedule.
 
-Each save writes what differs with what it moves on other tasks, in one transaction (`fact.api.mirror.save`): the pass
+Each save writes what differs with what it moves on other tasks, in one transaction (`fact.api.mirror_writes.save`): the pass
 reads what is due and what changed, never the whole mirror. The time box is checked between pages and batches, so
 a pass may overrun it by one request; what it did not reach, the next pass goes on with (the saved cursors, the
 list). Each step's failure is logged and the pass goes on with the next one.

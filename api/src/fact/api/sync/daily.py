@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run_files import delete_old_files
-from fact.api.webhooks.deliveries import prune_deliveries
+from fact.api.webhook_deliveries import prune_deliveries
 from fact.core.db import changed_rows
 from fact.core.logging import get_logger
 from fact.core.task_mirror_models import SyncLease

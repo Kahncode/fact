@@ -29,7 +29,7 @@ from fact.api.authors import author_of
 from fact.api.chat_answers import settle_chat
 from fact.api.filed_notifications import task_triaged
 from fact.api.mirror import store as mirror_store
-from fact.api.mirror.internal import internal_source, read_internal
+from fact.api.mirror_writes.internal import internal_source, read_internal
 from fact.api.routers.project_task_ready import _write_through
 from fact.api.routers.project_tasks import Session, _check_key, _read, _running, _source
 from fact.api.task_schemas import TaskOut

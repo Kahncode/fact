@@ -5,7 +5,7 @@ The `webhook` class: a delivery whose HMAC signature does not match its body is 
 A signed one is stored by its `X-GitHub-Delivery` id first, so a repeated delivery does nothing; then it is answered at
 once (202, GitHub waits 10 s at most) and handled after the response (`fact.api.webhooks.dispatch.handle`). The issues an
 issue event names go on the to-read list in the transaction that stores it, so none is lost once it is answered. A delivery whose
-handling failed is forgotten, so its redelivery is handled (`fact.api.webhooks.deliveries`).
+handling failed is forgotten, so its redelivery is handled (`fact.api.webhook_deliveries`).
 """
 
 import json

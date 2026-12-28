@@ -12,8 +12,8 @@ from typing import Any
 import httpx
 import pytest
 from db_conflicts import DEADLOCK, operational
-from fact.api.mirror import refresh
 from fact.api.mirror.store import find
+from fact.api.mirror_writes import refresh
 from fact.core.activity_inputs import ReportStatusInput
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers

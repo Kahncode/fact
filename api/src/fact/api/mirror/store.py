@@ -1,7 +1,7 @@
 """
 The task mirror's rows by key: find one or many, take one out, link runs to theirs, make a minimal one.
 
-Keys are matched case-insensitively. Issues read from GitHub are written by `fact.api.mirror.save`.
+Keys are matched case-insensitively. Issues read from GitHub are written by `fact.api.mirror_writes.save`.
 """
 
 from collections.abc import Iterable

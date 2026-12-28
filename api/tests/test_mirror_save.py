@@ -8,11 +8,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from fact.api.mirror import save
 from fact.api.mirror.issue import TRUSTED, Issue, Ref, Trust
 from fact.api.mirror.links import named_by_tasks, namers
 from fact.api.mirror.repos import SyncedRepos
-from fact.api.mirror.save import save_issues
+from fact.api.mirror_writes import save
+from fact.api.mirror_writes.save import save_issues
 from fact.core.models import Project, Run
 from fact.core.task_mirror_models import MirroredTask, TaskLink, TaskLinkType
 from fastapi import FastAPI

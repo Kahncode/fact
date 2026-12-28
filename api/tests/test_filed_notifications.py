@@ -7,7 +7,7 @@ from http import HTTPStatus
 import pytest
 from fact.api.mirror.issue import Issue
 from fact.api.mirror.repos import SyncedRepos
-from fact.api.mirror.save import save_issues
+from fact.api.mirror_writes.save import save_issues
 from fact.api.notification_resolve import run_created
 from fact.api.notification_sweep import resolve_stale
 from fact.core.models import Run

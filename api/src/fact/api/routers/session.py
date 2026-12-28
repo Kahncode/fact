@@ -4,7 +4,7 @@ The UI's session, hosted or local (`docs/spec/access.md`, Auth).
 - `POST /api/v1/auth/session`: the Supabase Auth access token, as the Bearer token, is verified once against the
   project's JWKS (issuer, audience, expiry) and exchanged for the session cookie (`fact.api.auth.session`), once the
   account's `users` row is made (its GitHub identity read from Supabase Auth) and its roles are read from GitHub
-  (`fact.api.project_access.sign_in`); an account with no GitHub identity and no factory admin flag gets 403 and
+  (`fact.api.auth.admission`); an account with no GitHub identity and no factory admin flag gets 403 and
   no cookie
 - `GET /api/v1/auth/session` (`user`): whether the caller is signed in, and who (from the JWT's identity claims,
   carried in the cookie; all null for a local sign-in or a service token), and whether they are a factory admin (the
@@ -29,6 +29,7 @@ from typing import Annotated
 from fact.api import factory_halt, upgrade_hold
 from fact.api.auth import USER, AuthClass, Requires
 from fact.api.auth.access import is_factory_admin
+from fact.api.auth.admission import admit, read_identity
 from fact.api.auth.authenticator import BEARER, Caller
 from fact.api.auth.guard import INVALID, SIGNED_OUT, unauthorized
 from fact.api.auth.policy import signed_in
@@ -37,7 +38,6 @@ from fact.api.auth.supabase import InvalidJwtError
 from fact.api.deps import get_session
 from fact.api.factory_halt import HaltOut
 from fact.api.project_access.own import refresh_own
-from fact.api.project_access.sign_in import admit, read_identity
 from fact.api.upgrade_hold import UpgradeHoldOut
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel

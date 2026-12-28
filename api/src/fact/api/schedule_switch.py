@@ -11,8 +11,8 @@ before it as missed (`fact.api.missed_fires`).
 from datetime import UTC, datetime
 
 from fact.api.mirror.compute import has_label
-from fact.api.mirror.internal import internal_source
 from fact.api.mirror.store import find
+from fact.api.mirror_writes.internal import internal_source
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal
 from fact.core.tasks.github_fields import PLANNED_LABEL

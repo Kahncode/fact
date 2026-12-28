@@ -12,9 +12,9 @@ from fact.api.mirror import store
 from fact.api.mirror.compute import seen
 from fact.api.mirror.conflicts import committed
 from fact.api.mirror.derived import refresh
-from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.links import load_links, references
 from fact.api.mirror.repos import SyncedRepos
+from fact.api.mirror_writes.hydrate import hydrate
 from fact.core.github.app import GitHubApp
 from fact.core.task_mirror_models import MirroredTask
 from sqlalchemy.ext.asyncio import AsyncSession

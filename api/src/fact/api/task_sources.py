@@ -8,7 +8,7 @@ An internal task's (`fact:<project>/<name>`) is the mirror's own rows, any other
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fact.api.mirror.internal import internal_source
+from fact.api.mirror_writes.internal import internal_source
 from fact.api.task_ref import project_tasks
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef

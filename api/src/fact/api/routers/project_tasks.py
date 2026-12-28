@@ -9,7 +9,7 @@ write the project: anyone else reads the mirror alone, and a task it lacks is 40
 person (`fact.api.task_needs`). A task is `running` while fact has a run of it queued, running or waiting. Mark ready adds `fact:ready` (dropping
 `fact:planned`) and Release removes `fact:needs-human` (the hold) through the task source, then each hydrates the issue
 into the mirror (best effort), as every write-back does. An internal task (`fact:<project>/<name>`, a scheduled task) is
-read and released on its mirror row, its source (`fact.api.mirror.internal`); Mark ready turns a scheduled task on
+read and released on its mirror row, its source (`fact.api.mirror_writes.internal`); Mark ready turns a scheduled task on
 (`fact.api.schedule_switch`), and its schedule makes it due; its page carries its schedule
 (`fact.api.task_schedules`). Keys go in the path with their `#` sent as `%23`.
 """
@@ -28,9 +28,9 @@ from fact.api.benchmark_eligibility import can_add
 from fact.api.deps import get_session
 from fact.api.lookups import ref_or_404
 from fact.api.mirror import store as mirror_store
-from fact.api.mirror.internal import read_internal
-from fact.api.mirror.refresh import rehydrate
 from fact.api.mirror.repos import synced_repos
+from fact.api.mirror_writes.internal import read_internal
+from fact.api.mirror_writes.refresh import rehydrate
 from fact.api.projects import registered
 from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_outputs import outputs_by_run

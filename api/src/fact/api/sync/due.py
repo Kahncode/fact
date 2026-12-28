@@ -38,7 +38,7 @@ class Found:
 
     project: bool  # a project is due
     listed: bool  # an issue on the to-read list is (`fact.api.mirror.to_read`)
-    push: bool  # a check on people's devices is (`fact.api.push.checks`)
+    push: bool  # a check on people's devices is (`fact.api.push_checks`)
 
 
 async def look(session: AsyncSession, now: datetime) -> Found:

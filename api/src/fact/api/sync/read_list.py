@@ -27,9 +27,9 @@ from fact.api.mirror.conflicts import committed, is_conflict
 from fact.api.mirror.graphql import BATCH, Wanted, read_batch, read_one
 from fact.api.mirror.issue import Issue
 from fact.api.mirror.repos import SyncedRepos, learn, link_repos, synced_repos
-from fact.api.mirror.save import Saved, save_issues
 from fact.api.mirror.to_read import Listed
 from fact.api.mirror.trust import judge
+from fact.api.mirror_writes.save import Saved, save_issues
 from fact.api.projects import registry
 from fact.api.sync.budget import Budgets
 from fact.api.sync.github import repo_client
