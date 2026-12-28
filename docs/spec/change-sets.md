@@ -144,6 +144,8 @@ The PR merges once it is approved and CI is green with that job included. While 
 
 fact merges through its GitHub App, with no agent, once CI is green on exactly the commit being merged. It merges the PRs in the project's recorded repository order. A change set merged this way notifies no one.
 
+The merge is a step of the run, `merge`, after the wait for review: fact merges an approved PR too. It shows the PRs with their links, the merge method and the result. A merge that did not happen did not pass, and the step says why: the check that is not green, the head that moved, or what GitHub answered. Each new merge in a run is a new attempt. The step's outcome decides nothing: what follows depends on the reason alone, and a refused merge does not end the run by itself. A merge a person makes on GitHub is no step, since the run did not do it.
+
 | GitHub refuses because | What follows |
 | --- | --- |
 | The PR is out of date or conflicts | Take the base, push, wait for CI, classify again, merge again: at most twice |

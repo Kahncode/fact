@@ -26,6 +26,8 @@ test("before any run the graph has the ways back the workflow declares", () => {
     "address->lint",
     "fix_ci->open_pr",
     "review_reply->implement",
+    "sync_base->wait_for_ci",
+    "resolve_conflicts->wait_for_ci",
   ]);
   expect(edges(graph, "next")).toContain("review->learn"); // past the alternative step between them
   expect(edges(graph, "stem")).toContain("review->address");

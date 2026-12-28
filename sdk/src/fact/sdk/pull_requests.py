@@ -61,6 +61,7 @@ PUSH_STAGE = "push"
 OPEN_PR_STAGE = "open_pr"
 CI_STAGE = "wait_for_ci"
 FIX_CI_STAGE = "fix_ci"
+MERGE_STAGE = "merge"
 CI_TIMEOUT = timedelta(minutes=60)  # give up on checks still running after this long
 CI_POLL = timedelta(seconds=30)  # between two polls of the wait for CI: a workflow timer a webhook cuts short
 
@@ -224,13 +225,20 @@ class PullRequestSteps(Component):
 
         `out_of_date`: the PR conflicts with or is behind its base, which `sync_with_base` fixes; `refused`: anything
         else (branch protection, the head moved on), so wait for a person. Once merged, `merged_by_fact` is set and
-        the run's end notifies no one.
+        the run's end notifies no one. Each call is the next attempt of the stage `merge`, whose step did not pass
+        unless every PR merged; its outcome decides nothing here, the result does.
         """
         if not prs:
             return "refused"
         run = self.run
-        spec = MergeChangeSetInput(run_id=run.input.run_id, prs=list(prs), method=method)
+        attempt = run.next_attempt(MERGE_STAGE)
+        spec = MergeChangeSetInput(
+            run_id=run.input.run_id, prs=list(prs), method=method, stage_id=MERGE_STAGE, attempt=attempt
+        )
         merged: MergeResult = await run.activity(MERGE_CHANGE_SET, spec, str)  # ty: ignore[invalid-assignment] - the activity returns a `MergeResult`, which is no class to ask for
+        run.human.note_outcome(
+            MERGE_STAGE, attempt, StepOutcome.PASSED if merged == "merged" else StepOutcome.FAILED_ERROR
+        )
         run.merged_by_fact = run.merged_by_fact or merged == "merged"
         if merged == "merged":
             run.fact_merged |= {(pr.repo, pr.number) for pr in prs}

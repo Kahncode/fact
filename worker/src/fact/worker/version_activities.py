@@ -124,7 +124,7 @@ def _control_activities(c: _Control) -> list[Activity]:
         conversation.request_review,
         conversation.app_slug,
         AnswerWaitActivities(github).wait_for_answer,
-        MergeActivities(for_merge(github)).merge_change_set,
+        MergeActivities(for_merge(github), reporter).merge_change_set,
         plan_pr.open_plan_pr,
         plan_pr.merge_plan_pr,
         control.record_run_started,
