@@ -255,6 +255,10 @@ A tile with runs behind it (`drill`: Insights' Runs, Needed a human, Auto merged
 
 A label that needs explaining takes a `hint`: a dotted underline, its tooltip on hover and focus.
 
+### Meter
+
+`ui/meter`. How much of a limit is used, such as the daily budget: a thin `sage` bar on a sunken track, `status-failed` once the limit is reached. The words above it say the numbers; the bar never stands alone.
+
 ### KeyValue
 
 `ui/key-value`. A list of facts, such as the task sidebar: a group title (Label style), then rows with the muted key left and the mono value right.

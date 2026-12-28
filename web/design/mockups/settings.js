@@ -1,72 +1,37 @@
-// Settings: a project's Settings tab, an admin's (web/src/routes/settings.tsx, components/settings/): its config, read
-// from its home's .fact/ and shown read-only, one section after another, then its runners and the Danger zone. The
-// sections with states of their own are screens of their own: settings-repositories, -runners, -connect, -danger.
+// Settings: a project's Settings tab, an admin's (web/src/routes/settings.tsx, components/settings/): its runners and
+// repositories first, then a short look at the config read from its home's .fact/, then the Danger zone. The sections
+// with states of their own are screens of their own: settings-repositories, -runners, -connect, -danger.
 (() => {
   const P = SETTINGS_PARTS;
-  const WF = ".fact/workflows/standard.yaml";
 
-  function general(n) {
-    const tracker = `GitHub Issues on <code>acme/atlas</code>`;
-    const pairs = [["Name", mono(DATA.project)], ["Task tracker", tracker], ["fact versions", mono(">=0.28")], ["Plan workflow", mono("plan")], ["Agent harnesses", "In each workflow's code"]];
-    return P.section("General", P.fields(pairs, n), P.pen());
-  }
-
-  const REPOS = [
-    ["acme/atlas", "home · main", ["setup: pnpm install", "lint: pnpm lint", "test: pnpm test"]],
-    ["acme/atlas-docs", "docs · main", ["setup: uv sync", "build: uv run mkdocs build"]],
-  ];
-  function repositories() {
-    const row = ([name, line, commands]) => `<li class="stack" style="gap:6px"><span><code>${name}</code> <span class="fx-set-line" style="display:inline">${line}</span></span>${P.codeList(commands)}</li>`;
-    return P.section("Repositories", `<ul class="stack" style="gap:12px;margin:0;padding:0;list-style:none" aria-label="Repositories">${REPOS.map(row).join("")}</ul><a class="fx-set-link" href="#"${go("settings-repositories")}>Repository setup →</a>`, P.pen());
-  }
-
-  const STAGES = [
-    ["implement", "Claude Code", "Opus", "<code>.fact/prompts/implement.md</code>", P.unset],
-    ["checks", P.unset, P.unset, "<code>.fact/prompts/fix.md</code>", "3"],
-    ["review", "Claude Code", "Sonnet", "<code>.fact/prompts/review.md</code>", P.unset],
-    ["wait_for_ci", P.unset, P.unset, P.unset, "2"],
-  ];
-  function stages(n) {
-    if (n) return list(STAGES.map(([stage, harness, model, prompt, retries]) => ({ title: mono(stage), facts: [harness, model, prompt, `retries ${retries}`].filter((x) => x !== P.unset && x !== `retries ${P.unset}`) })));
-    return table(["Stage", "Harness", "Model", "Prompt", ["Retries", "num"]], STAGES.map(([stage, ...rest]) => [`<code>${stage}</code>`, ...rest]));
-  }
-  const wfHead = (name, path, from) =>
-    `<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3>${name} <code class="cap" style="font-size:14px;font-weight:400">${path}</code>${from ? ` <span class="cap" style="font-size:14px;font-weight:400">from fact's stock workflows</span>` : ""}</h3>${P.pen(path)}</div>`;
-  function workflows(state, n) {
-    const intro = P.line("Each workflow's file opens on GitHub with its pencil; edit the config with Edit on GitHub at the top of the page.");
+  const WORKFLOWS = [["standard", "Your own · a person merges", "standard.yaml"], ["plan", "fact's stock workflow", "plan.yaml"]];
+  function workflows(state) {
     const SHOWN = {
       "Workflows loading": () => loading("Loading the workflows…"),
       "Workflows error": () => errorBox("Could not load the workflows: the API did not answer."),
       "No workflow files": () => empty("folder", "No workflow files", "Where do we start?"),
     };
-    if (SHOWN[state]) return P.section("Workflows", intro + SHOWN[state](), P.pen());
-    const takes = P.fields([["Takes", P.codeList(["type:feature", "type:bug", "type:chore"])], ["Complexities", P.codeList(["trivial", "standard", "complex"])]], n);
-    const ship = `<section class="stack" style="gap:8px" aria-label="Change set ship"><h4 style="font:500 14px/20px var(--font-sans)">Change set <code>ship</code></h4>${P.fields([["Auto-merge", "Off"], ["Merge method", "squash"]], n)}</section>`;
-    const standard = `<article class="stack" style="gap:12px" aria-label="standard">${wfHead("standard", WF, false)}${takes}${stages(n)}${ship}</article>`;
-    const plan = `<article class="stack" style="gap:12px" aria-label="plan">${wfHead("plan", ".fact/workflows/plan.yaml", true)}${P.line("Every stage keeps its code's prompt and retries.")}</article>`;
-    return P.section("Workflows", intro + standard + plan, P.pen());
+    const row = ([name, about, file]) => `<li><div class="x"><b>${name}</b><small>${about}</small></div><a class="fx-set-link" href="#" style="font-family:var(--font-mono)">${file}${icon("external")}</a></li>`;
+    return P.section("Workflows", SHOWN[state] ? SHOWN[state]() : `<ul class="fx-setrows">${WORKFLOWS.map(row).join("")}</ul>`);
   }
 
-  function budget(state, n) {
+  function budget(state) {
+    if (state === "No budget") return P.section("Daily budget", `<p>$8.42 spent today <span class="fx-set-line" style="display:inline">No budget is set: no limit.</span></p>`);
     const reached = state === "Budget reached";
-    const pairs = [
-      ["Budget", "$25.00 a day"],
-      ["Spent today", `${reached ? "$25.38 of $25.00 (102%)" : "$8.42 of $25.00 (34%)"} <span class="fx-set-line" style="display:inline">since 00:00 UTC</span>`],
-      ["Unknown cost", "2 steps reported no cost: they count nothing"],
-      ["State", reached ? "Reached: no new task starts and runs hold until 00:00 UTC" : "Under the budget"],
-    ];
-    return P.section("Daily budget", P.fields(pairs, n));
+    const lifted = state === "Budget lifted";
+    const over = reached || lifted;
+    const line = reached ? "Reached: no new task starts and runs hold until 00:00 UTC." : lifted ? "Lifted for today by an admin." : "Resets at 00:00 UTC. Once it is reached, no new task starts and runs hold.";
+    return P.section("Daily budget", `<div class="stack" style="gap:8px"><p>${over ? "$25.38" : "$8.42"} of $25.00 spent today</p><div class="fx-meter ${reached ? "reached" : ""}" role="meter" aria-label="Daily budget spent"><i style="width:${over ? 100 : 34}%"></i></div>${P.line(line)}</div>`);
   }
-  const experiments = (n) => P.section("Experiments", P.fields([["implement-model", P.codeList(["opus 50%", "sonnet 50%"])], ["review-prompt", P.codeList(["short 30%", "long 70%"])]], n));
 
   /** The page's sections, in the app's order. */
   function sections(state, n) {
     if (state === "Config unreadable") {
       const noPool = P.factoryEmpty("No runner pool yet", `fact cannot read <code>${P.FILE}</code>, which declares the pools. Once it is fixed, connect a runner here.`, split("Fix with AI", { variant: "destructive", size: "sm", to: ["chat"] }));
-      return errorBox(`Could not read ${P.FILE}: line 14: mapping values are not allowed here`) + workflows("Workflows error", n) + P.runnersSection(noPool) + P.dangerZone({}, n);
+      return errorBox(`Could not read ${P.FILE}: line 14: mapping values are not allowed here`) + P.runnersSection(noPool) + P.repositories({}, n) + workflows("Workflows error") + P.dangerZone({}, n);
     }
     const runners = P.runnersSection(P.poolCard("docker", { keys: ["mbp", "build"] }, n));
-    return general(n) + repositories() + workflows(state, n) + runners + budget(state, n) + experiments(n) + P.dangerZone({}, n);
+    return runners + P.repositories({}, n) + budget(state) + workflows(state) + P.dangerZone({}, n);
   }
 
   const NOTE = {
@@ -97,8 +62,8 @@
     area: "Settings",
     name: "Settings",
     tab: "Settings",
-    note: "A project's configuration, read from its .fact/ in git and shown read-only: every change goes through GitHub, by hand or with AI edit. Only the project's admins open it.",
-    states: ["Default", "Refreshing from GitHub", "Could not refresh", "Edit in review", "Draft edit", "Starting AI edit", "AI edit error", "Config unreadable", "Workflows loading", "Workflows error", "No workflow files", "Budget reached", "Member or visitor", "Loading", "Error"],
+    note: "What an admin operates here, runners and repositories, then a short look at the configuration, which is code in .fact/: every change goes through GitHub, by hand or with AI edit. Only the project's admins open it.",
+    states: ["Default", "Refreshing from GitHub", "Could not refresh", "Edit in review", "Draft edit", "Starting AI edit", "AI edit error", "Config unreadable", "Workflows loading", "Workflows error", "No workflow files", "Budget reached", "Budget lifted", "No budget", "Member or visitor", "Loading", "Error"],
     desktop: (state) => draw(state, false),
     phone: (state) => draw(state, true),
   });

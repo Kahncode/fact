@@ -5140,25 +5140,6 @@
         "title": "LeftOutTask",
         "type": "object"
       },
-      "LineRange": {
-        "description": "Lines of a file, from 1, both included.",
-        "properties": {
-          "end": {
-            "title": "End",
-            "type": "integer"
-          },
-          "start": {
-            "title": "Start",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "start",
-          "end"
-        ],
-        "title": "LineRange",
-        "type": "object"
-      },
       "ManifestStage": {
         "description": "One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.\n\n`place` says where it stands in the graph. A stage on an alternative path `leaves_from` a stage of the main path and\n`returns_to` one; no `returns_to` means it goes further back, to its `loops_to`, or returns nowhere.",
         "properties": {
@@ -7875,13 +7856,6 @@
               }
             ],
             "title": "Settings Error"
-          },
-          "settings_lines": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/LineRange"
-            },
-            "title": "Settings Lines",
-            "type": "object"
           },
           "spend": {
             "anyOf": [
@@ -17026,16 +17000,6 @@
             "title": "Change Sets",
             "type": "array"
           },
-          "lines": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LineRange"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -17043,56 +17007,13 @@
           "path": {
             "title": "Path",
             "type": "string"
-          },
-          "stages": {
-            "items": {
-              "$ref": "#/components/schemas/WorkflowStageOut"
-            },
-            "title": "Stages",
-            "type": "array"
           }
         },
         "required": [
           "name",
-          "path",
-          "stages"
+          "path"
         ],
         "title": "WorkflowOut",
-        "type": "object"
-      },
-      "WorkflowStageOut": {
-        "properties": {
-          "max_fixes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Fixes"
-          },
-          "prompt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Prompt"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          }
-        },
-        "required": [
-          "stage"
-        ],
-        "title": "WorkflowStageOut",
         "type": "object"
       },
       "WorkflowStatus": {

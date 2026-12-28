@@ -307,28 +307,28 @@ A row opens in place on `paper-sunken`. A failed one is on the `status-failed` t
 
 ### SetupChecklist
 
-`repository-setup/setup-checklist`. One repository's setup checks, advice only, in a card. A row per check holds a small `StatusChip` (Passed `passed`, Advice `waiting`, Unknown `queued`; never failed), its title, its message and the GitHub page to change it on.
+`repository-setup/setup-checklist`. One repository's setup checks, advice only, in its row of Settings' Repositories. A row per check that did not pass holds its title (with a small `StatusChip` Unknown `queued` when fact could not read it; never failed), its message and the GitHub page to change it on. The passed checks are one muted line of names.
 
-The only action a row carries is fact's own **Sync labels** (secondary, small), on the labels row. Settings shows one section per repository.
+The only action a row carries is fact's own **Sync labels** (secondary, small), on the labels row.
 
-### RepositoryConfirmations
+### RepositoriesSection
 
-`settings/repository-confirmations`. Settings' **Repositories to confirm**, above Repository setup and only while one waits: a `Section` with one row per repository, its name in mono, whom it waits for, and **Confirm** (secondary, small, `confirm`).
+`settings/repositories-section`. Settings' **Repositories**: a card with one row per repository, its name in mono over its facts (small, muted), a small `StatusChip` (To confirm or `3 suggestions` `waiting`, unknown `queued`, All set `passed`) and a chevron. What it opens to sits under a rule at the left. A row that needs something starts open.
 
-For a viewer who is not an admin of that repository on GitHub, Confirm is disabled, with the API's reason both under the name and in its tooltip.
+A repository to confirm says whom it waits for, with **Confirm** (secondary, small, `confirm`). For a viewer who is not an admin of that repository on GitHub, Confirm is disabled, with the API's reason both under the words and in its tooltip.
 
 ### PoolCard
 
-`runners/pool-card`, `runners/runners-section`. Settings' **Runners** is a `Section` with the pencil to `.fact/project.yaml`, then one card per pool, the highest priority first. With several pools, a line says which one a run goes to.
+`runners/pool-card`, `runners/runner-rows`, `runners/runners-section`. Settings' **Runners** is a `Section` with one card per pool, the highest priority first. With several pools, a line says which one a run goes to.
 
 A card holds:
 
-- its name, a mono subsection, then its priority among the project's pools and its cap (small, muted: `Priority 10 · No limit on runs`, `Priority 0 · 3 runs at most`);
-- its status line in small `StatusChip`s: runners connected `passed`, or No runner connected `failed`; slots free; a pause `waiting`, with who set it;
-- **Pause** (destructive, `held`, opening an inline reason whose own Pause is destructive too) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
-- a `DataTable` of its runners, or the `factory` sketch's empty state with Connect a runner when there is none at all.
+- its name, a mono subsection, then its priority and its cap when set (small, muted: `Priority 10 · 3 runs at most`);
+- its status line in small `StatusChip`s: slots free, or No runner connected `failed`; a pause `waiting`, with who set it;
+- **Pause** (secondary, `held`, opening an inline reason whose own Pause is destructive) or **Resume** (secondary, `start`), small; **Connect a runner** (primary, small, `add`);
+- a row per runner, or the `factory` sketch's empty state with Connect a runner when there is none at all.
 
-The table has a row per runner: its machine id over its token's name, version and last seen (small, muted: `Runner 1 · 0.28.3 · seen 12 s ago`), Runs as (Docker or Local), slots, the runs it holds as links, how each harness signs in (one line each, `Claude Code: subscription`, a missing one a small `waiting` chip, `Codex: missing`), its state chip, and **Remove** (`ghost`, `icon-sm`, `delete`, named "Remove <machine id>", with a `Tooltip`). A token still waiting has its own row, with **Cancel** (`ghost`, `icon-sm`, `close`, the same way). The bin is no `destructive` fill: the card's Pause is its one red action, and a fill per row would compete with it.
+A runner's row has its machine id over its free slots (small, muted: `1 of 2 slots free`) and the runs it holds as links, a small `waiting` chip for a harness that cannot sign in (`Codex: missing`), its state chip, **Remove** (`ghost`, `icon-sm`, `delete`, named "Remove <machine id>", with a `Tooltip`) and a chevron. The chevron opens its name, Runs as (Docker or Local), its sign-ins, version and last seen, under a rule at the left. A token still waiting has its own row, with **Cancel** (`ghost`, `icon-sm`, `close`, the same way).
 
 ### OnboardingSteps
 

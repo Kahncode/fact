@@ -255,17 +255,17 @@ A benchmark task, a comparison, New comparison, an experiment and a scorer give 
 
 ## Settings
 
-Settings shows a project's config read-only, because it is code in the home's `.fact/`. Each section's pencil opens its file on GitHub at its lines, and the header edits `.fact/project.yaml` there or starts AI edit. A config fact cannot read shows its error.
+Settings starts with what an admin operates, runners and repositories, then shows a little of the project's config, read-only, because it is code in the home's `.fact/`. The header says so, and edits `.fact/project.yaml` on GitHub or starts AI edit. A config fact cannot read shows its error.
 
 In fact, AI edit's button starts the project's edit, or opens the one it has, going, a draft or in review. With the person's agent it gives a prompt and touches no edit.
 
-A repository named by the config but confirmed by no admin shows first. Confirm is on only for someone GitHub says is an admin of that repository.
+Each repository is a row (`settings/repositories-section`), joined by name from the project, its setup checks and the confirmations waiting. One that needs something starts open. Confirm is on only for someone GitHub says is an admin of that repository.
 
 The repository setup checklist is advice, read from GitHub, with a sync of the task repository's labels.
 
 ### Runners
 
-The Runners section lists the project's pools, the highest priority first, each with its priority, its cap (No limit on runs without one), its runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes. fact's own, for a [machine not set up for its work](runner-pools.md#runner-configuration-errors), shows what the machine lacks and how to fix it.
+The Runners section lists the project's pools, the highest priority first, each with its priority and its cap when set, its runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes. fact's own, for a [machine not set up for its work](runner-pools.md#runner-configuration-errors), shows what the machine lacks and how to fix it.
 
 While the project is [quiet](scheduler.md#a-quiet-project), its runners show as Idle whatever their last heartbeat said, with a line saying why, and their rows offer no reconnecting.
 

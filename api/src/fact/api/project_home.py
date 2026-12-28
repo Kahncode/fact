@@ -3,7 +3,7 @@ Read a project's `.fact/project.yaml` from its home repository on GitHub, throug
 
 New project asks whether a repository's default branch has the file (`has_project_file`, through
 `GET /api/v1/github/repositories/{owner}/{name}/config`), to hide the template's options for one that has. `GET /api/v1/projects/{project}` reads the project-wide settings the same way when the project has no local
-checkout (once, with the text its line ranges come from: `project_settings_text`). Its workflow files, with those of the
+checkout (`project_settings`). Its workflow files, with those of the
 base it extends, are `fact.api.workflow_files`'s.
 """
 
@@ -85,14 +85,12 @@ async def has_project_file(settings: Settings, home: str, app: GitHubApp | None 
     return True
 
 
-async def project_settings_text(
-    settings: Settings, ref: ProjectRef, app: GitHubApp | None = None
-) -> tuple[ProjectConfig, str]:
-    """Read the project-wide settings and the text they were parsed from: the checkout's file, else the home's."""
+async def project_settings(settings: Settings, ref: ProjectRef, app: GitHubApp | None = None) -> ProjectConfig:
+    """Read the project-wide settings: from its local checkout when it has one, else its home's default branch."""
     path = project_path(ref)
     if path is None:
         text = await _home_text(settings, ref.home, app)
-        return _parse_home(text, ref.home), text
+        return _parse_home(text, ref.home)
     file = path / FACT_DIR / PROJECT_FILE
     try:
         text = await asyncio.to_thread(file.read_text, "utf-8")
@@ -103,11 +101,6 @@ async def project_settings_text(
         msg = f"{file}: cannot read file: {exc}"
         raise HomeError(msg) from exc
     try:
-        return parse_project_config(text, str(file)), text
+        return parse_project_config(text, str(file))
     except ConfigError as exc:
         raise HomeConfigError(str(exc)) from exc
-
-
-async def project_settings(settings: Settings, ref: ProjectRef, app: GitHubApp | None = None) -> ProjectConfig:
-    """Read the project-wide settings: from its local checkout when it has one, else its home's default branch."""
-    return (await project_settings_text(settings, ref, app))[0]

@@ -66,7 +66,6 @@ export const PROJECT = {
   name: "acme",
   home_repo: "acme/home",
   repositories: [{ full_name: "acme/home", role: "app", default_branch: "trunk", merge_order: 0 }],
-  settings_lines: {},
 } as unknown as Schemas["ProjectDetail"];
 
 export interface State {

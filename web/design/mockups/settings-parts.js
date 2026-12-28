@@ -1,15 +1,12 @@
-// Settings' shared parts, for settings.js and settings-*.js: a section with its pencil, read-only fields, the page's
+// Settings' shared parts, for settings.js and settings-*.js: a section, read-only fields, the page's
 // header actions, the Danger zone's frame and rows, Connect a runner's steps, radio cards and copy boxes
 // (web/src/components/settings/, runners/). Each takes `n`, true in the narrow layout, where rows stack.
 const SETTINGS_PARTS = (() => {
   const FILE = ".fact/project.yaml";
 
-  /** A section's pencil: the file on GitHub at the section's lines. */
-  const pen = (path = FILE) => `<button class="fx-btn ghost icon-xs" aria-label="View ${path} on GitHub at this section" title="${path}">${icon("edit")}</button>`;
-  /** A settings section: its h2 and pencil, then its content in one card. */
-  const section = (title, body, action = pen()) => `<section class="fx-set-section"><div class="fx-set-h"><h2>${title}</h2>${action}</div>${card(body)}</section>`;
+  /** A settings section: its h2, then its content in one card. */
+  const section = (title, body) => `<section class="fx-set-section"><div class="fx-set-h"><h2>${title}</h2></div>${card(body)}</section>`;
   const fields = (pairs, n) => `<dl class="fx-fields ${n ? "narrow" : ""}">${pairs.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
-  const codeList = (items) => `<ul class="fx-codelist">${items.map((i) => `<li><code>${i}</code></li>`).join("")}</ul>`;
   const line = (html) => `<p class="fx-set-line">${html}</p>`;
   const link = (text, ext = true) => `<a class="fx-set-link" href="#">${text}${ext ? icon("external") : ""}</a>`;
   const unset = muted("—");
@@ -26,8 +23,10 @@ const SETTINGS_PARTS = (() => {
     const ai = split("AI edit", { variant: "default", size: "sm", pending, disabled: member, to: member ? undefined : ["chat"] });
     return github + current + (member ? tipped(ai, AI_EDIT_ADMINS) : ai);
   }
+  /** The line under the title: where the settings live and how to change them. */
+  const CODE = "Most settings are code, in the <code>.fact/</code> folder of <code>acme/atlas</code>. Use AI edit to change them, or edit them on GitHub.";
   /** The page's title and actions: `pageHead` wide; a heading over a wrapping row on a phone. */
-  const head = (actions, n, sub = "") =>
+  const head = (actions, n, sub = actions ? line(CODE) : "") =>
     n
       ? `<div class="stack" style="gap:12px"><h2 style="font-size:24px;line-height:32px">Settings</h2>${sub}<div class="row" style="flex-wrap:wrap">${actions}</div></div>`
       : pageHead("Settings", actions, sub);
@@ -58,5 +57,5 @@ const SETTINGS_PARTS = (() => {
   const factoryEmpty = (title, html, action = "") =>
     `<div class="fx-empty"><span class="fx-sketch" aria-hidden="true" style="width:117px;height:140px">${pencil("factory")}</span><p class="t">${title}</p><div class="d stack" style="align-items:center;gap:12px"><span>${html}</span>${action}</div></div>`;
 
-  return { FILE, pen, section, fields, codeList, line, link, unset, tipped, headActions, head, wrap, pausedBanner, dangerRow, danger, copyBox, steps, radioCards, factoryEmpty };
+  return { FILE, section, fields, line, link, unset, tipped, headActions, head, wrap, pausedBanner, dangerRow, danger, copyBox, steps, radioCards, factoryEmpty };
 })();

@@ -27,22 +27,6 @@ export function Field({ term, children }: { term: string; children: ReactNode })
   );
 }
 
-/** A list of short code values (paths, globs), or "none" when empty. */
-export function CodeList({ items }: { items: readonly string[] }) {
-  if (items.length === 0) {
-    return <span className="text-muted-foreground">none</span>;
-  }
-  return (
-    <ul className="flex flex-wrap gap-1.5">
-      {items.map((item) => (
-        <li key={item}>
-          <code className="rounded-md bg-muted px-1.5 py-0.5 text-sm">{item}</code>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** A settings section: a heading, an action beside it, then its content in a card. */
 export function Section({
   title,

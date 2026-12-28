@@ -4,8 +4,6 @@
 from http import HTTPStatus
 
 import pytest
-from fact.api.config_lines import section_lines
-from fact.api.schemas import LineRange
 from fact.core.github import FACT_LABELS
 from httpx import AsyncClient
 from settings_env import HOME, PROJECT_YAML, FakeGitHub, github  # noqa: F401 - fixtures
@@ -23,9 +21,6 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                 "name": "standard",
                 "path": ".fact/workflows/standard.yaml",
                 "base": None,
-                "stages": [
-                    {"stage": "checks", "prompt": "fix_checks", "max_fixes": 3},
-                ],
                 "change_sets": [  # from the code's declaration
                     {
                         "step": "ship",
@@ -33,13 +28,11 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                         "auto_merge": False,
                     }
                 ],
-                "lines": {"start": 1, "end": 4},  # the whole file, for its link on GitHub
             },
             {
                 "name": "hotfix",
                 "path": ".fact/workflows/standard.py",  # its code: it has no file of settings
                 "base": None,
-                "stages": [],
                 "change_sets": [
                     {
                         "step": "ship",
@@ -47,7 +40,6 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                         "auto_merge": False,
                     }
                 ],
-                "lines": None,
             },
         ],
     }
@@ -164,22 +156,3 @@ async def test_a_project_without_a_task_source_has_no_labels_to_sync(client: Asy
 
     assert answer.status_code == HTTPStatus.CONFLICT
     assert "names no task source" in answer.json()["detail"]
-
-
-@pytest.mark.usefixtures("github")
-async def test_each_setting_written_in_project_yaml_has_its_lines(client: AsyncClient) -> None:
-    lines = (await client.get("/api/v1/projects/remote")).json()["settings_lines"]
-
-    assert lines["repositories"] == {"start": 3, "end": 5}
-    assert lines["workflows"] == {"start": 9, "end": 10}
-    assert "experiments" not in lines  # left at its default: not written in the file
-
-
-def test_a_section_ends_before_trailing_blank_and_comment_lines() -> None:
-    text = "name: x\n\nplanning:\n  direct_paths: []\n\n# the budget\nbudget_usd_per_day: 5\n"
-
-    assert section_lines(text) == {
-        "name": LineRange(start=1, end=1),
-        "planning": LineRange(start=3, end=4),
-        "budget_usd_per_day": LineRange(start=7, end=7),
-    }

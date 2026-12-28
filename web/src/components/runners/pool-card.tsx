@@ -5,7 +5,7 @@ import { usePausePool, useResumePool } from "@/api/pool-queries";
 import { CodeSpans } from "@/components/code-spans";
 import { Icon } from "@/components/icons";
 import { OpenPanel, type Panel } from "@/components/runners/open-panel";
-import { RunnerTable, type OpenRunner } from "@/components/runners/runner-table";
+import { RunnerRows, type OpenRunner } from "@/components/runners/runner-rows";
 import { Empty } from "@/components/states";
 import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
@@ -14,18 +14,10 @@ import { Heading } from "@/components/ui/heading";
 import { Field, Input } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
 import { overLimit } from "@/lib/limits";
-import {
-  IDLE,
-  capLabel,
-  connectedLabel,
-  pauseLabel,
-  poolLoad,
-  poolName,
-  type Pool,
-} from "@/lib/runners";
+import { IDLE, pauseLabel, poolLimits, poolLoad, poolName, type Pool } from "@/lib/runners";
 
-// One pool of Settings' Runners section (docs/spec/ui-settings.md, Runners): its name, its priority and cap, its status line
-// (runners connected, slots free of total, or Idle while the project is quiet; its pause with who set it), Pause or Resume (no timer: a person's pause
+// One pool of Settings' Runners section (docs/spec/ui-settings.md, Runners): its name, its priority and cap when set, its status line
+// (slots free of total, No runner connected, or Idle while the project is quiet; its pause with who set it), Pause or Resume (no timer: a person's pause
 // lasts until a person resumes), Connect a runner, then its runners, or the empty state with the `factory` sketch. The
 // row of a token waiting to connect opens Connect a runner with a new token in its place; a Disconnected runner's opens
 // how to start it again.
@@ -39,17 +31,12 @@ function StatusLine({ pool, idle }: { pool: Pool; idle: boolean }) {
           {IDLE.label}
         </StatusChip>
       ) : load.connected > 0 ? (
-        <StatusChip size="sm" status="passed">
-          {connectedLabel(load.connected)}
+        <StatusChip size="sm" status={load.free > 0 ? "passed" : "queued"}>
+          {load.free} of {load.slots} slots free
         </StatusChip>
       ) : (
         <StatusChip size="sm" status="failed">
           No runner connected
-        </StatusChip>
-      )}
-      {!idle && load.connected > 0 && (
-        <StatusChip size="sm" status={load.free > 0 ? "passed" : "queued"}>
-          {load.free} of {load.slots} slots free
         </StatusChip>
       )}
       {pool.pause && (
@@ -133,7 +120,7 @@ function PauseButton({
   const resume = useResumePool(project, pool.name);
   if (!pool.pause) {
     return (
-      <Button variant="destructive" size="sm" writes onClick={onPause}>
+      <Button variant="secondary" size="sm" writes onClick={onPause}>
         <Icon name="held" />
         Pause
       </Button>
@@ -176,6 +163,7 @@ export function PoolCard({
   const [panel, setPanel] = useState<Panel>();
   const [pausing, setPausing] = useState(false);
   const name = poolName(pool.name);
+  const limits = poolLimits(pool);
   const empty = (pool.connections ?? []).length === 0 && (pool.waiting ?? []).length === 0;
   const idle = quiet && (pool.connections ?? []).length > 0;
   const reconnecting = pool.connections?.find(
@@ -196,11 +184,7 @@ export function PoolCard({
         <Heading level="subsection" className="font-mono">
           {name}
         </Heading>
-        {typeof pool.priority === "number" && (
-          <span className="text-sm text-muted-foreground">
-            Priority {pool.priority} · {capLabel(pool)}
-          </span>
-        )}
+        {limits && <span className="text-sm text-muted-foreground">{limits}</span>}
         <StatusLine pool={pool} idle={idle} />
         <span className="flex-1" />
         {!(pausing && !pool.pause) && (
@@ -263,18 +247,12 @@ export function PoolCard({
         </Empty>
       )}
       {!empty && (
-        <>
-          <RunnerTable
-            project={project}
-            pool={pool}
-            quiet={quiet}
-            onOpen={open ? undefined : openRow}
-          />
-          <p className="text-xs text-muted-foreground">
-            The bin removes a runner from this pool: its token stops working, and the runner drops
-            the pool within seconds.
-          </p>
-        </>
+        <RunnerRows
+          project={project}
+          pool={pool}
+          quiet={quiet}
+          onOpen={open ? undefined : openRow}
+        />
       )}
     </Surface>
   );

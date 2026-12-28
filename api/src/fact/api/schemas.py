@@ -8,13 +8,6 @@ from fact.core.scheduler import PoolLoad
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class LineRange(BaseModel):
-    """Lines of a file, from 1, both included."""
-
-    start: int
-    end: int
-
-
 class RepositoryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -81,9 +74,6 @@ class ProjectDetail(ProjectOut):
 
     settings: dict[str, Any] | None = None  # None when they cannot be read: `settings_error` says why
     settings_error: str | None = None
-    # where each top-level setting is written in `.fact/project.yaml` (`fact.api.config_lines`); a setting at its
-    # default is not written, so it has none; empty when the file cannot be read
-    settings_lines: dict[str, LineRange] = Field(default_factory=dict)
     # its own pools, keyed `<project>/<pool>`, the highest priority first: the order its runs are offered to them
     pools: list[PoolLoad] = Field(default_factory=list)
     spend: DaySpend | None = None  # its spend since 00:00 UTC against its `budget_usd_per_day` (`fact.api.budgets`)

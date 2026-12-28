@@ -7,7 +7,7 @@ An answer read from GitHub is kept in the process for `WORKFLOWS_TTL` seconds, p
 (anonymous ones on a public project included) cost no GitHub calls; losing it only costs speed.
 Each workflow also carries its `ChangeSet` steps' merge settings, read from its code's declarations
 (`fact.api.workflow_steps`); code that cannot be read leaves them out. A workflow its code declares with no file beside
-it is listed too, with its code's path and no stages.
+it is listed too, with its code's path.
 `POST /projects/{project}/github/check` mints an installation token for each of the project's repositories and says
 what the App reached (never the token), and on a `github` pool whether it can dispatch the runner workflow
 (`fact.api.github_runner_check`); `POST /projects/{project}/labels/sync` creates fact's labels on its task
@@ -28,7 +28,6 @@ from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
-from fact.api.config_lines import whole_file
 from fact.api.deps import get_session
 from fact.api.github_runner_check import GitHubRunnerCheck, runner_check
 from fact.api.lookups import project_or_404
@@ -36,7 +35,7 @@ from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import ref_of
 from fact.api.repository_confirmations import project_repositories
 from fact.api.routers.projects import project_out
-from fact.api.schemas import LineRange, ProjectOut
+from fact.api.schemas import ProjectOut
 from fact.api.workflow_files import WorkflowBase, WorkflowFiles, parse_workflows, workflow_files
 from fact.api.workflow_steps import SOURCE_SUFFIX, ChangeSetSettings, workflow_change_sets
 from fact.core.enums import ProjectVisibility
@@ -45,7 +44,7 @@ from fact.core.github import app as github_app
 from fact.core.github.pages import GitHubListTooLongError
 from fact.core.models import Project, Repository
 from fact.core.settings import Settings, project_path
-from fact.core.workflow_config import WORKFLOW_SUFFIX, WorkflowConfig
+from fact.core.workflow_config import WORKFLOW_SUFFIX
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -58,21 +57,13 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 WORKFLOWS_TTL = 180.0  # seconds a workflows answer read from a project's home on GitHub is reused
 
 
-class WorkflowStageOut(BaseModel):
-    stage: str  # a stage id
-    prompt: str | None = None  # `.fact/prompts/<prompt>.md`
-    max_fixes: int | None = None
-
-
 class WorkflowOut(BaseModel):
     name: str
     # its file, such as `.fact/workflows/standard.yaml`, in the home or its base's repository; its code when it has none
     path: str
     base: WorkflowBase | None = None  # the base the file comes from; None: the project's own
-    stages: list[WorkflowStageOut]  # as the file orders them
     # its `ChangeSet` steps as its code declares them: how each merges and classifies
     change_sets: list[ChangeSetSettings] = []
-    lines: LineRange | None = None  # the whole file's lines, for a link to it on GitHub; None when unreadable
 
 
 class ProjectWorkflows(BaseModel):
@@ -126,9 +117,8 @@ async def _public(app: github_app.GitHubApp, full_name: str) -> bool:
         return False
 
 
-def _workflow_out(files: WorkflowFiles, name: str, file: str, config: WorkflowConfig | None = None) -> WorkflowOut:
-    stages = [] if config is None else [WorkflowStageOut(stage=s, **c.model_dump()) for s, c in config.stages.items()]
-    return WorkflowOut(name=name, path=files.path_of(file), base=files.base_of(file), stages=stages)
+def _workflow_out(files: WorkflowFiles, name: str, file: str, change_sets: list[ChangeSetSettings]) -> WorkflowOut:
+    return WorkflowOut(name=name, path=files.path_of(file), base=files.base_of(file), change_sets=change_sets)
 
 
 @router.get("/projects/{project}/workflows", dependencies=[project("read", by_project(), anonymous=True)])
@@ -164,15 +154,11 @@ async def _read_workflows(settings: Settings, row: Project) -> ProjectWorkflows:
         return ProjectWorkflows(error=str(exc))
     code = workflow_change_sets(files.sources)
     workflows = [
-        _workflow_out(files, n, f"{n}{WORKFLOW_SUFFIX}", c).model_copy(
-            update={"lines": whole_file(files.configs[n]), "change_sets": code[n].change_sets if n in code else []}
-        )
-        for n, c in configs.items()
+        _workflow_out(files, n, f"{n}{WORKFLOW_SUFFIX}", code[n].change_sets if n in code else []) for n in configs
     ]
-    # a workflow with no file beside its code is valid (docs/spec/project-config.md): listed from its code, with no
-    # stage settings
+    # a workflow with no file beside its code is valid (docs/spec/project-config.md): listed from its code
     workflows += [
-        _workflow_out(files, n, f"{c.file}{SOURCE_SUFFIX}").model_copy(update={"change_sets": c.change_sets})
+        _workflow_out(files, n, f"{c.file}{SOURCE_SUFFIX}", c.change_sets)
         for n, c in sorted(code.items())
         if n not in configs
     ]

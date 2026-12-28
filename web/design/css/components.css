@@ -220,7 +220,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .fx-section-h h4 { font-size: 18px; line-height: 28px; } .fx-section-h h4 b { font: 700 16px var(--font-mono); }
 .fx-link-mono { font: 14px var(--font-mono); color: var(--sage-ink); text-decoration: none; } .fx-link-mono:hover { text-decoration: underline; }
-.fx-setup { list-style: none; margin: 0; padding: 0; } .fx-setup li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); } .fx-setup li:first-child { border-top: 0; padding-top: 0; } .fx-setup li:last-child { padding-bottom: 0; } .fx-setup .body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; } .fx-setup .msg { font-size: 14px; line-height: 20px; color: var(--ink-muted); } .fx-setup a { font-size: 14px; color: var(--sage-ink); text-decoration: none; } .fx-setup a:hover { text-decoration: underline; }
+.fx-meter { max-width: 320px; height: 6px; border-radius: 999px; background: var(--paper-sunken); overflow: hidden; } .fx-meter i { display: block; height: 100%; background: var(--sage); } .fx-meter.reached i { background: var(--status-failed); }
 .fx-ext { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--radius); color: var(--ink-muted); } .fx-ext:hover { background: var(--accent); color: var(--ink); }
 .fx-ext .fx-icon { width: 14px; height: 14px; }
 /* the tasks a step filed (step panel, `run/step-tasks`): a group title, then a card of rows: title link, key, tracker */

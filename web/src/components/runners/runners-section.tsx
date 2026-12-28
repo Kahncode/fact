@@ -7,16 +7,15 @@ import { projectPoolsQuery } from "@/api/pool-queries";
 import { projectProblemsQuery } from "@/api/queries";
 import { FixWithAi } from "@/components/needs-you/fix-with-ai";
 import { PoolCard } from "@/components/runners/pool-card";
-import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
+import { PROJECT_FILE } from "@/components/settings/edit-on-github";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Section } from "@/components/ui/heading";
 import { useAllowed } from "@/lib/access";
-import { spanOf } from "@/lib/github";
 import { RUNNERS_ANCHOR } from "@/lib/runners";
 
 // Settings' Runners section (docs/spec/ui-settings.md, Runners): one card per pool the project declares,
 // for its admins only (members, viewers and the public view never see it; `@/lib/access`). The pools are declared in
-// `.fact/project.yaml`, whose lines its pencil opens; the machines are connected from here. While that file does not
+// `.fact/project.yaml`; the machines are connected from here. While that file does not
 // read, no pool is known: the section says so and leads to Fix with AI, which needs no runner of the project's.
 
 /** No pool to connect a runner to, as fact cannot read the file that declares them: what fixes it. */
@@ -50,16 +49,10 @@ export function RunnersSection({ project }: { project: Schemas["ProjectDetail"] 
     }
   }, [loaded, hash]);
   if (!admin) return null;
-  const lines = spanOf([project.settings_lines?.pools]);
   return (
-    <Section
-      id={RUNNERS_ANCHOR}
-      title="Runners"
-      actions={<ViewOnGitHub project={project} path={PROJECT_FILE} lines={lines} />}
-    >
+    <Section id={RUNNERS_ANCHOR} title="Runners">
       <p className="text-sm text-muted-foreground">
-        The machines that run this project&apos;s tasks. Declared in <code>{PROJECT_FILE}</code>;
-        connected from here.
+        The machines that run this project&apos;s tasks.
         {(pools.data?.length ?? 0) > 1 &&
           " A run goes to the pool of highest priority that can take it."}
       </p>

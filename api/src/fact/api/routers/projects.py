@@ -29,14 +29,13 @@ from fact.api.auth.access import Viewer, access_of, listed_ids
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project
 from fact.api.budgets import now, spends
-from fact.api.config_lines import section_lines
 from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
 from fact.api.lookups import project_or_404
 from fact.api.missed_fires import mark_missed
 from fact.api.pool_loads import pool_loads
 from fact.api.project_delete import ProjectBusyError, delete_rows, forget_files, open_runs, publish
-from fact.api.project_home import HomeError, project_settings_text
+from fact.api.project_home import HomeError, project_settings
 from fact.api.project_problem_inbox import keep_soon
 from fact.api.project_problem_state import project_problems
 from fact.api.project_problems import ProjectProblem
@@ -129,15 +128,12 @@ async def get_project(project: str, request: Request, session: Session) -> Proje
     if is_onboarding(row):  # a name and a home: nothing of its `.fact/` is read
         return ProjectDetail(**out.model_dump())
     try:
-        config, text = await project_settings_text(request.app.state.settings, ref_of(row))
+        config = await project_settings(request.app.state.settings, ref_of(row))
     except HomeError as exc:
         return ProjectDetail(**out.model_dump(), settings_error=str(exc))
     pools = await pool_loads(session, project_pools(row.name, config))
     spend = (await spends(session, {row.name: config.budget_usd_per_day})).get(row.name)
-    lines = section_lines(text)
-    return ProjectDetail(
-        **out.model_dump(), settings=config.model_dump(mode="json"), settings_lines=lines, pools=pools, spend=spend
-    )
+    return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"), pools=pools, spend=spend)
 
 
 @router.get("/projects/{project}/problems", dependencies=[project("read", by_project(), anonymous=True)])
@@ -219,7 +215,7 @@ async def lift_budget(project: str, request: Request, session: Session, backgrou
     background.add_task(start_ready, state, project)
     background.add_task(keep_soon, state.settings, state.sessions, [project])
     try:
-        config, _ = await project_settings_text(state.settings, ref_of(row))
+        config = await project_settings(state.settings, ref_of(row))
     except HomeError:
         return None
     return (await spends(session, {project: config.budget_usd_per_day})).get(project)

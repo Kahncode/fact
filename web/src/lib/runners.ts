@@ -119,16 +119,15 @@ export function poolLoad(pool: Pool): { connected: number; free: number; slots: 
   };
 }
 
-/** The pool's cap on the runs going at once, or that it has none. */
-export function capLabel(pool: Pool): string {
+/** The pool's priority and its cap on the runs going at once, each only when set: a pool of neither says nothing. */
+export function poolLimits(pool: Pool): string {
   const cap = pool.max_concurrent_runs;
-  if (typeof cap !== "number") return "No limit on runs";
-  return `${String(cap)} ${cap === 1 ? "run" : "runs"} at most`;
-}
-
-/** "1 runner connected", "2 runners connected". */
-export function connectedLabel(count: number): string {
-  return `${String(count)} ${count === 1 ? "runner" : "runners"} connected`;
+  return [
+    pool.priority ? `Priority ${String(pool.priority)}` : "",
+    typeof cap === "number" ? `${String(cap)} ${cap === 1 ? "run" : "runs"} at most` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**
