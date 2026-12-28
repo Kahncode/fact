@@ -20,7 +20,7 @@ from fact.core.settings import CONFIG_VAR, reset_settings
 from typer.testing import CliRunner
 
 API = "https://app.example"
-TOKENS = {"tok-acme": "acme/docker", "tok-beta": "beta/box"}  # each token's pool
+TOKENS = {"tok-acme": "acme/docker", "tok-beta": "beta/box", "tok-gamma": "gamma/box"}  # each token's pool
 
 
 def docker_info(*security: str, os: str = "Debian GNU/Linux 13 (trixie)", **fields: bool) -> str:

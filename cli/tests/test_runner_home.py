@@ -180,12 +180,42 @@ def test_status_shows_each_pool_connected_or_not_its_runs_and_how_its_harnesses_
     assert "Runner: running" in lines
     assert "acme/docker: connected, docker, 1 run(s): r-1" in lines
     assert "beta/box: not connected, docker, 0 run(s)" in lines
-    assert "  Claude Code: subscription" in lines
-    missing = next(line for line in lines if line.startswith("  Codex: missing"))
+    assert "Claude Code: subscription" in lines
+    missing = next(line for line in lines if line.startswith("Codex: missing"))
     assert "fact runner configure" in missing
     assert any("missing: USAGE_TOKEN" in line and str(home / ".env") in line for line in lines)
     assert "Slots: 2, shared by its pools" in lines
-    assert any(line.startswith("Error reports: on") for line in lines)
+    assert "Error reports: on" in lines
+
+
+@pytest.mark.usefixtures("api", "started")
+def test_status_says_once_what_pools_share_and_under_a_pool_only_what_is_its_own(home: Path) -> None:
+    names = ["acme/docker", "beta/box", "gamma/box"]
+    for name in names:
+        _join("--pool", name, "--token", f"tok-{name.split('/')[0]}")
+    _beat(home, names)
+    path = home / HEARTBEATS_SUBDIR / "source.json"
+    beat = json.loads(path.read_text(encoding="utf-8"))
+    for pool in beat["pools"]:
+        own = pool["pool"] == "acme/docker"
+        pool["harness_sign_ins"] = {"claude-code": "api key" if own else "subscription", "codex": "subscription"}
+    path.write_text(json.dumps(beat), encoding="utf-8")
+    lock = DevLock(home / LOCK_NAME)
+    lock.acquire()
+    try:
+        lines = status_lines(Home(home))
+    finally:
+        lock.release()
+
+    assert sum("Docker: " in line for line in lines) == 1
+    assert lines[lines.index("Claude Code: subscription") :][:6] == [
+        "Claude Code: subscription",
+        "Codex: subscription",
+        "acme/docker: connected, docker, 0 run(s)",
+        "  Claude Code: api key",
+        "beta/box: connected, docker, 0 run(s)",
+        "gamma/box: connected, docker, 0 run(s)",
+    ]
 
 
 @pytest.mark.usefixtures("api", "started")
