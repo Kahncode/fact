@@ -804,6 +804,12 @@
     "policy": "runner(pool)"
   },
   {
+    "method": "PUT",
+    "path": "/api/v1/runner/projects/{project}/version-needs",
+    "class": "runner",
+    "policy": "runner(pool)"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/runner/refusals/resolve",
     "class": "runner",

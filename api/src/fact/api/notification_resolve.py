@@ -205,7 +205,8 @@ async def fell_quiet(session: AsyncSession, project_id: int) -> None:
     if await session.scalar(select(Project.id).where(Project.id == project_id, is_quiet())) is None:
         return
     held = Notification.dedupe_key.startswith(RUNNER_HELD, autoescape=True)
-    of_runners = or_(Notification.notification_type == NotificationType.NO_RUNNER, held)
+    of_pools = Notification.notification_type.in_((NotificationType.NO_RUNNER, NotificationType.SIGN_INS_DIFFER))
+    of_runners = or_(of_pools, held)
     await resolve(session, Notification.project_id == project_id, of_runners)
 
 

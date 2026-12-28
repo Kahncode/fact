@@ -15,6 +15,7 @@ from enum import StrEnum
 
 from fact.core.capacity import RunnerSeen
 from fact.core.enums import RunTrigger
+from fact.core.harness_needs import Needs
 from fact.core.pool_pause import PoolPause
 from fact.core.types import Priority
 from pydantic import BaseModel, ConfigDict, Field
@@ -39,6 +40,7 @@ class Hold(StrEnum):
     # every one is paused (`fact.core.pool_pause`): its runners' account is inside its usage reserve, or a person
     # paused it; `paused` is the project's
     POOL_PAUSED = "pool_paused"
+    HARNESS = "harness"  # none has the harnesses its run needs: a machine signs in to them, or one that does joins
     INCOMPATIBLE = "incompatible"  # its project's `fact` range excludes this fact version: the worker refuses it
     # a factory problem refuses its project (a runner pool the factory lacks, a `fact` range only a newer fact
     # satisfies): no change in the project fixes it, whoever runs the factory does (its card is on Home)
@@ -77,6 +79,8 @@ class ReadyTask(_Model):
     # when a scheduled start called its `route` hook, whose answer it still waits for (`fact.api.kept_routes`); no hold:
     # the task keeps its turn, and `start_next` reads the answer
     route_called_at: datetime | None = None
+    # what the workflow its run takes needs, once known (it names it, or `route` last chose it); empty: any pool
+    needs: Needs = ()
     incompatible: str = ""  # why this fact cannot run its project (`project_config.incompatible`), with INCOMPATIBLE
 
 
@@ -114,6 +118,7 @@ class SlotRequest(_Model):
     created_at: datetime | None = None
     built_in: bool = False  # its workflow is fact's own, which a `github` pool's job never serves
     kept_pool: str | None = None  # the key of the one pool it runs on; None: any of its project's
+    needs: Needs = ()  # the harnesses its sessions run on, by its own version; empty: any pool
 
     def held_by(self, pause: PoolPause) -> bool:
         """Whether `pause` holds the run (`PoolPause.holds`); always one kept to its pool, which waits for it."""
@@ -127,6 +132,7 @@ class BackgroundRun(_Model):
     task_key: str
     trigger: RunTrigger  # `score` or `benchmark`
     kept_pool: str | None = None  # the key of the one pool it runs on, a comparison's setup's; None: by priority
+    needs: Needs = ()  # as `ReadyTask.needs`
 
 
 class BackgroundTurn(_Model):

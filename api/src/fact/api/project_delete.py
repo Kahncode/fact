@@ -40,7 +40,7 @@ from fact.core.score_models import RunScore, ScoringRunTarget
 from fact.core.scorers import ScorerRow
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor, TaskToRead
-from fact.core.version_models import UpgradeRestart
+from fact.core.version_models import UpgradeRestart, VersionNeeds
 from sqlalchemy import Delete, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -111,6 +111,7 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     deleted.token_ids = await revoke_project(session, project.name)
     await _bulk(session, delete(ProjectAccess).where(ProjectAccess.project_id == project.id))
     await _bulk(session, delete(PushCheck).where(PushCheck.project_id == project.id))
+    await _bulk(session, delete(VersionNeeds).where(VersionNeeds.project_id == project.id))
     await _bulk(session, delete(AuditEntry).where(AuditEntry.project_id == project.id))
     await _bulk(session, delete(Repository).where(Repository.project_id == project.id))
     await _bulk(session, delete(Project).where(Project.id == project.id))

@@ -12,18 +12,18 @@ STEP.__set_name__(object, "plan")  # as a workflow's class attribute `plan`
 
 
 @pytest.mark.parametrize(
-    ("picked", "drafted", "missing", "opens"),
+    ("picked", "drafted", "off", "opens"),
     [
         (None, None, {}, "Opus"),  # a new chat: the default
         ("GPT", None, {}, "GPT"),  # picked before the first message
         (None, "Sonnet", {}, "Sonnet"),  # a draft resumes on its own pick
         ("Opus", "Sonnet", {}, "Opus"),  # a new model on the draft's harness
         ("GPT", "Sonnet", {}, "Sonnet"),  # another harness cannot resume the draft's session
-        ("GPT", None, {"GPT": ["CODEX_API_KEY"]}, "Opus"),  # its secret is missing
+        ("GPT", None, {"GPT": "No runner pool has Codex"}, "Opus"),  # no pool can run it
     ],
 )
 def test_the_first_turn_runs_on_the_pick_the_draft_s_or_the_default(
-    picked: str | None, drafted: str | None, missing: dict[str, list[str]], opens: str
+    picked: str | None, drafted: str | None, off: dict[str, str], opens: str
 ) -> None:
     saved = SavedSession(run_id="r-0", stage_id="plan", session_id="s-0", choice=drafted) if drafted else None
     run = RunInput(
@@ -32,7 +32,7 @@ def test_the_first_turn_runs_on_the_pick_the_draft_s_or_the_default(
         task=Task(key="fact:acme/plan-1", id="plan-1", title="x"),
         choice=picked,
         resumed_session=saved,
-        choices_missing=missing,
+        choices_off=off,
     )
 
     assert opening_choice(STEP, run) == opens

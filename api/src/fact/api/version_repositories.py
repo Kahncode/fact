@@ -8,7 +8,6 @@ waits for an admin of it to confirm it in the project's Settings, and no run get
 already recorded keeps its confirmation.
 """
 
-from fact.api.capacity import MAX_SECRETS, SecretName
 from fact.api.config_pushes import ReportedBase, report_base
 from fact.api.projects import set_repositories
 from fact.api.scorer_tasks import keep_scorers
@@ -30,10 +29,8 @@ class VersionRepositories(BaseModel):
     # caller does not report them (an older worker), so the project's scorers stay as they are
     scorers: list[ScorerSpec] | None = Field(default=None, max_length=MAX_SCORERS)
     config_version: str | None = Field(default=None, max_length=64)
-    # its chats' choices (`fact.core.chat_choices`) and the secrets of theirs the runner lacks, names only; None: not
-    # reported, left as they were
+    # its chats' choices (`fact.core.chat_choices`); None: not reported, left as they were
     chat_choices: list[StepChoices] | None = Field(default=None, max_length=MAX_STEPS)
-    choices_missing: list[SecretName] | None = Field(default=None, max_length=MAX_SECRETS)
 
 
 async def record_version(session: AsyncSession, project: Project, body: VersionRepositories) -> None:
@@ -43,7 +40,5 @@ async def record_version(session: AsyncSession, project: Project, body: VersionR
         report_base(project, body.base)
     if body.chat_choices is not None:
         project.chat_choices = [c.model_dump(mode="json") for c in body.chat_choices]
-    if body.choices_missing is not None:
-        project.choices_missing = sorted(set(body.choices_missing))
     if body.scorers is not None and body.config_version:
         await keep_scorers(session, project, body.scorers, body.config_version)

@@ -13,6 +13,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import NamedTuple
 
+from fact.core.harness_needs import Needs
 from fact.core.holds import HIDDEN_BLOCKER, NEEDS_HUMAN, RELEASE_HINT
 from fact.core.pool_choice import PoolPick, given, pick, pick_for, usable
 from fact.core.scheduler import (
@@ -91,9 +92,9 @@ class _Slots:
             self.turns[request.project] = turn.model_copy(update={"asking": True})
         return PlannedRequest(request=request, hold=picked.hold, detail=picked.detail, pool=pool)
 
-    def _start(self, project: str, kept: str | None = None) -> tuple[PoolPick, str | None]:
+    def _start(self, project: str, needs: Needs, kept: str | None = None) -> tuple[PoolPick, str | None]:
         """Give a new run a slot in the pool that takes it, the one it is `kept` to; return the pick and its key."""
-        picked = pick(usable(self.pools.get(project, []), built_in=False, kept=kept))
+        picked = pick(usable(self.pools.get(project, []), built_in=False, kept=kept), needs=needs, kept=kept)
         pool = self._give(project, picked)
         if pool is not None:
             self.active[project] = self.active.get(project, 0) + 1
@@ -105,14 +106,14 @@ class _Slots:
         if turn is None or turn.run is None or not turn.kept_before(task):
             return None
         del self.turns[task.project]  # one at a time: none other goes before a task while it goes
-        picked, pool = self._start(task.project, turn.run.kept_pool)
+        picked, pool = self._start(task.project, turn.run.needs, turn.run.kept_pool)
         return PlannedBackground(
             project=task.project, run=turn.run, before=task.task_key, hold=picked.hold, detail=picked.detail, pool=pool
         )
 
     def take(self, task: ReadyTask) -> PlannedTask:
         """Give a new task a slot in the pool that takes it."""
-        picked, pool = self._start(task.project)
+        picked, pool = self._start(task.project, task.needs)
         if (turn := self.turns.get(task.project)) is not None:
             self.turns[task.project] = turn.after(task)
         detail = picked.detail

@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import type { Status } from "@/lib/status";
+import { taskHoldDetail } from "@/lib/holds";
 import { isHumanTask, isMarkedPlanned } from "@/lib/task-labels";
 import { STATUS_LABELS, STATUS_TONES, type TaskStatusName } from "@/lib/task-states";
 
@@ -152,6 +153,8 @@ function heldStatus(task: Task): TaskStatus {
       return status("needs_you", needsYouDetail(task));
     case "failure_cap":
       return status("needs_you", text(`failed ${String(task.failed_runs)} times in a row`));
+    case "harness": // which one, as the API names it
+      return status("ready", text(taskHoldDetail(task) || "no runner pool has its harness"));
     case "dependency":
       return status(
         "ready",

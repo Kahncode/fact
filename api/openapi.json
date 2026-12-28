@@ -740,6 +740,10 @@
             ],
             "title": "Kept Pool"
           },
+          "needs": {
+            "$ref": "#/components/schemas/Needs-Output",
+            "default": []
+          },
           "task_key": {
             "title": "Task Key",
             "type": "string"
@@ -1188,6 +1192,17 @@
       "ChatChoices": {
         "description": "A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.",
         "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked"
+          },
           "choices": {
             "items": {
               "$ref": "#/components/schemas/ChoiceOut"
@@ -1436,7 +1451,7 @@
         "type": "object"
       },
       "ChoiceSpec": {
-        "description": "One choice of a step: its `name`, its harness's `label` and `icon`, its `command` and the `secrets` it needs.",
+        "description": "One choice of a step: its `name`, its harness's `label` and `icon`, and its `command`.",
         "properties": {
           "command": {
             "items": {
@@ -1468,14 +1483,6 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
-          },
-          "secrets": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets",
-            "type": "array"
           }
         },
         "required": [
@@ -4694,6 +4701,40 @@
         "title": "HaltOut",
         "type": "object"
       },
+      "HarnessOption": {
+        "description": "One harness a session can use, as far as a machine's heartbeat can tell whether it has it.",
+        "properties": {
+          "label": {
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets",
+            "type": "array"
+          },
+          "signs_in": {
+            "default": true,
+            "title": "Signs In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "title": "HarnessOption",
+        "type": "object"
+      },
       "Headline": {
         "description": "The headline numbers and the same over the previous window, or over the previous version's runs.",
         "properties": {
@@ -4862,6 +4903,7 @@
           "cap",
           "runners",
           "pool_paused",
+          "harness",
           "incompatible",
           "factory",
           "halted",
@@ -5575,6 +5617,19 @@
         "title": "NamedSetup",
         "type": "object"
       },
+      "Needs-Input": {
+        "items": {
+          "$ref": "#/components/schemas/SessionNeed"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "Needs-Output": {
+        "items": {
+          "$ref": "#/components/schemas/SessionNeed"
+        },
+        "type": "array"
+      },
       "NeedsYouCount": {
         "description": "How many tasks of a project need a person, one per task as the inbox groups its items.",
         "properties": {
@@ -6037,6 +6092,7 @@
           "runner_problem",
           "pool_paused",
           "project_paused",
+          "sign_ins_differ",
           "default_branch_red",
           "budget_reached",
           "budget_warning"
@@ -7325,6 +7381,16 @@
             "title": "Runs",
             "type": "array"
           },
+          "secrets_missing": {
+            "items": {
+              "maxLength": 200,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Secrets Missing",
+            "type": "array"
+          },
           "serving_state": {
             "anyOf": [
               {
@@ -7534,6 +7600,7 @@
           "budget_reached",
           "project_paused",
           "pool_paused",
+          "sign_ins_differ",
           "default_branch_red"
         ],
         "title": "ProblemCase",
@@ -8770,6 +8837,10 @@
             ],
             "title": "Last Run Id"
           },
+          "needs": {
+            "$ref": "#/components/schemas/Needs-Output",
+            "default": []
+          },
           "priority": {
             "default": "medium",
             "enum": [
@@ -9136,6 +9207,35 @@
           "ref"
         ],
         "title": "ReportedBase",
+        "type": "object"
+      },
+      "ReportedNeeds": {
+        "properties": {
+          "built_in": {
+            "default": false,
+            "title": "Built In",
+            "type": "boolean"
+          },
+          "needs": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowNeeds"
+            },
+            "maxItems": 200,
+            "title": "Needs",
+            "type": "array"
+          },
+          "version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "needs"
+        ],
+        "title": "ReportedNeeds",
         "type": "object"
       },
       "RepositoryAccess": {
@@ -11547,6 +11647,13 @@
             "title": "Runs",
             "type": "array"
           },
+          "secrets_missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets Missing",
+            "type": "array"
+          },
           "serving_state": {
             "anyOf": [
               {
@@ -12522,6 +12629,12 @@
         "title": "SessionIn",
         "type": "object"
       },
+      "SessionNeed": {
+        "items": {
+          "$ref": "#/components/schemas/HarnessOption"
+        },
+        "type": "array"
+      },
       "SessionOut": {
         "properties": {
           "auth_class": {
@@ -13040,6 +13153,10 @@
             ],
             "title": "Kept Pool"
           },
+          "needs": {
+            "$ref": "#/components/schemas/Needs-Output",
+            "default": []
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -13479,7 +13596,7 @@
         "type": "object"
       },
       "StepChoices": {
-        "description": "An interactive step's choices, by `workflow` and `step`: the first is the default.",
+        "description": "An interactive step's choices, by `workflow` and `step`, in the order a new chat prefers them.",
         "properties": {
           "choices": {
             "items": {
@@ -16396,23 +16513,6 @@
             ],
             "title": "Chat Choices"
           },
-          "choices_missing": {
-            "anyOf": [
-              {
-                "items": {
-                  "maxLength": 200,
-                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                  "type": "string"
-                },
-                "maxItems": 100,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Choices Missing"
-          },
           "config_version": {
             "anyOf": [
               {
@@ -16481,23 +16581,6 @@
               }
             ],
             "title": "Chat Choices"
-          },
-          "choices_missing": {
-            "anyOf": [
-              {
-                "items": {
-                  "maxLength": 200,
-                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                  "type": "string"
-                },
-                "maxItems": 100,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Choices Missing"
           },
           "config_version": {
             "anyOf": [
@@ -16924,6 +17007,33 @@
           "moves"
         ],
         "title": "WorkflowInsights",
+        "type": "object"
+      },
+      "WorkflowNeeds": {
+        "description": "What a workflow's runs need: each distinct session's harnesses, and by name those a chat's person picks among.",
+        "properties": {
+          "choices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HarnessOption"
+            },
+            "maxProperties": 20,
+            "title": "Choices",
+            "type": "object"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/Needs-Input",
+            "default": []
+          },
+          "workflow": {
+            "maxLength": 100,
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workflow"
+        ],
+        "title": "WorkflowNeeds",
         "type": "object"
       },
       "WorkflowOut": {
@@ -24002,6 +24112,49 @@
           }
         },
         "summary": "Runner Release Route Holds"
+      }
+    },
+    "/api/v1/runner/projects/{project}/version-needs": {
+      "put": {
+        "description": "Record what the workflows of a version of a project of its pools need of a pool.",
+        "operationId": "runner_version_needs_api_v1_runner_projects__project__version_needs_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportedNeeds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Version Needs"
       }
     },
     "/api/v1/runner/refusals/resolve": {

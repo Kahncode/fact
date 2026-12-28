@@ -649,6 +649,17 @@ def comparison_context(data: ComparisonData) -> str
 
 Return what the analysis agent reads about the comparison, as markdown.
 
+## `first_usable`
+
+```python
+def first_usable(harnesses: Iterable[Harness]) -> HarnessChooser
+```
+
+Return the chooser that takes, for each session, the first of `harnesses` its machine can use: Opus, else Codex.
+
+A run of its workflow goes only to a runner pool that has one of them. On a machine that can use none, the session
+starts on the first and ends with the runner configuration error that names what it lacks.
+
 ## `harness`
 
 ```python

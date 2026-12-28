@@ -61,7 +61,7 @@ from fact.core.score_models import RunScore  # noqa: F401 (registers its tables 
 from fact.core.scorers import ScorerRow  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.stage_manifest_models import StageManifest
 from fact.core.task_mirror_models import MirroredTask, SyncLease, TaskCursor, TaskLink, TaskToRead  # noqa: F401 (registers their tables on Base.metadata)
-from fact.core.version_models import BreakingUpgrade, FactoryVersion  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.version_models import BreakingUpgrade, FactoryVersion, VersionNeeds  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (
     JSON,
@@ -120,8 +120,8 @@ class Project(QuietTimes, ProjectSync, Base):
     served_at: Mapped[datetime | None] = _ts()
     # when an admin last lifted its daily budget's hold (Lift for today): it lifts that UTC day's (`fact.core.budget`)
     budget_lifted_at: Mapped[datetime | None] = _ts()
-    # its chats' choices as its last loaded version declares them (`fact.core.chat_choices.StepChoices`, as JSON), and the
-    # secret names of theirs its runner last reported lacking; None: not reported yet
+    # its chats' choices as its last loaded version declares them (`fact.core.chat_choices.StepChoices`, as JSON); None: not
+    # reported yet. `choices_missing` is unused since each pool's machines say what they lack; dropping it would break
     chat_choices: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     choices_missing: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     # New project's choices (`OnboardingChoices`), which onboarding's starter `project.yaml` is written from

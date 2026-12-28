@@ -13,7 +13,8 @@ with a run in progress and holds a failure-capped one
 (CHAT_OPEN, `fact.api.open_chats`) when nothing else holds the task itself.
 
 `candidates` is a project's first `CANDIDATES` tasks nothing holds, in start order (`fact.core.start_queue.start_order`: priority, a due
-scheduled task first, then id). It reads them a page
+scheduled task first, then id), without those whose harnesses no pool that takes a run now has (`fact.api.version_needs`:
+a task never routed may still be refused as it starts). It reads them a page
 at a time (`fact.api.mirror.reads.candidate_rows`, which leaves out in SQL what holds a task by itself), a few pages at
 most, so a pass costs the same however many tasks are ready. The preview (`ready_tasks`) reads its first `PREVIEWED`
 ready tasks the same way, held ones included, and counts the others. The mirror may be stale: `start_next` re-reads each
@@ -21,6 +22,7 @@ before starting it.
 """
 
 from collections import Counter
+from collections.abc import Sequence
 
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, not_ready_ancestor
@@ -31,10 +33,13 @@ from fact.api.open_chats import chat_runs, may_hold_chat
 from fact.api.pool_loads import pool_loads
 from fact.api.pools import Member, catalog, members
 from fact.api.run_counts import active_by_project, run_histories, slot_requests
+from fact.api.version_needs import task_needs
+from fact.core.harness_needs import Needs
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
+from fact.core.pool_choice import pick
 from fact.core.run_history import RunRecord, newest_counted, run_history_hold
-from fact.core.scheduler import Hold, ProjectLoad, ReadyTask, ReadyTasks
+from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks
 from fact.core.settings import Settings
 from fact.core.start_queue import start_order
 from fact.core.task_mirror_models import MirroredTask
@@ -75,7 +80,7 @@ def _offered(row: MirroredTask, member: Member) -> bool:
     return row.project == member.project and is_ready(row) and not parent_without_work
 
 
-def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
+def _task(row: MirroredTask, rows: Rows, member: Member, needs: Needs) -> ReadyTask:
     gated_by = not_ready_ancestor(row, rows) if is_issue(row.key) else None
     own = _own_hold(row, gated_by)
     return ReadyTask(
@@ -91,6 +96,7 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
         task_hold=own,
         route_called_at=row.route_called_at,
         incompatible=member.incompatible,
+        needs=needs,
     )
 
 
@@ -116,7 +122,10 @@ async def _with_holds(
     rows = await with_ancestors(session, ready)
     await load_links(session, ready)
     members = [(r, by_project[r.project]) for r in ready if r.project is not None]
-    tasks = [_task(r, rows, member) for r, member in members if _offered(r, member)]
+    needs: dict[str, Needs] = {}
+    for project in {member.project for _, member in members}:
+        needs |= await task_needs(session, project, [r for r, member in members if member.project == project])
+    tasks = [_task(r, rows, member, needs.get(r.key, ())) for r, member in members if _offered(r, member)]
     histories = await run_histories(session, keys={t.task_key for t in tasks})
     max_failed = settings.concurrency.max_failed_runs
     kept = (apply_history(t, histories.get((t.project, t.task_key), []), max_failed) for t in tasks)
@@ -145,12 +154,19 @@ async def held_tasks(
     return sorted(await _with_holds(settings, session, rows, {member.project: member}), key=start_order)
 
 
-async def candidates(settings: Settings, session: AsyncSession, member: Member) -> list[ReadyTask]:
+def _taken(task: ReadyTask, pools: Sequence[PoolLoad]) -> bool:
+    """Whether one of `pools` takes the task now, as far as the harnesses it needs are known."""
+    return not task.needs or not pools or pick(pools, needs=task.needs).pool is not None
+
+
+async def candidates(
+    settings: Settings, session: AsyncSession, member: Member, pools: Sequence[PoolLoad] = ()
+) -> list[ReadyTask]:
     """
     Return the project's first `CANDIDATES` tasks nothing holds, read a page at a time in start order (`candidate_rows`).
 
     It stops after `MAX_PAGES`: a project whose first pages hold only tasks held in ways SQL does not see (a parent
-    not ready, the failure cap) offers none this time, rather than a pass reading every ready task.
+    not ready, the failure cap, no pool of `pools` with its harnesses that takes it) offers none this time, rather than a pass reading every ready task.
     """
     found: list[ReadyTask] = []
     if project_hold(member) is not None:  # a held project's tasks are all held
@@ -158,7 +174,7 @@ async def candidates(settings: Settings, session: AsyncSession, member: Member) 
     for page in range(MAX_PAGES):
         rows = await candidate_rows(session, member.project, offset=page * PAGE, limit=PAGE)
         tasks = await _with_holds(settings, session, rows, {member.project: member})
-        found += [t for t in tasks if t.hold is None]
+        found += [t for t in tasks if t.hold is None and _taken(t, pools)]
         if len(found) >= CANDIDATES or len(rows) < PAGE:
             return sorted(found, key=start_order)[:CANDIDATES]
     log.warning("candidates_scan_capped", project=member.project, rows=MAX_PAGES * PAGE, found=len(found))

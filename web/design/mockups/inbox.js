@@ -9,6 +9,7 @@ const INBOX = (() => {
     prs_ready: { icon: "pr", tone: "pr", label: "Review" },
     run_failed: { icon: "failed", tone: "failed", label: "Run failed" },
     error: { icon: "error", tone: "failed", label: "Error" },
+    warning: { icon: "error", tone: "waiting", label: "Warning" },
     chat_open: { icon: "ai", tone: "waiting", label: "Chat open" },
     task_filed: { icon: "planned", tone: "sage", label: "Idea" },
     secret_scrubbed: { icon: "secret", tone: "waiting", label: "Secret scrubbed" },
@@ -37,9 +38,9 @@ const INBOX = (() => {
   const starvedRow = (project) =>
     `<li><div class="fx-irow"${go("tasks")}>${icon("queue", "idle")}<span class="x"><span class="t unread">Nothing is running</span><span class="a" style="color:var(--ink-muted)">The queue is empty.</span>${project ? tag(project, true) : ""}</span></div></li>`;
 
-  /** A project's problem in Home's Inbox: its most severe one, how many more, and it opens the project, whose banner acts. */
-  const problemRow = (project, title, more) =>
-    `<li><div class="fx-irow"${go("project-home", "Several problems")}>${tile("error")}<span class="x"><span class="t unread">${code(title)}</span><span class="a"><b>Project problem</b> · ${more}</span>${tag(project, true)}</span><span class="end"><span>5 min</span></span></div></li>`;
+  /** A project's problem in Home's Inbox: its most severe one, how many more, and it opens the project, whose banner acts. `look` is its severity's. */
+  const problemRow = (project, title, more, { look = "error", state = "Several problems" } = {}) =>
+    `<li><div class="fx-irow"${go("project-home", state)}>${tile(look)}<span class="x"><span class="t unread">${code(title)}</span><span class="a"><b>Project problem</b> · ${more}</span>${tag(project, true)}</span><span class="end"><span>5 min</span></span></div></li>`;
 
   /** `NeedsYouCard`: its need's line, the message as sent, the body, the actions on a line of their own, the error. */
   function needsCard({ look, lead, reason, message = "", body = "", actions = "", error = "" }) {

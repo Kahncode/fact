@@ -115,6 +115,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("DELETE", "/api/v1/runner/heartbeat"): Rule.POOL_TOKEN,
     ("GET", "/api/v1/runner/projects"): Rule.POOL_TOKEN,
     ("PUT", "/api/v1/runner/projects/{project}/repositories"): Rule.POOL_TOKEN,
+    ("PUT", "/api/v1/runner/projects/{project}/version-needs"): Rule.POOL_TOKEN,
     ("POST", "/api/v1/runner/projects/{project}/base-token"): Rule.POOL_TOKEN,
     ("POST", "/api/v1/runner/projects/{project}/route-holds/release"): Rule.POOL_TOKEN,
     ("POST", "/api/v1/runner/refusals/resolve"): Rule.POOL_TOKEN,

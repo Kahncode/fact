@@ -2,7 +2,8 @@
 A chat's choices for the composer's model picker (`docs/spec/ui-chats.md`, The model picker; `fact.api.chat_choices`).
 
 `GET /projects/{project}/chat-choices` serves a new chat's: its project's planning workflow's (`workflows.plan`) step,
-every choice open but one whose secret the runner lacks, the pick the default. `GET /runs/{id}/chat/choices` serves an
+every choice open but one no runner pool of the project can run, the pick the first a pool can; `blocked` says why a new
+chat cannot start, when none can. `GET /runs/{id}/chat/choices` serves an
 open or paused chat's: the pick it runs on (the session's, else the draft's saved one), and once it started on a
 harness the choices of another one off, "New chat only". A chat whose step offers no choice gets `step` null: no picker.
 """
@@ -16,14 +17,18 @@ from fact.api.chat_choices import ChatChoices, chat_choices, step_choices
 from fact.api.deps import get_session
 from fact.api.lookups import project_or_404, run_or_404
 from fact.api.planning_sessions import latest_draft
-from fact.api.pools import project_config
+from fact.api.pool_loads import pool_loads
+from fact.api.pools import project_config, run_pools
 from fact.api.projects import ref_of
 from fact.api.routers.human import WORKER_TIMEOUT, run_handle
+from fact.api.version_needs import RunVersion, workflow_needs
 from fact.core.config_files import ConfigError
 from fact.core.enums import RunStatus
 from fact.core.gates import STATUS, SessionStatus, WorkflowStatus
 from fact.core.logging import get_logger
 from fact.core.models import Project
+from fact.core.pool_choice import usable
+from fact.core.project_config import project_pools
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import WorkflowQueryFailedError
@@ -40,10 +45,14 @@ async def new_chat_choices(project: str, request: Request, session: Session) -> 
     """Return a new chat's choices: its planning workflow's step, the default picked; none without one."""
     row = await project_or_404(session, project)
     try:
-        workflow = (await project_config(request.app.state.settings, ref_of(row))).workflows.plan
+        config = await project_config(request.app.state.settings, ref_of(row))
     except ConfigError:  # its chat says why it cannot start
         return ChatChoices()
-    return chat_choices(row, step_choices(row, workflow) if workflow else None, None, started=False)
+    if not (workflow := config.workflows.plan):
+        return ChatChoices()
+    known = await workflow_needs(session, RunVersion(row.id), workflow)
+    pools = await pool_loads(session, project_pools(row.name, config))
+    return chat_choices(step_choices(row, workflow), known, pools, None, started=False)
 
 
 async def _live(request: Request, session: AsyncSession, run_id: str) -> SessionStatus | None:
@@ -64,11 +73,14 @@ async def run_chat_choices(run_id: str, request: Request, session: Session) -> C
     row = await session.get(Project, run.project_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    settings = request.app.state.settings
+    pools = usable(await pool_loads(session, await run_pools(settings, session, run)), built_in=run.built_in)
+    known = await workflow_needs(session, RunVersion(row.id, run.built_in, run.worker_version), run.workflow_type)
     if run.status != RunStatus.FINISHED:  # it runs on its session's pick
         live = await _live(request, session, run_id)
         step = step_choices(row, run.workflow_type, live.stage_id if live is not None else None)
-        return chat_choices(row, step, live.choice if live is not None else None, started=True)
+        return chat_choices(step, known, pools, live.choice if live is not None else None, started=True)
     draft = await latest_draft(session, run.project_id, run.task_key)
     saved = draft.saved if draft is not None and draft.run.id == run.id else None
     step = step_choices(row, run.workflow_type, saved.stage_id if saved is not None else None)
-    return chat_choices(row, step, saved.choice if saved is not None else None, started=saved is not None)
+    return chat_choices(step, known, pools, saved.choice if saved is not None else None, started=saved is not None)

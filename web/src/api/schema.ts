@@ -2383,6 +2383,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/projects/{project}/version-needs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Runner Version Needs
+         * @description Record what the workflows of a version of a project of its pools need of a pool.
+         */
+        put: operations["runner_version_needs_api_v1_runner_projects__project__version_needs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/refusals/resolve": {
         parameters: {
             query?: never;
@@ -4167,6 +4187,8 @@ export interface components {
         BackgroundRun: {
             /** Kept Pool */
             kept_pool?: string | null;
+            /** @default [] */
+            needs: components["schemas"]["Needs-Output"];
             /** Task Key */
             task_key: string;
             trigger: components["schemas"]["RunTrigger"];
@@ -4354,6 +4376,8 @@ export interface components {
          * @description A chat's choices for its picker; `step` None: it offers none, and the composer shows no picker.
          */
         ChatChoices: {
+            /** Blocked */
+            blocked?: string | null;
             /** Choices */
             choices?: components["schemas"]["ChoiceOut"][];
             /** Pick */
@@ -4475,7 +4499,7 @@ export interface components {
         };
         /**
          * ChoiceSpec
-         * @description One choice of a step: its `name`, its harness's `label` and `icon`, its `command` and the `secrets` it needs.
+         * @description One choice of a step: its `name`, its harness's `label` and `icon`, and its `command`.
          */
         ChoiceSpec: {
             /** Command */
@@ -4486,11 +4510,6 @@ export interface components {
             label: string;
             /** Name */
             name: string;
-            /**
-             * Secrets
-             * @default []
-             */
-            secrets: string[];
         };
         /** Closing */
         Closing: {
@@ -5792,6 +5811,26 @@ export interface components {
             set_by: string;
         };
         /**
+         * HarnessOption
+         * @description One harness a session can use, as far as a machine's heartbeat can tell whether it has it.
+         */
+        HarnessOption: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /**
+             * Secrets
+             * @default []
+             */
+            secrets: string[];
+            /**
+             * Signs In
+             * @default true
+             */
+            signs_in: boolean;
+        };
+        /**
          * Headline
          * @description The headline numbers and the same over the previous window, or over the previous version's runs.
          */
@@ -5843,7 +5882,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "budget" | "needs_human" | "dependency" | "parent" | "chat_open" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted" | "upgrading";
+        Hold: "paused" | "budget" | "needs_human" | "dependency" | "parent" | "chat_open" | "failure_cap" | "cap" | "runners" | "pool_paused" | "harness" | "incompatible" | "factory" | "halted" | "upgrading";
         /**
          * HumanNeed
          * @description What a gate needs from a person: a blocked agent session's `action` or `instruction`, or fact's own `retry`.
@@ -6098,6 +6137,8 @@ export interface components {
              */
             variant: string;
         };
+        "Needs-Input": components["schemas"]["SessionNeed"][];
+        "Needs-Output": components["schemas"]["SessionNeed"][];
         /**
          * NeedsYouCount
          * @description How many tasks of a project need a person, one per task as the inbox groups its items.
@@ -6231,7 +6272,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red" | "budget_reached" | "budget_warning";
+        NotificationType: "gate_waiting" | "prs_ready" | "deployment_approval" | "run_failed" | "run_finished" | "task_held" | "chat_open" | "task_filed" | "step_notice" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "sign_ins_differ" | "default_branch_red" | "budget_reached" | "budget_warning";
         /**
          * Onboarding
          * @description Where a project's onboarding stands, and what the prompt for the person's agent is written from.
@@ -6730,6 +6771,8 @@ export interface components {
             pool: string;
             /** Runs */
             runs?: string[];
+            /** Secrets Missing */
+            secrets_missing?: string[];
             serving_state?: components["schemas"]["ServingState"] | null;
             /**
              * Shared
@@ -6797,7 +6840,7 @@ export interface components {
          * @description The cases of Project problems, in their order within a severity.
          * @enum {string}
          */
-        ProblemCase: "config_refused" | "factory_held" | "access_refused" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "default_branch_red";
+        ProblemCase: "config_refused" | "factory_held" | "access_refused" | "repository_to_confirm" | "no_runner" | "runner_problem" | "pool_misconfigured" | "deprecated_config" | "pool_reserve" | "budget_reached" | "project_paused" | "pool_paused" | "sign_ins_differ" | "default_branch_red";
         /**
          * ProblemLink
          * @description Something a problem's line names, and its page on GitHub when known.
@@ -7335,6 +7378,8 @@ export interface components {
             incompatible: string;
             /** Last Run Id */
             last_run_id?: string | null;
+            /** @default [] */
+            needs: components["schemas"]["Needs-Output"];
             /**
              * Priority
              * @default medium
@@ -7467,6 +7512,18 @@ export interface components {
             ref: string;
             /** Repo */
             repo: string;
+        };
+        /** ReportedNeeds */
+        ReportedNeeds: {
+            /**
+             * Built In
+             * @default false
+             */
+            built_in: boolean;
+            /** Needs */
+            needs: components["schemas"]["WorkflowNeeds"][];
+            /** Version */
+            version: string;
         };
         /** RepositoryAccess */
         RepositoryAccess: {
@@ -8253,6 +8310,8 @@ export interface components {
             machine_id: string;
             /** Runs */
             runs?: string[];
+            /** Secrets Missing */
+            secrets_missing?: string[];
             serving_state?: components["schemas"]["ServingState"] | null;
             /**
              * Shared
@@ -8657,6 +8716,7 @@ export interface components {
             /** Message */
             message: string;
         };
+        SessionNeed: components["schemas"]["HarnessOption"][];
         /** SessionOut */
         SessionOut: {
             auth_class: components["schemas"]["AuthClass"];
@@ -8868,6 +8928,8 @@ export interface components {
             created_at?: string | null;
             /** Kept Pool */
             kept_pool?: string | null;
+            /** @default [] */
+            needs: components["schemas"]["Needs-Output"];
             /** Project */
             project: string;
             /** Run Id */
@@ -9066,7 +9128,7 @@ export interface components {
         };
         /**
          * StepChoices
-         * @description An interactive step's choices, by `workflow` and `step`: the first is the default.
+         * @description An interactive step's choices, by `workflow` and `step`, in the order a new chat prefers them.
          */
         StepChoices: {
             /** Choices */
@@ -10005,8 +10067,6 @@ export interface components {
             base?: components["schemas"]["ReportedBase"] | null;
             /** Chat Choices */
             chat_choices?: components["schemas"]["StepChoices"][] | null;
-            /** Choices Missing */
-            choices_missing?: string[] | null;
             /** Config Version */
             config_version?: string | null;
             /** Repositories */
@@ -10019,8 +10079,6 @@ export interface components {
             base?: components["schemas"]["ReportedBase"] | null;
             /** Chat Choices */
             chat_choices?: components["schemas"]["StepChoices"][] | null;
-            /** Choices Missing */
-            choices_missing?: string[] | null;
             /** Config Version */
             config_version?: string | null;
             /** Repositories */
@@ -10155,6 +10213,20 @@ export interface components {
             versions: components["schemas"]["VersionInsight"][];
             /** Workflow Type */
             workflow_type: string;
+        };
+        /**
+         * WorkflowNeeds
+         * @description What a workflow's runs need: each distinct session's harnesses, and by name those a chat's person picks among.
+         */
+        WorkflowNeeds: {
+            /** Choices */
+            choices?: {
+                [key: string]: components["schemas"]["HarnessOption"];
+            };
+            /** @default [] */
+            sessions: components["schemas"]["Needs-Input"];
+            /** Workflow */
+            workflow: string;
         };
         /** WorkflowOut */
         WorkflowOut: {
@@ -14434,6 +14506,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RouteHoldsReleased"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_version_needs_api_v1_runner_projects__project__version_needs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportedNeeds"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -62,8 +62,8 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     benchmark: BenchmarkStart | None = None,
     run_id: str | None = None,
     pool: str | None = None,
+    choice: str | None = None,
     waiting_start: dict[str, Any] | None = None,
-    without_slot: bool = False,
     author: str = "",
     instructions: str = "",
 ) -> Run:
@@ -78,12 +78,11 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
 
     `run_id`: the id it takes, a prepared chat's (`fact.api.prepared_sessions`); a new one when it is taken.
 
-    `pool`: the key of the pool whose slot it takes; None `without_slot`, whose pool its grant names.
+    `pool`: the key of the pool whose slot it takes; None for a run that holds none yet and asks for one, which
+    `start_next` grants in the pool that takes it: a restart, a start no pool has the harnesses for, or one whose one
+    pool takes none now. `choice`: the one a chat runs on, among its step's.
 
     `restart`: fact's own start in place of a run it stopped or lost, so the factory's, as the scheduler's are.
-
-    `without_slot`: it holds no slot yet and asks for one, which `start_next` grants in the pool that takes it: a
-    restart's, and a start's whose one pool takes none now.
 
     `scores`: a scoring run's scored runs, its trigger `score` (`fact.core.scorers`), started by the scheduler.
     `waiting_start`: the start waits for a runner to serve its project (`fact.api.waiting_starts`), holding no slot.
@@ -121,10 +120,11 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             built_in=found.built_in,
             dry=dry is not None,
             scores_runs=scores,
-            holds_slot=not without_slot and waiting_start is None,
+            holds_slot=pool is not None,
             waiting_start=waiting_start,
-            wants_slot_at=utcnow() if without_slot else None,
+            wants_slot_at=utcnow() if pool is None and waiting_start is None else None,
             pool=pool,
+            choice=choice,
         )
         session.add(run)
         if mirrored is not None and is_internal(task.key):  # this run consumes a scheduled task's fire

@@ -4,7 +4,7 @@ A runner pool's live capacity: the free slots its connected runners advertise (`
 Every `HEARTBEAT_S` a runner sends `PUT /api/v1/runner/heartbeat` (`fact.worker.capacity`): its machine id, and for
 each pool it serves how it runs it (`type`), its machine's slots and how many are free, whether other pools share them, and `hold` while it holds its slots (Docker unavailable on a
 `docker` pool, or not running the project: then with a `serving_state`), with the ids of the runs holding its slots, its fact version and how each harness the machine runs signs in
-(`SignIn`, never a value). Usage is not in it: a runner whose account reaches its reserve pauses its pools instead
+(`SignIn`, never a value), with the names of the secrets its project's harness values reference and it lacks. Usage is not in it: a runner whose account reaches its reserve pauses its pools instead
 (`fact.core.pool_pause`). A runner unseen for `GONE_AFTER` counts as gone. `start_next` starts
 a new task only within the free slots the pool's connected runners advertise (`fact.api.capacity`), and
 `capacity_hold` says why a pool takes none.
@@ -47,6 +47,8 @@ class RunnerSeen(BaseModel):
     version: str | None = None  # its fact version (`fact.core.version.VERSION`); None from a runner predating it
     runs: list[str] = Field(default_factory=list)  # the ids of the runs holding one of its slots
     harness_sign_ins: dict[str, SignIn] = Field(default_factory=dict)  # by name, each harness the machine runs
+    # of the secrets its project's harness values reference, those the machine lacks, by name
+    secrets_missing: list[str] = Field(default_factory=list)
     shared: bool = False  # other pools use its slots too: some may be taken by runs not in `runs`
     stopped: bool = False  # it said it stopped (`fact runner stop`)
 

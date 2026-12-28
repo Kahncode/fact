@@ -1,8 +1,8 @@
 """
 The half of `fact.sdk.check` that reads imported workflows.
 
-Their manifests, the prompts and `Script` files they name, their step declarations (each agent session's harness a
-`Harness`, and one that can resume wherever a step resumes its session; each external `Script` its `dry`), and the
+Their manifests, the prompts and `Script` files they name, their step declarations (each agent session's harness:
+`fact.sdk.check_harnesses`; each external `Script` its `dry`), and the
 `workflows` mapping of `.fact/project.yaml`.
 """
 
@@ -17,21 +17,19 @@ from typing import Any, get_args
 
 from fact.core.enums import StepExecutor
 from fact.core.fact_check import FACT_CHECK
-from fact.core.harness_spec import RESUME, Harness
 from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig
 from fact.core.shared_prompts import shared_file, shared_placeholders
 from fact.core.step_inputs import Check
 from fact.sdk.base import FactWorkflow
 from fact.sdk.change_set_step import ChangeSet
+from fact.sdk.check_harnesses import harness_problems, session_steps
 from fact.sdk.check_hooks import new_package
 from fact.sdk.check_source import WORKFLOWS, Problem, import_problem, where_in, workflow_files
 from fact.sdk.checks import Checks
 from fact.sdk.interactive import Interactive
-from fact.sdk.run_machine import is_chooser
 from fact.sdk.scorers import Scorer
 from fact.sdk.script import DRY_SELF, Script
 from fact.sdk.stages import declarations
-from fact.sdk.step_defaults import HARNESS
 from fact.sdk.steps import Agent
 from pydantic import BaseModel, ValidationError
 
@@ -77,19 +75,6 @@ def import_workflow_modules(fact_dir: Path) -> tuple[dict[str, ModuleType], list
     return modules, problems
 
 
-def _agents(cls: type[FactWorkflow]) -> list[Agent[Any] | Interactive[Any]]:
-    """Every agent session the workflow runs: an `Agent` or `Interactive` declared, a `ChangeSet`'s, a `Checks` fix."""
-    agents: list[Agent[Any] | Interactive[Any]] = []
-    for declaration in declarations(cls):
-        if isinstance(declaration, (Agent, Interactive)):
-            agents.append(declaration)
-        elif isinstance(declaration, ChangeSet):
-            agents += [a for a in (declaration.ci_fix, declaration.redescribe) if isinstance(a, Agent)]
-        elif isinstance(declaration, Checks) and isinstance(declaration.fix, Agent):
-            agents.append(declaration.fix)
-    return agents
-
-
 def prompts_named(cls: type[FactWorkflow]) -> set[str]:
     """
     Return every prompt the workflow's sessions read.
@@ -97,7 +82,7 @@ def prompts_named(cls: type[FactWorkflow]) -> set[str]:
     Each agent's and interactive step's, each `Checks` fix prompt, and the prompt of each of the framework's agent stages in its manifest
     (`classify`, `resolve_conflicts`, `review_reply`, `answer`: their ids).
     """
-    agents = _agents(cls)
+    agents = session_steps(cls)
     names = {a.prompt for a in agents}
     names |= {d.fix_prompt for d in declarations(cls) if isinstance(d, Checks) and isinstance(d.fix, Agent)}
     own = {a.id for a in agents}
@@ -131,58 +116,6 @@ def files_named(script: Script[Any, Any]) -> list[str]:
 
 def _is_model(value: object) -> bool:
     return value is None or (isinstance(value, type) and issubclass(value, BaseModel))
-
-
-def workflow_harnesses(cls: type[FactWorkflow]) -> list[Harness]:
-    """
-    Return every harness the workflow's agent stages declare: a step's own, else the workflow's (or the SDK's).
-
-    A stage whose harness a chooser picks (`fact.sdk.run_machine`) has none: only the machine it runs on says which.
-    """
-    own = {a.id: a.harness for a in _agents(cls) if a.harness is not None}
-    default = cls.harness or HARNESS
-    found = [own.get(s.id, default) for s in cls.stage_manifest if s.executor == StepExecutor.AGENT]
-    unique: list[Harness] = []
-    for harness in found:
-        if isinstance(harness, Harness) and harness not in unique:  # equal values once
-            unique.append(harness)
-    return unique
-
-
-def harness_problems(cls: type[FactWorkflow]) -> list[str]:
-    """
-    Each harness must be a `Harness`, and a step that resumes its session must run on one declaring `resume`.
-
-    An `Interactive` step resumes every turn, and an `Agent` that asks a person (`ask`) resumes with the answer.
-    A chooser is as good but for an `Interactive`; what it returns is known only when it runs.
-    """
-    if cls.harness is not None and not isinstance(cls.harness, Harness) and not is_chooser(cls.harness):
-        return ["`harness` must be a harness value, such as `claude_code()` or `harness(command=[...])`"]
-    found: list[str] = []
-    for agent in {id(a): a for a in _agents(cls)}.values():  # a `Checks` fix may be a declared step too
-        harness = agent.harness or cls.harness or HARNESS
-        if is_chooser(harness):
-            if isinstance(agent, Interactive):
-                found.append(
-                    f"{agent.id}: `harness` must be a harness value, not a chooser: its turns resume a session"
-                )
-            continue
-        if not isinstance(harness, Harness):  # the step's own: the workflow's is checked above
-            found.append(f"{agent.id}: `harness` must be a harness value, such as `claude_code()`")
-            continue
-        if agent.needs_resume and not harness.can(RESUME):
-            why = "its turns resume the session" if isinstance(agent, Interactive) else "a question's answer resumes it"
-            found.append(
-                f"{agent.id}: harness {harness.name!r} cannot resume a session ({why}): declare {RESUME!r} in its "
-                f"`capabilities`, or give the step a harness that can (`ask=False` for an `Agent` that never asks)"
-            )
-        if isinstance(agent, Interactive):  # the default is its `harness`, checked above
-            found += [
-                f"{agent.id}: choice {name!r} cannot resume a session (its turns resume it): declare {RESUME!r}"
-                for name, choice in list(agent.choices.items())[1:]
-                if not choice.can(RESUME)
-            ]
-    return found
 
 
 def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901, PLR0912 - one rule per step type

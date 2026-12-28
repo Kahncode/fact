@@ -6,8 +6,8 @@ Additive: `comparisons.pools` and `comparisons.reference`, each with a server de
 the last setup and the reference, each setup on the pool most of the comparison's runs used.
 
 Revision ID: a4c7e1b9d350
-Revises: f3b9d1c7e520
-Create Date: 2026-12-28 11:00:00.000000
+Revises: a4d8c2e6f1b3
+Create Date: 2026-12-28 15:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a4c7e1b9d350"
-down_revision: str | None = "f3b9d1c7e520"
+down_revision: str | None = "a4d8c2e6f1b3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

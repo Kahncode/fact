@@ -10,6 +10,7 @@ from collections.abc import Collection
 from itertools import takewhile
 
 from fact.api.counted_runs import counts_as_run
+from fact.api.version_needs import RunVersion, needs_of
 from fact.core.enums import OPEN_RUN_STATUSES, RunEndCause, RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.models import Project, Run
 from fact.core.run_history import RunRecord
@@ -104,7 +105,7 @@ async def background_turn(session: AsyncSession, project: str) -> BackgroundTurn
 
 
 async def slot_requests(session: AsyncSession, projects: list[str] | None = None) -> list[SlotRequest]:
-    """Return the runs asking for a slot (of `projects`, or every one), oldest first."""
+    """Return the runs asking for a slot (of `projects`, or every one), oldest first, with the harnesses each needs."""
     query = (
         select(
             Run.id,
@@ -115,6 +116,10 @@ async def slot_requests(session: AsyncSession, projects: list[str] | None = None
             Run.created_at,
             Run.built_in,
             Run.kept_pool,
+            Run.project_id,
+            Run.worker_version,
+            Run.workflow_type,
+            Run.choice,
         )
         .join(Project, Project.id == Run.project_id)
         .where(Run.wants_slot_at.is_not(None), Run.holds_slot.is_(False), Run.status != RunStatus.FINISHED)
@@ -123,16 +128,19 @@ async def slot_requests(session: AsyncSession, projects: list[str] | None = None
     if projects is not None:
         query = query.where(Project.name.in_(projects))
     rows = (await session.execute(query)).all()
+    versions = {row.id: RunVersion(row.project_id, row.built_in, row.worker_version) for row in rows}
+    needs = await needs_of(session, versions.values())
     return [
         SlotRequest(
-            run_id=run_id,
-            project=project,
-            task_key=key,
-            asked_at=asked_at,
-            by_person=started_by == StartedBy.PERSON,
-            created_at=created_at,
-            built_in=built_in,
-            kept_pool=kept_pool,
+            run_id=row.id,
+            project=row.name,
+            task_key=row.task_key,
+            asked_at=row.wants_slot_at,
+            by_person=row.started_by == StartedBy.PERSON,
+            created_at=row.created_at,
+            built_in=row.built_in,
+            kept_pool=row.kept_pool,
+            needs=known.of(row.choice) if (known := needs[versions[row.id]].get(row.workflow_type)) else (),
         )
-        for run_id, project, key, asked_at, started_by, created_at, built_in, kept_pool in rows
+        for row in rows
     ]

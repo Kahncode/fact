@@ -35,6 +35,11 @@
       title: "No runner connected: nothing in this project runs until a machine joins its pool.",
       actions: () => small("Connect a runner", "settings", ["settings"]),
     },
+    signInsDiffer: {
+      tone: "attention", icon: "error",
+      title: "Machines of pool <code>docker</code> sign in differently: <code>studio-mac</code> lacks Codex. Run <code>fact runner configure</code> there: until then, no run that needs it goes to this pool.",
+      actions: () => small("Open Runners", "settings", ["settings"]),
+    },
     redBranch: {
       tone: "attention", icon: "error",
       title: '<code>main</code> is red in acme/atlas: <a href="#">test (2/2)</a> and <a href="#">lint</a> failed on <a href="#">85c997c</a>',
@@ -80,6 +85,7 @@
     "Several problems": { html: H.problems(SEVERAL), q: "paused" },
     "Several problems, open": { html: H.problems(SEVERAL, { open: true }), q: "paused" },
     "Several problems, no admin": { html: H.problems(SEVERAL, { open: true, readOnly: true }), q: "paused" },
+    "Machines sign in differently": { html: H.BANNERS.signInsDiffer, q: "busy" },
     "Default branch red": { html: H.BANNERS.redBranch, q: "busy" },
     "Daily budget reached": { html: H.BANNERS.budget, q: "busy" },
     "Workflow code error": { html: H.BANNERS.codeError, q: "paused" },

@@ -95,7 +95,6 @@ async def load_version(settings: Settings, credentials: JobCredentials, options:
         settings,
         bases=bases,
         build_sandboxes=False,
-        secrets=options.secrets,
     )
     checkout = loaded.checkout  # the combined `.fact/` of a home extending a base
     pool = next((p for p in loaded.pools if p.runner_workflow is not None), None)

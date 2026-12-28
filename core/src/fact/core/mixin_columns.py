@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from fact.core.model_columns import _ts
-from sqlalchemy import JSON, Boolean, Index, Text, false
+from sqlalchemy import JSON, Boolean, Index, String, Text, false
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
 
@@ -27,10 +27,12 @@ class QuietTimes:
 
 
 class WaitingStart:
-    """Columns of `runs`."""
+    """Columns of `runs`: what its start asked."""
 
     # a start waiting for a runner to serve its project, quiet until then (`fact.api.waiting_starts`); None: started
     waiting_start: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    # the choice a chat's run started on, among its step's (`fact.core.chat_choices`): its pool has that one's harness
+    choice: Mapped[str | None] = mapped_column(String(100))
 
 
 class NotificationReasons:

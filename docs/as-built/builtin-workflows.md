@@ -45,7 +45,7 @@ The message to an edit with an open PR takes the limit of a run's instructions (
 
 `POST .../edit/discard` discards the draft as planning's Discard does, deleting its work branch. Starts and discards are audited.
 
-A start is refused (409) with its reason while AI edit is not offered (`fact.api.ai_edit_offer.offered`): the project's `.fact/project.yaml` does not read, its pools cannot be read now, or no runner of any of them is connected. A built-in run never takes a `github` pool, so a project with no other pool has no AI edit (409), and neither has one still [onboarding](onboarding.md), whose first `.fact/` the person's own agent writes.
+A start is refused (409) with its reason while AI edit is not offered (`fact.api.ai_edit_offer.offered`): the project's `.fact/project.yaml` does not read, its pools cannot be read now, no runner of any of them is connected, or none of them [has the harness it runs on](scheduler.md#which-harnesses-a-run-needs). A built-in run never takes a `github` pool, so a project with no other pool has no AI edit (409), and neither has one still [onboarding](onboarding.md), whose first `.fact/` the person's own agent writes.
 
 A turn may change only `.fact/**`. One that changed another path is restored to where it started and pushes nothing.
 

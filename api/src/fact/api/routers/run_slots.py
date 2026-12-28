@@ -5,7 +5,7 @@ The worker's `record_run_slot` control activity calls it (`fact.sdk.slots`); aft
 slots are filled (`start_ready`): a freed slot goes to the oldest run asking for one, else to the next task, and a run
 asking gets one at once when a slot is free, in the pool that takes it. A run a person waits on (`past_cap`: an
 interactive session resuming, as onboarding and planning do) holds one at once, past the cap, as its start did: in the
-highest of its project's pools connected and not paused. The answer names the pool of the slot it holds. Both are
+highest of its project's pools with its harnesses, connected and not paused. The answer names the pool of the slot it holds. Both are
 idempotent, so an activity's retry changes nothing more.
 
 `GET /runs/{id}/pool-hold`: before a step that needs the runner, the run's `read_pool_hold` activity asks whether its
@@ -25,12 +25,14 @@ from fact.api.pool_loads import pool_loads, record_grant
 from fact.api.pools import run_pools
 from fact.api.run_holds import run_hold
 from fact.api.scheduler import start_ready
+from fact.api.version_needs import RunVersion, workflow_needs
 from fact.core.enums import RunStatus
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
 from fact.core.pool_choice import pick_past_cap, usable
 from fact.core.pool_pause import PoolHoldAnswer
 from fact.core.pools import find_pool
+from fact.core.scheduler import Hold
 from fact.core.settings import Settings
 from fact.core.slot_grants import GrantedPool
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
@@ -56,13 +58,24 @@ class RunSlot(BaseModel):
 
 
 async def _hold_past_cap(settings: Settings, session: AsyncSession, run: Run) -> None:
-    """Give the run a slot at once: the one it holds, else one of the pool a run past the cap takes (`pick_past_cap`)."""
+    """
+    Give the run a slot at once: the one it holds, else one of the pool a run past the cap takes (`pick_past_cap`).
+
+    When no pool has the harnesses it needs, it asks for one instead, which `start_next` grants once one does.
+    """
     if not run.holds_slot:
         loads = await pool_loads(session, await run_pools(settings, session, run))
         pools = usable(loads, built_in=run.built_in, kept=run.kept_pool)
-        if (picked := pick_past_cap(pools)) is not None:
-            run.pool = picked.pool
-            await record_grant(session, picked.pool, utcnow())
+        known = await workflow_needs(
+            session, RunVersion(run.project_id, run.built_in, run.worker_version), run.workflow_type
+        )
+        picked = pick_past_cap(pools, known.of(run.choice))
+        if picked.hold == Hold.HARNESS:
+            run.wants_slot_at = run.wants_slot_at or utcnow()
+            return
+        if picked.pool is not None:
+            run.pool = picked.pool.pool
+            await record_grant(session, picked.pool.pool, utcnow())
     run.holds_slot, run.wants_slot_at = True, None
 
 

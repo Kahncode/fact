@@ -21,6 +21,10 @@ VERSION = f"{'f' * 12}+{TREE}"
 BUILTIN = ProjectWorkflows("_builtin", "", "f" * 40, Path("builtin"), VERSION, (), config_version=TREE, built_in=True)
 
 
+async def _reported(_version: ProjectWorkflows) -> None:
+    """Stand for the report of what the version needs, which the API took."""
+
+
 class Stacks:
     """Stands in for Temporal workers: the versions that run, by project, or by pool for those on the pools."""
 
@@ -60,6 +64,7 @@ class World:
             pools=lambda: self.pools,
             current=lambda: False,
             record=lambda _version: None,
+            report=_reported,
         )
 
     async def round(self, project: str, error: WorkflowLoadError | None = None, pool: str = "") -> None:
@@ -152,9 +157,13 @@ async def test_a_restarted_generation_serves_again_the_built_ins_it_recorded_wha
 
     class Workers:
         run = run_pool = lambda _self, _version: contextlib.nullcontext()
-        clients = None
+        clients = http = None
+
+    async def report(_http: object, _api_url: str, _version: ProjectWorkflows) -> None:
+        """Stand for the report, which the API took."""
 
     monkeypatch.setattr(module, "load_builtin", load)
+    monkeypatch.setattr(module, "report_needs", report)
     monkeypatch.setattr(module, "WorkerStacks", lambda _start, key=None: Stacks(by_pool=key is not None))
     directory = generations.generations_dir(settings.data_dir)
     older = generations.create(directory, "f" * 40)

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 BEFORE = "b4e8c1d73f52"
 COMPARISONS = "d3a6f8b1c9e5"
-BEFORE_SETUPS, SETUPS = "f3b9d1c7e520", "a4c7e1b9d350"
+BEFORE_SETUPS, SETUPS = "a4d8c2e6f1b3", "a4c7e1b9d350"
 NOW = datetime(2026, 12, 25, tzinfo=UTC)
 TASK = "fact:acme/bench-2"
 

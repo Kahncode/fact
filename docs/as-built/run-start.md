@@ -1,6 +1,6 @@
 # Run start
 
-What happens between a start and the first step: finding the task, the refusals, the `route` hook, the run row, the workflow's input and the handoff note. `start_task` (`api/src/fact/api/start_task.py`) is the one way a task's run starts. It is a sequence of steps: find the task and refuse it, wait for a runner or route it, launch its run (`start_launch.py`: the row, the input, Temporal), settle what the start changes. They share its options and what routing found (`start_options.py`).
+What happens between a start and the first step: finding the task, the refusals, the `route` hook, the run row, the workflow's input and the handoff note. `start_task` (`api/src/fact/api/start_task.py`) is the one way a task's run starts. It is a sequence of steps: find the task and refuse it, wait for a runner or route it, place its run on a pool (`start_placement.py`), launch its run (`start_launch.py`: the row, the input, Temporal), settle what the start changes. They share its options and what routing found (`start_options.py`).
 
 ## Who starts a run
 
@@ -59,11 +59,12 @@ The scheduler's start is refused (409) for more reasons, so a stale mirror never
 - it carries `fact:needs-human`;
 - a [chat is open on it](task-holds.md#a-chat-open-on-a-ready-task);
 - it is at the failure cap, unless a person released the streak;
-- none of its project's pools can take it: each is paused, at its cap or without a free runner.
+- none of its project's pools can take it: each is paused, at its cap or without a free runner. This is checked before `route` is called;
+- no pool with the harnesses its workflow needs can take it, known once it is routed. The workflow is then [kept on the task](scheduler.md#which-harnesses-a-run-needs).
 
-Otherwise the start picks [its pool](scheduler.md#choosing-the-pool), and the run's row and input name it.
+Otherwise the start picks [its pool](scheduler.md#choosing-the-pool) once the workflow is known, and the run's row and input name it.
 
-A person's start and a restart ignore these, but for what [Run now](task-holds.md#run-now) refuses. A restart removes `fact:needs-human` from a held task before it starts, the hold its run's stop added ([upgrades](../spec/upgrades.md)); failing to is 502. No other start removes it, and a planning run's start leaves the task's `task_held` alone too: a chat never releases a hold.
+A person's start and a restart ignore these (with no pool that has its harnesses, a person's run starts without a slot and waits for one, and a chat is refused with a 409), but for what [Run now](task-holds.md#run-now) refuses. A restart removes `fact:needs-human` from a held task before it starts, the hold its run's stop added ([upgrades](../spec/upgrades.md)); failing to is 502. No other start removes it, and a planning run's start leaves the task's `task_held` alone too: a chat never releases a hold.
 
 ## Choosing the workflow
 
@@ -133,7 +134,7 @@ Why a run and not a note on the task: the open run is what wakes the project, an
 
 ## The run row
 
-The run is inserted as `queued` before Temporal is asked, so a workflow of a run always has its row. The row holds its slot from then on, and a scheduled task's fire is consumed in the same commit.
+The run is inserted as `queued` before Temporal is asked, so a workflow of a run always has its row. The row holds its slot from then on, unless the run [asks for one](scheduler.md#slots) first, and a scheduled task's fire is consumed in the same commit.
 
 A task has at most one run going, however its starts race. The check for an active run is made early, to refuse before routing, and again in the transaction that inserts the row, under the task's lock (`fact.api.task_start_lock`): a transaction-level advisory lock on Postgres, keyed by the project and the task, and on SQLite its one write lock. The second of two starts waits for the first to commit, then answers 409 naming its run; the scheduler goes on to its next candidate.
 

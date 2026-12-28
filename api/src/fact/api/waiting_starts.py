@@ -8,7 +8,7 @@ no slot. `start_next` completes it once the project is served (`fact.api.start_w
 again, routes it and fills this same row (`fill`), which waits again when Temporal refuses it (`put_back`). Its instructions are the task's pending ones until then.
 """
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fact.api.events import ChangeType, changed
 from fact.api.notification_resolve import fell_quiet
@@ -29,6 +29,9 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import func, null, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+
+if TYPE_CHECKING:
+    from fact.api.start_placement import Placement
 
 log = get_logger(__name__)
 
@@ -83,11 +86,11 @@ async def wait(  # noqa: PLR0913 - the start's facts
     return run
 
 
-async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: str, pool: str | None) -> Run:
+async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: str, placed: Placement) -> Run:
     """
-    Make the waiting run the one its start begins now, on `pool`, and commit; 409 when it no longer waits (stopped).
+    Make the waiting run the one its start begins now, where it is `placed`, and commit; 409 when it no longer waits (stopped).
 
-    `pool` None: the one pool it keeps to takes none now, so it asks for a slot.
+    One `placed` to wait asks for a slot: no pool has its harnesses, or the one pool it keeps to takes none now.
 
     `created_at` becomes the start's: the sync leaves a run alone while it may not have reached Temporal yet
     (`fact.api.sync.closed_runs.GRACE`).
@@ -102,9 +105,9 @@ async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: st
             complexity=found.check.task.complexity,
             experiments=dump(run_experiments(found, run_id)),
             created_at=now,
-            pool=pool,
-            holds_slot=pool is not None,
-            wants_slot_at=None if pool is not None else now,
+            pool=None if placed.waits else placed.pool.name,
+            holds_slot=not placed.waits,
+            wants_slot_at=now if placed.waits else None,
             waiting_start=null(),
         )
         .execution_options(synchronize_session=False),
@@ -112,8 +115,8 @@ async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: st
     if not filled:
         await session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, f"{found.check.task.key} no longer waits to start")
-    if pool is not None:
-        await record_grant(session, pool, now)
+    if not placed.waits:
+        await record_grant(session, placed.pool.name, now)
     run = await session.get_one(Run, run_id, populate_existing=True)
     changed(session, ChangeType.RUN, [run.id], run.project_id)
     await session.commit()
@@ -135,7 +138,7 @@ async def put_back(session: AsyncSession, run: Run, asked: WaitingStart) -> None
 def reached(run: Run) -> None:
     """Have a run its workflow reports on wait no more: the start `put_back` took for refused did reach Temporal."""
     if run.waiting_start is not None:
-        run.waiting_start, run.holds_slot = None, True
+        run.waiting_start, run.holds_slot = None, run.wants_slot_at is None
 
 
 async def give_up(session: AsyncSession, run_id: str, why: str) -> None:

@@ -38,8 +38,6 @@ class ProjectWorkflows:
     base: BaseVersion | None = None
     home_tree: str = ""
     home_checkout: Path | None = None
-    # the secrets its chats' choices reference that this runner lacks (`fact.worker.version_choices`); None: unchecked
-    choices_missing: tuple[str, ...] | None = None
     # fact's built-in workflows served for `project` (`fact.worker.builtin_loader`): a deployment of their own,
     # `builtin-<project>`, beside the project's `wf-<project>`; `checkout` is fact's `builtin/` folder
     built_in: bool = False

@@ -119,6 +119,23 @@ test("a new chat has no default message, and waits", async () => {
   expect(screen.getByRole("status")).toHaveTextContent("Not started");
 });
 
+test("a new chat no runner pool can run says what is missing, and Send stays off", async () => {
+  server.use(
+    http.get("/api/v1/projects/{project}/chat-choices", ({ response }) =>
+      response(200).json({ started: false, blocked: "No runner pool has Claude Code" }),
+    ),
+    http.post("/api/v1/projects/{project}/chat/prepare", ({ response }) =>
+      response(200).json({ prepared: false }),
+    ),
+  );
+  renderWithRouter(<NewPlanningChat project="acme" />);
+
+  await screen.findByText("This chat cannot start: No runner pool has Claude Code.");
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Go" } });
+
+  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+});
+
 const GATE_KEY = "fact:acme/gate-r1.needs_human-1";
 const EMPTY_GATE: Schemas["GateChat"] = {
   key: GATE_KEY,
