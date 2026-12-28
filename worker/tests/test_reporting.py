@@ -287,4 +287,6 @@ async def test_a_secret_scrubbed_from_a_post_warns_on_the_step_and_notifies_once
     assert notification["dedupe_key"] == f"{run_id}:secret_scrubbed:{step['id']}"
     assert notification["severity"] == "warning"  # a token shape, no secret fact holds
     assert "github-pat" in notification["body"]
+    assert "In the PR body on o/r#7:\nuses [scrubbed]" in notification["body"]
+    assert notification["step_id"] == step["id"]
     assert GITHUB_TOKEN not in json.dumps(notification)

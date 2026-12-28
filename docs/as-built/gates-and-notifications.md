@@ -87,7 +87,7 @@ The key carries the run's state, so an activity retry, a replay or a second call
 
 A notification belongs to its run's project, else to the `project` named, else to none. Its severity is its notification type's default unless the sender gives one. Title and key hold at most 300 characters.
 
-The titles of the framework's own notifications are written in one place, `fact.core.notification_titles`: the task's title (its key when it has none), then what happened or what is needed. A gate's follows its `human_need`. Why a task is held and why PRs need a review are also recorded apart, by the sender, in `held_reason` and `review_reasons`, for the web to show. The API derives `gate_id` (from the key) and `informs` (from the type). The web parses none of these four out of a sentence, so a title or a body can be reworded freely.
+The titles of the framework's own notifications are written in one place, `fact.core.notification_titles`: the task's title (its key when it has none), then what happened or what is needed. A gate's follows its `human_need`. Why a task is held and why PRs need a review are also recorded apart, by the sender, in `held_reason` and `review_reasons`, for the web to show, and the step a `secret_scrubbed` came from in `step_id`, for its run link to open. The API derives `gate_id` (from the key) and `informs` (from the type). The web parses none of these five out of a sentence or a key, so a title or a body can be reworded freely.
 
 ### Notification types
 

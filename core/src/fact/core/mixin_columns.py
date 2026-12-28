@@ -36,12 +36,14 @@ class WaitingStart:
 
 
 class NotificationReasons:
-    """Columns of `notifications`: why it asks, apart from its title and body, as its sender recorded it."""
+    """Columns of `notifications` its sender records apart from its title and body: why it asks, and from which step."""
 
     # a `task_held`'s: why its task is held, in a few words; None when it says what to do instead
     held_reason: Mapped[str | None] = mapped_column(Text)
     # a `prs_ready`'s: why its PRs need a person's review; None without any
     review_reasons: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
+    # a `secret_scrubbed`'s: the step that posted or pushed; None when it has no row
+    step_id: Mapped[str | None] = mapped_column(String(32))
 
 
 class DeletedFiles:

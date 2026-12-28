@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useTask } from "@/api/task-queries";
 import type { Decision, GateControls } from "@/components/needs-you/gate-fields";
 import { ItemLinks } from "@/components/inbox/item-links";
-import { stageOf } from "@/components/inbox/item-stage";
+import { stageAbout } from "@/components/inbox/item-stage";
 import {
   lookOf,
   type Notification,
@@ -92,7 +92,7 @@ function Asked(props: PaneProps) {
   const taskKey = keyOf(props);
   const open = item.resolved_at === null;
   const asks = open && !item.informs;
-  const at = stageOf(item, run);
+  const at = stageAbout(item, run);
   const filed = item.notification_type === "task_filed";
   // the card shows a gate's question, a review's reasons and a hold's why itself, and a problem's message as sent
   const inCard =

@@ -17,8 +17,9 @@ function keyLabel(project: string, taskKey: string): string {
   return short.startsWith("#") ? `${project}${short}` : short;
 }
 
-/** The step a run link opens at: the failed one of a failed run, the gate's of a question, else the latest. */
+/** The step a run link opens at: the item's own, the failed one of a failed run, a question's gate, else the latest. */
 function stepOf(item: Notification, run: RunDetail | undefined): string | undefined {
+  if (item.step_id) return item.step_id;
   if (item.notification_type === "run_failed") return failedStep(run);
   const at = item.gate_id ? gateStage(item.gate_id) : undefined;
   const steps = run?.steps ?? [];

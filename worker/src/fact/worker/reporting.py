@@ -294,4 +294,5 @@ class StepReporter(StepApi):
             notification = scrubbed_notification(ctx.run_id, step, ctx.scrubbed)
         else:  # the same key: one per step, whatever found it
             notification = pushed_notification(ctx.run_id, step, ctx.pushed_secrets)
-        await self._send("notify secret_scrubbed", "POST", "/notifications", json=notification.model_dump(mode="json"))
+        sent = notification.model_copy(update={"step_id": ctx.step_id}).model_dump(mode="json")
+        await self._send("notify secret_scrubbed", "POST", "/notifications", json=sent)
