@@ -1,13 +1,13 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.39.2: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.39.3: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
 ## `Agent`
 
 ```python
-class Agent(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | HarnessChooser | None = None) -> None
+class Agent(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | HarnessChooser | None = None, description: str | None = None) -> None
 ```
 
 An agent session on `.fact/prompts/<prompt>.md`.
@@ -83,7 +83,7 @@ What a `ChangeSet`'s `redescribe` session answers about the final change; it rep
 ## `ChangeSet`
 
 ```python
-class ChangeSet(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None, classifier: Script[Any, Any] | None = None, redescribe: Agent[Any] | None = None) -> None
+class ChangeSet(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None, classifier: Script[Any, Any] | None = None, redescribe: Agent[Any] | None = None, descriptions: Mapping[str, str] | None = None) -> None
 ```
 
 The change set's whole path, from its PRs to the merge; its stages are the framework's.
@@ -115,7 +115,7 @@ What a PR description is written from: the run's data and what its agents answer
 ## `Checks`
 
 ```python
-class Checks(checks: Sequence[Check] = (), *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True) -> None
+class Checks(checks: Sequence[Check] = (), *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True, descriptions: Mapping[str, str] | None = None) -> None
 ```
 
 Lint, test or any other `.fact/repo.yaml` check, each its own stage, looped with fix sessions at the `fix` stage.
@@ -240,7 +240,7 @@ An async function of the run that returns the harness of the session about to st
 ## `Interactive`
 
 ```python
-class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False) -> None
+class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False, description: str | None = None) -> None
 ```
 
 A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
@@ -482,7 +482,7 @@ dict(**kwargs) -> new dictionary initialized with the name=value pairs
 ## `Script`
 
 ```python
-class Script(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None, env: Mapping[str, str | Secret] | None = None) -> None
+class Script(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None, env: Mapping[str, str | Secret] | None = None, description: str | None = None) -> None
 ```
 
 A command of the project's repository, run in the run's runner by the step protocol.
@@ -517,14 +517,15 @@ A secret by its name: the runner fills it from its pool's environment (`.env`, t
 ## `Stage`
 
 ```python
-class Stage(label: str, executor: StepExecutor, *, loops_to: Stage | str | None = None, id: str | None = None) -> None
+class Stage(label: str, executor: StepExecutor, *, loops_to: Stage | str | None = None, id: str | None = None, description: str | None = None) -> None
 ```
 
 A stage declaration: a label, its executor and the stage it loops back to; its id is the attribute it is assigned to.
 
 `needs_workspace`: the stage runs in the run's workspace, so the workspace's lifecycle stages come before the
 first one that does; `needs_runner`: it runs in the run's runner without a checkout, so only the stages that
-prepare the runner's workspace come before it. A library stage (in a `StageGroup`) passes its `id`.
+prepare the runner's workspace come before it. A library stage (in a `StageGroup`) passes its `id`. `description`:
+one sentence saying what the step does.
 
 Members:
 

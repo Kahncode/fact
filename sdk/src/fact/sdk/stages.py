@@ -15,9 +15,12 @@ written twice. A `StageGroup` declares a library's stages, whose ids are the lib
 Each stage has a place in the graph (`StagePlace`). The order of the declarations is the main path; a library step
 declares which of its own stages are alternative paths, and an `Agent` with `then=` is one off the stage declared
 before it. A project writes no graph.
+
+A stage's `description` says in one sentence what the step does, for a person reading the graph or the step's panel. The
+framework's stages have theirs; a library step takes a project's own text for its stages by id (`described`).
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from typing import Any
 
@@ -35,6 +38,7 @@ class ManifestStage:
     A stage on an alternative path leaves from a stage of the main path (`leaves_from`) and returns to one
     (`returns_to`); without `returns_to` it goes further back, to its `loops_to`, or returns nowhere. A workflow's version
     is its stages' ids, executors and `loops_to` alone (`fact.api.insight_versions`): the rest makes no new one.
+    `description` is None when the declaration gives none.
     """
 
     id: str
@@ -44,6 +48,7 @@ class ManifestStage:
     place: StagePlace = StagePlace.MAIN_PATH
     leaves_from: str | None = None
     returns_to: str | None = None
+    description: str | None = None
 
 
 class Stage:
@@ -52,7 +57,8 @@ class Stage:
 
     `needs_workspace`: the stage runs in the run's workspace, so the workspace's lifecycle stages come before the
     first one that does; `needs_runner`: it runs in the run's runner without a checkout, so only the stages that
-    prepare the runner's workspace come before it. A library stage (in a `StageGroup`) passes its `id`.
+    prepare the runner's workspace come before it. A library stage (in a `StageGroup`) passes its `id`. `description`:
+    one sentence saying what the step does.
     """
 
     needs_workspace = False
@@ -68,10 +74,12 @@ class Stage:
         *,
         loops_to: Stage | str | None = None,
         id: str | None = None,  # noqa: A002
+        description: str | None = None,
     ) -> None:
         self.label = label
         self.executor = executor
         self.loops_to = loops_to
+        self.description = description
         self._id = id
 
     def __set_name__(self, owner: type, name: str) -> None:
@@ -103,7 +111,7 @@ class Stage:
     def entries(self) -> list[ManifestStage]:
         """Return the manifest entries this declaration adds."""
         target = self.loops_to.entry_id if isinstance(self.loops_to, Stage) else self.loops_to
-        return [ManifestStage(self.id, self.label, self.executor, target, self.place)]
+        return [ManifestStage(self.id, self.label, self.executor, target, self.place, description=self.description)]
 
     def __repr__(self) -> str:
         """Show the stage's id, or its label before it has one."""
@@ -137,6 +145,24 @@ class StageGroup:
 
 
 Declaration = Stage | StageGroup
+
+
+def described(
+    entries: Iterable[ManifestStage], own: Mapping[str, str], defaults: Mapping[str, str]
+) -> list[ManifestStage]:
+    """
+    Give each stage of a library step its description: the declaration's `own` by id, the stage's, else the framework's.
+
+    An id in `own` that is none of the step's stages is refused.
+    """
+    stages = list(entries)
+    unknown = sorted(set(own) - {stage.id for stage in stages})
+    if unknown:
+        msg = f"descriptions of {unknown}: the step's stages are {[stage.id for stage in stages]}"
+        raise ValueError(msg)
+    return [
+        replace(stage, description=own.get(stage.id) or stage.description or defaults.get(stage.id)) for stage in stages
+    ]
 
 
 def declarations(cls: type) -> list[Declaration]:

@@ -72,8 +72,9 @@ class Interactive[O: BaseModel](Step):
         commit_label: str = "Commit plan",
         choices: Mapping[str, Harness] | None = None,
         discusses_first: bool = False,
+        description: str | None = None,
     ) -> None:
-        super().__init__(label, StepExecutor.AGENT)
+        super().__init__(label, StepExecutor.AGENT, description=description)
         self.choices = checked_choices(label, choices, harness)  # by name, the default first; empty: none
         if paths is not None and (isinstance(paths, str) or not all(isinstance(p, str) and p.strip() for p in paths)):
             msg = f"Interactive {label!r}: `paths` is a list of glob patterns, such as ['.fact/**']"

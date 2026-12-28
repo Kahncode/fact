@@ -136,8 +136,9 @@ class Agent[A: BaseModel](Step):
         paths: Sequence[str] | None = None,
         needs_change: bool = False,
         harness: Harness | HarnessChooser | None = None,
+        description: str | None = None,
     ) -> None:
-        super().__init__(label, StepExecutor.AGENT, loops_to=then)
+        super().__init__(label, StepExecutor.AGENT, loops_to=then, description=description)
         if paths is not None and (isinstance(paths, str) or not all(isinstance(p, str) and p.strip() for p in paths)):
             msg = f"Agent {label!r}: `paths` is a list of glob patterns, such as ['docs/**', '**/*.md']"
             raise TypeError(msg)

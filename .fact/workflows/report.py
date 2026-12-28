@@ -25,7 +25,14 @@ class Report(Workflow):
     light_workspace = True  # the agent reads, searches and runs git: no setup, nothing of the repositories executed
     harness = OPUS_OR_ASTRA  # a report is only as good as its search: a weak model misses what is there
 
-    report = Agent("Report", answer=Proposal, pr_text=False, writes=False, ask=False)  # reads only; nobody to ask
+    report = Agent(
+        "Report",
+        description="Investigates the repositories and files what it finds as planned tasks.",
+        answer=Proposal,
+        pr_text=False,
+        writes=False,  # reads only
+        ask=False,  # nobody to ask
+    )
 
     async def steps(self) -> None:
         proposal = (await self.report()).answer or Proposal()

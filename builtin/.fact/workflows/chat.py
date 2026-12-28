@@ -40,7 +40,12 @@ class Chat(Workflow):
         [claude_code(model="opus", tools=AGENT_TOOLS), codex(model="gpt-6.3-astra", args=CODEX_ARGS)]
     )
 
-    chat = Interactive("Talk the gate through", prompt="chat", output=Proposal)
+    chat = Interactive(
+        "Talk the gate through",
+        description="Talks the question a run asked through with a person, and proposes an answer.",
+        prompt="chat",
+        output=Proposal,
+    )
 
     async def steps(self) -> None:
         await self.chat(self.input.opening_context, commit=self.commit_plan)

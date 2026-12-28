@@ -46,6 +46,8 @@ classification: `classifier=Script(..., output=ClassifierAnswer, workspace=False
 inline its stage is `classifier`. The PR's `## Review` compares the two. It decides nothing, and without an answer the
 run goes on (`fact.sdk.classifier`).
 
+`descriptions` replaces the framework's text saying what a stage does, by stage id: `{"merge": "..."}`.
+
 `on_green="merge"` classifies the change set once CI is green and merges one routed `auto_merge` when the step's
 `auto_merge` is on; anything else, and every change set with `on_green="wait"`, waits for review. `on_green="merge_all"` classifies too but merges
 any change set as an auto-merge, and one classify would have sent to review gets a PR comment mentioning the repository
@@ -65,7 +67,7 @@ pushes nothing, opens no PR, runs none of the stages above and returns None. A d
 after `describe`: the change, ready to open as a PR, is its `result` output, with no push, PR, CI or review.
 """
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
 from temporalio import workflow
@@ -81,7 +83,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.change_set import first_repo
     from fact.sdk.change_set_ci import fix_ci_with_agent
     from fact.sdk.change_set_flow import MAX_APPROVED_SYNCS, MAX_BASE_SYNCS, ChangeSetFlow
-    from fact.sdk.change_set_stages import merge_stages
+    from fact.sdk.change_set_stages import DESCRIBE_STAGE, DESCRIPTIONS, merge_stages
     from fact.sdk.changes import skips_without_change
     from fact.sdk.ci_reruns import RERUN_STAGE
     from fact.sdk.classifier import CLASSIFIER_STAGE, checked_classifier
@@ -91,7 +93,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.review import Review
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.script import Script
-    from fact.sdk.stages import ManifestStage, Stage
+    from fact.sdk.stages import ManifestStage, Stage, described
     from fact.sdk.step_harnesses import call_harness
     from fact.sdk.steps import Agent, Step
 
@@ -106,7 +108,6 @@ DescribeSlot = DescribeFn | Script[Any, Any]  # a `Script` runs with the change 
 OpenSlot = Callable[["ChangeSet", "Run", PRDescription], Awaitable[list[PRRef]]]
 CIFixSlot = Callable[["ChangeSet", "Run", str], Awaitable[bool]]
 MergeSlot = Callable[["ChangeSet", "Run", list[PRRef]], Awaitable[MergeResult]]
-DESCRIBE_STAGE = "describe"  # the stage of a `Script` filling the `describe` slot, unless it is declared itself
 
 
 def change_set_facts(run: Run) -> ChangeSetFacts:
@@ -179,11 +180,13 @@ class ChangeSet(Step):
         merge: MergeSlot | None = None,
         classifier: Script[Any, Any] | None = None,
         redescribe: Agent[Any] | None = None,
+        descriptions: Mapping[str, str] | None = None,
     ) -> None:
         super().__init__(label, StepExecutor.GITHUB)
         self.ci_fix: Agent[Any] | CIFixSlot = ci_fix or Agent("Fix CI", prompt=FIX_CI_STAGE)
         self.max_ci_fixes = max_ci_fixes
         self.on_green = on_green
+        self.descriptions = dict(descriptions or {})  # by stage id, over the framework's
         self.rework = rework
         self.max_base_syncs = max_base_syncs
         self.max_approved_syncs = max_approved_syncs
@@ -226,7 +229,7 @@ class ChangeSet(Step):
         if own_fix and fix is not None:
             entries.append(
                 ManifestStage(
-                    fix.id, fix.label, agent, OPEN_PR_STAGE, alternative, leaves_from=CI_STAGE, returns_to=OPEN_PR_STAGE
+                    fix.id, fix.label, agent, OPEN_PR_STAGE, alternative, CI_STAGE, OPEN_PR_STAGE, fix.description
                 )
             )
         # a fix's temporary cause re-runs the jobs
@@ -236,7 +239,9 @@ class ChangeSet(Step):
             )
         )
         if self.redescribe is not None and self.redescribe.name_if_unnamed(REDESCRIBE_STAGE):
-            entries.append(ManifestStage(self.redescribe.id, self.redescribe.label, agent))
+            entries.append(
+                ManifestStage(self.redescribe.id, self.redescribe.label, agent, description=self.redescribe.description)
+            )
         if self.on_green != "wait":
             if self.classifier is not None and self.classifier.name_if_unnamed(CLASSIFIER_STAGE):
                 entries += self.classifier.entries()
@@ -245,7 +250,7 @@ class ChangeSet(Step):
                 ManifestStage(LABEL_STAGE, "Label PRs", github),
             ]
         rework = self.rework.entry_id if self.rework is not None else None
-        return [*entries, *merge_stages(rework)]
+        return described([*entries, *merge_stages(rework)], self.descriptions, DESCRIPTIONS)
 
     async def run_on(
         self,

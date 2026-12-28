@@ -51,9 +51,15 @@ class Results(Workflow):
         [claude_code(model="opus", tools=AGENT_TOOLS), codex(model="gpt-6.3-astra", args=CODEX_ARGS)]
     )
 
-    check = Script("Check .fact/", run=["fact-check", ".fact"], writes=False)
+    check = Script(
+        "Check .fact/",
+        description="Checks that fact can load the workflows and settings, after each turn that changed them.",
+        run=["fact-check", ".fact"],
+        writes=False,
+    )
     results = Interactive(
         "Talk the results through",
+        description="Talks the results through with a person, and makes the change they decide on.",
         prompt="results",
         output=ResultsAnswer,
         paths=FACT_PATHS,
@@ -61,8 +67,16 @@ class Results(Workflow):
         commit_label="Open PR",
         discusses_first=True,
     )
-    push = Stage("Push the work branch", StepExecutor.SHELL)  # recorded by `push_branch`, at Open PR
-    open_pr = Stage("Open the PR", StepExecutor.GITHUB)  # recorded by `open_change_set`, at Open PR
+    push = Stage(  # recorded by `push_branch`, at Open PR
+        "Push the work branch",
+        StepExecutor.SHELL,
+        description="Pushes the chat's work branch when a person presses Open PR.",
+    )
+    open_pr = Stage(  # recorded by `open_change_set`, at Open PR
+        "Open the PR",
+        StepExecutor.GITHUB,
+        description="Opens the PR with the changes made in the chat, for a person to review and merge.",
+    )
 
     async def steps(self) -> None:
         await self.write_results()

@@ -44,10 +44,17 @@ class Analyze(Workflow):
     harness = claude_code(model="opus", tools=AGENT_TOOLS)
 
     analyze = Agent(
-        "Analyze the experiment", prompt="analyze", answer=ExperimentReport, pr_text=False, writes=False, ask=False
+        "Analyze the experiment",
+        description="Reads the experiment's results and recommends to continue, ship or drop it.",
+        prompt="analyze",
+        answer=ExperimentReport,
+        pr_text=False,
+        writes=False,
+        ask=False,
     )
     analyze_comparison = Agent(
         "Report on the comparison",
+        description="Reads the comparison's results, ranks the setups and says what to do next.",
         prompt="analyze_comparison",
         answer=ComparisonReport,
         pr_text=False,
