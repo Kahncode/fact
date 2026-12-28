@@ -38,8 +38,9 @@ from fact.api.authors import LOCAL_AUTHOR
 from fact.api.deps import get_session
 from fact.api.edit_prs import close_prs, open_prs
 from fact.api.gate_chats import find_gate
+from fact.api.human_touches import touch
 from fact.api.lookups import project_or_404
-from fact.api.routers.human import run_handle, send_answer, touch
+from fact.api.routers.human import run_handle, send_answer
 from fact.api.routers.project_task_drop import _refuse_unless_droppable, _working
 from fact.api.routers.project_task_ready import _write_through, human_refusal
 from fact.api.routers.project_tasks import _check_key, _read, _source

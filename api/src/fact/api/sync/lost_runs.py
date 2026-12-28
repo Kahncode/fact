@@ -27,9 +27,9 @@ The caller fires `run_ended` afterwards, so the scheduler never takes the task b
 import asyncio
 from datetime import datetime
 
-from fact.api.routers.run_start import RunStart, start_task
 from fact.api.run_start import latest_handoff
 from fact.api.run_totals import lock_run
+from fact.api.start_task import RunStart, start_task
 from fact.api.stopped_run import hold_stopped, record_stopped
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.enums import RunStatus, RunTrigger

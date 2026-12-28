@@ -1,5 +1,5 @@
 """
-`POST /api/v1/runs`: Run now, and any start the factory asks for over HTTP (`fact.api.routers.run_start.start_task`).
+`POST /api/v1/runs`: Run now, and any start the factory asks for over HTTP (`fact.api.start_task.start_task`).
 
 A project's `member` starts its runs (Run now): the route's policy is `write` on the project its body names
 (`fact.api.auth.resolvers.by_start`), and the start looks for the task in that project alone, so a task of another
@@ -19,8 +19,8 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_start
 from fact.api.authors import author_of
 from fact.api.deps import get_session
-from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.scheduler import start_ready
+from fact.api.start_task import RunStart, RunStarted, start_task
 from fact.core.models import Project
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import select

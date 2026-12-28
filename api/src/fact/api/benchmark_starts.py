@@ -26,8 +26,8 @@ from fact.api.benchmark_fills import Key, current_key, point_at
 from fact.api.comparison_steps import WantedRun, busy_tasks, end_undeclared, settle, wanted_runs
 from fact.api.comparison_stop import stop_unneeded
 from fact.api.dry_start import BenchmarkStart, DryStart
-from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.scoring_starts import start_scoring
+from fact.api.start_task import RunStart, RunStarted, start_task
 from fact.core.benchmarks import BenchmarkFill, Forced
 from fact.core.comparisons import Comparison
 from fact.core.experiments import DEFAULT_VARIANT

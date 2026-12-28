@@ -28,6 +28,7 @@ from fact.api.comparison_steps import settle
 from fact.api.counted_runs import last_open_or_started
 from fact.api.deps import get_session
 from fact.api.gate_chat_ends import end_chats
+from fact.api.planning_drafts import mark_proposal
 from fact.api.planning_sessions import COMPLETED, close_session_task
 from fact.api.results_chat_schemas import (
     EndingChanged,
@@ -39,7 +40,6 @@ from fact.api.results_chat_schemas import (
 from fact.api.results_chats import can_take, chat_state, proposed_ending, taken_ending
 from fact.api.results_endings import Worked, work_out
 from fact.api.routers.interactive import act
-from fact.api.routers.planning_drafts import mark_proposal
 from fact.api.routers.results_chats import chat_of, start_chat_run
 from fact.api.scheduler import start_ready
 from fact.core.conversation import AuthorType, MessageSource

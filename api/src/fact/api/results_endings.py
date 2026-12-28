@@ -14,13 +14,13 @@ from typing import NoReturn
 
 from fact.api.ai_edit import current_edit
 from fact.api.ai_edit_offer import offered
+from fact.api.benchmark_config import benchmark_config
 from fact.api.benchmark_fills import current_key, open_fill
 from fact.api.benchmark_points import point_runs
 from fact.api.comparison_asks import Asked, asked, preview
 from fact.api.comparison_schemas import ComparisonAsk
 from fact.api.results_chat_schemas import EndingOffer
 from fact.api.results_chats import comparison_of
-from fact.api.routers.benchmarks import benchmark_config
 from fact.core.benchmarks import BenchmarkPoint
 from fact.core.comparisons import ComparisonTask
 from fact.core.experiments import ExperimentConfig

@@ -32,8 +32,8 @@ from fact.api.mirror.internal import read_internal
 from fact.api.mirror.refresh import rehydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.projects import registered
-from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.routers.tasks import refresh_mirror
+from fact.api.run_outputs import outputs_by_run
 from fact.api.run_schemas import RunOut
 from fact.api.scheduler import start_ready
 from fact.api.task_chat_runs import open_chat_runs, task_run

@@ -15,7 +15,7 @@ from benchmark_env import (
 from comparison_env import COMPARISONS, RARE, arms, counts, going_runs, read_comparison, ready, start_comparison
 from fact.api import benchmark_starts
 from fact.api.dry_start import BenchmarkStart, DryStart
-from fact.api.routers.run_start import RunStart, RunStarted, start_task
+from fact.api.start_task import RunStart, RunStarted, start_task
 from fastapi import FastAPI
 from httpx import AsyncClient
 from scheduler_env import FakeTemporal

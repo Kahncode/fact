@@ -16,9 +16,9 @@ from fact.api.counted_runs import last_open_or_started
 from fact.api.draft_branches import delete_branches
 from fact.api.gate_chats import chat_key
 from fact.api.mirror.store import find
+from fact.api.planning_drafts import cancel_run, mark_proposal
 from fact.api.planning_sessions import COMPLETED, close_session_task, proposal_settled
 from fact.api.repository_confirmations import project_repositories
-from fact.api.routers.planning_drafts import cancel_run, mark_proposal
 from fact.core.action_steps import ACTION_KEY, ActionProgress, ActionStepState
 from fact.core.enums import OPEN_RUN_STATUSES, RunOutcome, StepExecutor, StepStatus
 from fact.core.github import app as github_app

@@ -6,7 +6,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api.routers import planning_drafts
+from fact.api import planning_drafts
 from fact.core.artifacts import handoff_key
 from fact.core.settings import Settings, reset_settings
 from fastapi import FastAPI

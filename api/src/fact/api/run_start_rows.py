@@ -1,4 +1,4 @@
-"""A start's run row (`fact.api.routers.run_start`): reserved under the next free workflow id, kept when the start fails."""
+"""A start's run row (`fact.api.start_task`): reserved under the next free workflow id, kept when the start fails."""
 
 from typing import Any
 
