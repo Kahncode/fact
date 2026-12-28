@@ -47,7 +47,16 @@
 .fx-composer .bar .acts { margin-left: auto; display: flex; gap: 8px; } /* they wrap together, at the right */
 .fx-composer.ended { align-items: flex-end; }
 
-/* a proposed task opened: its body, its acceptance criteria, its actions (Opened) */
+/* a proposed task opened: its body, its acceptance criteria, its actions (CardDetails, Opened) */
+.fx-pcard .det { margin: 4px -12px -12px; border-top: 1px solid var(--border); }
+.fx-pcard .det summary { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 0 0 var(--radius) var(--radius); font-size: 14px; line-height: 20px; color: var(--muted-foreground); cursor: pointer; list-style: none; }
+.fx-pcard .det summary::-webkit-details-marker { display: none; } .fx-pcard .det summary:hover { background: var(--paper-sunken); color: var(--foreground); }
+.fx-pcard .det summary .fx-icon { transition: transform .15s; } .fx-pcard .det[open] summary .fx-icon { transform: rotate(90deg); }
+.fx-pcard .det .stat { display: flex; gap: 6px; margin-left: auto; font: 12px/16px var(--font-mono); } .fx-pcard .det .stat b { font-weight: 400; color: var(--status-failed); }
+.fx-pcard .det .body { padding: 4px 12px 12px; } .fx-pcard .lines div { padding: 0 6px; border-radius: 4px; white-space: pre-wrap; }
+.fx-pcard .lines .add { background: color-mix(in oklab, var(--status-passed) 14%, transparent); }
+.fx-pcard .lines .del { background: color-mix(in oklab, var(--status-failed) 12%, transparent); color: var(--muted-foreground); text-decoration: line-through; }
+.fx-pchat .fx-pcard .det summary { min-height: 44px; }
 .fx-pcard .body { display: flex; flex-direction: column; gap: 8px; font-size: 14px; } .fx-pcard .body p { margin: 0; } .fx-pcard .body ul { margin: 0; padding-left: 20px; }
 .fx-pcard .made { font-size: 12px; } .fx-panelnote { font-size: 12px; color: var(--muted-foreground); }
 

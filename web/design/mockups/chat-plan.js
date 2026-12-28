@@ -20,19 +20,23 @@
     return `<div class="fx-surface fx-diffcard"><div class="fh"><span>${path}</span>${isNew}<span class="fx-tag muted" style="margin-left:auto">${stat}</span></div><div class="fx-diff">${lines.map(row).join("")}</div></div>`;
   }
 
-  /** A proposed task: its badge (new, edited, created), title (an edit's old one struck through), the toggle, tags. */
-  function pcard({ badge = "new", title, old, ready = false, tags = [], open = false, key, human = false, depth = 0, off = false, agent = "planner" }) {
+  /** A proposed task: its badge (new, edited, created), the toggle, title (an edit's old one struck through), tags, and
+   * its Details row; `diff` is an edit's body, its lines "+…", "-…" or context. */
+  function pcard({ badge = "new", title, old, ready = false, tags = [], open = false, key, human = false, depth = 0, off = false, agent = "planner", diff }) {
     const chipOf = chip(badge === "edited" ? "waiting" : "passed", badge);
     const lead = key ? `${chipOf}${taskRef(key)}` : chipOf;
     const name = old ? `<s>${old}</s> <ins>${title}</ins>` : title;
     const toggle = human ? chip("waiting", "for a person") : seg(["Planned", "Ready"], ready ? "Ready" : "Planned").replace("<div", `<div aria-label="Planned or ready"${off ? ' aria-disabled="true"' : ""}`);
     const meta = tags.length ? `<div class="meta">${tags.map((t) => tag(t, true)).join("")}</div>` : "";
-    const details = btn(open ? "Hide details" : "Details", { variant: "tertiary", size: "sm" }).replace("<button", '<button style="align-self:flex-start"');
-    const body = open ? openedBody(off, agent) : "";
-    return `<div class="fx-surface fx-pcard"${depth ? ` style="margin-left:${depth * 24}px"` : ""}><div class="top">${lead}<span class="end">${toggle}</span></div><div class="t">${name}</div>${meta}${details}${body}</div>`;
+    const count = (sign) => diff.filter((l) => l.startsWith(sign)).length;
+    const stat = diff ? `<span class="stat"><ins>+${count("+")}</ins><b>−${count("-")}</b></span>` : "";
+    const details = `<details class="det"${open ? " open" : ""}><summary><svg class="fx-icon"><use href="#i-more"/></svg>Details${stat}</summary>${openedBody(off, agent, diff)}</details>`;
+    return `<div class="fx-surface fx-pcard"${depth ? ` style="margin-left:${depth * 24}px"` : ""}><div class="top">${lead}<span class="end">${toggle}</span></div><div class="t">${name}</div>${meta}${details}</div>`;
   }
-  const openedBody = (off, agent) =>
-    `<div class="body"><p>The queue shows <b>Waiting</b> where it said Blocked, with what it waits for beside it: "Waiting on #228".</p><div><p style="font-weight:500">Acceptance criteria</p><ul><li>No page says Blocked for a task.</li><li>The reason names the task it waits on, linked.</li></ul></div><div class="row" style="flex-wrap:wrap">${btn("Edit", { size: "sm", icon: "edit", disabled: off })}${btn(`Ask the ${agent} about this`, { size: "sm", icon: "ai" })}${btn("Remove", { size: "sm", icon: "delete", disabled: off })}</div></div>`;
+  const bodyDiff = (lines) =>
+    `<div class="lines">${lines.map((l) => `<div${l.startsWith("+") ? ' class="add"' : l.startsWith("-") ? ' class="del"' : ""}>${l.slice(1)}</div>`).join("")}</div>`;
+  const openedBody = (off, agent, diff) =>
+    `<div class="body">${diff ? bodyDiff(diff) : `<p>The queue shows <b>Waiting</b> where it said Blocked, with what it waits for beside it: "Waiting on #228".</p>`}<div><p style="font-weight:500">Acceptance criteria</p><ul><li>No page says Blocked for a task.</li><li>The reason names the task it waits on, linked.</li></ul></div><div class="row" style="flex-wrap:wrap">${btn("Edit", { size: "sm", icon: "edit", disabled: off })}${btn(`Ask the ${agent} about this`, { size: "sm", icon: "ai" })}${btn("Remove", { size: "sm", icon: "delete", disabled: off })}</div></div>`;
 
   // the plan of "Rename the queue states": its commit's subject, its spec files, its tasks
   const SUBJECT = "Waiting replaces Blocked in the queue";
@@ -43,7 +47,7 @@
   const TASKS = (o = {}) => [
     { title: "Rename Blocked to Waiting in the queue", ready: true, tags: ["type:feature", "complexity:standard"], open: o.open, key: o.created && "#250" },
     { title: "Show what a waiting task waits for", tags: ["type:feature", "complexity:standard", "after Rename Blocked"], depth: 1, key: o.created && "#251" },
-    { badge: "edited", old: "Glossary: Blocked", title: "Update the glossary's Waiting", ready: true, tags: ["type:chore"] },
+    { badge: "edited", old: "Glossary: Blocked", title: "Update the glossary's Waiting", ready: true, tags: ["type:chore"], open: o.open, diff: [" The glossary names every state of a task.", "-Blocked: a task that waits on another.", "+Waiting: a task that waits on another, or a run that waits on a person."] },
   ];
 
   const specBody = () => `<h2 style="font-size:18px;line-height:28px">${SUBJECT}</h2>${FILES.map(([p, s, l]) => diffCard(p, s, l)).join("")}`;
