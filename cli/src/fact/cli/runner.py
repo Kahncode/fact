@@ -42,6 +42,7 @@ from typing import Annotated
 import typer
 from fact.cli import runner_home, runner_home_commands, runner_join, runner_service, runner_update
 from fact.cli.runner_run import run_runner
+from fact.core.runner_home import SERVICE_LOG
 
 app = typer.Typer(help="Run this machine's runner, or join, leave and show the pools it serves.")
 
@@ -134,7 +135,7 @@ def serve_home(folder: Path) -> None:
     go to `<home>/run/runner-service.log` (the previous one kept as `.log.1` once it passes 10 MB).
     """
     runner_home.use_home(folder)
-    log = folder / runner_service.SERVICE_LOG
+    log = folder / SERVICE_LOG
     log.parent.mkdir(parents=True, exist_ok=True)
     if log.is_file() and log.stat().st_size > SERVICE_LOG_MAX_BYTES:
         log.replace(log.with_name(f"{log.name}.1"))

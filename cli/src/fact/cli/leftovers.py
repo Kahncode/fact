@@ -206,14 +206,14 @@ def _young_images(docker: DockerCli, report: Report, now: float) -> set[str] | N
 
 
 def pass_of(
-    settings: Settings, machine: Machine, *, headers: Mapping[str, str], log: Callable[[str], None]
+    settings: Settings, machine: Machine, *, headers: Callable[[], Mapping[str, str]], log: Callable[[str], None]
 ) -> Callable[[], None]:
-    """Return one pass of this machine's cleanup, asking the API with `headers`; a note repeats in no later pass."""
+    """Return one pass of this machine's cleanup, asking the API with the `headers` of then; a note repeats in no later pass."""
     seen: set[str] = set()
 
     def run() -> None:
         report = Quiet(dry_run=False, echo=log, seen=seen)
-        with httpx.Client(base_url=settings.api_url, headers=dict(headers), timeout=HTTP_TIMEOUT_S) as http:
+        with httpx.Client(base_url=settings.api_url, headers=dict(headers()), timeout=HTTP_TIMEOUT_S) as http:
             sweep(
                 settings,
                 machine,

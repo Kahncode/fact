@@ -13,12 +13,12 @@ from pathlib import Path
 from fact.cli.use import (
     _checkout,
     _run,
-    copy_secrets,
     factory_checkout,
     latest,
     sync_argv,
     venv_python,
 )
+from fact.core.dev_home_files import copy_secrets
 from fact.core.settings import Settings
 
 

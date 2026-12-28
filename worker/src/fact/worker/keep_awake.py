@@ -68,11 +68,15 @@ async def watch_active_runs(
         keeper.set(active=False)
 
 
-def api_active_runs(api_base_url: str, http: httpx.AsyncClient) -> Callable[[], Awaitable[int]]:
-    """Count the runs queued, running or waiting of the runner's pool through `GET /api/v1/runner/active-runs`."""
+def api_active_runs(
+    api_base_url: str, http: httpx.AsyncClient, serving: Callable[[], bool] = lambda: True
+) -> Callable[[], Awaitable[int]]:
+    """Count the runs queued, running or waiting of the runner's pools (`GET /api/v1/runner/active-runs`); none: 0."""
     url = api_path(api_base_url, "/runner/active-runs")
 
     async def count() -> int:
+        if not serving():
+            return 0
         response = await http.get(url)
         response.raise_for_status()
         return int(response.json()["active"])

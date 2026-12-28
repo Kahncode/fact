@@ -5,7 +5,7 @@ Which worker deployment versions still need a worker, by the rules of `fact.core
 (`POST /api/v1/runner/versions-in-use`, `fact.api.routers.runner_versions`), with its credential: its JWT may not
 count workflows, and reaches no namespace of a project it no longer serves. The
 API answers for the projects of its pools; a version of any other is not needed (this runner
-can no longer serve it). It asks in batches of `BATCH`, each given the time the API takes over it.
+can no longer serve it), so a runner left with no pool needs none and does not ask. It asks in batches of `BATCH`, each given the time the API takes over it.
 
 When the question cannot be answered (Temporal or the API down, a refusal, a version past its time), the answer is
 `CannotTell`, with why: the supervisor then starts and stops no older generation.
@@ -18,6 +18,7 @@ from pathlib import Path
 
 import httpx
 from fact.core.api_paths import API_PREFIX
+from fact.core.runner_auth import serves_a_pool
 from fact.core.settings import Settings
 from fact.core.settings_sections import TemporalSettings
 from fact.core.temporal_namespaces import deployment_namespace
@@ -100,7 +101,8 @@ def versions_in_use(
         return set()
     try:
         if settings.temporal.jwt:
-            return _asked_api(settings, list(versions), headers or {})
+            headers = headers or {}
+            return _asked_api(settings, list(versions), headers) if serves_a_pool(headers) else set()
         return asyncio.run(_in_use(settings, versions))
     except (*CANNOT_TELL, httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         source = "the API" if settings.temporal.jwt else "Temporal"

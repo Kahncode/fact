@@ -77,6 +77,16 @@ def runner_headers(settings: Settings, machine_id: str | None = None) -> dict[st
     return headers
 
 
+def serves_a_pool(headers: Mapping[str, str]) -> bool:
+    """Whether a runner's `headers` (`runner_headers`) carry a pool token: without one, the API refuses its calls."""
+    return "Authorization" in headers
+
+
+def revoked_pools(headers: Mapping[str, str]) -> list[str]:
+    """Return the pools an answer's `headers` name as those of revoked tokens of the call (`REVOKED_POOLS_HEADER`)."""
+    return [pool for pool in headers.get(REVOKED_POOLS_HEADER, "").split(",") if pool]
+
+
 def runner_env(settings: Settings) -> dict[str, str]:
     """
     Return the variables that give a runner process started by this one the same API, pools and credentials.

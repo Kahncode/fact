@@ -16,9 +16,9 @@ from fact.cli import harness_setup
 from fact.cli.codex_login import CodexSignIn
 from fact.cli.harness_setup import CLAUDE, CLAUDE_KEY, CLAUDE_TOKEN, CODEX, PI_PROVIDERS, Harness
 from fact.cli.prompts import Option, Prompts
-from fact.cli.runner_home import Home
 from fact.core.pools import pool_owner
 from fact.core.runner_home import held_login, pool_env_file
+from fact.core.runner_home_files import Home
 
 Way = Literal["subscription", "api key"]
 WAYS: list[Option[Way]] = [

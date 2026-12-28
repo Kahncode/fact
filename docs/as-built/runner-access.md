@@ -20,17 +20,21 @@ The first heartbeat binds a token to that machine. From then on a call with it f
 
 Every call with a pool token names the machine in `X-Fact-Machine-Id`, 400 without it.
 
-A runner serving several pools sends one token as Bearer and the others, comma-separated, in `X-Fact-Pool-Tokens`, at most 50 in all. One invalid token refuses the whole call.
+A runner serving several pools sends one token as Bearer and the others, comma-separated, in `X-Fact-Pool-Tokens`, at most 50 in all. An unknown token refuses the whole call (401), and so does one bound to another machine (403).
 
-A revoked token is 401 from the next call, since each call looks the token up with no cache to invalidate. Revoking also forgets its runner's heartbeat on the pool.
+A revoked token refuses its own pool alone, from the next call. The call goes on with its valid tokens' pools, whichever token is the Bearer one, and the answer names the pools of the revoked ones in `X-Fact-Revoked-Pools`, comma-separated. With every token revoked, it is a 401 that names them too. The heartbeat leaves those pools out of what it records. Why: a runner serves several projects, and one of them removing it must not cut it off from the others.
 
-A runner gives up its own token with `DELETE /api/v1/runner/token`, which `fact runner leave` and `uninstall` call. It revokes the Bearer token of the call and no other.
+The runner then removes each pool named from its home ([setting up a runner](runner-setup.md#a-pool-whose-token-is-revoked)). A revoked token's row stays, so the API can still name its pool.
+
+Revoking also forgets its runner's heartbeat on the pool. Deleting a project revokes every token of its pools and deletes their heartbeats, so a project created again under its name never takes the old project's runners.
+
+A runner gives up its own token with `DELETE /api/v1/runner/token`, which `fact runner leave` and `uninstall` call. It revokes the Bearer token of the call and no other: with that one revoked already it is a 404, whatever other tokens the call carries.
 
 `last_used_at` moves when the token is looked up, which a cached token is at most once every 24 hours (below).
 
 `GET /api/v1/pools/{project}` and `GET /api/v1/pools` list the pools with their tokens, runners and pause, never a token's value ([runner pools](runner-pools.md)).
 
-A runner sends every one of its pool tokens with every request, so the API keeps a valid one for 24 hours (`pool_tokens.SeenTokens`, per machine id) instead of looking it up each time. Revoking and binding through its routes drop what they change at once.
+A runner sends every one of its pool tokens with every request, so the API keeps a valid one for 24 hours (`pool_tokens.SeenTokens`, per machine id) instead of looking it up each time. Revoking, binding and deleting a project through its routes drop what they change at once, and a lookup going on meanwhile is not kept.
 
 Why: those lookups were about a quarter of the hosted database's statements. A token changed any other way (another API process, the database) can pass for up to 24 hours, which is accepted: runners are machines the person controls.
 

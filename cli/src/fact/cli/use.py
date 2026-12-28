@@ -21,11 +21,10 @@ from typing import Annotated
 import typer
 from fact.cli.removal import make_writable_and_retry
 from fact.core.atomic_files import write_whole
+from fact.core.dev_home_files import copy_secrets
 from fact.core.pins import CURRENT_FILE, FACTORY_SUBDIR
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
-DOTENV = ".env"
-LOCAL_CONFIG = "fact.local.yaml"  # this machine's own settings
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 FETCH_TIMEOUT_S = 120.0
 # never wait on a credential prompt (terminal or Git Credential Manager's window): fail, and the caller retries
@@ -212,24 +211,6 @@ def changed(repo: Path, old: str, new: str, paths: list[str]) -> bool:
     except PinError:  # exit code 1: they differ; anything else (an unknown commit) counts as changed too
         return True
     return False
-
-
-def copy_secrets(repo: Path, checkout: Path) -> None:
-    """
-    Copy `repo`'s git-ignored `.env` and `fact.local.yaml` into `checkout`, on every pin; one it lacks is left alone.
-
-    Each whole, as a runner reads them again while it runs; `.env` first, so a pool's token is there before its entry.
-    """
-    for name in (DOTENV, LOCAL_CONFIG):
-        source = repo / name
-        if source.is_file():
-            write_whole(checkout / name, source.read_bytes(), private=name == DOTENV)
-
-
-def copy_to_pins(settings: Settings, repo: Path) -> None:
-    """Copy `repo`'s `.env` and `fact.local.yaml` into every pin, so a change reaches the versions running now."""
-    for marker in (settings.pinned_dir / FACTORY_SUBDIR).glob("*/pyproject.toml"):
-        copy_secrets(repo, marker.parent)
 
 
 def prepare(settings: Settings, ref: str, uv: str, repo: Path = REPO_ROOT) -> Path:

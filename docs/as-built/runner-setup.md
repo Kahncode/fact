@@ -50,15 +50,27 @@ With an option `configure` changes that alone and asks nothing, as does `join` f
 
 `fact runner leave` refuses while the pool has runs going on, unless `--force`, because they reach the API with its token and would fail.
 
-It removes the entry first, waits up to 150 s until no heartbeat lists the pool (a running runner drops it within seconds), then revokes the token, and only then drops its variable. Why that order: one invalid token refuses the runner's whole call, so revoking first would cut its other pools off.
+It removes the entry first, then revokes the token, and only then drops its variable. Why the variable last: when the API does not answer, the token stays in `.env`, where `uninstall` still finds it to revoke. It does not wait for a running runner, which drops the pool within a second: a revoked token refuses its own pool alone ([pool tokens](runner-access.md#pool-tokens)).
 
 `leave` keeps the pool's env file and its own Codex login, which a person gave.
 
 `fact runner status` shows the service, the machine's slots, the usage reserves of each harness signed in with a subscription, and per pool whether it is connected, its runs, how each harness signs in, with the command that fixes a missing one, the secrets its project's scripts name and the machine lacks, with the files to set them in, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
 
+When the API refuses the runner's calls (401 or 403), `status` says so on the pool's line, with the API's reason: the runner writes it with its heartbeat, or at a start that fails for it.
+
+## A pool whose token is revoked
+
+A running runner removes a pool once the API names it as revoked in an answer: its runner was removed in the project's Settings, or the project was deleted (`fact.worker.revoked_pools`). It takes the entry out of `fact.yaml`, then the token's variable out of `.env`, by the code `leave` uses (`fact.core.runner_home_files`), and logs the pool and why. It keeps the pool's env file and its own Codex login too. Reading its home again, it then serves the pool no more and goes on with the others.
+
+It removes the pool only while the home holds the token that was refused, so a pool joined again with a new one stays. Nothing else removes a pool: with the API out of reach, a 5xx, a 403 or a 401 that names no pool, the home stays as it is.
+
+`fact dev`'s runner removes it from the checkout `fact dev` was started in, which `fact dev` names to it (`FACT_DEV_CHECKOUT`), and from every pin's copy. A pool given on the command line is in no file: the runner leaves it out of what it serves.
+
+A runner left with no pool stays up and calls nothing: no heartbeat, no Temporal JWT, no project list. It serves a pool joined later within seconds. Started again with none, it waits for one too, as long as its home has a `fact.yaml`; `fact dev` starts its runner only once a pool is joined.
+
 ## Setting up `fact dev`'s runner
 
-With `--dev`, `join` and `configure` set up `fact dev`'s own runner. They ask the same questions, the usage reserves apart, but write to the checkout they run from (`runner_dev_home.py`): the pools, slots and harnesses to `fact.local.yaml`, the tokens and secrets to `.env`. Only the `runner` section of `fact.local.yaml` is written again; its other lines stay as they are, comments included. Codex's login stays in the runner home's folder, where every runner of the account reads it.
+With `--dev`, `join` and `configure` set up `fact dev`'s own runner. They ask the same questions, the usage reserves apart, but write to the checkout they run from (`fact.core.dev_home_files`): the pools, slots and harnesses to `fact.local.yaml`, the tokens and secrets to `.env`. Only the `runner` section of `fact.local.yaml` is written again; its other lines stay as they are, comments included. Codex's login stays in the runner home's folder, where every runner of the account reads it.
 
 They differ from the plain commands so:
 

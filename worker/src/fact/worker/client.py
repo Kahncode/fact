@@ -1,5 +1,6 @@
 """The worker's clients: Temporal, and the HTTP client every call to the factory API goes through."""
 
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import httpx
@@ -38,17 +39,24 @@ async def connect(settings: Settings, api_key: str | None = None, namespace: str
     )
 
 
-def api_http(settings: Settings, timeout_s: float, headers: dict[str, str] | None = None) -> httpx.AsyncClient:
+def api_http(
+    settings: Settings,
+    timeout_s: float,
+    headers: dict[str, str] | None = None,
+    *,
+    heard: Callable[[httpx.Response], Awaitable[None]] | None = None,
+) -> httpx.AsyncClient:
     """
     HTTP client for the factory API: retries connection errors and 502/503/504 while the API restarts.
 
     Every call carries the worker's credential: `headers` (a runner's, `fact.core.runner_auth.runner_headers`), else
-    the factory's own, locally `fact dev`'s token (`fact.core.local_auth`), and the bound request id.
+    the factory's own, locally `fact dev`'s token (`fact.core.local_auth`), and the bound request id. `heard` is
+    called with each answer.
     """
     headers = auth_headers(settings) if headers is None else headers
     return httpx.AsyncClient(
         timeout=timeout_s,
         headers=headers,
         transport=AsyncRetryTransport(WORKER_POLICY),
-        event_hooks={"request": [forward_request_id(settings.api_url)]},
+        event_hooks={"request": [forward_request_id(settings.api_url)], "response": [heard] if heard else []},
     )

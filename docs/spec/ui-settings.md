@@ -164,7 +164,8 @@ Deleting is a hard delete. At once, it removes from fact:
 - its runs with their steps, outputs, artifacts and step logs;
 - its notifications;
 - its mirrored tasks and task sync state;
-- its scheduled tasks' schedules.
+- its scheduled tasks' schedules;
+- its runners: every token of its pools is revoked, so none reaches a project created again under the same name.
 
 Why there is no archived state: before 1.0 there is no history worth a state every reader must filter, and GitHub keeps the real record. Suspending a project, hidden with its history kept, is in the [backlog](backlog.md).
 
@@ -172,7 +173,7 @@ This is the only action that removes history. Why: [history is never unlinked or
 
 GitHub stays as it is: issues, `fact:*` labels, PRs, branches and the App's installation. Adding the repository again makes a new project with no history, which picks the issues up.
 
-The API then deletes the project's Temporal namespace, with its worker deployment versions. Each runner of the project stops serving it and removes what it held, its pins included. Nothing drains, as no run is open.
+The API then deletes the project's Temporal namespace, with its worker deployment versions. Each runner of the project stops serving it and removes what it held, its pins and [its pools](connecting-a-runner.md#a-token-is-one-runner) included, and goes on with its other projects. Nothing drains, as no run is open.
 
 Once deleted, the UI goes Home. The project leaves the switcher and Home's cards, and its pages answer as any unknown project's do: not found.
 

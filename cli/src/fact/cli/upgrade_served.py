@@ -22,7 +22,7 @@ from fact.cli.generations import Generations
 from fact.cli.supervisor import Changes
 from fact.core import generations
 from fact.core.api_paths import API_PREFIX
-from fact.core.runner_auth import runner_headers, token_problem
+from fact.core.runner_auth import runner_headers, serves_a_pool, token_problem
 from fact.core.settings import Settings, reads_runner_home
 
 SERVED_PATH = f"{API_PREFIX}/runner/upgrade/served"
@@ -33,7 +33,8 @@ def credential(settings: Settings, machine_id: str | None) -> Callable[[], Mappi
     Return what gives this runner's headers at each call, with the tokens of the pools it serves by then.
 
     A runner of a home (`fact runner join`) reads it again: a pool joined since the start is served with no restart
-    (`fact.worker.runner_config`). Settings that do not read, or lack a token, keep the headers it has.
+    (`fact.worker.runner_config`), and with none left they carry no credential (`serves_a_pool`). Settings that do not
+    read, or lack a token, keep the headers it has.
     """
     held = runner_headers(settings, machine_id)
     if not reads_runner_home() or any(entry.token is not None for entry in settings.runner.pools):
@@ -45,7 +46,7 @@ def credential(settings: Settings, machine_id: str | None) -> Callable[[], Mappi
             fresh = type(settings)()
         except ValueError, yaml.YAMLError:  # a hand edit half done
             return held
-        if fresh.runner.pools and not token_problem(fresh):
+        if not token_problem(fresh):
             held = runner_headers(fresh, machine_id)
         return held
 
@@ -78,8 +79,11 @@ class UpgradeServed:
         self._next = now + self._interval
         if (served := self._served()) is None:
             return None
+        headers = self._headers()
+        if not serves_a_pool(headers):
+            return None
         try:
-            response = self._http.post(SERVED_PATH, json={"factory_sha": served}, headers=dict(self._headers()))
+            response = self._http.post(SERVED_PATH, json={"factory_sha": served}, headers=dict(headers))
             response.raise_for_status()
         except httpx.HTTPError as exc:
             self._log(f"cannot tell the API which version runs here ({exc}); retrying in {self._interval:g} s")
