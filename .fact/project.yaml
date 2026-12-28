@@ -47,6 +47,7 @@ classify:
     - "scripts/railway_apply.py"
     - "scripts/railway_config.py"
     - "scripts/railway_deploy.py"
+    - "scripts/railway_plans.py"
     - "scripts/manual_deploy.py"
     - "scripts/deploy_changes.py"
     - "scripts/deploy_choice.py"

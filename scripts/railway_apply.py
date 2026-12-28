@@ -27,11 +27,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import railway_config
+import railway_plans
 from deploy_repository import download, git, github
 
-PLAN_WORKFLOW = "railway-plan.yaml"
-# the artifact `railwayapp/config` uploads, and its file: a plan as `railway config plan --out` writes it
-PLAN_ARTIFACT = "railway-plan"
+# the file of a plan's artifact: a plan as `railway config plan --out` writes it
 PLAN_FILE = "railway-plan.json"
 # How many of the newest `.railway/` changes may have shown a destructive one when the running commit is unknown
 RECENT_CHANGES = 10
@@ -82,17 +81,22 @@ def _moved(path: str, before: object, after: object) -> set[str]:
 
 
 def pr_plan(change: str) -> dict | None:
-    """Return the plan the merged PR of `change`, a commit of `main`, showed at its last commit; None without one."""
+    """
+    Return the plan the merged PR of `change`, a commit of `main`, showed for what it merged; None without one.
+
+    It is the PR's last approved plan, when the run at the PR's last commit succeeded: that run showed it, or skipped
+    `plan` because the `.railway/` change was still that plan's (`railway_plans`). Merged while a new plan waited for
+    its approval, the PR has none.
+    """
     for pull in github(f"commits/{change}/pulls"):
         if not pull["merged_at"] or pull["merge_commit_sha"] != change:
             continue
-        head = pull["head"]["sha"]
-        query = f"event=pull_request&status=success&head_sha={head}"
-        for run in github(f"actions/workflows/{PLAN_WORKFLOW}/runs?{query}")["workflow_runs"]:  # newest first
-            for artifact in github(f"actions/runs/{run['id']}/artifacts")["artifacts"]:
-                if artifact["name"] == PLAN_ARTIFACT and not artifact["expired"]:
-                    content = download(f"actions/artifacts/{artifact['id']}/zip")
-                    return json.loads(zipfile.ZipFile(io.BytesIO(content)).read(PLAN_FILE))
+        runs = railway_plans.successful_runs(pull)
+        if not any(run["head_sha"] == pull["head"]["sha"] for run in runs):
+            continue
+        if plan := railway_plans.last_plan(runs):
+            content = download(f"actions/artifacts/{plan[1]}/zip")
+            return json.loads(zipfile.ZipFile(io.BytesIO(content)).read(PLAN_FILE))
     return None
 
 
