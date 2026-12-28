@@ -8,7 +8,7 @@ import { runDetail, step } from "@/test/fixtures";
 import { renderWithQuery } from "@/test/render";
 import { STANDARD, stepsOf } from "@/test/run-graph";
 
-// The step panel's details: the harness and model asked for, and beside them what ran, as the harness reported it.
+// The step panel's details: the harness and the model that ran, the one asked for beside it where they differ.
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -33,20 +33,28 @@ function details(agent: ReturnType<typeof step>): string[] {
 
 const ASKED = { harness: "claude-code", model: "opus", started_at: null, ended_at: null };
 
-test("shows the harness CLI's version and the served model beside what was asked", () => {
+test("shows the harness CLI's version and the served model, the one asked for beside it", () => {
   const rows = details(
     step({ ...ASKED, harness_version: "2.1.331", served_model: "claude-opus-5-5" }),
   );
-  expect(rows).toContain("Harness and model: claude-code · opus");
+  expect(rows).toContain("Harness and model: claude-code · claude-opus-5-5");
+  expect(rows).toContain("Model asked for: opus");
   expect(rows).toContain("Harness version: 2.1.331");
-  expect(rows).toContain("Served model: claude-opus-5-5");
+});
+
+test("a step whose code names no model shows the one served", () => {
+  const rows = details(
+    step({ ...ASKED, harness: "codex", model: null, served_model: "gpt-6.2-sol" }),
+  );
+  expect(rows).toContain("Harness and model: codex · gpt-6.2-sol");
+  expect(rows.some((row) => row.startsWith("Model asked for"))).toBe(false);
 });
 
 test("leaves out what the harness did not report", () => {
   const rows = details(step({ ...ASKED, harness_version: null, served_model: null }));
   expect(rows).toContain("Harness and model: claude-code · opus");
   expect(rows.some((row) => row.startsWith("Harness version"))).toBe(false);
-  expect(rows.some((row) => row.startsWith("Served model"))).toBe(false);
+  expect(rows.some((row) => row.startsWith("Model asked for"))).toBe(false);
 });
 
 test.each([StepPanel, StepPage])(

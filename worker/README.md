@@ -79,7 +79,7 @@ Run the tests of what you changed; the full suite is CI's. The rules for tests a
 - The worker knows the harness protocol and imports nothing of a harness.
 - The exit code alone never makes an agent step pass.
 - A live agent is asked to stop, never killed by its recorded pid.
-- Usage is only what a harness reported. An unknown cost is NULL, never 0, and nothing is estimated.
+- Usage is recorded as the harness returned it, and the worker estimates nothing. An unknown cost is NULL, never 0.
 
 ### People and the machine
 

@@ -41,7 +41,7 @@ def _now() -> datetime:
 
 
 def _usage_fields(usage: Usage) -> dict[str, Any]:
-    """Return the step's usage as reported; a cost nobody reported is sent as an explicit null, never 0."""
+    """Return the step's usage as its harness returned it; an unknown cost is sent as an explicit null, never 0."""
     return {
         "tokens_in": usage.tokens_in,
         "tokens_out": usage.tokens_out,

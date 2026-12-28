@@ -149,7 +149,7 @@ A step's machine time is its wall time minus the human wait inside it.
 
 The recompute is one `UPDATE` of subqueries, made after the writer locked the run's row (`SELECT ... FOR UPDATE`). Without the lock, two writers finishing steps of one run at once could each store a sum that misses the other's step on Postgres.
 
-A step's cost is null when its harness reported none. The run's cost sums the known ones, and `cost_unknown_steps` counts the agent steps without one. Why: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
+A step's cost is null when it is unknown: neither reported by its harness nor estimated. The run's cost sums the known ones, and `cost_unknown_steps` counts the agent steps without one. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
 ## Search
 

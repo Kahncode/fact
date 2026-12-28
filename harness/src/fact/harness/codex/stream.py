@@ -17,6 +17,7 @@ a failed request (`api_retry`, `error`). An event or item type not read here is 
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 from fact.core.harness_protocol import (
@@ -29,7 +30,8 @@ from fact.core.harness_protocol import (
     ToolResultEvent,
     UsageEvent,
 )
-from fact.harness.codex.sessions import Earlier, since, tokens
+from fact.core.types import Usage
+from fact.harness.codex.sessions import Earlier, rollout_usage, session_file, since, tokens
 from fact.harness.notices import UnknownTypes
 from pydantic import BaseModel
 
@@ -99,11 +101,14 @@ class EventTranslator:
     Turns each Codex event into fact's events, a tool call once however many times its item is reported.
 
     A `turn.completed`'s usage is the thread's whole: on a resume, its `usage` event is that less what the session's
-    file held before (`earlier`), so a step cut short records only this invocation's tokens.
+    file held before (`earlier`), so a step cut short records only this invocation's tokens. Its cost is estimated from
+    the session's file in the Codex home `home`, unknown without one.
     """
 
-    def __init__(self, earlier: Earlier | None = None) -> None:
+    def __init__(self, earlier: Earlier | None = None, home: Path | None = None) -> None:
         self._earlier = earlier
+        self._home = home
+        self._session_id: str | None = None
         self._called: set[str] = set()
         self._done: set[str] = set()
         self._unknown = UnknownTypes("Codex")
@@ -124,10 +129,11 @@ class EventTranslator:
     def _session(self, event: dict[str, Any], kind: str) -> list[BaseModel]:
         """Return the events of what happened to the session: its id, a turn's usage or failure, an error."""
         if kind == "thread.started" and isinstance(tid := event.get("thread_id"), str):
+            self._session_id = tid
             return [SessionEvent(session_id=tid)]
         if kind == "turn.completed" and isinstance(usage := event.get("usage"), dict):
-            own = since(usage, self._earlier)
-            return [UsageEvent(usage=tokens(own)), ProgressEvent(text=f"turn completed: {_usage_line(own)}")]
+            own = tokens(since(usage, self._earlier)).model_copy(update={"cost_usd": self._cost()})
+            return [UsageEvent(usage=own), ProgressEvent(text=f"turn completed: {_usage_line(own)}")]
         if kind == "turn.failed":
             error = event.get("error")
             message = str(error.get("message") if isinstance(error, dict) else error)
@@ -136,6 +142,12 @@ class EventTranslator:
             message = str(event.get("message"))
             return [ProgressEvent(text=f"error: {message}"), _error_notice(message)]
         return []
+
+    def _cost(self) -> float | None:
+        if self._home is None or self._session_id is None:
+            return None
+        recorded = rollout_usage(session_file(self._home, self._session_id), self._earlier)
+        return recorded.cost_usd if recorded is not None else None
 
     def _item(self, item: dict[str, Any], *, completed: bool) -> list[BaseModel]:
         item_id = str(item.get("id") or "")
@@ -253,9 +265,9 @@ def _plan(item: dict[str, Any]) -> str:
     return "plan: " + "; ".join(f"[{'x' if s.get('completed') else ' '}] {s.get('text')}" for s in steps)
 
 
-def _usage_line(usage: dict[str, Any]) -> str:
-    u = tokens(usage)
-    return f"{u.tokens_in} tokens in ({u.cache_read_tokens} cached), {u.tokens_out} out, cost unknown"
+def _usage_line(usage: Usage) -> str:
+    cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:.4f}"
+    return f"{usage.tokens_in} tokens in ({usage.cache_read_tokens} cached), {usage.tokens_out} out, cost {cost}"
 
 
 def parse_line(line: str) -> dict[str, Any] | None:

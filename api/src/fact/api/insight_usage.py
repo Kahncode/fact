@@ -1,8 +1,8 @@
 """
 Tokens and cost over the window's steps (`TokenTotals`, `ModelUsage`), by the definitions of `fact.core.step_usage`.
 
-Finished steps only, as the cost and time of the stages (`fact.api.insight_stages`). Only what a harness reported
-counts: a cost it did not report is counted apart, never as 0.
+Finished steps only, as the cost and time of the stages (`fact.api.insight_stages`). An unknown
+cost is counted apart, never as 0.
 """
 
 from collections.abc import Iterable, Sequence

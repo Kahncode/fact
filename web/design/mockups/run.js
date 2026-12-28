@@ -64,7 +64,7 @@
   // ---- the sections under the graph ----
   const sessions = (run) => K.stepsOf(K.ranNodes(run)).filter((s) => s.executor === "agent");
   const usage = (run) => {
-    const rows = sessions(run).map((s) => [s.label, s.attempt, "claude_code · opus", mono(K.dur(s.seconds)), mono(14 * s.attempt + 17), mono("118K"), mono("2.1K"), mono("1.4M"), mono("96K"), mono("21K"), mono(s.cost)]);
+    const rows = sessions(run).map((s) => [s.label, s.attempt, `claude-code / claude-opus-5-5<div class="cap">asked for opus</div>`, mono(K.dur(s.seconds)), mono(14 * s.attempt + 17), mono("118K"), mono("2.1K"), mono("1.4M"), mono("96K"), mono("21K"), mono(s.cost)]);
     if (rows.length === 0) return sectionHead("Usage") + empty("clock", "No usage yet", "", "small");
     const cols = ["Stage", ["Attempt", "num"], "Harness and model", ["Duration", "num"], ["Turns", "num"], ["Peak context", "num"], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Cost", "num"]];
     return `<div class="stack">${sectionHead("Usage")}${table(cols, rows, { foot: ["Total", "", "", mono(run.time), "", mono("118K"), "", "", "", "", mono(run.cost)] })}</div>`;
@@ -75,7 +75,7 @@
     if (rows.length === 0) return fold("Usage", "none yet", empty("clock", "No usage yet", "", "small"));
     const tokens = `<dl class="fx-drows">${[["Uncached input", "2.1K"], ["Cache read", "1.4M"], ["Cache write", "96K"], ["Output", "21K"]].map(([k, v]) => `<div><dt>${k}</dt><dd>${mono(v)}</dd></div>`).join("")}</dl>`;
     const item = (name, ran, turns, cost, time, open) => `<li><details${open ? " open" : ""}><summary><span class="x"><b>${name}</b><span class="sub">${ran ? `<span>${ran}</span>` : ""}<span>${turns} turns</span><span>peak 118K</span></span></span><span class="end"><b>${cost}</b>${time}</span>${icon("more")}</summary>${tokens}</details></li>`;
-    const items = rows.map((s, i) => item(s.attempt > 1 ? `${s.label}, attempt ${s.attempt}` : s.label, "claude_code / opus", 14 * s.attempt + 17, s.cost, K.dur(s.seconds), i === 0));
+    const items = rows.map((s, i) => item(s.attempt > 1 ? `${s.label}, attempt ${s.attempt}` : s.label, "claude-code / claude-opus-5-5 · asked for opus", 14 * s.attempt + 17, s.cost, K.dur(s.seconds), i === 0));
     const total = item("Total", "", rows.reduce((sum, s) => sum + 14 * s.attempt + 17, 0), run.cost, run.time);
     return fold("Usage", `${rows.length} ${rows.length === 1 ? "session" : "sessions"}, ${run.cost}`, `<ul class="fx-ulist">${items.join("")}${total}</ul>`);
   };

@@ -152,7 +152,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `pool`, `machine_id`: the pool and the machine it ran on, NULL for a step that ran on no runner, such as a gate.
 - `wait_seconds`: time spent waiting for a person, kept apart from machine time.
 - `tokens_in`: every prompt token, fresh input plus cache. `cache_read_tokens` and `cache_write_tokens` are parts of it, not additions.
-- `cost_usd`: what the harness reported, and NULL when it reported none, never 0. Why: [Unknown cost is NULL](../adr/2026-11-27-unknown-cost-is-null.md).
+- `cost_usd`: what the harness reported, for Codex an estimate nothing marks as one, and NULL when unknown, never 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 - `usage_partial`: the session was cut short, so its tokens are those of the messages received.
 - `turns`, `peak_context_tokens`: an agent session's model calls and the input of its largest turn; NULL for a step without one.
 - `harness_version`, `served_model`: what really ran behind `harness` and `model`, as the harness reported it; NULL when it reported none.
