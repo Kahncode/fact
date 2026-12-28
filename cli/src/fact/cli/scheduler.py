@@ -1,7 +1,7 @@
 """
 `fact scheduler on|off|status|run-next`: switch `start_next` on and off (dev only), describe it, step it by hand.
 
-Nothing ticks: the API calls `start_next` when a run ends, a task changes or a sync pass ends. Outside dev there is no
+Nothing ticks: the API calls `start_next` when a run ends, a task changes or a foreman pass ends. Outside dev there is no
 switch (`on`/`off` answer 404).
 
 `status` shows the switch and what `start_next` would do (`GET /scheduler/preview`, from the task mirror, no GitHub):

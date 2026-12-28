@@ -6,13 +6,13 @@ it, the PR the person's agent opened merged and a file pushed by hand all make t
 
 - New project, right after registering it (`activate_if_ready`);
 - a webhook `push` to the home's default branch (`fact.api.webhooks.dispatch`), so the page moves on at once;
-- each sync pass of an onboarding project (`activate_waiting`), which recovers a lost delivery.
+- each foreman pass over an onboarding project (`activate_waiting`), which recovers a lost delivery.
 
 Valid means that the API reads and parses it and its `fact` range includes this version. A workflow of it that does not
 load is a refused version, as for any active project.
 
 Once live, its `.fact/schedules/` is read at once, whatever its task tracker (`fact.api.schedule_reads`); a failure
-there leaves it live, for the next sync pass to read.
+there leaves it live, for the next foreman pass to read.
 
 `activate` records the repositories the file names, the home confirmed and each other one waiting for an admin of it to
 confirm it, and creates fact's labels on the task repository when the tasks are GitHub issues (`create_labels`). The
@@ -102,7 +102,7 @@ async def activate_if_ready(state: State, session: AsyncSession, project: Projec
         log.debug("project_not_ready", project=project.name, reason=str(exc))
         return False
     await ensure_namespace(state.temporal, state.settings, project.name)  # its first runs'
-    await read_now(state, ref_of(project))  # its scheduled tasks, without waiting for the next sync pass
+    await read_now(state, ref_of(project))  # its scheduled tasks, without waiting for the next foreman pass
     return True
 
 
