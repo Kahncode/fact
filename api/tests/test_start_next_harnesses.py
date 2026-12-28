@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import pytest
+from fact.api import version_needs
 from fact.api.mirror import store
 from fact.api.scheduler import start_next
 from fact.api.scorer_tasks import keep_scorers
@@ -21,6 +22,7 @@ from fact.core.harness_needs import HarnessOption, SessionNeed, WorkflowNeeds
 from fact.core.models import Project, Run
 from fact.core.scorers import ScorerSpec
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.version_models import VersionNeeds
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
@@ -30,6 +32,7 @@ from runner_github_env import runner_headers
 from scheduler_env import FakeTemporal, connect_runner, declare_pools, write_config
 from scoring_env import FIRST, SCORER, VERSION, ended_runs
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from task_repo import PROJECT
 
 CODEX_POOL, CLAUDE_POOL = f"{PROJECT}/codex", f"{PROJECT}/claude"
@@ -89,6 +92,27 @@ async def test_a_scheduled_start_and_a_persons_go_to_the_highest_pool_with_the_h
     (scheduled,) = (await start_next(app.state, PROJECT)).started
 
     assert (scheduled.pool, (await _run_now(client))["pool"]) == (pool, pool)
+
+
+@pytest.mark.usefixtures("temporal")
+async def test_a_version_two_machines_report_at_the_same_moment_is_kept_once(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    find, raced = version_needs._row, []  # noqa: SLF001 - the read the race slips behind
+
+    async def find_then_beaten(session: AsyncSession, project_id: int, version: str) -> VersionNeeds | None:
+        row = await find(session, project_id, version)
+        if not raced:  # the other machine's report commits between this one's read and its insert
+            raced.append(True)
+            await _report(app, client, CODEX)
+        return row
+
+    monkeypatch.setattr(version_needs, "_row", find_then_beaten)
+    await _report(app, client, CLAUDE)
+
+    async with app.state.sessions() as session:
+        (row,) = (await session.scalars(select(VersionNeeds))).all()
+    assert WorkflowNeeds.model_validate(row.needs[0]).sessions == ((CLAUDE,),)
 
 
 async def test_a_slot_asked_back_goes_to_a_pool_with_the_harnesses_of_the_runs_own_version(

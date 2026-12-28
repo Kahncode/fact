@@ -22,6 +22,7 @@ from fact.core.task_mirror_models import MirroredTask
 from fact.core.version_models import VersionNeeds
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 MAX_WORKFLOWS = 200
@@ -44,12 +45,24 @@ class RunVersion:
 
 async def record_needs(session: AsyncSession, project: Project, body: ReportedNeeds) -> None:
     """Keep what the version's workflows need, as reported now; the caller commits."""
+    said = {
+        "built_in": body.built_in,
+        "reported_at": utcnow(),
+        "needs": [each.model_dump(mode="json") for each in body.needs],
+    }
     row = await _row(session, project.id, body.version)
     if row is None:
-        row = VersionNeeds(project_id=project.id, version=body.version)
-        session.add(row)
-    row.built_in, row.reported_at = body.built_in, utcnow()
-    row.needs = [each.model_dump(mode="json") for each in body.needs]
+        try:
+            async with session.begin_nested():
+                session.add(VersionNeeds(project_id=project.id, version=body.version, **said))
+        except IntegrityError:  # another machine reported the version at the same moment: update the row that won
+            row = await _row(session, project.id, body.version)
+            if row is None:
+                raise
+        else:
+            return
+    for field, value in said.items():
+        setattr(row, field, value)
 
 
 async def _row(session: AsyncSession, project_id: int, version: str) -> VersionNeeds | None:

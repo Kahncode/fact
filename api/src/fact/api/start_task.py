@@ -219,6 +219,11 @@ async def _settle(session: AsyncSession, options: StartOptions, start: RoutedSta
 
 
 async def _use_free_slot(session: AsyncSession, pool: str | None, prepared: Prepared | None) -> None:
-    """Count the start against its pool's free slots: not one that waits for its slot (no pool until its grant), nor a prepared one's (taken)."""
-    if pool is not None and prepared is None:
+    """
+    Count the start against its pool's free slots.
+
+    Not one that waits for its slot (no pool until its grant), nor one on its prepared session's pool, whose workspace
+    has its slot: a prepared chat whose pick needs another pool takes one there.
+    """
+    if pool is not None and (prepared is None or prepared.pool != pool):
         await capacity.take(session, pool, utcnow())

@@ -5,9 +5,11 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+from fact.api import capacity
 from fact.api.version_needs import ReportedNeeds, record_needs
 from fact.core.chat_choices import StepChoices, choice_spec
 from fact.core.harness_needs import HarnessOption, WorkflowNeeds
+from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fact.core.settings import Settings, reset_settings
 from fact.sdk import claude_code, codex
@@ -99,6 +101,22 @@ async def test_every_choice_some_pool_can_run_is_open_and_its_chat_runs_on_that_
     assert (offered["pick"], offered["started"], offered["blocked"]) == ("Opus", False, None)
     assert _offs(offered) == {"Opus": None, "Sonnet": None, "GPT": None}
     assert pools == {"Sonnet": f"{PROJECT}/claude-code", "GPT": f"{PROJECT}/codex"}
+
+
+@pytest.mark.parametrize(("choice", "free"), [("Opus", (10, 10)), ("GPT", (10, 9))])
+async def test_a_prepared_chat_takes_a_slot_only_where_its_pick_needs_another_pool(
+    app: FastAPI, client: AsyncClient, choice: str, free: tuple[int, int]
+) -> None:
+    await _report(app, "claude-code", "codex")
+    prepared = await client.post(f"/api/v1/projects/{PROJECT}/chat/prepare")  # on Opus's pool, the first choice's
+    assert prepared.json() == {"prepared": True}
+
+    started = await _start(client, choice)
+
+    assert started.status_code == HTTPStatus.CREATED, started.text
+    async with app.state.sessions() as session:
+        runners = await capacity.connected(session, utcnow())
+    assert tuple(runners[f"{PROJECT}/{pool}"][0].free for pool in ("claude-code", "codex")) == free
 
 
 async def test_a_new_chat_starts_on_the_first_choice_a_pool_can_run_and_one_none_can_is_refused(
