@@ -25,6 +25,7 @@ from fact.core.enums import OutputType, RunOutcome, RunStatus, RunTrigger, StepS
 from fact.core.experiments import REPORT_KEY
 from fact.core.exposures import RunExposure
 from fact.core.models import Project, Run, RunOutputRow, RunScore, Step
+from fact.core.pools import DEFAULT_POOL, pool_key
 from fact.core.scorers import ScorerSpec, scorer_task_name
 from fact.core.settings import Settings
 from fact.core.tasks import internal_key
@@ -129,7 +130,9 @@ async def _comparison(session: AsyncSession, project: Project, task_key: str) ->
     row = Comparison(
         project_id=project.id,
         experiment=EXPERIMENT,
-        variants=["tool"],
+        variants=["tool", "default"],
+        pools=[pool_key(project.name, DEFAULT_POOL)] * 2,
+        reference=1,
         runs_each=REPETITIONS,
         scorers=[SCORER],
         config_version=compared.config,
@@ -170,6 +173,7 @@ async def _point(  # noqa: PLR0913, PLR0917 - the point and whose it is
         run.outcome = RunOutcome.FAILED if rep < seeded.failed else RunOutcome.SUCCEEDED
         run.cost_usd = cost
         run.forced_experiment, run.forced_variant = point.experiment, point.variant
+        run.pool = pool_key(project.name, DEFAULT_POOL)
         session.add(run)
         await session.flush()
         started_by = comparison_id if seeded.variant else None

@@ -7,6 +7,7 @@ pool has the harnesses the run needs (`docs/spec/runner-pools.md`, A run goes to
 - the scheduler's start, a scoring or benchmark run's too, is refused (409), as when no pool has a free slot; the workflow `route` chose is kept, so the
   task says what it waits for and is not routed again until it or the project's version changes;
 - a person's start waits: its run starts holding no slot and asks for one, which `start_next` grants once a pool fits;
+- a person's start kept to one pool waits the same way while that pool is paused or has no runner (`must_wait`);
 - a chat, whose person waits on it, is refused (409) with the missing harness.
 """
 
@@ -17,7 +18,7 @@ from fact.api.chat_choices import start_pick
 from fact.api.routing import Routed
 from fact.api.run_start import FoundTask, workflow_type
 from fact.api.start_options import StartOptions
-from fact.api.start_pools import pick_start
+from fact.api.start_pools import must_wait, pick_start
 from fact.api.version_needs import RunVersion, remember_route, workflow_needs
 from fact.core.models import Project
 from fact.core.pools import RunnerPoolSettings
@@ -32,7 +33,7 @@ class Placement:
     """Where a start's run goes."""
 
     pool: RunnerPoolSettings
-    waits: bool  # it holds no slot yet: a restart, or no pool has the harnesses it needs
+    waits: bool  # it holds no slot yet: a restart, no pool has its harnesses, or the one it keeps to takes none now
     picked: dict[str, Any]  # the `RunInput` fields of the chat's pick
     choice: str | None  # the choice the chat runs on (`runs.choice`), None when it offers none
 
@@ -55,4 +56,5 @@ async def place(
             await session.rollback()  # an answer `kept_routes` holds is still to use
             await remember_route(session, key, routed)
         raise HTTPException(status.HTTP_409_CONFLICT, refused)
-    return Placement(pool=pool, waits=options.restart or bool(refused), picked=chat.fields, choice=chat.choice)
+    waits = options.restart or bool(refused) or (options.dry is None and must_wait(found, loads))
+    return Placement(pool=pool, waits=waits, picked=chat.fields, choice=chat.choice)

@@ -22,7 +22,7 @@ def test_each_task_is_compared_with_itself_then_the_changes_are_combined() -> No
         _run(SMALL, "cheap", 2, score=0.4),  # twice
     ]
 
-    cheap, default = results(runs, ARMS, (BIG, SMALL), ["q"])
+    cheap, default = results(runs, ARMS, "default", (BIG, SMALL), ["q"])
 
     assert cheap.cost_usd is not None
     assert cheap.cost_usd.change == pytest.approx(0)  # they cancel out: the large task hides nothing
@@ -36,8 +36,8 @@ def test_a_run_that_failed_counts_against_its_variant_and_measures_nothing() -> 
     runs = [_run(BIG, "default", 10), _run(BIG, "cheap", 8), _run(BIG, "cheap", 1, succeeded=False)]
     gave_up = [_run(BIG, "default", 10), _run(BIG, "cheap", 1, succeeded=False)]
 
-    half, _ = results(runs, ARMS, (BIG,), ["q"])
-    none, _ = results(gave_up, ARMS, (BIG,), ["q"])
+    half, _ = results(runs, ARMS, "default", (BIG,), ["q"])
+    none, _ = results(gave_up, ARMS, "default", (BIG,), ["q"])
 
     assert half.cost_usd is not None
     assert (half.ended, half.succeeded, half.cost_usd.value) == (2, 1, 8)
@@ -48,7 +48,7 @@ def test_a_run_that_failed_counts_against_its_variant_and_measures_nothing() -> 
 def test_a_change_is_clear_only_once_the_runs_tell_the_arms_apart() -> None:
     def clear(cheap: list[float], default: list[float]) -> bool:
         runs = [_run(BIG, "cheap", cost) for cost in cheap] + [_run(BIG, "default", cost) for cost in default]
-        found = results(runs, ARMS, (BIG,), [])[0].cost_usd
+        found = results(runs, ARMS, "default", (BIG,), [])[0].cost_usd
         assert found is not None
         return found.clear
 
@@ -70,13 +70,13 @@ def test_one_run_each_on_many_tasks_is_clear_only_when_they_agree(cheap: tuple[f
     runs = [_run(task, "cheap", cost) for task, cost in zip(tasks, cheap, strict=True)]
     runs += [_run(task, "default", 10) for task in tasks]
 
-    found = results(runs, ARMS, tasks, [])[0].cost_usd
+    found = results(runs, ARMS, "default", tasks, [])[0].cost_usd
 
     assert found is not None
     assert found.clear is clear
 
 
 def test_an_unknown_cost_is_no_cost() -> None:
-    cheap, _ = results([_run(BIG, "default", 10), _run(BIG, "cheap", None)], ARMS, (BIG,), [])
+    cheap, _ = results([_run(BIG, "default", 10), _run(BIG, "cheap", None)], ARMS, "default", (BIG,), [])
 
     assert cheap.cost_usd is None

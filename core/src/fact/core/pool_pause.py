@@ -82,11 +82,16 @@ class RunHoldCause(StrEnum):
     """What holds a run going on (`RunHold.held_by`)."""
 
     POOL_PAUSE = "pool_pause"  # its pool's pause
+    NO_RUNNER = "no_runner"  # no runner serves the one pool it keeps to (`runs.kept_pool`)
     DAILY_BUDGET = "daily_budget"  # its project spent its daily budget (`fact.core.budget`), until 00:00 UTC
 
 
 class RunHold(BaseModel):
-    """What holds a run going on: its pool's pause or its project's budget, until when (None: until resumed) and why."""
+    """
+    What holds a run going on, until when (None: until resumed) and why.
+
+    Its pool's pause, no runner on the pool it keeps to, or its project's budget.
+    """
 
     model_config = ConfigDict(frozen=True)
 

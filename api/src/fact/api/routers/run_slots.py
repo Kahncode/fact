@@ -64,7 +64,8 @@ async def _hold_past_cap(settings: Settings, session: AsyncSession, run: Run) ->
     When no pool has the harnesses it needs, it asks for one instead, which `start_next` grants once one does.
     """
     if not run.holds_slot:
-        pools = usable(await pool_loads(session, await run_pools(settings, session, run)), built_in=run.built_in)
+        loads = await pool_loads(session, await run_pools(settings, session, run))
+        pools = usable(loads, built_in=run.built_in, kept=run.kept_pool)
         known = await workflow_needs(
             session, RunVersion(run.project_id, run.built_in, run.worker_version), run.workflow_type
         )

@@ -13,6 +13,8 @@ import { refusal } from "@/api/refusal";
 // of the Improve tab's (`improve-queries.ts`), so each run of a comparison that starts or ends reads them again.
 
 export type ComparisonAsk = Schemas["ComparisonAsk"];
+/** What decides how many runs a comparison makes: which setup is the reference does not. */
+export type PreviewAsk = Omit<ComparisonAsk, "reference">;
 
 const PAGE = 50;
 
@@ -95,13 +97,19 @@ export function comparisonRunsQuery(project: string, id: number) {
 }
 
 /** What starting `ask` would run, by the API; for someone signed in alone. A refusal is its answer: never retried. */
-export function comparisonPreviewQuery(project: string, ask: ComparisonAsk) {
+export function comparisonPreviewQuery(project: string, ask: PreviewAsk) {
+  const { setups = [], ...rest } = ask;
   return queryOptions({
     queryKey: ["runs", "improve", project, "comparison-preview", ask],
     queryFn: async () => {
       const { data, error, response } = await api.GET(
         "/api/v1/projects/{project}/comparison-preview",
-        { params: { path: { project }, query: ask } },
+        {
+          params: {
+            path: { project },
+            query: { ...rest, setups: setups.map(({ variant, pool }) => `${variant}@${pool}`) },
+          },
+        },
       );
       if (!response.ok || !data) throw refusal(error, response);
       return data;

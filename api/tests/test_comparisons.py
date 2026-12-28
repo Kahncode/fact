@@ -29,11 +29,13 @@ from comparison_env import (
     PREVIEW,
     RARE,
     arms,
+    as_query,
     ask,
     counts,
     going_runs,
     read_comparison,
     ready,
+    setup,
     start_comparison,
 )
 from fact.api.candidates import CANDIDATES
@@ -53,7 +55,7 @@ async def test_a_comparison_counts_the_runs_done_and_runs_only_what_it_misses_on
     assert (await client.post(f"{URL}/run", json={"task_key": key})).status_code == HTTPStatus.OK
     done = await fill_through(client, temporal, "cfg-1", reached=RARE)  # the timeline's 2 runs of the default
 
-    preview = (await client.get(PREVIEW, params=ask(key, each=3))).json()
+    preview = (await client.get(PREVIEW, params=as_query(ask(key, each=3)))).json()
     comparison_id = await start_comparison(client, key, each=3)
     started = await read_comparison(client, comparison_id)
     runs = (await fill_through(client, temporal, "cfg-1", tuple(done), reached=RARE))[len(done) :]
@@ -168,7 +170,7 @@ async def test_a_task_whose_run_succeeds_without_reaching_the_experiment_is_left
     read = await read_comparison(client, comparison_id)
     assert (read["state"], read["runs"], counts(read)) == ("finished", 4, {"on": (2, 2), "default": (2, 2)})
     assert [bool(task["left_out"]) for task in read["task_results"]] == [True, False]
-    preview = (await client.get(PREVIEW, params=ask(missed))).json()
+    preview = (await client.get(PREVIEW, params=as_query(ask(missed)))).json()
     assert (preview["runs"], [task["key"] for task in preview["left_out"]]) == (0, [missed])
 
 
@@ -231,8 +233,11 @@ async def test_a_waiting_comparison_says_why(app: FastAPI, client: AsyncClient, 
     ("changed", "refused"),
     [
         ({"experiment": "nope"}, HTTPStatus.NOT_FOUND),
-        ({"variants": ["nope"]}, HTTPStatus.UNPROCESSABLE_CONTENT),
-        ({"variants": ["default"]}, HTTPStatus.UNPROCESSABLE_CONTENT),
+        ({"setups": [setup("default"), setup("nope")]}, HTTPStatus.UNPROCESSABLE_CONTENT),
+        ({"setups": [setup("default"), setup("on", f"{PROJECT}/nope")]}, HTTPStatus.UNPROCESSABLE_CONTENT),
+        ({"setups": [setup("on")]}, HTTPStatus.UNPROCESSABLE_CONTENT),
+        ({"setups": [setup("on"), setup("on")]}, HTTPStatus.UNPROCESSABLE_CONTENT),
+        ({"experiment": None}, HTTPStatus.UNPROCESSABLE_CONTENT),  # `on` is no setup of the project without it
         ({"tasks": []}, HTTPStatus.UNPROCESSABLE_CONTENT),
         ({"tasks": [f"gh:acme/app#{NEXT}"]}, HTTPStatus.UNPROCESSABLE_CONTENT),
     ],
@@ -242,7 +247,7 @@ async def test_a_comparison_that_cannot_run_is_refused_with_the_reason(
 ) -> None:
     asked = ask(*await ready(app, client)) | changed
 
-    answers = [await client.post(COMPARISONS, json=asked), await client.get(PREVIEW, params=asked)]
+    answers = [await client.post(COMPARISONS, json=asked), await client.get(PREVIEW, params=as_query(asked))]
 
     assert [answer.status_code for answer in answers] == [refused] * 2
     assert all(isinstance(answer.json()["detail"], str) for answer in answers)

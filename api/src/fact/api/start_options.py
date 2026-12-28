@@ -45,6 +45,7 @@ class StartOptions:
     )  # the chat's pick among its step's choices (`fact.api.chat_choices.start_pick` refuses a bad one)
     prepared: Prepared | None  # the session prepared while its person typed, whose id and pool the run takes
     forced: Forced | None  # the variant Run on a task forces (`fact.api.forced_starts`)
+    kept_pool: str | None  # the one pool its run keeps to: a comparison's setup's, or picked in Run on a task
     waiting: str | None  # the run that waited for a runner, which waits again when Temporal does not take it
     # a person's Run now, refused on a task held, an idea or not marked ready (`fact.api.run_now_rule`)
     run_now: bool

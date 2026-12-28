@@ -5,9 +5,9 @@ from datetime import UTC, datetime
 import pytest
 from fact.core.capacity import RunnerSeen
 from fact.core.harness_needs import HarnessOption, Needs
-from fact.core.pool_choice import pick, pick_past_cap
+from fact.core.pool_choice import pick, pick_for, pick_past_cap
 from fact.core.pools import GITHUB_POOL
-from fact.core.scheduler import Hold, PoolLoad
+from fact.core.scheduler import Hold, PoolLoad, SlotRequest
 
 SEEN = datetime(2026, 12, 28, tzinfo=UTC)
 CLAUDE, CODEX = HarnessOption(name="claude-code", label="Claude Code"), HarnessOption(name="codex", label="Codex")
@@ -91,3 +91,12 @@ def test_a_github_pool_has_no_machine_to_ask_so_it_takes_any_run() -> None:
     github = _pool("jobs", pool_type=GITHUB_POOL)
 
     assert pick([github], needs=((CLAUDE,),)).pool == github
+
+
+def test_a_run_kept_to_a_pool_without_its_harness_waits_for_it_and_never_takes_another() -> None:
+    kept = SlotRequest(run_id="r", project="a", task_key="a/1", asked_at=SEEN, needs=((CLAUDE,),), kept_pool="a/codex")
+
+    picked = pick_for(kept, CODEX_FIRST)
+
+    detail = "the run keeps to runner pool a/codex, which does not have Claude Code"
+    assert (picked.pool, picked.hold, picked.detail) == (None, Hold.HARNESS, detail)

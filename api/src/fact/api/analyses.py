@@ -39,10 +39,10 @@ _EXPERIMENT_NAME = re.compile(NAME_PATTERN)
 
 TITLE = "Analyze experiment {experiment} of {project}"
 BODY = "Analyze experiment `{experiment}` of project {project}: its exposed runs per arm, and recommend what to do."
-COMPARISON_TITLE = "Report on comparison {id} of experiment {experiment} of {project}"
+COMPARISON_TITLE = "Report on comparison {id} of {of} of {project}"
 COMPARISON_BODY = (
-    "Report on comparison {id} of experiment `{experiment}` of project {project}: rank its variants and the default, and"
-    " name the next step."
+    "Report on comparison {id} of {of} of project {project}: rank its setups, the reference included, and name the"
+    " next step, if there is one."
 )
 
 
@@ -56,11 +56,15 @@ class Analysed:
 
 
 def analysed(project: str, experiment: str, comparison_id: int | None = None) -> Analysed:
-    """Return what an analysis of `experiment` is of, or of its comparison `comparison_id`."""
+    """Return what an analysis of `experiment` is of, or of its comparison `comparison_id` ("": it has no experiment)."""
     if comparison_id is None:
         names = {"experiment": experiment, "project": project}
         return Analysed(analyze_task_name(experiment), TITLE.format(**names), BODY.format(**names))
-    names = {"id": comparison_id, "experiment": experiment, "project": project}
+    names = {
+        "id": comparison_id,
+        "of": f"experiment {experiment}" if experiment else "runner pools",
+        "project": project,
+    }
     name = analyze_comparison_name(comparison_id)
     return Analysed(name, COMPARISON_TITLE.format(**names), COMPARISON_BODY.format(**names))
 

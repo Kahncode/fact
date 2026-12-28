@@ -3,8 +3,9 @@ import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { PROJECT, SCORERS, serveImprove, serveScorer } from "@/components/improve/improve.fixtures";
+import { PROJECT, SCORERS, serveImprove } from "@/components/improve/improve.fixtures";
 import { ScorerView } from "@/components/improve/scorer-page";
+import { serveScorer } from "@/components/improve/scorer.fixtures";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { HELD } from "@/components/tasks/task-detail.fixtures";
 import { NARROW_QUERY } from "@/lib/narrow";

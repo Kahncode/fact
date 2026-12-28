@@ -37,7 +37,8 @@ KEPT: dict[str, frozenset[str]] = {
         "created_at", "started_at", "ended_at", "machine_seconds", "human_wait_seconds", "tokens_in", "tokens_out",
         "cache_read_tokens", "cache_write_tokens", "cost_usd", "cost_unknown_steps", "human_touches", "experiments",
         "manifest", "manifest_shape", "end", "task_id", "holds_slot", "wants_slot_at", "dry", "scores_runs", "built_in",
-        "handoff_kept",
+        # which setup of a comparison a run is of
+        "handoff_kept", "forced_experiment", "forced_variant", "pool",
     }),
     "steps": frozenset({
         "id", "run_id", "stage_id", "name", "executor", "attempt", "status", "outcome", "harness", "model",
@@ -65,7 +66,7 @@ KEPT: dict[str, frozenset[str]] = {
     }),
     # who started or stopped one is a person: left out
     "comparisons": frozenset({
-        "id", "project_id", "experiment", "variants", "runs_each", "scorers", "config_version", "fact_version",
+        "id", "project_id", "experiment", "variants", "pools", "reference", "runs_each", "scorers", "config_version", "fact_version",
         "started_at", "ended_at", "ending", "end_reason",
     }),
     "comparison_tasks": frozenset({"id", "comparison_id", "task_key", "left_out"}),

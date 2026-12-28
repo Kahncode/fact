@@ -7,9 +7,10 @@ with a free slot its connected runners advertise. A lower pool gets work only wh
 priority are one tier: the one with the fewest runs holding a slot, then the one given a run the longest ago.
 
 A pool is chosen at every grant, a run's start and each slot it asks back after a long wait, and never in between: a
-run holding a workspace stays on its pool. A run past the cap (a person's start, a chat) takes the highest connected
-pool with its harnesses that is not paused, whatever its cap and free slots (`pick_past_cap`). When no pool has them,
-the run waits, and the reason names the missing one.
+run holding a workspace stays on its pool. A run kept to one pool (`runs.kept_pool`: a comparison's, Run on a task's) is
+offered that one alone, and waits while it takes none. A run past the cap (a person's start, a chat) takes the highest
+connected pool with its harnesses that is not paused, whatever its cap and free slots (`pick_past_cap`). When no pool
+has them, the run waits, and the reason names the missing one.
 
 It is pure, over the pools' loads: `start_next` (`fact.api.scheduler`), a start (`fact.api.start_pools`) and the
 scheduler's preview (`fact.core.start_queue`) all pick through it.
@@ -59,12 +60,19 @@ def fits(pool: PoolLoad, needs: Needs) -> bool:
     return all(pool_has(pool, need) for need in needs)
 
 
-def missing_text(pools: Sequence[PoolLoad], needs: Needs) -> str:
-    """Say which harness no pool has, of pools none of which `fits`: "No runner pool has Claude Code"."""
+def missing_text(pools: Sequence[PoolLoad], needs: Needs, kept: str | None = None) -> str:
+    """
+    Say which harness no pool has, of pools none of which `fits`: "No runner pool has Claude Code".
+
+    Of a run `kept` to one pool, that this one lacks it: another may have it.
+    """
     lacked = [need for need in needs if not any(pool_has(pool, need) for pool in pools)]
     both = "" if lacked else "both "  # each is in some pool, but none has them all
     named = [" or ".join(dict.fromkeys(str(option) for option in need)) for need in lacked or needs]
-    return f"No runner pool has {both}{' and '.join(dict.fromkeys(named))}"
+    harnesses = f"{both}{' and '.join(dict.fromkeys(named))}"
+    if kept is not None:
+        return f"the run keeps to runner pool {kept}, which does not have {harnesses}"
+    return f"No runner pool has {harnesses}"
 
 
 def _always(_: PoolPause) -> bool:
@@ -87,15 +95,22 @@ def runner_hold(pool: PoolLoad) -> str:
     return pool.hold if pool.pool_type == GITHUB_POOL else capacity_hold(pool.pool, pool.runners)
 
 
-def pick(pools: Sequence[PoolLoad], held_by: Callable[[PoolPause], bool] = _always, *, needs: Needs = ()) -> PoolPick:
+def pick(
+    pools: Sequence[PoolLoad],
+    held_by: Callable[[PoolPause], bool] = _always,
+    *,
+    needs: Needs = (),
+    kept: str | None = None,
+) -> PoolPick:
     """
     Return the first of a project's `pools`, in order, that takes a run within its cap and its runners' free slots.
 
-    Only those with the harnesses it `needs` are considered; when none has them, that is why the run waits.
+    Only those with the harnesses it `needs` are considered; when none has them, that is why the run waits. `kept`: the one
+    pool the run keeps to, which `pools` holds alone (`usable`), for that reason.
     """
     fitting = [p for p in pools if fits(p, needs)]
     if pools and not fitting:
-        return PoolPick(hold=Hold.HARNESS, detail=missing_text(pools, needs))
+        return PoolPick(hold=Hold.HARNESS, detail=missing_text(pools, needs, kept))
     refused: list[tuple[Hold, str]] = []
     for pool in in_order(fitting):
         if (why := refusal(pool, held_by)) is None:
@@ -109,9 +124,18 @@ def pick(pools: Sequence[PoolLoad], held_by: Callable[[PoolPause], bool] = _alwa
     return PoolPick(hold=hold, detail="; ".join(detail for _, detail in refused))
 
 
-def usable(pools: Sequence[PoolLoad], *, built_in: bool) -> list[PoolLoad]:
-    """Return the pools a run may use: a built-in workflow's never a `github` one, whose job loads the project's alone."""
-    return [p for p in pools if not (built_in and p.pool_type == GITHUB_POOL)]
+def usable(pools: Sequence[PoolLoad], *, built_in: bool, kept: str | None = None) -> list[PoolLoad]:
+    """
+    Return the pools a run may use: the one it is `kept` to, if any.
+
+    A built-in workflow's never uses a `github` one, whose job loads the project's alone.
+    """
+    return [p for p in pools if kept in {None, p.pool} and not (built_in and p.pool_type == GITHUB_POOL)]
+
+
+def undeclared_pool(key: str) -> str:
+    """Say that the pool a run is kept to is gone from its project."""
+    return f"the run keeps to runner pool {key}, which its project no longer declares"
 
 
 def pick_for(request: SlotRequest, pools: Sequence[PoolLoad]) -> PoolPick:
@@ -121,11 +145,13 @@ def pick_for(request: SlotRequest, pools: Sequence[PoolLoad]) -> PoolPick:
     A run a pause does not hold (`SlotRequest.held_by`) still takes a pool that is not paused first, and a paused one
     only when no other with its harnesses has a runner connected.
     """
-    pools, needs = usable(pools, built_in=request.built_in), request.needs
-    picked = pick(pools, needs=needs)
+    pools, needs = usable(pools, built_in=request.built_in, kept=request.kept_pool), request.needs
+    if request.kept_pool is not None and not pools:
+        return PoolPick(hold=Hold.RUNNERS, detail=undeclared_pool(request.kept_pool))
+    picked = pick(pools, needs=needs, kept=request.kept_pool)
     if picked.pool is not None or any(p.pause is None and serves(p) and fits(p, needs) for p in pools):
         return picked
-    return pick(pools, request.held_by, needs=needs)
+    return pick(pools, request.held_by, needs=needs, kept=request.kept_pool)
 
 
 def serves(pool: PoolLoad) -> bool:

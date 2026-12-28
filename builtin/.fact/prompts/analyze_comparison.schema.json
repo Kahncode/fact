@@ -3,28 +3,28 @@
     "next_step": {
       "type": "string",
       "enum": ["ship", "try_live", "run_more", "drop"],
-      "description": "ship: make the best variant the code's only path; try_live: give it a share of the live runs; run_more: too few runs to tell; drop: no variant beats the default."
+      "description": "ship: make the best variant the code's only path; try_live: give it a share of the live runs; run_more: too few runs to tell; drop: no variant beats the reference. A comparison of runner pools alone takes only run_more, or leaves it out."
     },
-    "best_variant": {
+    "best_setup": {
       "type": "string",
-      "description": "The first of `ranking`: a variant's name, or default when none beats it."
+      "description": "The first of `ranking`: a setup's name."
     },
     "ranking": {
       "type": "array",
-      "description": "Every variant and the default, each exactly once, the best first.",
+      "description": "Every setup by its name, the reference included, each exactly once, the best first.",
       "items": {
         "type": "object",
         "properties": {
-          "variant": { "type": "string", "description": "The variant's name, or default." },
+          "setup": { "type": "string", "description": "The setup's name, as the context lists it." },
           "reason": { "type": "string", "description": "Why it stands there, one short sentence." }
         },
-        "required": ["variant", "reason"]
+        "required": ["setup", "reason"]
       }
     },
     "report": {
       "type": "string",
-      "description": "The whole report in markdown: what was compared, how the arms differ with the figures, whole and per task, the tasks left out, what the transcripts show, how sure and why, the next step."
+      "description": "The whole report in markdown: what was compared, how the setups differ with the figures, whole and per task, the tasks left out, what the transcripts show, how sure and why, the next step."
     }
   },
-  "required": ["next_step", "best_variant", "ranking", "report"]
+  "required": ["best_setup", "ranking", "report"]
 }

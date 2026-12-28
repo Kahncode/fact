@@ -6,20 +6,41 @@ from enum import StrEnum
 from fact.core.benchmarks import MAX_REPETITIONS
 from fact.core.comparison_data import ArmResult, ComparisonReport, NextStep
 from fact.core.enums import RunOutcome, RunStatus
+from fact.core.setups import NamedSetup, Setup
 from pydantic import BaseModel, Field
 
 MAX_TASKS = 50  # of one comparison
-MAX_VARIANTS = 20
+MAX_SETUPS = 20
 
 
 class ComparisonAsk(BaseModel):
-    """What to compare: variants of an experiment, always beside the default, on benchmark tasks of the project."""
+    """What to compare: setups, each a variant of the experiment or the default on a pool, on benchmark tasks."""
 
-    experiment: str = Field(min_length=1, max_length=100)
-    variants: list[str] = Field(default_factory=list, max_length=MAX_VARIANTS)
+    experiment: str | None = Field(default=None, min_length=1, max_length=100)  # None: every setup is the default
+    setups: list[Setup] = Field(default_factory=list, max_length=MAX_SETUPS)
+    # which of `setups`, from 0, the others are compared with; None: the default's first, else the first
+    reference: int | None = Field(default=None, ge=0)
     tasks: list[str] = Field(default_factory=list, max_length=MAX_TASKS)  # their keys
-    # of each variant, and of the default, on each task; None: the project's `benchmarks.repetitions`
+    # of each setup on each task; None: the project's `benchmarks.repetitions`
     runs_each: int | None = Field(default=None, ge=1, le=MAX_REPETITIONS)
+
+
+class PreviewAsk(BaseModel):
+    """`ComparisonAsk` as a query says it: a setup is its variant and its pool's key, `<variant>@<project>/<pool>`."""
+
+    experiment: str | None = Field(default=None, min_length=1, max_length=100)
+    setups: list[str] = Field(default_factory=list, max_length=MAX_SETUPS)
+    tasks: list[str] = Field(default_factory=list, max_length=MAX_TASKS)
+    runs_each: int | None = Field(default=None, ge=1, le=MAX_REPETITIONS)
+
+    def ask(self) -> ComparisonAsk:
+        setups = [each.rpartition("@") for each in self.setups]  # no pool's key holds one
+        return ComparisonAsk(
+            experiment=self.experiment,
+            setups=[Setup.model_construct(variant=variant, pool=pool) for variant, _, pool in setups],
+            tasks=self.tasks,
+            runs_each=self.runs_each,
+        )
 
 
 class LeftOutTask(BaseModel):
@@ -62,12 +83,14 @@ class ComparisonWait(StrEnum):
     PAUSED = "paused"  # the project is
     READY_TASKS = "ready_tasks"  # ready tasks wait too, and most starts go to them
     BACKGROUND_RUNS = "background_runs"  # another scoring or benchmark run goes
+    POOL_PAUSED = "pool_paused"  # the pool its next runs keep to is paused
+    NO_RUNNER = "no_runner"  # no runner is connected to that pool
 
 
 class ComparisonVerdict(BaseModel):
     """What a comparison's latest report concludes, in the list."""
 
-    next_step: NextStep
+    next_step: NextStep | None = None  # None: only pools were compared, with enough runs
     summary: str  # one line
 
 
@@ -82,8 +105,9 @@ class ComparisonRow(BaseModel):
     """A comparison in the list: what it compares and how far it is."""
 
     id: int
-    experiment: str
-    variants: list[str]  # beside the default
+    experiment: str | None  # None: it compares runner pools alone
+    setups: list[NamedSetup]  # each with its name here, which its results and runs go by
+    reference: str  # the name of the setup the others are compared with
     tasks: list[str]  # their keys, those left out included
     runs_each: int
     state: ComparisonState
@@ -101,7 +125,7 @@ class CountedTaskRun(BaseModel):
     """A run that counts in a task's results."""
 
     id: str
-    variant: str
+    setup: str  # its name
     status: RunStatus
     outcome: RunOutcome | None = None
 
@@ -118,16 +142,25 @@ class ComparedTask(BaseModel):
     runs: list[CountedTaskRun] = Field(default_factory=list)  # those its results count, oldest first
 
 
+class SetupMachine(BaseModel):
+    setup: str  # its name
+    machine: str
+
+
 class ComparisonOut(ComparisonRow):
-    """One comparison with what it measured: each variant's line, then the default's, over every task and per task."""
+    """One comparison with what it measured: each setup's line, over every task and per task."""
 
     waits_for: ComparisonWait | None = None  # None: it does not wait, or nothing fact knows of holds it
+    waits_for_pool: str | None = None  # the key of the pool that holds it, for `pool_paused` and `no_runner`
     ready_tasks: int = 0  # how many ready tasks wait too, while it waits for them
     more_ready: bool = False  # that count stops at the first few the scheduler would try: there may be more
     ahead: int = 0  # how many older comparisons still go, whose runs start first, while it waits
-    declared: bool  # the project still declares its experiment and every variant of it, so it can be compared again
+    declared: bool  # the project still declares its experiment, variants and pools, so it can be compared again
     cost_usd: float  # what its runs that count cost so far
     too_few_runs: bool  # too few to conclude
+    # the machine most runs of each setup were on, for the setups of one pool where that differs: their machine times
+    # may show the machines; empty: none does
+    machines: list[SetupMachine] = Field(default_factory=list)
     score_names: list[str] = Field(default_factory=list)  # a scorer's main one (named as it is) first, then by name
     results: list[ArmResult]
     task_results: list[ComparedTask]
@@ -149,7 +182,7 @@ class ComparedRun(BaseModel):
 
     id: str
     task_key: str
-    variant: str  # `default` for the default
+    setup: str  # its name
     status: RunStatus
     outcome: RunOutcome | None = None
     cost_usd: float
@@ -166,4 +199,4 @@ class ComparisonUse(BaseModel):
     """A comparison going now that uses a benchmark task."""
 
     id: int
-    experiment: str
+    experiment: str | None  # None: it compares runner pools alone

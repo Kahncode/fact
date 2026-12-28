@@ -91,7 +91,7 @@ project.
 | `GET /api/v1/projects/{project}/comparison-preview` | read | Say how many runs the comparison would make, how many are done already, how many are left and what they cost. |
 | `GET /api/v1/projects/{project}/comparisons` | read | Return the project's comparisons, or an experiment's, newest first: a page of `limit` after `offset`. |
 | `POST /api/v1/projects/{project}/comparisons` | write | Start a comparison: only the runs it misses are run, and one that misses none is finished at once. |
-| `GET /api/v1/projects/{project}/comparisons/{comparison_id}` | read | Return one comparison with what each variant measured against the default, over every task and per task. |
+| `GET /api/v1/projects/{project}/comparisons/{comparison_id}` | read | Return one comparison with what each setup measured against the reference, over every task and per task. |
 | `POST /api/v1/projects/{project}/comparisons/{comparison_id}/analyze` | write | Have an agent report on a comparison that ended, once its runs ended and were scored; 409 while one is going. |
 | `GET /api/v1/projects/{project}/comparisons/{comparison_id}/runs` | read | Return the comparison's runs, newest first: a page of at most `limit` after `offset`. |
 | `POST /api/v1/projects/{project}/comparisons/{comparison_id}/stop` | write | Stop the comparison: nothing more starts, its runs in progress are stopped, those that ended stay. |

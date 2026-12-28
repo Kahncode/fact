@@ -12,8 +12,10 @@ from typing import Any
 import pytest
 from fact.api import results_chats
 from fact.api.planning_sessions import edit_change_set_ended
+from fact.core.comparisons import Comparison
 from fact.core.enums import ChangeSetState
 from fact.core.gates import ALREADY_CHANGES, SessionAction, SessionActionType
+from fact.core.models import Project
 from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import Settings, reset_settings
 from fact.core.task_mirror_models import MirroredTask
@@ -23,6 +25,7 @@ from planning_env import FakeGitHub, FakeTemporal, add_output, fake_github, plan
 from results_chat_env import CHAT, MESSAGE, as_member, open_chat, propose, read_chat, say, take
 from run_start_env import finish
 from scheduler_env import connect_runner
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from task_repo import PROJECT
 from temporalio.client import WorkflowUpdateFailedError, WorkflowUpdateRPCTimeoutOrCancelledError
@@ -95,6 +98,44 @@ async def test_a_subject_has_one_open_chat_which_knows_it_and_is_listed_as_impro
     assert (await say(client, "experiment", NAME)).status_code == HTTPStatus.CONFLICT  # its session takes it
     listed = {c["key"]: c["workflow"] for c in (await client.get(f"/api/v1/projects/{PROJECT}/chats")).json()}
     assert listed == {chat["key"]: "improve"}
+
+
+@pytest.mark.parametrize(
+    ("setups", "reference", "title"),
+    [
+        ([("default", "local"), ("on", "local")], 0, "on against default"),
+        (
+            [(variant, "local") for variant in ("sonnet", "haiku", "opus", "fable")],
+            1,
+            "sonnet, opus and fable against haiku",
+        ),
+        ([("default", "studio"), ("default", "cloud")], 0, "default on cloud against default on studio"),
+    ],
+    ids=["the default", "no default", "pools alone"],
+)
+async def test_a_chat_on_a_comparison_is_titled_by_its_setups_against_the_reference(
+    app: FastAPI, client: AsyncClient, setups: list[tuple[str, str]], reference: int, title: str
+) -> None:
+    async with app.state.sessions() as session, session.begin():
+        project = await session.scalar(select(Project).where(Project.name == PROJECT))
+        assert project is not None
+        row = Comparison(
+            project_id=project.id,
+            experiment="",
+            variants=[variant for variant, _ in setups],
+            pools=[f"{PROJECT}/{pool}" for _, pool in setups],
+            reference=reference,
+            runs_each=1,
+            config_version="cfg-1",
+            fact_version="1",
+        )
+        session.add(row)
+        await session.flush()
+        name = str(row.id)
+
+    read = await client.get(CHAT, params={"subject": "comparison", "name": name})
+
+    assert read.json()["title"] == title
 
 
 async def test_two_first_messages_at_once_open_one_chat(

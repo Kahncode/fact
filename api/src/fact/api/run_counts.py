@@ -115,6 +115,7 @@ async def slot_requests(session: AsyncSession, projects: list[str] | None = None
             Run.started_by,
             Run.created_at,
             Run.built_in,
+            Run.kept_pool,
             Run.project_id,
             Run.worker_version,
             Run.workflow_type,
@@ -138,6 +139,7 @@ async def slot_requests(session: AsyncSession, projects: list[str] | None = None
             by_person=row.started_by == StartedBy.PERSON,
             created_at=row.created_at,
             built_in=row.built_in,
+            kept_pool=row.kept_pool,
             needs=known.of(row.choice) if (known := needs[versions[row.id]].get(row.workflow_type)) else (),
         )
         for row in rows

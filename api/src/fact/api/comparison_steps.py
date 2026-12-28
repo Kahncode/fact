@@ -7,9 +7,10 @@ benchmark run's end, before each background start and at each sync pass of the p
 nothing is kept but in the database. A comparison that finishes asks for its report in the same transaction, so it is
 asked once whatever restarts (`fact.api.analysis_requests` starts it once its runs are scored).
 
-`wanted_runs` is what the comparisons still going miss: on each task with no run going, the arm with the fewest runs
-next, so the variants take turns and a version made current meanwhile falls on all of them alike. The oldest comparison
-goes first. `end_undeclared` ends those whose experiment or variant the project no longer declares.
+`wanted_runs` is what the comparisons still going miss: on each task with no run going, the setup with the fewest runs
+next, so the setups take turns and a version made current meanwhile falls on all of them alike. The oldest comparison
+goes first. A run whose setup's pool takes none now waits for it, and so do that task's other setups
+(`startable`). `end_undeclared` ends those whose experiment, variant or pool the project no longer declares.
 """
 
 from collections import Counter
@@ -18,15 +19,19 @@ from dataclasses import dataclass, replace
 
 from fact.api.comparison_runs import CountedRun, Scope, counted_runs, open_scopes, unreached
 from fact.api.forced_starts import declares
+from fact.api.pool_loads import pool_loads
 from fact.core.analysis_models import AnalysisRequest
 from fact.core.benchmarks import BenchmarkTask, Forced
 from fact.core.comparisons import Comparison, ComparisonEnding, ComparisonTask
 from fact.core.db import changed_rows
 from fact.core.enums import OPEN_RUN_STATUSES
+from fact.core.experiments import DEFAULT_VARIANT
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
-from fact.core.project_config import ProjectConfig
+from fact.core.pool_choice import refusal
+from fact.core.project_config import ProjectConfig, project_pools
+from fact.core.setups import Setup, short_pool
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
@@ -40,12 +45,19 @@ NO_TASK_LEFT = "Every task was left out, so there was nothing more to run."
 
 @dataclass(frozen=True)
 class WantedRun:
-    """A run a comparison misses: `arm` on `task_key`."""
+    """A run a comparison misses: one of its setups on `task_key`."""
 
     comparison_id: int
     task_key: str
     experiment: str
-    arm: str
+    setup: Setup
+
+    @property
+    def forced(self) -> Forced | None:
+        """The variant it forces; None for the default."""
+        if self.setup.variant == DEFAULT_VARIANT:
+            return None
+        return Forced(experiment=self.experiment, variant=self.setup.variant)
 
 
 Going = dict[int, tuple[Scope, list[CountedRun]]]  # each comparison going, over the tasks it keeps, with their runs
@@ -168,8 +180,18 @@ def wanted_runs(going: Going, busy: set[str]) -> list[WantedRun]:
         for key in scope.tasks:
             arm = min(scope.arms, key=lambda each, key=key: made[key, each])
             if key not in busy and made[key, arm] < scope.runs_each:
-                found.append(WantedRun(scope_id, key, scope.experiment, arm))
+                found.append(WantedRun(scope_id, key, scope.experiment, scope.setup(arm)))
     return found
+
+
+async def startable(
+    session: AsyncSession, project: str, config: ProjectConfig, wanted: Sequence[WantedRun]
+) -> list[WantedRun]:
+    """Return those of the `wanted` runs whose pool takes a run now."""
+    if not wanted:
+        return []
+    loads = {load.pool: load for load in await pool_loads(session, project_pools(project, config))}
+    return [each for each in wanted if each.setup.pool in loads and refusal(loads[each.setup.pool]) is None]
 
 
 async def busy_tasks(session: AsyncSession, keys: set[str]) -> set[str]:
@@ -180,14 +202,19 @@ async def busy_tasks(session: AsyncSession, keys: set[str]) -> set[str]:
 
 def undeclared(scope: Scope, config: ProjectConfig) -> str | None:
     """Return why `config` no longer declares what the comparison compares; None when it does."""
-    if scope.experiment not in config.experiments:
+    if scope.experiment and scope.experiment not in config.experiments:
         return f"The project no longer declares the experiment {scope.experiment}."
-    gone = [v for v in scope.variants if not declares(config, Forced(experiment=scope.experiment, variant=v))]
-    return f"The project no longer declares the variant {gone[0]} of {scope.experiment}." if gone else None
+    pools = {pool.name for pool in config.pools}
+    for setup in scope.setups:
+        if scope.experiment and not declares(config, Forced(experiment=scope.experiment, variant=setup.variant)):
+            return f"The project no longer declares the variant {setup.variant} of {scope.experiment}."
+        if short_pool(setup.pool) not in pools:
+            return f"The project no longer declares the runner pool {short_pool(setup.pool)}."
+    return None
 
 
 async def end_undeclared(session: AsyncSession, project_id: int, config: ProjectConfig) -> None:
-    """End the comparisons still going of an experiment or a variant `config` no longer declares; commits."""
+    """End the comparisons still going of an experiment, a variant or a pool `config` no longer declares; commits."""
     for scope_id, scope in (await open_scopes(session, project_id)).items():
         if (reason := undeclared(scope, config)) is not None:
             await end(session, [scope_id], ComparisonEnding.ENDED_EARLY, reason)

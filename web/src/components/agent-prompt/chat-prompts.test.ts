@@ -163,10 +163,10 @@ const CASES: [string, ChatSubject, Partial<PromptFacts>, string[]][] = [
   ],
   [
     "Analyze on a comparison",
-    { chat: "analyze_comparison", id: 7, experiment: "tool", variants: ["strict"] },
+    { chat: "analyze_comparison", id: 7, experiment: "tool", setups: ["default", "strict"] },
     {},
     [
-      "`strict`",
+      "`default`, `strict`",
       "https://fact.example/api/v1/projects/widgets/comparisons/7`",
       "/comparisons/7/runs",
       "the right **Read**",

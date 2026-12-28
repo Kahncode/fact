@@ -12,7 +12,7 @@ The scheduler, Run now (`POST /runs`), Run on a task ([experiments](experiments-
 - `override_deps`, to ignore an ancestor not ready and unfinished dependencies;
 - `handoff: false`, for a start without the last run's note, as after a forced stop;
 - `instructions`, for this run ([instructions](task-holds.md#instructions-for-the-next-run)).
-- `restart_of`, a run of the task that fact itself starts again (a lost run, an upgrade's). It makes the start a restart, the factory's and not a person's: a pause and the budget hold the run, it [waits for its slot](scheduler.md#slots), and it keeps that run's forced variant.
+- `restart_of`, a run of the task that fact itself starts again (a lost run, an upgrade's). It makes the start a restart, the factory's and not a person's: a pause and the budget hold the run, it [waits for its slot](scheduler.md#slots), and it keeps that run's forced variant and the [pool it was kept to](scheduler.md#a-run-kept-to-a-pool).
 
 Its policy is `project(write, by_start(project, task_key))`: the project is the body's `project`, else the task's (an internal key's own project, an issue's full mirror row). A `viewer` gets 403, a person who cannot read that project 404. The task is then looked for in that project alone, so a task of another project is 404.
 

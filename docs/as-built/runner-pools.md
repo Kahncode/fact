@@ -54,11 +54,11 @@ A pause stops the scheduler from starting new tasks in one pool, and makes the r
 
 Before each step that needs the runner (an agent session, the checks, a script), a run holding its slot asks `GET /runs/{id}/pool-hold` through the `read_pool_hold` control activity (`sdk/src/fact/sdk/pool_holds.py`). Held, it enters a [long wait](run-lifecycle.md#long-waits): its slot given back, its work pushed, the session the step resumes saved, its workspace torn down. It then asks for a slot again, and goes on in the first pool that can take it. A restart, which holds no slot yet, asks the same before its first workspace. A check that fails is logged and the run goes on.
 
-`start_next` never picks a paused pool for a run its pause holds (`fact.core.pool_choice.pick_for`). So the run waits on a pause only while every pool of its project is paused: the hold it shows is then the pause that ends first (`api/src/fact/api/run_holds.py`). Once one ends, the pool's next heartbeat calls `start_next`, which grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
+`start_next` never picks a paused pool for a run its pause holds (`fact.core.pool_choice.pick_for`). So the run waits on a pause only while every pool it may use is paused, all of its project's or the one it is kept to: the hold it shows is then the pause that ends first (`api/src/fact/api/run_holds.py`). Once one ends, the pool's next heartbeat calls `start_next`, which grants it before any new task. The run prepares a fresh workspace and puts the session back, so the agent keeps its context.
 
-The pause holds every run in its pool but two:
+The pause holds every run in its pool but these two:
 
-- a run a person started at or after the pause's `since`, which still takes an unpaused connected pool first when it asks for a slot;
+- a run a person started at or after the pause's `since`, which still takes an unpaused connected pool first when it asks for a slot, unless it is [kept to the pool](scheduler.md#a-run-kept-to-a-pool), whose pause then holds it;
 - a run with a light workspace (planning, AI edit, a gate's chat, a chat on results), which never asks, and gets its slot past the cap and the pause. One that is not a chat and raised a [runner configuration error](#runner-configuration-errors) asks for its slot as any run does.
 
 A restart is held whenever it started: the run an upgrade, or the recovery of a lost run, starts in place of one it stopped is the factory's start (`started_by` `scheduler`, trigger `restart`), as no person chose to spend. Its start only [asks for its slot](scheduler.md#slots), so it prepares nothing until a pool takes it, and then goes on from its branch with its PR and handoff note. Whoever restarts it looks up no pool: it sends `restart_of`, and the hold is read from the run's own project.
@@ -67,7 +67,7 @@ A step that is running is never interrupted. Waiting for CI or a review and merg
 
 The hold check, the request and the grant are in Temporal's history and the run row, so a worker or API restart during the pause loses nothing.
 
-The run's status says `held:` with the pause's detail. The runs list and the run's page show `pool_hold` (`RunRow`, `RunDetail`): the pool, until when, and the pause's detail, for an open run asking for a slot while the pauses of all its project's pools hold it.
+The run's status says `held:` with the pause's detail. The runs list and the run's page show `pool_hold` (`RunRow`, `RunDetail`): the pool, until when, and the pause's detail, for an open run asking for a slot while the pauses of all its project's pools hold it, or, for a run kept to a pool, while that pool is paused or has no runner.
 
 An older generation's worker cannot follow a grant to another pool: its run would prepare its workspace on the pool it started on. The grant and the answer to `POST /runs/{id}/slot` changed shape for it, so `API_COMPAT` moved to 10 and an upgrade across it is a [breaking one](upgrades.md).
 
