@@ -153,7 +153,19 @@ The last agent message is the answer, so the final text is the message before it
 
 ### Events
 
-Each Codex item becomes one tool call and, once completed, one result: a command is `shell`, a file change `apply_patch`, an MCP call `<server>.<tool>`, a web search `web_search`. Its plan is a line of the step's log. A command Codex declined is a denied tool.
+Each Codex item becomes one tool call and, once completed, one result: a command is `shell`, a file change `apply_patch`, an MCP call `<server>.<tool>`, a web search `web_search`, a collaboration tool `collab.<tool>`. Its plan is a line of the step's log. A command Codex declined is a denied tool.
+
+Every item type of codex-cli 0.180.0 is translated or knowingly passed over (`harness/src/fact/harness/codex/stream.py`); one added later gives the `unknown` notice. For these Codex sends little more than a name:
+
+| Item | Becomes | Work the agent did |
+| --- | --- | --- |
+| `tool_call` of `exec` | Nothing: it wraps commands, file changes and other calls that are items of their own | Yes |
+| `tool_call` of another tool (`sleep`, `view_image`, ...) | A call named after the tool, its input and result empty. It may come only once completed | Yes |
+| `sub_agent_activity` `interacted`, `interrupted` | A call `collab.interacted` or `collab.interrupted`, empty too: Codex sends it in place of the call that messaged or interrupted a subagent | Yes |
+| `sub_agent_activity` `completed` | A log line: Codex does not say which subagent finished, so there is no task to name in a notice | Yes |
+| `function_call_output`, `hook_prompt` | A log line: they are given to the session, and Codex leaves out their text | No |
+
+Work the agent did decides what another try does after a login that could not be refreshed: it resumes the session, or starts over when there was none.
 
 An error gives a log line and a notice. One Codex retries itself is a warning, and a usage or rate limit says so. Codex sends no text deltas.
 
