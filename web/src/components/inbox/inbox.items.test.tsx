@@ -100,6 +100,13 @@ test("a scrubbed secret only informs: its type and where, no answer, and read it
     created_at: new Date().toISOString(),
   });
   serve([scrubbed]);
+  const steps = [
+    { ...STEP, id: "s1", stage_id: "implement" },
+    { ...STEP, id: "s2", stage_id: "checks" },
+  ];
+  server.use(
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(runDetail({ steps }))),
+  );
   renderWithRouter(<OpenInbox />);
 
   const row = await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ });
@@ -109,7 +116,10 @@ test("a scrubbed secret only informs: its type and where, no answer, and read it
   expect(await within(pane).findByText(/where a secret was/)).toBeInTheDocument();
   expect(within(pane).queryByRole("region", { name: "Needs you" })).toBeNull(); // it asks nothing
   const link = within(pane).getByRole("link", { name: /^Run/ });
-  expect(link).toHaveAttribute("href", expect.stringContaining("step=s1")); // the step that posted
+  await expect.poll(() => link.getAttribute("href")).toContain("step=s1"); // the step that posted
+  // the pane names that step's stage, the link where the run stands
+  expect(within(pane).getByText(/^· implement/i)).toBeInTheDocument();
+  expect(link).toHaveTextContent(/at checks/i);
   await expect.poll(() => reads).toContain(3); // opened is read, and the API resolves it
 });
 

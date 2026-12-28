@@ -22,7 +22,7 @@ from typing import Any
 import httpx
 from fact.core.held_secrets import process_held
 from fact.core.logging import get_logger
-from fact.core.secrets import MARKER, Finding, scrub_texts
+from fact.core.secrets import MARKER, Finding, Scrubbed, scrub_texts
 
 WRITE_METHODS = frozenset({"POST", "PATCH", "PUT"})
 GRAPHQL_PATH = "/graphql"
@@ -134,22 +134,28 @@ def _scope(path: str, body: Any) -> tuple[_Path, Any] | None:  # noqa: ANN401 - 
     return ("variables",), body.get("variables")
 
 
-def scrubbed_lines(original: str, scrubbed: str) -> tuple[str, ...]:
+def scrubbed_lines(result: Scrubbed) -> tuple[str, ...]:
     """
-    Return the lines of `scrubbed` where a secret of `original` was replaced, each shortened around its `MARKER`.
+    Return the lines of the scrubbed text where a secret was replaced, each shortened around its first replacement.
 
-    Only the scrubbed text is quoted: `original` merely leaves out a line that wrote the marker itself.
+    Found by `result.marks`, so a `MARKER` the text already held counts for nothing, and only scrubbed text is quoted.
     """
-    written = set(original.split("\n"))
-    changed = (line for line in scrubbed.split("\n") if MARKER in line and line not in written)
-    return tuple(_around_marker(line.strip()) for line in changed)
+    lines, start, marks = [], 0, list(result.marks)
+    for line in result.text.split("\n"):
+        end = start + len(line)
+        here = [mark - start for mark in marks if start <= mark <= end]
+        if here:
+            indent = len(line) - len(line.lstrip())
+            lines.append(_around_marker(line.strip(), here[0] - indent))
+        start = end + 1
+    return tuple(lines)
 
 
-def _around_marker(line: str) -> str:
-    """Return `line`, a long one cut to `LINE_MAX_CHARS` around its first `MARKER`, with `…` where it was cut."""
+def _around_marker(line: str, at: int) -> str:
+    """Return `line`, a long one cut to `LINE_MAX_CHARS` around the `MARKER` at `at`, with `…` where it was cut."""
     if len(line) <= LINE_MAX_CHARS:
         return line
-    start = max(0, line.index(MARKER) - (LINE_MAX_CHARS - len(MARKER)) // 2)
+    start = max(0, at - (LINE_MAX_CHARS - len(MARKER)) // 2)
     start = min(start, len(line) - LINE_MAX_CHARS)
     end = start + LINE_MAX_CHARS
     return f"{'… ' if start else ''}{line[start:end]}{' …' if end < len(line) else ''}"
@@ -173,12 +179,11 @@ async def scrub_body(method: str, path: str, body: Any, token: str | None) -> An
         held[TOKEN_NAME] = token
     scrubbed = await asyncio.to_thread(scrub_texts, [text for _, text in found], held)
     texts: dict[_Path, str] = {}
-    for (where, original), result in zip(found, scrubbed, strict=True):
+    for (where, _), result in zip(found, scrubbed, strict=True):
         if not result.findings:
             continue
         texts[where] = result.text
-        lines = scrubbed_lines(original, result.text)
-        record = ScrubbedField(method, path, _label(where), result.findings, lines)
+        record = ScrubbedField(method, path, _label(where), result.findings, scrubbed_lines(result))
         log.warning("github_post_scrubbed", method=method, path=path, field=record.field, matched=record.matched)
         for collector in _collectors.get():
             collector.append(record)

@@ -127,6 +127,19 @@ async def test_a_long_line_is_cut_around_the_marker(before: int, after: int) -> 
     assert (line.startswith("…"), line.endswith("…")) == (before > 0, after > 0)
 
 
+async def test_a_marker_the_text_already_held_does_not_move_or_hide_the_line() -> None:
+    again = f"token {MARKER}\ntoken {GITHUB}"  # scrubbed once, then posted with the raw line again
+    row = f"é {MARKER} {'a ' * 200}| {GITHUB} |"
+    async with _client([]) as client:
+        with scrubbed_posts() as scrubbed:
+            await client.post("/repos/o/r/issues/3/comments", json={"body": again})
+            await client.post("/repos/o/r/issues/3/comments", json={"body": row})
+
+    repeated, long = [f.lines for f in scrubbed]
+    assert repeated == (f"token {MARKER}",)
+    assert long[0].endswith(f"| {MARKER} |")
+
+
 def test_where_names_what_was_posted() -> None:
     field = ScrubbedField("PATCH", "/repos/o/r/issues/comments/55", "body", ())
     assert field.where == "a comment on o/r"
