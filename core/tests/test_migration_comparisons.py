@@ -5,14 +5,17 @@ from pathlib import Path
 
 import sqlalchemy as sa
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun
+from fact.core.comparison_data import ComparisonReport
 from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.db import database_url, render
 from fact.core.migrate import upgrade
+from fact.core.models import RunOutputRow
 from fact.core.settings import Settings
 from sqlalchemy.orm import Session
 
 BEFORE = "b4e8c1d73f52"
 COMPARISONS = "d3a6f8b1c9e5"
+BEFORE_SETUPS, SETUPS = "f3b9d1c7e520", "a4c7e1b9d350"
 NOW = datetime(2026, 12, 25, tzinfo=UTC)
 TASK = "fact:acme/bench-2"
 
@@ -70,7 +73,8 @@ def test_forced_points_become_comparisons_that_keep_their_runs_and_the_open_one_
         upgrade(url, COMPARISONS)
 
         with Session(engine) as session:
-            left, going = session.scalars(sa.select(Comparison).order_by(Comparison.config_version.desc()))
+            comparisons = sa.Table("comparisons", sa.MetaData(), autoload_with=engine)  # as that revision had it
+            left, going = session.execute(sa.select(comparisons).order_by(comparisons.c.config_version.desc()))
             for each in (left, going):
                 assert (each.experiment, each.variants, each.runs_each, each.scorers) == ("tool", ["on"], 3, ["judge"])
             assert (left.config_version, left.ending, going.config_version, going.ended_at) == (
@@ -85,5 +89,36 @@ def test_forced_points_become_comparisons_that_keep_their_runs_and_the_open_one_
             runs = dict(session.execute(sa.select(BenchmarkRun.run_id, BenchmarkRun.comparison_id)).all())
             assert runs == {"old": left.id, "done": going.id, "going": going.id}
             assert session.scalars(sa.select(BenchmarkFill.points)).one() == [3, 6]  # the timeline's alone
+    finally:
+        engine.dispose()
+
+
+def test_a_comparison_made_before_setups_keeps_its_runs_and_its_report(tmp_path: Path) -> None:
+    url = database_url(Settings(data_dir=tmp_path))
+    upgrade(url, BEFORE)
+    engine = sa.create_engine(render(url.set(drivername="sqlite")))
+    report = {"next_step": "ship", "summary": "s", "report": "r"}
+    old = {"best_variant": "on", "ranking": [{"variant": "on", "reason": "Cheaper."}]}
+    try:
+        with engine.begin() as conn:
+            _seed(conn)
+        upgrade(url, BEFORE_SETUPS)
+        with engine.begin() as conn:
+            conn.execute(sa.text("UPDATE runs SET pool = 'acme/cloud' WHERE id = 'old'"))
+            conn.execute(sa.text("UPDATE runs SET pool = 'acme/studio' WHERE id != 'old'"))
+            outputs = sa.Table("run_outputs", sa.MetaData(), autoload_with=conn)
+            values = {"run_id": "old", "key": "report", "output_type": "report", "pushed": True, "created_at": NOW}
+            conn.execute(outputs.insert().values(**values, updated_at=NOW, data=report | old))
+
+        upgrade(url, SETUPS)
+
+        with Session(engine) as session:
+            rows = session.scalars(sa.select(Comparison).order_by(Comparison.config_version.desc()))
+            assert [([(each.variant, each.pool) for each in row.setups], row.reference) for row in rows] == [
+                ([("on", "acme/cloud"), ("default", "acme/cloud")], 1),
+                ([("on", "acme/studio"), ("default", "acme/studio")], 1),
+            ]
+            stored = session.scalars(sa.select(RunOutputRow.data)).one()
+            assert ComparisonReport.model_validate(stored).ranking[0].setup == "on"
     finally:
         engine.dispose()

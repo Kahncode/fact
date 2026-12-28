@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import type { Schemas } from "@/api/client";
 import { comparisonQuery } from "@/api/comparison-queries";
 import { Icon } from "@/components/icons";
-import { RunsDone } from "@/components/improve/comparison-parts";
+import { ComparisonName, RunsDone } from "@/components/improve/comparison-parts";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 
@@ -27,7 +27,7 @@ export function InComparison({ project, uses }: { project: string; uses: readonl
         >
           <Icon name="compare" className="size-3.5" />
           In a comparison
-          {uses.length > 1 && <span className="font-mono">{use.experiment}</span>}
+          {uses.length > 1 && <ComparisonName experiment={use.experiment} />}
         </Link>
       ))}
     </span>
@@ -57,7 +57,7 @@ export function ComparisonNote({ project, use }: { project: string; use: Use }) 
         </Button>
       }
     >
-      <strong>In a comparison</strong>: <span className="font-mono">{use.experiment}</span>
+      <strong>In a comparison</strong>: <ComparisonName experiment={use.experiment} />
       {comparison && (
         <>
           {comparison.state === "waiting" ? " waits for a turn, " : " is running, "}

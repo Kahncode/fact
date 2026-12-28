@@ -12,8 +12,8 @@ import { Section } from "@/components/ui/heading";
 import { Surface } from "@/components/ui/surface";
 import { counted, isHalted, NEXT_STEPS } from "@/lib/comparisons";
 
-// A comparison's report (docs/spec/benchmarks.md, Results: The report): the next step an agent recommends, its line, the
-// variants ranked, the next steps as buttons, and the whole of it on demand; before it, what it waits for. One that ended before its last run has none by itself.
+// A comparison's report (docs/spec/benchmarks.md, Results: The report): the next step an agent recommends, if any, its line,
+// the setups ranked, the next steps as buttons, and the whole of it on demand; before it, what it waits for. One that ended before its last run has none by itself.
 
 type Report = Schemas["ComparisonReportOut"];
 
@@ -30,10 +30,15 @@ function ReportCard({
   return (
     <Surface className="flex flex-col gap-3">
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-xs text-muted-foreground">Next step</span>
-        <strong className="font-medium">{NEXT_STEPS[report.next_step]}</strong>
+        {report.next_step && (
+          <>
+            <span className="text-xs text-muted-foreground">Next step</span>
+            <strong className="font-medium">{NEXT_STEPS[report.next_step]}</strong>
+            <span className="text-xs text-muted-foreground">·</span>
+          </>
+        )}
         <span className="text-xs text-muted-foreground">
-          · <RelativeTime value={report.recorded_at} /> ·{" "}
+          <RelativeTime value={report.recorded_at} /> ·{" "}
           <Link
             to="/projects/$project/runs/$runId"
             params={{ project, runId: report.run_id }}
@@ -45,9 +50,9 @@ function ReportCard({
       </p>
       <p className="reading font-medium">{report.summary}</p>
       <ol className="flex list-decimal flex-col gap-1 pl-5">
-        {report.ranking.map(({ variant, reason }) => (
-          <li key={variant}>
-            <span className="font-mono text-sm font-medium">{variant}</span>{" "}
+        {report.ranking.map(({ setup, reason }) => (
+          <li key={setup}>
+            <span className="font-mono text-sm font-medium">{setup}</span>{" "}
             <span className="text-sm text-muted-foreground">{reason}</span>
           </li>
         ))}

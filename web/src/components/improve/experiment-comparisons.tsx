@@ -7,13 +7,13 @@ import {
   ComparisonChip,
   ResultLine,
   RunsDone,
-  VariantTags,
+  SetupTags,
 } from "@/components/improve/comparison-parts";
 import { LoadMore } from "@/components/load-more";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading } from "@/components/states";
 import { Section } from "@/components/ui/heading";
-import { counted, type ComparisonRow } from "@/lib/comparisons";
+import { counted, setupNames, type ComparisonRow } from "@/lib/comparisons";
 import type { Column } from "@/lib/table";
 
 // An experiment's comparisons (docs/spec/benchmarks.md, The Comparisons view), on its page: newest first, those that
@@ -28,15 +28,19 @@ function columns(project: string): Column<ComparisonRow>[] {
   });
   return [
     {
-      id: "variants",
-      header: "Variants",
+      id: "setups",
+      header: "Setups",
       cell: (row) => (
         <Link {...link(row)}>
-          <VariantTags variants={row.variants} />
+          <SetupTags comparison={row} />
         </Link>
       ),
       item: "title",
-      itemCell: (row) => <Link {...link(row)}>{row.variants.join(", ")} against default</Link>,
+      itemCell: (row) => (
+        <Link {...link(row)}>
+          {setupNames(row).slice(1).join(", ")} against {row.reference}
+        </Link>
+      ),
     },
     {
       id: "tasks",

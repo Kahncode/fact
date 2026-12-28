@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { Fragment } from "react";
 
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
 import { RunDots } from "@/components/improve/benchmark-cells";
-import { Change } from "@/components/improve/change";
+import { Figure } from "@/components/improve/comparison-figure";
 import { TaskLink } from "@/components/links";
 import { Empty } from "@/components/states";
 import { Callout } from "@/components/ui/callout";
@@ -11,75 +11,28 @@ import { Section } from "@/components/ui/heading";
 import { TOO_FEW } from "@/lib/arm-change";
 import { counted, isGoing } from "@/lib/comparisons";
 import { formatDuration, formatUsd } from "@/lib/format";
-import { DEFAULT_ARM, formatScore, scoreLabel } from "@/lib/improve";
+import { formatScore, scoreLabel } from "@/lib/improve";
 import type { Column } from "@/lib/table";
 
-// What a comparison measured (docs/spec/benchmarks.md, Results): a line per variant against the default, how many of
+// What a comparison measured (docs/spec/benchmarks.md, Results): a line per setup against the reference, how many of
 // its runs succeeded first, then the same per task. Cost, machine time and scores are those of the runs that succeeded,
-// so a variant with none shows none.
+// so a setup with none shows none.
 
 type Comparison = Schemas["ComparisonOut"];
 type Result = Schemas["ArmResult"];
 type Measured = Schemas["ComparedMeasure"];
 
-/** The default first, then its variants. */
-function defaultFirst(results: readonly Result[]): Result[] {
-  const isDefault = (result: Result) => result.variant === DEFAULT_ARM;
-  return [...results.filter(isDefault), ...results.filter((result) => !isDefault(result))];
+/** The reference first, then the others. */
+function referenceFirst(results: readonly Result[], reference: string): Result[] {
+  const isReference = (result: Result) => result.setup === reference;
+  return [...results.filter(isReference), ...results.filter((result) => !isReference(result))];
 }
 
-/** The variants whose runs, or the default's, are too few to say anything of a change. */
-function withTooFew({ results }: Comparison): ReadonlySet<string> {
+/** The setups whose runs, or the reference's, are too few to say anything of a change. */
+function withTooFew({ results, reference }: Comparison): ReadonlySet<string> {
   const few = (result: Result | undefined) => (result?.ended ?? 0) < TOO_FEW;
-  const base = few(results.find((result) => result.variant === DEFAULT_ARM));
-  return new Set(results.filter((each) => base || few(each)).map((each) => each.variant));
-}
-
-/** A score's change as a difference, with a true minus: `−0.14`, `0`. */
-function signedScore(change: number): string {
-  const size = formatScore(Math.abs(change));
-  if (size === "0") return size;
-  return `${change < 0 ? "−" : "+"}${size}`;
-}
-
-const Quiet = ({ children }: { children: ReactNode }) => (
-  <span className="font-sans text-xs whitespace-nowrap text-muted-foreground">{children}</span>
-);
-
-/** A measure and, under it, its change against the default; `whole` over every task, where chance is told apart. */
-function Figure({
-  measured,
-  few,
-  whole,
-  score = false,
-  format,
-}: {
-  measured: Measured | null | undefined;
-  few: boolean;
-  whole: boolean;
-  score?: boolean;
-  format: (value: number) => string;
-}) {
-  if (!measured) return <span className="text-muted-foreground">—</span>;
-  const change = measured.change ?? undefined;
-  return (
-    <span className="inline-flex flex-col items-end max-lg:flex-row max-lg:items-baseline max-lg:gap-1.5">
-      {format(measured.value)}
-      {change !== undefined &&
-        (few ? (
-          <Quiet>too few runs</Quiet>
-        ) : whole && !measured.clear ? (
-          <Quiet>no clear change</Quiet>
-        ) : score ? (
-          // a score's change is a difference, as a score may be zero
-          <Change fraction={change} better="unknown">
-            {signedScore(change)}
-          </Change>
-        ) : (
-          <Change fraction={change} />
-        ))}
-    </span>
-  );
+  const base = few(results.find((result) => result.setup === reference));
+  return new Set(results.filter((each) => base || few(each)).map((each) => each.setup));
 }
 
 function figures<T>(
@@ -98,7 +51,7 @@ function figures<T>(
   ): Column<T> => {
     const cell = (row: T) => {
       const result = resultOf(row);
-      const tooFew = few.has(result.variant);
+      const tooFew = few.has(result.setup);
       return (
         <Figure measured={of(result)} few={tooFew} whole={whole} score={score} format={format} />
       );
@@ -139,9 +92,9 @@ function resultColumns(comparison: Comparison): Column<Result>[] {
   const names = comparison.score_names ?? [];
   return [
     {
-      id: "variant",
-      header: "Variant",
-      cell: (result) => <span className="font-mono font-medium">{result.variant}</span>,
+      id: "setup",
+      header: "Setup",
+      cell: (result) => <span className="font-mono font-medium">{result.setup}</span>,
       item: "title",
     },
     {
@@ -174,6 +127,25 @@ function resultColumns(comparison: Comparison): Column<Result>[] {
   ];
 }
 
+/** Setups of one pool ran mostly on different machines, so their times may show the machines. */
+function DifferentMachines({ machines }: { machines: readonly Schemas["SetupMachine"][] }) {
+  if (machines.length === 0) return null;
+  return (
+    <Callout tone="attention" icon="info">
+      <strong>Machine times may show the machines</strong>:{" "}
+      {machines.map(({ setup, machine }, index) => (
+        <Fragment key={setup}>
+          {index === 0 ? "most runs of " : ", most of "}
+          <span className="font-mono">{setup}</span>
+          {index === 0 ? " were on " : " on "}
+          <span className="font-mono">{machine}</span>
+        </Fragment>
+      ))}
+      . Success, cost and scores do not depend on it.
+    </Callout>
+  );
+}
+
 export function ComparisonResult({ comparison }: { comparison: Comparison }) {
   const going = isGoing(comparison);
   if (comparison.runs_ended === 0)
@@ -190,14 +162,15 @@ export function ComparisonResult({ comparison }: { comparison: Comparison }) {
       {comparison.state === "finished" && comparison.too_few_runs && (
         <Callout tone="attention" icon="info">
           <strong>Too few runs to conclude</strong>: {counted(comparison.runs_each, "run")} each on{" "}
-          {counted(tasks, "task")}. Run more to tell the variants apart.
+          {counted(tasks, "task")}. Run more to tell the setups apart.
         </Callout>
       )}
+      <DifferentMachines machines={comparison.machines ?? []} />
       <DataTable
         label="Result"
         columns={resultColumns(comparison)}
-        rows={defaultFirst(comparison.results)}
-        rowKey={(result) => result.variant}
+        rows={referenceFirst(comparison.results, comparison.reference)}
+        rowKey={(result) => result.setup}
         minWidth="min-w-[36rem]"
       />
       <p className="reading text-xs text-muted-foreground">
@@ -229,9 +202,9 @@ function taskColumns(project: string, comparison: Comparison): Column<TaskRow>[]
   const names = comparison.score_names ?? [];
   return [
     {
-      id: "variant",
-      header: "Variant",
-      cell: ({ result }) => <span className="font-mono">{result.variant}</span>,
+      id: "setup",
+      header: "Setup",
+      cell: ({ result }) => <span className="font-mono">{result.setup}</span>,
       item: "title",
     },
     {
@@ -240,7 +213,7 @@ function taskColumns(project: string, comparison: Comparison): Column<TaskRow>[]
       cell: ({ task, result }) => (
         <RunDots
           project={project}
-          runs={(task.runs ?? []).filter((run) => run.variant === result.variant)}
+          runs={(task.runs ?? []).filter((run) => run.setup === result.setup)}
         />
       ),
       item: 0,
@@ -259,7 +232,10 @@ export function ComparisonByTask({
   const tasks = comparison.task_results;
   if (comparison.runs_ended === 0 && !tasks.some((task) => task.left_out)) return null;
   const rows = tasks.flatMap((task) =>
-    defaultFirst(task.results ?? []).map((result): TaskRow => ({ task, result })),
+    referenceFirst(task.results ?? [], comparison.reference).map((result): TaskRow => ({
+      task,
+      result,
+    })),
   );
   const headings = new Map(
     tasks.map((task) => [task.key, <TaskHeading key={task.key} project={project} task={task} />]),
@@ -270,7 +246,7 @@ export function ComparisonByTask({
         label="By task"
         columns={taskColumns(project, comparison)}
         rows={rows}
-        rowKey={({ task, result }) => `${task.key}:${result.variant}`}
+        rowKey={({ task, result }) => `${task.key}:${result.setup}`}
         group={({ task }) => task.key}
         groups={[...headings.keys()]}
         groupHeading={(key) => headings.get(key)}

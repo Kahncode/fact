@@ -19,7 +19,7 @@ ENDING_KEY = "ending"  # the run output holding the ending the person took (`Tak
 class EndingName(StrEnum):
     SHIP = "ship"  # a variant becomes the project's code
     TRY_LIVE = "try_live"  # the experiment, off by default, gives live runs a variant
-    RUN_MORE = "run_more"  # the comparison's arms again, with more runs of each, or more tasks
+    RUN_MORE = "run_more"  # the comparison's setups again, with more runs of each, or more tasks
     DROP = "drop"  # the experiment goes, the default stays
     COMPARE = "compare"  # a comparison of an experiment's variants on benchmark tasks
     RUN = "run"  # the benchmark task's runs at the current versions
@@ -94,7 +94,7 @@ class TakenEnding(BaseModel):
     """The ending a person took, recorded on the chat's run (`ENDING_KEY`)."""
 
     name: EndingName
-    variants: list[str] = Field(default_factory=list)
+    variants: list[str] = Field(default_factory=list)  # the variant taken, or the setups of the comparison started
     by: str = ""
     runs: int | None = None  # the runs it queued, for one that starts runs
     comparison: int | None = None  # the comparison it started or added to

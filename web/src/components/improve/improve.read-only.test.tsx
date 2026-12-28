@@ -9,9 +9,10 @@ import { serveComparison } from "@/components/improve/comparisons.fixtures";
 import { ComparisonsView } from "@/components/improve/comparisons-view";
 import { ExperimentView } from "@/components/improve/experiment-page";
 import { ExperimentsView } from "@/components/improve/experiments-view";
-import { BENCH, PROJECT, serveImprove, serveScorer } from "@/components/improve/improve.fixtures";
+import { BENCH, PROJECT, serveImprove } from "@/components/improve/improve.fixtures";
 import { NewComparisonView } from "@/components/improve/new-comparison";
 import { ScorerView } from "@/components/improve/scorer-page";
+import { serveScorer } from "@/components/improve/scorer.fixtures";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { READ_ONLY_HINT, VIEWER_HINT } from "@/lib/access";
@@ -74,7 +75,8 @@ test("a viewer sees New comparison's fields off, saying why", async () => {
 
   const fields = [
     await screen.findByRole("combobox", { name: /Experiment/ }),
-    screen.getByRole("checkbox", { name: "tool" }),
+    screen.getByRole("combobox", { name: "Variant of setup 2" }),
+    screen.getByRole("radio", { name: "Reference: setup 2" }),
     screen.getByRole("checkbox", { name: "Retire the running label" }),
     screen.getByRole("combobox", { name: /Another past task/ }),
     screen.getByRole("textbox", { name: /Runs each/ }),

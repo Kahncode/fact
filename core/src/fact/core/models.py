@@ -186,6 +186,7 @@ class Run(WaitingStart, DeletedFiles, StageManifest, Base):
     # the variant forced on it (`fact.core.benchmarks.Forced`: a comparison, Run on a task); None: every one assigned
     forced_experiment: Mapped[str | None] = mapped_column(String(100))
     forced_variant: Mapped[str | None] = mapped_column(String(100))
+    kept_pool: Mapped[str | None] = mapped_column(String(200))  # the key of the one pool it ever runs on; None: any
     # why a `needs_human` run ended, when a framework loop said (`fact.core.run_end.RunEnd`): the held card's reason
     end: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     # its task's mirror row, once mirrored: a row a run references is never deleted, it stays closed

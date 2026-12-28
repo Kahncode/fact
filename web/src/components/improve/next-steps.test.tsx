@@ -16,7 +16,7 @@ import { http, server } from "@/test/server";
 const KEY = `fact:${PROJECT}/results-comparison.1.1`;
 const REPORT: Schemas["ComparisonReportOut"] = {
   next_step: "run_more",
-  best_variant: "tool",
+  best_setup: "tool",
   summary: "One run each decides nothing.",
   run_id: "analysis1",
   recorded_at: "2026-12-10T19:00:00Z",

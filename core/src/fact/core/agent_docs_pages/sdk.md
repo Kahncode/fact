@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.38.1: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.39.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -170,22 +170,18 @@ it, whatever the step's `on_green`.
 ## `ComparisonData`
 
 ```python
-class ComparisonData(*, project: <class 'str'>, comparison: <class 'int'>, experiment: <class 'str'>, description: <class 'str'> = '', declared: <class 'bool'> = True, variants: list[str], payloads: dict[str, dict[str, typing.Any]] = <factory>, ending: <class 'str'>, end_reason: str | None = None, runs_each: <class 'int'>, too_few_runs: <class 'bool'> = False, scorers: list[str] = <factory>, unscored: dict[str, int] = <factory>, results: list[fact.core.comparison_data.ArmResult] = <factory>, tasks: list[fact.core.comparison_data.TaskResults] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None
+class ComparisonData(*, project: <class 'str'>, comparison: <class 'int'>, experiment: str | None = None, description: <class 'str'> = '', declared: <class 'bool'> = True, setups: list[fact.core.setups.NamedSetup], reference: <class 'str'>, payloads: dict[str, dict[str, typing.Any]] = <factory>, ending: <class 'str'>, end_reason: str | None = None, runs_each: <class 'int'>, too_few_runs: <class 'bool'> = False, machines: dict[str, str] = <factory>, scorers: list[str] = <factory>, unscored: dict[str, int] = <factory>, results: list[fact.core.comparison_data.ArmResult] = <factory>, tasks: list[fact.core.comparison_data.TaskResults] = <factory>, runs: list[fact.core.experiment_stats.ArmRun] = <factory>, transcripts: list[fact.core.experiment_stats.TranscriptSample] = <factory>) -> None
 ```
 
 Everything a comparison's analysis reads.
 
-Members:
-
-- `arms`: `property -> list[str]`
-
 ## `ComparisonReport`
 
 ```python
-class ComparisonReport(*, next_step: typing.Literal['ship', 'try_live', 'run_more', 'drop'], best_variant: <class 'str'>, summary: typing.Annotated[str, MinLen(min_length=1)], ranking: typing.Annotated[list[fact.core.comparison_data.RankedVariant], MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None
+class ComparisonReport(*, next_step: typing.Literal['ship', 'try_live', 'run_more', 'drop'] | None = None, best_setup: <class 'str'>, summary: typing.Annotated[str, MinLen(min_length=1)], ranking: typing.Annotated[list[fact.core.comparison_data.RankedSetup], MinLen(min_length=1)], report: typing.Annotated[str, MinLen(min_length=1)]) -> None
 ```
 
-An analysis run's `report` output on a comparison: the arms ranked, and one next step.
+An analysis run's `report` output on a comparison: the setups ranked, and one next step.
 
 ## `ExperimentData`
 
@@ -695,10 +691,10 @@ secret of the same name (`secret("OPENROUTER_API_KEY")`); any other provider's k
 ## `ranking_problem`
 
 ```python
-def ranking_problem(report: ComparisonReport, arms: Sequence[str]) -> str | None
+def ranking_problem(report: ComparisonReport, data: ComparisonData) -> str | None
 ```
 
-Return why the report's ranking does not fit the compared `arms`; None when it ranks each once, consistently.
+Return why the report does not fit what was compared; None when it ranks each setup once, consistently.
 
 ## `review_context`
 

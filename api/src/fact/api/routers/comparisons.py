@@ -2,7 +2,7 @@
 Comparisons' routes (`docs/spec/benchmarks.md`, Comparisons; `fact.core.comparisons`).
 
 - `POST /api/v1/projects/{project}/comparisons` (**New comparison**, `project(write)`, audited `comparison.start`):
-  an experiment's variants beside the default, on benchmark tasks (`fact.api.comparison_asks`); its missing runs start
+  setups, each a variant or the default on a pool, on benchmark tasks (`fact.api.comparison_asks`); its missing runs start
   as background runs after the response. `GET .../comparison-preview` takes the same as its query and says what that
   would run (a project read, signed in).
 - `GET .../comparisons` (as each read here, anyone's on a public project): the project's comparisons, newest first, or
@@ -27,7 +27,14 @@ from fact.api.benchmark_config import benchmark_config
 from fact.api.comparison_asks import asked, preview, start
 from fact.api.comparison_reads import comparison_out, comparison_rows, comparison_runs
 from fact.api.comparison_runs import counted_runs, scope_by_id
-from fact.api.comparison_schemas import ComparedRun, ComparisonAsk, ComparisonOut, ComparisonPreview, ComparisonRow
+from fact.api.comparison_schemas import (
+    ComparedRun,
+    ComparisonAsk,
+    ComparisonOut,
+    ComparisonPreview,
+    ComparisonRow,
+    PreviewAsk,
+)
 from fact.api.comparison_steps import settle
 from fact.api.comparison_stop import stop_unneeded
 from fact.api.deps import get_session
@@ -71,12 +78,12 @@ async def _found(session: AsyncSession, project: str, comparison_id: int) -> tup
 
 @router.get("/projects/{project}/comparison-preview", dependencies=READ_SIGNED_IN)
 async def preview_comparison(
-    project: str, ask: Annotated[ComparisonAsk, Query()], request: Request, session: Session
+    project: str, ask: Annotated[PreviewAsk, Query()], request: Request, session: Session
 ) -> ComparisonPreview:
     """Say how many runs the comparison would make, how many are done already, how many are left and what they cost."""
     row = await project_or_404(session, project)
     config = await benchmark_config(request.app.state.settings, session, row)
-    return await preview(session, (await asked(session, row, config, ask)).scope)
+    return await preview(session, (await asked(session, row, config, ask.ask())).scope)
 
 
 @router.post("/projects/{project}/comparisons", status_code=status.HTTP_201_CREATED, dependencies=WRITE)
@@ -88,7 +95,12 @@ async def start_comparison(
     settings = request.app.state.settings
     config = await benchmark_config(settings, session, owner)
     row = await start(session, await asked(session, owner, config, body), request.state.viewer.user_id)
-    detail = {"experiment": row.experiment, "variants": row.variants, "tasks": body.tasks, "runs_each": row.runs_each}
+    detail = {
+        "experiment": row.experiment or None,
+        "setups": [setup.model_dump() for setup in row.setups],
+        "tasks": body.tasks,
+        "runs_each": row.runs_each,
+    }
     await audit.record(session, request, "comparison.start", str(row.id), project=owner, detail=detail)
     await session.commit()
     await settle(session, owner.id)
@@ -116,7 +128,7 @@ async def list_comparisons(  # noqa: PLR0913, PLR0917 - the route's parameters
 
 @router.get("/projects/{project}/comparisons/{comparison_id}", dependencies=READ)
 async def read_comparison(project: str, comparison_id: int, request: Request, session: Session) -> ComparisonOut:
-    """Return one comparison with what each variant measured against the default, over every task and per task."""
+    """Return one comparison with what each setup measured against the reference, over every task and per task."""
     owner, row = await _found(session, project, comparison_id)
     return await comparison_out(request.app.state.settings, session, owner, row)
 

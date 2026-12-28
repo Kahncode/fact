@@ -75,6 +75,8 @@ class FoundTask:
     forced: Forced | None = (
         None  # the variant its start forces: a comparison, Run on a task, a restart (`fact.api.forced_starts`)
     )
+    # the key of the one pool the run keeps to for its whole life (a comparison's setup, Run on a task); None: by priority
+    kept_pool: str | None = None
     benchmark: bool = False  # a benchmark run's start: the default of every experiment but the one `forced` names
     gated: GatedRun | None = (
         None  # a gate's chat: the run at the gate, which its plan is about and whose branch it reads

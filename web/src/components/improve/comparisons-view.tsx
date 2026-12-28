@@ -7,9 +7,10 @@ import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import {
   ComparisonChip,
+  ComparisonName,
   ResultLine,
   RunsDone,
-  VariantTags,
+  SetupTags,
 } from "@/components/improve/comparison-parts";
 import { ImproveNav } from "@/components/improve/improve-nav";
 import { StopButton, StopDialog, StopError } from "@/components/improve/stop-comparison";
@@ -18,8 +19,7 @@ import { Page } from "@/components/page";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { counted, isGoing, NEXT_STEPS, type ComparisonRow } from "@/lib/comparisons";
-import { DEFAULT_ARM } from "@/lib/improve";
+import { counted, isGoing, NEXT_STEPS, setupNames, type ComparisonRow } from "@/lib/comparisons";
 import type { Column } from "@/lib/table";
 
 // Improve's Comparisons view (docs/spec/benchmarks.md, The Comparisons view): every comparison of the project, newest
@@ -27,7 +27,7 @@ import type { Column } from "@/lib/table";
 // One that goes has Stop comparison. A row opens the comparison.
 
 export const COMPARISONS_SUBTITLE =
-  "An experiment's variants beside the default on the same benchmark tasks, run dry.";
+  "The same benchmark tasks in several setups, run dry. A setup is a variant or the default, on a runner pool.";
 
 function NameLink({ project, comparison }: { project: string; comparison: ComparisonRow }) {
   return (
@@ -35,9 +35,9 @@ function NameLink({ project, comparison }: { project: string; comparison: Compar
       data-row-link
       to="/projects/$project/improve/comparisons/$id"
       params={{ project, id: String(comparison.id) }}
-      className="font-mono font-medium hover:underline focus-visible:outline-none"
+      className="font-medium hover:underline focus-visible:outline-none"
     >
-      {comparison.experiment}
+      <ComparisonName experiment={comparison.experiment} />
     </Link>
   );
 }
@@ -46,11 +46,11 @@ function columns(project: string, onStop: (row: ComparisonRow) => void): Column<
   return [
     {
       id: "what",
-      header: "Experiment and variants",
+      header: "Experiment and setups",
       cell: (row) => (
         <div className="flex flex-col items-start gap-1">
           <NameLink project={project} comparison={row} />
-          <VariantTags variants={row.variants} />
+          <SetupTags comparison={row} />
         </div>
       ),
       item: "title",
@@ -88,9 +88,9 @@ function columns(project: string, onStop: (row: ComparisonRow) => void): Column<
       itemOnly: true,
     },
     {
-      id: "variants",
-      header: "Variants",
-      cell: (row) => [DEFAULT_ARM, ...row.variants].join(", "),
+      id: "setups",
+      header: "Setups",
+      cell: (row) => setupNames(row).join(", "),
       item: 3,
       itemOnly: true,
     },
@@ -99,7 +99,7 @@ function columns(project: string, onStop: (row: ComparisonRow) => void): Column<
       header: "Result",
       cell: (row) => <ResultLine comparison={row} />,
       item: 4,
-      itemCell: (row) => row.verdict && NEXT_STEPS[row.verdict.next_step],
+      itemCell: (row) => row.verdict?.next_step && NEXT_STEPS[row.verdict.next_step],
     },
     {
       id: "started",

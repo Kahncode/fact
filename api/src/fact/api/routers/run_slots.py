@@ -58,7 +58,8 @@ class RunSlot(BaseModel):
 async def _hold_past_cap(settings: Settings, session: AsyncSession, run: Run) -> None:
     """Give the run a slot at once: the one it holds, else one of the pool a run past the cap takes (`pick_past_cap`)."""
     if not run.holds_slot:
-        pools = usable(await pool_loads(session, await run_pools(settings, session, run)), built_in=run.built_in)
+        loads = await pool_loads(session, await run_pools(settings, session, run))
+        pools = usable(loads, built_in=run.built_in, kept=run.kept_pool)
         if (picked := pick_past_cap(pools)) is not None:
             run.pool = picked.pool
             await record_grant(session, picked.pool, utcnow())

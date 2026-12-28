@@ -106,7 +106,7 @@ async def seeded(app: FastAPI) -> FastAPI:
             session.add(BenchmarkTask(project_id=row.id, task_key=_task(name)))  # the task is a benchmark task too
             scorer = {"name": "log", "task_key": f"fact:{name}/scorer-log", "version": "c"}  # `_url` names it
             session.add(ScorerRow(project_id=row.id, **scorer))
-            compared = {"experiment": "log", "variants": ["on"], "runs_each": 1, "config_version": "c"}
+            compared = {"experiment": "log", "variants": ["on"], "pools": ["p"], "runs_each": 1, "config_version": "c"}
             compared |= {"id": COMPARISON_IDS[name], "project_id": row.id, "fact_version": "f"}
             session.add(Comparison(**compared))
             await session.flush()  # the run, before the notification and the exposure about it

@@ -65,7 +65,8 @@ async def _reserve_run(session: AsyncSession, options: StartOptions, start: Rout
     Only the `first` try takes the run that waited or the prepared session's id: Temporal refused that run's.
     """
     if first and options.waiting:
-        return await fill(session, options.waiting, start.found, start.workflow_type, start.pool.name)
+        pool = None if start.without_slot else start.pool.name
+        return await fill(session, options.waiting, start.found, start.workflow_type, pool)
     return await _reserve(
         session,
         start.found,
@@ -78,7 +79,8 @@ async def _reserve_run(session: AsyncSession, options: StartOptions, start: Rout
         scores=options.scores_runs,
         benchmark=options.benchmark,
         run_id=options.prepared.run_id if first and options.prepared else None,
-        pool=None if options.restart else start.pool.name,
+        pool=None if start.without_slot else start.pool.name,
+        without_slot=start.without_slot,
         author=options.author,
         instructions=options.body.instructions,  # pending until a start takes them: this one, or the next if it fails
     )
@@ -113,7 +115,7 @@ async def _build_input(
             "resume_message": _resume_message(options),
             "changes_files": options.plan and await changes_files(session, run.task_key),
             "scores_runs": list(options.scores_runs or []),
-            "starts_without_slot": options.restart,
+            "starts_without_slot": start.without_slot,
             **start.picked,
         }
     )

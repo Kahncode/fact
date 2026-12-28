@@ -34,7 +34,7 @@ log = get_logger(__name__)
 
 
 class WaitingStart(BaseModel):
-    """What the start asked, as `runs.waiting_start` keeps it; who started it and its variant are on the row."""
+    """What the start asked, as `runs.waiting_start` keeps it; who started it, its variant and its kept pool are on the row."""
 
     override_deps: bool = False
     handoff: bool = True
@@ -83,9 +83,11 @@ async def wait(  # noqa: PLR0913 - the start's facts
     return run
 
 
-async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: str, pool: str) -> Run:
+async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: str, pool: str | None) -> Run:
     """
     Make the waiting run the one its start begins now, on `pool`, and commit; 409 when it no longer waits (stopped).
+
+    `pool` None: the one pool it keeps to takes none now, so it asks for a slot.
 
     `created_at` becomes the start's: the sync leaves a run alone while it may not have reached Temporal yet
     (`fact.api.sync.closed_runs.GRACE`).
@@ -101,7 +103,8 @@ async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: st
             experiments=dump(run_experiments(found, run_id)),
             created_at=now,
             pool=pool,
-            holds_slot=True,
+            holds_slot=pool is not None,
+            wants_slot_at=None if pool is not None else now,
             waiting_start=null(),
         )
         .execution_options(synchronize_session=False),
@@ -109,7 +112,8 @@ async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: st
     if not filled:
         await session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, f"{found.check.task.key} no longer waits to start")
-    await record_grant(session, pool, now)
+    if pool is not None:
+        await record_grant(session, pool, now)
     run = await session.get_one(Run, run_id, populate_existing=True)
     changed(session, ChangeType.RUN, [run.id], run.project_id)
     await session.commit()

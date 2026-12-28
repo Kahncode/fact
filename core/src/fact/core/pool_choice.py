@@ -6,7 +6,8 @@ with a free slot its connected runners advertise. A lower pool gets work only wh
 priority are one tier: the one with the fewest runs holding a slot, then the one given a run the longest ago.
 
 A pool is chosen at every grant, a run's start and each slot it asks back after a long wait, and never in between: a
-run holding a workspace stays on its pool. A run past the cap (a person's start, a chat) takes the highest connected
+run holding a workspace stays on its pool. A run kept to one pool (`runs.kept_pool`: a comparison's, Run on a task's) is
+offered that one alone, and waits while it takes none. A run past the cap (a person's start, a chat) takes the highest connected
 pool that is not paused, whatever its cap and free slots (`pick_past_cap`).
 
 It is pure, over the pools' loads: `start_next` (`fact.api.scheduler`), a start (`fact.api.start_pools`) and the
@@ -76,9 +77,18 @@ def pick(pools: Iterable[PoolLoad], held_by: Callable[[PoolPause], bool] = _alwa
     return PoolPick(hold=hold, detail="; ".join(detail for _, detail in refused))
 
 
-def usable(pools: Sequence[PoolLoad], *, built_in: bool) -> list[PoolLoad]:
-    """Return the pools a run may use: a built-in workflow's never a `github` one, whose job loads the project's alone."""
-    return [p for p in pools if not (built_in and p.pool_type == GITHUB_POOL)]
+def usable(pools: Sequence[PoolLoad], *, built_in: bool, kept: str | None = None) -> list[PoolLoad]:
+    """
+    Return the pools a run may use: the one it is `kept` to, if any.
+
+    A built-in workflow's never uses a `github` one, whose job loads the project's alone.
+    """
+    return [p for p in pools if kept in {None, p.pool} and not (built_in and p.pool_type == GITHUB_POOL)]
+
+
+def undeclared_pool(key: str) -> str:
+    """Say that the pool a run is kept to is gone from its project."""
+    return f"the run keeps to runner pool {key}, which its project no longer declares"
 
 
 def pick_for(request: SlotRequest, pools: Sequence[PoolLoad]) -> PoolPick:
@@ -88,7 +98,9 @@ def pick_for(request: SlotRequest, pools: Sequence[PoolLoad]) -> PoolPick:
     A run a pause does not hold (`SlotRequest.held_by`) still takes a pool that is not paused first, and a paused one
     only when no other has a runner connected.
     """
-    pools = usable(pools, built_in=request.built_in)
+    pools = usable(pools, built_in=request.built_in, kept=request.kept_pool)
+    if request.kept_pool is not None and not pools:
+        return PoolPick(hold=Hold.RUNNERS, detail=undeclared_pool(request.kept_pool))
     picked = pick(pools)
     if picked.pool is not None or any(p.pause is None and serves(p) for p in pools):
         return picked

@@ -113,10 +113,12 @@ class SlotRequest(_Model):
     by_person: bool = False
     created_at: datetime | None = None
     built_in: bool = False  # its workflow is fact's own, which a `github` pool's job never serves
+    kept_pool: str | None = None  # the key of the one pool it runs on; None: any of its project's
 
     def held_by(self, pause: PoolPause) -> bool:
-        """Whether `pause` holds the run (`PoolPause.holds`)."""
-        return pause.holds(by_person=self.by_person, created_at=self.created_at or self.asked_at)
+        """Whether `pause` holds the run (`PoolPause.holds`); always one kept to its pool, which waits for it."""
+        by_person = self.by_person and self.kept_pool is None
+        return pause.holds(by_person=by_person, created_at=self.created_at or self.asked_at)
 
 
 class BackgroundRun(_Model):
@@ -124,6 +126,7 @@ class BackgroundRun(_Model):
 
     task_key: str
     trigger: RunTrigger  # `score` or `benchmark`
+    kept_pool: str | None = None  # the key of the one pool it runs on, a comparison's setup's; None: by priority
 
 
 class BackgroundTurn(_Model):
@@ -138,7 +141,7 @@ class BackgroundTurn(_Model):
         0  # the latest starts that were tasks, since a background run's; `KEPT_EVERY - 1` at most is read
     )
     going: bool = False  # a background run goes: no second one is started before a ready task
-    asking: bool = False  # a run asks for its slot back and has none yet
+    asking: bool = False  # a run any pool may take asks for its slot back and has none yet
     due: frozenset[str] = frozenset()  # the keys of the due scheduled tasks nothing holds
     run: BackgroundRun | None = None  # the one that would start; the preview's alone, as `start_next` just starts it
 

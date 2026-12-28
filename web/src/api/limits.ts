@@ -12,7 +12,7 @@ export const LIMITS = {
   ComparisonAsk: { experiment: 100 },
   DropIn: { note: 4000 },
   EditIn: { message: 16000 },
-  ExperimentRunIn: { task_key: 300, variant: 100 },
+  ExperimentRunIn: { pool: 200, task_key: 300, variant: 100 },
   ExposureIn: { stage: 100, variant: 100 },
   GateAnswerIn: { note: 4000 },
   GateChatIn: { choice: 100, message: 16000 },

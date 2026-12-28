@@ -22,7 +22,7 @@ export function AnalyzeComparison({
       chat: "analyze_comparison",
       id: comparison.id,
       experiment: comparison.experiment,
-      variants: comparison.variants,
+      setups: comparison.setups.map(({ name }) => name),
     },
     inFact: () => {
       analyze.mutate();

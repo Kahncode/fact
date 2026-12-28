@@ -114,6 +114,7 @@ async def slot_requests(session: AsyncSession, projects: list[str] | None = None
             Run.started_by,
             Run.created_at,
             Run.built_in,
+            Run.kept_pool,
         )
         .join(Project, Project.id == Run.project_id)
         .where(Run.wants_slot_at.is_not(None), Run.holds_slot.is_(False), Run.status != RunStatus.FINISHED)
@@ -131,6 +132,7 @@ async def slot_requests(session: AsyncSession, projects: list[str] | None = None
             by_person=started_by == StartedBy.PERSON,
             created_at=created_at,
             built_in=built_in,
+            kept_pool=kept_pool,
         )
-        for run_id, project, key, asked_at, started_by, created_at, built_in in rows
+        for run_id, project, key, asked_at, started_by, created_at, built_in, kept_pool in rows
     ]

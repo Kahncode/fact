@@ -24,13 +24,14 @@ function deploymentText(jobs: readonly HeldDeployment[]): string {
 
 /**
  * What holds a run waiting for a slot: its pool's pause (a person's has no end) or its project's daily budget, and
- * until when.
+ * until when; or the one pool it keeps to, which has no runner.
  */
 export function holdText(hold: Hold): string {
   if (hold.held_by === "daily_budget") {
     const until = hold.paused_until ? ` until ${formatDateTime(apiDate(hold.paused_until))}` : "";
     return `Held${until}: the project spent its daily budget`;
   }
+  if (hold.held_by === "no_runner") return `Held: ${hold.detail}`;
   const until = hold.paused_until
     ? `until ${formatDateTime(apiDate(hold.paused_until))}`
     : "until a person resumes its pool";

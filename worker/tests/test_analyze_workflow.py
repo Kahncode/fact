@@ -12,6 +12,7 @@ from fact.core.enums import OutputType, RunOutcome, StepOutcome
 from fact.core.experiment_stats import ArmSummary, ExperimentData, TranscriptSample
 from fact.core.experiments import REPORT_KEY
 from fact.core.settings import REPO_ROOT
+from fact.core.setups import Setup, named
 from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunInput, RunResult, StepResult, Task
 from standard_env import WORKFLOW_QUEUE
@@ -81,17 +82,23 @@ async def test_analyze_reads_the_experiment_and_records_the_agents_report() -> N
 
 
 COMPARISON = ComparisonData(
-    project="acme", comparison=3, experiment="greeting", variants=["formal"], ending="finished", runs_each=3
+    project="acme",
+    comparison=3,
+    experiment="greeting",
+    setups=named([Setup(variant=each, pool="acme/local") for each in ("default", "formal")]),
+    reference="default",
+    ending="finished",
+    runs_each=3,
 )
 
 
-def _ranked(*variants: str) -> dict[str, Any]:
+def _ranked(*setups: str) -> dict[str, Any]:
     return {
         "status": "done",
         "summary": "formal passes more often",
         "next_step": "try_live",
-        "best_variant": variants[0],
-        "ranking": [{"variant": each, "reason": "as its runs show"} for each in variants],
+        "best_setup": setups[0],
+        "ranking": [{"setup": each, "reason": "as its runs show"} for each in setups],
         "report": "## Greeting",
     }
 
@@ -104,7 +111,7 @@ def _ranked(*variants: str) -> dict[str, Any]:
         ([_ranked("formal"), _ranked("formal")], RunOutcome.FAILED, []),
     ],
 )
-async def test_a_comparisons_report_is_recorded_only_once_it_ranks_every_variant_and_the_default(
+async def test_a_comparisons_report_is_recorded_only_once_it_ranks_every_setup(
     answers: list[dict[str, Any]], outcome: RunOutcome, recorded: list[str]
 ) -> None:
     fakes, comparison, agent = FakeActivities(), ComparisonFakes(COMPARISON), Agent(*answers)

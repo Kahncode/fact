@@ -1,16 +1,26 @@
 import { Link } from "@tanstack/react-router";
 
+import { useProjectPools } from "@/api/pool-queries";
 import { DataTable } from "@/components/data-table";
 import { RelativeTime } from "@/components/relative-time";
 import { StatusBadge } from "@/components/runs/run-bits";
 import type { BenchmarkRunRow as Row } from "@/lib/benchmark-history";
 import { formatDuration, formatUsd } from "@/lib/format";
+import { poolName } from "@/lib/runners";
 import type { Column } from "@/lib/table";
 
-// A benchmark task's runs, newest first, each with what it ran on: the Runs tab of its page, and all it has to show
+// A benchmark task's runs, newest first, each with what it ran on, its pool when the project has several: the Runs tab of its page, and all it has to show
 // while its first runs go.
 
-function columns(project: string): Column<Row>[] {
+const POOL: Column<Row> = {
+  id: "pool",
+  header: "Pool",
+  className: "font-mono",
+  cell: ({ run }) => (run.pool ? poolName(run.pool) : "—"),
+  item: 1,
+};
+
+function columns(project: string, pools: boolean): Column<Row>[] {
   const started = ({ run }: Row) => run.status !== "queued";
   return [
     {
@@ -29,13 +39,14 @@ function columns(project: string): Column<Row>[] {
       item: "title",
     },
     { id: "what", header: "What changed", cell: (row) => row.what, item: 0 },
+    ...(pools ? [POOL] : []),
     {
       id: "time",
       header: "Machine time",
       align: "right",
       className: "font-mono whitespace-nowrap",
       cell: (row) => (started(row) ? formatDuration(row.run.machine_seconds) : "—"),
-      item: 1,
+      item: 2,
     },
     {
       id: "cost",
@@ -43,7 +54,7 @@ function columns(project: string): Column<Row>[] {
       align: "right",
       className: "font-mono whitespace-nowrap",
       cell: (row) => (started(row) ? formatUsd(row.run.cost_usd) : "—"),
-      item: 2,
+      item: 3,
     },
     {
       id: "created",
@@ -51,16 +62,17 @@ function columns(project: string): Column<Row>[] {
       align: "right",
       className: "text-muted-foreground whitespace-nowrap",
       cell: ({ run }) => <RelativeTime value={run.created_at} />,
-      item: 3,
+      item: 4,
     },
   ];
 }
 
 export function BenchmarkRuns({ project, rows }: { project: string; rows: readonly Row[] }) {
+  const several = useProjectPools(project).length > 1;
   return (
     <DataTable
       label="Runs"
-      columns={columns(project)}
+      columns={columns(project, several)}
       rows={rows}
       rowKey={({ run }) => run.id}
       linked

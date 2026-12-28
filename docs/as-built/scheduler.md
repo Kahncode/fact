@@ -57,6 +57,16 @@ A run's end first holds the task if it reached the [failure cap](task-holds.md#f
 
 Runs already going come before new work, so step 3 comes before the switch and the project's pause. A slot asked back needs what a new task needs: a pool under its cap if it has one, not paused, with a free slot its runners advertise. While every connected pool is paused, only a run a person started during the pause gets one ([what a pause holds](runner-pools.md#what-a-pause-holds)). While the daily budget holds the project, only a run a person started once the budget was reached does. Once the hold ends, the runs it held are granted before any new task.
 
+### A run kept to a pool
+
+A run may be kept to one pool for its whole life (`runs.kept_pool`): a [comparison](experiments-and-benchmarks.md#comparisons)'s run to its setup's, [Run on a task](experiments-and-benchmarks.md#run-on-a-task) to the one picked. Its start and every slot it asks back come from that pool alone (`fact.core.pool_choice.usable`), however long it waits and whatever the others have free.
+
+- That pool's pause holds it whoever started it: it has no other pool to go to, and going past the pause would spend what the pause keeps.
+- A person's start on a pool that is paused or has no runner is not refused. The run starts without a slot, as a restart does, and asks for one.
+- Its `pool_hold` names its pool, held by `pool_pause`, or by `no_runner` when no runner is connected to it or the project no longer declares it.
+- fact's restart of it keeps the pool while the project declares it, else picks by priority.
+- While it waits for a slot, [background runs](#background-runs) and new tasks go on in the other pools.
+
 ### Background runs
 
 With no candidate and no run asking for a slot, a background run takes the slot: a scoring run, else a benchmark run, a comparison's before the open fill's, and in the fill what a person asked for first ([experiments and benchmarks](experiments-and-benchmarks.md)).
@@ -64,7 +74,7 @@ With no candidate and no run asking for a slot, a background run takes the slot:
 With candidates, every fourth start is kept for one (`fact.api.kept_starts`). `background_turn` reads the triggers of the project's latest 3 starts and whether a background run goes. The start is kept when all 3 were tasks (trigger `scheduler`), and `BackgroundTurn.kept_before` (`fact.core.scheduler`) refuses it while:
 
 - a background run goes, however it started;
-- a run asks for its slot back;
+- a run asks for its slot back, one [kept to a pool](#a-run-kept-to-a-pool) left out;
 - the first candidate is `urgent`;
 - a due scheduled task that nothing holds waits, whatever its priority (`due_waiting`).
 

@@ -75,7 +75,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `scoring_run_targets` | The runs each scoring run was given, a row each (`runs.scores_runs` holds the same list): how often a scorer was given a run is counted from them. |
 | `analysis_requests` | The analyses asked for whose runs are scored first, of an experiment or, with `comparison_id`, a comparison: the scorers, who asked and when, and the analysis run once it started. Each has at most one waiting ([Analysis](experiments-and-benchmarks.md#analysis)). |
 | `benchmark_tasks`, `benchmark_points`, `benchmark_runs`, `benchmark_fills`, `benchmark_states` | [Benchmarks](experiments-and-benchmarks.md). |
-| `comparisons`, `comparison_tasks` | [Comparisons](experiments-and-benchmarks.md#comparisons): what each compares, how it ended, and the tasks left out with why. Their runs are not listed: they are found through what they ran. |
+| `comparisons`, `comparison_tasks` | [Comparisons](experiments-and-benchmarks.md#comparisons): the setups each compares (`variants` and `pools`, side by side) and which is the `reference`, how it ended, and the tasks left out with why. Their runs are not listed: they are found through what they ran. |
 
 ### The factory's own state
 
@@ -136,6 +136,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `manifest_shape`: the hash of the manifest's shape, set with it, so SQL can pick one workflow version's runs ([insights](insights.md#edge-shares-and-moves)). Null without a manifest, and for a run recorded before the column existed, whose moves are therefore not counted among its version's.
 - `end`: why a `needs_human` run ended, when one of the framework's loops said so: the stage, the attempt, the limit and the cause.
 - `pool`: the pool of the slot it holds, or held last; NULL until a restart's first grant.
+- `kept_pool`: the one pool it may run on, for its whole life; null for any of its project's ([a run kept to a pool](scheduler.md#a-run-kept-to-a-pool)).
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).
 - `experiments`: the variants assigned at its start; empty when it got only defaults.
 - `forced_experiment`, `forced_variant`: the variant forced on it by a [comparison](experiments-and-benchmarks.md#comparisons) or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when its start forced none. No analysis counts a forced run, and fact's restarts force it again.

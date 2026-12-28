@@ -7,22 +7,23 @@ import {
   comparisonPreviewQuery,
   useStartComparison,
   type ComparisonAsk,
+  type PreviewAsk,
 } from "@/api/comparison-queries";
 import { Icon } from "@/components/icons";
+import { FormSetups } from "@/components/improve/comparison-form-setups";
 import { FormTasks } from "@/components/improve/comparison-form-tasks";
 import { Writes } from "@/components/read-only";
 import { ActionError } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldHelp, Input } from "@/components/ui/input";
+import { Field, Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useAllowed } from "@/lib/access";
+import { startSetups, type Setups } from "@/lib/comparison-setups";
 import { counted } from "@/lib/comparisons";
 import { formatUsd } from "@/lib/format";
-import { DEFAULT_ARM } from "@/lib/improve";
 import { useSettled } from "@/lib/use-settled";
 
-// New comparison's form (docs/spec/benchmarks.md, Comparisons): the experiment, its variants beside the default, the
+// New comparison's form (docs/spec/benchmarks.md, Comparisons): the experiment, if any, the setups, the
 // benchmark tasks and the runs each. The line above its buttons and the number on Start are the API's preview of the
 // same request, so nothing here counts runs.
 
@@ -31,8 +32,9 @@ type Preview = Schemas["ComparisonPreview"];
 
 /** What the form opens with. */
 export interface Filled {
+  /** "": none, to compare pools. */
   experiment: string;
-  variants: readonly string[];
+  setups: Setups;
   tasks: readonly string[];
   /** Undefined: the project's own. */
   runsEach?: number | undefined;
@@ -66,54 +68,14 @@ function Total({ preview }: { preview: Preview }) {
   );
 }
 
-function Variants({
-  experiment,
-  chosen,
-  onToggle,
-}: {
-  experiment: Experiment | undefined;
-  chosen: readonly string[];
-  onToggle: (variant: string) => void;
-}) {
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-1">
-      <legend className="mb-1 text-xs font-medium text-muted-foreground">Variants</legend>
-      {experiment ? (
-        <div className="flex flex-wrap gap-x-5 gap-y-2">
-          <Checkbox checked disabled readOnly>
-            <span className="font-mono">{DEFAULT_ARM}</span>
-          </Checkbox>
-          {Object.keys(experiment.variants).map((variant) => (
-            <Writes key={variant}>
-              {(readOnly) => (
-                <Checkbox
-                  checked={chosen.includes(variant)}
-                  disabled={readOnly}
-                  onChange={() => {
-                    onToggle(variant);
-                  }}
-                >
-                  <span className="font-mono">{variant}</span>
-                </Checkbox>
-              )}
-            </Writes>
-          ))}
-        </div>
-      ) : (
-        <FieldHelp>Shown once an experiment is chosen.</FieldHelp>
-      )}
-    </fieldset>
-  );
-}
-
 /** The preview of `ask`, the one before it while the API works out the new one (`stale`). */
-function usePreview(project: string, ask: ComparisonAsk | undefined) {
+function usePreview(project: string, ask: PreviewAsk | undefined) {
   const { signedIn } = useAllowed();
   const text = JSON.stringify(ask ?? null);
   const settled = useSettled(text);
-  const asked = JSON.parse(settled) as ComparisonAsk | null;
+  const asked = JSON.parse(settled) as PreviewAsk | null;
   const query = useQuery({
-    ...comparisonPreviewQuery(project, asked ?? { experiment: "", variants: [], tasks: [] }),
+    ...comparisonPreviewQuery(project, asked ?? {}),
     enabled: asked !== null && ask !== undefined && signedIn,
     placeholderData: keepPreviousData,
   });
@@ -139,7 +101,7 @@ function Submit({
   preview: Preview | undefined;
   /** The API is working out the numbers. */
   counting: boolean;
-  /** An experiment, a variant or a task is still to choose. */
+  /** A setup or a task is still to choose. */
   incomplete: boolean;
   ready: boolean;
   pending: boolean;
@@ -151,7 +113,7 @@ function Submit({
   return (
     <div className="flex flex-col gap-3 border-t pt-3">
       <p role="status" className="text-sm empty:hidden">
-        {incomplete && "Choose an experiment, a variant and a task."}
+        {incomplete && "Choose two setups or more, and a task."}
         {preview && <Total preview={preview} />}
         {!preview && counting && "Counting the runs…"}
       </p>
@@ -179,12 +141,15 @@ function Submit({
 export function ComparisonForm({
   project,
   experiments,
+  pools,
   tasks,
   filled,
 }: {
   project: string;
   /** Those the project declares. */
   experiments: readonly Experiment[];
+  /** The project's pools, by priority. */
+  pools: readonly string[];
   tasks: readonly Schemas["BenchmarkTaskRow"][];
   filled: Filled;
 }) {
@@ -192,17 +157,18 @@ export function ComparisonForm({
   const { write } = useAllowed();
   const start = useStartComparison(project);
   const [name, setName] = useState(filled.experiment);
-  const [variants, setVariants] = useState(filled.variants);
+  const [setups, setSetups] = useState(filled.setups);
   const [chosen, setChosen] = useState(filled.tasks);
   const [each, setEach] = useState(filled.runsEach?.toString()); // undefined until typed: the project's own
   const experiment = experiments.find((one) => one.name === name);
-  const complete = experiment !== undefined && variants.length > 0 && chosen.length > 0;
+  const several = pools.length > 1;
+  const complete = setups.rows.length > 1 && chosen.length > 0;
   const valid = each === undefined || WHOLE.test(each.trim());
-  const ask: ComparisonAsk | undefined =
+  const ask: PreviewAsk | undefined =
     complete && valid
       ? {
-          experiment: name,
-          variants: [...variants],
+          experiment: name || null,
+          setups: [...setups.rows],
           tasks: [...chosen],
           ...(each !== undefined && { runs_each: Number(each) }),
         }
@@ -212,7 +178,8 @@ export function ComparisonForm({
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (!ready || !write || start.isPending) return;
-    start.mutate(ask, {
+    const wanted: ComparisonAsk = { ...ask, reference: setups.reference };
+    start.mutate(wanted, {
       onSuccess: ({ id }) =>
         void navigate({
           to: "/projects/$project/improve/comparisons/$id",
@@ -222,7 +189,12 @@ export function ComparisonForm({
   };
   return (
     <form aria-label="New comparison" onSubmit={submit} className="flex max-w-3xl flex-col gap-5">
-      <Field label="Experiment" help={experiment?.description}>
+      <Field
+        label="Experiment"
+        help={
+          experiment ? experiment.description : several && "Choose one to compare its variants."
+        }
+      >
         <Writes className="flex w-full">
           {(readOnly) => (
             <Select
@@ -233,10 +205,10 @@ export function ComparisonForm({
               onChange={(event) => {
                 const picked = experiments.find((one) => one.name === event.target.value);
                 setName(event.target.value);
-                setVariants(Object.keys(picked?.variants ?? {}));
+                setSetups(startSetups(picked && Object.keys(picked.variants), pools));
               }}
             >
-              <option value="">Choose an experiment</option>
+              <option value="">{several ? "None: compare pools" : "Choose an experiment"}</option>
               {experiments.map((one) => (
                 <option key={one.name} value={one.name}>
                   {one.name}
@@ -246,17 +218,14 @@ export function ComparisonForm({
           )}
         </Writes>
       </Field>
-      <Variants
-        experiment={experiment}
-        chosen={variants}
-        onToggle={(variant) => {
-          setVariants(
-            variants.includes(variant)
-              ? variants.filter((one) => one !== variant)
-              : [...variants, variant],
-          );
-        }}
-      />
+      {(several || experiment) && (
+        <FormSetups
+          variants={Object.keys(experiment?.variants ?? {})}
+          pools={pools}
+          setups={setups}
+          onChange={setSetups}
+        />
+      )}
       <FormTasks
         project={project}
         tasks={tasks}
@@ -266,7 +235,7 @@ export function ComparisonForm({
       />
       <Field
         label="Runs each"
-        help="Per variant, on each task."
+        help="Per setup, on each task."
         error={valid ? undefined : "A whole number, 1 or more."}
         className="max-w-52"
       >

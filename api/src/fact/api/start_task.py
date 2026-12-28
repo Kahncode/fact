@@ -30,7 +30,7 @@ from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import _route_trigger
 from fact.api.start_launch import Launched, launch
 from fact.api.start_options import RoutedStart, StartOptions
-from fact.api.start_pools import Prepared, start_pools
+from fact.api.start_pools import Prepared, must_wait, start_pools
 from fact.api.sync.catch_up import before_start
 from fact.api.temporal import connect_temporal
 from fact.api.upgrade_hold import refuse_if_held, refuse_if_unserved
@@ -70,7 +70,8 @@ class RunStarted(BaseModel):
     workflow_id: str
     workflow_type: str
     project: str
-    # the key of the pool it starts on; None: a restart, which waits for a slot, or a run that waits for a runner
+    # the key of the pool it starts on; None: a restart, or a start whose one pool takes none now, which wait for a
+    # slot, or a run that waits for a runner
     pool: str | None = None
     # its project is quiet, or was: the run starts once a runner serves the project again, its workflow ("") known then
     # (for the routes that start it, not in their answer)
@@ -95,6 +96,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     choice: str | None = None,
     prepared: Prepared | None = None,
     forced: Forced | None = None,
+    kept_pool: str | None = None,
     waiting: str | None = None,
     run_now: bool = False,
 ) -> RunStarted:
@@ -114,6 +116,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         choice=choice,
         prepared=prepared,
         forced=forced,
+        kept_pool=kept_pool,
         waiting=waiting,
         run_now=run_now,
     )
@@ -140,7 +143,12 @@ async def _find(state: State, session: AsyncSession, options: StartOptions) -> F
         state.settings, session, body, plan=options.plan, workflow=options.workflow, run_now=options.run_now
     )
     found = await with_forced(
-        session, found, forced=options.forced, benchmark=options.benchmark, restart_of=body.restart_of
+        session,
+        found,
+        forced=options.forced,
+        benchmark=options.benchmark,
+        restart_of=body.restart_of,
+        kept_pool=options.kept_pool,
     )
     start_pools(found)
     return found
@@ -186,11 +194,19 @@ async def _route(state: State, session: AsyncSession, options: StartOptions, fou
     wf_type = workflow_type(found)
     picked = await start_pick(session, name, wf_type, found.check.task.key, options.choice)
     bases = dry_bases(found, options.dry)
+    without_slot = options.restart or (options.dry is None and await must_wait(session, found))
     if options.restart and found.check.task.needs_human:
         await release_for_restart(state.settings, session, found)
     await session.commit()  # no lock is held from here: `_reserve` takes the task's, for its check and insert alone
     return RoutedStart(
-        client=client, found=found, workflow_type=wf_type, pool=pool, pin=pin, picked=picked, bases=bases
+        client=client,
+        found=found,
+        workflow_type=wf_type,
+        pool=pool,
+        pin=pin,
+        picked=picked,
+        without_slot=without_slot,
+        bases=bases,
     )
 
 

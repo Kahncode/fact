@@ -5,13 +5,16 @@ The scheduler's start (`scheduled`, a scoring or benchmark run) takes the pool a
 when none has one. A person's start, and a chat's, runs past the cap: it takes the highest connected pool that is not
 paused. A restart takes none: it asks for a slot, and `start_next` picks its pool as it grants one. A built-in
 workflow's start never takes a `github` pool, whose job loads the project's own version alone.
+
+A start kept to one pool (`FoundTask.kept_pool`) is offered that one alone. A person's then waits for it while it is
+paused or has no runner (`must_wait`): it asks for a slot as a restart does.
 """
 
 from dataclasses import dataclass
 
 from fact.api.pool_loads import pool_loads
 from fact.api.run_start import FoundTask
-from fact.core.pool_choice import pick, pick_past_cap, runner_hold, usable
+from fact.core.pool_choice import pick, pick_past_cap, runner_hold, serves, undeclared_pool, usable
 from fact.core.pools import RunnerPoolSettings, find_pool
 from fact.core.project_config import project_pools
 from fact.core.scheduler import PoolLoad
@@ -37,12 +40,24 @@ def start_pools(found: FoundTask) -> list[RunnerPoolSettings]:
             " built-in workflows cannot run yet"
         )
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    return able
+    if found.kept_pool is None:
+        return able
+    if not (kept := [p for p in able if p.name == found.kept_pool]):
+        raise HTTPException(status.HTTP_409_CONFLICT, undeclared_pool(found.kept_pool))
+    return kept
 
 
 async def _loads(session: AsyncSession, found: FoundTask) -> list[PoolLoad]:
     """Return the loads of the pools the start may use, read with every pool of its project (a `github` one's needs them)."""
-    return usable(await pool_loads(session, project_pools(found.ref.name, found.config)), built_in=found.built_in)
+    loads = await pool_loads(session, project_pools(found.ref.name, found.config))
+    return usable(loads, built_in=found.built_in, kept=found.kept_pool)
+
+
+async def must_wait(session: AsyncSession, found: FoundTask) -> bool:
+    """Whether the one pool the start is kept to is paused or has no runner; never for a start by priority."""
+    if found.kept_pool is None:
+        return False
+    return not any(serves(load) and load.pause is None for load in await _loads(session, found))
 
 
 async def pick_prepared(session: AsyncSession, found: FoundTask) -> RunnerPoolSettings | None:

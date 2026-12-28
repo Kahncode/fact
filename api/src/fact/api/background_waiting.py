@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from fact.api.benchmark_config import config_now
 from fact.api.benchmark_fills import current_key, open_fill, still_fills
 from fact.api.benchmark_points import is_full, point_runs
-from fact.api.comparison_steps import busy_tasks, still_going, undeclared, wanted_runs
+from fact.api.comparison_steps import WantedRun, busy_tasks, startable, still_going, undeclared, wanted_runs
 from fact.api.failure_cap import held_runs
 from fact.api.mirror.store import find
 from fact.api.run_counts import run_histories
@@ -47,14 +47,14 @@ async def next_background(settings: Settings, session: AsyncSession, project: st
     if row is None:
         return None
     if (compared := await _next_compared(settings, session, row)) is not None:
-        return BackgroundRun(task_key=compared, trigger=RunTrigger.BENCHMARK)
+        return BackgroundRun(task_key=compared.task_key, trigger=RunTrigger.BENCHMARK, kept_pool=compared.setup.pool)
     missing = await missing_points(session, row)
     found = await first_free(session, project, missing.points) if missing is not None else None
     return BackgroundRun(task_key=found.task_key, trigger=RunTrigger.BENCHMARK) if found is not None else None
 
 
-async def _next_compared(settings: Settings, session: AsyncSession, project: Project) -> str | None:
-    """Return the task of the first run the project's comparisons miss, those it no longer declares left out."""
+async def _next_compared(settings: Settings, session: AsyncSession, project: Project) -> WantedRun | None:
+    """Return the first run the project's comparisons miss that can start, those it no longer declares left out."""
     if await current_key(session, project.id) is None:
         return None
     going = await still_going(session, project.id)
@@ -63,7 +63,7 @@ async def _next_compared(settings: Settings, session: AsyncSession, project: Pro
         return None
     going = {each: found for each, found in going.items() if undeclared(found[0], config) is None}
     busy = await busy_tasks(session, {key for scope, _ in going.values() for key in scope.tasks})
-    return next((wanted.task_key for wanted in wanted_runs(going, busy)), None)
+    return next(iter(await startable(session, project.name, config, wanted_runs(going, busy))), None)
 
 
 async def live_scorers(session: AsyncSession, projects: Sequence[str]) -> list[tuple[ScorerRow, str]]:
