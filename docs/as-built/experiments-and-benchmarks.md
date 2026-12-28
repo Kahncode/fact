@@ -151,7 +151,7 @@ A run without a `coder` variant then reads one experiment on its provider's othe
 | `sol_coder` (`sol`) | Trivial and standard runs on Codex | 0.5 | `rework`, `code_quality` |
 | `sol_coder_complex` (`sol`) | Complex runs on Codex | 0, for comparisons | None, likewise: they all ran on Astra |
 
-Forcing one of these variants does not choose the provider: on a machine that takes the other one, the run never reads the experiment, codes on that provider's default and records no exposure. So a comparison of `sol` needs its setups on a pool with Codex alone, as Claude Code comes first on a machine with both.
+Forcing one of these variants does not choose the provider: on a machine that takes the other one, the run never reads the forced experiment, records no exposure to it, and codes on that provider's default (or, live, its assigned variant). So a comparison of `sol` needs its setups on a pool with Codex alone, as Claude Code comes first on a machine with both.
 
 ### Exposure
 
