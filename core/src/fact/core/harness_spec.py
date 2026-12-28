@@ -67,7 +67,8 @@ class Harness(BaseModel):
     """
     One harness value: `command` (an argument list) run in the sandbox by the harness protocol, with `environment`.
 
-    `arguments` are added to the agent CLI's own, `model` is the model it asks for (None: its default), `tools` are the
+    `arguments` are added to the agent CLI's own, `model` is the model it asks for (None: its default), `provider` who
+    serves it, recorded and shown on the step (None: nothing said; it changes nothing the harness runs), `tools` are the
     only tools its sessions get (empty: every tool), and `capabilities` what it declares it can do (`resume`). `label`
     and `icon` say how a chat's model picker shows it ("Claude Code", `claude`); None: its name, and a generic icon.
     `sign_ins` are the ways it can sign in, the preferred (a subscription) first: a session uses the first the machine
@@ -80,6 +81,7 @@ class Harness(BaseModel):
     environment: dict[str, str | Secret] = Field(default_factory=dict)
     arguments: tuple[str, ...] = ()
     model: str | None = None
+    provider: str | None = Field(default=None, min_length=1, max_length=100)
     tools: tuple[str, ...] = ()
     capabilities: frozenset[str] = frozenset()
     label: str | None = None

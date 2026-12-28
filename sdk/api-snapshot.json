@@ -738,6 +738,55 @@
           ],
           "type": "object"
         },
+        "ServedModel": {
+          "properties": {
+            "cache_read_tokens": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cache_write_tokens": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "calls": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cost_usd": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "model": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "tokens_in": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tokens_out": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "model",
+            "calls"
+          ],
+          "type": "object"
+        },
         "SubscriptionUsage": {
           "properties": {
             "claude": {
@@ -928,6 +977,12 @@
             }
           ],
           "default": null
+        },
+        "served_models": {
+          "items": {
+            "$ref": "#/$defs/ServedModel"
+          },
+          "type": "array"
         },
         "session_files": {
           "items": {
@@ -2050,7 +2105,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None, sign_ins: tuple[fact.core.harness_spec.Secret | fact.core.harness_spec.LoginFile, ...] = ()) -> None"
+      "signature": "(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, provider: typing.Annotated[str | None, MinLen(min_length=1), MaxLen(max_length=100)] = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None, sign_ins: tuple[fact.core.harness_spec.Secret | fact.core.harness_spec.LoginFile, ...] = ()) -> None"
     },
     "HarnessChooser": {
       "entry_type": "class",
@@ -2579,11 +2634,11 @@
     },
     "harness": {
       "entry_type": "function",
-      "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None, sign_ins: Iterable[Secret | LoginFile] = ()) -> Harness"
+      "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, provider: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None, sign_ins: Iterable[Secret | LoginFile] = ()) -> Harness"
     },
     "pi": {
       "entry_type": "function",
-      "signature": "(*, provider: str, model: str, tools: Iterable[str] = (), args: Iterable[str] = (), env: Mapping[str, str | Secret] | None = None) -> Harness"
+      "signature": "(*, provider: str | None = None, model: str | None = None, tools: Iterable[str] = (), args: Iterable[str] = (), env: Mapping[str, str | Secret] | None = None) -> Harness"
     },
     "ranking_problem": {
       "entry_type": "function",
@@ -2788,5 +2843,5 @@
       "passed": 0
     }
   },
-  "version": "0.37.0"
+  "version": "0.38.0"
 }

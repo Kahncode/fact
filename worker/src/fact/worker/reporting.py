@@ -40,7 +40,7 @@ from fact.worker.live_output import LIVE_INTERVAL, LiveOutput
 from fact.worker.push_check import PushFinding
 from fact.worker.scrubbed_output import ScrubbedCopy
 from fact.worker.scrubbed_posts import push_warning, pushed_notification, scrub_warning, scrubbed_notification
-from fact.worker.step_api import StepApi, _now
+from fact.worker.step_api import StepApi, StepRuntime, _now
 
 log = get_logger(__name__)
 
@@ -77,10 +77,7 @@ class StepContext:
         self.pushed_secrets: list[PushFinding] = []  # betterleaks' findings in what the step pushed (`git_push`)
         # scrubs the secrets the step's command was given out of its log and result (`fact.worker.secrets`)
         self.held: Held = {}
-        # an agent step's: what ran behind its harness and model, as the harness reported it (`steps.harness_version`,
-        # `steps.served_model`); sent with its outcome when set
-        self.harness_version: str | None = None
-        self.served_model: str | None = None
+        self.runtime = StepRuntime()  # an agent step's: what ran behind its harness and model
 
     def scrub(self, text: str) -> str:
         return scrub_held(text, self.held)
@@ -205,6 +202,7 @@ class StepReporter(StepApi):
         harness: str | None = None,
         model: str | None = None,
         *,
+        provider: str | None = None,
         name: str | None = None,
         started_at: datetime | None = None,
         inputs: dict[str, Any] | None = None,
@@ -223,7 +221,9 @@ class StepReporter(StepApi):
         ctx = StepContext(self, run_id, stage_id, attempt, log_path)
         started = started_at or _now()
         log.info("step_started", run_id=run_id, stage_id=stage_id, executor=executor, attempt=attempt)
-        ctx.step_id = await self._create_step(run_id, stage_id, executor, attempt, harness, model, started, name=name)
+        ctx.step_id = await self._create_step(
+            run_id, stage_id, executor, attempt, harness, model, started, name=name, provider=provider
+        )
         if inputs is not None:
             await ctx.record_inputs(inputs)
         if ctx.step_id is not None:
@@ -282,8 +282,7 @@ class StepReporter(StepApi):
         if ctx.step_id is not None:
             key = step_key(ctx.run_id, ctx.stage_id, ctx.attempt, LOG_NAME)
             log_ref = key if await ctx.upload(key, ctx.log_path) else None
-            runtime = {"harness_version": ctx.harness_version, "served_model": ctx.served_model}
-            await self._patch_step(ctx.step_id, result, log_ref, ctx.transcript_ref, started, runtime=runtime)
+            await self._patch_step(ctx.step_id, result, log_ref, ctx.transcript_ref, started, runtime=ctx.runtime)
         refs = {"log_ref": log_ref, "transcript_ref": ctx.transcript_ref}
         ctx.result = result.model_copy(update={**refs, "step_id": ctx.step_id})
         log.info("step_finished", outcome=result.outcome, log_ref=log_ref, stage_id=ctx.stage_id)

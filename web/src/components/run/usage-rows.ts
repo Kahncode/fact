@@ -7,6 +7,8 @@ import {
   fromStep,
   hasUsage,
   NONE,
+  otherModels,
+  othersText,
   total,
   type Usage,
 } from "@/lib/usage";
@@ -22,14 +24,14 @@ export interface StepRow {
   usage: Usage;
   step?: Step;
   label: string;
-  /** `asked for <model>`, where another was served. */
-  asked?: string | null;
+  /** How many other models answered, and `asked for <model>` where another was served. */
+  note?: string | null;
 }
 
 export interface RouteRow {
   id: string;
   usage: Usage;
-  /** The models asked for where another was served, and the harness versions that ran. */
+  /** How many other models answered, the models asked for where another was served, and the harness versions that ran. */
   ran: string | null;
 }
 
@@ -37,16 +39,21 @@ function distinct(values: readonly (string | null | undefined)[]): string[] {
   return [...new Set(values.filter((value): value is string => Boolean(value)))];
 }
 
-function askedFor(steps: readonly Step[]): string | null {
+/** What a row says under its harness and model: how many other models answered, and those asked for instead. */
+function modelsNote(steps: readonly Step[]): string | null {
   const asked = distinct(steps.map(askedModel));
-  return asked.length > 0 ? `asked for ${asked.join(", ")}` : null;
+  const parts = [
+    othersText(distinct(steps.flatMap(otherModels))),
+    asked.length > 0 ? `asked for ${asked.join(", ")}` : null,
+  ];
+  return parts.filter(Boolean).join(" · ") || null;
 }
 
-/** The models a route's steps asked for where another was served, and the harness versions that ran. */
+/** `modelsNote` of a route's steps, and the harness versions that ran. */
 function ranUnder(steps: readonly Step[]): string | null {
   const versions = distinct(steps.map((step) => step.harness_version));
   const parts = [
-    askedFor(steps),
+    modelsNote(steps),
     versions.length > 0 ? `${steps[0]?.harness ?? "harness"} ${versions.join(", ")}` : null,
   ];
   const text = parts.filter(Boolean).join(" · ");
@@ -72,7 +79,7 @@ export function stepRows(run: Pick<Run, "steps" | "manifest">): StepRow[] {
     .map(({ step, usage }) => {
       const stage = labels.get(step.stage_id) ?? step.stage_id;
       const label = step.name && step.name !== step.stage_id ? `${stage} · ${step.name}` : stage;
-      return { id: step.id, step, usage, label, asked: askedFor([step]) };
+      return { id: step.id, step, usage, label, note: modelsNote([step]) };
     });
 }
 

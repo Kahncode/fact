@@ -25,7 +25,7 @@ type Step = Schemas["StepOut"];
 
 // The run's usage (docs/spec/ui-runs.md, Run detail), from the same computation as Insights
 // (`@/lib/usage`, mirroring `fact.core.step_usage`). One row per step attempt with usage and a total row, or (a toggle, shown when the run used more than one) the same totals per harness and model, each naming the
-// harness versions that ran. The model is the one served, the one asked for under it where they differ. An unknown cost is never $0; the total
+// harness versions that ran. The model is the main one that answered, after its provider when the code names one; under it, how many others answered and the one asked for where they differ. An unknown cost is never $0; the total
 // adds the known costs and says how many are unknown. Each column's meaning is in its header's tooltip.
 
 /** A count in its compact form (the exact value on hover), or `—` for none. */
@@ -126,7 +126,7 @@ function stepColumns(onSelect: (step: Step) => void): Column<StepRow>[] {
     {
       id: "route",
       header: "Harness / model",
-      cell: (row) => routeCell(row.usage.route, row.asked),
+      cell: (row) => routeCell(row.usage.route, row.note),
       sort: (row) => row.usage.route,
       className: "whitespace-nowrap",
     },

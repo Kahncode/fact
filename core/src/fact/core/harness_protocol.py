@@ -24,6 +24,7 @@ from typing import Annotated, Any, Literal
 from fact.core.harness_commands import CommandsEvent
 from fact.core.harness_notices import BackgroundTask, NoticeSeverity, NoticeType
 from fact.core.harness_spec import LOGIN_ENV
+from fact.core.served_models import ServedModel
 from fact.core.subscription_usage import SubscriptionUsage
 from fact.core.types import Usage
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
@@ -271,7 +272,8 @@ class HarnessResult(_Model):
     usage_windows: SubscriptionUsage = Field(default_factory=SubscriptionUsage)
     # what ran behind the request's harness and model, as the agent CLI reported them; None when it reported nothing
     harness_version: str | None = None  # the agent CLI's own version (Claude Code's `2.1.331`)
-    served_model: str | None = None  # the model the provider served; the last one when it changed during the session
+    served_model: str | None = None  # the main model that answered: the most calls, the latest on a tie
+    served_models: list[ServedModel] = Field(default_factory=list)  # each one, the main first; empty: not told apart
 
 
 def parse_event(line: str) -> HarnessEvent:

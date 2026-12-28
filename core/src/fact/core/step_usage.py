@@ -2,7 +2,8 @@
 A run's usage per step attempt and its totals: the one definition Insights and the UI share.
 
 A cost neither reported by the harness nor estimated (Codex's) is None (unknown), never 0, left out of the totals, which
-count the agent steps missing one. A step's model is the one served, else the one its code asked for. Uncached input is the prompt tokens neither read from nor written to the
+count the agent steps missing one. A step's model is the main one that answered, else the one its code asked for, after
+its provider when its code names one. Uncached input is the prompt tokens neither read from nor written to the
 cache; peak context totals as the largest step's, never a sum. The UI mirrors this in `web/src/lib/usage.ts`, and both
 are tested against the same case (`web/src/test/usage-case.json`).
 """
@@ -16,8 +17,9 @@ from typing import Any
 NONE = "—"  # the route of a step without an agent
 
 
-def route(harness: str | None, model: str | None) -> str:
-    """`harness / model`, either alone when the other is unknown, or `—` for a step without an agent."""
+def route(harness: str | None, model: str | None, provider: str | None = None) -> str:
+    """`harness / provider · model`, without the parts that are unknown, or `—` for a step without an agent."""
+    model = " · ".join(part for part in (provider, model) if part)
     if not harness and not model:
         return NONE
     return " / ".join(part for part in (harness, model) if part)
@@ -27,7 +29,7 @@ def route(harness: str | None, model: str | None) -> str:
 class StepCost:
     stage: str
     attempt: int
-    route: str  # `harness / model`, or `—` for steps without an agent
+    route: str  # `harness / model` (`route`), or `—` for steps without an agent
     duration_s: float | None  # wall time; None while the step has not ended
     tokens_in: int  # every prompt token; the cache counts are part of it
     tokens_out: int
@@ -70,7 +72,7 @@ def from_api(s: Mapping[str, Any]) -> StepCost:
     return StepCost(
         stage=s["stage_id"],
         attempt=s["attempt"],
-        route=route(s.get("harness"), s.get("served_model") or s.get("model")),
+        route=route(s.get("harness"), s.get("served_model") or s.get("model"), s.get("provider")),
         duration_s=_seconds(s.get("started_at"), s.get("ended_at")),
         tokens_in=int(s.get("tokens_in") or 0),
         tokens_out=int(s.get("tokens_out") or 0),

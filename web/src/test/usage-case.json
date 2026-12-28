@@ -108,6 +108,25 @@
       "usage_partial": false,
       "turns": null,
       "peak_context_tokens": null
+    },
+    {
+      "stage_id": "address",
+      "name": null,
+      "attempt": 1,
+      "harness": "pi",
+      "model": "openrouter/auto-code",
+      "provider": "openrouter",
+      "served_model": "z-ai/glm-5.4",
+      "started_at": "2026-11-25T10:20:00Z",
+      "ended_at": "2026-11-25T10:21:00Z",
+      "tokens_in": 10000,
+      "tokens_out": 1000,
+      "cache_read_tokens": 4000,
+      "cache_write_tokens": 0,
+      "cost_usd": "0.05",
+      "usage_partial": false,
+      "turns": 3,
+      "peak_context_tokens": 5000
     }
   ],
   "expected": {
@@ -147,18 +166,27 @@
         "cost": null,
         "cost_unknown": true,
         "partial": false
+      },
+      {
+        "label": "address",
+        "attempt": 1,
+        "route": "pi / openrouter · z-ai/glm-5.4",
+        "uncached_input": 6000,
+        "cost": "0.05",
+        "cost_unknown": false,
+        "partial": false
       }
     ],
     "total": {
-      "steps": 4,
-      "duration_s": 930,
-      "turns": 54,
+      "steps": 5,
+      "duration_s": 990,
+      "turns": 57,
       "peak_context": 110000,
-      "uncached_input": 27000,
-      "cache_read": 140000,
+      "uncached_input": 33000,
+      "cache_read": 144000,
       "cache_write": 23000,
-      "output": 11000,
-      "cost": "1.4845",
+      "output": 12000,
+      "cost": "1.5345",
       "unknown_costs": 2
     },
     "routes": [
@@ -187,6 +215,19 @@
         "output": 2000,
         "cost": "0",
         "unknown_costs": 1
+      },
+      {
+        "route": "pi / openrouter · z-ai/glm-5.4",
+        "steps": 1,
+        "duration_s": 60,
+        "turns": 3,
+        "peak_context": 5000,
+        "uncached_input": 6000,
+        "cache_read": 4000,
+        "cache_write": 0,
+        "output": 1000,
+        "cost": "0.05",
+        "unknown_costs": 0
       }
     ]
   }

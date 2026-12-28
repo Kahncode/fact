@@ -26,10 +26,16 @@ from fact.core.harness_protocol import (
     ToolDenial,
     event_line,
 )
+from fact.core.served_models import ServedModel
 from fact.sdk import harness as harness_value
 from fact.sdk import secret
 from fact.worker.prompts import BASE_OUTPUT_SCHEMA, task_block
 from temporalio.testing import ActivityEnvironment
+
+SERVED = [
+    ServedModel(model="z-ai/glm-5.4", calls=3, tokens_in=1000, tokens_out=300, cache_read_tokens=400, cost_usd=0.2),
+    ServedModel(model="acme/small", calls=1, tokens_in=200, tokens_out=40),
+]
 
 
 async def test_success_records_harness_model_usage_and_both_transcripts(env: Env) -> None:
@@ -80,7 +86,18 @@ async def test_the_step_records_the_harness_version_and_served_model_its_harness
 async def test_a_harness_reporting_neither_leaves_both_empty(env: Env) -> None:
     await env.run(FakeHarness())
     step = await env.step()
-    assert (step["harness_version"], step["served_model"]) == (None, None)
+    assert (step["harness_version"], step["served_model"], step["served_models"]) == (None, None, None)
+    assert step["provider"] is None  # its harness value names none
+
+
+async def test_the_step_records_its_provider_and_every_model_that_answered(env: Env) -> None:
+    fake = FakeHarness(result(served_model="z-ai/glm-5.4", served_models=SERVED), folder=env.tmp_path)
+    value = harness_value(command=fake.argv(), model="openrouter/auto-code", provider="openrouter")
+    await ActivityEnvironment().run(env.activities(fake, own_command=True).agent_step, env.input(harness=value))
+    step = await env.step()
+    assert (step["provider"], step["model"]) == ("openrouter", "openrouter/auto-code")
+    assert step["served_model"] == "z-ai/glm-5.4"
+    assert step["served_models"] == [each.model_dump() for each in SERVED]
 
 
 async def test_each_step_runs_its_own_harness_value(env: Env) -> None:

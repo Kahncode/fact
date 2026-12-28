@@ -1,13 +1,12 @@
-"""Request and response models for runs, their outputs and steps."""
+"""Request and response models for runs, their outputs and scores; a step's are in `fact.api.step_schemas`."""
 
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
 from fact.api.run_predicates import Merge
-from fact.api.stored_outcomes import StoredStepOutcome
+from fact.api.step_schemas import StepOut
 from fact.core.chat_questions import ChatQuestionOption
-from fact.core.conversation import StepInstruction
 from fact.core.enums import (
     ChangeSetState,
     HumanNeed,
@@ -19,7 +18,6 @@ from fact.core.enums import (
     StagePlace,
     StartedBy,
     StepExecutor,
-    StepOutcome,
     StepStatus,
 )
 from fact.core.pool_pause import RunHold
@@ -68,81 +66,6 @@ class RunUpdate(BaseModel):
     config_version: str | None = Field(default=None, max_length=64)
     manifest: list[ManifestStage] | None = None  # the workflow's stages, recorded once at its start
     end: RunEnd | None = None  # which stage ended a `needs_human` run and how, recorded with its end
-
-
-class StepCreate(BaseModel):
-    stage_id: str
-    name: str | None = Field(default=None, max_length=100)
-    executor: StepExecutor
-    attempt: int = Field(default=1, ge=1)
-    queued_at: datetime | None = None
-    started_at: datetime | None = None
-    harness: str | None = None
-    model: str | None = None
-    # the machine it runs on, a runner's or a job's: with it the step records its run's pool; None: on none, such as a gate
-    machine_id: str | None = Field(default=None, max_length=200)
-
-
-class StepUpdate(BaseModel):
-    status: StepStatus | None = None
-    outcome: StepOutcome | None = None
-    started_at: datetime | None = None
-    ended_at: datetime | None = None
-    wait_seconds: float | None = Field(default=None, ge=0)
-    tokens_in: int | None = Field(default=None, ge=0)
-    tokens_out: int | None = Field(default=None, ge=0)
-    cache_read_tokens: int | None = Field(default=None, ge=0)
-    cache_write_tokens: int | None = Field(default=None, ge=0)
-    cost_usd: Decimal | None = Field(default=None, ge=0)  # an explicit null records an unknown cost
-    usage_partial: bool | None = None
-    turns: int | None = Field(default=None, ge=0)  # agent steps: model calls over the whole session
-    peak_context_tokens: int | None = Field(default=None, ge=0)  # agent steps: the input of the largest turn
-    # agent steps: what ran behind `harness` and `model`, as the harness reported it
-    harness_version: str | None = Field(default=None, max_length=100)
-    served_model: str | None = Field(default=None, max_length=100)
-    log_ref: str | None = None
-    transcript_ref: str | None = None
-    changes_ref: str | None = None  # a writing step's `changes.json`: what its commits changed, with the diffs
-    inputs: dict[str, Any] | None = None  # what the attempt received, recorded at its start
-    # an agent step's: every instruction its session received, oldest first; the list replaces the row's
-    instructions: list[StepInstruction] | None = None
-    outputs: dict[str, Any] | None = None
-
-
-class StepOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: str
-    run_id: str
-    stage_id: str
-    name: str | None
-    executor: StepExecutor
-    attempt: int
-    status: StepStatus
-    outcome: StoredStepOutcome | None
-    harness: str | None
-    model: str | None
-    harness_version: str | None = None  # agent steps: the harness CLI's version, when it reported one
-    served_model: str | None = None  # agent steps: the model the provider served, when the harness reported it
-    queued_at: datetime | None
-    started_at: datetime | None
-    ended_at: datetime | None
-    wait_seconds: float
-    tokens_in: int
-    tokens_out: int
-    cache_read_tokens: int
-    cache_write_tokens: int
-    cost_usd: Decimal | None
-    usage_partial: bool
-    turns: int | None
-    peak_context_tokens: int | None
-    log_ref: str | None
-    transcript_ref: str | None
-    changes_ref: str | None  # a writing step's `changes.json` (files, lines and diffs); None: it changed nothing
-    inputs: dict[str, Any] | None  # what the attempt received; None for steps recorded before inputs were
-    # an agent step's: every instruction a person gave that its session received, oldest first; None when none
-    instructions: list[StepInstruction] | None = None
-    outputs: dict[str, Any] | None
 
 
 class OutputIn(BaseModel):
