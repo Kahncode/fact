@@ -193,7 +193,7 @@ A session signed in with the subscription (an `auth.json` in its home) reports t
 
 They come from the `rate_limits` of the session file's `token_count` records, since the `--json` events carry none (seen with codex-cli 0.180.0). On a resume, only the records after the earlier ones count.
 
-A window is named by its length, never by its place: a plan with weekly windows alone gives the weekly one first. The plan's are `codex_five_hour` and `codex_weekly`; a limit Codex keeps apart, such as one model's, puts its id in the name (`codex_<id>_weekly`).
+A window is known by its length, never by its place: a plan with weekly windows alone gives the weekly one first. The result gives each its length in minutes, and the id of its limit when Codex keeps that apart from the plan's, such as one model's (`usage_windows.codex`, `core/src/fact/core/codex_usage.py`).
 
 ### How it ends
 

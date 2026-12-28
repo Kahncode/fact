@@ -15,9 +15,10 @@ from pathlib import Path
 import httpx
 import pytest
 import yaml
-from fact.core.claude_usage import ClaudeUsage, UsageWindow
+from fact.core.codex_usage import CodexUsage, CodexWindow
 from fact.core.runner_auth import POOL_TOKENS_HEADER
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.worker.capacity import Advertiser
 from fact.worker.runner_config import READ_AGAIN_S, HomeWatch, Wakes, keep_reading, read_again, set_credential
 from fact.worker.runner_pools import RunnerPools
@@ -170,8 +171,8 @@ async def test_a_reserve_changed_alone_wakes_the_heartbeat_and_holds_the_usage_s
         pools.start()
         now = datetime(2026, 12, 2, tzinfo=UTC)
         watch = UsageWatch(http, API, "pc", pools.served, lambda: pools.settings, clock=lambda: now)
-        window = UsageWindow(name="codex_weekly", utilization=0.7, resets_at=now + timedelta(days=1))
-        await watch.observe(ClaudeUsage(windows=(window,)))
+        window = CodexWindow(minutes=7 * 24 * 60, utilization=0.7, resets_at=now + timedelta(days=1))
+        await watch.observe(SubscriptionUsage(codex=CodexUsage(windows=(window,))))
         assert paused == []
         with (home / "fact.yaml").open("a", encoding="utf-8") as config:
             config.write("codex: {reserve: {weekly: 0.3}}\n")

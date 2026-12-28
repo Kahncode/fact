@@ -3,7 +3,7 @@ A runner's live capacity: the slots it advertises (`docs/spec/project-isolation.
 
 `Advertiser` runs one round every `HEARTBEAT_S`, or at once when woken (`woken`: the runner's settings read again
 changed its pools, slots, a pool's type or limits, or a usage reserve, `runner_config.read_again`): a round of the runner's usage watch (`usage_watch.UsageWatch`, which
-pauses the pools it serves once its Claude account reaches its reserve), then the heartbeat (`PUT /runner/heartbeat`):
+pauses the pools it serves once its Claude or Codex account reaches its reserve), then the heartbeat (`PUT /runner/heartbeat`):
 its machine id, and for each pool it serves how it runs it (`type`), the machine's slots and the free ones (those no
 workspace holds, of any pool), whether other pools share them (`shared`: never which), none free while the pool is held
 (Docker unavailable on a `docker` pool, `docker_watch.py`; changing its type, `pool_switch.py`; its project's
@@ -31,10 +31,10 @@ import httpx
 from fact.core.api_paths import api_path
 from fact.core.atomic_files import write_whole
 from fact.core.capacity import HEARTBEAT_S, ServingState
-from fact.core.claude_usage import ClaudeUsage
 from fact.core.logging import get_logger
 from fact.core.pools import pool_slug
 from fact.core.runner_settings import RunnerPool
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.core.version import VERSION
 from fact.worker.machine_generations import MachineGenerations
 from fact.worker.secrets import sign_ins_held
@@ -135,7 +135,7 @@ class Advertiser:
         except OSError as exc:
             log.warning("runner_heartbeat_unwritten", error=str(exc))
 
-    async def after_step(self, usage: ClaudeUsage, refusal: Refusal | None = None) -> None:
+    async def after_step(self, usage: SubscriptionUsage, refusal: Refusal | None = None) -> None:
         """After an agent step: give the watch the windows its stream reported and its refusal, and advertise at once."""
         if self._watch is not None:
             await self._watch.observe(usage)

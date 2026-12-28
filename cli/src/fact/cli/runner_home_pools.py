@@ -18,7 +18,7 @@ from fact.core.pools import pool_owner
 from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, default_machine_id
 from fact.core.runner_home import pool_env_file
 from fact.core.runner_settings import DOCKER_ONLY_FIELDS, RunnerPool, RunType
-from fact.core.settings_sections import UsageReserve
+from fact.core.settings_sections import ClaudeReserve, CodexReserve
 from pydantic import ValidationError
 
 TRANSPORT: httpx.BaseTransport | None = None  # tests put a stand-in API here
@@ -132,7 +132,7 @@ class Machine:
 
     slots: int | None = None
     harnesses: list[str] | None = None
-    reserves: Mapping[str, UsageReserve] = field(default_factory=dict)
+    reserves: Mapping[str, ClaudeReserve | CodexReserve] = field(default_factory=dict)
 
 
 def add_pool(  # noqa: PLR0913 - what `join` takes

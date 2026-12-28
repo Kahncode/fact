@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from fact.core.harness_protocol import HarnessRequest, HarnessResult, SessionEnd
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.core.types import Usage
 from fact.harness.codex import sessions
 from fact.harness.codex.login import SIGN_IN_AGAIN, LoginFailure, failure_of
@@ -87,7 +88,7 @@ def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
         session_files=[str(path)] if path is not None else [],
         usage=usage,
         limit_resets_at=limit_reset(windows) if end == "rate_limited" else None,
-        usage_windows=windows,
+        usage_windows=SubscriptionUsage(codex=windows),
         denied_tools=collector.denials,
         served_model=sessions.rollout_model(path, earlier),
         detail=(

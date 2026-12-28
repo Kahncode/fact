@@ -54,7 +54,7 @@ from fact.worker.secrets import MACHINE_LOGINS, Logins, runner_secrets
 from fact.worker.step_inputs import record_agent
 from fact.worker.step_limits import WorkspaceState, after_limit, time_left, workspace_state
 from fact.worker.turn_timing import step_timing
-from fact.worker.usage_watch import OnUsage, Refusal
+from fact.worker.usage_watch import OnUsage, report_usage
 from fact.worker.workspace_git import branch_heads, moved_warning
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -260,11 +260,7 @@ class AgentActivities:
         progress.timings = progress.timing.timings(result, resumed=spec.resume_session_id is not None)
         for line in progress.timing.lines():
             step.log(line)
-        if result.usage_windows.windows:
-            step.log(f"usage windows: {result.usage_windows.summary()}")
-        if self._on_usage is not None:  # the runner's usage watch: it pauses its pools at the reserve, or refused
-            refusal = Refusal(result.limit_resets_at) if result.end == "rate_limited" else None
-            await self._on_usage(result.usage_windows, refusal)
+        await report_usage(step.log, result, self._on_usage)
         progress.session_id = result.session_id or progress.session_id
         if progress.commands is not None and session_folder(spec) is not None:  # the skills of the home's clone
             commands = [c.model_dump(mode="json") for c in progress.commands]
@@ -294,6 +290,8 @@ class AgentActivities:
         if line := denied(result):
             step.log(line)
         step.finish(*judged, result.usage)
+        for warning in result.usage_windows.unknown_warnings():
+            step.warn(warning)
         if LIMIT_OUTPUT in judged[2]:
             step.log(judged[1])
         if result.end in {"answered", "command"} and step.result is not None:  # an interactive turn's reply, or notice

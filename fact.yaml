@@ -28,8 +28,8 @@ concurrency:
 # with FACT_CLAUDE__RESERVE__FIVE_HOUR, FACT_CLAUDE__USAGE_SOURCE and the like (a variable wins over the files).
 # `fact runner configure`, All pools, asks the reserves and writes them to the runner home's fact.yaml; a
 # running runner applies a change within seconds.
-# Once a window of its Claude or Codex account reaches 1 - that account's reserve (the share left to you: the five-hour
-# window at 90%, the weekly ones at 95%), the runner pauses every pool it serves until that window resets (plus 90 s): the scheduler starts no new task there, runs going on finish. It learns the windows from its agent
+# Once a window of its Claude or Codex account reaches 1 - that account's reserve (the share left to you: a five-hour
+# window at 90%, a weekly one or Codex's 30-day one at 95%), the runner pauses every pool it serves until that window resets (plus 90 s): the scheduler starts no new task there, runs going on finish. It learns the windows from its agent
 # steps' streams (`usage_source: stream`) or, with `usage_source: login`, also from the usage endpoint read with this
 # machine's own Claude Code login (at most every 5 minutes; the CLAUDE_CODE_OAUTH_TOKEN the agents use cannot read it,
 # so set `login` only when that login is the same account). With ANTHROPIC_API_KEY and no such token (API billing) it
@@ -43,6 +43,7 @@ codex:
   reserve:
     five_hour: 0.10
     weekly: 0.05
+    monthly: 0.05 # the 30-day window, a free plan's only one
 # The task sync service (`python -m fact.api.sync`) keeps the task mirror current; under `fact dev` each project gets
 # a pass every dev_interval_seconds with a time box of dev_max_seconds, a new one within seconds. An installation with
 # fewer than rate_floor requests left is skipped until its reset.

@@ -664,9 +664,87 @@
             "windows": {
               "default": [],
               "items": {
-                "$ref": "#/$defs/UsageWindow"
+                "$ref": "#/$defs/ClaudeWindow"
               },
               "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "ClaudeWindow": {
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "rejected": {
+              "default": false,
+              "type": "boolean"
+            },
+            "resets_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "utilization": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "name",
+            "utilization",
+            "resets_at"
+          ],
+          "type": "object"
+        },
+        "CodexUsage": {
+          "properties": {
+            "windows": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/CodexWindow"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "CodexWindow": {
+          "properties": {
+            "limit": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "minutes": {
+              "type": "integer"
+            },
+            "resets_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "utilization": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "minutes",
+            "utilization",
+            "resets_at"
+          ],
+          "type": "object"
+        },
+        "SubscriptionUsage": {
+          "properties": {
+            "claude": {
+              "$ref": "#/$defs/ClaudeUsage"
+            },
+            "codex": {
+              "$ref": "#/$defs/CodexUsage"
             }
           },
           "type": "object"
@@ -742,30 +820,6 @@
               "default": null
             }
           },
-          "type": "object"
-        },
-        "UsageWindow": {
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "rejected": {
-              "default": false,
-              "type": "boolean"
-            },
-            "resets_at": {
-              "format": "date-time",
-              "type": "string"
-            },
-            "utilization": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "name",
-            "utilization",
-            "resets_at"
-          ],
           "type": "object"
         }
       },
@@ -900,7 +954,7 @@
           "$ref": "#/$defs/Usage"
         },
         "usage_windows": {
-          "$ref": "#/$defs/ClaudeUsage"
+          "$ref": "#/$defs/SubscriptionUsage"
         }
       },
       "required": [
@@ -2734,5 +2788,5 @@
       "passed": 0
     }
   },
-  "version": "0.36.0"
+  "version": "0.37.0"
 }

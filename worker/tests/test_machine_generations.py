@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 import pytest
 from fact.core import generations
-from fact.core.claude_usage import ClaudeUsage
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.worker.capacity import Advertiser
 from fact.worker.machine_generations import FRESH, MachineGenerations, heartbeat_path
 from fact.worker.machine_slots import MachineSlots
@@ -91,7 +91,7 @@ async def test_an_older_generation_that_refused_the_project_never_holds_the_newe
         for _ in range(3):
             await serving.beat()
             await refused.beat()
-            await refused.after_step(ClaudeUsage())  # its agent step ending advertises nothing either
+            await refused.after_step(SubscriptionUsage())  # its agent step ending advertises nothing either
 
         pool = api.pools[POOL]
         assert (api.beats, pool["hold"], pool["free"]) == (3, None, SIZE - 3)
