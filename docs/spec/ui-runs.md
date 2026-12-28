@@ -42,6 +42,8 @@ Why a fixed shape: edges added as a run moved, and an edge between every two sta
 
 Why both: the declarations draw a new workflow's graph before its first run, with no second description of the workflow to keep in step with its code. Reading the shape from the code itself would mean running `steps()` against faked steps, which gives the main path but no alternative. The history adds what only runs know: how often each edge is taken, and the moves a project's own code makes.
 
+**Only the workflow and the SDK decide how a step shows**: whether it is on the main path, off it, folded into another step or shown only once it ran, and its name. The UI draws what the manifest declares and never knows a step by its id. Why: workflows are code, so a project's own step must be able to do all that a step of fact's can.
+
 The layout comes from that shape, not from the run being shown, so it does not move as the run goes. Three rare things make one row taller: a run asking a person, one that changed `.fact/`, and a step stopped at its limit.
 
 **Moving in it.** The graph is a canvas to pan and zoom, with no scrollbars. It stays at a readable zoom and never zooms to fit, since graphs grow large. It follows the run by panning only, and never while a person pans or works in it.

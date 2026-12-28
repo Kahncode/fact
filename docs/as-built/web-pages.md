@@ -117,7 +117,7 @@ Below 1024 px a **Steps | Graph** switch shows the steps first (`run/steps-list.
 
 Under them the handoff note is an open card, and Usage, Scores, Previous runs and Details are folded cards, each with its one figure. Usage is an item per session (`run/usage-list.tsx`), which opens on its token counts.
 
-A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. Its state, time and cost open its details, and its attempt opens the others and their checkpoints. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
+A step opens in the run's place (`run/step-page.tsx`), full screen with no bottom bar. Its state, time and cost open its details, and its attempt opens the others and the checkpoints that went wrong. The run's page stays mounted behind it, hidden, so Back finds it as it was. Opening a step adds a history entry marked `listBehind`, as an Inbox item does, and going to another attempt replaces it, so one Back leaves the step.
 
 The step's tabs are one button opening a sheet (`output/narrow-output.tsx`). The open tab puts its search and download beside that button through a context (`output/output-bar.ts`), since the tab owns them and the page has one row for both. The error stepper is docked at the bottom, and a subagent takes its parent's place. A log, a diff and a call's text scroll sideways in their own box, never the page.
 
@@ -125,17 +125,23 @@ The step's tabs are one button opening a sheet (`output/narrow-output.tsx`). The
 
 The graph draws the stages of the version that ran, from the run's own manifest, plus any stage a step ran that the manifest does not list, on rows of their own under the rest. An old run therefore keeps its shape.
 
-Its shape is what the manifest declares (`lib/graph-shape.ts`, from each stage's [place](workflows.md#stages-and-the-manifest)): the main path, the alternative paths, the failure loops, the "From any agent step" box. Two stages next to each other in the list get no edge for it.
+Its shape is what the manifest declares (`lib/graph-shape.ts`, from each stage's [place](workflows.md#stages-and-the-manifest)): the main path, the alternative paths, the failure loops, the stages any agent step can lead to. Each alternative path is a chip under the main-path stage it leaves from.
 
-The moves the version's runs made join it, dashed where this run did not take them ([edge shares and moves](insights.md#edge-shares-and-moves)). The page reads them once per load, before it draws the graph (`lib/use-first.ts`); if that read fails, the graph is drawn without them. A move an alternative path's note already names ("↺ back to Implement") gets no edge. A move this run makes that nothing declares is therefore drawn from the next load. The one edge a run adds at once is from a stage that asked a person into the box.
+The edges (`lib/graph-moves.ts`) are the main path, a stem to each chip, and the moves back. A run's graph has the moves back that run made, each once with its count and the stages that ran again because of it. In Insights they are those the version's runs made ([edge shares and moves](insights.md#edge-shares-and-moves)), or the declared ones before any run. A move forward along the main path is no edge of its own: it counts on the main-path edges it passes.
 
-Where the nodes go comes from that shape, the stages the moves name and the canvas's width (`lib/graph-grid.ts`), so a run following them moves no node. Edges run where no node stands: the gutters between rows, the gaps between columns, the left margin (`lib/graph-routes.ts`, and `lib/graph-move-route.ts` for the moves nothing declares). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
+A stage that asked a person has a chip of its own for it, by the id `needs_human@<stage>`, since several stages of one run may ask.
 
-A checkpoint is no node (`lib/folded-steps.ts`). It belongs to the last step begun before it: it is a tab of that step's panel, after the attempt it follows, and its warning (`outputs.warning`) shows on that step's node and panel. Its row in the steps table opens that same panel.
+The page reads the version's moves once per load, before it draws the graph (`lib/use-first.ts`); if that read fails, the graph is drawn without them. On a run's page they only give a node, from the start, to a stage the manifest does not list, so the run reaching it moves no other.
+
+Where the nodes go comes from that shape and the canvas's width (`lib/graph-grid.ts`), so a run following it moves no main-path node. The chips a run adds (a person asked) make their row taller. Edges run where no node stands: under a row, over it, or in the gap left of a column (`lib/graph-routes.ts`). A general layout library was dropped for this: it placed nodes from the edges, so each edge a run added could move them.
+
+A folded stage is no node and no row of the steps table (`lib/folded-steps.ts`). A checkpoint belongs to the last step begun before it: its warning (`outputs.warning`) shows on that step's node, row and panel, and it is a tab of that panel, after the attempt it follows, only when it warned or did not pass.
+
+Three stage ids are still written in `web/`, against the rule that the manifest alone says how a step shows ([ui-runs](../spec/ui-runs.md#run-graph)), because no manifest can say it yet: `push` and `open_pr` in `lib/folded-steps.ts` (the push before the PR is folded into Open PR unless it failed) and `fact_check` in `lib/graph-shape.ts` (a chip, only once it ran). They go once the SDK declares both.
 
 A stage has the status of its latest attempt, since that is what the stage is now; earlier failures of a loop show in its count and the step panel's tabs. Its time adds up every attempt.
 
-A main-path stage that never ran is skipped once a later one ran or the run ended. An alternative path is not needed once the run ended, once the stage it leaves from passed and the run went on along the main path, or once that stage was itself passed over. Until that next step begins, the alternative may still be what comes next. The box's stages are not needed only once the run ended, since any later agent step may still ask.
+A main-path stage that never ran is skipped once a later one ran or the run ended. An alternative path is not needed once the run ended, once the stage it leaves from passed and the run went on along the main path, or once that stage was itself passed over. Until that next step begins, the alternative may still be what comes next.
 
 A stage stopped at a limit shows the limit's note under its status (`outputs.limit`, [agent sessions](agent-sessions.md#a-limit-pauses-the-session)): the latest attempt's, or the previous one's while the latest runs.
 
@@ -145,7 +151,7 @@ In Insights the same graph carries numbers and no status.
 
 ### Step output
 
-A step's panel has a tab per attempt of its stage, one per checkpoint after it ([run graph](#run-graph)), and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. Once the run's files were deleted (`files_deleted_at`), the transcript or the log is an empty state saying so, the tabs the step's row fills stay, and no file is asked for (`DeletedOutput`). The prompt shows as plain text, since rendering it would hide the tags the agent read.
+A step's panel has a tab per attempt of its stage, one per checkpoint after it that went wrong ([run graph](#run-graph)), and tabs from what the step received to what it gave: prompt, inputs, instructions, transcript, log, files edited, output. A tab with nothing to show is left out. Once the run's files were deleted (`files_deleted_at`), the transcript or the log is an empty state saying so, the tabs the step's row fills stay, and no file is asked for (`DeletedOutput`). The prompt shows as plain text, since rendering it would hide the tags the agent read.
 
 The log and the transcript follow the step's output stream from the start, finished steps included. A dropped stream resumes where it was. Rows are rendered only while in view, so a large log stays smooth.
 
