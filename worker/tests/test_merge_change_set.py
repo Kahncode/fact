@@ -8,6 +8,7 @@ import pytest
 from fact.core.change_set_inputs import MergeChangeSetInput
 from fact.core.types import PRRef
 from fact.worker.activities.merge import MergeActivities
+from fact.worker.reporting import StepReporter
 from fact.worker.run_scope import acting, for_merge
 from run_scoped_github import RUN, FakeApi, run_scoped
 from temporalio.exceptions import ApplicationError
@@ -89,11 +90,21 @@ class FakeGitHub:
         return httpx.Response(200, json={**body, "head": {"sha": f"sha{number}"}})
 
 
-async def _merge(fake: FakeGitHub, prs: list[PRRef], method: str = "squash", api: FakeApi | None = None) -> str:
-    """Merge as a project run's control activity does: with the run's own `merge` token, from the API."""
-    github = for_merge(run_scoped(api or FakeApi(TOKEN), httpx.MockTransport(fake.handle)))
-    spec = MergeChangeSetInput(run_id="r", prs=prs, method=method)
-    activities = MergeActivities(github, merge_state_delay_s=0)
+async def _merge(  # noqa: PLR0913 - the scripted worlds and what to merge
+    fake: FakeGitHub,
+    prs: list[PRRef],
+    method: str = "squash",
+    api: FakeApi | None = None,
+    *,
+    run_id: str = "r",
+    client: httpx.AsyncClient | None = None,
+) -> str:
+    """Merge as a project run's control activity does, reporting to `client`'s API: with the run's own `merge` token."""
+    api = api or FakeApi(TOKEN)
+    github = for_merge(run_scoped(api, httpx.MockTransport(fake.handle)))
+    reporter = StepReporter("http://test", client or httpx.AsyncClient(transport=httpx.MockTransport(api.handle)))
+    spec = MergeChangeSetInput(run_id=run_id, prs=prs, method=method)
+    activities = MergeActivities(github, reporter, merge_state_delay_s=0)
     with acting(RUN):
         return await ActivityEnvironment().run(activities.merge_change_set, spec)
 
@@ -182,3 +193,43 @@ async def test_a_check_the_rules_do_not_require_does_not_stop_the_merge() -> Non
     checks = [_check("ci"), _check("docs", conclusion="failure"), _check("lint", "in_progress", None)]
     fake = FakeGitHub(check_runs=checks, required=["ci"])
     assert await _merge(fake, [_pr(7)]) == "merged"
+
+
+async def _steps(client: httpx.AsyncClient, run_id: str) -> list[dict]:
+    return (await client.get(f"/api/v1/runs/{run_id}")).json()["steps"]
+
+
+async def test_a_retried_merge_is_one_passed_step_with_its_prs_and_method(
+    client: httpx.AsyncClient, run_id: str
+) -> None:
+    fake, prs = FakeGitHub(statuses={8: 502}), [_pr(7), _pr(8)]
+    with pytest.raises(ApplicationError):
+        await _merge(fake, prs, run_id=run_id, client=client)
+    fake.statuses.clear()
+    assert await _merge(fake, prs, run_id=run_id, client=client) == "merged"
+
+    (step,) = await _steps(client, run_id)
+    assert (step["stage_id"], step["executor"], step["attempt"]) == ("merge", "github", 1)
+    assert (step["outcome"], step["outputs"]) == ("passed", {"result": "merged"})
+    assert step["inputs"] == {"prs": [pr.model_dump() for pr in prs], "merge_method": "squash"}
+
+
+@pytest.mark.parametrize(
+    ("fake", "result", "reason"),
+    [
+        (FakeGitHub(check_runs=[_check("ci"), _check("e2e", conclusion="failure")]), "refused", "e2e"),
+        (FakeGitHub(heads={7: "pushed-later"}), "refused", "pushed-later"),
+        (FakeGitHub(statuses={7: 405}, refusal="At least 1 approving review is required"), "refused", "approving"),
+        (FakeGitHub(statuses={7: 405}, refusal="Not mergeable", states=["dirty"]), "out_of_date", "Not mergeable"),
+    ],
+    ids=["check_not_green", "head_moved", "refused_by_github", "out_of_date"],
+)
+async def test_a_merge_that_did_not_happen_is_a_failed_step_saying_why(
+    client: httpx.AsyncClient, run_id: str, fake: FakeGitHub, result: str, reason: str
+) -> None:
+    assert await _merge(fake, [_pr(7)], run_id=run_id, client=client) == result
+
+    (step,) = await _steps(client, run_id)
+    assert (step["outcome"], step["outputs"]["result"]) == ("failed_error", result)
+    assert reason in step["outputs"]["reason"]
+    assert _pr(7).url in step["outputs"]["reason"]

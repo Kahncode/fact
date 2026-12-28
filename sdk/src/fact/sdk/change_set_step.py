@@ -26,7 +26,7 @@ a loop out of attempts ends the run `needs_human`. Its slots, each replaceable b
   context; it returns whether the fix passed. At most `max_ci_fixes` per CI loop; a fix during which the branch took the
   base (a question answered across a fresh workspace's catch-up) is not counted, and CI is read on the new head.
 - `merge` (`merge_directly`): merge the PRs with the step's `merge_method`, each only at the head CI passed on (the
-  head-SHA guard).
+  head-SHA guard). Each merge is an attempt of the stage `merge`, failed with the reason when GitHub refused it.
 
 `redescribe` (none by default) is an `Agent` describing the change again once CI is green, before classify, and after a
 rework: `redescribe=Agent("Describe the change", prompt="describe_change", answer=ChangeDescription, pr_text=False,
@@ -78,10 +78,10 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StagePlace, StepExecutor
     from fact.core.harness_spec import Harness
     from fact.core.types import MergeMethod, PRRef, RunOutput
-    from fact.sdk.base_sync import RESOLVE_STAGE, SYNC_STAGE
     from fact.sdk.change_set import first_repo
     from fact.sdk.change_set_ci import fix_ci_with_agent
     from fact.sdk.change_set_flow import MAX_APPROVED_SYNCS, MAX_BASE_SYNCS, ChangeSetFlow
+    from fact.sdk.change_set_stages import merge_stages
     from fact.sdk.changes import skips_without_change
     from fact.sdk.ci_reruns import RERUN_STAGE
     from fact.sdk.classifier import CLASSIFIER_STAGE, checked_classifier
@@ -89,7 +89,6 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, OPEN_PR_STAGE
     from fact.sdk.redescribe import REDESCRIBE_STAGE, checked_redescribe
     from fact.sdk.review import Review
-    from fact.sdk.review_wait import REVIEW_REPLY_STAGE, REVIEW_STAGE
     from fact.sdk.run_machine import HarnessChooser
     from fact.sdk.script import Script
     from fact.sdk.stages import ManifestStage, Stage
@@ -246,22 +245,7 @@ class ChangeSet(Step):
                 ManifestStage(LABEL_STAGE, "Label PRs", github),
             ]
         rework = self.rework.entry_id if self.rework is not None else None
-        return [
-            *entries,
-            ManifestStage(SYNC_STAGE, "Merge base branch", StepExecutor.SHELL),
-            ManifestStage(
-                RESOLVE_STAGE,
-                "Resolve conflicts",
-                agent,
-                SYNC_STAGE,
-                alternative,
-                leaves_from=SYNC_STAGE,
-                returns_to=SYNC_STAGE,
-            ),
-            ManifestStage(REVIEW_STAGE, "Wait for review", StepExecutor.GATE),
-            # it goes back past the change set, to `rework`: no stage near it to return to
-            ManifestStage(REVIEW_REPLY_STAGE, "Reply to review", agent, rework, alternative, leaves_from=REVIEW_STAGE),
-        ]
+        return [*entries, *merge_stages(rework)]
 
     async def run_on(
         self,

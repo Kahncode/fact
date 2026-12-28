@@ -1,9 +1,11 @@
-"""Pure helpers behind opening the change set."""
+"""Pure helpers behind opening the change set, and its merge's place in the manifest."""
 
 import pytest
 from fact.core.enums import StepOutcome
 from fact.core.types import StepResult, Task
+from fact.sdk import ChangeSet
 from fact.sdk.change_set import assumptions_output, default_title, spec_ambiguous_output
+from fact.sdk.change_set_step import OnGreen
 
 
 @pytest.mark.parametrize(("task_type", "expected"), [("feature", "feat: Add a widget"), ("bug", "fix: Add a widget")])
@@ -29,3 +31,9 @@ def test_assumptions_parse_from_the_answer(
     result = StepResult(outcome=StepOutcome.PASSED, summary="done", outputs=outputs)
     assert assumptions_output(result) == assumptions
     assert spec_ambiguous_output(result) is ambiguous
+
+
+@pytest.mark.parametrize("on_green", ["merge", "merge_all", "wait"])
+def test_the_merge_follows_the_review_on_the_main_path_whatever_on_green(on_green: OnGreen) -> None:
+    main = [stage.id for stage in ChangeSet(on_green=on_green).entries() if stage.place == "main_path"]
+    assert main[-2:] == ["wait_for_review", "merge"]

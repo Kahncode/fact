@@ -27,10 +27,11 @@ WRITTEN_OUT = [
     ("classifier", "Ask the classifier", SHELL, None),
     ("classify", "Classify", AGENT, None),
     ("label_prs", "Label PRs", GITHUB, None),
-    ("sync_base", "Merge base branch", SHELL, None),
-    ("resolve_conflicts", "Resolve conflicts", AGENT, "sync_base"),
     ("wait_for_review", "Wait for review", GATE, None),
     ("review_reply", "Reply to review", AGENT, "implement"),
+    ("merge", "Merge", GITHUB, None),
+    ("sync_base", "Merge base branch", SHELL, None),
+    ("resolve_conflicts", "Resolve conflicts", AGENT, "sync_base"),
     ("needs_human", "Ask Human", GATE, None),
     ("answer", "Read the answer", AGENT, None),
     ("follow_ups", "File follow-ups", GITHUB, None),
@@ -50,8 +51,9 @@ def test_standards_manifest_says_how_its_stages_connect() -> None:
         "address": ("review", "lint"),
         "fix_ci": ("wait_for_ci", "open_pr"),
         "rerun_ci": ("wait_for_ci", "wait_for_ci"),
-        "resolve_conflicts": ("sync_base", "sync_base"),
         "review_reply": ("wait_for_review", None),  # further back, to its `loops_to`
+        "sync_base": ("merge", "wait_for_ci"),
+        "resolve_conflicts": ("merge", "wait_for_ci"),
     }
     assert [s["id"] for s in manifest if s["place"] == "any_agent_step"] == ["needs_human", "answer"]
     assert [s["id"] for s in manifest if s["place"] == "folded"] == ["checkpoint"]
