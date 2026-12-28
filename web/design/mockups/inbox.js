@@ -52,10 +52,10 @@ const INBOX = (() => {
     return `<section aria-label="Needs you" class="fx-callout attention fx-ncard">${line}${sent}${body}${buttons}${fail}</section>`;
   }
 
-  /** `CardActions`: the primary, its other buttons, Chat; on a phone the others are behind `⋯`, last. */
+  /** `CardActions`: the primary, Chat, and `⋯` with its other buttons; with no Chat they are in view, but on a phone. */
   function cardActions(primary, more, chat, o) {
-    if (!o.phone) return primary + more + chat;
-    return primary + chat + (more ? btn("", { variant: "ghost", size: "icon-sm", icon: "actions", aria: "More actions", disabled: o.readOnly }) : "");
+    if (!o.phone && !chat) return primary + more;
+    return primary + chat + (more ? moreBtn({ sm: true }) : "");
   }
 
   /** A `Field` with its limit (`GATE_NOTE_MAX`, 4,000): the counter from 90 %, past it the error line. */

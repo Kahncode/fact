@@ -87,7 +87,8 @@
       title: titleOf(state),
       facts: chip(...status, { sm: false }) + latest,
       main: I.act("Run", who(state), { icon: "start", variant: "default", disabled: !never }),
-      more: I.chatAct("Chat", who(state), { to: ["chat", "Benchmark task's chat: Compare proposed"] }) + I.act("Delete", who(state), { icon: "delete", variant: "destructive" }),
+      second: I.chatAct("Chat", who(state), { to: ["chat", "Benchmark task's chat: Compare proposed"] }),
+      rows: [["delete", "Delete", true]],
       below: compared ? IN_USE : "",
       phone,
     });

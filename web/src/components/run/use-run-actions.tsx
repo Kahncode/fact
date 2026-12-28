@@ -10,13 +10,14 @@ import { usePageActions } from "@/lib/page-actions";
 type Run = Schemas["RunDetail"];
 
 /**
- * The run's actions, split for its header: the main one (Add instruction), the others (Add to benchmarks, when the
- * run's read says so, then Stop: `DetailHeader`'s `more`) and what they open (the form, then the notice it leaves), under the header.
+ * The run's actions, split for its header (`DetailHeader`): the main one (Add instruction), `second` (Stop), `more`
+ * (Add to benchmarks, when the run's read says so: always behind `⋯`) and what they open (the form, then the notice it
+ * leaves), under the header.
  */
 export function useRunActions(
   run: Run,
   project: string | undefined,
-): { actions: ReactNode; more: ReactNode; panel: ReactNode } {
+): { actions: ReactNode; second: ReactNode; more: ReactNode; panel: ReactNode } {
   const [open, setOpen] = useState<"stop" | "instruction" | null>(null);
   const [notice, setNotice] = useState<string>();
   const active = run.status !== "finished";
@@ -49,17 +50,14 @@ export function useRunActions(
       Add instruction
     </Button>
   );
-  const benchmarks = project !== undefined && run.can_benchmark;
-  const more = (active || benchmarks) && (
-    <>
-      {benchmarks && <AddToBenchmarks project={project} taskKey={run.task_key} />}
-      {active && (
-        <Button writes variant="destructive" onClick={stop}>
-          <Icon name="stop" />
-          Stop
-        </Button>
-      )}
-    </>
+  const second = active && (
+    <Button writes variant="destructive" onClick={stop}>
+      <Icon name="stop" />
+      Stop
+    </Button>
+  );
+  const more = project !== undefined && run.can_benchmark && (
+    <AddToBenchmarks project={project} taskKey={run.task_key} />
   );
   const panel = (open !== null || notice) && (
     <div className="flex flex-col gap-3">
@@ -72,5 +70,5 @@ export function useRunActions(
       )}
     </div>
   );
-  return { actions, more, panel };
+  return { actions, second, more, panel };
 }

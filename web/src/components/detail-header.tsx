@@ -32,6 +32,7 @@ export function DetailHeader({
   title,
   facts,
   actions,
+  second,
   more,
   below,
 }: {
@@ -40,8 +41,9 @@ export function DetailHeader({
   title: ReactNode;
   /** The row under the title: status chip, figures, PRs. */
   facts: ReactNode;
-  /** The main action; `more` the others, the destructive one last. */
+  /** The main action; `second` the one other in view; `more` the rest, behind `⋯`, the destructive one last. */
   actions?: ReactNode;
+  second?: ReactNode;
   more?: ReactNode;
   below?: ReactNode;
 }) {
@@ -54,7 +56,7 @@ export function DetailHeader({
             {title}
           </Heading>
         </div>
-        <HeaderActions actions={actions} more={more} />
+        <HeaderActions actions={actions} second={second} more={more} />
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">{facts}</div>
       {below}

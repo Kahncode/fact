@@ -131,6 +131,7 @@ function Header({ project, comparison }: { project: string; comparison: Comparis
       about={{ subject: "comparison", name: String(comparison.id) }}
     />
   );
+  const again = <CompareAgain project={project} comparison={comparison} />;
   return (
     <DetailHeader
       above={
@@ -160,20 +161,20 @@ function Header({ project, comparison }: { project: string; comparison: Comparis
           chat
         )
       }
-      more={
+      second={
         going ? (
           <StopButton
             onAsk={() => {
               setAsking(true);
             }}
           />
+        ) : isHalted(comparison) ? (
+          chat
         ) : (
-          <>
-            {isHalted(comparison) && chat}
-            <CompareAgain project={project} comparison={comparison} />
-          </>
+          again
         )
       }
+      more={isHalted(comparison) && !going && again}
       below={
         <>
           <StopError stop={stop} />

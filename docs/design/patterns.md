@@ -154,6 +154,16 @@ Rare, critical settings, pausing the project among them, sit in a red Danger zon
 
 Every call to action has a fill or a border, and its icon. A page has one primary button in view: its main action. The Chats page has two, as its list and its open chat each have their own: New chat, and the chat's Send or what takes its place.
 
+**No action nobody asked for.** A button, a link styled as one or a menu row is added only when the person asked for it or the spec names it. An action that would only be handy is proposed to the person, never built. Why: each one was reasonable alone, and together they crowded the pages.
+
+**At most two buttons in view** at the top right of a page, on a card and in any other row of actions. The rest go in `⋯` (`MoreActions`), the destructive one last.
+
+- The main action comes first, then the one other people use most (`second` of `HeaderActions`). When unsure, an action goes in `⋯`.
+- A rare action is in `⋯` even when it is the only one: Add to benchmarks, always.
+- With two actions in all, both stay in view, a destructive one included (Add instruction and Stop).
+- A split button counts as one. A setting, such as the chat's model picker, is not an action.
+- Two exceptions: a choice keeps every answer in view beside Chat (Approve, Decline), and the composer keeps Send and the session's commit.
+
 Starting work, stopping a run and answering a gate are buttons only. The command box never offers them.
 
 An action a viewer may not take stays visible, disabled, with a tooltip saying why ([Button](components.md#button), `writes`).

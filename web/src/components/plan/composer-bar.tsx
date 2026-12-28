@@ -8,8 +8,8 @@ import { useAllowed } from "@/lib/access";
 import { currentChoice, type ModelPick } from "@/lib/model-choice";
 import { useNarrow } from "@/lib/narrow";
 
-// The composer's one bar of actions (docs/spec/ui-chats.md, The composer). From `lg`: Discard, Pause and the model
-// picker at its left, then Send and the commit at its right. On a narrow window the session's main action and Send, its
+// The composer's one bar of actions (docs/spec/ui-chats.md, The composer). From `lg`: `⋯` (Pause, then
+// Discard) and the model picker at its left, then Send and the commit at its right. On a narrow window the session's main action and Send, its
 // icon alone, stay in view, and the others are in the `⋯` sheet, Discard last, the chat's model named beside it.
 
 export interface ComposerActions {
@@ -80,8 +80,12 @@ export function ComposerBar(props: ComposerActions & SendState) {
   const { discard, pause, model, beside, after, sendable, sending, sendPrimary } = props;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {discard}
-      {pause}
+      {Boolean(discard ?? pause) && (
+        <MoreActions align="start" side="top">
+          {pause}
+          {discard}
+        </MoreActions>
+      )}
       {model && <ModelPicker {...model} />}
       <span className="flex-1" />
       {beside}

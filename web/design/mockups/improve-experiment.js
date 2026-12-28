@@ -38,7 +38,8 @@
       title: mono(NAME),
       facts: (ended ? chip("queued", "Ended", { sm: false }) : chip("running", "Active", { sm: false })) + exposed,
       main: I.chatAct("Analyze", w, { variant: "default", disabled: state === SCORING }),
-      more: I.chatAct("Chat", w, { to: ["chat", "Experiment's chat: Drop proposed"] }) + I.act("Compare", w, { icon: "compare", disabled: ended, to: ["improve-comparisons-new", "From an experiment"] }) + I.act("Run on a task", w, { icon: "start", disabled: ended }),
+      second: I.chatAct("Chat", w, { to: ["chat", "Experiment's chat: Drop proposed"] }),
+      rows: [["compare", "Compare"], ["start", "Run on a task"]],
       below,
       phone,
     });

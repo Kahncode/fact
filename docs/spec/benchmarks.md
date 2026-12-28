@@ -43,7 +43,7 @@ A *benchmark task* is an internal task, `fact:<project>/bench-<n>`, that is a co
 
 Nothing else of the original comes along: no comments, branch, handoff notes, instructions or conversation.
 
-**Add to benchmarks** copies a past task: one that is done and that fact ran. Its base SHA is its first run's. The button shows on such a task's page and on its runs' pages, and nowhere else; the API refuses any other task, with the reason. A benchmark task can also be written by hand in the Benchmarks view, with the commit it starts at.
+**Add to benchmarks** copies a past task: one that is done and that fact ran. Its base SHA is its first run's. It is behind `⋯` on such a task's page and on its runs' pages, and nowhere else; the API refuses any other task, with the reason. A benchmark task can also be written by hand in the Benchmarks view, with the commit it starts at.
 
 Why only those: a done task fact never ran has no known start, and at today's default branch its work is there already, so every run would look instant and perfect. An open task's result has nothing to be judged against, and its text still changes.
 

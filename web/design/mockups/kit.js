@@ -29,6 +29,17 @@ function btn(label, { variant = "secondary", size = "", icon: name, after, kbd, 
   return `<button class="fx-btn ${variant} ${size}"${attrs({ disabled: disabled || pending, "aria-busy": pending, "aria-label": aria })}${target}>${lead}${label}${tail}</button>`;
 }
 
+/**
+ * `MoreActions`: the `⋯` button with a page's, a card's (`sm`) or the composer's (`top`) other actions, and its menu while
+ * `open`: rows of [icon, label, danger], the destructive one last, under a rule.
+ */
+function moreBtn({ rows = [], open = false, sm = false, start = false, top = false, disabled } = {}) {
+  const row = ([name, label, danger]) => `${danger && rows.length > 1 ? '<div class="sep"></div>' : ""}<div class="item${danger ? " danger" : ""}">${icon(name)}${label}</div>`;
+  const place = `position:absolute;z-index:30;width:224px;${top ? "bottom" : "top"}:calc(100% + 4px);${start ? "left" : "right"}:0`;
+  const menu = open ? `<div class="fx-popover fx-menu" role="dialog" aria-label="More actions" style="${place}">${rows.map(row).join("")}</div>` : "";
+  return `<span style="position:relative;display:inline-flex">${btn("", { size: sm ? "icon-sm" : "icon", icon: "actions", aria: "More actions", disabled })}${menu}</span>`;
+}
+
 /** A status: queued, waiting, running, passed, failed (web/src/lib/status.ts's tones). */
 const dot = (status, cls = "") => `<i class="fx-dot ${status} ${cls}"></i>`;
 /** A `StatusChip`: `chip("running", "Implement")`, small with `{ sm: true }`. */

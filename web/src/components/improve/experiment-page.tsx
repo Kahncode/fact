@@ -45,7 +45,7 @@ function Exposed({ experiment }: { experiment: Detail }) {
 function Header({ project, experiment }: { project: string; experiment: Detail }) {
   const navigate = useNavigate();
   const [running, setRunning] = useState(false);
-  const { actions, more, notes } = useExperimentActions({
+  const { actions, second, more, notes } = useExperimentActions({
     project,
     experiment,
     onRun: () => {
@@ -65,6 +65,7 @@ function Header({ project, experiment }: { project: string; experiment: Detail }
         </>
       }
       actions={actions}
+      second={second}
       more={more}
       below={
         <>

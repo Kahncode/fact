@@ -14,6 +14,7 @@ export function Popover({
   trigger,
   align = "start",
   side = "bottom",
+  keepMounted = false,
   className,
   rootClassName,
   children,
@@ -27,6 +28,8 @@ export function Popover({
   align?: "start" | "end";
   /** Where it opens: under the trigger, or above it (a control docked at the bottom, as the composer's model picker). */
   side?: "bottom" | "top";
+  /** Its content stays mounted while closed, hidden: an action's state outlives the pick (as `Sheet`'s). */
+  keepMounted?: boolean;
   /** The surface's own classes: its width, padding, layout, role-specific styles. */
   className?: string;
   /** The wrapper's classes (the trigger and the surface sit in it). */
@@ -42,9 +45,10 @@ export function Popover({
   return (
     <div ref={root} className={cn("relative", rootClassName)}>
       {trigger}
-      {open && (
+      {(open || keepMounted) && (
         <div
-          data-popover=""
+          data-popover={open ? "" : undefined}
+          hidden={!open}
           className={cn(
             POPOVER_SURFACE,
             "absolute z-30 max-w-[calc(100vw-2rem)] text-sm",

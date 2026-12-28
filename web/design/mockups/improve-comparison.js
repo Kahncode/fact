@@ -151,7 +151,8 @@
       title: pools ? `${mono("default on cloud")} against ${mono("default on studio")}` : `${mono("sonnet")} and ${mono("haiku")} against ${mono("default")}`,
       facts: chip(...(CHIP[state] ?? (going(state) ? ["running", "Running"] : ["passed", "Finished"])), { sm: false }) + quiet(`${mono(count)} runs done`) + quiet(`3 tasks, ${each}`) + (pools ? "" : quiet(`On ${mono("studio")}`)) + (cost ? quiet(`${mono(cost)}${going(state) ? " so far" : ""}`) : "") + quiet(`Started by ${DATA.me.name} ${going(state) ? "2 hours ago" : "yesterday"}`),
       main: halted(state) ? analyze : chat,
-      more: going(state) ? stop : halted(state) ? chat + again : again,
+      second: going(state) ? stop : halted(state) ? chat : again,
+      rows: halted(state) && !going(state) ? [["compare", "Compare again"]] : undefined,
       below,
       phone,
     });

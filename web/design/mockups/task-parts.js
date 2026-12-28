@@ -32,11 +32,13 @@ const TASK_PAGE_PARTS = (() => {
   const card = (name, lead, reason, body, buttons) =>
     `<section class="fx-callout attention" aria-label="Needs you"><div class="fx-needcard"><p class="why">${icon(name)}<span><b>${lead}</b> ${reason}</span></p>${body}<div class="row" style="gap:8px">${buttons}</div></div></section>`;
   const HANDOFF = "Checks failed twice on test_login_redirect: the redirect races the session cookie when the test server is slow.\nTried: waiting for the cookie before the redirect (still fails 1 in 12).\nNext: the session middleware sets the cookie after the response starts; it may need to move before the redirect.";
+  /** Stop, Drop, or the last run and the step: behind ⋯, after Chat. */
+  const CARD_MORE = moreBtn({ sm: true });
   const NEEDS = {
-    gate: () => card("question", "Needs instruction.", "The agent has a question.", `<p>Should a delivery that keeps failing stop after 5 attempts, or keep retrying once an hour for a day?</p>${labeled("Your answer", area("Your answer"))}`, sm("Answer", "send", "default", { disabled: true }) + sm("Stop", "stop", "destructive") + split("Chat", { size: "sm", to: ["chat"] })),
+    gate: () => card("question", "Needs instruction.", "The agent has a question.", `<p>Should a delivery that keeps failing stop after 5 attempts, or keep retrying once an hour for a day?</p>${labeled("Your answer", area("Your answer"))}`, sm("Answer", "send", "default", { disabled: true }) + split("Chat", { size: "sm", to: ["chat"] }) + CARD_MORE),
     action: () => card("needsHuman", "Needs human action.", "Do what the task says, then choose Done.", labeled("Instructions (optional)", area(PLACEHOLDER)), sm("Done", "done", "default") + split("Chat", { size: "sm", to: ["chat"] })),
-    reschedule: () => card("question", "Needs instruction.", "<b>Checks</b> still not passing after 2 attempts.", `<pre class="fx-surface compact" style="margin:0;white-space:pre-wrap;font:13px/20px var(--font-mono)">${HANDOFF}</pre>${labeled("Instructions (optional)", area(PLACEHOLDER))}`, sm("Reschedule", "retry", "default") + sm("Open the last run", "runs", "secondary", { to: ["run"] }) + sm("Open the step", "failed", "secondary", { to: ["run-step"] }) + split("Chat", { size: "sm", to: ["chat"] })),
-    human: () => card("needsHuman", "Needs human action.", "Do what the task says, then choose Done.", "", sm("Done", "done", "default") + sm("Drop", "drop", "destructive") + split("Chat", { size: "sm", to: ["chat"] })),
+    reschedule: () => card("question", "Needs instruction.", "<b>Checks</b> still not passing after 2 attempts.", `<pre class="fx-surface compact" style="margin:0;white-space:pre-wrap;font:13px/20px var(--font-mono)">${HANDOFF}</pre>${labeled("Instructions (optional)", area(PLACEHOLDER))}`, sm("Reschedule", "retry", "default") + split("Chat", { size: "sm", to: ["chat"] }) + CARD_MORE),
+    human: () => card("needsHuman", "Needs human action.", "Do what the task says, then choose Done.", "", sm("Done", "done", "default") + split("Chat", { size: "sm", to: ["chat"] }) + CARD_MORE),
   };
 
   // What shows under the header: Run now's form, Drop's form, a failed refresh from the tracker.
@@ -53,7 +55,8 @@ const TASK_PAGE_PARTS = (() => {
     const facts = chip(t.tone, t.state, { sm: false }) + (t.figures ? figure("time", "Run time", t.figures[0]) + figure("cost", "Total cost", t.figures[1]) : "");
     const tip = t.tipOpen ? `<span class="fx-tip" style="position:absolute;top:calc(100% + 6px);right:0;white-space:nowrap;z-index:5">${t.tip}</span>` : "<!--tip-->";
     const main = `<span style="position:relative;display:inline-flex;gap:8px">${t.main}${tip}</span>`;
-    const others = t.more?.length ? (narrow ? btn("", { icon: "actions", size: "icon", aria: "More actions" }).replace("fx-btn secondary icon", "fx-btn secondary icon fx-pmore") : t.more.join("")) : "";
+    const phoneMore = () => btn("", { icon: "actions", size: "icon", aria: "More actions" }).replace("fx-btn secondary icon", "fx-btn secondary icon fx-pmore");
+    const others = narrow ? (t.second || t.more ? phoneMore() : "") : (t.second ?? "") + (t.more ? moreBtn({ rows: t.more, open: t.sheetOpen }) : "");
     const acts = `<div class="acts"${narrow ? ' style="justify-content:flex-start"' : ""}>${main}${others}</div>`;
     const title = `<div class="stack"><div>${originKey(t)}</div><h1${narrow ? ' style="font-size:24px;line-height:32px"' : ""}>${t.title}</h1></div>`;
     const top = narrow ? `${title}${acts}` : `<div class="top">${title}${acts}</div>`;

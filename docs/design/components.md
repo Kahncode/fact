@@ -198,7 +198,7 @@ One list is not a `Popover`: a combobox's results (the command box), whose focus
 `ui/menu` (`MenuItem`, `MenuGroupTitle`, `MenuSeparator`, `MenuFooter`), inside a `Popover`. There are four shapes:
 
 - the select's list: the selected row ticked;
-- an action menu: icon, label, key hint, group titles, a separator before the destructive item;
+- an action menu: icon, label, key hint, group titles, a separator before the destructive item. The `⋯` of a page, a card or the composer (`MoreActions`, `web/src/components/header-actions.tsx`) looks the same, 224 px wide, and is a [Sheet](#sheet) below `lg`: every `Button` in it is a row. When one is used is in [Actions](patterns.md#actions);
 - a switcher: search field, list, a footer action;
 - a multi-select: checkbox rows, Clear and a count.
 
@@ -215,7 +215,7 @@ One list is not a `Popover`: a combobox's results (the command box), whose focus
 - A row (`SheetItem`, or a link with `SHEET_ROW`) is 44 px: its icon, its label, a mono count or a control at its right. The current one is `sage-soft` with `font-medium` and `aria-current`; a group's title (`SheetTitle`) is in the Label style. A menu's own rows (`MenuItem`) grow to 44 px inside it.
 - Picking a row closes it.
 
-Five variants: the [filters](#filters) of a list, a menu (Go to, the account's, a transcript's downloads), a list of tabs (More, a step's output), a choice of view (a sidebar's, [SideNav](#sidenav), or a step's attempts), a page's or a card's other actions (`MoreActions`, `web/src/components/header-actions.tsx`), where every `Button` is a row and the destructive one comes last, apart under a rule. The actions' sheet stays mounted while closed, so an action's confirmation outlives the pick; that confirmation keeps a dialog's buttons, and an action's error shows in the header beside `⋯`, never in the closed sheet.
+Five variants: the [filters](#filters) of a list, a menu (Go to, the account's, a transcript's downloads), a list of tabs (More, a step's output), a choice of view (a sidebar's, [SideNav](#sidenav), or a step's attempts), a page's or a card's other actions (`MoreActions`, `web/src/components/header-actions.tsx`), where every `Button` is a row and the destructive one comes last, apart under a rule. The actions' sheet, like their menu, stays mounted while closed, so an action's confirmation outlives the pick; that confirmation keeps a dialog's buttons, and an action's error shows in the header beside `⋯`, never in what closed.
 
 ### Tooltip
 

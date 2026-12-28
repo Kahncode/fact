@@ -51,7 +51,7 @@ Its line opens with the need in words, "Needs human action." or "Needs instructi
 
 Its buttons are always on a line of their own, at its left, and the action it asks for leads. The Inbox shows their keys on them (`a`, `x`).
 
-In the [narrow layout](patterns.md#the-narrow-layout) the leading action and Chat stay in view, and the others (Stop, Drop, Open the run) are behind `⋯`. A choice keeps both its buttons, since either is an answer.
+The leading action and Chat stay in view, and the others (Stop, Drop, Open the last run, Open the step) are behind `⋯`, last. A card without Chat keeps its two buttons in view, but in the [narrow layout](patterns.md#the-narrow-layout). A choice keeps both its buttons, since either is an answer.
 
 | Card | Buttons |
 | --- | --- |
@@ -229,7 +229,7 @@ Hover is a light sunken fill; the opened row is `sage-soft`. On a narrow window 
 1. A top rule.
 2. While the agent asks, its question (`plan/question-card`, its rows `plan/question-options`, `fx-ask` in the mockup), the same in every chat: a `Surface` on `card`, the question in medium weight with its place in mono 12 and a ghost `back` when there are several, then a row per option: its number as a `Kbd`, its label in medium weight, "recommended" in `sage-ink`, its line in Small muted. Hover is a light sunken fill. A question that takes several options has a `Checkbox` in each row, and one without options shows its text alone. The card closes with its buttons (`sm`, at the right): **Skip** (tertiary) when there are several questions, off once this one has an answer; **Take every recommendation** (tertiary) when there are several and each has one; **Next**, or **Send** on the last (secondary), when several options can be chosen. Past 45% of the window's height it scrolls. The field then says "Or answer in your own words…", its Send answers the question shown, and the main button is off, with "The agent asked a question: answer it first".
 3. A `Textarea` of 2 rows. It grows with its text up to 40% of the window, then scrolls, and a `HeightHandle` resizes it up to 45%, so Send stays in view. Enter sends, Shift+Enter starts a new line; no hint says so.
-4. One bar: Discard and Pause at its left (secondary; `delete`, `held`), the model picker when the chat's step offers choices, then at its right Send (`send`) and Commit plan (`done`), which wrap together and stay at the right.
+4. One bar: `⋯` at its left, whose menu opens above it with Pause (`held`) and Discard (`delete`), then the model picker when the chat's step offers choices, then at its right Send (`send`) and Commit plan (`done`), which wrap together and stay at the right.
 5. Under the bar, only an error that stopped a message (Small, `status-failed`), or that the message sent replaced the one queued.
 
 There is one primary on the page: Send, until Commit plan is on, which then takes it, with what it writes in mono (`1 + 3`); with an AI edit's PR open, the PR card's Review PR, Send then secondary. Commit plan reads **Update task** when the plan only updates the chat's own task. When a chat ends with an answer and no plan, the answer's button takes Commit plan's place, as below, and Send turns secondary. An action that is off for a reason says why in its tooltip. While an action runs, the field and every button are off and the model picker is hidden. After a failed commit, Commit plan stays off until the planner says the plan is complete again: the row's Try again commits the same plan.
@@ -255,7 +255,7 @@ A chat on results has a panel only once the agent proposes an ending (`results-c
 
 Once a session ended, what takes the composer's place depends on how:
 
-- a draft keeps the composer, with Discard draft before Send; Send resumes it with the message;
+- a draft keeps the composer, with Discard draft behind `⋯`; Send resumes it with the message;
 - after a commit, the composer stays, "Ask for a follow-up…", with **New chat** (secondary, `ai`) before Send, which starts a new session from this one;
 - with an AI edit's PR open, the composer with Send alone, secondary, which starts a new session on the PR's branch;
 - once that PR merged or closed, **New AI edit** (primary, `ai`) alone;
@@ -282,7 +282,7 @@ A failure no step recorded (the API refused the click) is a failed row at the co
 
 ### ModelPicker
 
-`plan/model-picker`. The composer's model picker, after Discard and Pause, for a chat whose step offers choices; with none it shows nothing. A secondary `Button` with the choice's harness mark, its name and the `picker` chevron opens, above it (`Popover` with `side="top"`), a [menu](components.md#menu) of the choices, 384 px wide, grouped by harness under a `MenuGroupTitle` (its label, such as Claude Code). Each row (`menuitemradio`) has its mark and name, `default` in Small muted after the default (the first a runner pool can run), and the chosen one is ticked. A choice that cannot be picked now is off (muted, disabled), its reason where the mark would be: "No runner pool has Codex", "New chat only: this one runs on Claude Code". The pick goes with the next message. On a narrow window it is the row **Change model** of the composer's `⋯` sheet, the chosen model's name at its right, and the menu opens in a sheet of its own, each reason on as many lines as it needs.
+`plan/model-picker`. The composer's model picker, after `⋯`, for a chat whose step offers choices; with none it shows nothing. A secondary `Button` with the choice's harness mark, its name and the `picker` chevron opens, above it (`Popover` with `side="top"`), a [menu](components.md#menu) of the choices, 384 px wide, grouped by harness under a `MenuGroupTitle` (its label, such as Claude Code). Each row (`menuitemradio`) has its mark and name, `default` in Small muted after the default (the first a runner pool can run), and the chosen one is ticked. A choice that cannot be picked now is off (muted, disabled), its reason where the mark would be: "No runner pool has Codex", "New chat only: this one runs on Claude Code". The pick goes with the next message. On a narrow window it is the row **Change model** of the composer's `⋯` sheet, the chosen model's name at its right, and the menu opens in a sheet of its own, each reason on as many lines as it needs.
 
 A harness's mark is `HarnessMark` (`components/icons`), by the icon name its harness value gives: Claude's in its own orange (`mark-claude`, both themes), OpenAI's in the text's colour, the `agent` icon for any other.
 
@@ -303,7 +303,7 @@ A row opens in place on `paper-sunken`. A failed one is on the `status-failed` t
 - Its top row is a small `StatusChip` (new `passed`, edited `waiting`, created `passed`), the task's key as a link when it has one, and the planned/ready `Segmented` at the right.
 - The title sits under that row, at the card's full width (an edit's old title struck through in `status-failed`, its new one in `status-passed`, the colours of its body's diff). Beside the key, a narrow panel broke a long title into many short lines.
 - Its labels, priority and dependencies are muted `Tag`s.
-- Its foot is a full-width **Details** row under a rule, muted, with a chevron that turns, never a button's frame: it opens and closes, it does not act. It opens the body and criteria, with Edit, Ask the planner about this, and Remove (secondary, small).
+- Its foot is a full-width **Details** row under a rule, muted, with a chevron that turns, never a button's frame: it opens and closes, it does not act. It opens the body and criteria, with Edit and Ask the planner about this (secondary, small), and Remove behind `⋯`.
 - An edit that changes the body counts the lines added and removed at the row's right (`+2 −1`, mono 12). Opened, the body's source shows whole, its added lines on a `status-passed` tint, its removed ones struck through on a `status-failed` tint.
 
 ## Settings and Admin

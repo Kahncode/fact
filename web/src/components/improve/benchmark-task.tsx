@@ -72,15 +72,13 @@ function Header({
         </>
       }
       actions={<RunBenchmark project={project} taskKey={task.key} progress={task.progress} />}
-      more={
-        <>
-          <ResultsChatButton
-            project={project}
-            about={{ subject: "benchmark", name: task.key.split("/").at(-1) ?? "" }}
-          />
-          <DeleteBenchmark project={project} taskKey={task.key} />
-        </>
+      second={
+        <ResultsChatButton
+          project={project}
+          about={{ subject: "benchmark", name: task.key.split("/").at(-1) ?? "" }}
+        />
       }
+      more={<DeleteBenchmark project={project} taskKey={task.key} />}
       below={(task.comparisons ?? []).map((use) => (
         <ComparisonNote key={use.id} project={project} use={use} />
       ))}
