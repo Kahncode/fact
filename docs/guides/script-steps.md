@@ -23,6 +23,7 @@ class Standard(Workflow):
 | Option | Meaning |
 | --- | --- |
 | `run` | The command, a list of arguments (no shell) |
+| `description` | What the step does, in one sentence: the run graph and the step's panel show it |
 | `input`, `output` | Optional Pydantic models of what goes in and what comes out |
 | `max_duration` | The step's limit: a `timedelta`, or a number with `s`, `m`, `h` or `d`, such as `"90s"` or `"2h"` |
 | `workspace=False` | Run without a checkout, in the step's own folder |
