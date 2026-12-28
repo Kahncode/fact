@@ -6,7 +6,7 @@ Sessions run through `AgentSteps.session` (`sdk/src/fact/sdk/agents.py`), for th
 
 ## Choosing the harness
 
-A harness is a value in the project's code: `claude_code(...)`, `codex(...)`, `pi(...)`, or `harness(...)` for a project's own program. It names the command, its environment, arguments, model, provider, tools and capabilities. The provider is only recorded and shown on the step: the harness is not told it.
+A harness is a value in the project's code: `claude_code(...)`, `codex(...)`, `pi(...)`, or `harness(...)` for a project's own program. It names the command, its environment, arguments, model, provider, tools and capabilities. The provider is only recorded and shown on the step; `pi()` also passes it to Pi, as the argument `--provider`.
 
 A call's harness wins (`await self.implement(harness=codex())`, on `Agent`, `Checks` and `ChangeSet`), for the sessions that call starts alone ([workflows.md](workflows.md)). Then comes the step's own harness (`Agent(harness=)`, `Interactive(harness=)`, `converse(harness=)`), then the workflow class's `harness`, then `fact.sdk.step_defaults.HARNESS`, which is Claude Code on sonnet.
 
