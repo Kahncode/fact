@@ -127,7 +127,9 @@ async def test_an_out_of_date_merge_merges_the_base_and_tries_again() -> None:
 
     assert result.outcome == RunOutcome.SUCCEEDED
     assert _syncs(fakes) == [(1, False)]
-    assert len(fakes.of(MERGE_CHANGE_SET)) == TWICE
+    assert [m.attempt for m in fakes.of(MERGE_CHANGE_SET)] == [1, 2]  # each merge is a step of its own
+    moves = [n for n, _ in fakes.calls if n in {MERGE_CHANGE_SET, SYNC_BASE, WAIT_FOR_CI}]
+    assert moves == [WAIT_FOR_CI, MERGE_CHANGE_SET, SYNC_BASE, WAIT_FOR_CI, MERGE_CHANGE_SET]
     assert len(fakes.of(OPEN_CHANGE_SET)) == TWICE
     assert len(fakes.of(WAIT_FOR_CI)) == TWICE
     ready: list[NotifyInput] = [n for n in fakes.of(NOTIFY) if n.notification_type == NotificationType.PRS_READY]

@@ -27,14 +27,16 @@ test("the edges are the moves the workflow declares, whatever the run did", () =
     "review->address",
     "wait_for_ci->fix_ci",
     "wait_for_ci->rerun_ci",
-    "sync_base->resolve_conflicts",
     "wait_for_review->review_reply",
+    "merge->sync_base",
+    "merge->resolve_conflicts",
   ]);
   expect(edges(graph, "return")).toEqual([
     "address->lint",
     "fix_ci->open_pr",
     "rerun_ci->wait_for_ci",
-    "resolve_conflicts->sync_base",
+    "sync_base->wait_for_ci",
+    "resolve_conflicts->wait_for_ci",
   ]);
   expect(graph.edges.some((edge) => edge.source === "implement" && edge.target === "test")).toBe(
     false,

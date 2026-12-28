@@ -119,6 +119,8 @@ class MergeChangeSetInput(_Input):
     run_id: str
     prs: list[PRRef]  # merged in this order, each only at its `head_sha`
     method: MergeMethod = "squash"  # the `ChangeSet` step's `merge_method`
+    stage_id: str = "merge"
+    attempt: int = 1  # each merge the run asks for is a new attempt; a Temporal retry of the activity is not
 
 
 class ClassifySignalsInput(_Input):

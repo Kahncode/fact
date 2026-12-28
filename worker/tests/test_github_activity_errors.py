@@ -13,6 +13,8 @@ from fact.core.types import PRRef
 from fact.worker.activities.conversation import ConversationActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
+from fact.worker.reporting import StepReporter
+from run_scoped_github import FakeApi
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
@@ -25,7 +27,8 @@ Call = Callable[[GitHubApp | None], Awaitable[object]]
 
 async def _merge(github: GitHubApp | None) -> object:
     spec = MergeChangeSetInput(run_id="r", prs=[PR])
-    return await ActivityEnvironment().run(MergeActivities(github).merge_change_set, spec)
+    reporter = StepReporter("http://api.test", httpx.AsyncClient(transport=httpx.MockTransport(FakeApi(TOKEN).handle)))
+    return await ActivityEnvironment().run(MergeActivities(github, reporter).merge_change_set, spec)
 
 
 async def _wait_for_review(github: GitHubApp | None) -> object:
