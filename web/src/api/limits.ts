@@ -23,7 +23,7 @@ export const LIMITS = {
   InvitationIn: { email: 320 },
   KillSwitchIn: { reason: 2000 },
   MessageIn: { choice: 100, text: 16000 },
-  NotificationCreate: { dedupe_key: 300, title: 300 },
+  NotificationCreate: { dedupe_key: 300, step_id: 32, title: 300 },
   PauseIn: { reason: 2000 },
   PlanIn: { choice: 100, message: 16000 },
   PoolTokenCreate: { name: 200 },

@@ -82,8 +82,8 @@
     },
     {
       state: "Secret scrubbed",
-      row: { key: "#231", look: "secret_scrubbed", ask: "A GitHub token in Implement's transcript", priority: "medium", age: "50 min", quiet: true },
-      pane: { stage: "Implement", attempt: 1, title: "A secret was scrubbed from the transcript of Implement", run: run("running", "running at Implement", "run_01JF3Q8Z"), message: "fact found a GitHub token (`ghp_…`) in the transcript of Implement and stored it scrubbed: nobody can read it in fact. If it is a real token, rotate it on GitHub." },
+      row: { key: "#231", look: "secret_scrubbed", ask: "fact posted the PR body on acme/atlas#419 with `[scrubbed]` where a secret was.", priority: "medium", age: "50 min", quiet: true },
+      pane: { stage: "Implement", attempt: 1, title: "A secret was scrubbed from the PR body on acme/atlas#419", run: run("running", "running at Checks", "run_01JF3Q8Z"), prs: [[419, "open"]], message: "fact posted the PR body on acme/atlas#419 with `[scrubbed]` where a secret was. Matched: generic-password (a token shape).\n\nIn the PR body on acme/atlas#419:\n… leaves `{\"name\":\"DB_PASSWORD\",\"value\":\"[scrubbed]\"}` untouched …\n\nAn example or a test value needs nothing. A real secret must be rotated; an agent or a step wrote it." },
     },
   ];
 

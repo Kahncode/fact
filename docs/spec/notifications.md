@@ -39,7 +39,7 @@ The sender may give another severity. The Inbox sorts and filters on it.
 
 **`task_filed`** is for a task nobody is in the loop for: one a scheduled `report` filed, or the follow-ups of any run, at most one idea per run. There is one per task created, titled by the task, with its first lines and a link to its page. A task a person filed, or that a chat's commit created, sends none, nor does a human task, which sends its `task_held` when due.
 
-**`secret_scrubbed`** goes to the project's people once per run and step. It says where (the comment, the PR body, the file and line), what matched (a secret's name or a token's shape, never the value), and that a real secret should be rotated. It is an `error` for a secret fact holds and a `warning` for a token's shape.
+**`secret_scrubbed`** goes to the project's people once per run and step. It says where (the comment, the PR body, the file and line), what matched (a secret's name or a token's shape, never the value), that an example or a test value needs nothing, and that a real secret must be rotated. For a post to GitHub it also shows the lines as they were posted, under where each went, with `[scrubbed]` in place of the secret: the first three, then how many more there are, a long line shortened around `[scrubbed]`. A pushed commit is not scrubbed, so its line is never quoted. It opens its run at the step that posted or pushed. It is an `error` for a secret fact holds and a `warning` for a token's shape.
 
 `secret_scrubbed` is informational because what was posted went out scrubbed. A push that holds a secret fact holds ends its run `needs_human`, whose `task_held` asks for the action ([secrets.md](secrets.md)).
 

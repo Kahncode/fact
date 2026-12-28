@@ -31,6 +31,7 @@ from fact.worker.push_check import PushFinding
 log = get_logger(__name__)
 
 TITLE_MAX = 300
+LINES_SHOWN = 3  # of the scrubbed lines in a notification; it says how many more there are
 
 
 def _places(fields: Sequence[ScrubbedField]) -> list[str]:
@@ -45,6 +46,18 @@ def _matched(fields: Sequence[ScrubbedField]) -> list[str]:
             name = f"{finding.held} (a secret fact holds)" if finding.held else f"{finding.rule} (a token shape)"
             out.setdefault(name)
     return list(out)
+
+
+def _quoted(fields: Sequence[ScrubbedField]) -> list[str]:
+    """Return the first `LINES_SHOWN` scrubbed lines, each under where it was posted, then how many more there are."""
+    lines = list(dict.fromkeys((f.where, line) for f in fields for line in f.lines))
+    under: dict[str, list[str]] = {}
+    for where, line in lines[:LINES_SHOWN]:
+        under.setdefault(where, []).append(line)
+    out = ["\n".join([f"In {where}:", *shown]) for where, shown in under.items()]
+    if (more := len(lines) - LINES_SHOWN) > 0:
+        out.append(f"And {more} more line{'s' if more > 1 else ''}.")
+    return out
 
 
 def scrub_warning(fields: Sequence[ScrubbedField]) -> str:
@@ -63,10 +76,12 @@ def scrubbed_notification(run_id: str, step_id: str, fields: Sequence[ScrubbedFi
     """Return the run's one `secret_scrubbed` notification for the step `step_id` (its row, or `<stage>-<attempt>`)."""
     places = _places(fields)
     held = any(f.held for f in fields)
-    body = (
-        f"fact posted {', '.join(places)} with `[scrubbed]` where a secret was. Matched: "
-        f"{', '.join(_matched(fields))}. The value never reached GitHub, but an agent or a step wrote it: "
-        f"if it is a real secret, rotate it."
+    body = "\n\n".join(
+        [
+            f"fact posted {', '.join(places)} with `[scrubbed]` where a secret was. Matched: {', '.join(_matched(fields))}.",
+            *_quoted(fields),
+            "An example or a test value needs nothing. A real secret must be rotated; an agent or a step wrote it.",
+        ]
     )
     return NotifyInput(
         run_id=run_id,
@@ -139,7 +154,8 @@ async def report_scrubbed(  # noqa: PLR0913 - the step, what it posted, and the 
         (await http.patch(url, json={"outputs": outputs})).raise_for_status()
     except httpx.HTTPError as exc:
         log.warning("secret_scrubbed_warning_not_recorded", step_id=step_id, error=str(exc))
-    await send_notification(http, api_url, scrubbed_notification(run_id, step_id, fields))
+    notification = scrubbed_notification(run_id, step_id, fields).model_copy(update={"step_id": step_id})
+    await send_notification(http, api_url, notification)
 
 
 @asynccontextmanager

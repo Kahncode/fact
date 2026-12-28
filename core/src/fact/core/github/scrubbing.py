@@ -7,8 +7,8 @@ strings in one scan; reads are sent as they are. A GraphQL request is a read unl
 only its variables are scrubbed: the query is fact's own text. A comment cannot be scrubbed after it is posted, so this
 is the one place every poster goes through.
 
-What a write scrubbed is a `ScrubbedField` (where, and what matched by name: never the value), logged and appended to
-each `scrubbed_posts()` collector open in the current context, which is how the activity in progress hears of it
+What a write scrubbed is a `ScrubbedField` (where, what matched by name and the scrubbed lines: never the value), logged
+(without the lines) and appended to each `scrubbed_posts()` collector open in the current context, which is how the activity in progress hears of it
 (`fact.worker.reporting` for a reported step, or an activity's own collector).
 """
 
@@ -22,11 +22,12 @@ from typing import Any
 import httpx
 from fact.core.held_secrets import process_held
 from fact.core.logging import get_logger
-from fact.core.secrets import Finding, scrub_texts
+from fact.core.secrets import MARKER, Finding, scrub_texts
 
 WRITE_METHODS = frozenset({"POST", "PATCH", "PUT"})
 GRAPHQL_PATH = "/graphql"
 TOKEN_NAME = "GitHub token"  # noqa: S105 - a name, no secret; the client's own token, a held secret whatever the process's settings say
+LINE_MAX_CHARS = 160  # of a scrubbed line kept for a person, around its `[scrubbed]`
 
 log = get_logger(__name__)
 
@@ -41,6 +42,7 @@ class ScrubbedField:
     path: str  # such as /repos/owner/repo/issues/12/comments
     field: str  # such as `body`, `variables.body`, `labels[0]`
     findings: tuple[Finding, ...]
+    lines: tuple[str, ...] = ()  # those of the text as sent with a finding (`scrubbed_lines`)
 
     @property
     def held(self) -> bool:
@@ -132,6 +134,27 @@ def _scope(path: str, body: Any) -> tuple[_Path, Any] | None:  # noqa: ANN401 - 
     return ("variables",), body.get("variables")
 
 
+def scrubbed_lines(original: str, scrubbed: str) -> tuple[str, ...]:
+    """
+    Return the lines of `scrubbed` where a secret of `original` was replaced, each shortened around its `MARKER`.
+
+    Only the scrubbed text is quoted: `original` merely leaves out a line that wrote the marker itself.
+    """
+    written = set(original.split("\n"))
+    changed = (line for line in scrubbed.split("\n") if MARKER in line and line not in written)
+    return tuple(_around_marker(line.strip()) for line in changed)
+
+
+def _around_marker(line: str) -> str:
+    """Return `line`, a long one cut to `LINE_MAX_CHARS` around its first `MARKER`, with `…` where it was cut."""
+    if len(line) <= LINE_MAX_CHARS:
+        return line
+    start = max(0, line.index(MARKER) - (LINE_MAX_CHARS - len(MARKER)) // 2)
+    start = min(start, len(line) - LINE_MAX_CHARS)
+    end = start + LINE_MAX_CHARS
+    return f"{'… ' if start else ''}{line[start:end]}{' …' if end < len(line) else ''}"
+
+
 async def scrub_body(method: str, path: str, body: Any, token: str | None) -> Any:  # noqa: ANN401 - any JSON value
     """
     Return `body` with every secret in its strings replaced by `[scrubbed]`, recording what it found.
@@ -150,11 +173,12 @@ async def scrub_body(method: str, path: str, body: Any, token: str | None) -> An
         held[TOKEN_NAME] = token
     scrubbed = await asyncio.to_thread(scrub_texts, [text for _, text in found], held)
     texts: dict[_Path, str] = {}
-    for (where, _), result in zip(found, scrubbed, strict=True):
+    for (where, original), result in zip(found, scrubbed, strict=True):
         if not result.findings:
             continue
         texts[where] = result.text
-        record = ScrubbedField(method, path, _label(where), result.findings)
+        lines = scrubbed_lines(original, result.text)
+        record = ScrubbedField(method, path, _label(where), result.findings, lines)
         log.warning("github_post_scrubbed", method=method, path=path, field=record.field, matched=record.matched)
         for collector in _collectors.get():
             collector.append(record)

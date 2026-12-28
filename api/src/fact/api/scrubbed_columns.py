@@ -66,6 +66,7 @@ EXEMPT: dict[str, str] = {
     "notifications.severity": _ENUM,
     "notifications.link": "a link fact builds to its own pages or a PR",
     "notifications.dedupe_key": _ID,
+    "notifications.step_id": _ID,
     "open_views.id": "an id the browser's tab makes",
     "open_views.chat_run_id": _ID,
     "organizations.name": _NAME,

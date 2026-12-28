@@ -1,8 +1,10 @@
 import json
+from collections.abc import Callable
 
 import httpx
 import pytest
 from fact.core.github import ScrubbedField, github_client, scrubbed_posts
+from fact.core.github.scrubbing import LINE_MAX_CHARS
 from fact.core.secrets import MARKER
 
 pytestmark = pytest.mark.real_betterleaks
@@ -15,12 +17,16 @@ CLIENT_TOKEN = "installation-" + _BODY[::-1]  # the client's own token: a held s
 type Seen = list[httpx.Request]
 
 
-def _client(seen: Seen) -> httpx.AsyncClient:
+def _ok(seen: Seen) -> Callable[[httpx.Request], httpx.Response]:
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         return httpx.Response(200, json={"number": 1, "html_url": "https://gh.test/o/r/pull/1"})
 
-    return github_client(CLIENT_TOKEN, api_url="https://gh.test", transport=httpx.MockTransport(handler))
+    return handler
+
+
+def _client(seen: Seen) -> httpx.AsyncClient:
+    return github_client(CLIENT_TOKEN, api_url="https://gh.test", transport=httpx.MockTransport(_ok(seen)))
 
 
 @pytest.mark.parametrize(
@@ -91,6 +97,34 @@ async def test_a_graphql_mutation_has_its_variables_scrubbed() -> None:
         await client.post("/graphql", json={"query": mutation, "variables": {"body": f"x {GITHUB}"}})
 
     assert json.loads(seen[0].content) == {"query": mutation, "variables": {"body": f"x {MARKER}"}}
+
+
+async def test_the_lines_kept_are_the_scrubbed_ones_holding_neither_secret() -> None:
+    other = "ghp_" + _BODY[::-1][:36]
+    key_lines = [_BODY[::-1], _BODY]  # a held secret that spans lines: the client's token
+    token = "\n".join(key_lines)
+    text = f"written [scrubbed] by hand\ntwo: {GITHUB} and {other}\nuntouched\nkey <{token}> end"
+    seen: Seen = []
+
+    async with github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(_ok(seen))) as client:
+        with scrubbed_posts() as scrubbed:
+            await client.post("/repos/o/r/issues/3/comments", json={"body": text})
+
+    (field,) = scrubbed
+    assert field.lines == (f"two: {MARKER} and {MARKER}", f"key <{MARKER}> end")
+
+
+@pytest.mark.parametrize(("before", "after"), [(400, 400), (0, 400), (400, 0)])
+async def test_a_long_line_is_cut_around_the_marker(before: int, after: int) -> None:
+    row = f"|{'a ' * (before // 2)}| {GITHUB} |{' b' * (after // 2)}|"
+    async with _client([]) as client:
+        with scrubbed_posts() as scrubbed:
+            await client.post("/repos/o/r/issues/3/comments", json={"body": row})
+
+    ((line,),) = [f.lines for f in scrubbed]
+    assert MARKER in line
+    assert len(line) <= LINE_MAX_CHARS + 4  # the two `… ` marks
+    assert (line.startswith("…"), line.endswith("…")) == (before > 0, after > 0)
 
 
 def test_where_names_what_was_posted() -> None:
