@@ -33,6 +33,7 @@
     "Checks failed, fixing": { ...CI, alts: { "Fix CI": ["passed", 420, 1, [true, true]] }, nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("running", 640, 2)) },
     Failed: { key: "#224", status: "failed", state: "Failed", time: "51m 20s", cost: "$2.08", ago: "2 h ago", ended: true, nodes: done(P("passed", 1500, 1, "$1.31"), P("passed", 160), P("failed", 1220, 1, "$0.77")) },
     Stopped: { key: "#236", status: "queued", state: "Stopped", time: "12m 04s", cost: "$0.31", ago: "3 days ago", ended: true, nodes: done(P("passed", 620, 1, "$0.31"), P("failed", 104)) },
+    "On a provider, several models": { ...MERGED, pi: true, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
     "Succeeded with a merged PR": { ...MERGED, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
     "Several PRs": { ...CI, status: "passed", state: "Succeeded", time: "3h 12m", cost: "$2.41", ago: "today", ended: true, merged: "Human review", prs: [{ n: 418, state: "merged", repo: "atlas" }, { n: 77, state: "merged", repo: "atlas-web" }], nodes: allPassed },
     "Dry run": { ...MERGED, above: `<span class="row" style="gap:8px">${mono("fact:atlas/bench-3")}${tag("dry run", true)}</span>`, extra: muted("A change ready to open as a PR"), nodes: K.nodesOf([P("passed", 840, 2, "$1.60")(0), P("passed", 180, 2)(1), P("passed", 240, 1, "$0.52")(2), ["Open PR", "github", "skipped", null], ["Wait for CI", "github", "skipped", null], ["Wait for review", "github", "skipped", null], ["Merge", "github", "skipped", null]]) },
@@ -63,8 +64,14 @@
 
   // ---- the sections under the graph ----
   const sessions = (run) => K.stepsOf(K.ranNodes(run)).filter((s) => s.executor === "agent");
+  /** What ran each session: Claude Code, or on a run of Pi (`pi`) a model on a provider, then several on its router. */
+  const ranOn = (run, i) => {
+    if (!run.pi) return ["claude-code / claude-opus-5-5", "asked for opus"];
+    return ["pi / openrouter · z-ai/glm-5.4", i === 0 ? "" : "and 2 other models · asked for openrouter/auto-code"];
+  };
   const usage = (run) => {
-    const rows = sessions(run).map((s) => [s.label, s.attempt, `claude-code / claude-opus-5-5<div class="cap">asked for opus</div>`, mono(K.dur(s.seconds)), mono(14 * s.attempt + 17), mono("118K"), mono("2.1K"), mono("1.4M"), mono("96K"), mono("21K"), mono(s.cost)]);
+    const ran = (i) => ranOn(run, i).map((said, at) => (at === 1 && said ? `<div class="cap">${said}</div>` : said)).join("");
+    const rows = sessions(run).map((s, i) => [s.label, s.attempt, ran(i), mono(K.dur(s.seconds)), mono(14 * s.attempt + 17), mono("118K"), mono("2.1K"), mono("1.4M"), mono("96K"), mono("21K"), mono(s.cost)]);
     if (rows.length === 0) return sectionHead("Usage") + empty("clock", "No usage yet", "", "small");
     const cols = ["Stage", ["Attempt", "num"], "Harness and model", ["Duration", "num"], ["Turns", "num"], ["Peak context", "num"], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Cost", "num"]];
     return `<div class="stack">${sectionHead("Usage")}${table(cols, rows, { foot: ["Total", "", "", mono(run.time), "", mono("118K"), "", "", "", "", mono(run.cost)] })}</div>`;
@@ -75,7 +82,7 @@
     if (rows.length === 0) return fold("Usage", "none yet", empty("clock", "No usage yet", "", "small"));
     const tokens = `<dl class="fx-drows">${[["Uncached input", "2.1K"], ["Cache read", "1.4M"], ["Cache write", "96K"], ["Output", "21K"]].map(([k, v]) => `<div><dt>${k}</dt><dd>${mono(v)}</dd></div>`).join("")}</dl>`;
     const item = (name, ran, turns, cost, time, open) => `<li><details${open ? " open" : ""}><summary><span class="x"><b>${name}</b><span class="sub">${ran ? `<span>${ran}</span>` : ""}<span>${turns} turns</span><span>peak 118K</span></span></span><span class="end"><b>${cost}</b>${time}</span>${icon("more")}</summary>${tokens}</details></li>`;
-    const items = rows.map((s, i) => item(s.attempt > 1 ? `${s.label}, attempt ${s.attempt}` : s.label, "claude-code / claude-opus-5-5 · asked for opus", 14 * s.attempt + 17, s.cost, K.dur(s.seconds), i === 0));
+    const items = rows.map((s, i) => item(s.attempt > 1 ? `${s.label}, attempt ${s.attempt}` : s.label, ranOn(run, i).filter(Boolean).join(" · "), 14 * s.attempt + 17, s.cost, K.dur(s.seconds), i === 0));
     const total = item("Total", "", rows.reduce((sum, s) => sum + 14 * s.attempt + 17, 0), run.cost, run.time);
     return fold("Usage", `${rows.length} ${rows.length === 1 ? "session" : "sessions"}, ${run.cost}`, `<ul class="fx-ulist">${items.join("")}${total}</ul>`);
   };

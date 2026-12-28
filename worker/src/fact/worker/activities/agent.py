@@ -17,7 +17,6 @@ outcome (`fact.worker.activities.agent_outcome`); a session that answered also r
 """
 
 import asyncio
-import json
 import time
 from collections.abc import Callable, Coroutine, Mapping
 from pathlib import Path
@@ -38,11 +37,12 @@ from fact.core.harness_protocol import (
 from fact.core.harness_spec import FACT_HARNESS
 from fact.core.step_inputs import AgentStepInput
 from fact.core.step_limits import LIMIT_OUTPUT
+from fact.core.step_usage import route
 from fact.core.turn_timings import TIMINGS_KEY
 from fact.core.types import StepResult
 from fact.sdk.runner_configuration import MissingSecretError
 from fact.worker import harness_files
-from fact.worker.activities.agent_outcome import Judged, denied, final_text, judge, limited, reached_limit
+from fact.worker.activities.agent_outcome import Judged, final_text, judge, limited, reached_limit, session_lines
 from fact.worker.activities.agent_prompt import Prompts, home
 from fact.worker.agent_requests import harness_request, session_folder
 from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
@@ -51,6 +51,7 @@ from fact.worker.harness_session import FOLLOW_INTERVAL_S, INTERACTIVE_FOLLOW_IN
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.secrets import MACHINE_LOGINS, Logins, runner_secrets
+from fact.worker.step_api import StepRuntime
 from fact.worker.step_inputs import record_agent
 from fact.worker.step_limits import WorkspaceState, after_limit, time_left, workspace_state
 from fact.worker.turn_timing import step_timing
@@ -104,6 +105,7 @@ class AgentActivities:
             spec.attempt,
             harness=spec.harness.name,
             model=spec.harness.model,
+            provider=spec.harness.provider,
             name=spec.prompt_name,
         )
         progress = Progress(spec.stage_id, step_timing(spec.message_at))
@@ -209,7 +211,7 @@ class AgentActivities:
             env[STEERING_ENV] = harness_files.steering_path(self._runner, spec.handle, spec.stage_id, spec.attempt)
         harness = spec.harness
         step.log(
-            f"{spec.stage_id}: {harness.name} / {harness.model}, prompt {spec.prompt_name!r}, cwd {spec.handle.root}"
+            f"{spec.stage_id}: {route(harness.name, harness.model, harness.provider)}, prompt {spec.prompt_name!r}, cwd {spec.handle.root}"
             + (f", agent in {request.working_directory}" if request.working_directory else "")
         )
         step.log(f"$ {' '.join(argv)}")
@@ -265,12 +267,9 @@ class AgentActivities:
         if progress.commands is not None and session_folder(spec) is not None:  # the skills of the home's clone
             commands = [c.model_dump(mode="json") for c in progress.commands]
             await step.report_commands(home(spec)[0], spec.harness.name, commands)
-        step.harness_version, step.served_model = result.harness_version, result.served_model
-        if result.harness_version or result.served_model:
-            step.log(
-                f"ran {spec.harness.name} {result.harness_version or '(version unknown)'}"
-                f" on {result.served_model or '(model unknown)'}"
-            )
+        step.runtime = StepRuntime(result.harness_version, result.served_model, result.served_models)
+        if line := step.runtime.line(spec.harness.name):
+            step.log(line)
         if result.end == "interrupted" and not stopped:
             msg = f"the {spec.stage_id} session was interrupted: {result.final_message}"
             raise ApplicationError(msg, progress.session_id, type=AGENT_INTERRUPTED, non_retryable=True)
@@ -284,10 +283,7 @@ class AgentActivities:
 
     @staticmethod
     def _finish(step: StepContext, result: HarnessResult, judged: Judged) -> None:
-        step.log(f"session ended {result.end}: {result.detail}")
-        for denial in result.denied_tools:
-            step.log(f"permission denied: {denial.tool_name} {json.dumps(denial.tool_input)[:500]}")
-        if line := denied(result):
+        for line in session_lines(result):
             step.log(line)
         step.finish(*judged, result.usage)
         for warning in result.usage_windows.unknown_warnings():

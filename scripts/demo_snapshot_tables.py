@@ -41,8 +41,8 @@ KEPT: dict[str, frozenset[str]] = {
     }),
     "steps": frozenset({
         "id", "run_id", "stage_id", "name", "executor", "attempt", "status", "outcome", "harness", "model",
-        "harness_version", "served_model", "queued_at", "started_at", "ended_at", "wait_seconds", "tokens_in",
-        "tokens_out", "cache_read_tokens", "cache_write_tokens", "cost_usd", "usage_partial", "turns",
+        "provider", "harness_version", "served_model", "served_models", "queued_at", "started_at", "ended_at",
+        "wait_seconds", "tokens_in", "tokens_out", "cache_read_tokens", "cache_write_tokens", "cost_usd", "usage_partial", "turns",
         "peak_context_tokens", "log_ref", "transcript_ref", "changes_ref", "inputs", "instructions", "outputs",
     }),
     "run_outputs": frozenset({

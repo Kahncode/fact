@@ -74,7 +74,8 @@ from fact.sdk import (
 MAX_FIX_ATTEMPTS = 3
 MAX_CI_FIX_ATTEMPTS = 2
 CODER = "coder"  # the experiment on the harness that writes the code
-PI = pi(provider="openrouter", model="z-ai/glm-5.4")  # its `pi` variant; the others are Codex on their payload's model
+# its `pi` variant, on OpenRouter's router for coding agents; the others are Codex on their payload's model
+PI = pi(provider="openrouter", model="openrouter/auto-code")
 SONNET_CODER = "sonnet_coder"  # the experiment on Sonnet writing the code of trivial and standard runs
 SONNET_CODER_COMPLEX = "sonnet_coder_complex"  # the same on complex runs
 SONNET_CODERS: dict[str, Harness] = {"sonnet": claude_code(model="sonnet")}  # the variant of both

@@ -9,7 +9,7 @@ glm = claude_code(model="glm-4.6", env={
     "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
     "ANTHROPIC_AUTH_TOKEN": secret("ZAI_API_KEY"),
 })
-kimi = pi(provider="openrouter", model="moonshotai/kimi-k2")  # its key: secret("OPENROUTER_API_KEY")
+kimi = pi(provider="openrouter", model="moonshotai/kimi-k2")  # `pi()`: OpenRouter's router for coding agents
 
 class Standard(Workflow):
     harness = opus                               # the workflow's default
@@ -49,6 +49,8 @@ CLAUDE_CODE_KEY = "ANTHROPIC_API_KEY"  # the secret's name: the Anthropic API ke
 CLAUDE_CODE_GATEWAY_TOKEN = "ANTHROPIC_AUTH_TOKEN"  # noqa: S105 - the variable another endpoint's key goes in
 CODEX_LOGIN = HARNESS_LOGINS["codex"]  # a ChatGPT plan's login, in the runner home
 CODEX_KEY = "CODEX_API_KEY"  # the secret's name: the OpenAI API key `codex exec` signs in with
+PI_PROVIDER = "openrouter"  # `pi()`'s provider and model when it names neither
+PI_MODEL = "openrouter/auto-code"  # OpenRouter's router for coding agents, which picks a model for each request
 # The variable Pi reads each provider's key from, which `pi()` references as the secret of the same name
 PI_PROVIDER_KEYS = {
     "anthropic": "ANTHROPIC_API_KEY",
@@ -90,6 +92,7 @@ def harness(  # noqa: PLR0913 - the value's parts, each a keyword
     env: Mapping[str, str | Secret] | None = None,
     args: Iterable[str] = (),
     model: str | None = None,
+    provider: str | None = None,
     tools: Iterable[str] = (),
     capabilities: Iterable[str] = (),
     label: str | None = None,
@@ -98,6 +101,8 @@ def harness(  # noqa: PLR0913 - the value's parts, each a keyword
 ) -> Harness:
     """
     Return a harness of your own: `command` runs in the sandbox by the harness protocol (`fact.core.harness_protocol`).
+
+    `provider` names who serves `model`, which the step records and shows beside it; the command is not told.
 
     `label` and `icon` are how a chat's model picker shows it (`Interactive(choices=...)`): its name and a generic icon
     when unset; `icon` names one the UI draws (`claude`, `openai`), an unknown name the generic one.
@@ -119,6 +124,7 @@ def harness(  # noqa: PLR0913 - the value's parts, each a keyword
         environment=dict(env or {}),
         arguments=tuple(args),
         model=model,
+        provider=provider,
         tools=tuple(tools),
         capabilities=frozenset(capabilities),
         label=label,
@@ -192,14 +198,18 @@ def codex(
 
 def pi(
     *,
-    provider: str,
-    model: str,
+    provider: str | None = None,
+    model: str | None = None,
     tools: Iterable[str] = (),
     args: Iterable[str] = (),
     env: Mapping[str, str | Secret] | None = None,
 ) -> Harness:
     """
     Return Pi, the harness fact ships as `fact-harness pi`, on `provider`'s `model` (Pi's names: `openrouter`, ...).
+
+    With neither, it runs `openrouter/auto-code` on `openrouter`: OpenRouter's router for coding agents, which picks a
+    model for each request within the models and the cost tier set in the OpenRouter account. One without the other is a
+    `TypeError`.
 
     `tools` are the only tools its sessions get, in Pi's names (`read`, `grep`, `find`, `ls`, `edit`, `write`, `bash`);
     empty, Pi's defaults. `env` is added to its own: for a provider in `PI_PROVIDER_KEYS` the key Pi reads, as the
@@ -209,12 +219,19 @@ def pi(
     if isinstance(tools, str) or isinstance(args, str):
         msg = "pi: `args` and `tools` are lists of strings, such as ['read', 'grep']"
         raise TypeError(msg)
+    if provider is None and model is None:
+        provider, model = PI_PROVIDER, PI_MODEL
+    if provider is None or model is None:
+        missing, given = ("provider", f"model={model!r}") if provider is None else ("model", f"provider={provider!r}")
+        msg = f"pi: `{missing}` is missing beside {given}; name both, or neither for {PI_MODEL} on {PI_PROVIDER}"
+        raise TypeError(msg)
     key = PI_PROVIDER_KEYS.get(provider)
     return harness(
         command=(FACT_HARNESS, "pi"),
         env={**({key: secret(key)} if key else {}), **(env or {})},
         args=("--provider", provider, *args),
         model=model,
+        provider=provider,
         tools=tools,
         capabilities=(RESUME, INSTRUCTIONS),
         label="Pi",

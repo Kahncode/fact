@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from fact.api.run_schemas import StepCreate, StepUpdate
+from fact.api.step_schemas import StepCreate, StepUpdate
 from fact.core.artifacts import InvalidArtifactKeyError, run_prefix, validate_key
 from fact.core.enums import StepStatus
 from fact.core.models import Run, Step

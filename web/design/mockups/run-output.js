@@ -71,12 +71,21 @@ Object.assign(RUNS_KIT, (() => {
 
   // ---- the step panel (step-panel.tsx): its title, attempts, details folded under one line, then its output ----
   const drows = (pairs) => `<dl class="fx-drows">${pairs.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
-  /** step: { status, state, time, cost, attempt, harness, open } */
+  // the models that answered a step on OpenRouter's router (`models: true`), its main one first
+  const MODELS = [["z-ai/glm-5.4", "24 calls · 340K in · 18K out · $1.21"], ["moonshotai/kimi-k2", "5 calls · 61K in · 2.4K out · $0.31"], ["qwen/qwen3-coder", "2 calls · 11K in · 600 out · $0.08"]];
+  /** What ran a step: Claude Code, a model on a provider (`provider`), or several of them (`models`). */
+  const harnessRows = (s) => {
+    if (s.models) return [["Harness and model", `pi · openrouter · z-ai/glm-5.4<span class="cap" style="display:block">and 2 other models</span>`], ["Model asked for", "openrouter/auto-code"], ["Harness version", mono("1.11.0")]];
+    if (s.provider) return [["Harness and model", "pi · openrouter · z-ai/glm-5.4"], ["Harness version", mono("1.11.0")]];
+    return [["Harness and model", "claude-code · claude-opus-5-5"], ["Model asked for", "opus"], ["Harness version", mono("2.3.1")]];
+  };
+  /** step: { status, state, time, cost, attempt, harness, provider, models, open } */
   function stepDetails(s) {
     const cost = s.cost ? `<span class="mono">cost ${s.cost}</span>` : "";
-    const status = drows([["State", `${dot(s.status)} ${s.state}`], ["Executor", s.executor ?? "agent"], ...(s.harness === false ? [] : [["Harness and model", "claude-code · claude-opus-5-5"], ["Model asked for", "opus"], ["Harness version", mono("2.3.1")]]), ["Started", s.started ?? "yesterday"], ["Ended", s.ended ?? "yesterday"], ["Duration", mono(s.time)], ["Human wait", mono(s.wait ?? "0s")]]);
+    const status = drows([["State", `${dot(s.status)} ${s.state}`], ["Executor", s.executor ?? "agent"], ...(s.harness === false ? [] : harnessRows(s)), ["Started", s.started ?? "yesterday"], ["Ended", s.ended ?? "yesterday"], ["Duration", mono(s.time)], ["Human wait", mono(s.wait ?? "0s")]]);
     const usage = drows([["Cost", `<b style="font-family:var(--font-mono)">${s.cost ?? "—"}</b>`], ["Tokens in · out", "412K · 21K"], ["Cache read · write", "1.4M · 96K"], ["Turns", "31"], ["Peak context", "118K"]]);
-    return `<details class="fx-sdet"${s.open ? " open" : ""}><summary>${dot(s.status)}<span>${s.state}</span><span class="mono">${s.time}</span>${cost}<span class="k">Details</span></summary><div class="grid">${status}${s.harness === false ? "" : usage}</div></details>`;
+    const models = s.models ? `<section aria-label="Models that answered" class="stack" style="gap:4px;grid-column:1/-1"><h3 style="font-size:16px;line-height:24px">Models that answered</h3>${drows(MODELS.map(([model, used]) => [model, mono(used)]))}</section>` : "";
+    return `<details class="fx-sdet"${s.open ? " open" : ""}><summary>${dot(s.status)}<span>${s.state}</span><span class="mono">${s.time}</span>${cost}<span class="k">Details</span></summary><div class="grid">${status}${s.harness === false ? "" : usage}${models}</div></details>`;
   }
   /** The Tasks tab, the tasks a step filed: Created and Edited apart; a key the mirror no longer has shows alone. */
   const filed = () =>

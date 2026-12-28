@@ -37,7 +37,8 @@ test("one row per step with usage and a total, or the totals per harness and mod
     "Implement · fix_checks2claude-code / claude-sonnet-5-52m 00s9110K20K——1K$0.25",
     "review (cut short)1claude-code / claude-opus-5-5asked for opus1m 00s530K2K40K8K2Kunknown",
     "fix_ci1claude-code / claude-sonnet-5-5running——————unknown",
-    "Total4 steps15m 30s54110K27K140K23K11K$1.48 + 2 unknown",
+    "address1pi / openrouter · z-ai/glm-5.4asked for openrouter/auto-code1m 00s35K6K4K—1K$0.05",
+    "Total5 steps16m 30s57110K33K144K23K12K$1.53 + 2 unknown",
   ]);
   fireEvent.click(screen.getByRole("button", { name: "review (cut short)" }));
   expect(opened.map((chosen) => chosen.stage_id)).toEqual(["review"]);
@@ -47,7 +48,21 @@ test("one row per step with usage and a total, or the totals per harness and mod
   expect(texts("Usage per harness and model")).toEqual([
     "claude-code / claude-sonnet-5-5314m 30s49110K25K100K15K9K$1.48 + 1 unknown",
     "claude-code / claude-opus-5-5asked for opus11m 00s530K2K40K8K2K$0.00 + 1 unknown",
+    "pi / openrouter · z-ai/glm-5.4asked for openrouter/auto-code11m 00s35K6K4K—1K$0.05",
   ]);
+});
+
+test("a step several models answered shows its main one and how many others", () => {
+  const answered = (model: string) => ({
+    ...{ model, calls: 1, tokens_in: 10, tokens_out: 1, cost_usd: 0.01 },
+    ...{ cache_read_tokens: 0, cache_write_tokens: 0 },
+  });
+  const served_models = ["z-ai/glm-5.4", "acme/one", "acme/two"].map(answered);
+  const routed = step({ ...STEPS[6], served_models });
+  render(<UsageSection run={{ steps: [routed], manifest: null }} onSelect={() => undefined} />);
+  expect(texts("Usage per step")[0]).toContain(
+    "pi / openrouter · z-ai/glm-5.4and 2 other models · asked for openrouter/auto-code",
+  );
 });
 
 test("with one harness and model there is no per-model view", () => {

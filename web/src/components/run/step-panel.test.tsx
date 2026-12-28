@@ -50,6 +50,38 @@ test("a step whose code names no model shows the one served", () => {
   expect(rows.some((row) => row.startsWith("Model asked for"))).toBe(false);
 });
 
+test("a step on a provider shows it with the model, and lists each model that answered", () => {
+  const answered = { cache_read_tokens: 0, cache_write_tokens: 0 };
+  const rows = details(
+    step({
+      ...{ ...ASKED, harness: "pi", model: "openrouter/auto-code", provider: "openrouter" },
+      served_model: "z-ai/glm-5.4",
+      served_models: [
+        {
+          model: "z-ai/glm-5.4",
+          calls: 12,
+          tokens_in: 800,
+          tokens_out: 90,
+          cost_usd: 0.4,
+          ...answered,
+        },
+        {
+          model: "acme/small",
+          calls: 1,
+          tokens_in: 70,
+          tokens_out: 5,
+          cost_usd: null,
+          ...answered,
+        },
+      ],
+    }),
+  );
+  expect(rows).toContain("Harness and model: pi · openrouter · z-ai/glm-5.4and 1 other model");
+  const models = screen.getByRole("region", { name: "Models that answered", hidden: true });
+  expect(models).toHaveTextContent("z-ai/glm-5.412 calls · 800 in · 90 out · $0.40");
+  expect(models).toHaveTextContent("acme/small1 call · 70 in · 5 out · unknown");
+});
+
 test("leaves out what the harness did not report", () => {
   const rows = details(step({ ...ASKED, harness_version: null, served_model: null }));
   expect(rows).toContain("Harness and model: claude-code · opus");

@@ -109,7 +109,7 @@ Usage has a row per step attempt that used tokens, then totals per harness and m
 
 Insights counts finished steps only, so a running step's tokens show here first.
 
-The model shown, in a step's details and both tables, is the one served, else the one the code asked for, and the totals group by it, as [Insights](insights.md#cost-and-time) does. Where the two differ, the row says under it which one was asked for.
+The model shown, in a step's details and both tables, is the main one that answered, else the one the code asked for, after its provider when the code names one (`openrouter · z-ai/glm-5.4`). The totals group by harness, provider and model; [Insights](insights.md#cost-and-time) groups by harness and model alone. The row says under it how many other models answered, and which one was asked for where it differs. A step's details list each model that answered, when several did, with its calls, tokens and cost.
 
 ### A run on a narrow window
 

@@ -16,7 +16,7 @@ export interface Usage {
   stage: string;
   name: string | null;
   attempt: number;
-  /** `harness / model`, or `—` for a step without an agent. */
+  /** `harness / model` (`route`), or `—` for a step without an agent. */
   route: string;
   /** Wall time in seconds; null while the step has not ended. */
   durationS: number | null;
@@ -36,9 +36,15 @@ export interface Usage {
   unknownCosts: number;
 }
 
-export function route(harness: string | null, model: string | null): string {
-  if (!harness && !model) return NONE;
-  return [harness, model].filter(Boolean).join(" / ");
+/** `harness / provider · model`, without the parts that are unknown. */
+export function route(
+  harness: string | null,
+  model: string | null,
+  provider: string | null = null,
+): string {
+  const served = [provider, model].filter(Boolean).join(" · ");
+  if (!harness && !served) return NONE;
+  return [harness, served].filter(Boolean).join(" / ");
 }
 
 function seconds(start: string | null, end: string | null): number | null {
@@ -46,7 +52,7 @@ function seconds(start: string | null, end: string | null): number | null {
   return Math.max((apiDate(end).getTime() - apiDate(start).getTime()) / 1000, 0);
 }
 
-/** The model a step shows: the one served, else (its harness reported none) the one its code asked for. */
+/** The model a step shows: the main one that answered, else (its harness reported none) the one its code asked for. */
 export function shownModel(step: Pick<Step, "model" | "served_model">): string | null {
   return step.served_model ?? step.model;
 }
@@ -54,6 +60,20 @@ export function shownModel(step: Pick<Step, "model" | "served_model">): string |
 /** The model a step's code asked for, where another one was served; else null. */
 export function askedModel(step: Pick<Step, "model" | "served_model">): string | null {
   return step.model !== shownModel(step) ? step.model : null;
+}
+
+/** The models that answered a step beside the one it shows. */
+export function otherModels(
+  step: Pick<Step, "model" | "served_model" | "served_models">,
+): string[] {
+  const main = shownModel(step);
+  return (step.served_models ?? []).map(({ model }) => model).filter((model) => model !== main);
+}
+
+/** `and 2 other models`; null for none. */
+export function othersText(models: readonly string[]): string | null {
+  if (models.length === 0) return null;
+  return `and ${String(models.length)} other ${models.length === 1 ? "model" : "models"}`;
 }
 
 /** A step as the runs API returns it. */
@@ -65,6 +85,7 @@ export function fromStep(
     | "attempt"
     | "harness"
     | "model"
+    | "provider"
     | "served_model"
     | "started_at"
     | "ended_at"
@@ -82,7 +103,7 @@ export function fromStep(
     stage: step.stage_id,
     name: step.name,
     attempt: step.attempt,
-    route: route(step.harness, shownModel(step)),
+    route: route(step.harness, shownModel(step), step.provider),
     durationS: seconds(step.started_at, step.ended_at),
     tokensIn: step.tokens_in,
     tokensOut: step.tokens_out,

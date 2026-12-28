@@ -217,7 +217,9 @@ Codex declares no `instructions` and reports no commands: its interactive step g
 
 ## Pi
 
-`pi(provider=, model=)` runs `fact-harness pi`. Both are required: `--provider` needs a model, and a step should say what it runs. It drives `pi --mode json`.
+`pi()` runs `fact-harness pi` on OpenRouter's router for coding agents, `openrouter/auto-code`; `pi(provider=, model=)` names another. One without the other is a `TypeError`: `--provider` needs a model, and a step should say what it runs. It drives `pi --mode json`.
+
+The value names its provider (`Harness.provider`), which the step records. `--provider openrouter --model openrouter/auto-code` finds the router: Pi 1.11 lists it under that whole id, and tries the whole id before a fuzzy match on `auto-code`.
 
 ### Sign-in and permissions
 
@@ -250,6 +252,8 @@ Pi has no turn limit of its own. The harness counts its turns and stops it at `m
 ### Usage
 
 Each step sums every model call of its own processes: tokens in include cache reads and writes, and the cost is what Pi reports. Peak context is the largest input of one call.
+
+The same calls are also summed per model that answered (`fact.harness.pi.served_models`). A message's `model` is the one asked for, and its `responseModel` the one that answered, set only when the two differ. A call that failed or was stopped before any answer counts for no model, since its message names only the one asked for, which may be a router.
 
 ### How it ends
 

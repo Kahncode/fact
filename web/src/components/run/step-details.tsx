@@ -9,19 +9,20 @@ import { CopyBox } from "@/components/ui/copy-button";
 import { Heading } from "@/components/ui/heading";
 import { StatusDot } from "@/components/ui/status-dot";
 import { foldedWarnings } from "@/lib/folded-steps";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, formatUsd } from "@/lib/format";
 import { stepState, stepStatus } from "@/lib/run-status";
-import { askedModel, shownModel } from "@/lib/usage";
+import { askedModel, otherModels, othersText, shownModel } from "@/lib/usage";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
 // A step attempt's details, in its side panel (`step-panel.tsx`) and on its page on a narrow window (`step-page.tsx`):
-// status, timings, harness and model (the one served, else the one asked for, named apart where they differ), the harness
-// CLI's version when reported, cost, an interactive turn's phase timings and outputs.
+// status, timings, harness, provider and model (the main one that answered, else the one asked for, named apart where they
+// differ), the harness CLI's version when reported, cost, each model when several answered, an interactive turn's phase timings and outputs.
 
 function Status({ step, now }: { step: Step; now: Date }) {
   const asked = askedModel(step);
+  const others = othersText(otherModels(step));
   return (
     <dl aria-label="Status" className="text-sm">
       <DetailRow term="State">
@@ -32,7 +33,10 @@ function Status({ step, now }: { step: Step; now: Date }) {
       </DetailRow>
       <DetailRow term="Executor">{step.executor}</DetailRow>
       {step.harness && (
-        <DetailRow term="Harness and model">{`${step.harness} · ${shownModel(step) ?? "default"}`}</DetailRow>
+        <DetailRow term="Harness and model">
+          {[step.harness, step.provider, shownModel(step) ?? "default"].filter(Boolean).join(" · ")}
+          {others && <span className="block text-xs text-muted-foreground">{others}</span>}
+        </DetailRow>
       )}
       {asked && <DetailRow term="Model asked for">{asked}</DetailRow>}
       {step.harness_version && (
@@ -83,6 +87,29 @@ function Cost({ step }: { step: Step }) {
   );
 }
 
+/** Each model that answered, with its calls, tokens and cost; nothing when only one did. */
+function Models({ step }: { step: Step }) {
+  const models = step.served_models ?? [];
+  if (models.length < 2) return null;
+  return (
+    <section aria-label="Models that answered" className="flex flex-col gap-1">
+      <Heading level="subsection">Models that answered</Heading>
+      <dl className="text-sm">
+        {models.map((each) => (
+          <DetailRow key={each.model} term={each.model}>
+            <span className="font-mono">
+              <CompactNumber value={each.calls} /> {each.calls === 1 ? "call" : "calls"} ·{" "}
+              <CompactNumber value={each.tokens_in} /> in ·{" "}
+              <CompactNumber value={each.tokens_out} /> out ·{" "}
+              {typeof each.cost_usd === "number" ? formatUsd(each.cost_usd) : "unknown"}
+            </span>
+          </DetailRow>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 function Outputs({ step }: { step: Step }) {
   if (!step.outputs || Object.keys(step.outputs).length === 0) return null;
   return (
@@ -107,7 +134,8 @@ export function StepDetails({ step, now }: { step: Step; now: Date }) {
       <Status step={step} now={now} />
       <Cost step={step} />
       <StepTimings step={step} />
-      <div className="min-w-0 @2xl:col-span-2">
+      <div className="flex min-w-0 flex-col gap-3 @2xl:col-span-2">
+        <Models step={step} />
         <Outputs step={step} />
       </div>
     </div>
