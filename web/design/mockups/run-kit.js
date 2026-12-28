@@ -73,7 +73,7 @@ const RUNS_KIT = (() => {
   function attemptsOf([label, executor, status, seconds, attempts = 1, cost], a) {
     const last = a === attempts;
     const s = last ? status : executor === "agent" ? "passed" : "failed";
-    return { label, executor, attempt: a, status: s, seconds: last ? seconds : Math.round((seconds ?? 60) * 0.8), cost: executor !== "agent" ? "—" : last ? (cost ?? "$0.40") : "$0.41" };
+    return { label, executor, attempt: a, status: s, seconds: last ? seconds : Math.round((seconds ?? 60) * 0.8), cost: executor !== "agent" ? (cost ?? "—") : last ? (cost ?? "$0.40") : "$0.41" };
   }
   function stepsOf(nodes) {
     const ranNodes = nodes.filter((n) => ran(n[2]));

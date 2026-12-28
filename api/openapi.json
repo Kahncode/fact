@@ -3574,7 +3574,7 @@
         "type": "object"
       },
       "Figures": {
-        "description": "A workflow's headline numbers over a set of runs.\n\nShares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs\nthat ended; machine time and cost count finished runs, and the average cost only those whose every agent step\nreported a cost (an unknown cost is never 0).",
+        "description": "A workflow's headline numbers over a set of runs.\n\nShares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs\nthat ended; machine time and cost count finished runs, and the average cost only those whose every step that ran a model\nreported a cost (an unknown cost is never 0).",
         "properties": {
           "attempts_per_stage": {
             "anyOf": [

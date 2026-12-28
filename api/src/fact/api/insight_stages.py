@@ -14,6 +14,7 @@ from fact.api.insight_schemas import AttemptRuns, StageInsight
 from fact.api.insight_usage import token_totals
 from fact.api.run_predicates import RunFacts
 from fact.api.run_totals import step_machine_seconds
+from fact.api.unknown_costs import has_unknown_cost
 from fact.core.enums import RunOutcome, StepStatus
 from fact.core.models import Run, Step
 
@@ -77,7 +78,7 @@ def _stage(stage_id: str, steps: Sequence[Step], label: str, failed_runs: int, t
         attempts=len(steps),
         retries=sum(1 for s in steps if s.attempt > 1),
         cost_usd=cost,
-        cost_unknown_steps=sum(1 for s in finished if s.harness is not None and s.cost_usd is None),
+        cost_unknown_steps=sum(1 for s in finished if has_unknown_cost(s)),
         cost_per_run_usd=per(cost, runs),
         machine_seconds=seconds,
         machine_seconds_per_run=seconds / runs if runs else 0.0,

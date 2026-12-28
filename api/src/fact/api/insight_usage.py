@@ -23,7 +23,7 @@ def step_cost(step: Step) -> StepCost:
     return StepCost(
         stage=step.stage_id,
         attempt=step.attempt,
-        route=route(step.harness, step.model),
+        route=route(step.harness, step.served_model or step.model),
         duration_s=None,
         tokens_in=step.tokens_in or 0,
         tokens_out=step.tokens_out or 0,
@@ -62,7 +62,7 @@ def _model(harness: str | None, model: str | None, steps: Sequence[Step]) -> Mod
 
 def model_usage(steps: Iterable[Step]) -> list[ModelUsage]:
     """
-    One row per harness and model of the finished agent steps, the most known cost first, then the most steps.
+    One row per harness and model of the finished steps that ran one, the most known cost first, then the most steps.
 
     The model is the one served, else (the harness reported none) the one the step's code asked for.
     """

@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
+import { costUnknown, fromStep, NONE } from "@/lib/usage";
 
 // A step attempt's time and cost as its details, its panel and its page on a narrow window write them.
 
@@ -14,7 +15,7 @@ export function stepDuration(step: Step, now: Date): string {
 export function stepCost(step: Step): string {
   if (step.cost_usd !== null)
     return formatUsd(step.cost_usd) + (step.usage_partial ? " (cut short)" : "");
-  return step.harness ? "unknown" : "—";
+  return costUnknown(fromStep(step)) ? "unknown" : NONE;
 }
 
 /** A gate has no output, and a step not started yet has none so far. */

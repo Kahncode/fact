@@ -1,8 +1,8 @@
 """
 A run's usage per step attempt and its totals: the one definition Insights and the UI share.
 
-A cost neither reported by the harness nor estimated (Codex's) is None (unknown), never 0, left out of the totals, which
-count the agent steps missing one. A step's model is the main one that answered, else the one its code asked for, after
+A cost neither reported by the harness or the script nor estimated (Codex's) is None (unknown), never 0, left out of the totals, which
+count the steps that ran a model without one. A step's model is the main one that answered, else the one its code asked for, after
 its provider when its code names one. Uncached input is the prompt tokens neither read from nor written to the
 cache; peak context totals as the largest step's, never a sum. The UI mirrors this in `web/src/lib/usage.ts`, and both
 are tested against the same case (`web/src/test/usage-case.json`).
@@ -14,11 +14,11 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-NONE = "—"  # the route of a step without an agent
+NONE = "—"  # the route of a step that ran no model
 
 
 def route(harness: str | None, model: str | None, provider: str | None = None) -> str:
-    """`harness / provider · model`, without the parts that are unknown, or `—` for a step without an agent."""
+    """`harness / provider · model`, without the parts that are unknown, or `—` for a step that ran no model."""
     model = " · ".join(part for part in (provider, model) if part)
     if not harness and not model:
         return NONE
@@ -29,7 +29,7 @@ def route(harness: str | None, model: str | None, provider: str | None = None) -
 class StepCost:
     stage: str
     attempt: int
-    route: str  # `harness / model` (`route`), or `—` for steps without an agent
+    route: str  # `harness / model` (`route`), or `—` for steps that ran no model
     duration_s: float | None  # wall time; None while the step has not ended
     tokens_in: int  # every prompt token; the cache counts are part of it
     tokens_out: int
@@ -39,7 +39,7 @@ class StepCost:
     partial: bool = False  # the session was cut short: tokens of the messages received
     turns: int | None = None  # agent steps: model calls over the whole session
     peak_context: int | None = None  # agent steps: the input of the session's largest turn
-    unknown_costs: int = 0  # for totals: agent steps whose cost is None
+    unknown_costs: int = 0  # for totals: steps that ran a model and whose cost is None
     name: str | None = None  # the step's name within its stage, such as `lint`; None for totals
 
     @property
@@ -52,7 +52,7 @@ class StepCost:
 
     @property
     def has_usage(self) -> bool:
-        """An agent step, or any step that reported tokens or a cost: the rows of the usage tables."""
+        """A step that ran a model, or any that reported tokens or a cost: the rows of the usage tables."""
         return self.route != NONE or self.tokens_in > 0 or self.tokens_out > 0 or self.cost is not None
 
     @property
@@ -111,7 +111,7 @@ def total(steps: Sequence[StepCost], stage: str = "Total") -> StepCost:
 
 
 def by_route(steps: Iterable[StepCost]) -> dict[str, list[StepCost]]:
-    """Group the agent steps by `harness / model`, in the order each route first ran."""
+    """Group the steps that ran a model by `harness / model`, in the order each route first ran."""
     groups: dict[str, list[StepCost]] = {}
     for s in steps:
         if s.route != NONE:

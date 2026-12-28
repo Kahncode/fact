@@ -43,7 +43,7 @@ A project with no workflows loads, logs `no_workflows` and starts no worker.
 
 ### Workflow modules
 
-Each file of `.fact/workflows/` is imported under a name unique to the project and the version, through a meta path finder. Files starting with `_` are skipped, and two files mapping to one name are refused.
+Each file of `.fact/workflows/` is imported in a package unique to the project and the version, through a meta path finder. Files starting with `_` are not loaded as workflows: they are helpers a workflow imports relatively (`from ._classifier import CLASSIFIER`), and the check imports them the same way. A file's name becomes its module's, and two files mapping to one name are refused.
 
 Why a meta path finder: Temporal's workflow sandbox imports the module again by name for every run. Adding checkout folders to `sys.path` would make every project's `standard.py` clash. Passing the modules through the sandbox would share one module between runs and lose the isolation of workflow code.
 

@@ -3,7 +3,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { formatDuration, formatUsd } from "@/lib/format";
 
 // A task's totals over every run of it (`TaskOut.totals`): its run count, machine time, human wait and cost. The cost
-// is the known costs' sum, with the agent steps whose cost is unknown counted apart, never read as 0.
+// is the known costs' sum, with the steps whose cost is unknown counted apart, never read as 0.
 
 type Totals = Schemas["TaskTotals"];
 
@@ -11,7 +11,7 @@ function plural(count: number, one: string): string {
   return `${String(count)} ${one}${count === 1 ? "" : "s"}`;
 }
 
-/** "$1.75", and "+2 unknown" when some agent steps reported no cost. */
+/** "$1.75", and "+2 unknown" when some steps that ran a model reported no cost. */
 export function TotalCost({ totals }: { totals: Totals }) {
   return (
     <span className="whitespace-nowrap">
@@ -33,7 +33,7 @@ export function RunTotalsCell({ totals }: { totals: Totals | null | undefined })
   const detail = [
     `${plural(totals.runs, "run")} · machine time ${formatDuration(totals.machine_seconds)}`,
     `human wait ${formatDuration(totals.human_wait_seconds)}`,
-    unknown > 0 ? `${plural(unknown, "agent step")} with an unknown cost, not counted` : "",
+    unknown > 0 ? `${plural(unknown, "step")} with an unknown cost, not counted` : "",
   ]
     .filter(Boolean)
     .join(" · ");

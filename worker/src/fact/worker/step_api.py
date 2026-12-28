@@ -43,7 +43,7 @@ def _now() -> datetime:
 
 
 def _usage_fields(usage: Usage) -> dict[str, Any]:
-    """Return the step's usage as its harness returned it; an unknown cost is sent as an explicit null, never 0."""
+    """Return the step's usage as its harness or its script reported it; an unknown cost is sent as an explicit null, never 0."""
     return {
         "tokens_in": usage.tokens_in,
         "tokens_out": usage.tokens_out,
@@ -58,7 +58,11 @@ def _usage_fields(usage: Usage) -> dict[str, Any]:
 
 @dataclass
 class StepRuntime:
-    """What ran behind an agent step's harness and model, as the harness reported it; sent with the step's outcome."""
+    """
+    What ran behind an agent step's harness and model, as the harness reported it; sent with the step's outcome.
+
+    A script step's holds the main model it says it called alone.
+    """
 
     harness_version: str | None = None
     served_model: str | None = None  # the main model that answered

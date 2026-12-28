@@ -51,7 +51,7 @@ const COLUMNS: Column<Row>[] = [
   {
     id: "unknown",
     header: "No cost reported",
-    hint: "Steps whose harness reported no cost: unknown, never counted as $0.",
+    hint: "Steps that reported no cost: unknown, never counted as $0.",
     cell: (row) =>
       row.unknown > 0 ? (
         <>

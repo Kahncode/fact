@@ -1,4 +1,4 @@
-"""The script `Standard`'s classifier runs: the whole diff to the model, a reason for no answer, its key out of git's reach."""
+"""The script `Standard`'s classifier runs: the whole diff to the model, a reason for no answer, its key out of git's reach, its cost."""
 
 import io
 import json
@@ -14,6 +14,8 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 from fact.core.classification import ClassifierAnswer
+from fact.core.step_protocol import ModelCall
+from fact.worker.step_protocol import parse_events
 from standard_env import load_standard
 
 STANDARD = load_standard()
@@ -48,12 +50,13 @@ def clone(tmp_path: Path) -> Path:
 
 
 class Ran:
-    """One run of the script in this process: the requests it sent, the environments it gave git, its result."""
+    """One run of the script in this process: the requests it sent, the environments it gave git, its result and usage."""
 
     def __init__(self) -> None:
         self.requests: list[urllib.request.Request] = []
         self.environments: list[dict[str, str]] = []
         self.answer = ClassifierAnswer(no_answer="not run")
+        self.calls: list[ModelCall] = []  # the model calls it reported
 
     @property
     def state(self) -> dict[str, Any]:
@@ -82,7 +85,10 @@ def ask(clone: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callabl
             return real_run(argv, **options)
 
         repo = {"full_name": "acme/widget", "path": str(clone), "base": "origin/main", "head": "HEAD"}
-        files = {name: tmp_path / f"{name}.json" for name in ("FACT_INPUT", "FACT_CONTEXT", "FACT_RESULT")}
+        files = {
+            name: tmp_path / f"{name}.json" for name in ("FACT_INPUT", "FACT_CONTEXT", "FACT_RESULT", "FACT_EVENTS")
+        }
+        files["FACT_EVENTS"].write_text("", encoding="utf-8")
         files["FACT_INPUT"].write_text(json.dumps({"repos": [repo]}), encoding="utf-8")
         task = {"key": "k", "title": "Add a widget", "body": body, "acceptance_criteria": ["It renders"]}
         files["FACT_CONTEXT"].write_text(json.dumps({"task": task}), encoding="utf-8")
@@ -98,6 +104,9 @@ def ask(clone: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callabl
             patch.setattr(subprocess, "run", spied)
             exec(compile(code, "<classifier>", "exec"), {"__name__": "__main__"})  # noqa: S102 - as `python3 -c` does
         ran.answer = ClassifierAnswer.model_validate_json(files["FACT_RESULT"].read_text(encoding="utf-8"))
+        events = parse_events(files["FACT_EVENTS"].read_text(encoding="utf-8"))
+        assert events.errors == []  # one would fail the step, its answer lost
+        ran.calls = events.calls
         return ran
 
     return run
@@ -112,7 +121,7 @@ def test_the_model_gets_the_task_and_the_whole_diff_and_its_probabilities_are_th
     assert "+new line é" in ran.state["diff"]["acme/widget"]
     assert ran.requests[0].get_header("Authorization") == f"Bearer {KEY}"
     assert ran.answer == ClassifierAnswer(
-        model=STANDARD.CLASSIFIER_MODEL,
+        model=STANDARD.CLASSIFIER["model"],
         risk="high",
         risk_confidence=0.9,
         door="two_way",
@@ -159,7 +168,49 @@ def test_a_failed_call_or_an_invalid_answer_is_no_answer_with_its_reason(
     answer = ask(reply).answer
 
     assert reason in answer.no_answer
-    assert (answer.model, answer.risk) == (STANDARD.CLASSIFIER_MODEL, None)
+    assert (answer.model, answer.risk) == (STANDARD.CLASSIFIER["model"], None)
+
+
+MODEL = "acme/judge-1.3-20261201"  # the version that answered, which the reply names
+USED = {"input_tokens": 1200, "output_tokens": 7}
+
+
+@pytest.mark.parametrize(
+    ("usage", "cached", "cost"),
+    [
+        ({"cost": 0.0004, "is_byok": False, "input_tokens_details": {"cached_tokens": 200}}, 200, 0.0004),
+        ({"cost": 0.25, "is_byok": True, "cost_details": {"upstream_inference_cost": 0.5}}, 0, 0.75),
+        ({"cost": 0.25, "is_byok": True, "cost_details": {"upstream_inference_cost": None}}, 0, None),
+        ({}, 0, None),
+    ],
+    ids=["credits", "own-key", "own-key-no-provider-cost", "no-cost"],
+)
+def test_the_call_is_reported_with_the_replys_model_tokens_and_cost_also_when_its_answer_is_invalid(
+    ask: Callable[..., Ran], usage: dict[str, Any], cached: int, cost: float | None
+) -> None:
+    ran = ask(_reply(risk=1.2, model=MODEL, usage={**USED, **usage}))
+
+    assert "no valid answer to high_risk" in ran.answer.no_answer
+    call = ModelCall(model=MODEL, tokens_in=1200, tokens_out=7, cache_read_tokens=cached, cost_usd=cost)
+    assert ran.calls == [call]
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        {},
+        {"model": MODEL, "usage": None},
+        {"model": MODEL, "usage": {"input_tokens": 1200}},
+        {"model": MODEL, "usage": {**USED, "input_tokens": -1}},
+        {"model": MODEL, "usage": {**USED, "cost": "free"}},
+        {"model": "", "usage": USED},
+    ],
+    ids=["none", "null", "partial", "negative", "text-cost", "no-model"],
+)
+def test_a_reply_without_usable_usage_still_gives_its_answer(ask: Callable[..., Ran], more: dict[str, Any]) -> None:
+    ran = ask(_reply(**more))
+
+    assert (ran.answer.risk, ran.calls) == ("high", [])
 
 
 def test_a_change_over_the_models_context_is_never_sent(ask: Callable[..., Ran], clone: Path) -> None:

@@ -2836,6 +2836,52 @@
       },
       "progress": {
         "type": "string"
+      },
+      "usage": {
+        "additionalProperties": false,
+        "properties": {
+          "cache_read_tokens": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "model": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tokens_in": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tokens_out": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "tokens_in"
+        ],
+        "type": "object"
       }
     },
     "exit_codes": {
@@ -2843,5 +2889,5 @@
       "passed": 0
     }
   },
-  "version": "0.38.0"
+  "version": "0.38.1"
 }

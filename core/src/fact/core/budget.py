@@ -35,7 +35,7 @@ class DaySpend(BaseModel):
     day: date  # the UTC day counted
     budget_usd: Decimal | None  # `budget_usd_per_day`; None: no limit
     spent_usd: Decimal  # the known costs its steps reported today
-    unknown_steps: int  # its agent steps that ended today with no reported cost: they count nothing
+    unknown_steps: int  # its steps that ran a model, ended today, with no reported cost: they count nothing
     # when the known spend reached the budget: the end of the step that crossed it; None while it has not
     reached_at: datetime | None = None
     lifted: bool = False  # an admin lifted the hold for the rest of the day (`projects.budget_lifted_at`)

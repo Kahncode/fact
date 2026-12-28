@@ -39,17 +39,17 @@ How it merged is what the change set's output recorded, never a classify step's 
 
 ## Cost and time
 
-A cost neither reported by a harness nor [estimated](harness-adapters.md#codexs-cost) is unknown, counted apart and never as 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
+A cost neither reported by a harness or a script nor [estimated](harness-adapters.md#codexs-cost) is unknown, counted apart and never as 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
-Cost per task done is the window's whole known cost over the tasks done. Cost per run averages only the finished runs whose every agent step has a known one.
+Cost per task done is the window's whole known cost over the tasks done. Cost per run averages only the finished runs whose every step that ran a model has a known one.
 
 Stages, tokens and the totals per harness and served model count finished steps only.
 
-A step counts whole under the main model its harness reported (`steps.served_model`), also when several answered, else under the one its code asked for. When an alias such as `opus` moves to a new model, each model keeps a row of its own.
+A step counts whole under the main model its harness or its script reported (`steps.served_model`), also when several answered, else under the one its code asked for. When an alias such as `opus` moves to a new model, each model keeps a row of its own.
 
 Total time is from start to end, machine time the run's steps, waiting time the time spent waiting on a person. A workflow's times and cost per day are the median with the 25th and 75th percentiles, interpolated between the two nearest values.
 
-A day's cost covers only the runs whose every agent step has a known cost; the others are counted beside it as unknown.
+A day's cost covers only the runs whose every step that ran a model has a known cost; the others are counted beside it as unknown.
 
 The share of a workflow's runs that succeeded is of the finished ones, and counts `nothing_to_do` as a success.
 

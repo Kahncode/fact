@@ -5386,7 +5386,7 @@ export interface components {
          * @description A workflow's headline numbers over a set of runs.
          *
          *     Shares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs
-         *     that ended; machine time and cost count finished runs, and the average cost only those whose every agent step
+         *     that ended; machine time and cost count finished runs, and the average cost only those whose every step that ran a model
          *     reported a cost (an unknown cost is never 0).
          */
         Figures: {

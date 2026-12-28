@@ -9,7 +9,9 @@ the container, written and read through the runner like the clone's other files 
 
 import asyncio
 import json
+import math
 import shutil
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -23,8 +25,10 @@ from fact.core.step_protocol import (
     OUTPUT_EVENT,
     PROGRESS_EVENT,
     RESULT_ENV,
+    USAGE_EVENT,
+    ModelCall,
 )
-from fact.core.types import RunOutput, WorkspaceHandle
+from fact.core.types import RunOutput, Usage, WorkspaceHandle
 from fact.worker.runners.base import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.runners.workspace_files import make_writable_and_retry
 from pydantic import ValidationError
@@ -134,15 +138,33 @@ class Events:
     outputs: list[RunOutput] = field(default_factory=list)
     notices: list[StepNotice] = field(default_factory=list)
     progress: list[str] = field(default_factory=list)
+    calls: list[ModelCall] = field(default_factory=list)  # the models it called, in order
     errors: list[str] = field(default_factory=list)
+
+    def usage(self) -> Usage:
+        """Return its model calls added up; the cost is unknown (None) once one call has none, or without a call."""
+        costs = [call.cost_usd for call in self.calls if call.cost_usd is not None]
+        return Usage(
+            tokens_in=sum(call.tokens_in for call in self.calls),
+            tokens_out=sum(call.tokens_out for call in self.calls),
+            cache_read_tokens=sum(call.cache_read_tokens for call in self.calls),
+            cache_write_tokens=sum(call.cache_write_tokens for call in self.calls),
+            cost_usd=math.fsum(costs) if costs and len(costs) == len(self.calls) else None,
+        )
+
+    def main_model(self) -> str | None:
+        """Return the model of the most calls, the latest on a tie, as a harness's; None when it reported none."""
+        counts = Counter(call.model for call in reversed(self.calls))  # the first counted wins a tie
+        return counts.most_common(1)[0][0] if counts else None
 
 
 def parse_events(text: str) -> Events:
     """
-    Parse the events file: one JSON object per line, each with one of `output`, `notify` or `progress`.
+    Parse the events file: one JSON object per line, each with one of `output`, `notify`, `progress` or `usage`.
 
     An `output` is a run output (`RunOutput`; its `key` defaults to its `output_type`), a `notify` a notification
-    (`StepNotice`: `title`, `body`, `link`), a `progress` a line of text. Blank lines are skipped.
+    (`StepNotice`: `title`, `body`, `link`), a `progress` a line of text, a `usage` what one
+    model call used (`ModelCall`). Blank lines are skipped.
     """
     events = Events()
     for number, line in enumerate(text.splitlines(), start=1):
@@ -157,7 +179,7 @@ def parse_events(text: str) -> Events:
 
 def _add(events: Events, event: Any) -> None:  # noqa: ANN401 - any JSON value, checked here
     if not isinstance(event, dict) or len(event) != 1:
-        msg = "an event is an object with one key: output, notify or progress"
+        msg = "an event is an object with one key: output, notify, progress or usage"
         raise TypeError(msg)
     ((event_name, value),) = event.items()
     if event_name == OUTPUT_EVENT:
@@ -169,6 +191,8 @@ def _add(events: Events, event: Any) -> None:  # noqa: ANN401 - any JSON value, 
         events.notices.append(StepNotice.model_validate(value))
     elif event_name == PROGRESS_EVENT:
         events.progress.append(str(value))
+    elif event_name == USAGE_EVENT:
+        events.calls.append(ModelCall.model_validate(value))
     else:
-        msg = f"unknown event {event_name!r}: output, notify or progress"
+        msg = f"unknown event {event_name!r}: output, notify, progress or usage"
         raise TypeError(msg)

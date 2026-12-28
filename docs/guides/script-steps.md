@@ -117,13 +117,39 @@ Each line is an object with one key:
 {"output": {"output_type": "deployment", "url": "https://..."}}
 {"notify": {"title": "...", "body": "...", "link": "https://..."}}
 {"progress": "uploading"}
+{"usage": {"model": "acme/judge-1.3", "tokens_in": 1200, "tokens_out": 40, "cache_read_tokens": 200, "cache_write_tokens": 0, "cost_usd": 0.0004}}
 ```
 
 - `output` records an output of the run. Its `key` defaults to its `output_type`.
 - `notify` sends a notification to a person.
 - `progress` is a line of the step's log. The last one becomes a passed step's summary.
+- `usage` says what one call of a model used ([below](#the-models-a-script-calls)).
 
-The file is read once the script has exited. Its outputs and notifications are kept whatever the outcome. A line that is none of these fails a step that would have passed.
+The file is read once the script has exited. Its outputs, notifications and usage are kept whatever the outcome. A line that is none of these fails a step that would have passed.
+
+### The models a script calls
+
+fact does not see the calls a script makes, so a script that calls a model appends one `usage` event per call. They count in the run's cost, Insights and the project's daily budget, as an agent's do.
+
+| Field | Meaning |
+| --- | --- |
+| `model` | Required. The model that answered, up to 100 characters |
+| `tokens_in` | Required. Every prompt token, those read from or written to a cache included |
+| `tokens_out`, `cache_read_tokens`, `cache_write_tokens` | 0 when left out |
+| `cost_usd` | What the call cost, in US dollars. Leave it out when you do not know it, never write 0 |
+
+No number is negative, and any other field is an error.
+
+fact adds the calls up on the step, whether it passed, failed, timed out or was stopped. The step shows the model of the most calls. One call without a cost makes the step's cost unknown, and the run counts it as such.
+
+Write the event as soon as the reply is read, before checking its content: a call whose answer you cannot use is billed too.
+
+```python
+reply = call_the_model(prompt)
+used = {"model": reply["model"], "tokens_in": reply["usage"]["input_tokens"], "cost_usd": reply["usage"]["cost"]}
+with Path(os.environ["FACT_EVENTS"]).open("a", encoding="utf-8") as events:
+    events.write(json.dumps({"usage": used}) + "\n")
+```
 
 ### Output and exit code
 

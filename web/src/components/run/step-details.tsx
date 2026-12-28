@@ -18,7 +18,7 @@ type Step = Schemas["StepOut"];
 
 // A step attempt's details, in its side panel (`step-panel.tsx`) and on its page on a narrow window (`step-page.tsx`):
 // status, timings, harness, provider and model (the main one that answered, else the one asked for, named apart where they
-// differ), the harness CLI's version when reported, cost, each model when several answered, an interactive turn's phase timings and outputs.
+// differ; a script's model alone), the harness CLI's version when reported, cost, each model when several answered, an interactive turn's phase timings and outputs.
 
 function Status({ step, now }: { step: Step; now: Date }) {
   const asked = askedModel(step);
@@ -37,6 +37,9 @@ function Status({ step, now }: { step: Step; now: Date }) {
           {[step.harness, step.provider, shownModel(step) ?? "default"].filter(Boolean).join(" · ")}
           {others && <span className="block text-xs text-muted-foreground">{others}</span>}
         </DetailRow>
+      )}
+      {!step.harness && step.served_model && (
+        <DetailRow term="Model">{step.served_model}</DetailRow>
       )}
       {asked && <DetailRow term="Model asked for">{asked}</DetailRow>}
       {step.harness_version && (
