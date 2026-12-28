@@ -13,7 +13,7 @@
   const GATE = { key: "#228", status: "waiting", state: "Waiting", time: "38m 10s", cost: "$1.20", ago: "38 min ago" };
   const gateNodes = (label, executor = "gate") => K.nodesOf([P("passed", 1260, 1, "$0.81")(0), P("passed", 190)(1), [label, executor, "waiting", 760, 1]]);
   const CI = { key: "#226", status: "running", state: "Running", time: "52m 30s", cost: "$0.96", ago: "52 min ago", prs: [{ n: 418, state: "open", repo: "atlas" }, { n: 77, state: "open", repo: "atlas-web" }] };
-  const MERGED = { key: "#214", status: "passed", state: "Succeeded", time: "38m 12s", cost: "$2.83", ago: "yesterday", ended: true, loops: [[1, 0, true]] };
+  const MERGED = { key: "#214", status: "passed", state: "Succeeded", time: "38m 12s", cost: "$2.83", ago: "yesterday", ended: true, loops: [[1, 0, true]], classified: true };
   const allPassed = done(P("passed", 840, 2, "$1.60"), P("passed", 180, 2), P("passed", 240, 1, "$0.52"), P("passed", 12), P("passed", 540), P("passed", 300), P("passed", 8));
 
   const RUNS = {
@@ -63,15 +63,20 @@
   const below = (state) => ({ "Add instruction open": instructionForm(), "Stop open": stopForm() })[state] ?? "";
 
   // ---- the sections under the graph ----
-  const sessions = (run) => K.stepsOf(K.ranNodes(run)).filter((s) => s.executor === "agent");
+  /** The classifier's script, which calls a model without a harness, among a classified run's steps once CI passed. */
+  const CLASSIFIER = ["Ask the classifier", "script", "passed", 3, 1, "&lt;$0.01"];
+  const withClassifier = (run, nodes) => (run.classified ? nodes.toSpliced(5, 0, CLASSIFIER) : nodes);
+  /** The steps that ran a model: the agents' sessions, and the classifier's script. */
+  const sessions = (run) => K.stepsOf(withClassifier(run, K.ranNodes(run))).filter((s) => s.executor === "agent" || s.executor === "script");
   /** What ran each session: Claude Code, or on a run of Pi (`pi`) a model on a provider, then several on its router. */
-  const ranOn = (run, i) => {
+  const ranOn = (run, i, s) => {
+    if (s.executor === "script") return ["subquadratic/subq-snap-1.3", ""];
     if (!run.pi) return ["claude-code / claude-opus-5-5", "asked for opus"];
     return ["pi / openrouter · z-ai/glm-5.4", i === 0 ? "" : "and 2 other models · asked for openrouter/auto-code"];
   };
   const usage = (run) => {
-    const ran = (i) => ranOn(run, i).map((said, at) => (at === 1 && said ? `<div class="cap">${said}</div>` : said)).join("");
-    const rows = sessions(run).map((s, i) => [s.label, s.attempt, ran(i), mono(K.dur(s.seconds)), mono(14 * s.attempt + 17), mono("118K"), mono("2.1K"), mono("1.4M"), mono("96K"), mono("21K"), mono(s.cost)]);
+    const ran = (s, i) => ranOn(run, i, s).map((said, at) => (at === 1 && said ? `<div class="cap">${said}</div>` : said)).join("");
+    const rows = sessions(run).map((s, i) => [s.label, s.attempt, ran(s, i), mono(K.dur(s.seconds)), ...(s.executor === "script" ? ["—", "—", "9.4K", "—", "—", "—"] : [14 * s.attempt + 17, "118K", "2.1K", "1.4M", "96K", "21K"]).map(mono), mono(s.cost)]);
     if (rows.length === 0) return sectionHead("Usage") + empty("clock", "No usage yet", "", "small");
     const cols = ["Stage", ["Attempt", "num"], "Harness and model", ["Duration", "num"], ["Turns", "num"], ["Peak context", "num"], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Cost", "num"]];
     return `<div class="stack">${sectionHead("Usage")}${table(cols, rows, { foot: ["Total", "", "", mono(run.time), "", mono("118K"), "", "", "", "", mono(run.cost)] })}</div>`;
@@ -80,10 +85,12 @@
   const usageCard = (run) => {
     const rows = sessions(run);
     if (rows.length === 0) return fold("Usage", "none yet", empty("clock", "No usage yet", "", "small"));
-    const tokens = `<dl class="fx-drows">${[["Uncached input", "2.1K"], ["Cache read", "1.4M"], ["Cache write", "96K"], ["Output", "21K"]].map(([k, v]) => `<div><dt>${k}</dt><dd>${mono(v)}</dd></div>`).join("")}</dl>`;
-    const item = (name, ran, turns, cost, time, open) => `<li><details${open ? " open" : ""}><summary><span class="x"><b>${name}</b><span class="sub">${ran ? `<span>${ran}</span>` : ""}<span>${turns} turns</span><span>peak 118K</span></span></span><span class="end"><b>${cost}</b>${time}</span>${icon("more")}</summary>${tokens}</details></li>`;
-    const items = rows.map((s, i) => item(s.attempt > 1 ? `${s.label}, attempt ${s.attempt}` : s.label, ranOn(run, i).filter(Boolean).join(" · "), 14 * s.attempt + 17, s.cost, K.dur(s.seconds), i === 0));
-    const total = item("Total", "", rows.reduce((sum, s) => sum + 14 * s.attempt + 17, 0), run.cost, run.time);
+    const columns = (...values) => `<dl class="fx-drows">${["Uncached input", "Cache read", "Cache write", "Output"].map((k, i) => [k, values[i]]).map(([k, v]) => `<div><dt>${k}</dt><dd>${mono(v)}</dd></div>`).join("")}</dl>`;
+    const tokens = columns("2.1K", "1.4M", "96K", "21K");
+    const item = (name, ran, turns, cost, time, open, used = tokens) => `<li><details${open ? " open" : ""}><summary><span class="x"><b>${name}</b><span class="sub">${ran ? `<span>${ran}</span>` : ""}${turns ? `<span>${turns} turns</span><span>peak 118K</span>` : ""}</span></span><span class="end"><b>${cost}</b>${time}</span>${icon("more")}</summary>${used}</details></li>`;
+    const turnsOf = (s) => (s.executor === "script" ? 0 : 14 * s.attempt + 17);
+    const items = rows.map((s, i) => item(s.attempt > 1 ? `${s.label}, attempt ${s.attempt}` : s.label, ranOn(run, i, s).filter(Boolean).join(" · "), turnsOf(s), s.cost, K.dur(s.seconds), i === 0, turnsOf(s) ? tokens : columns("9.4K", "—", "—", "—")));
+    const total = item("Total", "", rows.reduce((sum, s) => sum + turnsOf(s), 0), run.cost, run.time);
     return fold("Usage", `${rows.length} ${rows.length === 1 ? "session" : "sessions"}, ${run.cost}`, `<ul class="fx-ulist">${items.join("")}${total}</ul>`);
   };
 
@@ -143,7 +150,7 @@
     const off = offFor(state);
     const needs = GATES[state] ? K.needsCard(GATES[state], off) : "";
     const dry = state === "Dry run" ? callout("neutral", "info", "A dry run: it pushes nothing, opens no PR and asks no one. Its change is kept for the scorers.") : "";
-    const steps = `<div class="stack">${sectionHead("Steps")}${K.stepsTable(K.ranNodes(run), { ago: run.ago })}</div>`;
+    const steps = `<div class="stack">${sectionHead("Steps")}${K.stepsTable(withClassifier(run, K.ranNodes(run)), { ago: run.ago })}</div>`;
     return K.header(run, { off, below: below(state) }) + dry + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.graph(run, { to: ["run-step"] }) + steps + handoff(state) + usage(run) + scores(state) + details(run, state) + previous(state);
   }
   const notFound = () => page(pageHead("Not found") + empty("signpost", "There is no page here", "Wrong turn?", "page"), "narrow");
@@ -170,7 +177,7 @@
     const run = runOf(state);
     const needs = GATES[state] ? K.needsCard(GATES[state], offFor(state)) : "";
     const graph = ["Several PRs", "Resumed past its limit", "Stopped at its limit", "A checkpoint that warned"].includes(state);
-    const body = graph ? K.vgraph(run.nodes, ["run-step"]) : K.stepsList(run.nodes);
+    const body = graph ? K.vgraph(run.nodes, ["run-step"]) : K.stepsList(withClassifier(run, run.nodes));
     const tail = handoff(state, true) + usageCard(run) + scoresCard(state) + previousCard(state) + fold("Details", "standard", details(run, state));
     return banner(state) + phoneHead(run, state) + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.switcher(graph ? "Graph" : "Steps") + body + tail;
   }

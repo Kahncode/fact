@@ -28,7 +28,6 @@ if TYPE_CHECKING:
 
 NAME = "fact-runner"  # the Scheduled Task's and the systemd unit's name
 LABEL = "dev.sofact.runner"  # the LaunchAgent's label
-SERVICE_LOG = "run/runner-service.log"  # in the runner home
 OS_TIMEOUT_S = 60
 RESTART_PAUSE_S = 10  # between the runner's exit and its next start, as `RestartSec` and `ThrottleInterval`
 

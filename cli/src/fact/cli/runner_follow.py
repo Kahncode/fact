@@ -9,7 +9,7 @@ reports it drained (`fact.cli.generations`). Once the newest serves the API's ve
 
 import shutil
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -27,7 +27,6 @@ from fact.cli.generations import Generations
 from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.public_temporal import read_public, resolved, temporal_env
 from fact.cli.relaunch import SelfRestart
-from fact.cli.runner_home import Home
 from fact.cli.runner_home_status import status_lines
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, run_all
 from fact.cli.upgrade_served import UpgradeServed, credential
@@ -36,6 +35,7 @@ from fact.cli.worker_pins import prepare_version
 from fact.core.factory_sha import FACTORY_SHA_VAR, factory_sha
 from fact.core.generations import Generation
 from fact.core.runner_auth import runner_env, runner_headers
+from fact.core.runner_home_files import Home
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, config_file, reads_runner_home
 
 
@@ -141,8 +141,11 @@ def _supervise(  # noqa: PLR0913
 ) -> int:
     log, packaged = _log, in_version or not runs_from_checkout()
     run_dir = RunDir(settings.data_dir / "run")
-    headers = runner_headers(settings, machine_id)
-    in_use = partial(drainage.versions_in_use, settings, headers=headers)
+    told = credential(settings, machine_id)  # each call's headers, with the tokens of the pools it serves by then
+
+    def in_use(versions: Sequence[drainage.Version]) -> drainage.InUseAnswer:
+        return drainage.versions_in_use(settings, versions, headers=told())
+
     repo: Path | None = None  # the repository the factory pins are worktrees of: none for venvs
     if packaged:  # each version a venv of the four packages: no clone of fact
         prepare: Callable[[str], Path] = partial(version_venvs.install, settings, uv=uv)
@@ -170,7 +173,9 @@ def _supervise(  # noqa: PLR0913
         repo = REPO_ROOT  # the checkout it runs from, never a clone
         prepare = partial(prepare_version, settings, uv=uv, repo=repo)
     with (
-        httpx.Client(base_url=settings.api_url, headers=headers, timeout=HTTP_TIMEOUT_S) as http,
+        httpx.Client(
+            base_url=settings.api_url, headers=runner_headers(settings, machine_id), timeout=HTTP_TIMEOUT_S
+        ) as http,
         httpx.Client(base_url=settings.api_url, timeout=HTTP_TIMEOUT_S) as bare,  # each call gives its headers
     ):
         follower = ApiFollower(
@@ -188,13 +193,12 @@ def _supervise(  # noqa: PLR0913
         except PinError as exc:
             typer.echo(f"error: {exc}", err=True)
             return 1
-        told = credential(settings, machine_id)
         served = UpgradeServed(settings, http=bare, headers=told, follower=follower, workers=workers, log=log)
         restarters: list[Restarter] = [follower, workers, served]
         if packaged:
             restarters.insert(0, _version_restart(settings, log, launcher=launcher, in_version=in_version))
         machine = _machine(packaged=packaged, repo=repo, in_version=in_version)
-        sweep = leftovers.pass_of(settings, machine, headers=headers, log=log)
+        sweep = leftovers.pass_of(settings, machine, headers=told, log=log)
         restarters.append(DrainedCleanup(workers=workers, run_dir=run_dir, sweep=sweep, log=log))
         return run_all(specs, run_dir, chain(*restarters), workers.exited)
 

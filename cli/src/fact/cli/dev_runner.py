@@ -8,17 +8,20 @@ pool and its token are there; until then it says once what is missing, and a gen
 counts as started: it holds up no upgrade.
 
 The runner reads its pools itself, from the `fact.local.yaml` and `.env` of the checkout it runs from (its pin's copies,
-`fact.cli.use.copy_to_pins`), and again as soon as one changes (`fact.worker.runner_config`). None is given in its
-environment, which would win over those files at each later read: a pool joined later would need a restart.
+`fact.core.dev_home_files.copy_to_pins`), and again as soon as one changes (`fact.worker.runner_config`). None is given in its
+environment, which would win over those files at each later read: a pool joined later would need a restart. It is told
+the checkout `fact dev` was started in, where it removes a pool whose token is revoked.
 """
 
 from collections.abc import Callable
+from pathlib import Path
 
 import yaml
 from fact.core import generations
+from fact.core.dev_home_files import DEV_CHECKOUT_VAR
 from fact.core.generations import Generation
 from fact.core.runner_auth import API_URL_VAR, token_problem
-from fact.core.settings import Settings
+from fact.core.settings import REPO_ROOT, Settings
 
 NO_POOLS = (
     "no runner: no pool is joined. In a project's Settings, Runners, press Connect a runner and run the command it "
@@ -29,8 +32,9 @@ NO_POOLS = (
 class DevRunner:
     """What `fact dev`'s runner starts with, asked before each start; None until it has a pool to serve."""
 
-    def __init__(self, settings: Settings, log: Callable[[str], None]) -> None:
+    def __init__(self, settings: Settings, log: Callable[[str], None], checkout: Path = REPO_ROOT) -> None:
         self._settings, self._log = settings, log
+        self._checkout = checkout  # the one `fact dev` was started in, whose files its runner's pools are in
         self._said = ""  # the last problem logged, so a wait is said once
 
     def prepare(self, generation: Generation | None) -> Callable[[], dict[str, str] | None]:
@@ -57,4 +61,4 @@ class DevRunner:
             return NO_POOLS, None
         if problem := token_problem(fresh):
             return f"no runner: {problem}", None
-        return "", {API_URL_VAR: fresh.api_url}
+        return "", {API_URL_VAR: fresh.api_url, DEV_CHECKOUT_VAR: str(self._checkout)}

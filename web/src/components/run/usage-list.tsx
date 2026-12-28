@@ -46,8 +46,8 @@ function Item({ row }: { row: StepRow | RouteRow }) {
             <span className="block font-medium wrap-anywhere">{nameOf(row)}</span>
             <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
               {ran && <span className="wrap-anywhere">{ran}</span>}
-              <span>{count(usage.turns)} turns</span>
-              <span>peak {count(usage.peakContext)}</span>
+              {usage.turns !== null && <span>{count(usage.turns)} turns</span>}
+              {usage.peakContext !== null && <span>peak {count(usage.peakContext)}</span>}
             </span>
           </span>
           <span className="shrink-0 text-right">

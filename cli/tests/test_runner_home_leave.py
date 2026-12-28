@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from fact.cli import runner_home_commands
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.main import app
 from fact.core.runner_home import HEARTBEATS_SUBDIR
@@ -43,9 +42,7 @@ def test_leave_revokes_the_pools_token_through_the_api_and_removes_it(home: Path
 
 
 @pytest.mark.usefixtures("started")
-def test_leave_refuses_while_the_pool_has_runs_unless_forced(
-    home: Path, api: StandInApi, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_leave_refuses_while_the_pool_has_runs_unless_forced(home: Path, api: StandInApi) -> None:
     _join("--pool", "acme/docker", "--token", "tok-acme")
     beat = {
         "sent_at": datetime.now(UTC).isoformat(),
@@ -55,9 +52,6 @@ def test_leave_refuses_while_the_pool_has_runs_unless_forced(
     }
     (home / HEARTBEATS_SUBDIR).mkdir(parents=True)
     (home / HEARTBEATS_SUBDIR / "source.json").write_text(json.dumps(beat), encoding="utf-8")
-    monkeypatch.setattr(
-        runner_home_commands, "wait_dropped", lambda *_a, **_k: None
-    )  # the runner would drop it at its read
     lock = DevLock(home / LOCK_NAME)
     lock.acquire()
     try:
@@ -73,7 +67,6 @@ def test_leave_refuses_while_the_pool_has_runs_unless_forced(
         lock.release()
     assert forced.exit_code == 0, forced.output
     assert "ends its 1 run(s) going on (r-1)" in forced.output
-    assert "Waiting for the runner to drop acme/docker...\n" in forced.output
     assert api.revoked == ["tok-acme"]
 
 

@@ -140,7 +140,7 @@ def _supervise(  # noqa: PLR0913
     retention = NamespaceRetention(settings, temporal_endpoint(settings), log)
     built_ui = [settings.api_url] if checkout is not None else []  # its cookie is the API host's, not Vite's
     sign_in = SignInLink(settings, log, origins=[ui_url(), *built_ui])
-    runner = DevRunner(settings, log)
+    runner = DevRunner(settings, log, source)
     if checkout is None:
         commands = build_commands(settings, temporal_exe, prepare_runner=runner.prepare(None))
         return run_all(commands, run_dir(settings), chain(retention, sign_in))

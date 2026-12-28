@@ -11,8 +11,8 @@ workflows not running here, `serving_holds.py`, then also its `serving_state`), 
 runs signs in for the pool (`sign_ins_held`, read at each heartbeat, never a value). No usage: usage never stops a runner's slots,
 it pauses its pools in the factory. After each agent step it
 hands the windows the step's stream reported to the watch and advertises at once. An API out of reach is logged.
-Each heartbeat is also written to `record` (`<data_dir>/run/heartbeats/<generation>.json`, with when it was sent and
-whether the API took it), which `fact runner status` reads, with the names of the secrets each pool's `Script` steps
+A runner left with no pool sends none. Each heartbeat is also written to `record`
+(`<data_dir>/run/heartbeats/<generation>.json`, with when it was sent, whether the API took it, and why it refused it), which `fact runner status` reads, with the names of the secrets each pool's `Script` steps
 need and the machine lacks (`script_secrets_missing`, in that file alone). Nothing here is a run's state.
 
 Of the worker generations alive on one machine, only one advertises (`machine_generations.py`): an older one sends no
@@ -24,6 +24,7 @@ their runs under their pools.
 import json
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
@@ -113,27 +114,28 @@ class Advertiser:
     async def beat(self) -> None:
         if not self._advertises():
             return
-        body, ok = self.heartbeat(), False
+        if not self._slots:  # its last pool left, or was revoked: nothing to advertise until one is joined
+            if self._record is not None:
+                self._record.unlink(missing_ok=True)
+            return
+        body, ok, refused = self.heartbeat(), False, None
         try:
             response = await self._http.put(self._base + "/runner/heartbeat", json=body)
             response.raise_for_status()
             ok = True
         except httpx.HTTPError as exc:
             log.warning("runner_report_failed", what="heartbeat", error=str(exc))
-        self._write(body, ok=ok)
+            refused = refusal_of(exc)
+        self._write(body, ok=ok, refused=refused)
 
-    def _write(self, body: dict[str, Any], *, ok: bool) -> None:
+    def _write(self, body: dict[str, Any], *, ok: bool, refused: str | None) -> None:
         if self._record is None:
             return
-        try:
-            pools = [
-                {**p, "script_secrets_missing": list(lacking)} if (lacking := self.scripts_missing(p["pool"])) else p
-                for p in body["pools"]
-            ]
-            sent = {"sent_at": datetime.now(UTC).isoformat(), "ok": ok, **body, "pools": pools}
-            write_whole(self._record, json.dumps(sent))
-        except OSError as exc:
-            log.warning("runner_heartbeat_unwritten", error=str(exc))
+        pools = [
+            {**p, "script_secrets_missing": list(lacking)} if (lacking := self.scripts_missing(p["pool"])) else p
+            for p in body["pools"]
+        ]
+        write_record(self._record, {**body, "pools": pools}, ok=ok, refused=refused)
 
     async def after_step(self, usage: SubscriptionUsage, refusal: Refusal | None = None) -> None:
         """After an agent step: give the watch the windows its stream reported and its refusal, and advertise at once."""
@@ -153,6 +155,29 @@ class Advertiser:
             except Exception:  # a bug here must not stop the heartbeats: the pool would lose this runner
                 log.exception("runner_heartbeat_failed")
             await self.woken.sleep(HEARTBEAT_S)
+
+
+def refusal_of(exc: httpx.HTTPError) -> str | None:
+    """Return the API's refusal of the runner's credential (401, 403), as it said it; None for any other failure."""
+    if not isinstance(exc, httpx.HTTPStatusError):
+        return None
+    response = exc.response
+    if response.status_code not in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}:
+        return None
+    try:
+        detail = response.json()["detail"]
+    except ValueError, KeyError, TypeError:
+        detail = response.reason_phrase
+    return f"{response.status_code}, {detail}"
+
+
+def write_record(record: Path, body: dict[str, Any], *, ok: bool, refused: str | None = None) -> None:
+    """Write a heartbeat's `body` where `fact runner status` reads it: whether the API took it, or why it refused it."""
+    sent = {"sent_at": datetime.now(UTC).isoformat(), "ok": ok, "refused": refused, **body}
+    try:
+        write_whole(record, json.dumps(sent))
+    except OSError as exc:
+        log.warning("runner_heartbeat_unwritten", error=str(exc))
 
 
 def _open_slots(slots: Slots, elsewhere: Mapping[str, set[str]]) -> int:

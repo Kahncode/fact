@@ -14,13 +14,32 @@ from pydantic import BaseModel, ConfigDict, Field
 INPUT_ENV = "FACT_INPUT"  # a JSON file holding the step's input
 CONTEXT_ENV = "FACT_CONTEXT"  # a JSON file holding the run context (`RunContext`), the framework's, never the input's
 RESULT_ENV = "FACT_RESULT"  # where the script writes its JSON result, validated against the step's output model
-EVENTS_ENV = "FACT_EVENTS"  # an append-only JSON-lines file: outputs, notifications and progress
+EVENTS_ENV = "FACT_EVENTS"  # an append-only JSON-lines file: outputs, notifications, progress and model usage
 PASSED_EXIT = 0
 NEEDS_HUMAN_EXIT = 2  # any other exit code: the step failed
 # `{"output": {"output_type": "deployment", "url": "..."}}`: a run output, `key` defaults to `output_type`
 OUTPUT_EVENT = "output"
 NOTIFY_EVENT = "notify"  # `{"notify": {"title": "...", "body": "...", "link": "..."}}`: a notification
 PROGRESS_EVENT = "progress"  # `{"progress": "..."}`: a line for the step's log
+USAGE_EVENT = "usage"  # `{"usage": {"model": "...", "tokens_in": 1200, "cost_usd": 0.0004}}`: one model call's usage
+
+
+class ModelCall(BaseModel):
+    """
+    What one call of a model used, as the script that made it reports it (a `usage` event).
+
+    `tokens_in` is every prompt token, the cache counts part of it, as in `fact.core.types.Usage`. A call without a
+    `cost_usd` has an unknown cost, never 0. A field it does not know is refused: a misspelled cost would be lost.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    model: str = Field(min_length=1, max_length=100)  # `steps.served_model`'s length
+    tokens_in: int = Field(ge=0)
+    tokens_out: int = Field(default=0, ge=0)
+    cache_read_tokens: int = Field(default=0, ge=0)
+    cache_write_tokens: int = Field(default=0, ge=0)
+    cost_usd: float | None = Field(default=None, ge=0, allow_inf_nan=False)
 
 
 class TaskContext(BaseModel):
@@ -82,5 +101,6 @@ def contract() -> dict[str, Any]:
             OUTPUT_EVENT: RunOutput.model_json_schema(),
             NOTIFY_EVENT: StepNotice.model_json_schema(),
             PROGRESS_EVENT: {"type": "string"},
+            USAGE_EVENT: ModelCall.model_json_schema(),
         },
     }

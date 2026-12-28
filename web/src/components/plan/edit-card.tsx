@@ -1,37 +1,52 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { taskQuery } from "@/api/task-queries";
 import { TaskLink } from "@/components/links";
 import { CardBadge, ReadyToggle, type CardText } from "@/components/plan/card-parts";
-import { Chips, OpenButton, Opened, Shell, type CardProps } from "@/components/plan/proposal-cards";
-import { lineDiff, type TaskEdit } from "@/lib/proposal";
+import {
+  CardDetails,
+  Chips,
+  Opened,
+  Shell,
+  type CardProps,
+} from "@/components/plan/proposal-cards";
+import { lineDiff, type DiffLine, type TaskEdit } from "@/lib/proposal";
 import { isMarkedReady } from "@/lib/task-labels";
 import { cn } from "@/lib/utils";
 
-// A card of the Tasks tab for an edit of an existing task: its old title struck through, a collapsible diff of its
-// body against the task as its tracker has it now, and the same toggle, chips and actions as a task to create.
+// A card of the Tasks tab for an edit of an existing task: its old title struck through, the same toggle,
+// chips and actions as a task to create, and its details, where a changed body is its diff against the task as its
+// tracker has it now, the lines it adds and removes counted on the closed row.
 
-function BodyDiff({ before, after }: { before: string; after: string }) {
+const LINE_CLASSES = {
+  added: "bg-status-passed/14",
+  removed: "bg-status-failed/12 text-muted-foreground line-through",
+  same: "",
+} as const;
+
+/** The whole body as its source, its added lines on a green tint, its removed ones struck through on a red one. */
+function BodyDiff({ lines }: { lines: DiffLine[] }) {
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-xs text-sage-ink">Body diff</summary>
-      <pre className="mt-1 overflow-x-auto rounded-md bg-paper-sunken p-2 font-mono text-xs">
-        {lineDiff(before, after).map((line, index) => (
-          <div
-            // a diff's lines repeat: their place is their identity
-            key={index}
-            className={cn(
-              line.change === "added" && "text-status-passed",
-              line.change === "removed" && "text-status-failed",
-            )}
-          >
-            {line.change === "added" ? "+ " : line.change === "removed" ? "- " : "  "}
-            {line.text}
-          </div>
-        ))}
-      </pre>
-    </details>
+    <div className="text-sm wrap-anywhere whitespace-pre-wrap">
+      {lines.map((line, index) => (
+        // a diff's lines repeat: their place is their identity
+        <div key={index} className={cn("rounded-sm px-1.5", LINE_CLASSES[line.change])}>
+          {line.text || " "}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** How many lines of the body an edit adds and removes, on the closed Details row. */
+function BodyStat({ lines }: { lines: DiffLine[] }) {
+  const count = (change: DiffLine["change"]) =>
+    lines.filter((line) => line.change === change).length;
+  return (
+    <span className="flex gap-1.5 font-mono text-xs">
+      <span className="text-status-passed">+{count("added")}</span>
+      <span className="text-status-failed">−{count("removed")}</span>
+    </span>
   );
 }
 
@@ -60,11 +75,15 @@ export function EditCard({
   onChange: (change: Partial<TaskEdit>) => void;
   onRemove: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const current = useQuery(taskQuery(project, edit.key)).data;
   const body = edit.body ?? current?.body ?? "";
   const criteria = edit.acceptance_criteria ?? current?.acceptance_criteria ?? [];
   const title = edit.title ?? current?.title ?? edit.key;
+  const retitled = edit.title && current && current.title !== edit.title;
+  const bodyLines =
+    edit.body != null && current && edit.body !== current.body
+      ? lineDiff(current.body, edit.body)
+      : undefined;
   const ready = edit.ready ?? (current ? isMarkedReady(current) : false);
   const labels = [...(edit.add_labels ?? []), ...(edit.remove_labels ?? []).map((l) => `-${l}`)];
   return (
@@ -72,31 +91,25 @@ export function EditCard({
       <div className="flex flex-wrap items-center gap-2">
         <CardBadge badge="edited" />
         <TaskLink project={project} taskKey={edit.key} />
-        <span className="flex min-w-0 flex-1 flex-wrap gap-x-2 font-medium max-lg:basis-40">
-          {edit.title && current && current.title !== edit.title && (
-            <s className="text-muted-foreground">{current.title}</s>
-          )}
-          <span>{title}</span>
-        </span>
-        <ReadyToggle
-          ready={ready}
-          disabled={!editable || pending}
-          onChange={(value) => {
-            onChange({ ready: value });
-          }}
-        />
+        <div className="ml-auto">
+          <ReadyToggle
+            ready={ready}
+            disabled={!editable || pending}
+            onChange={(value) => {
+              onChange({ ready: value });
+            }}
+          />
+        </div>
       </div>
+      <p className="flex flex-wrap gap-x-2 font-medium wrap-anywhere">
+        {retitled && <s className="text-status-failed">{current.title}</s>}
+        <span className={cn(retitled && "text-status-passed")}>{title}</span>
+      </p>
       <Chips task={{ labels, priority: edit.priority, depends_on: edit.depends_on }} />
-      {edit.body != null && current && <BodyDiff before={current.body} after={edit.body} />}
-      <OpenButton
-        open={open}
-        onToggle={() => {
-          setOpen(!open);
-        }}
-      />
-      {open && (
+      <CardDetails value={bodyLines && <BodyStat lines={bodyLines} />}>
         <Opened
           text={{ title, body, criteria }}
+          bodyDiff={bodyLines && <BodyDiff lines={bodyLines} />}
           editable={editable}
           // the form starts from the task as its tracker has it: until that is read, a save would blank it
           canEdit={current !== undefined}
@@ -109,7 +122,7 @@ export function EditCard({
           }}
           onRemove={onRemove}
         />
-      )}
+      </CardDetails>
     </Shell>
   );
 }

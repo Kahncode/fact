@@ -20,7 +20,7 @@ from fact.cli.runner_follow import already_running, follow_api, launched_env, ru
 from fact.cli.supervisor import INTERRUPTED
 from fact.cli.use import PinError, venv_python
 from fact.core.runner_auth import API_URL_VAR, NO_POOL, runner_env, token_problem
-from fact.core.settings import Settings, get_settings, reads_runner_home
+from fact.core.settings import Settings, config_file, get_settings, reads_runner_home
 
 
 def run_runner(  # noqa: PLR0913 - the command line's options
@@ -62,15 +62,17 @@ def run_runner(  # noqa: PLR0913 - the command line's options
 
 
 def _runner_settings(api: str | None, pools: list[str], tokens: list[str]) -> Settings:
-    """Return the settings with the command line's API and pools; exit 2 on pools and tokens that do not pair up."""
+    """Return the settings with the command line's API and pools; exit 2 on pools and tokens that do not pair up, or no pool."""
     try:
         settings = with_credential(get_settings(), api, pools, tokens)
     except ValueError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(2) from None
     if not settings.runner.pools:
-        typer.echo(f"error: {NO_POOL}", err=True)
-        raise typer.Exit(2)
+        if not (reads_runner_home() and config_file().is_file()):
+            typer.echo(f"error: {NO_POOL}", err=True)
+            raise typer.Exit(2)
+        typer.echo("No pool is joined: the runner waits for `fact runner join`.")  # its last one left, or was revoked
     if problem := token_problem(settings):
         typer.echo(f"error: {problem}", err=True)
         raise typer.Exit(2)

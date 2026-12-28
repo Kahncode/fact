@@ -127,7 +127,7 @@ Plan or Chat on a task opens the same page. The panel shows once the chat has a 
 **The panel** has two tabs:
 
 - **Spec**: the commit's subject, then the files the session changed against the default branch, each with its diff.
-- **Tasks**: the proposed tasks as cards, with their dependencies, labels and priority. Each is marked new or edited (its old title struck through) and has a planned or ready toggle. A card opens to its body and acceptance criteria, with Edit, Ask the planner about this and Remove.
+- **Tasks**: the proposed tasks as cards, with their dependencies, labels and priority. Each is marked new or edited (its old title struck through) and has a planned or ready toggle. A card's Details row opens its body and acceptance criteria (an edit's changed body as a diff, its added and removed lines counted on the row), with Edit, Ask the planner about this and Remove.
 
 The person's edits to a proposed task are stored in the proposal and reach the agent on its next turn.
 

@@ -28,6 +28,8 @@ from fact.core.settings import CONFIG_VAR, Settings, config_file, pool_token, re
 
 MACHINE_HEADER = "X-Fact-Machine-Id"
 POOL_TOKENS_HEADER = "X-Fact-Pool-Tokens"  # the runner's other pools' tokens, beside its Bearer one
+# in the API's answer: the pools whose tokens the call carried and are revoked (`<project>/<pool>`, comma-separated)
+REVOKED_POOLS_HEADER = "X-Fact-Revoked-Pools"
 API_URL_VAR = "FACT_API__URL"
 RUNNER_POOLS_VAR = "FACT_RUNNER__POOLS"  # `runner.pools` as JSON, tokens resolved: how a child runner gets them
 # the factory's own secrets a runner never holds: the GitHub App key (or its path) and the service token
@@ -73,6 +75,16 @@ def runner_headers(settings: Settings, machine_id: str | None = None) -> dict[st
     if len(tokens) > 1:
         headers[POOL_TOKENS_HEADER] = ",".join(tokens[1:])
     return headers
+
+
+def serves_a_pool(headers: Mapping[str, str]) -> bool:
+    """Whether a runner's `headers` (`runner_headers`) carry a pool token: without one, the API refuses its calls."""
+    return "Authorization" in headers
+
+
+def revoked_pools(headers: Mapping[str, str]) -> list[str]:
+    """Return the pools an answer's `headers` name as those of revoked tokens of the call (`REVOKED_POOLS_HEADER`)."""
+    return [pool for pool in headers.get(REVOKED_POOLS_HEADER, "").split(",") if pool]
 
 
 def runner_env(settings: Settings) -> dict[str, str]:

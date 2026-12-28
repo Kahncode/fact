@@ -3,12 +3,12 @@ import { apiDate } from "@/lib/format";
 
 // A run's usage per step attempt and its totals: this mirrors
 // `fact.core.step_usage` line for line, and both are tested against the same case (`src/test/usage-case.json`), so the
-// run page and Insights never disagree. A cost neither reported by the harness nor estimated (Codex's) is null (unknown),
-// never 0, left out of the totals, which count the agent steps missing one.
+// run page and Insights never disagree. A cost neither reported by the harness or the script nor estimated (Codex's) is null (unknown),
+// never 0, left out of the totals, which count the steps that ran a model without one.
 
 type Step = Schemas["StepOut"];
 
-/** The route of a step without an agent. */
+/** The route of a step that ran no model. */
 export const NONE = "—";
 
 /** One step attempt's usage, or (from `total`) several summed, `attempt` then being their count. */
@@ -16,7 +16,7 @@ export interface Usage {
   stage: string;
   name: string | null;
   attempt: number;
-  /** `harness / model` (`route`), or `—` for a step without an agent. */
+  /** `harness / model` (`route`), or `—` for a step that ran no model. */
   route: string;
   /** Wall time in seconds; null while the step has not ended. */
   durationS: number | null;
@@ -32,7 +32,7 @@ export interface Usage {
   turns: number | null;
   /** The input of the session's largest turn; for a total, the largest step's. */
   peakContext: number | null;
-  /** For totals: the agent steps whose cost is null. */
+  /** For totals: the steps that ran a model and whose cost is null. */
   unknownCosts: number;
 }
 
@@ -127,7 +127,7 @@ export function freshIn(usage: Usage): number {
   return Math.max(usage.tokensIn - usage.cacheRead - usage.cacheWrite, 0);
 }
 
-/** An agent step, or any step that reported tokens or a cost: the rows of the usage tables. */
+/** A step that ran a model, or any that reported tokens or a cost: the rows of the usage tables. */
 export function hasUsage(usage: Usage): boolean {
   return usage.route !== NONE || usage.tokensIn > 0 || usage.tokensOut > 0 || usage.cost !== null;
 }
@@ -157,7 +157,7 @@ export function total(steps: readonly Usage[], stage = "Total"): Usage {
   };
 }
 
-/** The agent steps grouped by `harness / model`, in the order each route first ran. */
+/** The steps that ran a model grouped by `harness / model`, in the order each route first ran. */
 export function byRoute<T extends Usage>(steps: readonly T[]): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const usage of steps) {
@@ -182,5 +182,5 @@ export const USAGE_HINTS = {
   cacheWrite:
     "New input written to the cache, billed at the cache write rate. Summed over every turn.",
   output: "The tokens the model wrote. Summed over every turn.",
-  cost: "At API prices, even on a subscription: what the harness reported or, for Codex, which reports tokens only, their price at OpenAI's published rates. A cost fact cannot know is unknown, never $0: a total adds the known costs and counts the unknown ones.",
+  cost: "At API prices, even on a subscription: what the harness or the script reported or, for Codex, which reports tokens only, their price at OpenAI's published rates. A cost fact cannot know is unknown, never $0: a total adds the known costs and counts the unknown ones.",
 } as const;

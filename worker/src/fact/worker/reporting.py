@@ -68,8 +68,8 @@ class StepContext:
         self._log_file = log_path.open("a", encoding="utf-8", newline="\n", buffering=1)
         self.result: StepResult | None = None  # set by `finish`; final (with `log_ref`) after the block ends
         self.transcript_ref: str | None = None  # set by `attach_transcript`; kept even if the body raises
-        # the usage reported so far (a whole session's, or a cut-short session's messages), recorded if the body
-        # raises or never calls `finish`
+        # the usage reported so far (a whole session's, or a cut-short session's messages), recorded by a `finish`
+        # given none, also when the body raises or never calls it
         self.reported_usage: Usage | None = None
         self.live: asyncio.Task[None] | None = None  # sends the log and transcript while the step runs
         self.live_output: LiveOutput | None = None  # what `live` runs; a final upload retires its key from it
@@ -77,7 +77,7 @@ class StepContext:
         self.pushed_secrets: list[PushFinding] = []  # betterleaks' findings in what the step pushed (`git_push`)
         # scrubs the secrets the step's command was given out of its log and result (`fact.worker.secrets`)
         self.held: Held = {}
-        self.runtime = StepRuntime()  # an agent step's: what ran behind its harness and model
+        self.runtime = StepRuntime()  # what ran behind an agent step's harness, or the model a script called
 
     def scrub(self, text: str) -> str:
         return scrub_held(text, self.held)
@@ -152,12 +152,12 @@ class StepContext:
         outputs: dict[str, Any] | None = None,
         usage: Usage | None = None,
     ) -> None:
-        """Record the step's outcome, scrubbed of the secrets its command was given; sent when the block ends."""
+        """Record the outcome, scrubbed of its command's secrets; without `usage`, with what was reported so far."""
         self.result = StepResult(
             outcome=outcome,
             summary=limit_text(self.scrub(summary), SUMMARY_MAX_BYTES),
             outputs=self.scrub_data(outputs or {}),
-            usage=usage or Usage(),
+            usage=usage or self.reported_usage or Usage(),
         )
 
     def warn(self, warning: str) -> None:
@@ -239,12 +239,12 @@ class StepReporter(StepApi):
                     ctx.log(f"step {cancelled.message}")
                     ctx.log(cancelled.detail)
                     log.warning("step_cancelled", outcome=cancelled.outcome, detail=cancelled.detail)
-                    ctx.finish(cancelled.outcome, cancelled.message, usage=ctx.reported_usage)
+                    ctx.finish(cancelled.outcome, cancelled.message)
                     raise
                 except BaseException as exc:
                     error = limit_text(f"{type(exc).__name__}: {exc}", SUMMARY_MAX_BYTES)
                     ctx.log(f"step failed: {error}")
-                    ctx.finish(StepOutcome.FAILED_ERROR, error, usage=ctx.reported_usage)
+                    ctx.finish(StepOutcome.FAILED_ERROR, error)
                     raise
                 finally:
                     await self._finalize(ctx, started)
@@ -268,7 +268,7 @@ class StepReporter(StepApi):
             await asyncio.wait([ctx.live])
         if ctx.result is None:
             ctx.log("step ended without reporting an outcome")
-            ctx.finish(StepOutcome.FAILED_ERROR, "Step ended without reporting an outcome", usage=ctx.reported_usage)
+            ctx.finish(StepOutcome.FAILED_ERROR, "Step ended without reporting an outcome")
         if ctx.scrubbed:
             ctx.warn(scrub_warning(ctx.scrubbed))
         if ctx.pushed_secrets:

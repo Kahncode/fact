@@ -16,6 +16,7 @@ from typing import Any
 
 from fact.api.mirror.issue import TRUSTED
 from fact.api.run_predicates import MergedBy, merged_by
+from fact.api.unknown_costs import has_unknown_cost
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun, BenchmarkTask
 from fact.core.comparisons import Comparison, ComparisonTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
@@ -248,7 +249,7 @@ def recompute_totals(session: Session) -> None:
         run.cache_read_tokens = sum(s.cache_read_tokens or 0 for s in finished)
         run.cache_write_tokens = sum(s.cache_write_tokens or 0 for s in finished)
         run.cost_usd = sum((s.cost_usd for s in finished if s.cost_usd is not None), start=0)
-        run.cost_unknown_steps = sum(1 for s in finished if s.harness is not None and s.cost_usd is None)
+        run.cost_unknown_steps = sum(1 for s in finished if has_unknown_cost(s))
 
 
 def _machine_seconds(step: Step) -> float:

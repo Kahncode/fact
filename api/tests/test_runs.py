@@ -213,15 +213,25 @@ async def test_an_unreported_cost_stays_null_and_is_counted_not_guessed(client: 
     assert (detail["cache_read_tokens"], detail["cache_write_tokens"]) == (120, 60)
 
 
-async def test_a_step_without_a_harness_has_no_cost(client: AsyncClient) -> None:
+@pytest.mark.parametrize(
+    ("used", "cost", "unknown"),
+    [
+        ({"cost_usd": None}, "0", 0),  # it ran no model: no cost to know
+        ({"cost_usd": None, "served_model": "acme/judge", "tokens_in": 1200}, "0", 1),
+        ({"cost_usd": "0.0004", "served_model": "acme/judge", "tokens_in": 1200}, "0.0004", 0),
+    ],
+    ids=["no-model", "unknown", "known"],
+)
+async def test_a_step_without_a_harness_owes_a_cost_once_it_ran_a_model(
+    client: AsyncClient, used: dict[str, Any], cost: str, unknown: int
+) -> None:
     run = await _make_run(client)
-    body = {"stage_id": "checks", "executor": "shell", "started_at": T0.isoformat()}
+    body = {"stage_id": "classifier", "executor": "shell", "started_at": T0.isoformat()}
     step = (await client.post(f"/api/v1/runs/{run['id']}/steps", json=body)).json()
     assert step["cost_usd"] is None
-    await client.patch(f"/api/v1/steps/{step['id']}", json={"status": "finished", "cost_usd": None})
+    await client.patch(f"/api/v1/steps/{step['id']}", json={"status": "finished", **used})
     detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
-    assert detail["cost_unknown_steps"] == 0  # only agent steps owe a cost
-    assert Decimal(detail["cost_usd"]) == 0
+    assert (Decimal(detail["cost_usd"]), detail["cost_unknown_steps"]) == (Decimal(cost), unknown)
 
 
 async def test_a_step_records_the_instructions_its_session_received(client: AsyncClient) -> None:

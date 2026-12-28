@@ -26,7 +26,7 @@ Only one generation's runner advertises the machine's capacity to the API: the n
 
 ### Starting a generation
 
-A new record comes with `<id>.starting`. The runner removes it once its versions are current. Under `fact dev` with no pool to serve ([the factory CLI](factory-cli.md), Its runner's pools), the supervisor removes it, so a factory without a runner still upgrades.
+A new record comes with `<id>.starting`. The runner removes it once its versions are current, or at once when it starts with no pool and waits for one. Under `fact dev` with no pool to serve ([the factory CLI](factory-cli.md), Its runner's pools), the supervisor removes it, so a factory without a runner still upgrades.
 
 A newest generation whose worker exits before that has failed to start. It is deleted, so the one before stays current, and the next check tries again.
 
@@ -34,7 +34,7 @@ A newest generation whose worker exits before that has failed to start. It is de
 
 The newest generation always runs. An older one runs while one of its versions, its replaced config versions and the built-in workflows' included, is current, ramping or draining in Temporal, or has an open workflow of any sort pinned to it (a run, a chat, a hook). Every supervisor asks every 15 s, by the rules of `fact.core.version_drainage`. Each version is asked within its own 10 s, eight at a time, so many generations make the check longer, never "cannot tell".
 
-`fact dev` asks Temporal itself. A runner whose Temporal connection uses a JWT (`temporal.jwt`) asks the API, `POST /api/v1/runner/versions-in-use` ([Runner credentials](runner-access.md), What a pool token reaches), which asks Temporal for it. A version of a project its pools no longer serve, or of a deleted one, is never named, so it keeps no generation: the runner can no longer serve it.
+`fact dev` asks Temporal itself. A runner whose Temporal connection uses a JWT (`temporal.jwt`) asks the API, `POST /api/v1/runner/versions-in-use` ([Runner credentials](runner-access.md), What a pool token reaches), which asks Temporal for it. A version of a project its pools no longer serve, or of a deleted one, is never named, so it keeps no generation: the runner can no longer serve it. A runner left with no pool does not ask, and keeps no older generation.
 
 Why the API asks: a runner's JWT may not count workflows, and it reaches no namespace of a project the runner no longer serves. Its rights stay as they are, and one refusal no longer keeps every generation running.
 

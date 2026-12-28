@@ -129,7 +129,7 @@ With a classifier, `## Review` gets a table of the session's and the classifier'
 
 It runs just before the session, on the same heads, not at once with it: a session may leave its machine (a paused pool, a usage limit), which would take the workspace away from a script still running.
 
-fact's own is in [Standard](standard-workflow.md#the-classifier).
+What its script says its model calls used counts in the run ([script steps](../guides/script-steps.md#the-models-a-script-calls)). fact's own is in [Standard](standard-workflow.md#the-classifier).
 
 ### Classify signals
 

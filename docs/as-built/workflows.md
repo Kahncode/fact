@@ -150,6 +150,8 @@ A result that does not match makes the step `failed_error` on its row too, and e
 
 The script's output and notify events are read after it exits, and are recorded and sent whatever the outcome. Reading them at the end keeps the protocol to plain files on every runner.
 
+Its `usage` events, one per model call (`fact.core.step_protocol.ModelCall`), are added up on the step whatever its outcome, a stop included: the tokens, the cost (NULL once one call has none) and, in `steps.served_model`, the model of the most calls, the latest on a tie. Such a step has a model and no harness. Without a cost it counts as an unknown one, by the one rule of `fact.api.unknown_costs`; a script that reported no usage counts nowhere.
+
 `workspace=False` runs it in the step's own folder, with no clone as its working directory.
 
 A script writes by default, so it checkpoints like an agent step. One with an effect outside its sandbox declares `external=True` and how it runs in a dry run: `dry="self"` runs it with `dry: true` in its context, `dry=<output>` skips it and returns that value. `fact.sdk.check` requires the choice.

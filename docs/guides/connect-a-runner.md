@@ -162,7 +162,9 @@ To try it, press **Run now** on a task of the project: its run page shows the st
 
 **Pool tokens are its only credentials.** It refuses to start while its `.env` or environment holds `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_PRIVATE_KEY` or `FACT_GITHUB_APP_PRIVATE_KEY_PATH`.
 
-**An invalid token stops the whole runner.** The API refuses every call that carries a revoked token, or one of a deleted project (401), whatever other pools the runner serves. Leave that pool, below, and the others go on; to serve it again, make another token and join.
+**A pool whose token is revoked leaves the runner by itself.** When someone removes the runner in the project's Settings, or deletes the project, the runner takes that pool out of its home within a minute, says so in its log, and goes on with its other pools. The pool's own secrets file stays. To serve the pool again, make another token and join. A runner left with no pool stays up and waits for the next `join`.
+
+**A token the factory does not know stops the whole runner**, as does one that another machine uses: the API refuses every call that carries it, whatever other pools the runner serves. `fact runner status` then says that the API refuses the runner's calls. Leave that pool, below, and the others go on.
 
 **To leave**, use `fact runner leave <project>/<pool>` for one pool, or `fact runner uninstall` for the whole runner, then `uv tool uninstall fact-cli`. Both refuse while a pool has runs going on, unless `--force`, which fails them.
 

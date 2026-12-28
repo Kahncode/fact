@@ -213,8 +213,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     try:
         with checked_tree(fact_dir) as checked:  # laid over its base when its `project.yaml` names one (`extends`)
-            sys.path.insert(0, str(checked / WORKFLOWS))  # a workflow may import its `_`-prefixed siblings
-            sys.path.insert(0, str(checked / SCORERS))  # and a scorer its own
+            sys.path.insert(0, str(checked / SCORERS))  # a scorer may import its `_`-prefixed siblings
             problems = check(checked)
     except (ConfigError, ExtendsError) as exc:
         problems = [Problem(f"{FACT_DIR}/{PROJECT_FILE}", f"extends: {exc}")]

@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from fact.cli.dev_runner import NO_POOLS, DevRunner
 from fact.core import generations
+from fact.core.dev_home_files import DEV_CHECKOUT_VAR
 from fact.core.runner_auth import API_URL_VAR
 from fact.core.settings import CONFIG_VAR, Settings
 
@@ -15,7 +16,7 @@ def test_the_runner_starts_by_itself_once_a_pool_and_its_token_are_there(
     lines: list[str] = []
     directory = generations.generations_dir(settings.data_dir)
     generation = generations.create(directory, "a" * 40)
-    ready = DevRunner(settings, lines.append).prepare(generation)
+    ready = DevRunner(settings, lines.append, tmp_path).prepare(generation)
 
     assert (ready(), ready()) == (None, None)
     assert lines == [NO_POOLS]  # said once, however often it is asked
@@ -29,4 +30,4 @@ def test_the_runner_starts_by_itself_once_a_pool_and_its_token_are_there(
 
     monkeypatch.setenv("ACME_TOKEN", "tok")
     # not its pools: they would win over the files it reads again, and a second pool would need a restart
-    assert ready() == {API_URL_VAR: Settings().api_url}
+    assert ready() == {API_URL_VAR: Settings().api_url, DEV_CHECKOUT_VAR: str(tmp_path)}

@@ -23,6 +23,7 @@ from fact.core.shared_prompts import shared_file, shared_placeholders
 from fact.core.step_inputs import Check
 from fact.sdk.base import FactWorkflow
 from fact.sdk.change_set_step import ChangeSet
+from fact.sdk.check_hooks import new_package
 from fact.sdk.check_source import WORKFLOWS, Problem, import_problem, where_in, workflow_files
 from fact.sdk.checks import Checks
 from fact.sdk.interactive import Interactive
@@ -38,6 +39,7 @@ PROMPTS = "prompts"
 CHECKS: frozenset[str] = frozenset(get_args(Check)) - {"setup", FACT_CHECK}  # those two are the framework's
 ON_GREEN = ("merge", "merge_all", "wait")
 _PROMPT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+_PACKAGE = "fact_check_workflows"  # what the check imports the workflow files in
 _DEFINITION = "__temporal_workflow_definition"
 
 
@@ -51,11 +53,14 @@ def workflow_classes(module: ModuleType) -> list[type[FactWorkflow]]:
 
 
 def import_workflow_modules(fact_dir: Path) -> tuple[dict[str, ModuleType], list[Problem]]:
-    """Import every workflow file under a module name of its own; the modules by file stem and the files that failed."""
+    """Import every workflow file in one package, as the worker does; the modules by file stem and the files that failed."""
     modules: dict[str, ModuleType] = {}
     problems: list[Problem] = []
+    for name in [n for n in sys.modules if n.startswith(f"{_PACKAGE}.")]:  # another project's, checked before
+        del sys.modules[name]
+    new_package(_PACKAGE, fact_dir / WORKFLOWS)
     for path in workflow_files(fact_dir):
-        name = f"fact_check_{re.sub(r'\W', '_', path.stem)}"
+        name = f"{_PACKAGE}.{re.sub(r'\W', '_', path.stem)}"
         spec = importlib.util.spec_from_file_location(name, path)
         if spec is None or spec.loader is None:
             problems.append(Problem(where_in(fact_dir, path), "cannot be imported"))

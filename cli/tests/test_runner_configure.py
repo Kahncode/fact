@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 from fact.cli import harness_setup
 from fact.cli.harness_setup import CLAUDE, CODEX, PI
-from fact.cli.runner_home import Home
 from fact.cli.runner_sign_in import GIVE, REMOVE
 from fact.core.runner_home import held_login
+from fact.core.runner_home_files import Home
 from runner_home_fakes import (
     _config,
     _join,

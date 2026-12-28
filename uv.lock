@@ -456,7 +456,7 @@ wheels = [
 
 [[package]]
 name = "fact"
-version = "0.38.0"
+version = "0.38.1"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -568,6 +568,7 @@ dependencies = [
     { name = "asyncpg" },
     { name = "boto3" },
     { name = "croniter" },
+    { name = "filelock" },
     { name = "httpx" },
     { name = "psutil" },
     { name = "pydantic-settings" },
@@ -590,6 +591,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.32.0" },
     { name = "boto3", specifier = ">=1.44.23" },
     { name = "croniter", specifier = ">=7.0.0" },
+    { name = "filelock", specifier = ">=4.5.1" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },

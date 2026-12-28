@@ -1,6 +1,6 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minimum alone).
-fact: ">=0.36.0"
+fact: ">=0.38.1"
 repositories:
   - full_name: Kahncode/fact
     role: factory
@@ -50,6 +50,7 @@ classify:
     - "scripts/railway_apply.py"
     - "scripts/railway_config.py"
     - "scripts/railway_deploy.py"
+    - "scripts/railway_plans.py"
     - "scripts/manual_deploy.py"
     - "scripts/deploy_changes.py"
     - "scripts/deploy_choice.py"

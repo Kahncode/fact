@@ -9,8 +9,8 @@ with an API key has none.
 
 from fact.cli.harness_setup import CLAUDE, CODEX, HARNESSES, Harness
 from fact.cli.prompts import Prompts
-from fact.cli.runner_home import Home, HomeError
 from fact.cli.runner_sign_in import held_sign_in
+from fact.core.runner_home_files import Home, HomeError
 from fact.core.settings_sections import ClaudeReserve, CodexReserve
 
 type Reserve = ClaudeReserve | CodexReserve

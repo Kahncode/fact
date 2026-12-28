@@ -38,7 +38,9 @@ test("one row per step with usage and a total, or the totals per harness and mod
     "review (cut short)1claude-code / claude-opus-5-5asked for opus1m 00s530K2K40K8K2Kunknown",
     "fix_ci1claude-code / claude-sonnet-5-5running——————unknown",
     "address1pi / openrouter · z-ai/glm-5.4asked for openrouter/auto-code1m 00s35K6K4K—1K$0.05",
-    "Total5 steps16m 30s57110K33K144K23K12K$1.53 + 2 unknown",
+    "classifier1subquadratic/subq-snap-1.310s——8K1K——<$0.01", // a script's: its model and no harness
+    "classifier2subquadratic/subq-snap-1.310s——8K1K——unknown",
+    "Total7 steps16m 50s57110K49K146K23K12K$1.53 + 3 unknown",
   ]);
   fireEvent.click(screen.getByRole("button", { name: "review (cut short)" }));
   expect(opened.map((chosen) => chosen.stage_id)).toEqual(["review"]);
@@ -49,6 +51,7 @@ test("one row per step with usage and a total, or the totals per harness and mod
     "claude-code / claude-sonnet-5-5314m 30s49110K25K100K15K9K$1.48 + 1 unknown",
     "claude-code / claude-opus-5-5asked for opus11m 00s530K2K40K8K2K$0.00 + 1 unknown",
     "pi / openrouter · z-ai/glm-5.4asked for openrouter/auto-code11m 00s35K6K4K—1K$0.05",
+    "subquadratic/subq-snap-1.3220s——16K2K——<$0.01 + 1 unknown",
   ]);
 });
 

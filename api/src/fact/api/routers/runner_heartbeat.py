@@ -12,7 +12,7 @@ daily budget at 00:00 UTC. For each pool this
 machine was not connected to, or whose hold it starts or stops saying, it keeps its project's stored problems
 (`fact.api.project_problem_inbox.keep_soon`): another runner that works makes a runner's problem a warning. A pool
 token reaches only its own pool (a runner sending several, theirs) and names its machine in `X-Fact-Machine-Id`,
-which must be the body's; a token's first heartbeat binds it to that machine (`pool_tokens.bind`), and from then on a
+which must be the body's. The pools of the call's revoked tokens are left out of what it records; a token's first heartbeat binds it to that machine (`pool_tokens.bind`), and from then on a
 call with it from another machine is refused (403).
 A machine not connected to a pool before (its first heartbeat there, or back after `GONE_AFTER`) sends a `project` hint
 of the pool's project down `/stream`, so Settings' Runners and Connect a runner see it connect at once; so does a
@@ -21,8 +21,8 @@ change of its `serving_state` (its project loaded, failed, or its workers stoppe
 `DELETE /api/v1/runner/heartbeat`: the runner stopped (`fact runner stop`), so it shows disconnected at once instead of
 after `GONE_AFTER`; its next heartbeat connects it again.
 
-`DELETE /api/v1/runner/token`: revokes the pool token sent as the Bearer token, and that one alone (`fact runner leave`
-and `uninstall`), so the runner is listed no more.
+`DELETE /api/v1/runner/token`: revokes the pool token sent as the Bearer token, and that one alone (404 when it is revoked
+already; `fact runner leave` and `uninstall`), so the runner is listed no more.
 """
 
 from datetime import datetime
@@ -74,12 +74,17 @@ async def _hint_changed(request: Request, session: AsyncSession, pools: list[str
 
 
 async def _check_caller(request: Request, session: AsyncSession, body: RunnerHeartbeatIn) -> None:
-    """Refuse another machine or another pool's slots; bind the caller's tokens not bound yet to its machine."""
+    """
+    Refuse another machine or another pool's slots; bind the caller's tokens not bound yet to its machine.
+
+    The pools of its revoked tokens leave the body: the runner advertises them until it dropped them.
+    """
     caller: Caller | None = getattr(request.state, "caller", None)
     if caller is None or caller.pools is None:
         return
     if caller.machine_id != body.machine_id:
         raise HTTPException(HTTPStatus.FORBIDDEN, "a runner advertises only its own machine")
+    body.pools = [p for p in body.pools if p.pool not in caller.revoked_pools]
     if others := sorted({p.pool for p in body.pools} - caller.pools):
         held = ", ".join(sorted(caller.pools))
         raise HTTPException(HTTPStatus.FORBIDDEN, f"tokens of pools {held} cannot advertise {', '.join(others)}")
@@ -157,11 +162,11 @@ async def runner_stopped(request: Request, session: Session) -> Response:
 async def revoke_own_token(request: Request, session: Session) -> Response:
     """Revoke the pool token this call came with (its Bearer token), and no other."""
     caller: Caller | None = getattr(request.state, "caller", None)
-    if caller is None or not caller.token_ids or caller.pools is None:
+    if caller is None or caller.pools is None:
         raise HTTPException(HTTPStatus.BAD_REQUEST, "only a pool token revokes itself")
-    token_id = caller.token_ids[0]
-    found = await session.get(PoolToken, token_id)
-    if found is None or not await pool_tokens.revoke(session, found.pool, token_id):
+    token_id = caller.bearer_token_id  # None: revoked already, and the call's other tokens are not its to revoke
+    found = None if token_id is None else await session.get(PoolToken, token_id)
+    if token_id is None or found is None or not await pool_tokens.revoke(session, found.pool, token_id):
         raise HTTPException(HTTPStatus.NOT_FOUND, "this pool token is revoked already")
     request.app.state.auth.seen_pool_tokens.drop(token_id)
     await audit.record(session, request, "pool.token_revoke", found.pool, detail={"token_id": token_id})

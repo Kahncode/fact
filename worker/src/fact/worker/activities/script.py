@@ -15,7 +15,8 @@ The result comes back as JSON data in `outputs["result"]`: the workflow validate
 (`fact.sdk.script`), which only it knows, and records `failed_error` on the step (`record_step_outcome`, by the
 result's `step_id`) when it does not match. The events' outputs and notifications come back in
 `outputs["outputs"]` and `outputs["notices"]` for the workflow to record and send; progress lines go to the log as
-they are read.
+they are read. Its `usage` events, one per model call, are added up on the step whatever its outcome, a stop
+included, with the model of the most calls as its `served_model`.
 """
 
 import json
@@ -34,6 +35,7 @@ from fact.worker.fact_tools import FactToolMissingError, resolve
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.secrets import fill_script, runner_secrets
+from fact.worker.step_api import StepRuntime
 from fact.worker.step_inputs import record_script
 from fact.worker.step_protocol import (
     CONTEXT_FILE,
@@ -104,7 +106,11 @@ class ScriptActivities:
         step.log(f"$ {' '.join(argv)}")
         tail: deque[str] = deque(maxlen=TAIL_LINES)
         env = own | protocol_env(self._runner, folder)
-        code, timed_out = await self._exec(spec, argv, cwd or folder, env, step=step, tail=tail)
+        try:
+            code, timed_out = await self._exec(spec, argv, cwd or folder, env, step=step, tail=tail)
+        except BaseException:  # stopped, or the runner failed: the models it called are paid for all the same
+            await self._events(spec, folder, step)
+            raise
         events = await self._events(spec, folder, step)
         outputs: dict[str, object] = {
             "exit_code": code,
@@ -175,6 +181,7 @@ class ScriptActivities:
         return code, timed_out
 
     async def _events(self, spec: ScriptStepInput, folder: str, step: StepContext) -> Events:
+        """Read what the script recorded: its progress and errors go to the log, its models' usage on the step."""
         try:
             text = await read_text(self._runner, spec.handle, folder, EVENTS_FILE)
         except (RunnerError, UnicodeDecodeError) as exc:
@@ -185,6 +192,8 @@ class ScriptActivities:
             step.log(f"progress: {line}")
         for error in events.errors:
             step.log(error)
+        step.reported_usage = events.usage()
+        step.runtime = StepRuntime(served_model=events.main_model())
         return events
 
 
