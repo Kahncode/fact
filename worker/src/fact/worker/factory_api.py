@@ -14,7 +14,8 @@ from temporalio.exceptions import ApplicationError
 
 def accepted(what: str, response: httpx.Response) -> httpx.Response:
     """Return `response` if the API took the call; `what` names what was asked, for the refusal's message."""
-    if response.is_client_error and response.status_code != httpx.codes.TOO_MANY_REQUESTS:
+    rate_limited = response.status_code == httpx.codes.TOO_MANY_REQUESTS
+    if response.is_client_error:  # an `ApplicationError` is never reported as fact's bug (`fact.worker.error_reports`)
         msg = f"the factory API refused {what}: {response.status_code} {response.text}"
-        raise ApplicationError(msg, non_retryable=True)
+        raise ApplicationError(msg, non_retryable=not rate_limited)
     return response.raise_for_status()

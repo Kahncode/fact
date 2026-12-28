@@ -26,7 +26,12 @@ async def test_a_refusal_fails_the_activity_for_good_and_says_what_was_refused()
         assert part in str(caught.value)
 
 
-@pytest.mark.parametrize("status", [429, 503])
-async def test_a_passing_refusal_is_left_to_the_retry_policy(status: int) -> None:
+async def test_a_rate_limit_is_retried_as_an_expected_refusal_never_a_bug() -> None:
+    with pytest.raises(ApplicationError) as caught:  # an `ApplicationError` is not reported to Sentry
+        await _notify(429)
+    assert not caught.value.non_retryable
+
+
+async def test_a_server_error_is_left_to_the_retry_policy() -> None:
     with pytest.raises(httpx.HTTPStatusError):
-        await _notify(status)
+        await _notify(503)
