@@ -299,7 +299,7 @@ A row opens in place on `paper-sunken`. A failed one is on the `status-failed` t
 `plan/proposal-cards`, `plan/edit-card`. A proposed task in the plan's Tasks: a `compact` card, indented 1.5rem per level under its parent.
 
 - Its top row is a small `StatusChip` (new `passed`, edited `waiting`, created `passed`), the task's key as a link when it has one, and the planned/ready `Segmented` at the right.
-- The title sits under that row, at the card's full width (an edit's old title struck through). Beside the key, a narrow panel broke a long title into many short lines.
+- The title sits under that row, at the card's full width (an edit's old title struck through in `status-failed`, its new one in `status-passed`, the colours of its body's diff). Beside the key, a narrow panel broke a long title into many short lines.
 - Its labels, priority and dependencies are muted `Tag`s.
 - Details opens its body and criteria, with Edit, Ask the planner about this, and Remove (secondary, small).
 

@@ -24,7 +24,7 @@
   function pcard({ badge = "new", title, old, ready = false, tags = [], open = false, key, human = false, depth = 0, off = false, agent = "planner" }) {
     const chipOf = chip(badge === "edited" ? "waiting" : "passed", badge);
     const lead = key ? `${chipOf}${taskRef(key)}` : chipOf;
-    const name = old ? `<s>${old}</s> ${title}` : title;
+    const name = old ? `<s>${old}</s> <ins>${title}</ins>` : title;
     const toggle = human ? chip("waiting", "for a person") : seg(["Planned", "Ready"], ready ? "Ready" : "Planned").replace("<div", `<div aria-label="Planned or ready"${off ? ' aria-disabled="true"' : ""}`);
     const meta = tags.length ? `<div class="meta">${tags.map((t) => tag(t, true)).join("")}</div>` : "";
     const details = btn(open ? "Hide details" : "Details", { variant: "tertiary", size: "sm" }).replace("<button", '<button style="align-self:flex-start"');

@@ -22,7 +22,7 @@
 .fx-diff .hunk { color: var(--muted-foreground); } .fx-diff .add { background: color-mix(in oklab, var(--status-passed) 14%, transparent); }
 .fx-diff .del { background: color-mix(in oklab, var(--status-failed) 12%, transparent); color: var(--muted-foreground); text-decoration: line-through; }
 .fx-pcard { display: flex; flex-direction: column; gap: 8px; padding: 12px; } .fx-pcard .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .fx-pcard .top .end { margin-left: auto; } .fx-pcard .t { font-weight: 500; overflow-wrap: anywhere; }
-.fx-pcard .meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .fx-pcard s { color: var(--muted-foreground); }
+.fx-pcard .meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .fx-pcard s { color: var(--status-failed); } .fx-pcard ins { color: var(--status-passed); text-decoration: none; }
 .fx-live { display: flex; flex-direction: column; gap: 4px; max-width: 72ch; font-size: 14px; } .fx-live .now { display: flex; align-items: center; gap: 8px; font-weight: 500; } .fx-live .fx-dot, .fx-act .fx-dot { width: 8px; height: 8px; }
 .fx-live .t, .fx-act .t { font: 12px/18px var(--font-mono); color: var(--ink-muted); }
 .fx-act, .fx-prcard { max-width: 72ch; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; }

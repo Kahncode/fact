@@ -65,6 +65,7 @@ export function EditCard({
   const body = edit.body ?? current?.body ?? "";
   const criteria = edit.acceptance_criteria ?? current?.acceptance_criteria ?? [];
   const title = edit.title ?? current?.title ?? edit.key;
+  const retitled = edit.title && current && current.title !== edit.title;
   const ready = edit.ready ?? (current ? isMarkedReady(current) : false);
   const labels = [...(edit.add_labels ?? []), ...(edit.remove_labels ?? []).map((l) => `-${l}`)];
   return (
@@ -83,10 +84,8 @@ export function EditCard({
         </div>
       </div>
       <p className="flex flex-wrap gap-x-2 font-medium wrap-anywhere">
-        {edit.title && current && current.title !== edit.title && (
-          <s className="text-muted-foreground">{current.title}</s>
-        )}
-        <span>{title}</span>
+        {retitled && <s className="text-status-failed">{current.title}</s>}
+        <span className={cn(retitled && "text-status-passed")}>{title}</span>
       </p>
       <Chips task={{ labels, priority: edit.priority, depends_on: edit.depends_on }} />
       {edit.body != null && current && <BodyDiff before={current.body} after={edit.body} />}
