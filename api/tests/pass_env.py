@@ -1,10 +1,11 @@
-"""Sync passes as the tests run them: over every project that is not quiet, one after the other, as the service would."""
+"""Sync passes as the tests run them: over every project that is not quiet, one after the other, as the foreman would."""
 
 from dataclasses import fields
 from datetime import datetime
 from typing import Any
 
-from fact.api.sync import project_pass, run
+from fact.api.foreman import project_pass
+from fact.api.sync import run
 from fact.api.sync.budget import Deadline
 from fact.api.sync.due import awake_projects
 from fact.api.sync.run import SyncReport

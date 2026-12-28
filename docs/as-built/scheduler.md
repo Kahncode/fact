@@ -4,7 +4,7 @@ How the factory decides what runs next: what calls `start_next`, what one call d
 
 ## Nothing ticks
 
-`start_next(state, project)` (`api/src/fact/api/scheduler.py`) runs when something may have freed a slot or readied a task. It runs in the API, and in the task sync's process at the end of each project's pass.
+`start_next(state, project)` (`api/src/fact/api/scheduler.py`) runs when something may have freed a slot or readied a task. It runs in the API, and in the foreman's process at the end of each project's pass.
 
 The scheduler is not a Temporal workflow. It is stateless and the start checks everything again, so durability would add nothing, while a workflow ticking with nothing to do would fill Temporal's history.
 
@@ -14,10 +14,10 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 
 | Event | Fills |
 | --- | --- |
-| A run ends: recorded finished, stopped by force, or found closed by the task sync | its project |
+| A run ends: recorded finished, stopped by force, or found closed by the foreman | its project |
 | A run gives its slot back or asks for one | its project |
 | A hydrate changed what the scheduler reads of a task | its project |
-| A batch of the [to-read list](task-mirror.md#the-to-read-list) did (a webhook, or what the sync service found left) | each project whose tasks it changed |
+| A batch of the [to-read list](task-mirror.md#the-to-read-list) did (a webhook, or what the foreman found left) | each project whose tasks it changed |
 | A heartbeat brought a pool's capacity back from none | that pool's project |
 | The first heartbeat on a pool after its pause reached its end | that pool's project |
 | The first heartbeat on a project's pools after 00:00 UTC, which ends a [daily budget](runner-pools.md#daily-budget) hold | that project |
@@ -29,11 +29,11 @@ The scheduler is not a Temporal workflow. It is stateless and the start checks e
 | A person clears a pool's pause | that pool's project |
 | A factory admin releases the halt | every project |
 | A breaking upgrade's tasks started again | every project |
-| A task sync pass ends | the pass's project, and any other whose tasks an issue it read moved |
+| A foreman's pass ends | the pass's project, and any other whose tasks an issue it read moved |
 | `fact scheduler on` (dev) | every project |
 | `fact scheduler run-next` | one call for each project |
 
-In the API the call runs after the response, so a worker's activity never waits on GitHub reads. The sync pass is the safety net for anything an event missed.
+In the API the call runs after the response, so a worker's activity never waits on GitHub reads. The foreman's pass is the safety net for anything an event missed.
 
 A hold that ends by itself has no event, so a heartbeat finds it (`api/src/fact/api/routers/runner_heartbeat.py`): the end falls between the pool's last heartbeat, from any of its connected runners, and this one. For a budget that is a comparison of times, whether or not the budget held the project; for the pauses it is one read of the pools the heartbeat names.
 
@@ -119,7 +119,7 @@ The run's row records its pool (`runs.pool`), and each step the pool and machine
 
 ### The lease
 
-Calls for one project are serialized across the API and the sync process, so they never start past a cap, whichever pools they pick. A call that finds the lease held marks it and returns at once; the holder runs once more before it lets go, so no event is lost.
+Calls for one project are serialized across the API and the foreman's process, so they never start past a cap, whichever pools they pick. A call that finds the lease held marks it and returns at once; the holder runs once more before it lets go, so no event is lost.
 
 On SQLite the lease is a row in `pool_locks` (its `pool` column holds the project), renewed before each re-read and start, and it expires after 5 minutes if its holder died. A transaction lock would not do: SQLite has no row locks, and holding its write lock over GitHub and Temporal calls would block the start's own writes.
 
@@ -179,7 +179,7 @@ The signal goes before the row. A lost row write only repeats a grant, which the
 
 The request is on the run's row and the grant in the workflow's history, so a worker restart loses neither. Giving back and asking are idempotent.
 
-Each sync pass frees the slot of an ended run that still holds or asks for one, and [records the runs Temporal already closed](task-mirror.md#runs-that-ended-without-saying-so).
+Each of the foreman's passes frees the slot of an ended run that still holds or asks for one, and [records the runs Temporal already closed](task-mirror.md#runs-that-ended-without-saying-so).
 
 A restart (an upgrade's, a lost run's) is the factory's start, and is made whatever the pools' state. Its start therefore takes no slot: the row is written with `wants_slot_at` set, and `start_next` grants it as any slot asked for. The workflow is told so (`RunInput.starts_without_slot`) and waits for the grant at its first compute, before a GitHub runner's job is dispatched. Only the [halt](runner-pools.md#halting-the-factory) refuses the start.
 
@@ -207,7 +207,7 @@ A paused project with no run open is quiet (`fact.api.quiet`). `is_quiet` reads 
 
 | What | While quiet |
 | --- | --- |
-| Task sync | no pass is due for the project ([task mirror](task-mirror.md#quiet-projects)); its Inbox items stay as they are, and only the problems of its runners left open are [resolved](project-problems.md#stored-as-notifications) as it falls quiet |
+| Foreman | no pass is due for the project ([task mirror](task-mirror.md#quiet-projects)); its Inbox items stay as they are, and only the problems of its runners left open are [resolved](project-problems.md#stored-as-notifications) as it falls quiet |
 | Webhooks | a delivery about a repository only quiet projects use is answered and dropped ([GitHub](github.md#webhooks)) |
 | Runners | `GET /runner/projects` leaves it out from 15 minutes after its last run ended, so its runners drop it at their next config round ([runner credentials](runner-access.md)) |
 | Problems | no `no_runner`, no `sign_ins_differ`, and no `runner_problem` from a runner's own hold |

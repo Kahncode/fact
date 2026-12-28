@@ -204,7 +204,7 @@ async def test_a_project_admin_pauses_its_pool_with_no_end_and_resumes_it_a_memb
         resumed = await admin.delete(PAUSE)
 
         assert resumed.status_code == HTTPStatus.NO_CONTENT
-        assert temporal.started == ["run-gh-acme-app-4-1"]  # filled after the response, with no sync pass
+        assert temporal.started == ["run-gh-acme-app-4-1"]  # filled after the response, with no foreman pass
 
 
 async def test_a_runner_only_moves_its_timed_pause_later_and_never_shortens_a_persons(

@@ -14,7 +14,7 @@ The person's own session alone (`account()`): an API token and the service, whic
 Another person's device is not found. A browser is one device, its last person's: a subscription sent with the keys
 only that browser holds moves to who signed in there last.
 
-`POST /push/deliveries` (`service`) does the checks due: the task sync service calls it, as the API has no timers.
+`POST /push/deliveries` (`service`) does the checks due: the foreman calls it, as the API has no timers.
 """
 
 from http import HTTPStatus

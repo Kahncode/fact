@@ -79,10 +79,10 @@ def test_deploys_the_newest_bump_on_main() -> None:
 @pytest.mark.parametrize(
     ("diff", "expected"),
     [
-        ({}, ["api", "sync"]),  # a version bump that does not change Temporal does not restart it
-        ({"deploy/temporal": "deploy/temporal/start.py"}, ["api", "sync", "temporal"]),
-        ({"docker/temporal-ui.Dockerfile": "docker/temporal-ui.Dockerfile"}, ["api", "sync", "temporal-ui"]),
-        ({"docker/cloudflared.Dockerfile": "docker/cloudflared.Dockerfile"}, ["api", "sync", "cloudflared"]),
+        ({}, ["api", "foreman"]),  # a version bump that does not change Temporal does not restart it
+        ({"deploy/temporal": "deploy/temporal/start.py"}, ["api", "foreman", "temporal"]),
+        ({"docker/temporal-ui.Dockerfile": "docker/temporal-ui.Dockerfile"}, ["api", "foreman", "temporal-ui"]),
+        ({"docker/cloudflared.Dockerfile": "docker/cloudflared.Dockerfile"}, ["api", "foreman", "cloudflared"]),
     ],
 )
 def test_deploys_an_image_only_when_its_sources_changed(
@@ -98,7 +98,7 @@ def test_deploys_an_image_only_when_its_sources_changed(
 def test_deploys_every_image_when_the_api_cannot_say_what_it_runs() -> None:
     assert railway_deploy.services_to_deploy(railway_deploy.changed_since(None, COMMIT)) == [
         "api",
-        "sync",
+        "foreman",
         "temporal",
         "temporal-ui",
         "cloudflared",
@@ -119,36 +119,63 @@ def emails(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    ("redeployed", "runs", "code", "sent"),
+    ("fails", "runs", "code", "asked", "sent"),
     [
-        (0, True, 3, [COMMIT]),  # the last step, once the API runs the commit
-        (1, True, 1, []),  # a service's deploy failed
-        (0, False, 1, []),  # the API never ran the commit
+        (None, True, 3, ["api", "foreman"], [COMMIT]),  # the emails last
+        ("api", True, 1, ["api"], []),
+        (None, False, 1, ["api"], []),  # the API never ran the commit, so nothing says its migrations are made
+        ("foreman", True, 1, ["api", "foreman"], []),
     ],
 )
-def test_sets_the_emails_only_once_the_api_runs_the_commit(  # noqa: PLR0913 - two fixtures and the case
-    monkeypatch: pytest.MonkeyPatch, emails: list[str], redeployed: int, *, runs: bool, code: int, sent: list[str]
+def test_deploys_the_foreman_then_sets_the_emails_only_once_the_api_runs_the_commit(  # noqa: PLR0913 - two fixtures and the case
+    monkeypatch: pytest.MonkeyPatch,
+    emails: list[str],
+    fails: str | None,
+    *,
+    runs: bool,
+    code: int,
+    asked: list[str],
+    sent: list[str],
 ) -> None:
+    names: list[str] = []
+
+    def redeploy(services: list[str], _commit: str) -> int:
+        names.extend(services)
+        return int(fails in services)
+
+    def wait_for(_commit: str, _deployed: object) -> bool:
+        assert "foreman" not in names  # it needs the schema the API's deploy migrates to
+        return runs
+
     monkeypatch.setattr(railway_deploy, "git", lambda *_args: "")
-    monkeypatch.setattr(railway_deploy, "redeploy", lambda _services, _commit: redeployed)
-    monkeypatch.setattr(railway_deploy, "wait_for", lambda _commit, _deployed: runs)
+    monkeypatch.setattr(railway_deploy, "redeploy", redeploy)
+    monkeypatch.setattr(railway_deploy, "wait_for", wait_for)
     assert railway_deploy.deploy(COMMIT, DEPLOYED) == code
-    assert emails == sent
+    assert (names, emails) == (asked, sent)
 
 
 @pytest.mark.parametrize(
-    ("deployed", "status", "code", "sent"),
+    ("deployed", "status", "code", "asked", "sent"),
     [
-        (COMMIT, "identical", 3, [COMMIT]),  # a job run again after its emails failed finishes it
-        ("n" * 40, "behind", 0, []),  # a later commit runs: its emails stay
+        (COMMIT, "identical", 3, ["foreman"], [COMMIT]),  # run again after its foreman or its emails failed
+        ("n" * 40, "behind", 0, [], []),  # a later commit runs: its foreman and its emails stay
     ],
 )
-def test_sets_the_emails_of_the_commit_the_api_already_runs_never_over_a_later_one(  # noqa: PLR0913 - two fixtures and the case
-    monkeypatch: pytest.MonkeyPatch, emails: list[str], deployed: str, *, status: str, code: int, sent: list[str]
+def test_finishes_the_deploy_of_the_commit_the_api_already_runs_never_over_a_later_one(  # noqa: PLR0913 - two fixtures and the case
+    monkeypatch: pytest.MonkeyPatch,
+    emails: list[str],
+    deployed: str,
+    *,
+    status: str,
+    code: int,
+    asked: list[str],
+    sent: list[str],
 ) -> None:
+    names: list[str] = []
+    monkeypatch.setattr(railway_deploy, "redeploy", lambda services, _commit: names.extend(services) or 0)
     monkeypatch.setattr(railway_deploy, "git", lambda *_args: f"{'n' * 40}\n{COMMIT}")
     monkeypatch.setattr(railway_deploy, "recent_lost_deploys", list)
     monkeypatch.setattr(railway_deploy.railway_config, "deployed_sha", lambda: deployed)
     monkeypatch.setattr(railway_deploy, "compare", lambda _base, _head: status)
     assert railway_deploy.main([COMMIT]) == code
-    assert emails == sent
+    assert (names, emails) == (asked, sent)

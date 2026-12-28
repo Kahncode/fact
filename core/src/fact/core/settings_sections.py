@@ -1,7 +1,7 @@
 """
 The sections of the factory settings (`fact.core.settings.Settings`), and a registered project's reference.
 
-The sections: Temporal, the UI, the API, the task sync, access, the interactive sessions, Claude, Codex, the
+The sections: Temporal, the UI, the API, the task sync, the foreman, access, the interactive sessions, Claude, Codex, the
 worker, upgrades, GitHub runners, Supabase, the artifact store, and the error reports and analytics (Sentry, PostHog).
 """
 
@@ -59,7 +59,7 @@ class UiSettings(_Section):
 class ApiSettings(_Section):
     host: str = "127.0.0.1"
     port: int = 8000
-    # The URL clients reach the API at when it is not `http://<host>:<port>` (hosted: the task sync's private
+    # The URL clients reach the API at when it is not `http://<host>:<port>` (hosted: the foreman's private
     # `http://api.railway.internal:8000`, a runner's `https://api.sofact.dev`); None: derived from host and port
     url: str | None = None
     # `/stream` connections of anonymous visitors (public projects) open at once in this process; one more is 429
@@ -71,7 +71,16 @@ class ConcurrencySettings(_Section):
 
 
 class TaskSyncSettings(_Section):
-    """The task sync service (`python -m fact.api.sync`): each project's passes, their time box and the rate floor."""
+    """The task sync (`fact.api.sync`): the retries of a first sync, and the rate floor of its reading."""
+
+    # a first sync that failed (or met the rate floor) is tried again after this, doubled at each failure, at most max
+    first_sync_retry_seconds: float = Field(default=30.0, gt=0)
+    first_sync_retry_max_seconds: float = Field(default=1800.0, gt=0)
+    rate_floor: int = Field(default=500, ge=0)  # an installation with fewer requests left is skipped until its reset
+
+
+class ForemanSettings(_Section):
+    """The foreman (`python -m fact.api.foreman`), the always-on service: when each project gets its pass, and how long."""
 
     interval_seconds: float = Field(default=3600.0, gt=0)  # a project is due this long after its last pass started
     interval_jitter: float = Field(default=0.08, ge=0, lt=1)  # give or take up to this share of it, at random
@@ -79,11 +88,7 @@ class TaskSyncSettings(_Section):
     dev_interval_seconds: float = Field(default=600.0, gt=0)  # under `fact dev`, a project is due this often
     dev_max_seconds: float = Field(default=60.0, gt=0)  # and its pass gets this time box
     passes_at_once: int = Field(default=3, ge=1)  # projects passed at the same time; those going live have as many more
-    look_seconds: float = Field(default=5.0, gt=0)  # how often the service looks for what is due
-    # a first sync that failed (or met the rate floor) is tried again after this, doubled at each failure, at most max
-    first_sync_retry_seconds: float = Field(default=30.0, gt=0)
-    first_sync_retry_max_seconds: float = Field(default=1800.0, gt=0)
-    rate_floor: int = Field(default=500, ge=0)  # an installation with fewer requests left is skipped until its reset
+    look_seconds: float = Field(default=5.0, gt=0)  # how often the foreman looks for what is due
 
 
 class AccessSettings(_Section):

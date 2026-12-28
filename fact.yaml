@@ -19,8 +19,8 @@ ui:
 api:
   host: 127.0.0.1
   port: 8000
-# Nothing ticks: start_next starts ready tasks from the task mirror when a run ends, a task changes or a sync pass
-# ends. In dev (env local, test, dev) `fact scheduler on|off` switches it, across API restarts.
+# Nothing ticks: start_next starts ready tasks from the task mirror when a run ends, a task changes or a foreman's
+# pass ends. In dev (env local, test, dev) `fact scheduler on|off` switches it, across API restarts.
 concurrency:
   max_failed_runs: 3 # the scheduler stops restarting a task after this many failed runs in a row; Run now resets
 # Runner-local: read by `fact runner` on the machine that runs the agents, never by the API. A
@@ -44,13 +44,16 @@ codex:
     five_hour: 0.10
     weekly: 0.05
     monthly: 0.05 # the 30-day window, a free plan's only one
-# The task sync service (`python -m fact.api.sync`) keeps the task mirror current; under `fact dev` each project gets
-# a pass every dev_interval_seconds with a time box of dev_max_seconds, a new one within seconds. An installation with
-# fewer than rate_floor requests left is skipped until its reset.
+# The task sync keeps the task mirror current. An installation with fewer than rate_floor requests left is skipped until
+# its reset.
 task_sync:
+  rate_floor: 500
+# The foreman (`python -m fact.api.foreman`), the always-on service, runs the sync, closes and restarts runs and starts
+# the next ones: under `fact dev` each project gets a pass every dev_interval_seconds with a time box of
+# dev_max_seconds, a new one within seconds.
+foreman:
   dev_interval_seconds: 600
   dev_max_seconds: 60
-  rate_floor: 500
 # Interactive sessions: a planning run with no message for idle_stop (seconds, or ISO 8601 such as PT30M) after its
 # last reply ends stopped, and the session lives on as its draft (Resume planning picks it up).
 interactive:

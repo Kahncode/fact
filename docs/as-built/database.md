@@ -2,7 +2,7 @@
 
 The factory database: how fact connects to it, what each table is for, the fields whose meaning is not obvious, and how migrations work.
 
-fact uses the plain SQLAlchemy 2 async ORM on SQLite locally and on Postgres when `database_url` is set (hosted, Supabase through its pooler in session mode). The migrations run on both. The API, the task sync and `fact cleanup` open it; workers report through the API.
+fact uses the plain SQLAlchemy 2 async ORM on SQLite locally and on Postgres when `database_url` is set (hosted, Supabase through its pooler in session mode). The migrations run on both. The API, the foreman and `fact cleanup` open it; workers report through the API.
 
 ## Engine
 
@@ -12,7 +12,7 @@ On SQLite each connection sets `foreign_keys=ON` and `journal_mode=WAL`. Foreign
 
 On Postgres the engine checks a pooled connection before using it, because the pooler closes idle ones and the request would fail instead.
 
-The engine opens at most 10 connections (5 kept, 5 more under load). Supabase's pooler in session mode gives the whole factory 15 and refuses the next one (`EMAXCONNSESSION`), so an API allowed all 15 failed requests whenever the task sync ran beside it.
+The engine opens at most 10 connections (5 kept, 5 more under load). Supabase's pooler in session mode gives the whole factory 15 and refuses the next one (`EMAXCONNSESSION`), so an API allowed all 15 failed requests whenever the foreman ran beside it.
 
 Names starting with `_` (the system's) sort first on both databases through `byte_order`: Postgres otherwise follows the database's collation, which in some locales skips punctuation.
 
@@ -95,7 +95,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `prepared_sessions` | A chat's session prepared before its first message, one per person and project: its reserved run id, taken by that message's run ([Interactive sessions](interactive-sessions.md#prepared-sessions)). |
 | `reported_commands` | The commands (skills, `/compact`) each repository's sessions last reported, per harness: a chat's command menu. |
 | `webhook_deliveries` | The ids of the webhook deliveries received. |
-| `sync_leases` | The to-read list's leases, one row per repository read ([task mirror](task-mirror.md#the-to-read-list)), and when the task sync's [daily work](task-mirror.md#the-task-sync) last ran. |
+| `sync_leases` | The to-read list's leases, one row per repository read ([task mirror](task-mirror.md#the-to-read-list)), and when the foreman's [daily work](task-mirror.md#the-foreman) last ran. |
 | `usage_gate` | Retired: nothing reads or writes it, and it stays until a breaking migration drops it. |
 
 The factory stores no usage window and no harness credential: both belong to the runner that holds the account.
@@ -108,7 +108,7 @@ The factory stores no usage window and no harness credential: both belong to the
 - `paused`: fact starts nothing in it by itself ([projects](projects.md#pausing-a-project)); runs under way continue and Run now still works. With no run open the project is quiet, which is never stored ([scheduler](scheduler.md#a-quiet-project)).
 - `paused_at`: when it was paused, null while it is not. A resume reads from it which scheduled tasks missed a fire ([internal tasks](internal-tasks.md#a-paused-project)).
 - `caught_up_at`: when it was last caught up from GitHub while quiet.
-- `sync_due_at` (indexed), `sync_started_at`: when its next sync pass is due, and when its last one started ([task mirror](task-mirror.md#the-task-sync)).
+- `sync_due_at` (indexed), `sync_started_at`: when its next pass is due, and when its last one started ([task mirror](task-mirror.md#the-foreman)).
 - `sync_holder`, `sync_expires_at`: the pass that holds it, and when that hold ends unless renewed.
 - `task_repo`: its task repository as its config last named it, empty when its tasks are fact's own, null while its config was never read.
 - `left_out_at`: when a runner was first told to stop serving it, as it was quiet; null once one serves it again ([run start](run-start.md#a-start-in-a-quiet-project)).

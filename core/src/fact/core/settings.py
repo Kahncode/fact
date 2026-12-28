@@ -25,6 +25,7 @@ from fact.core.settings_sections import (
     CodexSettings,
     ConcurrencySettings,
     EmailSettings,
+    ForemanSettings,
     GitHubRunnersSettings,
     InteractiveSettings,
     PostHogSettings,
@@ -165,7 +166,7 @@ class Settings(BaseSettings):
     github_webhook_secret: SecretStr | None = None
     # Signs the UI's session cookie outside dev (locally the local token does); a secret, `FACT_SESSION_SECRET` in `.env`
     session_secret: SecretStr | None = None
-    # The `service` credential of internal callers outside dev (the task sync): the API accepts it
+    # The `service` credential of internal callers outside dev (the foreman): the API accepts it
     # and every client sends it (`fact.core.local_auth.auth_headers`); `FACT_SERVICE_TOKEN`. Locally the local token is it
     service_token: SecretStr | None = None
     # The RSA key (PEM) the API signs runners' Temporal JWTs with and publishes the public half of
@@ -181,6 +182,7 @@ class Settings(BaseSettings):
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     codex: CodexSettings = Field(default_factory=CodexSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
+    foreman: ForemanSettings = Field(default_factory=ForemanSettings)
     interactive: InteractiveSettings = Field(default_factory=InteractiveSettings)
     access: AccessSettings = Field(default_factory=AccessSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)

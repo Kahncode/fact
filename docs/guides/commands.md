@@ -157,8 +157,8 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | Do | Command |
 | --- | --- |
 | Run the API | `uv run python -m fact.api` |
-| Run one task sync pass over each project, then exit | `uv run python -m fact.api.sync --once --max-seconds 60` |
-| Run the task sync service | `uv run python -m fact.api.sync` |
+| Run one foreman's pass over each project, then exit | `uv run python -m fact.api.foreman --once --max-seconds 60` |
+| Run the foreman, the always-on service | `uv run python -m fact.api.foreman` |
 | Migrate the factory database to head and exit | `uv run python -m fact.core.migrate` |
 | Build the API image | `docker build -f docker/api.Dockerfile -t fact-api .` |
 | Check the built API image | `uv run --no-project python scripts/image_smoke.py fact-api` |
@@ -169,7 +169,7 @@ An API migrates its database when it starts, so never point one at the running f
 
 `--once` gives every project that is not quiet one pass, due or not, each with its own time limit. It exits 1 when another process was passing over one of them, which it leaves alone.
 
-`fact dev` runs the task sync service with a pass over each project every 10 minutes and a 60 s limit.
+`fact dev` runs the foreman with a pass over each project every 10 minutes and a 60 s limit.
 
 ## Seeded data and the demo
 

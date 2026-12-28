@@ -78,11 +78,11 @@ An image has no `.git`, so it records the commit Railway built it from, which `G
 
 Railway's checkout leaves out git LFS files, so the `api` image's `lfs` stage fetches the UI's brand images and pencil masks from GitHub (`deploy/api/lfs_fetch.py`). They are fetched at build, not kept on a volume, because they are part of the UI's build and versioned with the code. A GitHub LFS outage fails the `api` build.
 
-### `sync`
+### `foreman`
 
 All are in the file, as references to `api`'s: `FACT_DATABASE_URL`, `FACT_SERVICE_TOKEN`, `FACT_GITHUB_APP_ID`, `FACT_GITHUB_APP_PRIVATE_KEY`, `FACT_SENTRY__DSN`, `FACT_POSTHOG__API_KEY` and `FACT_POSTHOG__HOST`.
 
-It is the task sync service, always on, one instance, restarted whenever it stops. Each project gets a pass about an hour after its last one started (`task_sync.interval_seconds`), which stops itself after 10 minutes (`task_sync.max_seconds`); 3 projects are passed over at once (`task_sync.passes_at_once`). A project never gets two passes at once, not even while a deploy runs the old and the new instance together: a pass holds its project in the database.
+It is the foreman, always on, one instance, restarted whenever it stops. Each project gets a pass about an hour after its last one started (`foreman.interval_seconds`), which stops itself after 10 minutes (`foreman.max_seconds`); 3 projects are passed over at once (`foreman.passes_at_once`). A project never gets two passes at once, not even while a deploy runs the old and the new instance together: a pass holds its project in the database.
 
 ### `temporal-ui`
 
@@ -103,12 +103,12 @@ Set `TUNNEL_TOKEN`, the [Tunnel's token](deploy-accounts.md#temporals-ui-behind-
 
 fact's own bugs go to Sentry and product analytics to PostHog, both in the EU and both off until their keys are set. What is sent, and what never is, is in [Telemetry](../spec/telemetry.md).
 
-1. **Sentry project.** Create an organization in the EU data region (`de.sentry.io`) and a Python project `fact`. Its DSN (**Project Settings > Client Keys**) is `FACT_SENTRY__DSN` on `api`, referenced by `sync`. The UI and the runners read it from `GET /api/v1/version`.
+1. **Sentry project.** Create an organization in the EU data region (`de.sentry.io`) and a Python project `fact`. Its DSN (**Project Settings > Client Keys**) is `FACT_SENTRY__DSN` on `api`, referenced by `foreman`. The UI and the runners read it from `GET /api/v1/version`.
 2. **Readable stack traces in the UI.** Create an organization auth token (**Settings > Developer Settings > Organization Tokens**), which may upload source maps and create releases. Set it as `SENTRY_AUTH_TOKEN` on `api`. The build uploads the source maps and keeps them out of the image. A failed upload only warns in the build log.
 3. **Uptime monitor.** In **Alerts > Uptime Monitors > Add**: URL `https://api.sofact.dev/health/factory`, method `GET`, interval 1 minute, environment `production`. It answers 503 when the database, Temporal or the task sync is down, and its body names which ([The factory's health](../as-built/observability.md#the-factorys-health)). Sentry retries a failure before it calls it down.
 4. **Alerts.** The uptime monitor is the only thing that alerts. In **Alerts > Create Alert**, for that monitor, notify the factory's admins by email when it goes down and when it recovers. Remove the issue alert rule Sentry creates with a new project, so a new error emails no one.
-5. **PostHog project.** Create one in the EU cloud. Its project API key is `FACT_POSTHOG__API_KEY` on `api`, referenced by `sync`.
+5. **PostHog project.** Create one in the EU cloud. Its project API key is `FACT_POSTHOG__API_KEY` on `api`, referenced by `foreman`.
 6. **PostHog settings.** Turn on **Cookieless server hash mode**: a signed-out viewer of a public project is counted without cookies, and PostHog drops such events otherwise. Leave autocapture, heatmaps, session replay and surveys off.
 7. **Set the values** of `FACT_SENTRY__DSN`, `SENTRY_AUTH_TOKEN` and `FACT_POSTHOG__API_KEY` on `api` in Railway, then deploy the change. `.railway/railway.py` already declares them.
 
-`sentry.environment` (`production`) and `sentry.traces_sample_rate` (`0.1`, the share of requests and of the task sync's project passes traced) are in `fact.production.yaml`. `FACT_SENTRY__ENVIRONMENT` and `FACT_SENTRY__TRACES_SAMPLE_RATE` override them.
+`sentry.environment` (`production`) and `sentry.traces_sample_rate` (`0.1`, the share of requests and of the foreman's project passes traced) are in `fact.production.yaml`. `FACT_SENTRY__ENVIRONMENT` and `FACT_SENTRY__TRACES_SAMPLE_RATE` override them.

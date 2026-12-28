@@ -14,7 +14,7 @@ same rule. No name a person chooses starts with `_` (`check_chosen_name`): `POST
 import skips a `fact.yaml` entry so named.
 
 A project created by New project is `onboarding` (`fact.core.enums.ProjectStatus`) until its home holds a valid `.fact/`, which activates
-it: a name and a home, nothing of it read. `registered` and `lookup`, which the scheduler, the task sync, the runs'
+it: a name and a home, nothing of it read. `registered` and `lookup`, which the scheduler, the foreman, the runs'
 starts and the runners' project list read, give the active projects only; `registered_ref` finds either by name.
 """
 

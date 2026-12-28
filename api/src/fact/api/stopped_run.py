@@ -4,8 +4,8 @@ Record a run whose workflow no worker will end as `stopped`, and hold its task a
 The hold comes first (`hold_and_stop`), as in the workflow's own end (`LifecycleSteps.end_run`): recording the end frees
 the task, and a scheduler pass must find it held already.
 
-A forced stop (`force_stop`) does it after terminating the workflow; the task sync does it for a run whose
-workflow closed in Temporal without recording its end (`fact.api.sync.closed_runs`). No workflow code runs at such an
+A forced stop (`force_stop`) does it after terminating the workflow; the foreman does it for a run whose
+workflow closed in Temporal without recording its end (`fact.api.foreman.closed_runs`). No workflow code runs at such an
 end, so the run leaves no handoff note, and the task's next run gets none (`fact.api.run_start.latest_handoff`).
 A planning run's stop holds nothing: its draft stays and its task hears nothing, as the workflow's own lifecycle does
 (`LifecycleSteps._planning_stop`, `docs/spec/planning-sessions.md` Drafts). Nor does a dry run's, which tells its task

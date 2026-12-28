@@ -1,7 +1,7 @@
 """
 The product events of runs (`fact.api.analytics`): a run started and ended, a gate answered, a change set merged.
 
-Each is captured in the transaction that records the fact, wherever it is recorded (the API, or the task sync for a run
+Each is captured in the transaction that records the fact, wherever it is recorded (the API, or the foreman for a run
 whose workflow closed or a change set merged after its run ended), with the run's project as its group. The person is
 whoever started the run (`runs.started_by_user`), none for the scheduler's and the factory's runs; a gate's is the
 person who answered it.

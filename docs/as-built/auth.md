@@ -26,7 +26,7 @@ A credential that is not valid is never taken as anonymous, except on a public r
 
 Public are `GET /health`, `GET /health/factory`, `GET /api/v1/version`, `GET /api/v1/temporal/jwks` and the [docs for agents](api.md#the-docs-for-agents). They only read and have no side effect.
 
-The service credential is the factory itself: the task sync. It also passes `user` and `runner` routes, because the factory's processes read the same runs and projects as the UI. This keeps one class per route without doubling routes.
+The service credential is the factory itself: the foreman. It also passes `user` and `runner` routes, because the factory's processes read the same runs and projects as the UI. This keeps one class per route without doubling routes.
 
 A person's session passes only `user` and `pool` routes. A write it authenticates must carry the API's own `Origin`, else 403. An API token is no cookie, so no `Origin` is asked of it.
 
@@ -225,7 +225,7 @@ The email's layout (`fact.api.invitations.emails`) is tables and inline styles i
 
 ## Local sign-in
 
-In `local`, `test` and `dev`, `<data_dir>/local-token` is a service credential. `fact dev` creates it, or the API when it starts first; the task sync and the CLI send it on every call, and the runner never does.
+In `local`, `test` and `dev`, `<data_dir>/local-token` is a service credential. `fact dev` creates it, or the API when it starts first; the foreman and the CLI send it on every call, and the runner never does.
 
 It is a file, not an environment variable, so the environment that agents' processes inherit does not hold it.
 
@@ -239,7 +239,7 @@ Both routes exist only in those environments.
 
 ## The service token
 
-Hosted, `FACT_SERVICE_TOKEN` is the service credential. `fact.core.local_auth.auth_headers` sends it instead of the local token when it is set, so the task sync uses it.
+Hosted, `FACT_SERVICE_TOKEN` is the service credential. `fact.core.local_auth.auth_headers` sends it instead of the local token when it is set, so the foreman uses it.
 
 A runner never holds it ([runner credentials](runner-access.md)).
 

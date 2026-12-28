@@ -44,6 +44,7 @@ class Repository:
         self.deployed: str | None = self.new
         self.went_out: list[str] = []
         self.configured: list[str] = []  # the commits whose `.railway/` was applied
+        self.redeployed: list[str] = []  # the services deployed outside a whole deploy
         self.emails: list[str] = []
 
     def git(self, *args: str) -> str:
@@ -85,12 +86,19 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repository:
     def planned(commit: str, _deployed: str | None, _history: list[str]) -> Iterator[Callable[[], int]]:
         yield lambda: found.configured.append(commit) or 0
 
+    def redeploy(services: list[str], _commit: str) -> int:
+        found.redeployed.extend(services)
+        return 0
+
     monkeypatch.setattr(manual_deploy.railway_deploy, "deploy", deploy)
+    monkeypatch.setattr(manual_deploy.railway_deploy, "redeploy", redeploy)
     # what an apply does is `test_railway_apply`'s
     monkeypatch.setattr(manual_deploy.railway_deploy.railway_apply, "planned", planned)
     # whether the deploy is breaking is `test_breaking_deploy`'s: here it never is
     monkeypatch.setattr(manual_deploy.railway_deploy.breaking_deploy, "breaking_reasons", lambda _deployed, _commit: [])
-    monkeypatch.setattr(manual_deploy.supabase_deploy, "send_emails", lambda commit: found.emails.append(commit) or 0)
+    monkeypatch.setattr(
+        manual_deploy.railway_deploy.supabase_deploy, "send_emails", lambda commit: found.emails.append(commit) or 0
+    )
     return found
 
 
@@ -126,11 +134,11 @@ def test_deploys_while_the_api_is_down(repository: Repository) -> None:
     assert repository.went_out == [repository.old]
 
 
-def test_sets_the_emails_when_the_api_already_runs_the_commit(repository: Repository) -> None:
-    repository.deployed = repository.old  # a deploy whose emails failed, run again
+def test_finishes_the_deploy_when_the_api_already_runs_the_commit(repository: Repository) -> None:
+    repository.deployed = repository.old  # a deploy whose foreman or emails failed, run again
     assert manual_deploy.main([repository.old]) == 0
     assert repository.went_out == []
-    assert repository.emails == [repository.old]
+    assert (repository.redeployed, repository.emails) == (["foreman"], [repository.old])
 
 
 @pytest.mark.parametrize(("deployed", "went_out"), [("old", ["new"]), ("new", []), ("off_main", [])])

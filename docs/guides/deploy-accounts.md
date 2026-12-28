@@ -18,11 +18,12 @@ Railway's service ids, in `production`:
 | Service | Id |
 | --- | --- |
 | `api` | `02b68c69-7b36-48d5-8a0c-e8c221588b0f` |
-| `sync` | `3d5ac6fa-fc09-4c1f-9909-f8124bf8b36a` |
 | `temporal` | `bf9b0aef-bb44-49a8-acec-c6a3e6947d42` |
 | `temporal-db` | `c6f953c4-52d1-412e-83ef-f5a12cee79e2` |
 | `temporal-ui` | `6bb8ce07-cd21-4d95-b074-76472c81d850` |
 | `cloudflared` | `12bee4f7-aedc-4ddb-9b57-2b181125d58e` |
+
+`foreman` is not listed: Railway gives it its id when a deploy creates it. Until it is added here, open it from the project's page.
 
 ## The Supabase project
 
@@ -137,7 +138,7 @@ A lost delivery loses nothing: the task sync and the runs' polls recover it, and
 2. Each installation (**Install App**, the gear) shows no pending permission request.
 3. Add yourself as a collaborator to a test repository, or change your role. **Recent Deliveries** lists a `member` delivery answered `202`, and the `api` log shows `webhook_access` with your user in `resolved`.
 
-A missing permission shows as `access_permission_missing`, an error saying what to grant, in the `api` or `sync` log. The person's role then stays unresolved, never granted.
+A missing permission shows as `access_permission_missing`, an error saying what to grant, in the `api` or `foreman` log. The person's role then stays unresolved, never granted.
 
 A `member` or `admin` role not read again within `access.max_age` (6 h) stops counting. The task sync reads again every role older than `access.ttl` (15 min), so it corrects a lost delivery at its next pass.
 

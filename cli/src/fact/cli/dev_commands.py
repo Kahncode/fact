@@ -1,5 +1,5 @@
 """
-The factory's processes `fact dev` runs: Temporal, the API, the task sync service and the runner, each a `ChildSpec`.
+The factory's processes `fact dev` runs: Temporal, the API, the foreman and the runner, each a `ChildSpec`.
 
 One runner per generation (or for the source tree). The UI's Vite dev server is not one of them (`fact.cli.web_dev`).
 
@@ -70,19 +70,23 @@ def api_command(settings: Settings, pinned: Path | None = None, environ: Mapping
     return ChildSpec("api", argv, build=build, port=settings.api.port, env=_child_env(environ), unset=VENV_VARS)
 
 
-def sync_command(settings: Settings, pinned: Path | None = None, environ: Mapping[str, str] | None = None) -> ChildSpec:
+def foreman_command(
+    settings: Settings, pinned: Path | None = None, environ: Mapping[str, str] | None = None
+) -> ChildSpec:
     """
-    Return the task sync service (`python -m fact.api.sync`), from the same build as the API.
+    Return the foreman (`python -m fact.api.foreman`), from the same build as the API.
 
-    A pass over each project every `task_sync.dev_interval_seconds` with a time box of `task_sync.dev_max_seconds`, and
+    A pass over each project every `foreman.dev_interval_seconds` with a time box of `foreman.dev_max_seconds`, and
     at once over one that goes live. It starts once the API accepts connections (the API migrates the database),
-    and stops on its stop file.
+    and stops on its stop file. A `sync` an older `fact dev` recorded is the same service under its former name: it is
+    stopped, never left running beside this one.
     """
-    task_sync = settings.task_sync
-    argv = [*python_argv(pinned), "-m", "fact.api.sync"]
-    argv += ["--interval-seconds", str(task_sync.dev_interval_seconds), "--max-seconds", str(task_sync.dev_max_seconds)]
+    foreman = settings.foreman
+    argv = [*python_argv(pinned), "-m", "fact.api.foreman"]
+    argv += ["--interval-seconds", str(foreman.dev_interval_seconds), "--max-seconds", str(foreman.dev_max_seconds)]
     build, api = SOURCE_BUILD if pinned is None else pinned.name, (settings.api.host, settings.api.port)
-    return ChildSpec("sync", argv, build=build, wait_for=api, env=_child_env(environ), unset=VENV_VARS)
+    env = _child_env(environ)
+    return ChildSpec("foreman", argv, build=build, wait_for=api, env=env, unset=VENV_VARS, replaces="sync")
 
 
 def worker_command(
@@ -125,7 +129,7 @@ def build_commands(  # noqa: PLR0913 - the processes and what they start with
     *,
     prepare_runner: Prepare | None = None,
 ) -> list[ChildSpec]:
-    """Return the processes `fact dev` starts, in order: Temporal, the API, the task sync, `workers` (the source's runner)."""
+    """Return the processes `fact dev` starts, in order: Temporal, the API, the foreman, `workers` (the source's runner)."""
     _, temporal_port = temporal_endpoint(settings)
     temporal = temporal_argv(temporal_exe, settings.temporal_db_path, temporal_port)
     temporal += ["--ui-port", str(TEMPORAL_UI_PORT)]
@@ -133,7 +137,7 @@ def build_commands(  # noqa: PLR0913 - the processes and what they start with
     workers = [worker_command(settings, environ=environ, prepare=prepare_runner)] if workers is None else workers
     # killed, not stopped gracefully: it has no stop file to watch
     temporal_spec = ChildSpec("temporal", temporal, build=api.build, port=temporal_port, graceful=False)
-    return [temporal_spec, api, sync_command(settings, pinned, environ), *workers]
+    return [temporal_spec, api, foreman_command(settings, pinned, environ), *workers]
 
 
 def plain_env(environ: Mapping[str, str]) -> dict[str, str]:

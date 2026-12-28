@@ -45,7 +45,7 @@ from temporalio.service import RPCError, RPCStatusCode
 log = get_logger(__name__)
 
 ROUTE_TIMEOUT = timedelta(seconds=10)  # how long a start waits for `route` (`fact.hook` takes tens of milliseconds)
-# how long a kept call may run in all: under the 5 min after which the task sync terminates a workflow no run row holds
+# how long a kept call may run in all: under the 5 min after which the foreman terminates a workflow no run row holds
 KEPT_TIMEOUT = timedelta(minutes=4)
 HISTORY_TIMEOUT = timedelta(seconds=5)  # how long reading the history of a call that timed out may take
 HOOK_ERROR = "HookError"  # the `ApplicationError` type `fact.hook` fails with when a hook cannot answer

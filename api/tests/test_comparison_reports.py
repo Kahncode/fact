@@ -108,7 +108,7 @@ async def test_a_comparison_whose_last_runs_end_was_missed_by_a_restart_is_repor
         await end_run(client, last, "cfg-1", reached=RARE)
     assert _analyses(temporal) == []
 
-    for _ in range(2):  # what each sync pass of the project does
+    for _ in range(2):  # what each foreman pass over the project does
         await settle_project(app.state, PROJECT)
         await start_scored(app.state, PROJECT)
 

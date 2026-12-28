@@ -1,7 +1,7 @@
 """
 The database lock that serializes `start_next` per project: a lease row in `pool_locks`, safe across processes.
 
-The API and the task sync pass are separate processes sharing one database, so an `asyncio.Lock` would not do.
+The API and the foreman are separate processes sharing one database, so an `asyncio.Lock` would not do.
 `acquire` inserts the project's row (the primary key makes a second insert fail) or takes over one whose holder died
 (`expires_at` passed). A call that finds the project held sets `again` and returns at once: the holder sees it in
 `release`, which deletes the row only while `again` is unset, and runs once more for the caller it turned away, so no

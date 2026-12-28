@@ -13,7 +13,7 @@ Run the CLI through `scripts/railway_config.py`, which gives it this repository'
 3. **Plan**: `uv run --group deploy python scripts/railway_config.py plan`. It changes nothing and lists what an apply would create, change and delete. Read every `Delete` line: an apply deletes whatever the file leaves out, a service, a volume or a variable.
 4. **Add the custom domains.** Railway does not register one from its configuration, and the plan fails on one it does not know. Add `app.sofact.dev` and `api.sofact.dev`, port 8000, on the `api` service's **Settings > Networking** first; the file's `domains` then match them.
 5. **Apply**: `uv run --group deploy python scripts/railway_config.py apply`. It creates every service and volume. The file names no branch for the services Railway has, and Railway refuses to create one without: for a new project, pass `first_deploy=True` to each `from_repository` call first ([A new service](#a-new-service)).
-6. **Deploy each service once** at a commit of `main`, for `temporal`, `api`, `sync`, `temporal-ui` and `cloudflared`: `railway redeploy --service <service> --commit <sha> --yes`. From then on CI does it.
+6. **Deploy each service once** at a commit of `main`, for `temporal`, `api`, `foreman`, `temporal-ui` and `cloudflared`: `railway redeploy --service <service> --commit <sha> --yes`. From then on CI does it.
 7. **Set the secrets** listed in [Service variables](deploy-railway-variables.md), on the dashboard (**Variables**) or with `railway variables --service <service> --set "NAME=value"`. Each change redeploys the service.
 8. **Back up `temporal-db`**: turn on Railway's daily backups (**Backups**, daily) and nothing more, no other schedule and no copy elsewhere. Recovery never depends on them ([Backup and recovery](operate-hosted.md#backup-and-recovery)).
 
@@ -26,7 +26,7 @@ Once the variables are set, the services come up in this order by themselves:
 1. `temporal-db`;
 2. `temporal`, whose log ends with the `default` namespace registered;
 3. `api`, its migrations first, then `/health` answers;
-4. `sync`, the always-on task sync service, which passes over each project due as soon as it is up (`task_sync_done` in its log, one per project).
+4. `foreman`, the always-on service, which passes over each project due as soon as it is up (`foreman_pass_done` in its log, one per project).
 
 ### A new service
 
@@ -34,7 +34,7 @@ Railway refuses to create a GitHub source with no branch. Declare a service the 
 
 ### What not to do
 
-Never rename a service. Its private host is its name (`api.railway.internal`, `temporal.railway.internal`), which `fact.production.yaml` names.
+Never rename a service. Its private host is its name (`api.railway.internal`, `temporal.railway.internal`), which `fact.production.yaml` names. A changed name is a deleted service and [a new one](#a-new-service), with nothing running between the apply and the new one's first deploy. Only one that no other service calls and that keeps nothing of its own, such as `foreman`, can be replaced so.
 
 Never give a service a private name in the file: Railway does not report the default back, so the plan would never settle.
 
@@ -44,13 +44,13 @@ Never create a service from Railway's Temporal or Postgres template. They add va
 
 A commit of `main` reaches production within the hour once its CI is green: every hour, at minute 23, the `Deploy` workflow deploys the newest green commit of `main` by itself ([The hourly deploy](#the-hourly-deploy)). A version bump goes sooner, as soon as its CI is green: CI's `deploy` job runs on a push to `main` that moves the version in the root `pyproject.toml`, a patch included, once every CI job but the Windows tests is green. To get a commit out before the hour, run `Deploy` by hand ([Deploying by hand](#deploying-by-hand)).
 
-The job applies the pushed commit's `.railway/railway.py` ([Changing the project](#changing-the-project)), then deploys that commit with `railway redeploy --commit`: to `api` and `sync` always, and to the other services only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES` in `scripts/railway_deploy.py`). Once the API runs the commit, its last step sets Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`, [Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)): it sends only what differs from what Supabase has, and checks it holds.
+The job applies the pushed commit's `.railway/railway.py` ([Changing the project](#changing-the-project)), then deploys that commit with `railway redeploy --commit`: to `api` always, and to the services other than `foreman` only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES` in `scripts/railway_deploy.py`). Once the API runs the commit, it deploys `foreman`, always too. Its last step sets Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`, [Supabase's sign-in emails](deploy-accounts.md#supabases-sign-in-emails)): it sends only what differs from what Supabase has, and checks it holds.
 
-When that step fails, the new version is live and the job is red, with the HTTP status and what to do: on 401 or 403, [replace the token](#the-supabase-token). Then use **Re-run failed jobs**: a job whose API already runs its commit sets the emails and nothing else. A job never sets them when the API runs a later commit, whose emails they would undo, nor when a service's deploy failed or the API never ran the commit.
+When that step fails, the new version is live and the job is red, with the HTTP status and what to do: on 401 or 403, [replace the token](#the-supabase-token). Then use **Re-run failed jobs**: a job whose API already runs its commit deploys `foreman` again, sets the emails and does nothing else. A job never does either when the API runs a later commit, which they would undo, and never sets the emails when a service's deploy failed or the API never ran the commit.
 
 The commit is deployed explicitly because an apply never moves one: Railway's Infrastructure as Code holds configuration only. An apply also keeps a key the file no longer names, a branch trigger included. Railway's own deploys on a push were rejected, as they would neither wait for CI nor keep pushes in order.
 
-`sync` is an always-on service with no healthcheck: its deploy counts once `railway redeploy` succeeds, and the job then waits for the API alone. While Railway replaces it, each pass holds its project in the database, so the old and the new instance never pass over the same one; the old one stops at its next safe point on SIGTERM, and a project whose pass it had to cut gets a new one at once.
+`foreman` is an always-on service with no healthcheck: its deploy counts once `railway redeploy` succeeds. It goes after `api`, once the API runs the commit: `api`'s pre-deploy migrates the database, and the foreman's new code would fail on the schema before. When a migration or the API's deploy fails, the foreman keeps running the old commit too. When its own deploy fails, the job is red with the API on the new commit: **Re-run failed jobs** deploys it again, as does the next commit's deploy, but the hourly deploy does not, since the API already runs the commit. While Railway replaces it, each pass holds its project in the database, so the old and the new instance never pass over the same one; the old one stops at its next safe point on SIGTERM, and a project whose pass it had to cut gets a new one at once.
 
 `temporal` is redeployed only when its image changed, since its restart drops every worker's connection.
 
@@ -75,7 +75,7 @@ There is no setting for the hour and no switch to pause it; to keep a commit out
 
 A deploy whose upgrade is breaking (`API_COMPAT` differs from the running commit's, or a migration between them says `breaking = True`) stops the factory's runs first, with nobody involved ([upgrades](../as-built/upgrades.md#a-breaking-hosted-deploy)). `scripts/breaking_deploy.py` asks the API to prepare it: nothing new starts, and every open run stops gracefully, or is terminated after `upgrade.stop_limit` (10 minutes). Once no run is open the deploy goes on, and once a project's runner serves the new version, its runs' tasks start again. Every page shows that fact is upgrading meanwhile.
 
-A deploy that fails before the API runs the new commit withdraws the upgrade, and the tasks start again on the version still running; one that fails after it (the Supabase emails) leaves the upgrade to the new version. One that died part way leaves an upgrade that withdraws itself within the hour.
+A deploy that fails before the API runs the new commit withdraws the upgrade, and the tasks start again on the version still running; one that fails after it (`foreman`'s deploy, the Supabase emails) leaves the upgrade to the new version. One that died part way leaves an upgrade that withdraws itself within the hour.
 
 The job proves who it is with its GitHub OIDC token (`id-token: write`), which the API accepts only from this repository, on `main`, in the GitHub environment `production` (`upgrade.deploy_environment`). There is no secret to set. When the API does not answer, nothing is prepared and the deploy goes on, since deploying is how the factory comes back.
 
@@ -95,7 +95,7 @@ Beside it, the environment `production` holds the secret `SUPABASE_ACCESS_TOKEN`
 
 Use it to go back to an older version, or to deploy a commit before the hour does. It works while the API is down.
 
-On GitHub, **Actions > Deploy > Run workflow**, from `main`, with the environment and the commit's SHA, or no SHA for the newest green commit (below). It deploys the services CI's deploy would and, once the API runs the commit, sets Supabase's sign-in emails to the commit's, as CI's deploy does; the runners follow within a minute or so. When the API already runs the commit, it only sets the emails: run it again after that step failed.
+On GitHub, **Actions > Deploy > Run workflow**, from `main`, with the environment and the commit's SHA, or no SHA for the newest green commit (below). It deploys the services CI's deploy would and, once the API runs the commit, sets Supabase's sign-in emails to the commit's, as CI's deploy does; the runners follow within a minute or so. When the API already runs the commit, it only deploys `foreman` and sets the emails: run it again after either failed.
 
 It is a GitHub workflow and not a button in fact's admin page: a button would put a way to use the Railway token on the public API, and would be gone when the API is down, which is when it is needed.
 

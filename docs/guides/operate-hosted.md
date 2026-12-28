@@ -59,7 +59,7 @@ The factory database is the record: it is the one store backed up for recovery. 
 
 Secrets are in Railway and in your password manager, and the Railway project is `.railway/railway.py`.
 
-Of the changes lost with the factory database, tasks come back from GitHub and PR states from the task sync. Notifications and costs are lost.
+Of the changes lost with the factory database, tasks come back from GitHub and PR states from the foreman's passes. Notifications and costs are lost.
 
 ### Restore the factory database
 
@@ -67,7 +67,7 @@ For a lost database, or a bad change to undo:
 
 1. In Supabase, **Database > Backups**, restore the newest daily backup that predates the problem, into the same project, so its URL and keys stay as they are. The API's requests fail while it restores.
 2. Redeploy `api`, whose migrations bring the restored schema up to the deployed version.
-3. Wait for one [task sync pass](#then-wait-one-task-sync-pass).
+3. Wait for one [pass of the foreman](#then-wait-one-pass-of-the-foreman).
 4. Register again each project registered since the backup (**New project**).
 5. Create again each pool token created since, and [give it to its runners](connect-a-runner.md#on-each-machine).
 6. Revoke again each token revoked since: it is valid again.
@@ -80,11 +80,11 @@ For a lost or corrupt `temporal-db`:
 2. Redeploy `temporal`. It creates the schemas and registers the `default` namespace itself.
 3. Redeploy `api`: it registers every active project's namespace at its start.
 4. Leave the runners on: they register their versions again by themselves.
-5. Wait for one [task sync pass](#then-wait-one-task-sync-pass).
+5. Wait for one [pass of the foreman](#then-wait-one-pass-of-the-foreman).
 
-### Then wait one task sync pass
+### Then wait one pass of the foreman
 
-Each project has its own pass, about an hour after its last one started. Wait an hour and a quarter, and every project that is not quiet has had one (`task_sync_done` in the `sync` service's log names the project). A quiet project gets its own when it wakes. Restarting `sync` does not bring a pass forward, except for a project whose pass it cut.
+Each project has its own pass, about an hour after its last one started. Wait an hour and a quarter, and every project that is not quiet has had one (`foreman_pass_done` in the `foreman` service's log names the project). A quiet project gets its own when it wakes. Restarting `foreman` does not bring a pass forward, except for a project whose pass it cut.
 
 The pass reconciles the two databases for its project, acting only on runs and workflows over 5 minutes old, and only on Temporal's definite *not found*.
 

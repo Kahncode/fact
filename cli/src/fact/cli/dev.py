@@ -1,5 +1,5 @@
 """
-`fact dev`: Temporal dev server, API, task sync service, worker and the UI's Vite dev server in one command.
+`fact dev`: Temporal dev server, API, foreman, worker and the UI's Vite dev server in one command.
 
 Temporal, the API and the workers run detached, tracked in `<data_dir>/run/` (`fact.cli.processes`), so restarting
 `fact dev` adopts them and touches no running work; `<data_dir>/fact-dev.lock` (`fact.cli.dev_lock`) refuses a second
@@ -25,8 +25,8 @@ from fact.cli.dev_commands import (
     TEMPORAL_UI_PORT,
     api_command,
     build_commands,
+    foreman_command,
     plain_env,
-    sync_command,
     temporal_endpoint,
     worker_command,
 )
@@ -104,7 +104,7 @@ def generations(settings: Settings, log: Callable[[str], None], runner: DevRunne
         worker_spec=lambda checkout, generation: worker_command(
             settings, checkout, generation, prepare=runner.prepare(generation) if runner is not None else None
         ),
-        api_spec=lambda checkout: [api_command(settings, checkout), sync_command(settings, checkout)],
+        api_spec=lambda checkout: [api_command(settings, checkout), foreman_command(settings, checkout)],
         in_use=in_use,
         ready=pin_ready,
         log=log,
@@ -275,7 +275,7 @@ def dev(  # noqa: PLR0913 (one parameter per CLI option)
     tree = source or REPO_ROOT
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     temporal_exe = _launched_temporal() if in_pin else _set_up(settings, configure=configure)
-    ensure_local_token(settings)  # the local provider's: the API, the workers, the task sync and the CLI send it
+    ensure_local_token(settings)  # the local provider's: the API, the workers, the foreman and the CLI send it
     if (pinned or follow is not None) and not in_pin:
         code = _launch(settings, temporal_exe, follow, pinned=pinned, on=trigger)
     else:

@@ -150,9 +150,9 @@ No pause is sent, whoever or whatever set it, nor `budget_warning` and `chat_ope
 **When to look** is a `push_checks` row, written by a session hook in the transaction of what happened (`checks.listen`): a minute after a notification is created, at once when it is resolved or when a chat gets a message. A bulk `UPDATE` bypasses the hook, so its caller names the projects with `checks.check_now`. Two things do the checks due (`delivery.deliver`):
 
 - a background task of the request that recorded a chat's message;
-- the task sync service, which looks every 5 seconds and calls `POST /push/deliveries` when one is due.
+- the foreman, which looks every 5 seconds and calls `POST /push/deliveries` when one is due.
 
-Why the task sync: the API has no timers, and a row outlives a restart of either. Each project's pass also asks for a check of the project's people, for what no event told, such as a role lost.
+Why the foreman: the API has no timers, and a row outlives a restart of either. Each project's pass also asks for a check of the project's people, for what no event told, such as a role lost.
 
 **What a device is sent** compares what waits with the device's row (`decision.decide`):
 

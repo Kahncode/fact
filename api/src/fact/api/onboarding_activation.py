@@ -6,18 +6,18 @@ it, the PR the person's agent opened merged and a file pushed by hand all make t
 
 - New project, right after registering it (`activate_if_ready`);
 - a webhook `push` to the home's default branch (`fact.api.webhooks.dispatch`), so the page moves on at once;
-- each sync pass of an onboarding project (`activate_waiting`), which recovers a lost delivery.
+- each foreman pass over an onboarding project (`activate_waiting`), which recovers a lost delivery.
 
 Valid means that the API reads and parses it and its `fact` range includes this version. A workflow of it that does not
 load is a refused version, as for any active project.
 
 Once live, its `.fact/schedules/` is read at once, whatever its task tracker (`fact.api.schedule_reads`); a failure
-there leaves it live, for the next sync pass to read.
+there leaves it live, for the next foreman pass to read.
 
 `activate` records the repositories the file names, the home confirmed and each other one waiting for an admin of it to
 confirm it, and creates fact's labels on the task repository when the tasks are GitHub issues (`create_labels`). The
 transaction that makes it active makes its first pass due at once, ahead of every other project's, with its first sync
-when its tasks are GitHub issues (`fact.api.sync.first_sync`): the sync service starts it within seconds.
+when its tasks are GitHub issues (`fact.api.sync.first_sync`): the foreman starts it within seconds.
 """
 
 from datetime import UTC, datetime
@@ -85,7 +85,7 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
     choices = OnboardingChoices.stored(project.onboarding_choices)
     await analytics_tasks.project_activated(session, project, choices.model_dump(mode="json"))
     project.status = ProjectStatus.ACTIVE
-    first_sync.go_live(project, config, datetime.now(UTC))  # its first pass, by the sync service within seconds
+    first_sync.go_live(project, config, datetime.now(UTC))  # its first pass, by the foreman within seconds
     await session.commit()
     log.info("project_activated", project=project.name, repositories=sorted(names))
     if config.task_source is not None:
@@ -102,7 +102,7 @@ async def activate_if_ready(state: State, session: AsyncSession, project: Projec
         log.debug("project_not_ready", project=project.name, reason=str(exc))
         return False
     await ensure_namespace(state.temporal, state.settings, project.name)  # its first runs'
-    await read_now(state, ref_of(project))  # its scheduled tasks, without waiting for the next sync pass
+    await read_now(state, ref_of(project))  # its scheduled tasks, without waiting for the next foreman pass
     return True
 
 

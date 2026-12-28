@@ -30,7 +30,7 @@ ui:
 api:
   host: "::" # Railway's private network is IPv6; "::" takes IPv4 too
   port: 8000
-  url: http://api.railway.internal:8000 # how the task sync reaches the API
+  url: http://api.railway.internal:8000 # how the foreman reaches the API
 # Webhooks keep the mirror current, wake waiting runs to poll at once and record config pushes; the runs' polls keep
 # their pace (`docs/guides/deploy-accounts.md`, The GitHub App)
 github_webhooks: true

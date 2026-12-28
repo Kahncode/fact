@@ -18,8 +18,8 @@ branch checks of each of its repositories whose record is older than its head or
 (`fact.api.project_problem_inbox.keep_soon`: no runner, a pool or the project paused, a default branch red), and frees
 the slot (or the request for one) of every run of its that ended still holding it (`fact.api.slots.free_ended`).
 
-Every step reads that project's rows alone, with the few its tasks name. The sync service runs it as part of
-`fact.api.sync.project_pass.pass_project`, a quiet project's catch-up by itself (`fact.api.sync.catch_up`); both hold
+Every step reads that project's rows alone, with the few its tasks name. The foreman runs it as part of
+`fact.api.foreman.project_pass.pass_project`, a quiet project's catch-up by itself (`fact.api.sync.catch_up`); both hold
 the project meanwhile (`fact.api.sync.hold`).
 
 The changes phase (`fact.api.sync.changes`) and what no event tells (`fact.api.sync.unannounced`) only add to the

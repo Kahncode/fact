@@ -9,7 +9,7 @@ Never deploy without the owner's explicit yes.
 | Railway service | Built from | Public at |
 | --- | --- | --- |
 | `api` | `docker/api.Dockerfile` (the API and the built UI) | `app.sofact.dev` for browsers, `api.sofact.dev` for the webhook, runners and CI, both proxied by Cloudflare |
-| `sync` | `docker/api.Dockerfile`, the task sync service: always on, one instance | Private |
+| `foreman` | `docker/api.Dockerfile`, the foreman: always on, one instance | Private |
 | `temporal` | `docker/temporal.Dockerfile` (Temporal's server) | A TCP proxy at `temporal.sofact.dev` (DNS only), only while a runner connects |
 | `temporal-db` | Railway's Postgres | Private |
 | `temporal-ui` | `docker/temporal-ui.Dockerfile` (Temporal's web UI) | Private: only through the Cloudflare Tunnel, at `temporal-admin.sofact.dev` behind Cloudflare Access |
@@ -59,7 +59,7 @@ Generate three secrets, each with `python -c "import secrets; print(secrets.toke
 | Secret | Variable | What it does |
 | --- | --- | --- |
 | Session secret | `FACT_SESSION_SECRET` | Signs the UI's session cookie; replacing it signs everyone out, and each notified device subscribes again at its next visit |
-| Service token | `FACT_SERVICE_TOKEN` | What the task sync sends to the API. Anyone holding it can act as the factory: never put it in the UI or a log |
+| Service token | `FACT_SERVICE_TOKEN` | What the foreman sends to the API. Anyone holding it can act as the factory: never put it in the UI or a log |
 | Webhook secret | `FACT_GITHUB_WEBHOOK_SECRET` | Signs the GitHub App's deliveries |
 
 Generate the **Temporal JWT key**, `FACT_TEMPORAL_JWT_KEY`, the RSA key the API signs runners' Temporal JWTs with. Save this as a file outside the repository, run it with `uv run python <file>`, and keep what it prints in your password manager:
@@ -137,7 +137,7 @@ The answer's `token` is shown only this once: keep it in your password manager.
 - The `temporal` log ends with the `default` namespace registered.
 - The `api` log shows `temporal_namespace_registered` for each project's namespace, `fact-<project>`, the first time it is registered.
 - A project's Settings, Runners, shows its runner connected.
-- The `sync` service's log shows a pass ended, `task_sync_done`, for each project within a few minutes of its start; a project's next one comes about an hour after its last one started.
+- The `foreman` service's log shows a pass ended, `foreman_pass_done`, for each project within a few minutes of its start; a project's next one comes about an hour after its last one started.
 - `uv run --group deploy python scripts/railway_config.py plan` says the configuration is up to date, so nothing was changed on the dashboard.
 
 Read a service's logs as JSON (`railway logs --service <service> --json`, or the dashboard's JSON export): the plain-text export keeps only the level and drops the message and fields.

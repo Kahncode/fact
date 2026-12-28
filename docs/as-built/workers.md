@@ -6,7 +6,7 @@ How fact's Temporal workers are split into processes, which queue each activity 
 
 The worker package runs as one of two roles, each its own process: `python -m fact.worker --role runner` (what `fact runner` starts) and `--role github-job` ([GitHub runners](github-runners.md)). `--role` is required.
 
-The control plane does no compute and runs no Temporal worker: the API and the task sync only start, signal and read workflows. Every workflow, control activity and workspace runs on a runner of its project. A worker for fact's own work, with the factory's credentials, does not exist: a scheduled task's fire and the restarts after an upgrade are done by the project's runner, through the API.
+The control plane does no compute and runs no Temporal worker: the API and the foreman only start, signal and read workflows. Every workflow, control activity and workspace runs on a runner of its project. A worker for fact's own work, with the factory's credentials, does not exist: a scheduled task's fire and the restarts after an upgrade are done by the project's runner, through the API.
 
 Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md) and [The worker never runs where the agent runs](../adr/2026-11-28-the-worker-never-runs-where-the-agent-runs.md).
 

@@ -1,8 +1,8 @@
 """
-The task sync's work that is about no project, once a day on its own.
+The foreman's work that is about no project, once a day on its own.
 
 The old webhook deliveries are pruned, then the hosted factory deletes the files of the runs that ended long ago, whatever
-their project, a quiet one's too (`fact.api.sync.run_files`): batch after batch, until none is left or the service stops.
+their project, a quiet one's too (`fact.api.sync.run_files`): batch after batch, until none is left or the foreman stops.
 
 When it last ran is a row of `sync_leases`, taken in one `UPDATE ... WHERE` a day went by, so of two instances of the
 service one does it, and a restart does not do it again.

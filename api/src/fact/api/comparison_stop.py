@@ -45,7 +45,7 @@ async def stop_unneeded(state: State, comparison_id: int) -> list[str]:
             except RPCError as exc:
                 if exc.status != RPCStatusCode.NOT_FOUND:
                     raise
-                # not started yet, and its start asks again, or gone, and the sync records its end
+                # not started yet, and its start asks again, or gone, and the foreman records its end
                 log.info("comparison_run_not_in_temporal", run_id=run.id, error=str(exc))
             log.info("run_stopped", run_id=run.id, reason=REASON, comparison=comparison_id)
         return [run.id for run in runs]

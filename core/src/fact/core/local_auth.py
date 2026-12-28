@@ -1,7 +1,7 @@
 """
 The local auth provider's token: `<data_dir>/local-token`, a random secret `fact dev` generates once.
 
-Local processes (the workers, the task sync, the CLI) send it as a Bearer token on every call to the API, which accepts
+Local processes (the workers, the foreman, the CLI) send it as a Bearer token on every call to the API, which accepts
 it as a `service` credential in `local`, `test` and `dev` only (`fact.api.auth`). It stays until `fact reset` wipes
 `data_dir`. Never log or print it.
 """
@@ -49,7 +49,7 @@ def auth_headers(settings: Settings) -> dict[str, str]:
     """
     Return the `Authorization` header a client of the API sends, or none when there is no token.
 
-    `settings.service_token` when set (hosted: the task sync), else the local token.
+    `settings.service_token` when set (hosted: the foreman), else the local token.
     """
     secret = settings.service_token
     token = secret.get_secret_value() if secret is not None else read_local_token(settings)
