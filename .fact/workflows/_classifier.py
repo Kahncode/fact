@@ -4,12 +4,12 @@ What `standard.py`'s classifier runs: a script asking a decision model the class
 `Standard.ship` declares the step (`classifier=`), and `docs/as-built/standard-workflow.md`, The classifier, says what it does.
 """
 
-CLASSIFIER_MODEL = "subquadratic/subq-snap-1.3"  # a decision model of OpenRouter's list (output modality `decisions`)
+CLASSIFIER_MODEL = "typesafe/jev-1.16"  # a decision model of OpenRouter's list (output modality `decisions`)
 # what `ASK_CLASSIFIER` sends it: the questions are `.fact/prompts/classify.md`'s, each a probability of yes
 CLASSIFIER = {
     "url": "https://openrouter.ai/api/v1/decisions",
     "model": CLASSIFIER_MODEL,
-    "context_tokens": 393_216,  # the model's, in OpenRouter's list
+    "context_tokens": 262_144,  # the model's, in OpenRouter's list
     "questions": {
         "high_risk": {
             "type": "noul",
