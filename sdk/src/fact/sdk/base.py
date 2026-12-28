@@ -114,8 +114,8 @@ class FactWorkflow:
 
         Call it where the code branches: the first call per experiment records that the run reached the branch (its
         *exposure*: the experiment, its arm, the stage it had reached), so the experiment's analysis and scorers count
-        only the runs it could have changed (`fact.sdk.experiments`). Only the project's own `.fact/` calls it: a base's
-        files never do (`fact.sdk.check`).
+        only the runs it could have changed (`fact.sdk.experiments`). A base's files may call it: a project that does not
+        declare the experiment gets None and records no exposure.
         """
         return await self.fact_run.experiments.experiment(name)
 
