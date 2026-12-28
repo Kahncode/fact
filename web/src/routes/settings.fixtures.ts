@@ -9,6 +9,8 @@ const SETTINGS = {
   repositories: [{ full_name: "acme/home", role: "backend", default_branch: "trunk" }],
 };
 
+type Spend = NonNullable<Schemas["ProjectDetail"]["spend"]>;
+
 export interface State {
   name?: string;
   paused: boolean;
@@ -18,6 +20,8 @@ export interface State {
   privateRepos?: string[];
   /** The project's current AI edit. */
   edit?: Schemas["CurrentEdit"];
+  /** What the project spent today of its daily budget; without it the API gives none. */
+  spend?: Pick<Spend, "budget_usd" | "spent_usd" | "held">;
   calls: string[];
 }
 
@@ -46,7 +50,6 @@ function project(
     held: [],
     settings: SETTINGS,
     settings_error: null,
-    settings_lines: { repositories: { start: 3, end: 5 }, task_source: { start: 6, end: 8 } },
     pools: [
       {
         pool: "acme/docker",
@@ -68,7 +71,6 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
     {
       name: "standard",
       path: ".fact/workflows/standard.yaml",
-      stages: [{ stage: "checks", prompt: "fix_checks", max_fixes: 3 }],
       change_sets: [
         {
           step: "ship",
@@ -76,15 +78,12 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
           auto_merge: false,
         },
       ],
-      lines: { start: 1, end: 9 },
     },
     {
       name: "plan",
       path: ".fact/workflows/plan.yaml",
       base: { name: "stock", repo: "acme/fact", ref: "c79323c" },
-      stages: [],
       change_sets: [],
-      lines: { start: 1, end: 4 },
     },
   ],
 };
@@ -110,7 +109,18 @@ const INSIGHTS: Schemas["ProjectInsights"] = {
 };
 
 export function serve(state: State) {
-  const current = () => project(state.paused, state.openRuns, state.name, state.visibility);
+  const current = (): Schemas["ProjectDetail"] => ({
+    ...project(state.paused, state.openRuns, state.name, state.visibility),
+    spend: state.spend
+      ? {
+          ...state.spend,
+          unknown_steps: 0,
+          lifted: false,
+          day: "2026-12-01",
+          resets_at: "2026-12-02T00:00:00Z",
+        }
+      : null,
+  });
   server.use(
     http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(current())),
     http.get("/api/v1/projects/{project}/workflows", ({ response }) =>

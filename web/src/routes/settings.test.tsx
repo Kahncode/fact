@@ -7,49 +7,36 @@ import { NO_DELETE, serve, type State } from "@/routes/settings.fixtures";
 import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 
-test("the header edits the project file on GitHub; each pencil shows its section's lines", async () => {
+test("the header says the settings are code and edits them; the sections start with what an admin operates", async () => {
   serve({ paused: false, calls: [] });
   renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
-  expect(await screen.findByLabelText("Task tracker")).toHaveTextContent("acme/home");
-  expect(screen.getByRole("link", { name: "Edit .fact/project.yaml on GitHub" })).toHaveAttribute(
-    "href",
-    "https://github.com/acme/home/edit/trunk/.fact/project.yaml",
-  );
-  expect(screen.getByRole("button", { name: "AI edit" })).toBeEnabled();
-  const repositories = screen.getByRole("region", { name: "Repositories" });
   expect(
-    within(repositories).getByRole("link", {
-      name: "View .fact/project.yaml on GitHub at this section",
-    }),
-  ).toHaveAttribute("href", "https://github.com/acme/home/blob/trunk/.fact/project.yaml#L3-L5");
-  const runners = screen.getByRole("region", { name: "Runners" }); // its pools at their default: not in the file
-  expect(
-    within(runners).getByRole("link", {
-      name: "View .fact/project.yaml on GitHub at this section",
-    }),
+    await screen.findByRole("link", { name: "Edit .fact/project.yaml on GitHub" }),
   ).toHaveAttribute("href", "https://github.com/acme/home/edit/trunk/.fact/project.yaml");
-  expect(
-    await screen.findByRole("link", {
-      name: "View .fact/workflows/standard.yaml on GitHub at this section",
-    }),
-  ).toHaveAttribute(
-    "href",
-    "https://github.com/acme/home/blob/trunk/.fact/workflows/standard.yaml#L1-L9",
+  expect(screen.getByRole("button", { name: "AI edit" })).toBeEnabled();
+  expect(screen.getByText(/Most settings are code/)).toHaveTextContent(
+    "in the .fact/ folder of acme/home",
   );
   const order = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
-  expect(order).toEqual(["General", "Repositories", "Workflows", "Runners", "Danger zone"]);
+  expect(order).toEqual(["Runners", "Repositories", "Workflows", "Danger zone"]);
 });
 
-test("a workflow of the base the project extends says so and opens there", async () => {
+test("each workflow says whose it is and opens its file where it is kept", async () => {
   serve({ paused: false, calls: [] });
   renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
-  const workflow = await screen.findByRole("article", { name: "plan" });
-  expect(workflow).toHaveTextContent("from fact's stock workflows");
-  expect(within(workflow).getByRole("link")).toHaveAttribute(
+  const own = await screen.findByRole("listitem", { name: "standard" });
+  expect(own).toHaveTextContent("Your own · a person merges");
+  expect(within(own).getByRole("link")).toHaveAttribute(
     "href",
-    "https://github.com/acme/fact/blob/c79323c/.fact/workflows/plan.yaml#L1-L4",
+    "https://github.com/acme/home/blob/trunk/.fact/workflows/standard.yaml",
+  );
+  const stock = screen.getByRole("listitem", { name: "plan" });
+  expect(stock).toHaveTextContent("fact's stock workflow");
+  expect(within(stock).getByRole("link")).toHaveAttribute(
+    "href",
+    "https://github.com/acme/fact/blob/c79323c/.fact/workflows/plan.yaml",
   );
 });
 
@@ -96,17 +83,25 @@ test("a draft edit shows beside AI edit; a member sees AI edit off, saying why",
   await expectReadOnly(screen.getByRole("button", { name: "AI edit" }), AI_EDIT_ADMINS);
 });
 
-test("merging shows under the workflow's change set, not the project, and no classify rules", async () => {
-  serve({ paused: false, calls: [] });
+test.each([
+  ["under", { budget_usd: "20", spent_usd: "5", held: false }, "$5.00 of $20.00", "25"],
+  ["reached", { budget_usd: "20", spent_usd: "21.5", held: true }, "Reached", "100"],
+])("a daily budget %s shows its spend and how much is used", async (_, spend, words, used) => {
+  serve({ paused: false, calls: [], spend });
   renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
-  const step = await screen.findByRole("region", { name: "Change set ship" });
-  expect(within(screen.getByRole("article", { name: "standard" })).getByRole("region")).toBe(step);
-  expect(within(step).getByLabelText("Merge method")).toHaveTextContent("rebase");
-  expect(within(step).getByLabelText("Auto-merge")).toHaveTextContent("Off");
-  expect(within(step).queryByLabelText("Schema paths")).not.toBeInTheDocument(); // the project's own code
-  const general = screen.getByRole("region", { name: "General" });
-  expect(within(general).queryByLabelText("Merge method")).not.toBeInTheDocument();
+  const budget = await screen.findByRole("region", { name: "Daily budget" });
+  expect(budget).toHaveTextContent(words);
+  expect(within(budget).getByRole("meter")).toHaveAttribute("aria-valuenow", used);
+});
+
+test("without a daily budget the spend shows alone", async () => {
+  serve({ paused: false, calls: [], spend: { budget_usd: null, spent_usd: "5", held: false } });
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+
+  const budget = await screen.findByRole("region", { name: "Daily budget" });
+  expect(budget).toHaveTextContent("$5.00 spent today");
+  expect(within(budget).queryByRole("meter")).not.toBeInTheDocument();
 });
 
 test("a project admin sees the Runners section, with a card per pool; a member and a public visitor do not", async () => {

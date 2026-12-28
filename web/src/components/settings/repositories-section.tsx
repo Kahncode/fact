@@ -115,7 +115,7 @@ export function RepositoriesSection({ project }: { project: Project }) {
           />
         ))}
       </ul>
-      {project.settings && project.settings.task_source === null && (
+      {project.settings?.task_source === null && (
         <p className="text-sm text-muted-foreground">
           No task tracker: this project runs scheduled tasks only.
         </p>

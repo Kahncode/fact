@@ -5983,16 +5983,6 @@ export interface components {
             reason: string;
         };
         /**
-         * LineRange
-         * @description Lines of a file, from 1, both included.
-         */
-        LineRange: {
-            /** End */
-            end: number;
-            /** Start */
-            start: number;
-        };
-        /**
          * ManifestStage
          * @description One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.
          *
@@ -6978,10 +6968,6 @@ export interface components {
             } | null;
             /** Settings Error */
             settings_error?: string | null;
-            /** Settings Lines */
-            settings_lines?: {
-                [key: string]: components["schemas"]["LineRange"];
-            };
             spend?: components["schemas"]["DaySpend"] | null;
             /**
              * Starved
@@ -10236,22 +10222,10 @@ export interface components {
              * @default []
              */
             change_sets: components["schemas"]["ChangeSetSettings"][];
-            lines?: components["schemas"]["LineRange"] | null;
             /** Name */
             name: string;
             /** Path */
             path: string;
-            /** Stages */
-            stages: components["schemas"]["WorkflowStageOut"][];
-        };
-        /** WorkflowStageOut */
-        WorkflowStageOut: {
-            /** Max Fixes */
-            max_fixes?: number | null;
-            /** Prompt */
-            prompt?: string | null;
-            /** Stage */
-            stage: string;
         };
         /** WorkflowStatus */
         WorkflowStatus: {

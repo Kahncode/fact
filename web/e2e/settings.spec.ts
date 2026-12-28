@@ -1,34 +1,39 @@
 import { expect, test } from "./fixtures";
 
 // The Settings tab against the seeded API (`scripts/seeded_api.py`): `demo` is paused and has one workflow,
-// `standard`, whose change set merges by rebase.
+// `standard`.
 
-test("the seeded project's settings show its pause state and its workflow with its merge method", async ({
+test("the seeded project's settings show its pause state, its workflow and where to edit them", async ({
   page,
 }) => {
   await page.goto("/projects/demo/settings");
 
-  const ship = page.getByRole("region", { name: "Change set ship" });
-  await expect(ship.getByLabel("Merge method")).toHaveText("rebase");
   const danger = page.getByRole("region", { name: "Danger zone" });
   await expect(danger.getByRole("button", { name: "Resume project" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Edit .fact/project.yaml on GitHub" }),
   ).toHaveAttribute("href", "https://github.com/example/demo/edit/main/.fact/project.yaml");
-  await expect(page.getByRole("table", { name: "Stages of standard" })).toContainText("implement");
+  const workflows = page.getByRole("region", { name: "Workflows" });
+  await expect(
+    workflows.getByRole("listitem", { name: "standard" }).getByRole("link"),
+  ).toHaveAttribute(
+    "href",
+    "https://github.com/example/demo/blob/main/.fact/workflows/standard.yaml",
+  );
 });
 
-test("each repository has its Repository setup section, advice only, in place of the old buttons", async ({
+test("a repository's row lists the setup checks that need a person, each with its GitHub page", async ({
   page,
 }) => {
   await page.goto("/projects/demo/settings");
 
-  const setup = page.getByRole("region", { name: "Repository setup · example/demo" });
-  const access = setup.getByRole("listitem", { name: "GitHub App access" });
+  const repository = page
+    .getByRole("region", { name: "Repositories" })
+    .getByRole("listitem", { name: "example/demo", exact: true });
+  const access = repository.getByRole("listitem", { name: "GitHub App access" });
   await expect(access.getByRole("link", { name: /Open on GitHub/ })).toHaveAttribute(
     "href",
     "https://github.com/example/demo/settings/installations",
   );
-  await expect(setup.getByRole("listitem", { name: "Default branch rules" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Check GitHub access" })).toHaveCount(0);
+  await expect(repository.getByRole("listitem", { name: "Default branch rules" })).toBeVisible();
 });

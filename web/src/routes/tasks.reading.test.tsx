@@ -27,7 +27,6 @@ function project(firstSync: boolean): Schemas["ProjectDetail"] {
     first_sync_requested: firstSync,
     starved: false,
     held: [],
-    settings_lines: {},
   };
 }
 

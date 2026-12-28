@@ -17,30 +17,33 @@ import { http, server } from "@/test/server";
 
 // Settings' Runners section against the pools read, as a project admin sees it.
 
-test("each runner shows how it runs the pool, its runs, version and sign-ins; Remove and Cancel revoke its token", async () => {
+test("each runner shows its slots, runs and a missing sign-in, its details on demand; Remove and Cancel revoke its token", async () => {
   const state: State = { pools: [pool()], calls: [] };
   serve(state);
   renderWithRouter(<RunnersSection project={PROJECT} />);
 
   const card = await screen.findByRole("region", { name: "Pool default" });
-  expect(card).toHaveTextContent("2 runners connected");
   expect(card).toHaveTextContent("1 of 4 slots free");
-  expect(card).toHaveTextContent("Priority 0 · 4 runs at most");
-  const kryopc = within(card).getByRole("row", { name: /kryopc/ });
-  const studio = within(card).getByRole("row", { name: /studio-mac/ });
-  const waiting = within(card).getByRole("row", { name: /Waiting to connect/ });
-  expect(kryopc).toHaveTextContent("Docker");
-  expect(kryopc).toHaveTextContent("Samuel's PC · 0.15.0 · seen just now");
+  expect(card).toHaveTextContent("4 runs at most");
+  expect(card).not.toHaveTextContent("Priority"); // at its default
+  const kryopc = within(card).getByRole("listitem", { name: "kryopc" });
+  const studio = within(card).getByRole("listitem", { name: "studio-mac" });
+  const waiting = within(card).getByRole("listitem", { name: "Runner 4" });
+  expect(waiting).toHaveTextContent("Waiting to connect");
+  expect(kryopc).toHaveTextContent("0 of 2 slots free");
   expect(kryopc).toHaveTextContent("Connected");
   expect(within(kryopc).getByRole("link", { name: "8f2c41d0" })).toHaveAttribute(
     "href",
     "/projects/acme/runs/8f2c41d0aaaa",
   );
   expect(kryopc).toHaveTextContent("Retry a failed push once");
-  expect(studio).toHaveTextContent("Local");
-  expect(kryopc).toHaveTextContent("Claude Code: subscription");
-  expect(studio).toHaveTextContent("Claude Code: api key");
   expect(studio).toHaveTextContent("Codex: missing");
+  expect(kryopc).not.toHaveTextContent("Claude Code: subscription");
+  fireEvent.click(within(kryopc).getByRole("button", { name: "Details of kryopc" }));
+  expect(within(kryopc).getByLabelText("Name")).toHaveTextContent("Samuel's PC");
+  expect(within(kryopc).getByLabelText("Runs as")).toHaveTextContent("Docker");
+  expect(within(kryopc).getByLabelText("Harnesses")).toHaveTextContent("Claude Code: subscription");
+  expect(within(kryopc).getByLabelText("fact version")).toHaveTextContent("0.15.0");
 
   fireEvent.click(within(studio).getByRole("button", { name: "Remove studio-mac" }));
   await expect.poll(() => state.calls).toEqual(["revoke 2"]);
@@ -57,10 +60,10 @@ test("a quiet project's runners are idle, whatever their heartbeat says, and nee
 
   const card = await screen.findByRole("region", { name: "Pool default" });
   expect(card).toHaveTextContent("so its runners are not serving it");
-  expect(card).not.toHaveTextContent(/runners? connected|slots free|Disconnected|not served/i);
-  const row = within(card).getByRole("row", { name: /kryopc/ });
+  expect(card).not.toHaveTextContent(/Disconnected|not served/i);
+  const row = within(card).getByRole("listitem", { name: "kryopc" });
   expect(row).toHaveTextContent("Idle");
-  expect(row).toHaveTextContent("2 · 2 free");
+  expect(row).toHaveTextContent("2 of 2 slots free");
   expect(within(row).queryByRole("button", { name: "kryopc" })).toBeNull();
 });
 
@@ -152,8 +155,8 @@ test("a runner whose slots other projects use too says so, without naming them",
   serve(state);
   renderWithRouter(<RunnersSection project={PROJECT} />);
 
-  expect(await screen.findByRole("row", { name: /kryopc/ })).toHaveTextContent(
+  expect(await screen.findByRole("listitem", { name: "kryopc" })).toHaveTextContent(
     "shared with other projects",
   );
-  expect(screen.getByRole("row", { name: /studio-mac/ })).not.toHaveTextContent("shared");
+  expect(screen.getByRole("listitem", { name: "studio-mac" })).not.toHaveTextContent("shared");
 });

@@ -33,7 +33,7 @@ function WorkflowRow({
   project: Schemas["ProjectDetail"];
   workflow: Workflow;
 }) {
-  const { base, path, lines } = workflow;
+  const { base, path } = workflow;
   return (
     <li
       aria-label={workflow.name}
@@ -44,7 +44,7 @@ function WorkflowRow({
         <p className="text-xs text-muted-foreground">{about(workflow)}</p>
       </div>
       <a
-        href={base ? baseFileUrl(base, path, lines) : viewOnGitHubUrl(project, path, lines)}
+        href={base ? baseFileUrl(base, path) : viewOnGitHubUrl(project, path)}
         target="_blank"
         rel="noreferrer"
         aria-label={`Open ${path} on GitHub`}
