@@ -11,6 +11,8 @@ The runner home is `FACT_DATA_DIR`, else `%LOCALAPPDATA%\fact` on Windows, `~/Li
 - `pools/<project>.<pool>.env`: a pool's own secrets.
 - `codex/auth.json`, or `pools/<project>.<pool>/codex/auth.json` for one pool alone: a Codex login, which Codex refreshes in place ([harness adapters](harness-adapters.md#sign-in-and-configuration-1)).
 
+Every edit of `fact.yaml` or `.env`, by a command or by the runner itself, holds the home's lock, `.runner-home.lock` in its data folder, from its read to its last write (`Home.editing` in `fact.core.runner_home_files`). Why a file lock: two generations of the runner share one home, and an edit made from an old read would put back what the other removed.
+
 A harness's secret is read from the pool's file, then `.env`, then the environment.
 
 The runner reads the home again within a second of a change to `fact.yaml`, `fact.local.yaml` (a checkout's, under `fact dev`), `.env` or `pools/*.env` (it looks at their modification times every second, and reads them every minute whatever they say), so hand edits work too, and one that does not read changes nothing. A runner started from a checkout reads the checkout's `fact.yaml` unless `FACT_CONFIG` points at the home.
@@ -61,6 +63,8 @@ When the API refuses the runner's calls (401 or 403), `status` says so on the po
 ## A pool whose token is revoked
 
 A running runner removes a pool once the API names it as revoked in an answer: its runner was removed in the project's Settings, or the project was deleted (`fact.worker.revoked_pools`). It takes the entry out of `fact.yaml`, then the token's variable out of `.env`, by the code `leave` uses (`fact.core.runner_home_files`), and logs the pool and why. It keeps the pool's env file and its own Codex login too. Reading its home again, it then serves the pool no more and goes on with the others.
+
+All the pools an answer names leave in one edit. When the home cannot be written, the runner stops serving them all the same, and tries again each time it reads its home.
 
 It removes the pool only while the home holds the token that was refused, so a pool joined again with a new one stays. Nothing else removes a pool: with the API out of reach, a 5xx, a 403 or a 401 that names no pool, the home stays as it is.
 

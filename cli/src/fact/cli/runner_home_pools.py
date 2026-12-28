@@ -16,7 +16,7 @@ from fact.core.api_paths import API_PREFIX
 from fact.core.pools import pool_owner
 from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, default_machine_id
 from fact.core.runner_home import pool_env_file
-from fact.core.runner_home_files import TOKEN_VAR, Home, HomeError, find_entry, forget_token, remove_entry
+from fact.core.runner_home_files import TOKEN_VAR, Home, HomeError, find_entry, forget_token, remove_entries
 from fact.core.runner_settings import DOCKER_ONLY_FIELDS, RunnerPool, RunType
 from fact.core.settings_sections import ClaudeReserve, CodexReserve
 from pydantic import ValidationError
@@ -142,16 +142,17 @@ def add_pool(  # noqa: PLR0913 - what `join` takes
     env_file: Path | None = None,
 ) -> None:
     """Add a pool `check_join` took to the home, or replace its entry and token: token in `.env`, entry in `fact.yaml`."""
-    data = home.read()
-    old = find_entry(home.entries(data), pool)
-    name = (old or {}).get("token_env") or home.free_token_var(data)
-    if env_file is not None:
-        copy_env_file(home, pool, env_file)
-    home.set_env(name, token)  # before the entry: a runner reading the entry finds its token
-    data.setdefault("api", {})["url"] = api.rstrip("/")
-    _put_entry(home, data, {"pool": pool, "token_env": name}, run_type, old)
-    _put_machine(data, machine or Machine())
-    home.write(data)
+    with home.editing():
+        data = home.read()
+        old = find_entry(home.entries(data), pool)
+        name = (old or {}).get("token_env") or home.free_token_var(data)
+        if env_file is not None:
+            copy_env_file(home, pool, env_file)
+        home.set_env(name, token)  # before the entry: a runner reading the entry finds its token
+        data.setdefault("api", {})["url"] = api.rstrip("/")
+        _put_entry(home, data, {"pool": pool, "token_env": name}, run_type, old)
+        _put_machine(data, machine or Machine())
+        home.write(data)
 
 
 def copy_env_file(home: Home, pool: str, env_file: Path) -> None:
@@ -190,16 +191,17 @@ def _put_machine(data: dict[str, Any], machine: Machine) -> None:
 
 def change_pool(home: Home, pool: str | None, *, run_type: RunType | None, machine: Machine) -> None:
     """Change how this machine runs a joined `pool` (None: as it is), and what it sets for every pool."""
-    data = home.read()
-    entries = home.entries(data)
-    if pool is not None and run_type is not None:
-        old = find_entry(entries, pool)
-        if old is None:
-            msg = f"this runner does not serve {pool} (`fact runner status`)"
-            raise HomeError(msg)
-        _put_entry(home, data, {k: v for k, v in old.items() if k in {"pool", "token_env"}}, run_type, old)
-    _put_machine(data, machine)
-    home.write(data)
+    with home.editing():
+        data = home.read()
+        entries = home.entries(data)
+        if pool is not None and run_type is not None:
+            old = find_entry(entries, pool)
+            if old is None:
+                msg = f"this runner does not serve {pool} (`fact runner status`)"
+                raise HomeError(msg)
+            _put_entry(home, data, {k: v for k, v in old.items() if k in {"pool", "token_env"}}, run_type, old)
+        _put_machine(data, machine)
+        home.write(data)
 
 
 def remove_pool(home: Home, pool: str) -> bool:
@@ -208,14 +210,14 @@ def remove_pool(home: Home, pool: str) -> bool:
 
     The token's variable leaves `.env` once the API no longer takes it: kept until then, `uninstall` can still revoke it.
     """
-    data = home.read()
-    entries = home.entries(data)
-    entry = find_entry(entries, pool)
-    if entry is None:
-        msg = f"this runner does not serve {pool} (`fact runner status`)"
-        raise HomeError(msg)
-    token, api, name = home.token(entry), (data.get("api") or {}).get("url"), entry.get("token_env")
-    remove_entry(home, data, entry)
+    with home.editing():  # not while the API is called
+        data = home.read()
+        entry = find_entry(home.entries(data), pool)
+        if entry is None:
+            msg = f"this runner does not serve {pool} (`fact runner status`)"
+            raise HomeError(msg)
+        token, api, name = home.token(entry), (data.get("api") or {}).get("url"), entry.get("token_env")
+        remove_entries(home, data, [entry])
     revoked = False
     if token is not None and api:
         try:

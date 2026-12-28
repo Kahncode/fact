@@ -7,15 +7,15 @@ and its token's variable, as `fact runner leave` does (`fact.core.runner_home_fi
 holds another token of it by now: a pool joined again. The runner then reads its home again and serves the pool no more
 (`runner_config.keep_reading`).
 
-A pool given on the command line, or whose home cannot be written, is in no file to remove: `unrevoked` leaves it out
-of the settings each time they are read. The refused tokens are kept in memory for that alone; a runner started again
-hears of them again.
+Each time the settings are read, `unrevoked` leaves out a pool still holding a refused token: one given on the command
+line, in no file to remove, or one whose home could not be written, which it tries to remove again. The refused tokens
+are kept in memory for that alone; a runner started again hears of them again.
 
 Nothing else removes a pool: an answer counts only when the call passed, or was refused (401) for its revoked tokens.
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from http import HTTPStatus
 
 import httpx
@@ -49,25 +49,28 @@ class RevokedPools:
         self._refused: dict[str, set[str]] = {}  # by pool: the tokens it was refused with
 
     async def heard(self, response: httpx.Response) -> None:
-        """Remove each pool `response` names, once per token; a home that cannot be changed is logged."""
+        """Remove the pools `response` names, once per token; a home that cannot be changed is logged."""
         sent = _sent(response.request)
-        for pool in named_revoked(response):
-            if sent <= self._refused.get(pool, set()):
-                continue  # an answer to a call made before the runner dropped it
+        # the others: an answer to a call made before the runner dropped them
+        pools = [pool for pool in named_revoked(response) if not sent <= self._refused.get(pool, set())]
+        if not pools:
+            return
+        for pool in pools:
             self._refused.setdefault(pool, set()).update(sent)
-            removed = await asyncio.to_thread(self._remove, pool, sent)
-            why = "its token is revoked: the runner was removed in the project's Settings, or the project deleted"
-            log.warning("runner_pool_revoked", pool=pool, reason=why, removed_from_home=removed)
+        removed = await asyncio.to_thread(self._remove, pools, sent)
+        why = "its token is revoked: the runner was removed in the project's Settings, or the project deleted"
+        for pool in pools:
+            log.warning("runner_pool_revoked", pool=pool, reason=why, removed_from_home=pool in removed)
 
-    def _remove(self, pool: str, sent: set[str]) -> bool:
+    def _remove(self, pools: Collection[str], refused: Collection[str]) -> list[str]:
         try:
-            return remove_refused(self._home(), pool, sent)
+            return remove_refused(self._home(), pools, refused)
         except (HomeError, OSError, ValueError, yaml.YAMLError) as exc:
-            log.warning("runner_home_unchanged", pool=pool, error=str(exc))
-            return False
+            log.warning("runner_home_unchanged", pools=sorted(pools), error=str(exc))
+            return []
 
     def unrevoked(self, settings: Settings) -> Settings:
-        """Return `settings` without the pools still holding a token refused for them."""
+        """Return `settings` without the pools still holding a token refused for them, removed from the home again."""
 
         def refused(pool: str, token: str | None) -> bool:
             return token is not None and token in self._refused.get(pool, set())
@@ -77,4 +80,7 @@ class RevokedPools:
         kept = [entry for entry, token in zip(entries, tokens, strict=True) if not refused(entry.pool, token)]
         if len(kept) == len(entries):
             return settings
+        for pool in {entry.pool for entry in entries} - {entry.pool for entry in kept}:
+            if self._remove([pool], self._refused[pool]):
+                log.info("runner_pool_removed", pool=pool)
         return settings.model_copy(update={"runner": settings.runner.model_copy(update={"pools": kept})})

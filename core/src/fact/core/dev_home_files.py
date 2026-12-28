@@ -45,13 +45,15 @@ class DevHome(Home):
         """Write the `runner` section of `data`, once it validates; the rest of the file stays as written."""
         section = data.get(SECTION, {})
         RunnerSettings.model_validate(section)
-        text = self.config.read_text(encoding="utf-8") if self.config.is_file() else ""
-        write_whole(self.config, with_section(text, SECTION, section))
-        copy_to_pins(self._settings, self.folder)
+        with self.editing():
+            text = self.config.read_text(encoding="utf-8") if self.config.is_file() else ""
+            write_whole(self.config, with_section(text, SECTION, section))
+            copy_to_pins(self._settings, self.folder)
 
     def set_env(self, name: str, value: str | None, file: Path | None = None) -> None:
-        super().set_env(name, value, file)
-        copy_to_pins(self._settings, self.folder)
+        with self.editing():
+            super().set_env(name, value, file)
+            copy_to_pins(self._settings, self.folder)
 
 
 def copy_secrets(repo: Path, checkout: Path) -> None:
