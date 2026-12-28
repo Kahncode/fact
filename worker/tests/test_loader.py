@@ -140,7 +140,8 @@ async def test_invalid_project_name_is_refused(settings: Settings, runner: Local
 
 
 async def test_loaded_workflow_passes_the_sandbox(settings: Settings, home: HomeRepo, runner: LocalRunner) -> None:
-    home.push({".fact/workflows/hello.py": HELLO})
+    helped = "from ._helper import NAME\n" + HELLO  # a workflow may keep code in a helper beside it
+    home.push({".fact/workflows/hello.py": helped, ".fact/workflows/_helper.py": 'NAME = "hello"\n'})
     loaded = await load_project(_project(), HOME, runner.remote_url, settings.pinned_dir, "f" * 40)
     env_cm = await temporal_server.start_time_skipping(data_converter=pydantic_data_converter)
     async with env_cm as env:

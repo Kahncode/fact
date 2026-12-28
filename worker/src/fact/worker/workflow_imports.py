@@ -1,10 +1,11 @@
 """
 Import and check a version's workflows and hooks from its checkout (`fact.worker.loader` pins and loads the version).
 
-`.fact/workflows/*.py` are imported under module names unique to the project and SHA, found by a meta path finder, so
-the workflow sandbox can import them again by name. Its project hooks, `.fact/hooks/*.py`, are imported next, as
+`.fact/workflows/*.py` are imported in a package unique to the project and SHA (`fact_workflows_<project>_<sha>.<stem>`),
+found by a meta path finder, so the workflow sandbox can import them again by name and a workflow can import a
+`_`-prefixed helper beside it relatively. Its project hooks, `.fact/hooks/*.py`, are imported next, as
 `fact_project_<project>_<sha>.hooks.<stem>` beside its workflow modules (`fact.sdk.check_hooks`). Its scorers,
-`.fact/scorers/*.py`, are imported as workflows are (`fact_scorers_<project>_<sha>_<stem>`) and served beside them
+`.fact/scorers/*.py`, are imported by name too (`fact_scorers_<project>_<sha>_<stem>`) and served beside them
 (`fact.sdk.scorers`): the workflows a version registers include them. A version that fails
 `fact.sdk.check` is refused (`IncompatibleProjectError`), naming each problem; a machine that cannot check the types
 (ty missing) refuses it as the machine's failure, tried again.
@@ -38,6 +39,7 @@ class _WorkflowFinder(importlib.abc.MetaPathFinder):
 
     def __init__(self) -> None:
         self.files: dict[str, Path] = {}
+        self.packages: dict[str, Path] = {}  # a version's workflows package, by its folder
 
     def find_spec(
         self,
@@ -45,6 +47,10 @@ class _WorkflowFinder(importlib.abc.MetaPathFinder):
         path: Sequence[str] | None = None,  # noqa: ARG002
         target: ModuleType | None = None,  # noqa: ARG002
     ) -> importlib.machinery.ModuleSpec | None:
+        if folder := self.packages.get(fullname):
+            package = importlib.machinery.ModuleSpec(fullname, None, is_package=True)
+            package.submodule_search_locations = [str(folder)]
+            return package
         file = self.files.get(fullname)
         return importlib.util.spec_from_file_location(fullname, file) if file else None
 
@@ -58,8 +64,8 @@ def _ident(text: str) -> str:
 
 def module_name(project: str, sha: str, file: Path, *, scorer: bool = False) -> str:
     """Return a workflow file's module name, or a scorer file's (`scorer`), unique to the project and SHA."""
-    folder = "scorers" if scorer else "workflows"
-    return f"fact_{folder}_{_ident(project)}_{sha[:SHORT_SHA]}_{_ident(file.stem)}"
+    version = f"{_ident(project)}_{sha[:SHORT_SHA]}"
+    return f"fact_scorers_{version}_{_ident(file.stem)}" if scorer else f"fact_workflows_{version}.{_ident(file.stem)}"
 
 
 def _import(name: str, file: Path) -> ModuleType:
@@ -84,7 +90,9 @@ def load_workflows(project: str, checkout: Path, sha: str) -> tuple[type[FactWor
     """Import every `.fact/workflows/*.py` of the checkout (sorted, `_`-prefixed files skipped)."""
     found: list[type[FactWorkflow]] = []
     for file in check.workflow_files(checkout / FACT_DIR):
-        found.extend(check.workflow_classes(_import(module_name(project, sha, file), file)))
+        name = module_name(project, sha, file)
+        _FINDER.packages.setdefault(name.rpartition(".")[0], file.parent)
+        found.extend(check.workflow_classes(_import(name, file)))
     return tuple(found)
 
 

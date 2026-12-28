@@ -1,6 +1,5 @@
 """`fact.sdk.check` problems carry the line to look at, best effort: an import error's, a syntax error's, YAML's."""
 
-import sys
 from pathlib import Path
 
 from check_project import WORKFLOW, write_project
@@ -19,14 +18,10 @@ def test_a_workflow_that_does_not_import_fails_at_its_line(tmp_path: Path) -> No
 
 def test_an_import_error_in_a_helper_names_the_helpers_line(tmp_path: Path) -> None:
     """The traceback's last frame inside `.fact/` is where to look, a helper module the workflow imports included."""
-    fact_dir = write_project(tmp_path, "import _helper\n" + WORKFLOW)
+    fact_dir = write_project(tmp_path, "from . import _helper\n" + WORKFLOW)
     (fact_dir / "workflows" / "_helper.py").write_text("X = 1\nraise ValueError('bad')\n", encoding="utf-8")
-    sys.path.insert(0, str(fact_dir / "workflows"))
-    try:
-        found = [p for p in check.check(fact_dir) if "bad" in p.message]
-    finally:
-        sys.path.remove(str(fact_dir / "workflows"))
-        sys.modules.pop("_helper", None)
+
+    found = [p for p in check.check(fact_dir) if "bad" in p.message]
 
     assert [(p.where, p.line) for p in found] == [(".fact/workflows/_helper.py", 2)]
 

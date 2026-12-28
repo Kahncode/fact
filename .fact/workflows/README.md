@@ -8,7 +8,7 @@ This project's workflow code (`*.py`), each with its settings beside it (`<name>
 - `steps()` returns None when the run succeeded, or a `RunResult` to end it `needs_human`, `failed` or `stopped`. The framework runs everything around it.
 - Import only `fact.sdk`, and other `.fact` modules relatively.
 - Temporal replays workflow code: no I/O, clock, randomness or settings read in it.
-- Files starting with `_` are skipped. A file that fails to import stops the whole version from loading.
+- Files starting with `_` are skipped: they are helpers a workflow imports, such as `_classifier.py`, the script of `standard.py`'s classifier. A file that fails to import stops the whole version from loading.
 - `<name>.yaml` sets, by stage id, the `prompt` (`../prompts/<name>.md`, over the one the code names) and `max_fixes`. A `Checks` step's id there is its attribute's name, its `prompt` that of its fix sessions and its `max_fixes` their limit. The limit of CI fixes is `max_fixes` of `wait_for_ci`.
 - An agent step's harness and model are in the code only: the call's `harness=` (`await self.implement(harness=codex(model="gpt-6.2-sol"))`, for that call's sessions alone), else the step's `harness=`, else the class's `harness`, else Claude Code on sonnet. Each may be a chooser, an async function asking the session's machine what it has (`run.can_use_harness`, `run.has_secret`). No harness's secret is required for the version to load: a session whose secret the runner lacks pauses the pool.
 - A base's files may read an experiment (`self.experiment`): a project extending it that does not declare the experiment gets None, and no exposure is recorded.

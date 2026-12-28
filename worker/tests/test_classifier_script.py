@@ -121,7 +121,7 @@ def test_the_model_gets_the_task_and_the_whole_diff_and_its_probabilities_are_th
     assert "+new line é" in ran.state["diff"]["acme/widget"]
     assert ran.requests[0].get_header("Authorization") == f"Bearer {KEY}"
     assert ran.answer == ClassifierAnswer(
-        model=STANDARD.CLASSIFIER_MODEL,
+        model=STANDARD.CLASSIFIER["model"],
         risk="high",
         risk_confidence=0.9,
         door="two_way",
@@ -168,7 +168,7 @@ def test_a_failed_call_or_an_invalid_answer_is_no_answer_with_its_reason(
     answer = ask(reply).answer
 
     assert reason in answer.no_answer
-    assert (answer.model, answer.risk) == (STANDARD.CLASSIFIER_MODEL, None)
+    assert (answer.model, answer.risk) == (STANDARD.CLASSIFIER["model"], None)
 
 
 MODEL = "acme/judge-1.3-20261201"  # the version that answered, which the reply names

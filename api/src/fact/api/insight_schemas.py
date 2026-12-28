@@ -55,7 +55,7 @@ class DayCost(BaseModel):
 
     day: date
     cost_usd: Decimal = Decimal(0)  # known costs only
-    cost_unknown_steps: int = 0  # steps that ran an agent and reported no cost: unknown, never 0
+    cost_unknown_steps: int = 0  # steps that ran a model and reported no cost: unknown, never 0
     runs: int = 0  # distinct runs with a step counted above (a known or an unknown cost)
 
 

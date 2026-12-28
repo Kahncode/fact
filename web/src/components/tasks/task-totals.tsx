@@ -33,7 +33,7 @@ export function RunTotalsCell({ totals }: { totals: Totals | null | undefined })
   const detail = [
     `${plural(totals.runs, "run")} · machine time ${formatDuration(totals.machine_seconds)}`,
     `human wait ${formatDuration(totals.human_wait_seconds)}`,
-    unknown > 0 ? `${plural(unknown, "agent step")} with an unknown cost, not counted` : "",
+    unknown > 0 ? `${plural(unknown, "step")} with an unknown cost, not counted` : "",
   ]
     .filter(Boolean)
     .join(" · ");

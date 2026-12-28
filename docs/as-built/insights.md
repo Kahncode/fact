@@ -41,7 +41,7 @@ How it merged is what the change set's output recorded, never a classify step's 
 
 A cost neither reported by a harness or a script nor [estimated](harness-adapters.md#codexs-cost) is unknown, counted apart and never as 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
-Cost per task done is the window's whole known cost over the tasks done. Cost per run averages only the finished runs whose every agent step has a known one.
+Cost per task done is the window's whole known cost over the tasks done. Cost per run averages only the finished runs whose every step that ran a model has a known one.
 
 Stages, tokens and the totals per harness and served model count finished steps only.
 
