@@ -6,6 +6,10 @@
 `turn.completed` carries the session's usage, `turn.failed` and `error` what stopped it. With `--output-schema` the
 final agent message is the structured answer, as JSON.
 
+A `tool_call` item is an attempt Codex tells nothing of but the tool's name, so its call and result are empty. `exec`
+is passed over: it runs a script whose commands, file changes and other calls are items of their own. A
+`sub_agent_activity` stands in for the call that messaged or interrupted a subagent, so it is a call too.
+
 `error`, an `error` item and `turn.failed` are each a progress line and a notice: a reconnect Codex makes itself is an
 `api_retry` warning, a usage or rate limit (`LIMIT_RE`, as `rate_limited` reads it) a `rate_limit` error, anything else
 a failed request (`api_retry`, `error`). An event or item type not read here is an `unknown` notice, once per type.
@@ -44,11 +48,14 @@ EVENT_TYPES = frozenset(
 )
 ITEM_TYPES = frozenset(
     {"agent_message", "reasoning", "command_execution", "file_change", "mcp_tool_call", "collab_tool_call"}
-    | {"web_search", "todo_list", "error"}
+    | {"web_search", "todo_list", "error", "tool_call", "function_call_output", "hook_prompt", "sub_agent_activity"}
 )
-WORK_ITEMS = ITEM_TYPES - {"reasoning", "todo_list", "error"}  # what the agent wrote or did
+# What the agent wrote or did, `exec` and a subagent's end included: a function's output and a hook's prompt are given
+# to the session, not done by it
+WORK_ITEMS = ITEM_TYPES - {"reasoning", "todo_list", "error", "function_call_output", "hook_prompt"}
 SHELL = "shell"  # the tool name of a command Codex ran
 APPLY_PATCH = "apply_patch"  # the tool name of the file changes Codex made
+EXEC = "exec"  # the `tool_call` that wraps the calls of a script, each an item of its own
 
 
 class Collector:
@@ -141,6 +148,8 @@ class EventTranslator:
             return [ProgressEvent(text=f"error: {message}"), _error_notice(message)] if completed else []
         if kind == "todo_list":
             return [] if completed else [ProgressEvent(text=_plan(item))]
+        if (line := _log_line(item)) is not None:
+            return [ProgressEvent(text=line)] if completed else []
         call = _call(item)
         if call is None:
             return []
@@ -164,8 +173,25 @@ def _error_notice(message: str, *, failed: bool = False) -> NoticeEvent:
     return NoticeEvent(notice_type="api_retry", severity="error", text=f"{prefix}: {message}")
 
 
+def _log_line(item: dict[str, Any]) -> str | None:
+    """
+    Return the step's log line of an item that is neither a call nor a message, None for any other.
+
+    No transcript event fits these: Codex leaves out the text of a function's output and of a hook's prompt, and does
+    not say which subagent finished, which a `background_task` notice has to name.
+    """
+    item_type = item.get("type")
+    if item_type == "function_call_output":
+        return f"the session was given the output of {item.get('name')}"
+    if item_type == "hook_prompt":
+        return "a hook gave the session a prompt"
+    if item_type == "sub_agent_activity" and item.get("kind") == "completed":
+        return "a subagent finished"
+    return None
+
+
 def _call(item: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
-    """Return a tool item's name and input, or None when the item is no tool call (reasoning)."""
+    """Return a tool item's name and input, or None when the item is no call of its own (reasoning, `exec`)."""
     kind = item.get("type")
     if kind == "command_execution":
         return SHELL, {"command": item.get("command")}
@@ -178,7 +204,16 @@ def _call(item: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
         return f"collab.{item.get('tool')}", {"prompt": item.get("prompt"), "to": item.get("receiver_thread_ids")}
     if kind == "web_search":
         return "web_search", {"query": item.get("query")}
-    return None
+    name = _bare_name(item)
+    return None if name is None else (name, {})
+
+
+def _bare_name(item: dict[str, Any]) -> str | None:
+    """Return the name of a call Codex sends without input, output or status; None for `exec` and any other item."""
+    item_type = item.get("type")
+    if item_type == "tool_call" and item.get("tool") != EXEC:
+        return str(item.get("tool"))
+    return f"collab.{item.get('kind')}" if item_type == "sub_agent_activity" else None
 
 
 def _result(item_id: str, item: dict[str, Any]) -> ToolResultEvent:
@@ -199,7 +234,9 @@ def _result(item_id: str, item: dict[str, Any]) -> ToolResultEvent:
         return ToolResultEvent(id=item_id, output=_text(content), is_error=status == "failed")
     if kind == "web_search":
         return ToolResultEvent(id=item_id, output=_text(item.get("results")))
-    return ToolResultEvent(id=item_id, output=json.dumps(item.get("agents_states") or {}), is_error=status == "failed")
+    # any other call but a collaboration tool's came with neither an output nor a status (`_bare_name`)
+    output = json.dumps(item.get("agents_states") or {}) if kind == "collab_tool_call" else ""
+    return ToolResultEvent(id=item_id, output=output, is_error=status == "failed")
 
 
 def _text(content: Any) -> str:  # noqa: ANN401 - MCP content blocks, search results

@@ -3,8 +3,9 @@
 from pathlib import Path
 from typing import Any
 
-from fact.core.harness_protocol import NoticeEvent, ProgressEvent
-from fact.harness.codex.stream import EventTranslator, parse_line
+import pytest
+from fact.core.harness_protocol import NoticeEvent, ProgressEvent, ToolCallEvent, ToolResultEvent
+from fact.harness.codex.stream import Collector, EventTranslator, parse_line
 from pydantic import BaseModel
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -65,3 +66,69 @@ def test_an_unknown_event_or_item_type_is_one_notice_and_one_log_warning_each() 
         "warning harness_unknown_message: Codex sent thread.compacted, which fact does not translate yet",
         "warning harness_unknown_message: Codex sent item/image_view, which fact does not translate yet",
     ]
+
+
+def _item(event: str, item_id: str, item_type: str, **fields: Any) -> dict[str, Any]:  # noqa: ANN401
+    return {"type": f"item.{event}", "item": {"id": item_id, "type": item_type, **fields}}
+
+
+def test_exec_adds_no_row_around_the_command_and_the_file_change_it_wraps() -> None:
+    command = {"command": "ls", "aggregated_output": "a.py", "exit_code": 0, "status": "completed"}
+    changes = {"changes": [{"path": "a.py", "kind": "update"}], "status": "completed"}
+    events = _events(
+        [
+            _item("started", "item_0", "tool_call", tool="exec"),
+            _item("started", "item_1", "command_execution", command="ls", status="in_progress"),
+            _item("completed", "item_1", "command_execution", **command),
+            _item("completed", "item_0", "tool_call", tool="exec"),
+            _item("started", "item_2", "tool_call", tool="exec"),
+            _item("completed", "item_3", "file_change", **changes),
+            _item("completed", "item_2", "tool_call", tool="exec"),
+        ]
+    )
+
+    assert [(e.id, e.name) for e in events if isinstance(e, ToolCallEvent)] == [
+        ("item_1", "shell"),
+        ("item_3", "apply_patch"),
+    ]
+    assert not [e for e in events if isinstance(e, NoticeEvent | ProgressEvent)]
+
+
+@pytest.mark.parametrize("sent", [["completed"], ["started", "completed"]])
+@pytest.mark.parametrize(
+    ("item_type", "fields", "name"),
+    [
+        ("tool_call", {"tool": "view_image"}, "view_image"),
+        ("sub_agent_activity", {"kind": "interacted"}, "collab.interacted"),
+        ("sub_agent_activity", {"kind": "interrupted"}, "collab.interrupted"),
+    ],
+)
+def test_a_tool_attempt_without_details_is_one_call_with_an_empty_result(
+    sent: list[str], item_type: str, fields: dict[str, Any], name: str
+) -> None:
+    events = _events([_item(event, "item_0", item_type, **fields) for event in sent])
+
+    assert events == [ToolCallEvent(id="item_0", name=name), ToolResultEvent(id="item_0")]
+
+
+@pytest.mark.parametrize(
+    ("item_type", "fields", "worked"),
+    [
+        ("function_call_output", {"name": "agent.automation"}, False),
+        ("hook_prompt", {}, False),
+        ("sub_agent_activity", {"kind": "completed"}, True),
+        ("tool_call", {"tool": "exec"}, True),
+    ],
+)
+def test_an_item_that_is_no_row_is_no_warning_and_only_the_agent_s_own_counts_as_work(
+    item_type: str, fields: dict[str, Any], *, worked: bool
+) -> None:
+    stream = [_item(event, "item_0", item_type, **fields) for event in ("started", "completed")]
+    collector = Collector()
+    for event in stream:
+        collector.add(event)
+
+    events = _events(stream)
+    assert all(isinstance(e, ProgressEvent) and "harness_unknown_message" not in e.text for e in events)
+    assert len(events) == (0 if item_type == "tool_call" else 1)  # one line of the step's log, but for `exec`
+    assert collector.worked is worked
