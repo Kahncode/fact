@@ -33,6 +33,7 @@
     "Files deleted": { ...IMPLEMENT, run: { ...MERGED, ago: "Nov 20" }, tabs: ["Inputs", "Instructions", "Transcript", "Answer"], tab: "Transcript", gone: true },
     "A model on a provider": { ...IMPLEMENT, details: { ...IMPLEMENT.details, provider: true, open: true }, tab: "Answer" },
     "Several models answered": { ...IMPLEMENT, details: { ...IMPLEMENT.details, models: true, open: true }, tab: "Answer" },
+    "A script that called a model": { run: MERGED, title: "Ask the classifier", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "passed", state: "Passed", time: "3s", executor: "shell", script: true, cost: "&lt;$0.01", open: true }, tabs: ["Inputs", "Log"], tab: "Log" },
     "A gate waiting": { run: GATE, node: 2, row: 2, title: "Review", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "waiting", state: "Waiting", time: "12m 40s", executor: "gate", harness: false, wait: "12m 40s", ended: "—", open: true } },
   };
 
@@ -118,6 +119,7 @@
     "Files deleted": () => empty("folder", "Files deleted", "fact deletes a run's logs and transcripts 30 days after it ends."),
     "A model on a provider": () => answered,
     "Several models answered": () => answered,
+    "A script that called a model": () => K.logView({ lines: ["$ python3 -I -c …"] }),
     "A gate waiting": () => "",
   };
   const GATE_CARD = { lead: "Needs you.", icon: "gate", reason: "Review asks for a decision.", asked: "The retry budget: 5 attempts over 24 hours, then the delivery is dropped and logged. Approve to open the PR.", label: "Note (optional)", placeholder: "Why, or what the run should know", buttons: [["Approve", "approve", "default"], ["Decline", "decline", "secondary"]] };

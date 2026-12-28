@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.38.0: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.38.1: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -958,6 +958,60 @@ What a `Script` step's command is given and may return: its input file and resul
     },
     "progress": {
       "type": "string"
+    },
+    "usage": {
+      "additionalProperties": false,
+      "description": "What one call of a model used, as the script that made it reports it (a `usage` event).\n\n`tokens_in` is every prompt token, the cache counts part of it, as in `fact.core.types.Usage`. A call without a\n`cost_usd` has an unknown cost, never 0. A field it does not know is refused: a misspelled cost would be lost.",
+      "properties": {
+        "cache_read_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Cache Read Tokens",
+          "type": "integer"
+        },
+        "cache_write_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Cache Write Tokens",
+          "type": "integer"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Usd"
+        },
+        "model": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "tokens_in": {
+          "minimum": 0,
+          "title": "Tokens In",
+          "type": "integer"
+        },
+        "tokens_out": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tokens Out",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model",
+        "tokens_in"
+      ],
+      "title": "ModelCall",
+      "type": "object"
     }
   },
   "exit_codes": {

@@ -12,9 +12,10 @@ export function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** `$1.42` from the API's decimal string (or a number). */
+/** `$1.42` from the API's decimal string (or a number); a cost under a cent is `<$0.01`, never the `$0.00` of none. */
 export function formatUsd(value: string | number): string {
-  return usd.format(Number(value));
+  const amount = Number(value);
+  return amount > 0 && amount < 0.01 ? "<$0.01" : usd.format(amount);
 }
 
 const count = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
@@ -58,7 +59,7 @@ export function formatCompact(value: number): string {
 export function formatCompactUsd(value: string | number): string {
   // in whole cents, so $999.996 (which would read $1,000.00) is compact too
   const cents = Math.round(Math.abs(Number(value)) * 100);
-  if (cents < 100_000) return usd.format(Number(value));
+  if (cents < 100_000) return formatUsd(value);
   return `${Number(value) < 0 ? "-" : ""}$${formatCompact(cents / 100)}`;
 }
 

@@ -82,6 +82,19 @@ test("a step on a provider shows it with the model, and lists each model that an
   expect(models).toHaveTextContent("acme/small1 call · 70 in · 5 out · unknown");
 });
 
+test("a script that called a model shows it without a harness, and an unknown cost as such", () => {
+  const script = {
+    harness: null,
+    model: null,
+    served_model: "acme/judge",
+    cost_usd: null,
+  } as const;
+  const rows = details(step({ ...script, executor: "shell", started_at: null, ended_at: null }));
+  expect(rows).toContain("Model: acme/judge");
+  expect(rows.some((row) => row.startsWith("Harness"))).toBe(false);
+  expect(screen.getByLabelText("Cost")).toHaveTextContent("Costunknown");
+});
+
 test("leaves out what the harness did not report", () => {
   const rows = details(step({ ...ASKED, harness_version: null, served_model: null }));
   expect(rows).toContain("Harness and model: claude-code · opus");

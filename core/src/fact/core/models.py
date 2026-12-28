@@ -179,7 +179,7 @@ class Run(WaitingStart, DeletedFiles, StageManifest, Base):
     cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part of tokens_in
     cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part of tokens_in
     cost_usd: Mapped[Decimal] = mapped_column(USD, default=Decimal(0))  # sum of the steps' known costs
-    cost_unknown_steps: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # agent steps, no cost
+    cost_unknown_steps: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # ran a model, no cost
     human_touches: Mapped[int] = mapped_column(Integer, default=0)
     # the variants the run got at its start (`fact.core.experiments.dump`); `{}` when it got only defaults
     experiments: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
@@ -241,9 +241,9 @@ class Step(Base):
     # the pool and the machine it ran on; NULL for one that ran on no pool, such as a gate
     pool: Mapped[str | None] = mapped_column(String(200), nullable=True)
     machine_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    # agent steps: what ran behind `harness` and `model`, as the harness reported it; NULL when it reported none
+    # what ran behind `harness` and `model`, as the harness reported it; NULL when it reported none
     harness_version: Mapped[str | None] = mapped_column(String(100))  # the harness CLI's version
-    served_model: Mapped[str | None] = mapped_column(String(100))  # the main model that answered
+    served_model: Mapped[str | None] = mapped_column(String(100))  # the main one that answered; a script's too
     served_models: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)  # each one (`ServedModel`), the main first
     queued_at: Mapped[datetime | None] = _ts()
     started_at: Mapped[datetime | None] = _ts()
@@ -253,7 +253,9 @@ class Step(Base):
     tokens_out: Mapped[int] = mapped_column(Integer, default=0)
     cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part of tokens_in
     cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part of tokens_in
-    cost_usd: Mapped[Decimal | None] = mapped_column(USD)  # as reported, or estimated for Codex; NULL: unknown
+    cost_usd: Mapped[Decimal | None] = mapped_column(
+        USD
+    )  # as reported, or estimated for Codex; NULL: unknown, or no model ran
     usage_partial: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # session cut short
     turns: Mapped[int | None] = mapped_column(Integer)  # agent steps: model calls over the whole session
     peak_context_tokens: Mapped[int | None] = mapped_column(Integer)  # agent steps: the input of the largest turn

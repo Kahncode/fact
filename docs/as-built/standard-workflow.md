@@ -80,6 +80,8 @@ It needs `OPENROUTER_API_KEY` on the runner. Without it, or when the call fails,
 
 The script holds a key and reads a clone the run's agents wrote. So it is inline in the workflow's code, never a file of the clone, runs as `python3 -I` outside the clones, and takes the key out of its environment before it starts git, with external diff, textconv and fsmonitor off.
 
+It reports what the call used as soon as the reply is read, before its answers are checked, since a call whose answer is no use is billed too: the model, the tokens and the cost OpenRouter's reply gives. On a provider's own key (`is_byok`) that cost is OpenRouter's fee alone, so the provider's is added, and without it the cost is unknown. A reply without usable usage reports nothing and still gives its answer.
+
 A project extending `stock` gets it too, on its own key.
 
 ## How it ends

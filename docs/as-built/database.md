@@ -139,7 +139,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).
 - `experiments`: the variants assigned at its start; empty when it got only defaults.
 - `forced_experiment`, `forced_variant`: the variant forced on it by a [comparison](experiments-and-benchmarks.md#comparisons) or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when its start forced none. No analysis counts a forced run, and fact's restarts force it again.
-- `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the agent steps whose cost is unknown.
+- `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the steps that ran a model and whose cost is unknown.
 - `dry`, `scores_runs`: a dry run, and the runs a scoring run scores.
 - `waiting_start`: what a person's start asked while no runner serves its project yet; null once it started ([run start](run-start.md#a-start-in-a-quiet-project)).
 - `files_deleted_at`: when the hosted factory deleted its files; null while they are there. `handoff_kept`: its handoff note alone was left, for its task's next run ([retention](artifacts-and-streams.md#retention)).
@@ -152,11 +152,11 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `pool`, `machine_id`: the pool and the machine it ran on, NULL for a step that ran on no runner, such as a gate.
 - `wait_seconds`: time spent waiting for a person, kept apart from machine time.
 - `tokens_in`: every prompt token, fresh input plus cache. `cache_read_tokens` and `cache_write_tokens` are parts of it, not additions.
-- `cost_usd`: what the harness reported, for Codex an estimate nothing marks as one, and NULL when unknown, never 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
+- `cost_usd`: what the harness or the script reported, for Codex an estimate nothing marks as one, and NULL when unknown, never 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 - `usage_partial`: the session was cut short, so its tokens are those of the messages received.
 - `turns`, `peak_context_tokens`: an agent session's model calls and the input of its largest turn; NULL for a step without one.
 - `provider`: who serves `model`, when the step's harness value names one (`pi()` does); NULL otherwise.
-- `harness_version`, `served_model`: what really ran behind `harness` and `model`, as the harness reported it; NULL when it reported none. `served_model` is the main model that answered: the most calls, the latest on a tie. Claude Code and Codex report the last model their session named.
+- `harness_version`, `served_model`: what really ran behind `harness` and `model`, as the harness reported it; NULL when it reported none. `served_model` is the main model that answered: the most calls, the latest on a tie. Claude Code and Codex report the last model their session named. A script step that called a model has one too, without a harness.
 - `served_models`: each model that answered, the main one first, with its calls, tokens and cost (`fact.core.served_models.ServedModel`). They add up to the step's. NULL when the harness does not tell them apart, as Claude Code and Codex.
 - `inputs`: what the attempt received, recorded at its start. `instructions`: each instruction a person gave that its session got.
 - `log_ref`, `transcript_ref`, `changes_ref`: artifact keys ([artifacts and streams](artifacts-and-streams.md)).

@@ -127,6 +127,42 @@
       "usage_partial": false,
       "turns": 3,
       "peak_context_tokens": 5000
+    },
+    {
+      "stage_id": "classifier",
+      "name": null,
+      "attempt": 1,
+      "harness": null,
+      "model": null,
+      "served_model": "subquadratic/subq-snap-1.3",
+      "started_at": "2026-11-25T10:22:00Z",
+      "ended_at": "2026-11-25T10:22:10Z",
+      "tokens_in": 9000,
+      "tokens_out": 0,
+      "cache_read_tokens": 1000,
+      "cache_write_tokens": 0,
+      "cost_usd": "0.0004",
+      "usage_partial": false,
+      "turns": null,
+      "peak_context_tokens": null
+    },
+    {
+      "stage_id": "classifier",
+      "name": null,
+      "attempt": 2,
+      "harness": null,
+      "model": null,
+      "served_model": "subquadratic/subq-snap-1.3",
+      "started_at": "2026-11-25T10:22:00Z",
+      "ended_at": "2026-11-25T10:22:10Z",
+      "tokens_in": 9000,
+      "tokens_out": 0,
+      "cache_read_tokens": 1000,
+      "cache_write_tokens": 0,
+      "cost_usd": null,
+      "usage_partial": false,
+      "turns": null,
+      "peak_context_tokens": null
     }
   ],
   "expected": {
@@ -175,19 +211,37 @@
         "cost": "0.05",
         "cost_unknown": false,
         "partial": false
+      },
+      {
+        "label": "classifier",
+        "attempt": 1,
+        "route": "subquadratic/subq-snap-1.3",
+        "uncached_input": 8000,
+        "cost": "0.0004",
+        "cost_unknown": false,
+        "partial": false
+      },
+      {
+        "label": "classifier",
+        "attempt": 2,
+        "route": "subquadratic/subq-snap-1.3",
+        "uncached_input": 8000,
+        "cost": null,
+        "cost_unknown": true,
+        "partial": false
       }
     ],
     "total": {
-      "steps": 5,
-      "duration_s": 990,
+      "steps": 7,
+      "duration_s": 1010,
       "turns": 57,
       "peak_context": 110000,
-      "uncached_input": 33000,
-      "cache_read": 144000,
+      "uncached_input": 49000,
+      "cache_read": 146000,
       "cache_write": 23000,
       "output": 12000,
-      "cost": "1.5345",
-      "unknown_costs": 2
+      "cost": "1.5349",
+      "unknown_costs": 3
     },
     "routes": [
       {
@@ -228,6 +282,19 @@
         "output": 1000,
         "cost": "0.05",
         "unknown_costs": 0
+      },
+      {
+        "route": "subquadratic/subq-snap-1.3",
+        "steps": 2,
+        "duration_s": 20,
+        "turns": 0,
+        "peak_context": 0,
+        "uncached_input": 16000,
+        "cache_read": 2000,
+        "cache_write": 0,
+        "output": 0,
+        "cost": "0.0004",
+        "unknown_costs": 1
       }
     ]
   }

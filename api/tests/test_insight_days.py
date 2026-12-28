@@ -55,7 +55,10 @@ async def test_cost_counts_known_cost_on_the_day_each_step_ended_and_unknown_apa
                 _step("implement", _at(1, 1), "1.25"),
                 _step("implement", _at(1, 23), "0.75", attempt=2),
                 _step("review", _at(3), None),  # ran an agent, reported no cost: unknown, never 0
-                _step("checks", _at(2), None, harness=None, executor="shell"),  # no agent: no cost to know
+                _step("checks", _at(2), None, harness=None, executor="shell"),  # no model: no cost to know
+                # a script's calls: a cost known, then one unknown
+                _step("judge", _at(2), "0.0004", harness=None, executor="shell", served_model="acme/judge"),
+                _step("judge", _at(2), None, harness=None, executor="shell", served_model="acme/judge", attempt=2),
                 _step("plan", _at(2), "5", status="running"),  # not finished yet
                 _step("fix", _at(4), "9"),  # after the window
             ]
@@ -67,9 +70,15 @@ async def test_cost_counts_known_cost_on_the_day_each_step_ended_and_unknown_apa
     days = [(d["day"], Decimal(d["cost_usd"]), d["cost_unknown_steps"], d["runs"]) for d in body["cost_days"]]
     assert days == [  # two steps of one run count it once; a day of only an unknown cost counts its run
         ("2026-01-01", Decimal(2), 0, 1),
-        ("2026-01-02", Decimal(0), 0, 0),
+        ("2026-01-02", Decimal("0.0004"), 1, 1),
         ("2026-01-03", Decimal(0), 1, 1),
     ]
+    whole = {**WINDOW, "from": "2025-12-31T00:00:00Z"}  # the run's own numbers: a window it was created in
+    body = (await client.get("/api/v1/projects/fact/insights", params=whole)).json()
+    judge = next(s for s in body["stages"] if s["stage_id"] == "judge")
+    (model,) = [m for m in body["models"] if m["model"] == "acme/judge"]
+    for counted in (judge, model):
+        assert (Decimal(counted["cost_usd"]), counted["cost_unknown_steps"]) == (Decimal("0.0004"), 1)
     # a day opens as many runs as it counts, created before the window
     for day, *_, runs in days:
         start = datetime.fromisoformat(day).replace(tzinfo=UTC)

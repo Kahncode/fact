@@ -36,6 +36,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
+from fact.api.unknown_costs import costed
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import (
     ChangeSetState,
@@ -159,10 +160,10 @@ def ended_between(start: datetime | None = None, end: datetime | None = None) ->
 
 
 def costed_steps(start: datetime | None = None, end: datetime | None = None) -> list[ColumnElement[bool]]:
-    """Match the steps cost per day counts in [`start`, `end`): finished, ended in it, with a cost or an agent run."""
+    """Match the steps cost per day counts in [`start`, `end`): finished, ended in it, with a cost or a model run."""
     window = [Step.ended_at >= start] if start is not None else []
     window += [Step.ended_at < end] if end is not None else []
-    return [Step.status == StepStatus.FINISHED, *window, or_(Step.cost_usd.is_not(None), Step.harness.is_not(None))]
+    return [Step.status == StepStatus.FINISHED, *window, costed()]
 
 
 def cost_between(start: datetime | None = None, end: datetime | None = None) -> ColumnElement[bool]:
