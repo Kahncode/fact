@@ -1,5 +1,7 @@
 """A run's clones prepared by DockerRunner in its container (Docker faked): from the task branch when pushed, else the default."""
 
+from pathlib import PurePosixPath
+
 import pytest
 import structlog
 from docker_fake import Container, FakeDocker, fake_docker, git_args
@@ -7,6 +9,7 @@ from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.runners import DockerRunner, RunnerError
+from fact.worker.runners.docker_cache import ContainerCache
 from fact.worker.runners.docker_cli import container_name as run_container
 
 BRANCH = "fact/task-146"
@@ -88,8 +91,30 @@ async def test_a_git_failure_other_than_no_branch_fails_the_prepare_naming_its_o
 
     with (
         structlog.testing.capture_logs() as logs,
-        pytest.raises(RunnerError, match=rf"\({code}\).*{output[0]}"),
+        pytest.raises(RunnerError, match=rf"^git rev-parse --verify .*failed \({code}\) in .*{output[0]}"),
     ):
         await _prepare(fake, settings, "run-broken")
 
-    assert _warnings(logs) == ["container_command_failed"]  # a command that really fails is still logged
+    [failed] = [e for e in logs if e["event"] == "container_command_failed"]  # a real failure is still logged
+    assert failed["argv"][:3] == ["git", "rev-parse", "--verify"]
+
+
+class Unreachable(FakeDocker):
+    """FakeDocker whose commands all fail, as a fetch does when GitHub is unreachable."""
+
+    def _run(self, found: Container, container: str, argv: list[str]) -> tuple[int, list[str]]:  # noqa: ARG002
+        return 128, ["fatal: unable to access"]
+
+
+async def test_a_failed_network_command_of_the_cache_is_named_without_the_credential_helper(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = fake_docker(monkeypatch, Unreachable())
+    fake.containers["cache"] = Container(label="")
+
+    async def token_env() -> dict[str, str]:
+        return {}
+
+    cache = ContainerCache("cache", token_env)
+    with pytest.raises(RunnerError, match=r"^git fetch origin failed \(128\) in cache: fatal: unable to access$"):
+        await cache.git(["fetch", "origin"], PurePosixPath("/repos"), network=True)
