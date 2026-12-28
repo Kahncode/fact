@@ -23,13 +23,13 @@ from fact.cli import prompts, runner_home_commands
 from fact.cli.prompts import Option, Prompts, TerminalPrompts
 from fact.cli.runner_dev_home import dev_home
 from fact.cli.runner_docker import check_docker_pool, limits_notice
-from fact.cli.runner_home import Home, HomeError
 from fact.cli.runner_home_pools import Machine, add_pool, change_pool, check_join, copy_env_file
 from fact.cli.runner_home_status import CONNECT_WAIT_S, runner_running, status_lines, wait_connected
 from fact.cli.runner_service import ServiceError
 from fact.cli.runner_setup import MachineSetup, PoolSetup
 from fact.cli.runner_version import api_url, warn_outdated
 from fact.core.runner_home import pool_env_file, runner_home
+from fact.core.runner_home_files import Home, HomeError
 from fact.core.runner_settings import RunType
 from fact.core.settings import get_settings
 

@@ -9,30 +9,15 @@ from typing import Any
 from fact.cli import machine_size, runner_docker
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.harness_setup import HARNESSES
-from fact.cli.runner_home import Home
 from fact.cli.runner_reserves import reserve_lines
 from fact.cli.runner_service import ServiceState
 from fact.core.capacity import GONE_AFTER
 from fact.core.runner_home import HEARTBEATS_SUBDIR, pool_env_file
+from fact.core.runner_home_files import Home
 
 CONNECT_WAIT_S = 180.0  # how long `join` waits for its pool's first heartbeat: a first start installs a version
-LEAVE_WAIT_S = 150.0  # how long `leave` waits for a running runner to drop the pool: its next read and heartbeat
-LEAVE_POLL_S = 2.0
+POLL_S = 2.0
 STOP_WAIT_S = 60.0  # how long `uninstall` waits for the stopped service's runner to let the home go
-
-
-def wait_dropped(folder: Path, pool: str, *, timeout_s: float = LEAVE_WAIT_S) -> None:
-    """
-    Return once no runner process of `folder` advertises `pool` any more, or after `timeout_s`.
-
-    Each process overwrites its own heartbeat record, so once it read the home again its next heartbeat drops the pool.
-    """
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        beats = heartbeats(folder, datetime.now(UTC))
-        if not any(p.get("pool") == pool for b in beats for p in b.get("pools", [])):
-            return
-        time.sleep(LEAVE_POLL_S)
 
 
 def wait_connected(folder: Path, pool: str, *, timeout_s: float = CONNECT_WAIT_S) -> bool:
@@ -44,7 +29,7 @@ def wait_connected(folder: Path, pool: str, *, timeout_s: float = CONNECT_WAIT_S
             return True
         if time.monotonic() >= deadline:
             return False
-        time.sleep(LEAVE_POLL_S)
+        time.sleep(POLL_S)
 
 
 def pool_runs(folder: Path, pool: str) -> list[str]:
@@ -103,10 +88,13 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
     for entry in entries:
         pool = entry.get("pool", "?")
         # the newest heartbeat the API took, as the API holds it: the one generation advertising counts the machine
-        seen = [p for b in beats if b.get("ok") for p in b.get("pools", []) if p.get("pool") == pool][:1]
+        listing = [(b, p) for b in beats for p in b.get("pools", []) if p.get("pool") == pool]
+        refused = listing[0][0].get("refused") if listing else None  # why the API refused the newest, if it did
+        seen = [] if refused else [p for b, p in listing if b.get("ok")][:1]
         runs = sorted({r for p in seen for r in p.get("runs", [])})
+        why = f" (the API refuses this runner's calls: {refused})" if refused else ""
         lines.append(
-            f"{pool}: {'connected' if seen else 'not connected'}, {entry.get('type', 'docker')}, "
+            f"{pool}: {'connected' if seen else 'not connected'}{why}, {entry.get('type', 'docker')}, "
             f"{len(runs)} run(s){': ' + ', '.join(runs) if runs else ''}"
         )
         if entry.get("type", "docker") == "docker":
@@ -134,5 +122,5 @@ def wait_stopped(folder: Path, *, timeout_s: float = STOP_WAIT_S) -> bool:
     while runner_running(folder):
         if time.monotonic() >= deadline:
             return False
-        time.sleep(LEAVE_POLL_S)
+        time.sleep(POLL_S)
     return True

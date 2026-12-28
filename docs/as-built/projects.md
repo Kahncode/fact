@@ -122,7 +122,7 @@ The merge check asks only that the workflows' merge methods are allowed: fact me
 
 It refuses an open run instead of stopping it, so the deletion stays one transaction. The project's row is locked first, so no run can start between the check and the delete.
 
-The transaction removes its notifications, runs with all their records, instructions, scores, benchmarks, comparisons, task mirror rows, roles, audit rows, repositories and the project. It also removes the sync cursors of repositories no other project syncs, and the minimal task rows that only its tasks or runs needed. What blocks the other projects' tasks is [recomputed](task-mirror.md#what-is-computed) in the same transaction.
+The transaction removes its notifications, runs with all their records, instructions, scores, benchmarks, comparisons, task mirror rows, roles, audit rows, repositories and the project. It also removes the sync cursors of repositories no other project syncs, and the minimal task rows that only its tasks or runs needed. It revokes the tokens of the project's pools, whose rows stay so that the API can tell the runners still holding one, and deletes the pools' heartbeats ([pool tokens](runner-access.md#pool-tokens)). What blocks the other projects' tasks is [recomputed](task-mirror.md#what-is-computed) in the same transaction.
 
 Only this explicit deletion, which onboarding's Abandon is too, removes history. Why: [History is never unlinked or deleted](../adr/2026-12-02-history-is-never-unlinked-or-deleted.md).
 

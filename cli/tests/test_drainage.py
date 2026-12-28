@@ -88,6 +88,7 @@ def test_a_runner_with_a_jwt_asks_the_api_in_batches_with_its_credential(monkeyp
 def test_the_api_not_answering_is_cannot_tell(monkeypatch: pytest.MonkeyPatch) -> None:
     _api(monkeypatch, lambda _r: httpx.Response(503, json={"detail": "cannot ask Temporal"}))
 
-    answer = drainage.versions_in_use(Settings(temporal={"jwt": True}), [("wf-fact", "b")])
+    settings, versions = Settings(temporal={"jwt": True}), [("wf-fact", "b")]
+    answer = drainage.versions_in_use(settings, versions, headers={"Authorization": "Bearer mine"})
 
     assert isinstance(answer, drainage.CannotTell)

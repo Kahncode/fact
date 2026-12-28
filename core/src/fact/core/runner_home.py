@@ -30,6 +30,7 @@ POOLS_DIR = "pools"  # `pools/<project>.<pool>.env`, beside `fact.yaml`
 # in `data_dir`, `<generation, or SOURCE_OWNER>-<project>.<pool>.json`: the workspaces each runner process holds
 SLOTS_SUBDIR = "run/slots"
 SOURCE_OWNER = "source"  # a runner process of no generation, run from the source tree
+SERVICE_LOG = "run/runner-service.log"  # in the runner home: the output of the runner's user service
 HEARTBEATS_SUBDIR = "run/heartbeats"  # in `data_dir`, `<generation>.json`: each runner process's last heartbeat
 
 

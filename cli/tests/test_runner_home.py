@@ -15,11 +15,10 @@ import pytest
 from fact.cli import runner_join
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.main import app
-from fact.cli.runner_home import Home
 from fact.cli.runner_home_status import status_lines
-from fact.cli.runner_service import SERVICE_LOG
 from fact.core.runner_auth import POOL_TOKENS_HEADER, RUNNER_POOLS_VAR, runner_env, runner_headers
-from fact.core.runner_home import HEARTBEATS_SUBDIR
+from fact.core.runner_home import HEARTBEATS_SUBDIR, SERVICE_LOG
+from fact.core.runner_home_files import Home
 from fact.core.settings import CONFIG_VAR, get_settings, pool_token, reset_settings
 from runner_home_fakes import (
     API,
@@ -187,6 +186,29 @@ def test_status_shows_each_pool_connected_or_not_its_runs_and_how_its_harnesses_
     assert any("missing: USAGE_TOKEN" in line and str(home / ".env") in line for line in lines)
     assert "Slots: 2, shared by its pools" in lines
     assert any(line.startswith("Error reports: on") for line in lines)
+
+
+@pytest.mark.usefixtures("api", "started")
+def test_status_says_when_the_api_refuses_the_runners_calls(home: Path) -> None:
+    _join("--pool", "acme/docker", "--token", "tok-acme")
+    pools = [{"pool": "acme/docker", "runs": []}]
+    beat = {
+        "sent_at": datetime.now(UTC).isoformat(),
+        "ok": False,
+        "refused": "401, invalid credentials",
+        "pools": pools,
+    }
+    (home / HEARTBEATS_SUBDIR).mkdir(parents=True)
+    (home / HEARTBEATS_SUBDIR / "source.json").write_text(json.dumps(beat), encoding="utf-8")
+    lock = DevLock(home / LOCK_NAME)
+    lock.acquire()
+    try:
+        (line,) = [line for line in status_lines(Home(home)) if line.startswith("acme/docker")]
+    finally:
+        lock.release()
+
+    assert "not connected" in line
+    assert "401, invalid credentials" in line
 
 
 def test_status_says_error_reports_are_off_once_the_home_turns_them_off(tmp_path: Path) -> None:

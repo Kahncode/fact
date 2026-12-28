@@ -72,6 +72,21 @@ async def test_the_record_status_reads_names_the_secrets_the_loaded_scripts_lack
     assert "script_secrets_missing" not in supplied
 
 
+@pytest.mark.parametrize(
+    ("status", "refused"), [(403, "403, bound elsewhere"), (401, "401, bound elsewhere"), (503, None)]
+)
+async def test_the_record_status_reads_says_why_the_api_refused_the_heartbeat(
+    tmp_path: Path, status: int, refused: str | None
+) -> None:
+    record, slots = tmp_path / "beat.json", Slots(POOL, MachineSlots(1), tmp_path / "slots.json")
+    transport = httpx.MockTransport(lambda _request: httpx.Response(status, json={"detail": "bound elsewhere"}))
+    async with httpx.AsyncClient(transport=transport) as http:
+        await Advertiser(http, "http://api.test", "pc-1", {POOL: slots}, record=record).beat()
+
+    written = json.loads(record.read_text(encoding="utf-8"))
+    assert (written["ok"], written["refused"]) == (False, refused)
+
+
 def test_a_subscription_wins_over_an_api_key_unless_the_pools_own_file_empties_it(home: Path) -> None:
     (home / ".env").write_text("CLAUDE_CODE_OAUTH_TOKEN=token\nANTHROPIC_API_KEY=key\n", encoding="utf-8")
     (home / "codex").mkdir()

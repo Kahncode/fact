@@ -24,7 +24,6 @@ import psutil
 import typer
 from fact.cli import runner_home_commands, version_venvs
 from fact.cli.dev_commands import plain_env
-from fact.cli.runner_home import Home, HomeError
 from fact.cli.runner_home_status import wait_stopped
 from fact.cli.runner_service import ServiceError
 from fact.cli.runner_stop import stop_launcher
@@ -32,6 +31,7 @@ from fact.cli.runner_version import api_url, factory_version, own_commit
 from fact.cli.use import PinError, venv_python
 from fact.core.process_records import process_alive
 from fact.core.runner_home import runner_home
+from fact.core.runner_home_files import Home, HomeError
 from fact.core.settings import Settings
 from fact.core.settings_sections import UpgradeSettings
 

@@ -30,7 +30,7 @@ from fact.core.runner_auth import (
     without_factory_secrets,
 )
 from fact.core.runner_home import POOLS_DIR
-from fact.core.settings import Settings, config_file
+from fact.core.settings import Settings, config_file, reads_runner_home
 from fact.worker.runner_pools import RunnerPools
 from fact.worker.wake import Wake
 
@@ -122,7 +122,7 @@ async def read_again(  # noqa: PLR0913 - the runner's pools, credential and the 
         return False
     set_credential(http, fresh, machine_id)
     added, left = pools.reread(fresh)
-    if (added or left) and reissue is not None:
+    if (added or left) and pools.served and reissue is not None:
         await reissue()
     wakes = wakes or Wakes()
     if wakes.heartbeat is not None:
@@ -130,6 +130,39 @@ async def read_again(  # noqa: PLR0913 - the runner's pools, credential and the 
     if added and wakes.config is not None:
         wakes.config.set()
     return bool(added or left)
+
+
+async def pools_to_serve(  # noqa: PLR0913 - what it reads, and the clock tests control
+    read: Callable[[], Settings],
+    problem: Callable[[Settings], str],
+    watch: HomeWatch,
+    *,
+    idle: Callable[[], None],
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> Settings:
+    """
+    Return the runner's settings once they name a pool it can serve; `ValueError` when no home could name one later.
+
+    A runner started on a home with no pool, its last one left or revoked, waits here for `fact runner join`, calling
+    nothing; `idle` is called first. `problem` says why the settings cannot be served ("" when they can).
+    """
+    settings = read()
+    if (why := problem(settings)) and (settings.runner.pools or not reads_runner_home()):
+        raise ValueError(why)
+    if why:
+        idle()
+        logger.info("runner_idle", reason="no pool is joined: waiting for `fact runner join`")
+    while why:
+        await sleep(LOOK_S)
+        if watch.due(clock()):
+            try:
+                settings = read()
+            except ValueError as exc:  # a hand edit that does not validate
+                logger.warning("runner_settings_unread", error=str(exc))
+                continue
+            why = problem(settings)
+    return settings
 
 
 async def keep_reading(  # noqa: PLR0913

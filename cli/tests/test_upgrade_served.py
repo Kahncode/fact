@@ -8,10 +8,10 @@ import httpx
 import pytest
 from fact.cli.api_follow import ApiFollower, ApiVersion
 from fact.cli.generations import Generations
-from fact.cli.runner_home import Home
 from fact.cli.upgrade_served import SERVED_PATH, UpgradeServed, credential
-from fact.core.runner_auth import POOL_TOKENS_HEADER
+from fact.core.runner_auth import POOL_TOKENS_HEADER, serves_a_pool
 from fact.core.runner_home import DATA_DIR_VAR
+from fact.core.runner_home_files import Home
 from fact.core.settings import CONFIG_VAR, Settings, get_settings, reset_settings
 from follow_fakes import HOME, NEW, Clock, make_workers, prepare, started
 
@@ -42,7 +42,15 @@ def _served(
         clock=clock,
     )
     http = httpx.Client(base_url="http://api", transport=httpx.MockTransport(api))
-    served = UpgradeServed(settings, http=http, headers=dict, follower=follower, workers=workers, log=log, clock=clock)
+    served = UpgradeServed(
+        settings,
+        http=http,
+        headers=lambda: {"Authorization": "Bearer t"},
+        follower=follower,
+        workers=workers,
+        log=log,
+        clock=clock,
+    )
     return follower, clock, served
 
 
@@ -103,4 +111,7 @@ def test_a_pool_joined_or_left_since_the_start_changes_the_tokens_the_api_is_tol
 
     _serve(joined, {"beta": "tok-b"})
     assert headers()["Authorization"] == "Bearer tok-b"
-    assert POOL_TOKENS_HEADER not in headers()  # a revoked token refuses the whole call
+    assert POOL_TOKENS_HEADER not in headers()
+
+    _serve(joined, {})  # its last pool left: no call of its own until one is joined
+    assert not serves_a_pool(headers())

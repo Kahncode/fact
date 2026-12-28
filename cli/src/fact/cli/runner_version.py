@@ -11,7 +11,7 @@ from importlib.metadata import distribution
 import httpx
 import typer
 from fact.cli.api_follow import VERSION_PATH
-from fact.cli.runner_home import Home, HomeError
+from fact.core.runner_home_files import Home, HomeError
 
 CHECK_TIMEOUT_S = 5.0
 TRANSPORT: httpx.BaseTransport | None = None  # tests put a stand-in API here

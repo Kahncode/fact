@@ -7,7 +7,8 @@ those the worker's `--pool` names, and reads nothing of a pool from the factory 
 decides how it runs a pool): each runs as its entry says (`type`, `docker` or `local`, and for `docker` its sandbox
 limits; a bare `--pool` without an entry as a default entry, `docker`). Together they hold at most the machine's slots
 (`--slots`, else `runner.slots`, else 1; `machine_slots.py`), each pool's workspaces on disk under
-`<data_dir>/run/slots/<generation>-<project>.<pool>.json`. A runner with no pool to serve says so and exits.
+`<data_dir>/run/slots/<generation>-<project>.<pool>.json`. A runner with no pool to serve waits for one to be joined
+(`runner_config.pools_to_serve`), or without a runner home says so and exits.
 
 The runner reads its settings again within a second of a change to the runner home (`reread`, from
 `runner_config.keep_reading`; `fact runner join`, `configure` and `leave` edit it, `fact.core.runner_home`), and what
