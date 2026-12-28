@@ -1,16 +1,16 @@
 import type { Schemas } from "@/api/client";
 import { foldedInto, foldedStages, foldedWarnings } from "@/lib/folded-steps";
 import { elapsedSeconds } from "@/lib/format";
+import { edgesOf, hostsOf, type GraphEdge } from "@/lib/graph-moves";
 import { shapeOf, type GraphShape } from "@/lib/graph-shape";
 import type { Status } from "@/lib/status";
 import { inOrder } from "@/lib/step-order";
 
 // The run graph's model (docs/spec/ui-runs.md, Run graph): the workflow's shape (`@/lib/graph-shape`) with one node per
-// stage, an edge for each move the shape declares, and the edge into the "From any agent step" box from each stage that
-// asked. A run's steps give each node its status, total duration and attempt count, and mark the edges it took; without
-// them (Insights) nodes carry no status. A move the version's runs made that the shape does not declare (`moves`) draws
-// an edge too; the one the run shown made itself draws none until the page reads the moves again. `cursor` is
-// where the run is: the stage running or waiting, else the one that ran last.
+// stage, those off the main path hanging under a stage of it, and the moves between them (`@/lib/graph-moves`). A run's
+// steps give each node its status, total duration and attempt count; without them (Insights) nodes carry no status, and
+// the nodes off the main path are those the version's runs reached (`moves`). `cursor` is where the run is: the node
+// running or waiting, else the one that ran last.
 
 type Step = Schemas["StepOut"];
 type Stage = Schemas["ManifestStage"];
@@ -53,7 +53,13 @@ export const NODE_DOTS: Record<NodeStatus, Status> = {
 };
 
 export interface GraphNode {
+  /** Its stage, or for a stage any agent step can lead to, its stage and the one it hangs under: one for each. */
+  id: string;
   stage: string;
+  /** Off the main path: the stage it hangs under. */
+  under?: string;
+  /** The stage it goes back to, when that is another than the one it hangs under. */
+  backTo?: string;
   label: string;
   /** Undefined for a stage the manifest does not name and that never ran. */
   executor: Schemas["StepExecutor"] | undefined;
@@ -67,26 +73,11 @@ export interface GraphNode {
   warnings: string[];
 }
 
-/**
- * How an edge is routed: `next` along the main path, `leave` and `return` between a stage and an alternative path under
- * it, `loop` a failure's way back, `ask` into the box any agent step can lead to, `answer` between its stages, `move`
- * one that only runs know.
- */
-export type EdgeRoute = "next" | "leave" | "return" | "loop" | "ask" | "answer" | "move";
-
-export interface GraphEdge {
-  source: string;
-  target: string;
-  route: EdgeRoute;
-  /** The run moved along it. */
-  taken: boolean;
-}
-
 export interface Graph {
   shape: GraphShape;
   nodes: GraphNode[];
   edges: GraphEdge[];
-  /** The stage the view centers on and follows; undefined without a node. */
+  /** The node the view centers on and follows, by id; undefined without a node. */
   cursor: string | undefined;
 }
 
@@ -120,51 +111,6 @@ function secondsOf(attempts: readonly Step[], now: Date): number | null {
   return known.length === 0 ? null : known.reduce((sum, seconds) => sum + seconds, 0);
 }
 
-/** The moves the run made between two stages, `ran` its stages in the order its steps began. */
-function movesOf(ran: readonly string[]): Set<string> {
-  return new Set(
-    ran.slice(1).flatMap((stage, at) => (ran[at] === stage ? [] : [`${ran[at] ?? ""}->${stage}`])),
-  );
-}
-
-function edgesOf(
-  shape: GraphShape,
-  ran: readonly string[],
-  versionMoves: readonly Move[],
-): GraphEdge[] {
-  // a run that asked goes on from the stage that asked: the box draws no edge out of it
-  const outsideBox = ran.filter((stage) => !shape.anyAgentStep.includes(stage));
-  const moves = new Set([...movesOf(ran), ...movesOf(outsideBox)]);
-  const edges = new Map<string, GraphEdge>();
-  const add = (source: string, target: string, route: EdgeRoute) => {
-    const key = `${source}->${target}`;
-    if (!edges.has(key)) edges.set(key, { source, target, route, taken: moves.has(key) });
-  };
-  const chain = (stages: readonly string[], route: EdgeRoute) => {
-    stages.slice(1).forEach((stage, at) => {
-      add(stages[at] ?? "", stage, route);
-    });
-  };
-  chain(shape.main, "next");
-  for (const path of shape.alternatives) {
-    add(path.leavesFrom, path.stage, "leave");
-    if (path.returnsTo) add(path.stage, path.returnsTo, "return");
-  }
-  for (const loop of shape.loops) add(loop.source, loop.target, "loop");
-  chain(shape.anyAgentStep, "answer");
-  // last, so the lanes they take in a gutter move no other edge once the run asks
-  const askers = [...shape.main, ...shape.alternatives.map((path) => path.stage)];
-  for (const target of shape.anyAgentStep)
-    for (const source of askers) if (moves.has(`${source}->${target}`)) add(source, target, "ask");
-  const boxed = new Set(shape.anyAgentStep);
-  const noted = new Map(shape.alternatives.map((path) => [path.stage, path.notedStage]));
-  for (const { source, target } of versionMoves) {
-    if ((boxed.has(source) && !boxed.has(target)) || noted.get(source) === target) continue;
-    add(source, target, boxed.has(target) && !boxed.has(source) ? "ask" : "move");
-  }
-  return [...edges.values()];
-}
-
 /**
  * What a stage that never ran is: once the run ended, or passed it over (a later main-path stage ran), skipped on the
  * main path and not needed off it. An alternative path is not needed once the stage it leaves from passed and the run
@@ -189,10 +135,61 @@ function unrunStatus(
   return passed(from) && wentOn ? "not_needed" : "not_started";
 }
 
-/** The stage running or waiting, else the one whose attempt began last, else the first. */
-function cursorOf(nodes: readonly GraphNode[], ran: readonly string[]): string | undefined {
+/** The node running or waiting, else the one whose attempt began last, else the first. */
+function cursorOf(nodes: readonly GraphNode[], last: Step | undefined): string | undefined {
   const active = nodes.find((node) => node.status === "running" || node.status === "waiting");
-  return active?.stage ?? ran.at(-1) ?? nodes[0]?.stage;
+  const latest = nodes.find((node) => node.attempts.some((step) => step.id === last?.id));
+  return (active ?? latest ?? nodes[0])?.id;
+}
+
+/** Where a node stands and which attempts are its own. */
+type Place = Pick<GraphNode, "id" | "stage" | "under" | "backTo" | "attempts">;
+
+/** The nodes of the stages any agent step can lead to: one under each stage that asked, in the order they first did. */
+function askPlaces(shape: GraphShape, steps: readonly Step[], moves: readonly Move[]): Place[] {
+  const places = new Map<string, Place>();
+  const boxed = new Set(shape.anyAgentStep);
+  const hosts = hostsOf(shape);
+  const add = (stage: string, asker: string | undefined, step?: Step) => {
+    const under = (asker !== undefined && (hosts.get(asker) ?? asker)) || shape.main[0];
+    if (under === undefined) return;
+    const id = `${stage}@${under}`;
+    const place = places.get(id) ?? { id, stage, under, attempts: [] };
+    if (step) place.attempts.push(step);
+    places.set(id, place);
+  };
+  let asker: string | undefined;
+  for (const step of steps)
+    if (boxed.has(step.stage_id)) add(step.stage_id, asker, step);
+    else asker = step.stage_id;
+  for (const { source, target } of moves)
+    if (boxed.has(target) && !boxed.has(source)) add(target, source);
+  return [...places.values()];
+}
+
+/** Every node's place: the main path, what hangs under it, then the stages no manifest lists. */
+function placesOf(
+  shape: GraphShape,
+  steps: readonly Step[],
+  /** Without a run: the moves its version's runs made. */
+  versionMoves: readonly Move[] | undefined,
+): Place[] {
+  const attemptsOf = (stage: string) =>
+    steps.filter((step) => step.stage_id === stage).sort((a, b) => a.attempt - b.attempt);
+  const own = (stage: string): Place => ({ id: stage, stage, attempts: attemptsOf(stage) });
+  const reached = new Set(versionMoves?.map((move) => move.target));
+  return [
+    ...shape.main.map(own),
+    ...shape.alternatives
+      .filter(({ stage }) => reached.size === 0 || reached.has(stage))
+      .map(({ stage, leavesFrom, returnsTo }) => ({
+        ...own(stage),
+        under: leavesFrom,
+        ...(returnsTo && returnsTo !== leavesFrom && { backTo: returnsTo }),
+      })),
+    ...askPlaces(shape, steps, versionMoves ?? []),
+    ...shape.unlisted.map(own),
+  ];
 }
 
 /** Build the graph; `run` is undefined to draw the manifest alone. */
@@ -210,24 +207,16 @@ export function buildGraph(
   // a stage only a move names (a project's own code ran it) has its node from the start, ahead of the run's own, so the
   // run going on moves no node
   const shape = shapeOf(manifest, [...moves.flatMap((move) => [move.source, move.target]), ...ran]);
-  const attemptsOf = (stage: string) =>
-    steps.filter((step) => step.stage_id === stage).sort((a, b) => a.attempt - b.attempt);
-  const passed = (stage: string) => attemptsOf(stage).at(-1)?.outcome === "passed";
-  const inShape = [
-    ...shape.main,
-    ...shape.alternatives.map((path) => path.stage),
-    ...shape.anyAgentStep,
-    ...shape.unlisted,
-  ];
-  const nodes = inShape.map((stage): GraphNode => {
+  const passed = (stage: string) =>
+    steps.findLast((step) => step.stage_id === stage)?.outcome === "passed";
+  const nodes = placesOf(shape, steps, run ? undefined : moves).map((place): GraphNode => {
+    const { stage, attempts } = place;
     const declared = manifest?.find((other) => other.id === stage);
-    const attempts = attemptsOf(stage);
     const latest = attempts.at(-1);
     const node: GraphNode = {
-      stage,
+      ...place,
       label: declared?.label ?? latest?.name ?? stage,
       executor: declared?.executor ?? latest?.executor,
-      attempts,
       seconds: secondsOf(attempts, now),
       warnings: latest ? foldedWarnings(recorded, latest, owners) : [],
     };
@@ -237,5 +226,6 @@ export function buildGraph(
     if (note !== undefined) node.limitNote = note;
     return node;
   });
-  return { shape, nodes, edges: edgesOf(shape, ran, moves), cursor: cursorOf(nodes, ran) };
+  const edges = edgesOf(shape, nodes, run ? { ran } : { moves });
+  return { shape, nodes, edges, cursor: cursorOf(nodes, steps.at(-1)) };
 }

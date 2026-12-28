@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import type { Schemas } from "@/api/client";
-import type { StageLink } from "@/components/run/run-graph";
+import type { StageLink } from "@/components/run/graph-flow";
 import type { DrillScope } from "@/lib/drill";
 import type { NarrowFrame } from "@/lib/narrow";
 

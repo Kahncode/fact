@@ -1,162 +1,153 @@
 import type { Point } from "@/lib/graph-paths";
 import type { GraphShape, Loop } from "@/lib/graph-shape";
+import type { Graph, GraphNode } from "@/lib/run-graph";
 
 // Where the run graph's nodes go (docs/spec/ui-runs.md, Run graph): the main path in rows that wrap like text, each row
-// holding as many stages as fit the canvas's width, fewer when that keeps the graph closer to the canvas's own
-// proportions, and the rows evened out. An alternative path hangs under the stage it leaves from, a second one under the
-// first. The stages any agent step can lead to sit in their own box after the last stage. The stages the workflow does
-// not declare, which only a run brings, go on rows of their own under the rest, so they move no other.
+// holding as many stages as fit the canvas's width, the rows evened out. Under a row run the ways back of its failed
+// stages, then the chips of the steps off the main path, each under its stage. The stages the workflow does not
+// declare, which only a run brings, go on rows of their own under the rest, so they move no other.
 
 export interface Size {
   width: number;
   height: number;
 }
 
-export interface Box extends Point, Size {}
-
-/** Where a node stands: its column and row, and its place under the main path's node (0: on the main path). */
-export interface Cell {
-  column: number;
+/** A node's place; `row` and `column` are those of the stage a chip hangs under. */
+export interface Box extends Point, Size {
   row: number;
-  depth: number;
+  column: number;
+  /** Its column's left edge, which a chip stands in from. */
+  left: number;
+  chip: boolean;
 }
 
 export interface Grid {
+  /** A main-path node's size, before any grows. */
   size: Size;
   columns: number;
-  /** Each row's top, and its bottom under everything in it. */
-  rows: { top: number; bottom: number }[];
-  cells: Map<string, Cell>;
-  positions: Map<string, Point>;
-  /** How high each loop within a row arcs, by `source->target`: 0, or one more than the arcs it spans. */
-  arcs: Map<string, number>;
-  /** The box's top-left cell, when the workflow has one. */
-  box: Box | undefined;
+  /** Each row's top, the bottom of its tallest node, and its bottom under everything in it. */
+  rows: { top: number; under: number; bottom: number }[];
+  /** Every node, by id. */
+  boxes: Map<string, Box>;
+  /** How far under its row each loop within a row or out of it runs, by `source->target`: 0 for the closest. */
+  lanes: Map<string, number>;
 }
 
-export const COLUMN_GAP = 96;
-export const NODE_GAP = 48; // between a stage and an alternative path under it
-export const ROW_GAP = 88; // the gutter between rows, where wrapping edges run
-export const LANE = 10; // between edges sharing a gutter
-export const ARC_STACK = 20; // between loops whose spans overlap
-const BOX_GAP = 24; // between the box's nodes
-const BOX_TITLE = 30; // above the box's first node
-const BOX_PADDING = 12;
-export const MAX_CANVAS = 560; // the canvas's height cap
+export const COLUMN_GAP = 44;
+export const ROW_GAP = 44; // under everything in a row, where the main path wraps and the ways back run
+export const LANE = 24; // from a row's nodes to the first loop under them
+export const LANE_STEP = 12; // to each next one
+const LANE_ROOM = 8; // under the last loop
+const CHIP_INDENT = 12;
+const CHIP_HEIGHT = 28;
+const CHIP_HEIGHT_BACK = 44; // with the line naming the stage it goes back to
+const CHIP_TOP = 10;
+const CHIP_GAP = 6;
+export const MAX_CANVAS = 720; // the canvas's height cap
 
-/** How many stages a row holds: what fits `available`, fewer to near the canvas's proportions, rows evened out. */
-function columnsFor(cells: number, size: Size, pitch: number, available: number | undefined) {
-  if (!available) return Math.max(1, cells);
+interface Cell {
+  column: number;
+  row: number;
+}
+
+/** How many stages a row holds: what fits `available`, the rows evened out. */
+function columnsFor(cells: number, size: Size, available: number | undefined): number {
   const step = size.width + COLUMN_GAP;
-  const fit = Math.max(1, Math.floor((available + COLUMN_GAP) / step));
-  const aspect = available / MAX_CANVAS;
-  const balanced = Math.max(3, Math.ceil(Math.sqrt((cells * pitch * aspect) / step)));
-  const columns = Math.max(1, Math.min(cells, fit, balanced));
-  return Math.ceil(cells / Math.ceil(cells / columns));
+  const fit = available ? Math.max(1, Math.floor((available + COLUMN_GAP) / step)) : cells;
+  return Math.max(1, Math.ceil(cells / Math.ceil(cells / Math.max(1, fit))));
 }
 
+/** Each main-path and unlisted stage's column and row. */
 function cellsOf(shape: GraphShape, columns: number): Map<string, Cell> {
-  const cells = new Map<string, Cell>();
-  shape.main.forEach((stage, at) => {
-    cells.set(stage, { column: at % columns, row: Math.floor(at / columns), depth: 0 });
-  });
-  const under = new Map<string, number>();
-  for (const { stage, leavesFrom } of shape.alternatives) {
-    const depth = (under.get(leavesFrom) ?? 0) + 1;
-    under.set(leavesFrom, depth);
-    const from = cells.get(leavesFrom);
-    if (from) cells.set(stage, { ...from, depth });
-  }
-  return cells;
+  const cell = (at: number) => ({ column: at % columns, row: Math.floor(at / columns) });
+  const after = Math.ceil(shape.main.length / columns) * columns;
+  return new Map([
+    ...shape.main.map((stage, at) => [stage, cell(at)] as const),
+    ...shape.unlisted.map((stage, at) => [stage, cell(after + at)] as const),
+  ]);
 }
 
-/** The arcs of the loops within a row, the shorter first, so one spanning others goes above them. */
-function arcsOf(loops: readonly Loop[], cells: ReadonlyMap<string, Cell>): Map<string, number> {
+interface Span extends Cell {
+  key: string;
+  low: number;
+  level: number;
+}
+
+/** The loops under each row, the shorter closer to it, so one spanning others goes under them. */
+function spansOf(loops: readonly Loop[], cells: ReadonlyMap<string, Cell>): Span[] {
   const spans = loops.flatMap(({ source, target }) => {
     const from = cells.get(source);
+    if (!from) return [];
     const to = cells.get(target);
-    if (from === undefined || to?.row !== from.row || from.depth + to.depth > 0) return [];
-    const low = Math.min(from.column, to.column);
-    return [{ key: `${source}->${target}`, low, high: Math.max(from.column, to.column) }];
+    const low = to?.row === from.row ? Math.min(to.column, from.column) : from.column;
+    return [{ ...from, key: `${source}->${target}`, low, level: 0 }];
   });
-  spans.sort((a, b) => a.high - a.low - (b.high - b.low));
-  const placed: { low: number; high: number; level: number }[] = [];
-  return new Map(
-    spans.map(({ key, low, high }) => {
-      const crossed = placed.filter((arc) => arc.low <= high && low <= arc.high);
-      const level = Math.max(0, ...crossed.map((arc) => arc.level + 1));
-      placed.push({ low, high, level });
-      return [key, level];
-    }),
-  );
+  spans.sort((a, b) => a.column - a.low - (b.column - b.low));
+  spans.forEach((span, at) => {
+    const under = spans
+      .slice(0, at)
+      .filter((o) => o.row === span.row && o.low <= span.column && span.low <= o.column);
+    span.level = Math.max(-1, ...under.map((other) => other.level)) + 1;
+  });
+  return spans;
 }
 
-/** Each row's extent: as deep as its alternative paths or its box, with room above for the box's title and its arcs. */
-function rowsOf(
-  shape: GraphShape,
+/** How far under a stage its chips start, past the loops running there. */
+function roomUnder(spans: readonly Span[], { row, column }: Cell): number {
+  const over = spans.filter((s) => s.row === row && s.low <= column && column <= s.column);
+  return Math.max(0, ...over.map(({ level }) => LANE + level * LANE_STEP + LANE_ROOM));
+}
+
+/** The chips under a stage, one under the other from `y`. */
+function chipBoxes(chips: readonly GraphNode[], stage: Box, y: number): [string, Box][] {
+  let top = y;
+  return chips.map((chip) => {
+    const box = {
+      ...stage,
+      x: stage.left + CHIP_INDENT,
+      y: top,
+      width: stage.width - CHIP_INDENT,
+      height: chip.backTo === undefined ? CHIP_HEIGHT : CHIP_HEIGHT_BACK,
+      chip: true,
+    };
+    top += box.height + CHIP_GAP;
+    return [chip.id, box];
+  });
+}
+
+/**
+ * Place the graph's nodes, those of the main path of `size`, wrapped to fit `available` pixels across (one row when
+ * unknown). `taller` is how much each node grows down past `size`, where it does.
+ */
+export function gridOf(
+  { shape, nodes }: Pick<Graph, "shape" | "nodes">,
   size: Size,
-  cells: ReadonlyMap<string, Cell>,
-  arcs: ReadonlyMap<string, number>,
-  columns: number,
-): { top: number; bottom: number }[] {
-  const declared = shape.main.length + (shape.anyAgentStep.length > 0 ? 1 : 0);
-  const boxRow = shape.anyAgentStep.length > 0 ? Math.floor(shape.main.length / columns) : -1;
-  const boxed = shape.anyAgentStep.length * (size.height + BOX_GAP) - BOX_GAP + BOX_PADDING;
-  const rows: { top: number; bottom: number }[] = [];
-  for (let row = 0; row < Math.ceil(declared / columns); row++) {
-    const depths = [...cells.values()].filter((cell) => cell.row === row).map((cell) => cell.depth);
-    const deep = size.height + Math.max(0, ...depths) * (NODE_GAP + size.height);
-    const levels = [...arcs]
-      .filter(([key]) => cells.get(key.split("->")[0] ?? "")?.row === row)
-      .map(([, level]) => level * ARC_STACK);
-    const room = Math.max(0, ...levels, row === boxRow ? ROW_GAP / 4 : 0);
-    const above = rows.at(-1);
-    const top = above ? above.bottom + ROW_GAP + room : 0;
-    rows.push({ top, bottom: top + (row === boxRow ? Math.max(deep, boxed) : deep) });
-  }
-  return rows;
-}
-
-export function gridOf(shape: GraphShape, size: Size, available: number | undefined): Grid {
-  const declared = shape.main.length + (shape.anyAgentStep.length > 0 ? 1 : 0);
-  const deep = shape.alternatives.length > 0 ? NODE_GAP + size.height : 0;
-  const pitch = size.height + deep + ROW_GAP;
-  const columns = columnsFor(declared || shape.unlisted.length, size, pitch, available);
+  available: number | undefined,
+  taller: ReadonlyMap<string, number>,
+): Grid {
+  const columns = columnsFor(shape.main.length || shape.unlisted.length, size, available);
   const cells = cellsOf(shape, columns);
-  const arcs = arcsOf(shape.loops, cells);
-  const rows = rowsOf(shape, size, cells, arcs, columns);
-  const x = (column: number) => column * (size.width + COLUMN_GAP);
-  const positions = new Map<string, Point>();
-  for (const [stage, { column, row, depth }] of cells) {
-    const y = (rows[row]?.top ?? 0) + depth * (size.height + NODE_GAP);
-    positions.set(stage, { x: x(column), y });
+  const spans = spansOf(shape.loops, cells);
+  const boxes = new Map<string, Box>();
+  const rows: Grid["rows"] = [];
+  const grown = (stage: string) => size.height + (taller.get(stage) ?? 0);
+  for (let row = 0; row <= Math.max(-1, ...[...cells.values()].map((c) => c.row)); row++) {
+    const top = (rows.at(-1)?.bottom ?? -ROW_GAP) + ROW_GAP;
+    const inRow = [...cells].filter(([, cell]) => cell.row === row);
+    const under = top + Math.max(...inRow.map(([stage]) => grown(stage)));
+    let bottom = under;
+    for (const [stage, cell] of inRow) {
+      const x = cell.column * (size.width + COLUMN_GAP);
+      const at = { x, y: top, width: size.width, height: grown(stage) };
+      const box = { ...at, ...cell, left: x, chip: false };
+      const room = roomUnder(spans, cell);
+      const hanging = nodes.filter((node) => node.under === stage);
+      const chips = chipBoxes(hanging, box, under + Math.max(room, CHIP_TOP));
+      for (const [id, placed] of [[stage, box] as const, ...chips]) boxes.set(id, placed);
+      bottom = Math.max(bottom, under + room, ...chips.map(([, { y, height }]) => y + height));
+    }
+    rows.push({ top, under, bottom });
   }
-  const slot = {
-    x: x(shape.main.length % columns),
-    y: rows[Math.floor(shape.main.length / columns)]?.top ?? 0,
-  };
-  shape.anyAgentStep.forEach((stage, at) => {
-    positions.set(stage, { x: slot.x, y: slot.y + at * (size.height + BOX_GAP) });
-  });
-  const under = rows.at(-1);
-  shape.unlisted.forEach((stage, at) => {
-    const y = (under ? under.bottom + ROW_GAP : 0) + Math.floor(at / columns) * pitch;
-    positions.set(stage, { x: x(at % columns), y });
-  });
-  const tall = shape.anyAgentStep.length * (size.height + BOX_GAP) - BOX_GAP;
-  const box = {
-    x: slot.x - BOX_PADDING,
-    y: slot.y - BOX_TITLE,
-    width: size.width + 2 * BOX_PADDING,
-    height: BOX_TITLE + tall + BOX_PADDING,
-  };
-  return {
-    size,
-    columns,
-    rows,
-    cells,
-    positions,
-    arcs,
-    box: shape.anyAgentStep.length > 0 ? box : undefined,
-  };
+  const lanes = new Map(spans.map(({ key, level }) => [key, level]));
+  return { size, columns, rows, boxes, lanes };
 }

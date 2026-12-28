@@ -4,7 +4,7 @@ import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
 import { AttemptsCell, CountShare, PerRunCell, StageName } from "@/components/insights/stage-cells";
 import type { SparkDay } from "@/components/insights/stage-sparkline";
-import type { StageLink } from "@/components/run/run-graph";
+import type { StageLink } from "@/components/run/graph-flow";
 import { Empty } from "@/components/states";
 import { formatDuration, formatUsd } from "@/lib/format";
 import { formatCost } from "@/lib/insights";

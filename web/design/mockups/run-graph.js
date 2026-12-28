@@ -19,8 +19,8 @@ const RUN_GRAPH = (() => {
   const ran = (status) => status !== "not_started" && status !== "skipped" && status !== "not_needed";
   const passedBy = (status) => status === "skipped" || status === "not_needed";
 
-  const W = 188, H = 64, LIMIT = 20; // run-graph.tsx's SIZE and LIMIT_LINES
-  const GX = 52, GY = 38, PAD = 44, TOP = 48; // between columns, between rows, around the graph
+  const W = 192, H = 64, LIMIT = 20; // run-graph.tsx's SIZE and LIMIT_LINES
+  const GX = 44, GY = 38, PAD = 44, TOP = 48; // between columns, between rows, around the graph
   const LANE = 24, STEP = 12; // the first arrow under a row, and each next one
   const round = (v) => Math.round(v * 10) / 10;
   /** An orthogonal line through `points`, its corners rounded, and its arrow head at the end. */
@@ -47,12 +47,12 @@ const RUN_GRAPH = (() => {
 
   function nodeHtml([label, executor, status, seconds, attempts = 1, , limit, warning], at, { selected, to, lines } = {}) {
     const cls = { not_started: "todo", skipped: "skipped", not_needed: "skipped" }[status] ?? status;
-    const badge = attempts > 1 ? `<span class="x" aria-hidden="true">×${attempts}</span>` : "";
-    const word = (s) => `<span class="m"><span>${WORD[s]}</span><span>${ran(s) && seconds !== null ? dur(seconds) : ""}</span></span>`;
+    const times = attempts > 1 ? ` <b>×${attempts}</b>` : "";
+    const word = (s) => `<span class="m"><span>${WORD[s]}${times}</span><span>${ran(s) && seconds !== null ? dur(seconds) : ""}</span></span>`;
     const meta = lines ? lines.map((l) => `<span class="m"><span>${l}</span></span>`).join("") : ran(status) || passedBy(status) ? word(status) + limitLine(limit) : "";
     const link = to && ran(status) ? go(...to) : "";
     const lead = ran(status) || passedBy(status) ? dot(DOT[status]) : "";
-    return `<button class="fx-node ${lines ? "stat" : cls} ${selected ? "selected" : ""}" style="left:${at.x}px;top:${at.y}px;width:${W}px;height:${H + (limit ? LIMIT : 0)}px"${link} aria-pressed="${Boolean(selected)}"><span class="n">${lines ? "" : lead}${icon(EXEC[executor])}<span class="l">${label}</span>${warnMark(warning)}${badge}</span>${meta}</button>`;
+    return `<button class="fx-node ${lines ? "stat" : cls} ${selected ? "selected" : ""}" style="left:${at.x}px;top:${at.y}px;width:${W}px;height:${H + (limit ? LIMIT : 0)}px"${link} aria-pressed="${Boolean(selected)}"><span class="n">${lines ? "" : lead}${icon(EXEC[executor])}<span class="l">${label}</span>${warnMark(warning)}</span>${meta}</button>`;
   }
 
   /** An alternative step: its name, how often it ran (or its share, on Insights), and where it goes back to. */
