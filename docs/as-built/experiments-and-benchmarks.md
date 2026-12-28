@@ -181,7 +181,7 @@ An experiment that left the config keeps its history in its runs' exposures and 
 
 ### Run on a task
 
-**Run on a task**, on an experiment's page, is `POST /projects/<project>/experiments/<name>/runs` (`fact.api.routers.experiment_runs`): a member's, audited `experiment.run`. It takes a task's key and one of the experiment's variants, and starts a live run through `start_task` as Run now does, with that variant forced. The project's other experiments are assigned as usual. A `pool` of the project may be given too, one it does not declare being 422: the run is then [kept to that pool](scheduler.md#a-run-kept-to-a-pool) for its whole life, and waits while the pool takes no run.
+**Run on a task**, on an experiment's page, is `POST /projects/<project>/experiments/<name>/runs` (`fact.api.routers.experiment_runs`): a member's, audited `experiment.run`. It takes a task's key and one of the experiment's variants, and starts a live run through `start_task` as Run now does, with that variant forced. The project's other experiments are assigned as usual. A `pool` of the project may be given too, one it does not declare being 422: the run is then [kept to that pool](scheduler.md#a-run-kept-to-a-pool) for its whole life, and waits while the pool is paused or has no runner.
 
 It takes any open task of the project, marked ready or not, and a person's start's refusals stand: a run going, an unfinished dependency, an ancestor not ready, text not trusted, a task for a person, a closed task. A held task and an idea start too, unlike Run now, and a hold's label stays. An experiment the project does not declare is 404, a variant it does not have 422. The UI's form shows the refusal; once started, the run opens.
 
@@ -215,7 +215,7 @@ A point is a task's runs at one config version and one fact version. It is full 
 
 A run counts for a point only when the versions it recorded match the point's, or are not recorded yet. A run whose version moved while it waited belongs to no point, and the fill starts another.
 
-A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key, and lists its runs, the ones still going included.
+A point reports its ended runs, how many succeeded, and the median, lowest and highest cost, machine time, wall time and each score. It also names the harness versions and served models it saw, which are not part of its key, and lists its runs, the ones still going included, each with the pool it ran on last. The pool is not part of the key either, so a project's number of pools never changes how many runs a point gets.
 
 A scorer's main score, the one named as the scorer is, comes before its others (`score_names`).
 

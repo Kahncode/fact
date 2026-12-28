@@ -391,9 +391,9 @@ A comparison without a run is `clock`, and one stopped or ended early with no re
 
 ### Comparison
 
-A comparison's `StatusChip` (`ComparisonChip`): Waiting `queued`, Running `running`, Finished `passed`, Stopped and Ended early `failed`. Its variants are muted tags, the default first.
+A comparison's `StatusChip` (`ComparisonChip`): Waiting `queued`, Running `running`, Finished `passed`, Stopped and Ended early `failed`. Its setups are muted tags, the reference first. One that compares pools alone is called Runner pools; an experiment's name is in mono.
 
-Its page is a `DetailHeader`, then the Result, Report, By task and Runs sections. Result has a row per variant, the default first, with the runs that succeeded in bold before every other figure. By task is one table with a heading per benchmark task (`DataTable`'s `groupHeading`), which stays when the task was left out, with why.
+Its page is a `DetailHeader`, then the Result, Report, By task and Runs sections. Result has a row per setup, the reference first, with the runs that succeeded in bold before every other figure. By task is one table with a heading per benchmark task (`DataTable`'s `groupHeading`), which stays when the task was left out, with why.
 
 **Stop comparison** is `destructive` on the page and a small `secondary` in the list. It always asks first, with the stop icon on the dialog's button.
 
@@ -401,9 +401,9 @@ A benchmark task a comparison uses says "In a comparison" with the `compare` ico
 
 ### Change
 
-A change since the version before, or of a variant against the default: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%. A score's change in a comparison is a difference ("−0.14"), as a score may be zero.
+A change since the version before, of a variant against the default, or of a comparison's setup against its reference: mono 12 px, with a true minus. For cost and time, lower is better: `status-passed` when lower, `status-failed` when higher. For the runs that succeeded, the colours swap. A score's change is muted, because only its scorer knows which way is better, and so is a change of 0%. A score's change in a comparison is a difference ("−0.14"), as a score may be zero.
 
-A variant's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted. In a comparison's By task table only "too few runs" does.
+A variant's or a setup's change shows only once the runs tell the arms apart. Until then it reads "too few runs" or "no clear change", muted. In a comparison's By task table only "too few runs" does.
 
 ### RunDots
 
