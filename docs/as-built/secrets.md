@@ -80,6 +80,8 @@ Reads are sent as they are. A GraphQL request counts as a write only when it is 
 
 What was scrubbed is collected from the context of the running step, so no activity has to return it. The step gets a warning on its outputs and the project one `secret_scrubbed` notification, saying where, what matched, and to rotate a real one.
 
+The notification quotes the lines a secret was replaced on, taken from the scrubbed text alone, so a person can tell an example from a real secret after a later step rewrote the post. It records the step (`notifications.step_id`), which its run link opens.
+
 The notification is an error when a held secret matched and a warning for a rule's finding alone. One is sent per run and step, however often the activity is retried. Posts that belong to no step, such as a task's status comment, send only the notification.
 
 ### Logs and error reports

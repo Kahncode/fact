@@ -59,10 +59,11 @@ class Finding:
 
 @dataclass(frozen=True)
 class Scrubbed:
-    """The text with every finding replaced by `MARKER`, and the findings."""
+    """The text with every finding replaced by `MARKER`, the findings, and where in `text` each such marker starts."""
 
     text: str
     findings: tuple[Finding, ...]
+    marks: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -109,12 +110,15 @@ def scrub_texts(texts: Sequence[str], held: Held) -> list[Scrubbed]:
 
 
 def _scrubbed(data: bytes, hits: list[_Hit]) -> Scrubbed:
-    out, cursor = bytearray(), 0
+    out, cursor, marks, length = bytearray(), 0, [], 0
     for start, end in _merged(hits):
         out += data[cursor:start] + MARKER.encode()
+        marks.append(length + len(data[cursor:start].decode("utf-8", errors="surrogatepass")))
+        length = marks[-1] + len(MARKER)
         cursor = end
     out += data[cursor:]
-    return Scrubbed(bytes(out).decode("utf-8", errors="surrogatepass"), tuple(hit.finding for hit in hits))
+    text = bytes(out).decode("utf-8", errors="surrogatepass")
+    return Scrubbed(text, tuple(hit.finding for hit in hits), tuple(marks))
 
 
 def scrub_held(text: str, held: Held) -> str:
@@ -122,12 +126,7 @@ def scrub_held(text: str, held: Held) -> str:
     if not held:
         return text
     data = _encode(text)
-    out, cursor = bytearray(), 0
-    for start, end in _merged(_held_hits(data, held)):
-        out += data[cursor:start] + MARKER.encode()
-        cursor = end
-    out += data[cursor:]
-    return bytes(out).decode("utf-8", errors="surrogatepass")
+    return _scrubbed(data, _held_hits(data, held)).text
 
 
 def scrub_held_head(text: str, held: Held) -> tuple[str, str]:

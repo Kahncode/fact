@@ -59,6 +59,7 @@ const NOT_TYPED = new Set([
   "GitHubJobFindIn.repository",
   "GitHubJobFindIn.workflow",
   "NotificationCreate.dedupe_key", // the worker's
+  "NotificationCreate.step_id", // the worker's
   "NotificationCreate.title",
   "PoolTokenCreate.name", // the panel's own "Runner <n>", renamed after
   "ProjectCreate.home", // picked from the repositories the App reaches

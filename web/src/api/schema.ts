@@ -6174,6 +6174,8 @@ export interface components {
             /** Run Id */
             run_id?: string | null;
             severity?: components["schemas"]["NotificationSeverity"] | null;
+            /** Step Id */
+            step_id?: string | null;
             /** Task Key */
             task_key?: string | null;
             /** Title */
@@ -6235,6 +6237,8 @@ export interface components {
             run_id: string | null;
             /** Severity */
             severity: string;
+            /** Step Id */
+            step_id?: string | null;
             /** Task Key */
             task_key?: string | null;
             /** Title */

@@ -173,6 +173,7 @@ class NotifyInput(_Input):
     task_key: str | None = None  # the task it is about when not its run's, such as a task the run filed
     held_reason: str | None = None  # a `task_held`'s: why its task is held
     review_reasons: list[str] | None = None  # a `prs_ready`'s: why its PRs need a review
+    step_id: str | None = None  # a `secret_scrubbed`'s: the step that posted or pushed, when it has a row
 
 
 class HandoffStep(_Input):

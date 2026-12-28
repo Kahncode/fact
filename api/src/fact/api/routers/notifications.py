@@ -58,6 +58,7 @@ class NotificationCreate(BaseModel):
     task_key: str | None = None  # the task it is about when not its run's (a task the run filed, `task_filed`)
     held_reason: str | None = None  # a `task_held`'s: why its task is held
     review_reasons: list[str] | None = None  # a `prs_ready`'s: why its PRs need a review
+    step_id: str | None = Field(default=None, max_length=32)  # a `secret_scrubbed`'s: the step that posted or pushed
 
 
 class NotificationOut(BaseModel):
@@ -79,6 +80,7 @@ class NotificationOut(BaseModel):
     gate_id: str | None = None  # a `gate_waiting`'s gate
     held_reason: str | None = None  # a `task_held`'s: why its task is held; None when its sender gave none
     review_reasons: list[str] | None = None  # a `prs_ready`'s: why its PRs need a review; None when none was given
+    step_id: str | None = None  # a `secret_scrubbed`'s: the step its run link opens; None: the latest
     refusal: Refusal | None = None  # a refused version's class, worker, machine, pool, home SHA, sandbox, file, line
     # what it needs from a person: an action (Done) or an instruction (an answer, a reschedule) (`fact.api.human_needs`)
     human_need: HumanNeed | None = None

@@ -156,6 +156,8 @@ async def test_a_token_only_betterleaks_finds_is_pushed_with_a_warning_and_one_n
     (notification,) = [n for n in items if n["notification_type"] == "secret_scrubbed"]
     assert notification["dedupe_key"] == f"{handle.run_id}:secret_scrubbed:{step['id']}"
     assert "fixture.py" in notification["body"]
+    assert "TOKEN =" not in notification["body"]  # commits are not scrubbed: their lines are never quoted
+    assert notification["step_id"] == step["id"]
     for text in (json.dumps(step), log, json.dumps(notification)):
         assert UNKNOWN_TOKEN not in text
 

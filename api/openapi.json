@@ -5763,6 +5763,18 @@
               }
             ]
           },
+          "step_id": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Id"
+          },
           "task_key": {
             "anyOf": [
               {
@@ -5992,6 +6004,17 @@
           "severity": {
             "title": "Severity",
             "type": "string"
+          },
+          "step_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Id"
           },
           "task_key": {
             "anyOf": [
