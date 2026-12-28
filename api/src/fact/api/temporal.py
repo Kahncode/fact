@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import Client
 from temporalio.contrib.pydantic import pydantic_data_converter
+from temporalio.service import RPCError, RPCStatusCode
 
 
 class TemporalConnection:
@@ -76,3 +77,18 @@ async def workflow_namespaces(session: AsyncSession, workflow_ids: Iterable[str]
     query = select(Run.workflow_id, Project.name).join(Project, Project.id == Run.project_id)
     rows = await session.execute(query.where(Run.workflow_id.in_(wanted)))
     return {workflow_id: project_namespace(name) for workflow_id, name in rows}
+
+
+def no_worker(run: Run) -> HTTPException:
+    """Return the 503 of a call no worker answered in time: the workflow may still get it."""
+    detail = f"No worker answered for {run.workflow_id}: is the project's worker running?"
+    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail)
+
+
+def rpc_error(run: Run, exc: RPCError) -> HTTPException:
+    """Map a Temporal refusal: a finished or unknown workflow is a conflict, anything else is Temporal failing."""
+    if exc.status == RPCStatusCode.DEADLINE_EXCEEDED:
+        return no_worker(run)
+    if exc.status == RPCStatusCode.NOT_FOUND:
+        return HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} is not running in Temporal: {exc}")
+    return HTTPException(status.HTTP_502_BAD_GATEWAY, f"Temporal refused the call for {run.workflow_id}: {exc}")

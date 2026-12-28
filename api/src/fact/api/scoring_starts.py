@@ -19,9 +19,9 @@ from collections.abc import Sequence
 
 from fact.api.background_waiting import live_scorers, scoring_hold
 from fact.api.dry_start import DryStart
-from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.score_targets import results_of_runs
 from fact.api.scorer_waits import advance_sample, waiting_runs
+from fact.api.start_task import RunStart, RunStarted, start_task
 from fact.core.dry_run import is_sha
 from fact.core.logging import get_logger
 from fact.core.scorers import ScorerRow, TargetResult

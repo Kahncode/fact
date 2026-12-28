@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 from fact.api import scheduler
 from fact.api.project_lock import ProjectLease
-from fact.api.routers.run_start import RunStart, RunStarted
 from fact.api.scheduler import BUSY, LEASE_LOST, OFF, start_all, start_next
+from fact.api.start_task import RunStart, RunStarted
 from fact.api.sync.budget import Deadline
 from fact.core.models import Run
 from fact.core.scheduler_models import ProjectLock

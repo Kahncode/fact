@@ -20,12 +20,14 @@ from fact.api.auth.scope import require_run_pool
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
+from fact.api.human_touches import Touched, touch
 from fact.api.lookups import run_or_404
 from fact.api.notification_resolve import message_recorded
 from fact.api.push.delivery import deliver_soon
 from fact.api.question_answers import Answers, message_text
-from fact.api.routers.human import WORKER_TIMEOUT, Touched, no_worker, rpc_error, run_handle, touch
+from fact.api.routers.human import WORKER_TIMEOUT, run_handle
 from fact.api.session_phase import with_agent_phase
+from fact.api.temporal import no_worker, rpc_error
 from fact.core.chat_questions import ChatQuestion, QuestionAnswer
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
 from fact.core.conversation_models import TaskMessage

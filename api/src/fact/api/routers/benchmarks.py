@@ -25,6 +25,7 @@ from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project, by_task
+from fact.api.benchmark_config import benchmark_config
 from fact.api.benchmark_fills import RUN, NoKeyError, fill
 from fact.api.benchmark_points import MAX_POINTS, PointOut, recent_points, task_points
 from fact.api.benchmark_progress import FillProgress, fill_progress, tasks_progress
@@ -46,14 +47,11 @@ from fact.api.benchmark_tasks import (
 )
 from fact.api.comparison_reads import using
 from fact.api.deps import get_session
-from fact.api.lookups import project_or_404, ref_or_404
+from fact.api.lookups import project_or_404
 from fact.api.scheduler import start_ready
-from fact.api.task_ref import TaskReadError, project_files
-from fact.core.config_files import ConfigError
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.models import Project
-from fact.core.project_config import ProjectConfig
 from fact.core.settings import Settings
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -67,18 +65,6 @@ WRITE = [USER, project_policy("write", by_project())]
 # a benchmark task's routes resolve its project from the key: one asked through another project's path is not found
 TASK_READ = [USER, project_policy("read", by_task(), anonymous=True)]
 TASK_WRITE = [USER, project_policy("write", by_task())]
-
-
-async def benchmark_config(settings: Settings, session: AsyncSession, project: Project) -> ProjectConfig:
-    """Return the project's config; refused with the reason when it cannot be read."""
-    ref = await ref_or_404(session, project.name, onboarding=False)
-    try:
-        config, _ = await project_files(settings, ref)
-    except ConfigError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    except TaskReadError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    return config
 
 
 async def _copy(request: Request, session: AsyncSession, project: Project, body: BenchmarkAdd) -> TaskCopy:

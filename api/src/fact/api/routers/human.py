@@ -2,7 +2,8 @@
 The person in the loop, through Temporal: answer a gate, steer a run, read its live status, stop a run.
 
 A gate is answered by an update, steering is a signal, the status a query, and a stop cancels the workflow; a forced
-stop terminates it and does here what the workflow's stop handling would have done to the run and its task.
+stop terminates it and does what the workflow's stop handling would have done to the run and its task
+(`fact.api.stopped_run`).
 
 Add instruction sends `instruct` with the text, its author and the time; the workflow gives it to the agent session
 that is running where its harness can, else to the next one, and its `status` says which (`steering`).
@@ -19,11 +20,11 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate, by_run
 from fact.api.authors import author_of
 from fact.api.deps import get_session
-from fact.api.events import ChangeType, changed
+from fact.api.human_touches import Touched, touch
 from fact.api.lookups import run_or_404
 from fact.api.scheduler import run_ended
-from fact.api.stopped_run import FORCED, hold_and_stop
-from fact.api.temporal import run_client
+from fact.api.stopped_run import Stopped, force_stop
+from fact.api.temporal import no_worker, rpc_error, run_client
 from fact.core.enums import RunStatus
 from fact.core.gates import (
     ANSWER_GATE,
@@ -38,10 +39,9 @@ from fact.core.gates import (
 )
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
-from fact.core.settings import Settings
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import (
     WorkflowHandle,
@@ -50,7 +50,7 @@ from temporalio.client import (
     WorkflowUpdateRPCTimeoutOrCancelledError,
 )
 from temporalio.exceptions import FailureError
-from temporalio.service import RPCError, RPCStatusCode
+from temporalio.service import RPCError
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
@@ -76,43 +76,10 @@ class StopIn(BaseModel):
     force: bool = False  # terminate the workflow: no handoff note, no teardown
 
 
-class Touched(BaseModel):
-    run_id: str
-    human_touches: int
-
-
-class Stopped(Touched):
-    hold_error: str = ""  # a forced stop: why the task's hold could not be applied; empty once it is
-
-
 async def run_handle(request: Request, session: AsyncSession, run_id: str) -> tuple[Run, WorkflowHandle]:
     run = await run_or_404(session, run_id)
     client = await run_client(request.app.state.temporal, session, run)
     return run, client.get_workflow_handle(run.workflow_id)  # in its project's namespace
-
-
-def no_worker(run: Run) -> HTTPException:
-    """Return the 503 of a call no worker answered in time: the workflow may still get it."""
-    detail = f"No worker answered for {run.workflow_id}: is the project's worker running?"
-    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail)
-
-
-def rpc_error(run: Run, exc: RPCError) -> HTTPException:
-    """Map a Temporal refusal: a finished or unknown workflow is a conflict, anything else is Temporal failing."""
-    if exc.status == RPCStatusCode.DEADLINE_EXCEEDED:
-        return no_worker(run)
-    if exc.status == RPCStatusCode.NOT_FOUND:
-        return HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} is not running in Temporal: {exc}")
-    return HTTPException(status.HTTP_502_BAD_GATEWAY, f"Temporal refused the call for {run.workflow_id}: {exc}")
-
-
-async def touch(session: AsyncSession, run: Run) -> Touched:
-    """Count one human touch atomically: two answers at once must both count."""
-    await session.execute(update(Run).where(Run.id == run.id).values(human_touches=Run.human_touches + 1))
-    changed(session, ChangeType.RUN, [run.id], run.project_id)
-    await session.commit()
-    await session.refresh(run)
-    return Touched(run_id=run.id, human_touches=run.human_touches)
 
 
 async def send_answer(run: Run, handle: WorkflowHandle, answer: GateAnswer) -> None:
@@ -196,17 +163,3 @@ async def stop(run_id: str, body: StopIn, request: Request, session: Session, ba
         raise rpc_error(run, exc) from exc
     log.info("run_stopped", run_id=run.id, reason=body.reason)
     return Stopped(**(await touch(session, run)).model_dump())
-
-
-async def force_stop(settings: Settings, session: AsyncSession, run: Run, handle: WorkflowHandle, note: str) -> Stopped:
-    """Terminate the workflow, hold its task as a stopped run does, then record the run `stopped` (reason `forced`)."""
-    try:
-        await handle.terminate(reason=note or FORCED)
-    except RPCError as exc:
-        if exc.status != RPCStatusCode.NOT_FOUND:  # already gone from Temporal (ended, terminated by hand): record it
-            raise rpc_error(run, exc) from exc
-        log.info("run_force_stop_not_in_temporal", run_id=run.id, error=str(exc))
-    hold_error = await hold_and_stop(settings, session, run, datetime.now(UTC), note)
-    log.info("run_stopped", run_id=run.id, reason=FORCED, note=note)
-    touched = await touch(session, run)
-    return Stopped(**touched.model_dump(), hold_error=hold_error)

@@ -162,6 +162,13 @@ type = "forbidden"
 source_modules = ["fact.sdk", "fact.worker", "fact.api", "fact.cli"]
 forbidden_modules = ["fact.harness"]
 
+[[tool.importlinter.contracts]]
+# What a route shares with other code lives outside the routes (docs/spec/overview.md, Code depends one way)
+name = "Only the app imports the API's routes"
+type = "protected"
+protected_modules = ["fact.api.routers"]
+allowed_importers = ["fact.api.app"]
+
 [tool.pytest.ini_options]
 testpaths = [
     "core/tests",

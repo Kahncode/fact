@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from fact.api import analytics_runs
 from fact.api.notification_resolve import run_changed
 from fact.api.planning_sessions import session_run_ended
-from fact.api.routers.run_outputs import outside_repositories, save_output
+from fact.api.run_outputs import outside_repositories, save_output
 from fact.api.run_schemas import OutputIn
 from fact.api.run_totals import close_running_steps, lock_run
 from fact.api.scheduler import run_ended

@@ -23,6 +23,7 @@ from fact.api.analysis_requests import request_analysis, start_scored
 from fact.api.auth import USER
 from fact.api.auth.policy import project as project_policy
 from fact.api.auth.resolvers import by_project
+from fact.api.benchmark_config import benchmark_config
 from fact.api.comparison_asks import asked, preview, start
 from fact.api.comparison_reads import comparison_out, comparison_rows, comparison_runs
 from fact.api.comparison_runs import counted_runs, scope_by_id
@@ -31,7 +32,6 @@ from fact.api.comparison_steps import settle
 from fact.api.comparison_stop import stop_unneeded
 from fact.api.deps import get_session
 from fact.api.lookups import project_or_404
-from fact.api.routers.benchmarks import benchmark_config
 from fact.api.routers.experiments import AnalysisAsked
 from fact.api.routers.runs import TOTAL_HEADER
 from fact.api.scheduler import start_ready

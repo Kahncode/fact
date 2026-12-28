@@ -1,6 +1,6 @@
 # Run start
 
-What happens between a start and the first step: finding the task, the refusals, the `route` hook, the run row, the workflow's input and the handoff note. `start_task` (`api/src/fact/api/routers/run_start.py`) is the one way a task's run starts.
+What happens between a start and the first step: finding the task, the refusals, the `route` hook, the run row, the workflow's input and the handoff note. `start_task` (`api/src/fact/api/start_task.py`) is the one way a task's run starts.
 
 ## Who starts a run
 

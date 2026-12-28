@@ -50,10 +50,10 @@ from fact.api.pool_loads import pool_loads
 from fact.api.pools import Member, project_member
 from fact.api.project_lock import Lease, project_lease
 from fact.api.projects import registered
-from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import slot_requests
 from fact.api.scheduler_switch import is_on
 from fact.api.slots import grant
+from fact.api.start_task import RunStart, RunStarted, start_task
 from fact.api.start_waiting import start_waiting
 from fact.core.benchmarks import is_benchmark_task
 from fact.core.logging import get_logger
