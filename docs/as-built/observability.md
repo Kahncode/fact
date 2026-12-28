@@ -64,7 +64,7 @@ Bodies, headers, cookies, query strings, local variables and people never leave.
 
 Requests, activities and the task sync's project passes are traced at `sentry.traces_sample_rate` (0 by default: none), with their database queries as spans. No trace header goes on calls out.
 
-Sentry makes a trace of any query run outside one, so the task sync names the one trace it starts (`only_trace` in `fact.core.error_reports`) and its look for due work, every few seconds, is never traced. Each pass gets a new trace id, as Sentry samples by that id: passes sharing the process's one would be all kept or all dropped.
+Sentry makes a trace of any query run outside one, so the task sync names the one trace it starts (`only_trace` in `fact.core.error_reports`) and its look for due work, every few seconds, is never traced. Each pass gets a new trace id, as Sentry samples by that id: passes sharing the process's one would be all kept or all dropped. It has no parent span either: a pass starts while the service takes the next project, and under that untraced query it would be dropped.
 
 A runner has no DSN of its own: it reads the factory's from `GET /api/v1/version` every `upgrade.poll_seconds`, so a DSN set, changed or removed there reaches running runners within a minute. `sentry.report_errors: false` on the runner's machine turns its reports off.
 

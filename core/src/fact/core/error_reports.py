@@ -141,11 +141,12 @@ def trace(name: str, **attributes: str) -> Generator[None]:
     Make the block one trace of its own, what it queries and calls its spans; nothing without Sentry.
 
     The trace is new each time: Sentry decides on a trace's id whether to keep it, so blocks sharing the process's one
-    would be all kept or all dropped.
+    would be all kept or all dropped. It has no parent: tasks share the scope of the one that created them, so a query
+    another task runs outside any trace can be the current span, and a block under it would be dropped with it.
     """
     with sentry_sdk.isolation_scope():
         new_trace()
-        with sentry_sdk.start_span(name=name, attributes=attributes):
+        with sentry_sdk.start_span(name=name, attributes=attributes, parent_span=None):
             yield
 
 

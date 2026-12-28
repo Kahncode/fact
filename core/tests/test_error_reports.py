@@ -1,12 +1,13 @@
 """fact's errors to Sentry: nothing without a DSN; what leaves is a bug's exception, tagged and scrubbed."""
 
+import asyncio
 import logging
 from collections.abc import Iterator
 
 import pytest
 import sentry_sdk
 import structlog
-from fact.core.error_reports import before_send, init_error_reports, report_errors
+from fact.core.error_reports import before_send, init_error_reports, report_errors, trace
 from fact.core.logging import QUIET_LIBRARIES, bind_run, configure_logging, get_logger
 from fact.core.secrets import MARKER
 from fact.core.settings import Settings
@@ -79,3 +80,16 @@ def test_an_event_keeps_no_request_content() -> None:
     assert sent["request"] == {"method": "POST", "url": "/api/v1/x"}
     assert "extra" not in sent
     assert sent["exception"]["values"][0]["value"] == MARKER
+
+
+async def test_a_trace_started_while_an_untraced_query_runs_is_kept() -> None:
+    async def traced() -> None:
+        with trace("pass"):
+            pass
+
+    with reporting(traces_sample_rate=1.0, only_trace="pass") as sent:
+        going = asyncio.create_task(traced())  # shares its creator's Sentry scope
+        with sentry_sdk.start_span(name="a query"):  # not sampled, and going when the trace starts
+            await asyncio.wait_for(going, 5)
+
+    assert [span["name"] for span in sent.spans] == ["pass"]
