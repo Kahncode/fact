@@ -24,12 +24,17 @@ class Plan(Workflow):
     # planning is where a weak model costs most: every task it writes runs on it
     harness = OPUS
 
-    # the person picks in the composer: Opus by default, Sonnet on the same session, GPT on Codex for a new chat
+    # the person picks in the composer: Opus by default, Sonnet on the same session, Sol and Astra on Codex for a new chat
     plan = Interactive(
         "Plan",
         prompt="plan",
         output=Proposal,
-        choices={"Opus": OPUS, "Sonnet": claude_code(model="sonnet"), "GPT": codex()},
+        choices={
+            "Opus": OPUS,
+            "Sonnet": claude_code(model="sonnet"),
+            "Sol": codex(model="gpt-6.2-sol"),
+            "Astra": codex(model="gpt-6.3-astra"),
+        },
     )
 
     async def steps(self) -> None:
