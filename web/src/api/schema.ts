@@ -7809,7 +7809,9 @@ export interface components {
         RunEndCause: "out_of_attempts" | "timed_out" | "not_passed" | "code_error";
         /**
          * RunHold
-         * @description What holds a run going on: its pool's pause, no runner on the pool it keeps to, or its project's budget, until when (None: until resumed) and why.
+         * @description What holds a run going on, until when (None: until resumed) and why.
+         *
+         *     Its pool's pause, no runner on the pool it keeps to, or its project's budget.
          */
         RunHold: {
             /** Detail */
