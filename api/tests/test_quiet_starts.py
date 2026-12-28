@@ -220,6 +220,20 @@ async def test_a_start_that_timed_out_but_reached_temporal_never_starts_a_second
     assert (run.status, run.holds_slot, run.waiting_start, temporal.started) == ("queued", True, None, [])
 
 
+async def test_a_waiting_run_whose_id_is_taken_in_temporal_starts_as_a_run_of_the_next_id(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, refusing: list[Exception]
+) -> None:
+    run_id = await _run_now(client)
+    refusing.append(WorkflowAlreadyStartedError("run-gh-acme-app-1-1", "standard"))
+
+    await _served(app, client, temporal)
+
+    run = await _run(app, run_id)
+    assert (run.status, run.outcome, temporal.started) == ("finished", "failed", ["run-gh-acme-app-1-2"])
+    _, spec = temporal.inputs["run-gh-acme-app-1-2"]
+    assert [i.text for i in spec.instructions] == ["Mind the tests"]
+
+
 async def test_a_waiting_run_whose_workflow_reports_waits_no_more(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal, refusing: list[Exception]
 ) -> None:
