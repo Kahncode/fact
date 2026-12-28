@@ -114,7 +114,7 @@ A webhook wake ends a wait's sleep early and never changes these intervals. What
 
 A call whose retry would fail the same way fails its activity at once; the rest is left to the retry policy, or skipped by a poll. There is one rule for each side:
 
-- **The factory API** (`worker/src/fact/worker/factory_api.py`): every 4xx is final, 408 and 429 included, since the API gives neither to a worker's calls. A 5xx or a network error is retried. A status with its own meaning is read first, such as the 404 of an internal task whose row is gone.
+- **The factory API** (`worker/src/fact/worker/factory_api.py`): every 4xx but a 429 is final, 408 included, which the API gives to no worker's call. A 429 is retried: Cloudflare, in front of the hosted API, limits the requests of one address on `/api/v1/projects/*`, on paths containing `/stages/` and on `/api/v1/stream` (past 200 in 10 seconds, it answers 429 for 10 seconds), so another process on a runner's address can get a runner's call refused. The activities calling those paths (`read_open_tasks`, `read_started_tasks`, `apply_proposal`) retry for longer than the block. A 5xx or a network error is retried too. A status with its own meaning is read first, such as the 404 of an internal task whose row is gone.
 - **GitHub** (`worker/src/fact/worker/github_errors.py`): 400, 401, 403, 404, 410 and 422 are final. A 403 that is a rate limit (`GitHubError.rate_limited`), a 429, any other status and a 5xx are not. An activity that gives a status its own meaning keeps it, as [reading the branch rules](ci-and-review.md) and a refused merge do.
 
 Why a plain 403 is final: it is a permission refused, which waiting does not grant.
