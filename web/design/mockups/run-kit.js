@@ -39,21 +39,21 @@ const RUNS_KIT = (() => {
     return `<header class="fx-rhead"><div class="top">${head}<div class="row" style="gap:8px">${actions(run, off)}</div></div><div class="facts">${facts}</div>${below}</header>`;
   }
 
-  // ---- the graph (run-graph.js): the standard workflow's alternative paths and its box for asking a person ----
-  /** `run.alts`: each alternative's [status, seconds, attempts] by label, and which edges it took; `run.asked`: the
-   * main index of the stage that asked, with the box's nodes' statuses. Untouched ones are not started, or not needed
+  // ---- the graph (run-graph.js): the standard workflow's alternative steps and asking a person ----
+  /** `run.alts`: each alternative's [status, seconds, attempts] by label; `run.asked`: the
+   * main index of the stage that asked, with the statuses of asking and of reading the answer. Untouched ones are not started, or not needed
    * once the run ended or the stage they leave from passed and the run went on. */
   function shapeOf(run) {
     const idle = run.ended ? "not_needed" : "not_started";
     const alt = (from, label, executor, more) => {
       const passed = run.nodes[from][2] === "passed" && ran(run.nodes[from + 1]?.[2] ?? "not_started");
-      const [status = passed ? "not_needed" : idle, seconds = null, attempts = 1, taken = []] = run.alts?.[label] ?? [];
-      return { from, node: [label, executor, status, seconds, attempts], taken, ...more };
+      const [status = passed ? "not_needed" : idle, seconds = null, attempts = 1] = run.alts?.[label] ?? [];
+      return { from, node: [label, executor, status, seconds, attempts], ...more };
     };
     const asked = run.asked;
     return {
-      alts: [alt(2, "Address review", "agent", { back: 1 }), alt(4, "Fix CI", "agent", { back: 3 }), alt(5, "Reply to review", "agent", { note: "↺ back to Implement" })],
-      aside: { nodes: [["Needs human", "gate", asked?.[1] ?? idle, asked?.[3] ?? null, 1], ["Read the answer", "agent", asked?.[2] ?? idle, null, 1]], from: asked?.[0], taken: Boolean(asked) },
+      alts: [alt(2, "Address review", "agent", { back: 1 }), alt(4, "Fix CI", "agent", { back: 3 }), alt(5, "Reply to review", "agent", { back: 0 })],
+      aside: { nodes: [["Needs human", "gate", asked?.[1] ?? idle, asked?.[3] ?? null, 1], ["Read the answer", "agent", asked?.[2] ?? idle, null, 1]], from: asked?.[0] },
     };
   }
   /** The run's nodes, then the alternatives and the box's stages it ran, for its steps. */

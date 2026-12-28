@@ -1,10 +1,10 @@
 // The run graph (run-graph.tsx, graph-parts.tsx, docs/spec/ui-runs.md, Run graph), shared by the run page, the step
-// page and Insights through one name, RUN_GRAPH. The main path is the rows, wrapped like text; each alternative path
-// hangs under the stage it leaves from, with its edge back where it returns (or a note where it goes far); failure
-// loops arc above the row; asking a person sits in its own box, "From any agent step", with no edge into it until a
-// run asks. A node is [label, executor, status, seconds, attempts, cost, limit, warning], status one of the graph's,
-// `limit` what a step's limit did to the stage ("reached its 60 min limit, resumed (2 of 4)"), which makes that node
-// taller and moves no other, `warning` what the checkpoint after it warned of, a mark with the text in its title.
+// page and Insights through one name, RUN_GRAPH. The main path is the thick line, wrapped like text. An alternative step
+// is a chip under the stage it leaves from, with a thin arrow back once a run took it; a check that failed sends a thin
+// arrow back from under it, "Failed ×N" beside it; asking a person is a chip under the stage that asked. A node is
+// [label, executor, status, seconds, attempts, cost, limit, warning], status one of the graph's, `limit` what a step's
+// limit did to the stage ("reached its 60 min limit, resumed (2 of 4)"), which makes that node taller, `warning` what
+// the checkpoint after it warned of, a mark with the text in its title.
 const RUN_GRAPH = (() => {
   /** formatDuration (lib/format.ts): 45s, 6m 02s, 1h 10m. */
   const dur = (s) => {
@@ -19,30 +19,27 @@ const RUN_GRAPH = (() => {
   const ran = (status) => status !== "not_started" && status !== "skipped" && status !== "not_needed";
   const passedBy = (status) => status === "skipped" || status === "not_needed";
 
-  const W = 176, H = 64, LIMIT = 20; // run-graph.tsx's SIZE and LIMIT_LINES
-  const GX = 40, GY = 56, PAD = 44, TOP = 48, DROP = 36; // DROP: a stage to its alternative under it
-  const arrow = {
-    right: (x, y) => `M${x} ${y} l-8 -4.5 v9 z`,
-    down: (x, y) => `M${x} ${y} l-4.5 -8 h9 z`,
-    up: (x, y) => `M${x} ${y} l-4.5 8 h9 z`,
-  };
-  const stroke = (taken) => (taken ? "stroke:var(--graph-taken);stroke-width:2.4" : "stroke:var(--graph-untaken);stroke-width:1.25;stroke-dasharray:5 4");
-  const fill = (taken) => `fill:var(${taken ? "--graph-taken" : "--graph-untaken"});stroke:none`;
-  const edgeSvg = ([line, head], taken) => `<path d="${line}" style="${stroke(taken)}"/><path d="${head}" style="${fill(taken)}"/>`;
-  const share = (x, y, text) => (text ? `<text class="share" x="${x}" y="${y}">${text}</text>` : "");
-
-  /** The next stage on the main path: along the row, or through the gutter under the row (and its alternatives). */
-  function chainPath(a, b, lane) {
-    const y1 = a.y + H / 2, y2 = b.y + H / 2;
-    if (a.y === b.y) return [`M${a.x + W} ${y1} H${b.x - 2}`, arrow.right(b.x, y2)];
-    const gutter = a.y + H + lane + GY / 2;
-    return [`M${a.x + W} ${y1} q12 0 12 12 V${gutter - 12} q0 12 -12 12 H${b.x - 26} q-12 0 -12 12 V${y2 - 12} q0 12 12 12 H${b.x - 2}`, arrow.right(b.x, y2)];
+  const W = 188, H = 64, LIMIT = 20; // run-graph.tsx's SIZE and LIMIT_LINES
+  const GX = 52, GY = 38, PAD = 44, TOP = 48; // between columns, between rows, around the graph
+  const LANE = 24, STEP = 12; // the first arrow under a row, and each next one
+  const round = (v) => Math.round(v * 10) / 10;
+  /** An orthogonal line through `points`, its corners rounded, and its arrow head at the end. */
+  function line(points) {
+    const toward = (a, b, most) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = Math.min(most, l / 2); return [round(a[0] + ((b[0] - a[0]) / l) * m), round(a[1] + ((b[1] - a[1]) / l) * m)]; };
+    return points.map((p, i) => {
+      if (i === 0) return `M${p}`;
+      if (i === points.length - 1) return `L${p}`;
+      return `L${toward(p, points[i - 1], 8)} Q${p} ${toward(p, points[i + 1], 8)}`;
+    }).join(" ");
   }
-  /** A failure loop back along the row: an arc above it. */
-  function loopPath(from, to, level = 0) {
-    const sx = from.x + W * 0.65, ex = to.x + W * 0.35, rise = 34 + level * 14;
-    return [`M${sx} ${from.y} C${sx} ${from.y - rise} ${ex} ${to.y - rise} ${ex} ${to.y - 2}`, arrow.down(ex, to.y)];
+  function head(points, color) {
+    const [x, y] = points.at(-1), [px, py] = points.at(-2);
+    const d = px < x ? "l-8 -4.5 v9 z" : py > y ? "l-4.5 8 h9 z" : "l-4.5 -8 h9 z";
+    return `<path d="M${x} ${y} ${d}" style="fill:${color};stroke:none"/>`;
   }
+  const colorOf = (taken) => `var(${taken ? "--graph-taken" : "--graph-untaken"})`;
+  const mainEdge = (points, taken) => `<path d="${line(points)}" style="stroke:${colorOf(taken)};stroke-width:${taken ? 2.4 : 2}"/>${head(points, colorOf(taken))}`;
+  const backEdge = (points) => `<g class="back"><path d="${line(points)}" style="stroke:${colorOf(true)};stroke-width:1.4"/>${head(points, colorOf(true))}</g>`;
 
   const limitLine = (limit) => (limit ? `<span class="lim" title="${limit}">${limit}</span>` : "");
 
@@ -58,62 +55,74 @@ const RUN_GRAPH = (() => {
     return `<button class="fx-node ${lines ? "stat" : cls} ${selected ? "selected" : ""}" style="left:${at.x}px;top:${at.y}px;width:${W}px;height:${H + (limit ? LIMIT : 0)}px"${link} aria-pressed="${Boolean(selected)}"><span class="n">${lines ? "" : lead}${icon(EXEC[executor])}<span class="l">${label}</span>${warnMark(warning)}${badge}</span>${meta}</button>`;
   }
 
+  /** An alternative step: its name, how often it ran (or its share, on Insights), and where it goes back to. */
+  function chipHtml({ node, back, count }, at, to) {
+    const [label, , status, , attempts = 1] = node;
+    const on = Boolean(count) || ran(status);
+    const cls = on ? (["running", "waiting", "failed"].includes(status) ? status : "taken") : "";
+    const link = to && on ? go(...to) : "";
+    return `<button class="fx-gchip ${cls}" style="left:${at.x}px;top:${at.y}px;width:${W - 12}px;height:${back ? 44 : 28}px"${link}><span class="n"><span class="l">${label}</span>${on ? `<b>${count ?? `×${attempts}`}</b>` : ""}</span>${back ? `<span class="b">↺ back to ${back}</span>` : ""}</button>`;
+  }
+
   /**
-   * `loops`: [from, to, taken, share] by main index; `alts`: { from, node, back, note, taken: [in, out], share };
-   * `aside`: { nodes, from, taken } (`from`: the stage that asked); `lines(i)`: a node's numbers instead of its status
-   * (Insights); `shares`: the main path's edge labels by the index of the stage they leave.
+   * `loops`: [from, to, taken, share] by main index; `alts`: { from, node, back (a main index), taken, share };
+   * `aside`: { nodes, from, share } (`from`: the stage that asked, none without one); `lines(i)`: a node's numbers
+   * instead of its status (Insights), where an arrow back shows on hover alone.
    */
-  function graph(nodes, { cols = 4, loops = [], alts = [], aside, selected, to, lines, shares = {} } = {}) {
-    const lane = alts.length > 0 ? DROP + H : 0;
-    const pitch = H + lane + GY;
-    const place = (i) => ({ x: PAD + (i % cols) * (W + GX), y: TOP + Math.floor(i / cols) * pitch });
-    const at = nodes.map((_, i) => place(i));
-    const taken = (i) => !lines && ran(nodes[i][2]) && ran(nodes[i + 1]?.[2]);
-    const svg = [];
-    nodes.slice(1).forEach((_, i) => {
-      svg.push(edgeSvg(chainPath(at[i], at[i + 1], lane), taken(i)));
-      const wrapped = at[i].y !== at[i + 1].y;
-      svg.push(wrapped ? share(at[i + 1].x - 22, at[i + 1].y + H / 2 - 8, shares[i]) : share(at[i].x + W + GX / 2, at[i].y + H / 2 - 7, shares[i]));
-    });
-    loops.forEach(([from, target, done, label], level) => {
-      svg.push(edgeSvg(loopPath(at[from], at[target], level), done));
-      svg.push(share((at[from].x + at[target].x + W) / 2, at[from].y - 30 - level * 14, label));
-    });
-    const altHtml = alts.map((alt) => {
-      const base = at[alt.from], pos = { x: base.x, y: base.y + H + DROP };
-      const self = alt.back === alt.from, inX = base.x + W * (self ? 0.3 : 0.5);
-      svg.push(edgeSvg([`M${inX} ${base.y + H} V${pos.y - 2}`, arrow.down(inX, pos.y)], alt.taken?.[0]));
-      svg.push(share(inX + 6, base.y + H + DROP / 2 + 4, alt.share));
-      if (self) svg.push(edgeSvg([`M${base.x + W * 0.7} ${pos.y} V${base.y + H + 2}`, arrow.up(base.x + W * 0.7, base.y + H)], alt.taken?.[1]));
-      else if (alt.back !== undefined) {
-        const t = at[alt.back], ex = t.x + W * 0.5, sy = pos.y + H / 2;
-        // to an earlier row: up the left margin, along that row's gutter and up into the stage, as loops do
-        const mx = PAD - 22, gy = t.y + H + lane + GY / 2 - 12;
-        const line = t.y < base.y ? `M${pos.x} ${sy} H${mx + 10} q-10 0 -10 -10 V${gy + 10} q0 -10 10 -10 H${ex - 10} q10 0 10 -10 V${t.y + H + 2}` : `M${pos.x} ${sy} C${ex} ${sy} ${ex} ${sy} ${ex} ${t.y + H + 2}`;
-        svg.push(edgeSvg([line, arrow.up(ex, t.y + H)], alt.taken?.[1]));
+  function graph(nodes, { cols = 4, loops = [], alts = [], aside, selected, to, lines } = {}) {
+    const rowOf = (i) => Math.floor(i / cols), rows = rowOf(nodes.length - 1) + 1;
+    const span = (from, target) => (rowOf(from) === rowOf(target) ? from - target - 1 : 0);
+    const failed = loops.filter(([, , taken, label]) => taken || label);
+    const asked = aside?.from === undefined ? [] : aside.nodes.filter((n) => lines || ran(n[2])).map((node) => ({ from: aside.from, node, count: aside.share }));
+    const chips = [...alts.map((a) => ({ ...a, count: a.share, back: a.back === a.from ? undefined : nodes[a.back]?.[0], target: a.back })), ...asked];
+    const at = [], placed = [], bottoms = [];
+    let y = TOP;
+    for (let row = 0; row < rows; row++) {
+      const inRow = nodes.map((_, i) => i).filter((i) => rowOf(i) === row);
+      const tall = H + Math.max(0, ...inRow.map((i) => (nodes[i][6] ? LIMIT : 0)));
+      let deep = y + tall;
+      for (const i of inRow) {
+        at[i] = { x: PAD + (i % cols) * (W + GX), y };
+        const lanes = loops.filter(([from, target]) => rowOf(from) === row && i <= from && (rowOf(target) !== row || i >= target)).map(([from, target]) => LANE + span(from, target) * STEP + 8);
+        let cy = y + tall + Math.max(10, ...lanes);
+        deep = Math.max(deep, y + tall + Math.max(0, ...lanes));
+        for (const chip of chips.filter((c) => c.from === i)) {
+          placed.push({ ...chip, x: at[i].x + 12, y: cy });
+          cy += (chip.back ? 44 : 28) + 6;
+          deep = Math.max(deep, cy);
+        }
       }
-      const note = alt.note ? `<span class="fx-gnote" style="left:${pos.x + W + 8}px;top:${pos.y + H / 2 - 8}px">${alt.note}</span>` : "";
-      return nodeHtml(alt.node, pos, { to, lines: lines && alt.lines }) + note;
-    });
-    let asideHtml = "";
-    if (aside) {
-      const slot = nodes.length % cols === 0 ? { x: PAD + cols * (W + GX), y: TOP } : place(nodes.length);
-      const box = { x: slot.x - 12, y: slot.y - 30 };
-      const inner = aside.nodes.map((n, i) => nodeHtml(n, { x: slot.x, y: slot.y + i * (H + 24) }, { to, lines: lines && aside.lines?.[i] })).join("");
-      svg.push(edgeSvg([`M${slot.x + W / 2} ${slot.y + H} V${slot.y + H + 22}`, arrow.down(slot.x + W / 2, slot.y + H + 24)], aside.taken));
-      if (aside.from !== undefined && aside.taken) {
-        // down from the stage that asked to its row's gutter, along it, and into the box from the left
-        const s = at[aside.from], sx = s.x + W * 0.85, gy = s.y + H + lane + GY / 2 - 10, ty = slot.y + H / 2, lx = slot.x - 22;
-        svg.push(edgeSvg([`M${sx} ${s.y + H} V${gy - 10} q0 10 10 10 H${lx - 10} q10 0 10 10 V${ty - 10} q0 10 10 10 H${slot.x - 2}`, arrow.right(slot.x, ty)], true));
-      }
-      const label = aside.share ? `From any agent step · ${aside.share}` : "From any agent step";
-      asideHtml = `<div class="fx-gaside" style="left:${box.x}px;top:${box.y}px;width:${W + 24}px;height:${2 * H + 24 + 42}px"><span>${label}</span></div>${inner}`;
+      bottoms[row] = deep;
+      y = deep + GY;
     }
-    const rows = Math.ceil(nodes.length / cols);
-    const height = TOP + rows * pitch - GY + PAD + (aside && nodes.length % cols === 0 && rows < 2 ? H + 24 : 0);
+    const taken = (i) => !lines && ran(nodes[i][2]) && nodes.slice(i + 1).some((n) => ran(n[2]));
+    const svg = nodes.slice(1).map((_, i) => {
+      const a = at[i], b = at[i + 1], my = a.y + H / 2, by = b.y + H / 2;
+      if (rowOf(i) === rowOf(i + 1)) return mainEdge([[a.x + W, my], [b.x - 1, by]], taken(i));
+      const gutter = bottoms[rowOf(i)] + 12;
+      return mainEdge([[a.x + W, my], [a.x + W + 22, my], [a.x + W + 22, gutter], [b.x - 22, gutter], [b.x - 22, by], [b.x - 1, by]], taken(i));
+    });
+    /** Back to a stage: over the row onto its top, or by the gap at its left from another row. */
+    const backTo = (start, from, target) => {
+      const f = at[from], t = at[target], gap = f.x - 14, over = f.y - 10;
+      const rest = rowOf(from) === rowOf(target) ? [[t.x + W / 2, over], [t.x + W / 2, t.y - 1]] : [[t.x - (target % cols ? 20 : 30), over], [t.x - (target % cols ? 20 : 30), t.y + H * 0.8], [t.x - 1, t.y + H * 0.8]];
+      return backEdge([...start, [gap, start.at(-1)[1]], [gap, over], ...rest]);
+    };
+    const labels = failed.map(([from, target, , label]) => {
+      const f = at[from], t = at[target], x = f.x + W / 2, bottom = f.y + H + (nodes[from][6] ? LIMIT : 0), low = bottom + LANE + span(from, target) * STEP;
+      const end = t.x + W / 2 - 14 - span(from, target) * 10;
+      svg.push(rowOf(from) === rowOf(target) ? backEdge([[x, bottom], [x, low], [end, low], [end, t.y + H + 1]]) : backTo([[x, bottom], [x, low]], from, target));
+      return `<span class="fx-gfail" style="left:${x + 8}px;top:${bottom + 5}px">Failed ${label ?? `×${Math.max(1, (nodes[from][4] ?? 1) - 1)}`}</span>`;
+    });
+    const chipHtmls = placed.map((chip) => {
+      const on = Boolean(chip.count) || ran(chip.node[2]), low = chip.y + (chip.back ? 22 : 14);
+      svg.push(`<path d="M${chip.x - 6} ${at[chip.from].y + H} V${low} H${chip.x}" style="stroke:${colorOf(on)};stroke-width:${on ? 2 : 1.25}"/>`);
+      if (on && chip.back) svg.push(backTo([[chip.x, low]], chip.from, chip.target));
+      return chipHtml(chip, chip, to);
+    });
     const ctl = `<div class="fx-gctl"><button aria-label="Zoom in">${icon("add")}</button><button aria-label="Zoom out">${icon("minus")}</button>${lines ? "" : `<button aria-label="Follow the run" aria-pressed="true">${icon("locate")}</button>`}</div>`;
     const body = nodes.map((n, i) => nodeHtml(n, at[i], { selected: i === selected, to, lines: lines?.(i) })).join("");
-    return `<div class="fx-rgraph" style="--h:${height}px" role="group" aria-label="${lines ? "Workflow graph" : "Run graph"}"><svg class="edges" aria-hidden="true">${svg.join("")}</svg>${body}${altHtml.join("")}${asideHtml}${ctl}</div>`;
+    return `<div class="fx-rgraph${lines ? " stats" : ""}" style="--h:${bottoms.at(-1) + PAD}px" role="group" aria-label="${lines ? "Workflow graph" : "Run graph"}"><svg class="edges" aria-hidden="true">${svg.join("")}</svg>${body}${labels.join("")}${chipHtmls.join("")}${ctl}</div>`;
   }
   return { dur, DOT, WORD, EXEC, ran, graph, limitLine, warnMark };
 })();

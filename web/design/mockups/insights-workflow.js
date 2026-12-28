@@ -39,7 +39,7 @@
   const stageTable = (rows, picked) => table(STAGE_COLS, rows.map((s) => stageRow(s, picked)));
 
   /** The stage graph (`RunGraph` with annotations): the run graph's shape, each node its time and attempts per run,
-   * each edge out of a stage the share of the runs that reached it and took that edge. */
+   * each way off the main path the share of the runs that reached the stage and took it. */
   const EXEC_OF = { Plan: "agent", Implement: "agent", Verify: "script", Checks: "checks", Review: "agent", "Wait for CI": "github", Merge: "github", "Fix CI": "agent" };
   const statLines = (s) => [`${s[5]} per run`, `${s[3]} ${s[3] === "1.0" ? "attempt" : "attempts"} per run`];
   function graph(picked) {
@@ -49,10 +49,10 @@
     return RUN_GRAPH.graph(main.map(node), {
       lines: (i) => statLines(main[i]),
       selected: main.findIndex((s) => s[0] === picked),
-      shares: { 1: "97%", 2: "98%", 3: "70%", 4: "99%", 5: "88%" },
+      cols: 3,
       loops: [[3, 1, false, "30%"]],
-      alts: [{ from: 5, back: 5, node: node(fix), lines: statLines(fix), share: "12%" }],
-      aside: { nodes: [["Needs human", "gate", "passed", null, 1], ["Read the answer", "agent", "passed", null, 1]], lines: [["Asked in 6% of runs", "12m 30s waiting"], ["6 runs", "1m 05s per run"]] },
+      alts: [{ from: 5, back: 5, node: node(fix), share: "12%" }],
+      aside: { nodes: [["Needs human", "gate", "passed", null, 1]], from: 1, share: "6%" },
     });
   }
 

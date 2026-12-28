@@ -72,7 +72,7 @@ From top to bottom:
 
 ### Stages
 
-The stage graph is the run graph's shape and layout ([ui-runs](ui-runs.md#run-graph)), with no run's status. It shows, on each node, the stage's average time per run and attempts per run, and on each edge out of a stage the share of the window's runs (7, 30 or 90 days, as the page's filter says) that reached the stage and took that edge, so a stage's edges add up to 100%. A share is left out on an edge every run took, and before the version has about 10 runs in the window. It is linked to the table: hovering or selecting a stage on one highlights it on the other.
+The stage graph is the run graph's shape and layout ([ui-runs](ui-runs.md#run-graph)), with no run's status. It shows, on each node, the stage's average time per run and attempts per run, and on each way off the main path (an alternative step, a failed check, asking a person) the share of the window's runs (7, 30 or 90 days, as the page's filter says) that reached the stage and went that way. It shows only the ways the version's runs took, or every declared one before any run. A share is left out before the version has about 10 runs in the window. The arrow back shows when a person points at the way or selects it: across many runs nearly every one happened once. It is linked to the table: hovering or selecting a stage on one highlights it on the other.
 
 The table's columns:
 

@@ -21,25 +21,26 @@ A run's status reads the same everywhere: queued, running or waiting while it go
 The run page shows the workflow's stages as a left-to-right node graph, like a GitHub Actions run, drawn from the workflow's recorded stages. It shows the **main path** first, and only edges a run can take.
 
 - **The main path** is the graph's rows: the stages a run goes through when every step passes the first time. They wrap into rows like text, as many as fit the canvas, so a long workflow fills it instead of running off in one line.
-- **An alternative path** hangs under the stage it leaves from, with its edge back to where it returns (address a review back to lint, fix CI back to open PR, which pushes the fix and waits for CI again), or a note where it goes far (reply to a review, back to Implement).
-- **A failure loop** (a check back to Implement for a fix) arcs above the row. A loop shows as an attempt count on its node, never as extra nodes.
-- **Asking a person** can happen from any agent step, so its stages sit in their own box, "From any agent step", with no edge drawn into it. The edge from the stage that asked appears once a run asks.
-- **The framework's push after a writing step** (its checkpoint) is not a node: it belongs to the step it follows, and shows in that step's panel, its warnings on that step's node.
-- Each node shows its status (queued, running, passed, failed, skipped, waiting on you) and its duration. **Skipped** is a main-path stage the run passed over (Check .fact/ when no `.fact/` file changed). An alternative path the run did not need looks the same, labelled **Not needed**, once the stage it leaves from passed without taking it or the run ended. Why another word: skipped says the run passed over a stage it would normally run, not needed that nothing called for it.
-- The edges the run took are drawn solid in the accent colour, the others dashed. The run page shows what this run took, and no shares: those are Insights' ([ui-insights](ui-insights.md#stages)).
+- **An alternative step** (address a review, fix CI, reply to a review) is a small chip under the stage it leaves from, naming where it goes back to. It shows from the start, quietly, and stands out with its count once the run took it.
+- **A failed check** that sent the run back is an arrow from under the check to where the run went back, with "Failed ×2" beside it. It shows once that happened, and is never a node: nothing ran there.
+- **Asking a person** can happen from any agent step, so it shows only once a run asked: a chip under the stage that asked.
+- **The framework's push after a writing step** (its checkpoint) is not a stage, here or in any other view: the steps table and Insights leave it out. It belongs to the step it follows, and shows only when it warned, on that step's node and in its panel.
+- Each node shows its status (queued, running, passed, failed, skipped, waiting on you) and its duration. **Skipped** is a main-path stage the run passed over: the main path runs on through it. An alternative step the run did not need is **Not needed**. Why another word: skipped says the run passed over a stage it would normally run, not needed that nothing called for it.
+- **The route the run took** is the main path in the accent colour as far as it went, and a thin arrow for each way back it took, however many times. A way back it did not take has no line. Pointing at a chip or a "Failed" label, or selecting it, brings out its arrow and the stages that ran again because of it. The exact order of every attempt is the steps table's.
+- The run page shows no shares: those are Insights' ([ui-insights](ui-insights.md#stages)).
+
+Why so few lines: an edge for everything a run could do, each in its own lane, hid the main path, which is what a person looks for first.
 
 Why a fixed shape: edges added as a run moved, and an edge between every two stages in the list's order, drew moves that never happen and hid the main path, and the layout shifted as the run went.
 
 **Where the shape comes from.** Two sources, merged:
 
 1. **The workflow's declarations**, as the stage manifest records them, now with typed edges. The order of the stage attributes is the main path. A library step (`Checks`, `ChangeSet`) declares its own inner shape, which of its stages are main and which alternative, once, in the SDK. A project `Agent` with `then=` (like `address`) is an alternative path off the stage declared before it. A project writes nothing more.
-2. **Its runs' history**: every move the version's runs made. A move the declarations do not have (a project's `steps()` routing somewhere they do not say) joins the graph once a run of the version made it, dashed where the run shown did not take it; it can change the layout between two page loads, never during one. The history also gives each edge its share in Insights.
+2. **Its runs' history**: every move the version's runs made. A move the declarations do not have (a project's `steps()` routing somewhere they do not say) is drawn where the run shown made it. The history also gives each edge its share in Insights.
 
 Why both: the declarations draw a new workflow's graph before its first run, with no second description of the workflow to keep in step with its code. Reading the shape from the code itself would mean running `steps()` against faked steps, which gives the main path but no alternative. The history adds what only runs know: how often each edge is taken, and the moves a project's own code makes.
 
-The layout comes from that shape alone, never from the run being shown, so it does not move as the run goes.
-
-**Edges keep the app's drawing**: smooth curves along the layers, an edge to the next row through the gutter between rows, loops as arcs above the row (stacked when they overlap) and up the left margin to an earlier row. Only where the nodes go changes.
+The layout comes from that shape, not from the run being shown, so it does not move as the run goes. Two rare things make one row taller: a run asking a person, and a step stopped at its limit.
 
 **Moving in it.** The graph is a canvas to pan and zoom, with no scrollbars. It stays at a readable zoom and never zooms to fit, since graphs grow large. It follows the run by panning only, and never while a person pans or works in it.
 

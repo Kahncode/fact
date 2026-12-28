@@ -30,7 +30,7 @@
     "Instruction queued": RUNNING,
     "Add instruction open": RUNNING,
     "Stop open": RUNNING,
-    "Checks failed, fixing": { ...CI, alts: { "Fix CI": ["passed", 420, 1, [true, true]] }, nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("running", 640, 2)) },
+    "Checks failed, fixing": { ...CI, alts: { "Fix CI": ["passed", 420, 1] }, nodes: done(P("passed", 1140, 1, "$0.61"), P("passed", 200), P("passed", 300, 1, "$0.35"), P("passed", 14), P("running", 640, 2)) },
     Failed: { key: "#224", status: "failed", state: "Failed", time: "51m 20s", cost: "$2.08", ago: "2 h ago", ended: true, nodes: done(P("passed", 1500, 1, "$1.31"), P("passed", 160), P("failed", 1220, 1, "$0.77")) },
     Stopped: { key: "#236", status: "queued", state: "Stopped", time: "12m 04s", cost: "$0.31", ago: "3 days ago", ended: true, nodes: done(P("passed", 620, 1, "$0.31"), P("failed", 104)) },
     "On a provider, several models": { ...MERGED, pi: true, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
