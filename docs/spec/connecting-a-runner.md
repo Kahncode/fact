@@ -256,7 +256,7 @@ The authority's private key and the token signing key never leave the factory.
 
 ## Local dev runs the same split
 
-`fact dev` starts a runner itself, beside Temporal, the API, the task sync and the UI. It serves the pools joined with `fact runner join --dev` and hosts their projects' workflows, from the code `fact dev` runs, uncommitted changes included. The runner starts without the App key's and the service token's variables.
+`fact dev` starts a runner itself, beside Temporal, the API, the foreman and the UI. It serves the pools joined with `fact runner join --dev` and hosts their projects' workflows, from the code `fact dev` runs, uncommitted changes included. The runner starts without the App key's and the service token's variables.
 
 It and the API share SQLite, the local artifact folder, the Temporal dev server and the local auth provider.
 

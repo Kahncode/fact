@@ -112,6 +112,7 @@ The boundaries are import-linter contracts in `[tool.importlinter]` of `pyprojec
 | The harnesses depend only on `fact.core` | `fact.harness` importing the SDK, the worker, the API or the CLI, since it runs in the sandbox. |
 | Nothing of the factory imports the harnesses | Harness code running in a factory process. |
 | Only the app imports the API's routes | Any module outside `fact.api.routers` but `fact.api.app` importing a route module, for types too: what a route shares with other code lives outside the routes. |
+| The task sync never reaches what starts a run | `fact.api.sync` importing `fact.api.foreman`, `fact.api.scheduler` or `fact.api.start_task`, directly or through others, for types too: starting a run [uses the sync](task-mirror.md#the-foreman). |
 
 Why: agents write most of the code, so a broken boundary has to fail pre-commit and CI rather than wait for a reviewer to notice it.
 

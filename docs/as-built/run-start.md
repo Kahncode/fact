@@ -122,7 +122,7 @@ Until one of them serves it, the project is awake with nothing to answer `route`
 
 `start_next` completes it, under the project's lease and before any slot or new task (`fact.api.start_waiting`): the task is found and routed again, and the same row is filled and started.
 
-- It is tried right after the start, when a runner makes the project's version current, when a runner's capacity comes back, and at each sync pass.
+- It is tried right after the start, when a runner makes the project's version current, when a runner's capacity comes back, and at each of the foreman's passes.
 - While no runner serves the project, or GitHub, Temporal or the runner does not answer, it keeps waiting.
 - When Temporal does not take the start of a run already filled, the run waits again and holds no slot. If that start had reached Temporal after all, the run goes on as soon as its workflow reports, and a retry finds its workflow instead of starting a second one.
 - Any other refusal, such as the task closed since, ends the run `failed` with a `run_failed` in the Inbox. It never ran, so it counts toward no failure cap.

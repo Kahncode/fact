@@ -151,7 +151,7 @@ The signal goes before the row. A lost row write only repeats a grant, which the
 
 The request is on the run's row and the grant in the workflow's history, so a worker restart loses neither. Giving back and asking are idempotent.
 
-Each sync pass frees the slot of an ended run that still holds or asks for one, and [records the runs Temporal already closed](task-mirror.md#runs-that-ended-without-saying-so).
+Each of the foreman's passes frees the slot of an ended run that still holds or asks for one, and [records the runs Temporal already closed](task-mirror.md#runs-that-ended-without-saying-so).
 
 A restart (an upgrade's, a lost run's) is the factory's start, and is made whatever the pools' state. Its start therefore takes no slot: the row is written with `wants_slot_at` set, and `start_next` grants it as any slot asked for. The workflow is told so (`RunInput.starts_without_slot`) and waits for the grant at its first compute, before a GitHub runner's job is dispatched. Only the [halt](runner-pools.md#halting-the-factory) refuses the start.
 
