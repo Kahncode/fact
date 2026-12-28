@@ -42,7 +42,7 @@
   function tokens(phone, sparse) {
     const rows = sparse
       ? [["claude-code / claude-opus-5-5", "9", "48.2K", "1.1M", "96.4K", "38.7K", "$6.12", "—"]]
-      : [["claude-code / claude-opus-5-5", "412", "2.3M", "61.4M", "4.8M", "1.9M", "$318.40", "—"], ["claude-code / claude-sonnet-5-5", "186", "940K", "22.8M", "1.7M", "612K", "$64.90", "—"], ["codex (default model)", "38", "310K", "4.1M", "—", "204K", "$22.10", "4 steps"]];
+      : [["claude-code / claude-opus-5-5", "412", "2.3M", "61.4M", "4.8M", "1.9M", "$318.40", "—"], ["claude-code / claude-sonnet-5-5", "186", "940K", "22.8M", "1.7M", "612K", "$64.90", "—"], ["codex / gpt-6.2-sol", "38", "310K", "4.1M", "—", "204K", "$22.10", "4 steps"]];
     if (phone) return list(rows.map((r) => ({ title: r[0], facts: [`${r[1]} steps`, mono(r[6]), `output ${r[5]}`] })));
     const hint = (h) => `<span class="hint">${h}</span>`;
     const cols = ["Harness / model", ["Steps", "num"], [hint("Uncached input"), "num"], [hint("Cache read"), "num"], [hint("Cache write"), "num"], [hint("Output"), "num"], ["Total known cost", "num"], [hint("No cost reported"), "num"]];

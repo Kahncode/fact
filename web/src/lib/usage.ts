@@ -3,8 +3,8 @@ import { apiDate } from "@/lib/format";
 
 // A run's usage per step attempt and its totals: this mirrors
 // `fact.core.step_usage` line for line, and both are tested against the same case (`src/test/usage-case.json`), so the
-// run page and Insights never disagree. Only what a harness reported counts: a cost it did not report is null
-// (unknown), never 0, left out of the totals, which count the agent steps missing one.
+// run page and Insights never disagree. A cost neither reported by the harness nor estimated (Codex's) is null (unknown),
+// never 0, left out of the totals, which count the agent steps missing one.
 
 type Step = Schemas["StepOut"];
 
@@ -25,7 +25,7 @@ export interface Usage {
   tokensOut: number;
   cacheRead: number;
   cacheWrite: number;
-  /** USD; null when the harness reported none. */
+  /** USD; null when unknown. */
   cost: number | null;
   /** The session was cut short: the tokens of the messages received. */
   partial: boolean;
@@ -46,6 +46,16 @@ function seconds(start: string | null, end: string | null): number | null {
   return Math.max((apiDate(end).getTime() - apiDate(start).getTime()) / 1000, 0);
 }
 
+/** The model a step shows: the one served, else (its harness reported none) the one its code asked for. */
+export function shownModel(step: Pick<Step, "model" | "served_model">): string | null {
+  return step.served_model ?? step.model;
+}
+
+/** The model a step's code asked for, where another one was served; else null. */
+export function askedModel(step: Pick<Step, "model" | "served_model">): string | null {
+  return step.model !== shownModel(step) ? step.model : null;
+}
+
 /** A step as the runs API returns it. */
 export function fromStep(
   step: Pick<
@@ -55,6 +65,7 @@ export function fromStep(
     | "attempt"
     | "harness"
     | "model"
+    | "served_model"
     | "started_at"
     | "ended_at"
     | "tokens_in"
@@ -71,7 +82,7 @@ export function fromStep(
     stage: step.stage_id,
     name: step.name,
     attempt: step.attempt,
-    route: route(step.harness, step.model),
+    route: route(step.harness, shownModel(step)),
     durationS: seconds(step.started_at, step.ended_at),
     tokensIn: step.tokens_in,
     tokensOut: step.tokens_out,
@@ -150,5 +161,5 @@ export const USAGE_HINTS = {
   cacheWrite:
     "New input written to the cache, billed at the cache write rate. Summed over every turn.",
   output: "The tokens the model wrote. Summed over every turn.",
-  cost: "What the harness reported (Claude Code's total_cost_usd, at API prices even on a subscription login). A step that reported none is unknown, never $0: a total adds the known costs and counts the unknown ones. A session cut short reports the tokens of the messages received and no cost.",
+  cost: "At API prices, even on a subscription: what the harness reported or, for Codex, which reports tokens only, their price at OpenAI's published rates. A cost fact cannot know is unknown, never $0: a total adds the known costs and counts the unknown ones.",
 } as const;

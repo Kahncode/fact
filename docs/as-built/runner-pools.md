@@ -75,7 +75,7 @@ An older generation's worker cannot follow a grant to another pool: its run woul
 
 A project that sets `budget_usd_per_day` is held by the same mechanism, on all its pools, once it has spent it (`core/src/fact/core/budget.py`, `api/src/fact/api/budgets.py`).
 
-Its spend of the day is read from state on each read, never stored: the costs its runs' steps reported, by the step's end, since 00:00 UTC. An agent step with no reported cost (NULL) adds nothing and is counted as unknown; a step without a harness has no cost and is not counted.
+Its spend of the day is read from state on each read, never stored: the known costs of its runs' steps, an [estimated one](harness-adapters.md#codexs-cost) included, by the step's end, since 00:00 UTC. An agent step with an unknown cost (NULL) adds nothing and is counted as unknown; a step without a harness has no cost and is not counted.
 
 The budget is reached at the end of the step whose cost crossed it (`reached_at`). From then until the next 00:00 UTC:
 

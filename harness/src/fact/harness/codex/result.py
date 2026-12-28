@@ -48,7 +48,7 @@ def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
     earlier: sessions.Earlier | None = None,
 ) -> HarnessResult:
     """
-    Return the protocol's result: usage from the last completed turn, turns and peak context from the session file.
+    Return the protocol's result: tokens from the last completed turn, turns, peak context and cost from the session file.
 
     `earlier` is what a resumed session's file held before this invocation: only what came after it counts.
     """
@@ -62,7 +62,8 @@ def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
     else:
         usage = Usage()
     if recorded is not None:
-        usage = usage.model_copy(update={"turns": recorded.turns, "peak_context_tokens": recorded.peak_context_tokens})
+        own = recorded.model_dump(include={"turns", "peak_context_tokens", "cost_usd"})
+        usage = usage.model_copy(update=own)
     elif collector.turns_completed:
         usage = usage.model_copy(update={"turns": collector.turns_completed})
     answer = (

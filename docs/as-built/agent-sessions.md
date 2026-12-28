@@ -156,7 +156,7 @@ A shell step has no session to resume: at its limit it ends `stopped_by_monitor`
 
 ## Usage
 
-A step records only what its harness reported: tokens, cost, turns and peak context. Usage is never estimated, and an unknown cost is NULL, never 0. Why: [Unknown cost is NULL](../adr/2026-11-27-unknown-cost-is-null.md).
+A step records what its harness returned: tokens, cost, turns and peak context. A cost the agent reported is kept as reported, Codex's is [estimated](harness-adapters.md#codexs-cost), and an unknown one is NULL, never 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
 A step records what its own process consumed, not a resumed session's running total, so the sum over a run's steps is what was consumed. A step that was cancelled or crashed keeps the last usage its events reported.
 

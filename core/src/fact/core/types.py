@@ -114,7 +114,7 @@ class WorkspaceHandle(_Model):
 
 class Usage(_Model):
     """
-    What a harness reported a session used: never estimated, so a cost it did not report stays None.
+    What a harness returned a session used; a `cost_usd` neither reported nor estimated (Codex's) is None, unknown.
 
     `tokens_in` is every prompt token (fresh input plus cache writes and cache reads); the cache counts are part of
     it. `partial` marks a session cut short before its final report: its tokens are those of the messages received.

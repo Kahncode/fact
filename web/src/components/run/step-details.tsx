@@ -11,15 +11,17 @@ import { StatusDot } from "@/components/ui/status-dot";
 import { foldedWarnings } from "@/lib/folded-steps";
 import { formatDuration } from "@/lib/format";
 import { stepState, stepStatus } from "@/lib/run-status";
+import { askedModel, shownModel } from "@/lib/usage";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
 // A step attempt's details, in its side panel (`step-panel.tsx`) and on its page on a narrow window (`step-page.tsx`):
-// status, timings, harness and model asked for and what ran behind them (the harness CLI's version and the model
-// served, when the harness reported them), cost, an interactive turn's phase timings and outputs.
+// status, timings, harness and model (the one served, else the one asked for, named apart where they differ), the harness
+// CLI's version when reported, cost, an interactive turn's phase timings and outputs.
 
 function Status({ step, now }: { step: Step; now: Date }) {
+  const asked = askedModel(step);
   return (
     <dl aria-label="Status" className="text-sm">
       <DetailRow term="State">
@@ -30,16 +32,12 @@ function Status({ step, now }: { step: Step; now: Date }) {
       </DetailRow>
       <DetailRow term="Executor">{step.executor}</DetailRow>
       {step.harness && (
-        <DetailRow term="Harness and model">{`${step.harness} · ${step.model ?? "default"}`}</DetailRow>
+        <DetailRow term="Harness and model">{`${step.harness} · ${shownModel(step) ?? "default"}`}</DetailRow>
       )}
+      {asked && <DetailRow term="Model asked for">{asked}</DetailRow>}
       {step.harness_version && (
         <DetailRow term="Harness version">
           <span className="font-mono">{step.harness_version}</span>
-        </DetailRow>
-      )}
-      {step.served_model && (
-        <DetailRow term="Served model">
-          <span className="font-mono">{step.served_model}</span>
         </DetailRow>
       )}
       <DetailRow term="Started">

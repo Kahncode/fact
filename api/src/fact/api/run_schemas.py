@@ -93,7 +93,7 @@ class StepUpdate(BaseModel):
     tokens_out: int | None = Field(default=None, ge=0)
     cache_read_tokens: int | None = Field(default=None, ge=0)
     cache_write_tokens: int | None = Field(default=None, ge=0)
-    cost_usd: Decimal | None = Field(default=None, ge=0)  # an explicit null records a cost the harness never reported
+    cost_usd: Decimal | None = Field(default=None, ge=0)  # an explicit null records an unknown cost
     usage_partial: bool | None = None
     turns: int | None = Field(default=None, ge=0)  # agent steps: model calls over the whole session
     peak_context_tokens: int | None = Field(default=None, ge=0)  # agent steps: the input of the largest turn

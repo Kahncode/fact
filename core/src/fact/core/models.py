@@ -251,7 +251,7 @@ class Step(Base):
     tokens_out: Mapped[int] = mapped_column(Integer, default=0)
     cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part of tokens_in
     cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # part of tokens_in
-    cost_usd: Mapped[Decimal | None] = mapped_column(USD)  # as the harness reported it; NULL when it reported none
+    cost_usd: Mapped[Decimal | None] = mapped_column(USD)  # as reported, or estimated for Codex; NULL: unknown
     usage_partial: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # session cut short
     turns: Mapped[int | None] = mapped_column(Integer)  # agent steps: model calls over the whole session
     peak_context_tokens: Mapped[int | None] = mapped_column(Integer)  # agent steps: the input of the largest turn

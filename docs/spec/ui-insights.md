@@ -30,7 +30,7 @@ A project's [Home](ui-home.md) shows the same charts over 7 days, without Tokens
 - Its main chart is what is still open at each day's end, so whether it accumulates shows.
 - A strip under it has opened above a zero line and resolved below, on its own scale.
 
-**Tokens** has a row per harness and [served model](experiments.md#runtime-versions) over the window's finished steps: steps, uncached input, cache read, cache write, output, total known cost, and the steps that reported no cost. Its last row totals the window. Only what a harness reported counts; nothing is estimated.
+**Tokens** has a row per harness and [served model](experiments.md#runtime-versions) over the window's finished steps: steps, uncached input, cache read, cache write, output, total known cost, and the steps that reported no cost. Its last row totals the window. A cost neither reported nor [estimated](harnesses.md#configured-per-step-in-project-code) is unknown.
 
 A step whose harness reported no served model counts under the model its code asked for.
 

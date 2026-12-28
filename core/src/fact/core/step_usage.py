@@ -1,8 +1,8 @@
 """
 A run's usage per step attempt and its totals: the one definition Insights and the UI share.
 
-Only what a harness reported counts: a cost it did not report is None (unknown), never 0, left out of the totals,
-which count the agent steps missing one. Uncached input is the prompt tokens neither read from nor written to the
+A cost neither reported by the harness nor estimated (Codex's) is None (unknown), never 0, left out of the totals, which
+count the agent steps missing one. A step's model is the one served, else the one its code asked for. Uncached input is the prompt tokens neither read from nor written to the
 cache; peak context totals as the largest step's, never a sum. The UI mirrors this in `web/src/lib/usage.ts`, and both
 are tested against the same case (`web/src/test/usage-case.json`).
 """
@@ -33,7 +33,7 @@ class StepCost:
     tokens_out: int
     cache_read: int
     cache_write: int
-    cost: Decimal | None  # None: the harness reported no cost
+    cost: Decimal | None  # None: unknown
     partial: bool = False  # the session was cut short: tokens of the messages received
     turns: int | None = None  # agent steps: model calls over the whole session
     peak_context: int | None = None  # agent steps: the input of the session's largest turn
@@ -70,7 +70,7 @@ def from_api(s: Mapping[str, Any]) -> StepCost:
     return StepCost(
         stage=s["stage_id"],
         attempt=s["attempt"],
-        route=route(s.get("harness"), s.get("model")),
+        route=route(s.get("harness"), s.get("served_model") or s.get("model")),
         duration_s=_seconds(s.get("started_at"), s.get("ended_at")),
         tokens_in=int(s.get("tokens_in") or 0),
         tokens_out=int(s.get("tokens_out") or 0),

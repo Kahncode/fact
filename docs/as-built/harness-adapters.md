@@ -59,7 +59,7 @@ While the answer is written, the part of it that is the `reply` field is sent as
 
 A `result`'s totals are the session's, not the process's: a resumed session continues from the totals its transcript saved, and a live process adds each turn to them. A step records only what its own process counted, by summing each `result`'s `model_usage_since_last_result`, cost included.
 
-That field is Claude Code's own per-process figure, so nothing is estimated. Subtracting a baseline read from the session file would depend on an internal format, and a wrong baseline counts twice.
+That field is Claude Code's own per-process figure, so fact estimates nothing here. Subtracting a baseline read from the session file would depend on an internal format, and a wrong baseline counts twice.
 
 When a `result` lacks the field, a fresh session takes the final totals as its own. A resumed one, or a live turn, records the tokens of its own messages with no cost, marked partial.
 
@@ -171,13 +171,19 @@ An error gives a log line and a notice. One Codex retries itself is a warning, a
 
 ### Usage
 
-Codex reports tokens and no cost, so the cost stays unknown.
-
 Tokens come from the last completed turn. Its events give only totals, so turns (model calls) and peak context come from the `token_count` records of the session file. A count repeated unchanged is no new call.
 
 A resume appends to the session's file, and its totals are the whole thread's. The harness reads what the file held before it starts, counts only what comes after, and subtracts the earlier totals, so each step records its own usage.
 
 A session cut short records the tokens its file counted, marked partial.
+
+#### Codex's cost
+
+Codex reports tokens and no cost, so fact estimates it from OpenAI's Standard API prices, a table kept by hand (`harness/src/fact/harness/codex/prices.py`). Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
+
+Each `token_count` record is one model call, priced by its own counts (`last_token_usage`) on the model of the turn it is in (`turn_context`). Codex's input tokens include the cached ones and the cache writes, so what is left of them is priced as uncached input. A call over the model's long context limit is priced at the long rates throughout, which is why the calls are priced one by one and not from the totals.
+
+A resume prices only the records after the earlier ones, and a session cut short the calls it recorded. The cost is unknown without a session file, or once one call ran on a model that is not in the table. Nothing marks it as estimated, in the result, the database or the UI.
 
 Codex has no turn limit, so `max_turns` is not applied.
 
