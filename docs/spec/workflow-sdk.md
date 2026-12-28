@@ -164,7 +164,9 @@ The command gets four environment variables:
 - `FACT_INPUT`: a JSON file with the step's input.
 - `FACT_CONTEXT`: a JSON file with the run context: the run id, the stage, the attempt, the project, and the task's key, title, labels, body and acceptance criteria.
 - `FACT_RESULT`: where the script writes its JSON result, which the framework validates against the declared output.
-- `FACT_EVENTS`: a JSON-lines file the script may append to, with outputs (`{"output": {"output_type": "deployment", "url": "..."}}`), notifications and progress.
+- `FACT_EVENTS`: a JSON-lines file the script may append to, with outputs (`{"output": {"output_type": "deployment", "url": "..."}}`), notifications, progress, and what a model it called used (`{"usage": {"model": "...", "tokens_in": 1200, "cost_usd": 0.0004}}`).
+
+A script that calls a model reports one `usage` event per call. fact adds them up on the step, whatever its outcome, and they count in the run's cost like an agent's. Why the script says it: fact does not see the calls a script makes, and a run's cost is wrong without them.
 
 stdout and stderr are the step's log. The exit code is its outcome: `0` passed, `2` needs a person, anything else failed.
 
