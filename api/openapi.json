@@ -2945,26 +2945,6 @@
         "title": "DaySpend",
         "type": "object"
       },
-      "DemoOut": {
-        "description": "The demo a snapshot serves (`fact.api.demo`): the UI opens its project and takes its moment as now.",
-        "properties": {
-          "now": {
-            "format": "date-time",
-            "title": "Now",
-            "type": "string"
-          },
-          "project": {
-            "title": "Project",
-            "type": "string"
-          }
-        },
-        "required": [
-          "project",
-          "now"
-        ],
-        "title": "DemoOut",
-        "type": "object"
-      },
       "DeviceIn": {
         "properties": {
           "credentials": {
@@ -16431,16 +16411,6 @@
         "properties": {
           "agents": {
             "$ref": "#/components/schemas/AgentsOut"
-          },
-          "demo": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/DemoOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "fact_version": {
             "title": "Fact Version",

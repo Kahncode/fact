@@ -45,7 +45,6 @@ The hosted factory:
 - [Deploy](guides/deploy.md): every step, in order, with [the accounts](guides/deploy-accounts.md), [Railway](guides/deploy-railway.md) and [the service variables](guides/deploy-railway-variables.md)
 - [Connect a runner](guides/connect-a-runner.md)
 - [Operate it](guides/operate-hosted.md): the kill switch, backup and recovery
-- [Deploy the demo](guides/deploy-demo.md)
 
 ## Decisions (ADRs)
 

@@ -45,15 +45,11 @@ The rest of the bar for a hosted, publicly readable factory that runs maintainer
 | Item | Issue |
 | --- | --- |
 | Egress allowlist for a project's own pools: a proxy with a default list that each project extends in `.fact/project.yaml`, which also refuses host and LAN addresses ([sandboxes](sandboxes.md)) | no issue |
-| Edge protection: rate limits on anonymous traffic, bot management, managed firewall rules, Turnstile on the signup form, caching of anonymous reads of public projects. Research best practices, then spec | no issue |
+| Edge protection beyond the one [rate limit](../guides/deploy-accounts.md#rate-limit): bot management, managed firewall rules, Turnstile on the signup form, caching of anonymous reads of public projects. Research best practices, then spec | no issue |
 | Run Cloudflare's security skills over the site and the deployment before the public release, and fix what they find | no issue |
 | Dependency and secret scanning on fact's repository | no issue |
 | Review the trust rule: adopting a maintainer's push to a run's branch, and maintainers' comments in the agent's context (trusted authors only, put there by fact, never fetched by the agent) | no issue |
 | At 1.0, `merge_all` becomes `merge` in fact's own workflow, so its sensitive paths wait for a person ([standard workflow](standard-workflow.md)) | no issue |
-
-### fact public, read only
-
-fact's own project is public on production. What an anonymous viewer reads is scrubbed and rate limited.
 
 ### Committed SDK, abstractions and API
 

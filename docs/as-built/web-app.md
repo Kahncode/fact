@@ -211,7 +211,7 @@ PostHog gets pageviews alone, by route template, so no project, task or run name
 The user menu's switch (`components/shell/notify-device.tsx`, over `lib/notified-device.ts`) asks the browser's permission, registers the service worker, subscribes the browser to push with the API's public key and sends the subscription to the API. Turning it off, or signing out, removes both. What is sent and when is the API's ([On a device](gates-and-notifications.md#on-a-device)).
 
 - **At each load** the app compares its subscription's key with the API's, and subscribes again when the key changed or the API no longer has the device.
-- **No switch** shows when `GET /account/push-key` is refused: signed out, with an API token (`pnpm dev:hosted`), on a factory with no session secret. The demo has none either.
+- **No switch** shows when `GET /account/push-key` is refused: signed out, with an API token (`pnpm dev:hosted`), on a factory with no session secret.
 - **In view**: each open tab says every 30 seconds, and as soon as it changes, whether it is visible and was used in the last 2 minutes, and which chat it shows (`lib/in-view.ts`). A tab that closes or is hidden takes its word back.
 
 The service worker, `web/public/sw.js`, shows, replaces and closes the one notification, whose tag is always `fact`, and opens its target. An open window goes there through the router, never by a reload, which would lose a message half written. The worker caches nothing.
@@ -227,7 +227,7 @@ The user menu's row (`components/shell/install-app.tsx`, over `lib/install-app.t
 - **The offer** is the browser's `beforeinstallprompt` event. `main.tsx` listens from the app's start (`followInstallOffer`), as the event can fire before the menu exists, and never calls its `preventDefault()`, so the browser's own offer stays.
 - **Pressing the row** closes the menu, calls the event's `prompt()` and drops the event, which prompts only once. `appinstalled` drops it too. The row comes back with the next event.
 - **An iPhone or iPad** fires no such event: outside the installed app the row is `aria-disabled`, with how to add fact to the Home Screen under it.
-- **No row** in the installed app (`display-mode: standalone`, or Safari's `navigator.standalone`), in the demo, or in a browser that offers nothing. A signed-out visitor of a public project does get it: installing needs no session.
+- **No row** in the installed app (`display-mode: standalone`, or Safari's `navigator.standalone`) or in a browser that offers nothing. A signed-out visitor of a public project does get it: installing needs no session.
 
 ## Tests
 
@@ -235,7 +235,7 @@ Component tests run in jsdom with the API mocked by handlers typed from the same
 
 The mock server starts at the top of the setup file, not in a hook: the API client keeps the `fetch` it finds when its module loads.
 
-Playwright scenarios run against the seeded API ([demo and seeded data](demo-and-seeded-data.md)), at least one per page. Each worker has an API of its own, put back to the seed before every scenario, so scenarios run in any order and at any worker count.
+Playwright scenarios run against the seeded API ([seeded data](seeded-data.md)), at least one per page. Each worker has an API of its own, put back to the seed before every scenario, so scenarios run in any order and at any worker count.
 
 One server serves the built UI to every worker and forwards each request to the API its header names, so the UI stays same-origin. The build is used because the dev server, sending every module to each new browser context, slowed all workers to the pace of one.
 

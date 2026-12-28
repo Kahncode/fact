@@ -18,10 +18,10 @@ from fact.api.projects import registered_ref
 from fact.api.task_schemas import TaskSchedule
 from fact.api.temporal import TemporalConnection, connect_temporal
 from fact.api.tracker_links import GITHUB
-from fact.core import clock
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
 from fact.core.project_config import FACT_DIR
 from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, next_fire, temporal_schedule_id
 from fact.core.settings import Settings, project_path
@@ -75,7 +75,7 @@ async def schedules_of(
     client = await _temporal(connection, project)
     names = [parse_key(r.key).id for r in scheduled]
     fires = await asyncio.gather(*(_temporal_fire(client, temporal_schedule_id(project, n)) for n in names))
-    now = clock.now()
+    now = utcnow()
     found: dict[str, TaskSchedule] = {}
     for row, name, fire in zip(scheduled, names, fires, strict=True):
         cron = row.cron or ""

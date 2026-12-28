@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 
-import { now } from "@/lib/clock";
-
-/** The current time (`lib/clock.ts`), updated every `tickMs`, so running durations count up. */
+/** The current time updated every `tickMs`, so running durations count up. */
 export function useNow(tickMs = 1_000) {
-  const [current, setCurrent] = useState(() => now());
+  const [current, setCurrent] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrent(now());
+      setCurrent(new Date());
     }, tickMs);
     return () => {
       clearInterval(timer);

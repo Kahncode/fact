@@ -1,8 +1,7 @@
 # Every link on the landing page reads this file (docs/spec/site.md); a component never types a URL.
 github: https://github.com/Kahncode/fact
-# "See it for yourself": the demo, a read-only snapshot of fact building fact (docs/spec/demo.md, The demo), until
-# the project itself is public on the hosted factory.
-see_it: https://demo.sofact.dev
+# "See it for yourself": the project fact on the hosted factory, public and read only (docs/spec/access.md, Public projects).
+see_it: https://app.sofact.dev/projects/fact
 # The Discord invite, set by a person; while it is empty the Discord button shows disabled. Made by the Discord bot
 # `fact`, as an invite shows the account that made it; it never expires and opens #fact.
 discord: "https://discord.gg/7AyrFQQRsE"

@@ -3,7 +3,6 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { answered } from "@/api/refusal";
 import { rangeStart, type Range } from "@/lib/insights";
-import { now } from "@/lib/clock";
 
 // The Insights tab's and Home's reads. Every key starts with `insights`, so a run change hint refetches them, at most
 // once every 5 minutes (`@/lib/refresh-times`): each load reads every run of the period (docs/spec/ui-insights.md, Fresh
@@ -17,7 +16,10 @@ export function projectInsightsQuery(project: string, range: Range) {
     queryFn: () =>
       answered(
         api.GET("/api/v1/projects/{project}/insights", {
-          params: { path: { project }, query: { from: rangeStart(range, now()).toISOString() } },
+          params: {
+            path: { project },
+            query: { from: rangeStart(range, new Date()).toISOString() },
+          },
         }),
         `could not load the insights of ${project}`,
       ),
@@ -39,7 +41,7 @@ export function workflowInsightsQuery(
           params: {
             path: { project, workflow_type: workflow },
             query: {
-              from: rangeStart(range, now()).toISOString(),
+              from: rangeStart(range, new Date()).toISOString(),
               ...(version !== undefined && { version }),
             },
           },

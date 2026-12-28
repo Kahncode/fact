@@ -112,5 +112,5 @@ fact can be installed as an app (its icon, its own window) from the browser on e
 
 - It shows only where the browser offers to install fact. The browser's offer works once: the row goes after use, and comes back if the browser offers again.
 - On an iPhone or iPad, which has no install prompt, pressing it does nothing, and a line under it says how to add fact to the Home Screen.
-- It is absent in the installed app, once fact is installed, and in the demo.
+- It is absent in the installed app and once fact is installed.
 - fact draws no install banner, dialog or reminder, and does not hold back the browser's own offer.

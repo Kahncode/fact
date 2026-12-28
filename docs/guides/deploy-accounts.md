@@ -162,6 +162,20 @@ Turn off **Security > Settings > Browser Integrity Check** and **Security > Bots
 
 Both hosts reach the same `api` service. Browsers use `app.sofact.dev`; the webhook, the runners, CI and the health check use `api.sofact.dev`. `app.sofact.dev` answers those clients too, so one still set to it keeps working.
 
+### Rate limit
+
+One rule under **Security > Security rules > Rate limiting rules**, `fact public reads`, blocks an address for 10 seconds past 200 requests in 10 seconds. It matches:
+
+```
+(http.request.uri.path contains "/api/v1/projects/") or (http.request.uri.path contains "/stages/") or (http.request.uri.path eq "/api/v1/stream")
+```
+
+- It counts everyone, signed in or not: the Free plan's one rule sees the path and the address only. A person opening pages as fast as they load stays well under it; a script that reads in bulk must pace itself.
+- It leaves out the webhook, `/api/v1/runner/` and `/api/v1/runs/<id>`, which runners call all through a run. Widening it to `/api/v1/` would refuse their calls.
+- Blocking starts a few seconds after the limit is passed, so a short burst gets through.
+
+### Static files
+
 Cloudflare keeps the UI's static files, `/brand/*.png` included, past a deploy. After a deploy that fixes an image, purge them in **Caching > Configuration > Purge Cache**.
 
 ### Temporal's UI behind Access

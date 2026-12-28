@@ -224,7 +224,7 @@ Nothing is marked read or unread by a visitor.
 
 A visitor reads logs and transcripts through routes that name a step, never through the raw artifact route. An artifact's key is no secret, since the run's id is in every URL, so the project check is the protection.
 
-A visitor's stream names one public project, receives only its hints, and closes once the project is private again. Anonymous connections are capped, and Cloudflare limits requests per address.
+A visitor's stream names one public project, receives only its hints, and closes once the project is private again. Anonymous connections are capped, and Cloudflare limits requests per address, signed in or not ([the rule](../guides/deploy-accounts.md#rate-limit)). Public pages have no address of their own to limit apart: a link to a run then opens the same for everyone.
 
 Responses for a public project are never cached, so making it private takes effect at once.
 
@@ -232,7 +232,7 @@ Responses for a public project are never cached, so making it private takes effe
 
 Every page of a public project carries a banner for a visitor: "Public view, read only. Sign in to interact."
 
-Every action stays visible but disabled, with a tooltip saying why. Settings, onboarding and the project switcher are absent. The demo's own banner is in [demo](demo.md).
+Every action stays visible but disabled, with a tooltip saying why. Settings, onboarding and the project switcher are absent.
 
 A signed-in person never sees less than a visitor does.
 

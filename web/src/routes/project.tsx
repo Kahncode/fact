@@ -4,17 +4,11 @@ import { Navigate, Outlet, useLocation, useParams } from "@tanstack/react-router
 import { useCatchUp } from "@/api/catch-up";
 import { projectQuery } from "@/api/queries";
 import { Refusal } from "@/api/refusal";
-import {
-  DemoBanner,
-  ProblemBanner,
-  PublicViewBanner,
-  ViewerBanner,
-} from "@/components/home/banners";
+import { ProblemBanner, PublicViewBanner, ViewerBanner } from "@/components/home/banners";
 import { Page } from "@/components/page";
 import { Empty, ErrorState } from "@/components/states";
 import { useAllowed, type Allowed } from "@/lib/access";
 import { EDIT_CHAT } from "@/lib/chats";
-import { currentDemo } from "@/lib/demo";
 import { isOnboardingPath } from "@/lib/onboarding";
 
 // A project's pages; their tabs are in the header (`AppShell`), and the banners of its most severe problem and of a
@@ -81,9 +75,7 @@ export function ProjectLayout() {
   }
   return (
     <>
-      {data &&
-        allowed.banner === "public" &&
-        (currentDemo() ? <DemoBanner /> : <PublicViewBanner />)}
+      {data && allowed.banner === "public" && <PublicViewBanner />}
       {data && allowed.banner === "reader" && <ViewerBanner />}
       {/* the setup's page has none: its last step is Connect a runner, the banner's own action */}
       {data?.status === "active" && !isOnboardingPath(pathname) && (

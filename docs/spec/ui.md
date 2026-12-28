@@ -153,7 +153,7 @@ The box lists no action or page the viewer's role cannot use.
 
 Anyone opens `/projects/<project>/...` of a public project without signing in. `/`, `/chats` and any private or unknown project send an anonymous visitor to `/login`. What a role may read and do is decided in [access.md](access.md); this is how the UI shows it.
 
-- A banner on top of every page says "Public view, read only. Sign in to interact." The [demo](demo.md) says what it is instead, with no sign-in.
+- A banner on top of every page says "Public view, read only. Sign in to interact."
 - Every call to action stays visible but disabled, its tooltip saying this is a public view that cannot be modified.
 - Settings, onboarding, the project switcher and notifications are absent.
 - The Inbox is readable, its answers disabled.

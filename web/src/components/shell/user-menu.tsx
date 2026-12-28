@@ -12,15 +12,14 @@ import { Popover } from "@/components/ui/popover";
 import { Sheet } from "@/components/ui/sheet";
 import { VersionLabel } from "@/components/shell/version-line";
 import type { IconName } from "@/lib/icons";
-import { currentDemo } from "@/lib/demo";
 import { useNarrow } from "@/lib/narrow";
 import { LOGIN_PATH, signOut } from "@/lib/session";
 import { openShortcutsHelp } from "@/lib/shortcuts";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-// The header's user menu: the avatar at the top right opens who is signed in, API tokens (every signed-in person's,
-// not the demo's: `/account/api-tokens`), Admin (a factory admin's only, the local
+// The header's user menu: the avatar at the top right opens who is signed in, API tokens (every signed-in person's:
+// `/account/api-tokens`), Admin (a factory admin's only, the local
 // `fact dev` session's too: `SessionOut.factory_admin`; inviting a beta-tester is one of its pages), the theme (Light, Dark or System), Install
 // fact, Notify this device, the keyboard shortcuts and Sign out.
 // Its entries are lists, so one more (a user's own settings, say) is one more line. On a narrow window
@@ -42,7 +41,7 @@ const SHORTCUTS: MenuEntry[] = [
 
 /**
  * The menu's groups after the theme: Sign out, or for a visitor not signed in (a public project's page), Sign in, back
- * here; none in the demo, which has no sign-in (lib/demo.ts).
+ * here.
  */
 function groups(signedOut: boolean, narrow: boolean): MenuEntry[][] {
   const session: MenuEntry = signedOut
@@ -58,7 +57,7 @@ function groups(signedOut: boolean, narrow: boolean): MenuEntry[][] {
       }
     : { label: "Sign out", icon: "signOut", onSelect: () => void signOut() };
   const shortcuts = narrow ? [] : [SHORTCUTS];
-  return currentDemo() ? shortcuts : [...shortcuts, [session]];
+  return [...shortcuts, [session]];
 }
 
 /** Who the session is, as the menu names them: a local `fact dev` session has no account. */
@@ -186,9 +185,8 @@ function AccountMenu({
     icon: "apiTokens",
     onSelect: () => void navigate({ to: "/account/api-tokens" }),
   };
-  // a signed-in person's own: API tokens for everyone, then Admin for a factory admin; none in the demo
-  const own =
-    signedOut || currentDemo() ? [] : [apiTokens, ...(session?.factory_admin ? [admin] : [])];
+  // a signed-in person's own: API tokens for everyone, then Admin for a factory admin
+  const own = signedOut ? [] : [apiTokens, ...(session?.factory_admin ? [admin] : [])];
   return (
     <Menu label="Account" onTab={narrow ? undefined : onClose}>
       <div className="flex items-center gap-2 p-2">
@@ -202,7 +200,7 @@ function AccountMenu({
       <MenuSeparator />
       <ThemeChoices />
       <InstallApp onClose={onClose} />
-      {session && !currentDemo() && <NotifyDevice />}
+      {session && <NotifyDevice />}
       {groups(signedOut, narrow).map((group) => (
         <EntryGroup key={group[0]?.label} entries={group} onClose={onClose} />
       ))}

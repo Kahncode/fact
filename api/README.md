@@ -1,6 +1,6 @@
 # fact.api
 
-The FastAPI app: the factory's database, its routes and its change stream. The package also holds the foreman (`python -m fact.api.foreman`, always on), the scheduler the API's events call, and the demo server (`python -m fact.api.demo`).
+The FastAPI app: the factory's database, its routes and its change stream. The package also holds the foreman (`python -m fact.api.foreman`, always on) and the scheduler the API's events call.
 
 This file says how to run and test the package and which rules a change follows. How it works is in the pages at the end.
 

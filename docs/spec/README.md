@@ -104,4 +104,3 @@ How screens look is in [`docs/design/`](../design/README.md).
 | [benchmarks](benchmarks.md) | Dry runs and benchmark tasks |
 | [site](site.md) | `sofact.dev`: hosting, content, signup, docs |
 | [landing-page](landing-page.md) | The landing page's sections and honesty rules |
-| [demo](demo.md) | `demo.sofact.dev`, the read-only snapshot |

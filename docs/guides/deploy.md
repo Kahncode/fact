@@ -15,8 +15,6 @@ Never deploy without the owner's explicit yes.
 | `temporal-ui` | `docker/temporal-ui.Dockerfile` (Temporal's web UI) | Private: only through the Cloudflare Tunnel, at `temporal-admin.sofact.dev` behind Cloudflare Access |
 | `cloudflared` | `docker/cloudflared.Dockerfile` (the Tunnel) | Private: it dials out to Cloudflare |
 
-The demo (`demo.sofact.dev`) is one service in a Railway environment of its own, deployed by hand: [Deploy the demo](deploy-demo.md).
-
 `.railway/railway.py` declares every service: its build, commands, healthcheck, restart policy, volume, domain, private host, TCP proxy and variables. Only secret values live in Railway.
 
 `temporal-ui` and `cloudflared` have no Railway domain and no TCP proxy. Railway's edge routes by Host and SNI, so a request sent straight to a Railway domain would reach Temporal's UI around Cloudflare Access, and that UI can terminate or reset runs. The Tunnel is the only way in.
@@ -27,7 +25,7 @@ Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` 
 
 ### Try the API image
 
-CI's `images` job builds the `api` image, and checks that it migrates and serves `/health` and the UI on SQLite (and builds the `demo` image and checks it serves a tiny bundle read only, `scripts/image_smoke.py --demo`). By hand, with Docker:
+CI's `images` job builds the `api` image, and checks that it migrates and serves `/health` and the UI on SQLite. By hand, with Docker:
 
 ```
 docker build -f docker/api.Dockerfile -t fact-api .
