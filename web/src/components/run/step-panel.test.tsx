@@ -133,3 +133,40 @@ test.each([StepPanel, StepPage])(
     expect(screen.getByLabelText("Step Implement")).toHaveTextContent("Checkpoint 1");
   },
 );
+
+test.each([
+  ["panel", StepPanel],
+  ["narrow window's page", StepPage],
+])("the %s says what the step does, a checkpoint's what the step before it does", (_, View) => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === NARROW_QUERY && View === StepPage,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  const steps = stepsOf("implement", "checkpoint!", "review");
+  const manifest = STANDARD.map((stage) =>
+    stage.id === "implement" ? { ...stage, description: "Writes the change." } : stage,
+  );
+  const run = runDetail({ steps, manifest });
+  const show = (stage: string) => {
+    const shown = steps.find((each) => each.stage_id === stage);
+    if (!shown) throw new Error(`no step of ${stage}`);
+    return renderWithQuery(
+      <View
+        run={run}
+        step={shown}
+        now={NOW}
+        onSelect={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+  };
+
+  for (const stage of ["implement", "checkpoint"]) {
+    const { unmount } = show(stage);
+    expect(screen.getByText("Writes the change.")).toBeInTheDocument();
+    unmount();
+  }
+  show("review");
+  expect(screen.queryByText("Writes the change.")).toBeNull();
+});

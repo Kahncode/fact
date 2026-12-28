@@ -88,7 +88,7 @@ A change with nothing to compare against reads `—`, with a tooltip saying why:
 
 ### Stage panel
 
-Picking a stage, by its node or its row, opens a panel as the run page's step panel opens ([ui-runs.md](ui-runs.md)), with the same handle and remembered width. Escape, the close button or a second click closes it. It shows:
+Picking a stage, by its node or its row, opens a panel as the run page's step panel opens ([ui-runs.md](ui-runs.md)), with the same handle and remembered width. Escape, the close button or a second click closes it. Under the stage's name it says what the stage does, when the workflow describes it. It shows:
 
 1. the stage's time per run and its cost per run, day by day;
 2. its runs by attempts, with how many ran it more than once;

@@ -72,7 +72,8 @@ class Standard(Workflow):
 ```
 
 - **Lifecycle.** The framework owns the run method and runs its lifecycle steps around the project's `steps()`.
-- **Stages** are class attributes, and each one's id is the attribute's name. The stage manifest (ids, labels, executors, and the edges between stages: the main path, alternative paths and failure loops) is derived from them, so an id is never written twice and a project writes no graph. The UI draws the graph from it ([ui-runs](ui-runs.md#run-graph)) and lays the run's real steps over it, since Temporal has no static graph of a workflow in code.
+- **Stages** are class attributes, and each one's id is the attribute's name. The stage manifest (ids, labels, descriptions, executors, and the edges between stages: the main path, alternative paths and failure loops) is derived from them, so an id is never written twice and a project writes no graph. The UI draws the graph from it ([ui-runs](ui-runs.md#run-graph)) and lays the run's real steps over it, since Temporal has no static graph of a workflow in code.
+- **A stage's description** is one sentence, in the present, saying what the step does and, when it does not always run, when it does: `Agent("Learn", description="Updates the docs with what this change taught.")`. A project describes its own steps and fact describes the framework's; `Checks` and `ChangeSet` take `descriptions`, by stage id, to replace fact's. It is optional, and never makes a new [workflow version](workflow-versions.md#workflow-versions). Why: a label such as "Classify" does not tell a person what the step is for.
 - **State.** The run holds the framework's state, the default workspace and the change set, and steps find it themselves. The data a project decides with flows through its steps' return values.
 - **A step that does not pass** ends the run with the matching outcome, unless it is `required=False` or the project handles its result.
 

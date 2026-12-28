@@ -58,9 +58,25 @@ LOOP_VERSIONS = {
     "home_sha": "c41d0be93f2a7e6d5c4b3a291807f6e5d4c3b2a1",  # a fake commit SHA
 }
 LOOP_MANIFEST = [
-    {"id": "implement", "label": "Implement", "executor": "agent"},
-    {"id": "checks", "label": "Checks", "executor": "shell", "loops_to": "implement"},
-    {"id": "wait_for_review", "label": "Wait for review", "executor": "gate"},
+    {
+        "id": "implement",
+        "label": "Implement",
+        "executor": "agent",
+        "description": "Writes the change the task asks for.",
+    },
+    {
+        "id": "checks",
+        "label": "Checks",
+        "executor": "shell",
+        "loops_to": "implement",
+        "description": "Runs the repository's checks on the change.",
+    },
+    {
+        "id": "wait_for_review",
+        "label": "Wait for review",
+        "executor": "gate",
+        "description": "Waits for a person to review the PR on GitHub.",
+    },
 ]
 # (stage, executor, attempt, start minute, end minute, outcome)
 LOOP_STEPS = [

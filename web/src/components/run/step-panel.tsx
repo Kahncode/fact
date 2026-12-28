@@ -8,7 +8,7 @@ import { ContentTabs } from "@/components/ui/content-tabs";
 import { Heading } from "@/components/ui/heading";
 import { stepState, stepStatus } from "@/lib/run-status";
 import { ownerOf, panelStepLabel, panelSteps } from "@/lib/folded-steps";
-import { stageLabels, stepLabel } from "@/lib/step-order";
+import { stageLabels, stepDescription, stepLabel } from "@/lib/step-order";
 import { cn } from "@/lib/utils";
 import { StatusDot } from "@/components/ui/status-dot";
 import { CARD } from "@/components/ui/surface";
@@ -95,12 +95,17 @@ export function StepPanel({
   onClose: () => void;
 }) {
   const attempts = panelSteps(run, step);
-  const label = stepLabel(ownerOf(run, step), stageLabels(run));
+  const owner = ownerOf(run, step);
+  const label = stepLabel(owner, stageLabels(run));
+  const description = stepDescription(run, owner);
   return (
     // as tall as its frame (the split view's right side, or the sheet), its output scrolling inside it
     <aside aria-label={`Step ${label}`} className="flex h-full min-w-0 flex-col gap-3 p-4">
       <div className="flex shrink-0 items-start justify-between gap-2">
-        <Heading level="section">{label}</Heading>
+        <div className="flex min-w-0 flex-col">
+          <Heading level="section">{label}</Heading>
+          {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        </div>
         <CloseButton label="Close the step panel" onClick={onClose} className="-mt-1 -mr-1" />
       </div>
       <ContentTabs

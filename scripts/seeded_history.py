@@ -30,7 +30,13 @@ V1_MANIFEST = [
 ]
 V2_MANIFEST = [
     {"id": "implement", "label": "Implement", "executor": "agent"},
-    {"id": "checks", "label": "Checks", "executor": "shell", "loops_to": "implement"},
+    {
+        "id": "checks",
+        "label": "Checks",
+        "executor": "shell",
+        "loops_to": "implement",
+        "description": "Runs the repository's checks on the change.",
+    },
     {"id": "wait_for_review", "label": "Wait for review", "executor": "gate"},
 ]
 EXECUTORS = {stage["id"]: stage["executor"] for stage in V1_MANIFEST + V2_MANIFEST}

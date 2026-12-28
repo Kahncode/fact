@@ -15,6 +15,7 @@ import { formatDuration } from "@/lib/format";
 import { hoverProps } from "@/lib/hover-props";
 import { STEP_EXECUTOR_ICONS } from "@/lib/icons";
 import { StatusDot } from "@/components/ui/status-dot";
+import { Tooltip } from "@/components/ui/tooltip";
 import { NODE_DOTS, NODE_STATUS_LABELS, NODE_STYLES, type GraphNode } from "@/lib/run-graph";
 import { cn } from "@/lib/utils";
 
@@ -109,7 +110,12 @@ function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] 
   );
 }
 
-/** A node's box: a button when it opens something, else an image of what it says. */
+const FOCUS_RING = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+/**
+ * A node's box: a button when it opens something, else an image of what it says. Hovered or focused, it says what the
+ * step does; without a description it says nothing, and an image takes no focus.
+ */
 export function NodeButton({
   data,
   className,
@@ -126,28 +132,37 @@ export function NodeButton({
   const name = describe(node, also ? [...lines, also] : lines);
   if (!clickable)
     return (
-      <div
-        role="img"
-        aria-label={name}
-        data-status={node.status}
-        className={className}
-        {...(onHover && hoverProps(onHover))}
-      >
-        {children}
-      </div>
+      <Tooltip content={node.description}>
+        <div
+          role="img"
+          aria-label={name}
+          data-status={node.status}
+          {...(node.description && { tabIndex: 0 })}
+          className={cn(className, FOCUS_RING)}
+          {...(onHover && hoverProps(onHover))}
+        >
+          {children}
+        </div>
+      </Tooltip>
     );
   // React Flow's `onNodeClick` selects: a click (or Enter) on the button bubbles to the node
   return (
-    <button
-      type="button"
-      aria-label={name}
-      aria-pressed={selected || linked === "selected"}
-      data-status={node.status}
-      {...(onHover && hoverProps(onHover))}
-      className={cn(className, "nodrag cursor-pointer", linked !== "selected" && "hover:bg-accent")}
-    >
-      {children}
-    </button>
+    <Tooltip content={node.description}>
+      <button
+        type="button"
+        aria-label={name}
+        aria-pressed={selected || linked === "selected"}
+        data-status={node.status}
+        {...(onHover && hoverProps(onHover))}
+        className={cn(
+          className,
+          "nodrag cursor-pointer",
+          linked !== "selected" && "hover:bg-accent",
+        )}
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 

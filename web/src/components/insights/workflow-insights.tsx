@@ -234,6 +234,7 @@ export function WorkflowInsightsView({
   const panel = shown && (
     <StagePanel
       stage={shown}
+      description={manifest.find((declared) => declared.id === shown.stage_id)?.description}
       stages={insights.stages}
       versions={versionLines(insights.versions, shown.days)}
       picked={version}

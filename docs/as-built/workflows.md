@@ -37,7 +37,7 @@ A stage is declared once, as a class attribute, and its id is the attribute's na
 
 A declaration is a plain `Stage(label, executor)`, a step type, or a `StageGroup` of library stages with ids of their own. A subclass's declaration replaces its base's.
 
-The stage manifest is derived when the class is created (`sdk/src/fact/sdk/stages.py`). It is the graph a run expects to follow: each stage's id, label, executor, the stage a failure loops back to, and its place. Duplicate ids and unknown loop targets are refused.
+The stage manifest is derived when the class is created (`sdk/src/fact/sdk/stages.py`). It is the graph a run expects to follow: each stage's id, label, description, executor, the stage a failure loops back to, and its place. Duplicate ids and unknown loop targets are refused.
 
 The framework adds its own stages:
 
@@ -47,6 +47,8 @@ The framework adds its own stages:
 - `needs_human`, `answer` and `follow_ups` last, when a step may ask a person.
 
 Loops come from the declarations: an `Agent` loops to its `then`, a check to its `fix`, a change set's `review_reply` to its `rework`. A loop to a `Checks` step goes to its first check.
+
+A stage's `description` is None when its declaration gives none. The framework's texts sit with its stages: `library_stages.py`, `check_stages.py` for `Checks` and `change_set_stages.py` for `ChangeSet`. `described` (`stages.py`) picks a library step's: the declaration's `descriptions` by stage id, else the text of the `Agent` or `Script` filling a slot, else the framework's. An id that is none of the step's stages is refused. A test holds every stage of fact's own and the built-in workflows to having one (`worker/tests/test_stage_descriptions.py`).
 
 Each stage also has a place in the graph (`place`, `StagePlace`):
 
@@ -59,7 +61,7 @@ Each stage also has a place in the graph (`place`, `StagePlace`):
 
 An alternative path names the main-path stage it leaves from (`leaves_from`) and the one it returns to (`returns_to`). An `Agent` with `then` leaves from the last main-path stage declared before it and returns to its `then`; with none declared before it, it is where the workflow starts, so it is on the main path. `review_reply` has no `returns_to`: it goes back past the change set, to its `loops_to`. `sync_base` and `resolve_conflicts` leave from `merge` and return to `wait_for_ci`; a base taken for a conflict seen while CI is awaited, or by a fresh workspace, runs the same stages. On the main path, `loops_to` is a failure loop. An agent the workflow declares itself and gives to a `fix` or `ci_fix` slot stays on the main path, since it may be a stage of its own there, as `implement` is.
 
-A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places never make a new one. The run page and Insights draw the graph from the places ([web-pages.md](web-pages.md#run-graph)).
+A [workflow version](../spec/workflow-versions.md#workflow-versions) is computed from ids, executors and `loops_to` alone, so the places and descriptions never make a new one. The run page and Insights draw the graph from the places ([web-pages.md](web-pages.md#run-graph)).
 
 Each run stores its manifest at its start. The UI draws a run's graph from it, so an old run keeps the graph of the version that ran it.
 
@@ -97,6 +99,7 @@ A required step that does not pass ends the run: `needs_human` when it needs a p
 | `paths` | any | the only paths its sessions may change |
 | `needs_change` | off | skipped in a run without a change |
 | `harness` | the workflow's | its sessions' harness |
+| `description` | none | what the step does, in one sentence, for the graph and the step's panel |
 
 A call may name another harness, keyword only: `await self.implement(harness=codex())`. It holds for every session that call starts (its resumes after a question, and the step it runs as `then`), and the next call starts from the declared one again. `Checks` and `ChangeSet` take it too: a `Checks` call's fix sessions, and a `ChangeSet` call's CI fix, `redescribe`, classify, review reply and conflict resolve sessions with the checks a base merge runs again, run on it. The `rework` a `ChangeSet` calls is workflow code and passes its own, as a slot of the project's own does; only the default slots get the call's harness. A chooser passed there is called before each of those sessions ([agent-sessions.md](agent-sessions.md#chosen-from-what-the-machine-has)). Any other value is a `TypeError` naming the step.
 

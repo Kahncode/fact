@@ -22,7 +22,7 @@
     ["Merge", 82, "85%", "1.0", [82, 0, 0, 0], "40s", [1, 1, 1, 1, 1, 1], "0%", "$0.00", [], "0%", "0"],
   ];
   const OLDER = [["Lint", 22, "23%", "1.1", [20, 2, 0, 0], "1m 50s", [2, 2, 2], "—", "$0.06", [0.06, 0.06], "—", "0"]];
-  const STATES = ["Every version", "A version picked", "Stage panel open", "Waiting for you shown", "No runs in this range", "Loading", "Error"];
+  const STATES = ["Every version", "A version picked", "Stage panel open", "Pointing at a stage", "Waiting for you shown", "No runs in this range", "Loading", "Error"];
 
   const attempts = (b) => {
     const all = C.sum(b);
@@ -42,7 +42,7 @@
    * each way off the main path the share of the runs that reached the stage and took it. */
   const EXEC_OF = { Plan: "agent", Implement: "agent", Verify: "script", Checks: "checks", Review: "agent", "Wait for CI": "github", Merge: "github", "Fix CI": "agent" };
   const statLines = (s) => [`${s[5]} per run`, `${s[3]} ${s[3] === "1.0" ? "attempt" : "attempts"} per run`];
-  function graph(picked) {
+  function graph(picked, pointed) {
     const main = STAGES.filter((s) => s[0] !== "Fix CI");
     const fix = STAGES.find((s) => s[0] === "Fix CI");
     const node = (s) => [s[0], EXEC_OF[s[0]], "passed", null, 1];
@@ -50,6 +50,7 @@
       lines: (i) => statLines(main[i]),
       selected: main.findIndex((s) => s[0] === picked),
       cols: 3,
+      pointed,
       loops: [[3, 1, false, "30%"]],
       alts: [{ from: 5, back: 5, node: node(fix), share: "12%" }],
       aside: { nodes: [["Needs human", "gate", "passed", null, 1]], from: 1, share: "6%" },
@@ -114,7 +115,7 @@
     const stageList = (rows) => list(rows.map((s) => ({ title: s[0], facts: [`${s[1]} runs`, `${s[3]} attempts`, mono(s[5]), mono(s[8]), `failed ${s[11]}`], to: ["insights-workflow", "Stage panel open"] })));
     const stages = phone ? stageList(STAGES) : stageTable(STAGES, stage);
     const older = picked ? "" : `<h5 style="font:600 16px/24px var(--font-heading);margin:16px 0 0">Not in the current version</h5>${phone ? stageList(OLDER) : stageTable(OLDER)}`;
-    return `${headline(picked, phone, Boolean(stage))}${charts}${phone ? "" : graph(stage)}<section class="fx-chart">${sectionHead("Stages")}${stages}${older}</section><section class="fx-chart">${sectionHead("Versions")}${versionsTable(picked, phone)}</section>${phone ? "" : tokens()}`;
+    return `${headline(picked, phone, Boolean(stage))}${charts}${phone ? "" : graph(stage, state === "Pointing at a stage" ? 4 : undefined)}<section class="fx-chart">${sectionHead("Stages")}${stages}${older}</section><section class="fx-chart">${sectionHead("Versions")}${versionsTable(picked, phone)}</section>${phone ? "" : tokens()}`;
   }
 
   /** The stage panel (`StagePanel`): its time and cost per run day by day, runs by attempts, totals, tokens, failed runs. */
@@ -127,7 +128,7 @@
     const tokensKv = keyValue([["Tokens", [["Uncached input", "820K"], ["Cache read", "24.1M"], ["Cache write", "1.9M"], ["Output", "760K"]]]]);
     const failed = list([["#224", "Fix the flaky login test", "2 h ago", "$2.08"], ["#219", "Paginate the run list", "3 days ago", "$1.94"], ["#207", "Drop the old webhook table", "8 days ago", "$2.71"]].map(([k, t, a, c]) => ({ title: t, facts: [dot("failed"), "Failed", mono(k), a, mono(c)], to: ["run", "Failed"] })));
     const close = phone ? "" : btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close the stage panel" });
-    return `<div class="hd"><div class="stack" style="gap:2px"><h4 style="font-size:18px;line-height:28px">${s[0]}</h4>${muted(`${s[1]} runs reached it`)}</div>${close}</div>${chart}<section class="stack" style="gap:8px"><h5 style="font:600 16px/24px var(--font-heading);margin:0">Runs by attempts</h5><ul style="margin:0;padding:0;list-style:none" class="stack">${buckets}</ul></section><section class="stack" style="gap:8px"><h5 style="font:600 16px/24px var(--font-heading);margin:0">Totals</h5>${totals}</section>${tokensKv}<section class="stack" style="gap:8px">${sectionHead("Failed runs", 3, ["View all 3 in Runs", "runs"])}${failed}</section>`;
+    return `<div class="hd"><div class="stack" style="gap:2px"><h4 style="font-size:18px;line-height:28px">${s[0]}</h4>${RUN_GRAPH.about(s[0])}${muted(`${s[1]} runs reached it`)}</div>${close}</div>${chart}<section class="stack" style="gap:8px"><h5 style="font:600 16px/24px var(--font-heading);margin:0">Runs by attempts</h5><ul style="margin:0;padding:0;list-style:none" class="stack">${buckets}</ul></section><section class="stack" style="gap:8px"><h5 style="font:600 16px/24px var(--font-heading);margin:0">Totals</h5>${totals}</section>${tokensKv}<section class="stack" style="gap:8px">${sectionHead("Failed runs", 3, ["View all 3 in Runs", "runs"])}${failed}</section>`;
   }
 
   const NAV = () => C.linkNav(sideNav([["Overview", "insights"], { group: "Workflows", items: [["standard", "workflow"], ["planning", "workflow"]] }], "standard"), { Overview: ["insights"] });

@@ -61,6 +61,8 @@ export interface GraphNode {
   /** The stage it goes back to, when that is another than the one it hangs under. */
   backTo?: string;
   label: string;
+  /** What the step does, when the workflow says. */
+  description?: string;
   /** Undefined for a stage the manifest does not name and that never ran. */
   executor: Schemas["StepExecutor"] | undefined;
   /** Undefined when drawn without a run. */
@@ -223,6 +225,7 @@ export function buildGraph(
       seconds: secondsOf(attempts, now),
       warnings: latest ? foldedWarnings(recorded, latest, owners) : [],
     };
+    if (declared?.description) node.description = declared.description;
     if (run)
       node.status = nodeStatus(attempts, unrunStatus(stage, shape, ran, passed, run.finished));
     const note = limitNote(attempts);

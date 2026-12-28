@@ -93,7 +93,7 @@ Object.assign(RUNS_KIT, (() => {
     `<div class="stack" style="gap:12px;flex:1;overflow:auto"><div class="fx-filed"><h5>Created</h5><ul><li><a href="#"${go("task")}>Drop the unused retry helper</a><span class="k">#243</span><a class="fx-ext" href="#" aria-label="Open in the task tracker">${icon("external")}</a></li><li>${taskRef("#244")}</li></ul></div><div class="fx-filed"><h5>Edited</h5><ul><li><a href="#"${go("task")}>Import tasks from a CSV file</a><span class="k">#236</span><a class="fx-ext" href="#" aria-label="Open in the task tracker">${icon("external")}</a></li></ul></div></div>`;
   /** p: { title, attempts: [labels], attempt, details, before, tabs, tab, body } */
   function stepPanel(p) {
-    const head = `<div class="hd"><h2>${p.title}</h2>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close the step panel", to: ["run", p.back ?? "Succeeded with a merged PR"] })}</div>`;
+    const head = `<div class="hd"><div class="stack" style="gap:0"><h2>${p.title}</h2>${RUN_GRAPH.about(p.title)}</div>${btn("", { variant: "ghost", size: "icon-sm", icon: "close", aria: "Close the step panel", to: ["run", p.back ?? "Succeeded with a merged PR"] })}</div>`;
     const output = p.tabs ? `<section aria-label="Output" class="stack" style="gap:8px;flex:1;min-height:0">${contentTabs(p.tabs, p.tab)}${p.body}</section>` : "";
     return `<aside class="panel" aria-label="Step ${p.title}"><span class="grip" aria-hidden="true"></span>${head}${contentTabs(p.attempts, p.attempt)}${p.before ?? ""}${stepDetails(p.details)}${output}</aside>`;
   }

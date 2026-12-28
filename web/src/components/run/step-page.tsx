@@ -10,7 +10,7 @@ import { Sheet, SheetItem } from "@/components/ui/sheet";
 import { StatusDot } from "@/components/ui/status-dot";
 import { stepState, stepStatus } from "@/lib/run-status";
 import { ownerOf, panelStepLabel, panelSteps } from "@/lib/folded-steps";
-import { attemptsOf, stageLabels, stepLabel } from "@/lib/step-order";
+import { attemptsOf, stageLabels, stepDescription, stepLabel } from "@/lib/step-order";
 import { useFillHeight } from "@/lib/use-fill-height";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +18,7 @@ type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
 // A step attempt on a narrow window (docs/spec/ui-runs.md, On a narrow window), full screen in the run page's place:
-// its state, time and cost, which open its details, and its attempt, which opens the others; then its output
+// what the step does, its state, time and cost, which open its details, and its attempt, which opens the others; then its output
 // (`StepOutput`), which scrolls inside the page. A gate, or a step not started yet, has no output: its details show
 // open. It is no container (`@container`), so a subagent's transcript always takes its parent's place.
 
@@ -155,11 +155,16 @@ export function StepPage({
   }, []);
   const [ref, height] = useFillHeight<HTMLElement>(0);
   const [open, setOpen] = useState(false);
-  const label = stepLabel(ownerOf(run, step), stageLabels(run));
+  const owner = ownerOf(run, step);
+  const label = stepLabel(owner, stageLabels(run));
+  const description = stepDescription(run, owner);
   const output = hasOutput(step);
   const above: ReactNode = <Above run={run} step={step} project={project} />;
   return (
     <main ref={ref} aria-label={`Step ${label}`} style={{ height }} className="flex flex-col">
+      {description && (
+        <p className="shrink-0 px-4 pt-3 text-sm text-muted-foreground">{description}</p>
+      )}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 px-4 pt-1">
         <Summary
           step={step}

@@ -173,6 +173,7 @@ function Tokens({ stage }: { stage: StageInsight }) {
 
 export function StagePanel({
   stage,
+  description,
   stages,
   versions,
   picked,
@@ -183,6 +184,8 @@ export function StagePanel({
   now,
 }: {
   stage: StageInsight;
+  /** What the stage does, when the workflow says. */
+  description?: string | null | undefined;
   /** Every stage the response holds (the picked version's), for the stage's share of the workflow. */
   stages: readonly StageInsight[];
   versions: readonly VersionLine[];
@@ -198,8 +201,9 @@ export function StagePanel({
   return (
     <aside aria-label={`Stage ${stage.label}`} className="flex h-full min-w-0 flex-col gap-3 p-4">
       <div className="flex shrink-0 items-start justify-between gap-2">
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <Heading level="section">{stage.label}</Heading>
+          {description && <p className="text-sm text-muted-foreground">{description}</p>}
           <p className="text-sm text-muted-foreground">
             Reached by {plural(stage.runs, "run", "runs")}
           </p>

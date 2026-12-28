@@ -35,6 +35,7 @@
     Stopped: { key: "#236", status: "queued", state: "Stopped", time: "12m 04s", cost: "$0.31", ago: "3 days ago", ended: true, nodes: done(P("passed", 620, 1, "$0.31"), P("failed", 104)) },
     "On a provider, several models": { ...MERGED, pi: true, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
     "Succeeded with a merged PR": { ...MERGED, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
+    "Pointing at a step": { ...MERGED, prs: [{ n: 412, state: "merged", repo: "atlas" }], merged: "Auto merged", nodes: allPassed },
     "Several PRs": { ...CI, status: "passed", state: "Succeeded", time: "3h 12m", cost: "$2.41", ago: "today", ended: true, merged: "Human review", prs: [{ n: 418, state: "merged", repo: "atlas" }, { n: 77, state: "merged", repo: "atlas-web" }], nodes: allPassed },
     "Dry run": { ...MERGED, above: `<span class="row" style="gap:8px">${mono("fact:atlas/bench-3")}${tag("dry run", true)}</span>`, extra: muted("A change ready to open as a PR"), nodes: K.nodesOf([P("passed", 840, 2, "$1.60")(0), P("passed", 180, 2)(1), P("passed", 240, 1, "$0.52")(2), ["Open PR", "github", "skipped", null], ["Wait for CI", "github", "skipped", null], ["Wait for review", "github", "skipped", null], ["Merge", "github", "skipped", null]]) },
     "Read viewer": RUNNING,
@@ -151,7 +152,7 @@
     const needs = GATES[state] ? K.needsCard(GATES[state], off) : "";
     const dry = state === "Dry run" ? callout("neutral", "info", "A dry run: it pushes nothing, opens no PR and asks no one. Its change is kept for the scorers.") : "";
     const steps = `<div class="stack">${sectionHead("Steps")}${K.stepsTable(withClassifier(run, K.ranNodes(run)), { ago: run.ago })}</div>`;
-    return K.header(run, { off, below: below(state) }) + dry + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.graph(run, { to: ["run-step"] }) + steps + handoff(state) + usage(run) + scores(state) + details(run, state) + previous(state);
+    return K.header(run, { off, below: below(state) }) + dry + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.graph(run, { to: ["run-step"], pointed: state === "Pointing at a step" ? 5 : undefined }) + steps + handoff(state) + usage(run) + scores(state) + details(run, state) + previous(state);
   }
   const notFound = () => page(pageHead("Not found") + empty("signpost", "There is no page here", "Wrong turn?", "page"), "narrow");
   function desktop(state) {
@@ -176,7 +177,7 @@
     if (state === "Not found") return empty("signpost", "There is no page here", "Wrong turn?", "section");
     const run = runOf(state);
     const needs = GATES[state] ? K.needsCard(GATES[state], offFor(state)) : "";
-    const graph = ["Several PRs", "Resumed past its limit", "Stopped at its limit", "A checkpoint that warned"].includes(state);
+    const graph = ["Pointing at a step", "Several PRs", "Resumed past its limit", "Stopped at its limit", "A checkpoint that warned"].includes(state);
     const body = graph ? K.vgraph(run.nodes, ["run-step"]) : K.stepsList(withClassifier(run, run.nodes));
     const tail = handoff(state, true) + usageCard(run) + scoresCard(state) + previousCard(state) + fold("Details", "standard", details(run, state));
     return banner(state) + phoneHead(run, state) + needs + runAgain(state) + (state === "Instruction queued" ? queued() : "") + K.switcher(graph ? "Graph" : "Steps") + body + tail;

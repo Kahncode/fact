@@ -28,6 +28,7 @@ The run page shows the workflow's stages as a left-to-right node graph, like a G
 - **The framework's push after a writing step** (its checkpoint) is not a stage, here or in any other view: the steps table and Insights leave it out. It belongs to the step it follows, and shows only when it warned, on that step's node and in its panel.
 - **The framework's push before the PR opens** is part of Open PR: no view lists it, unless it failed and so ended the run.
 - Each node shows its status (queued, running, passed, failed, skipped, waiting on you) and its duration. **Skipped** is a main-path stage the run passed over: the main path runs on through it. An alternative step the run did not need is **Not needed**. Why another word: skipped says the run passed over a stage it would normally run, not needed that nothing called for it.
+- **What a step does**, in the workflow's own words, shows when its node or chip is hovered or focused, in Insights too. A step whose workflow gives no description shows nothing in its place.
 - **The route the run took** is the main path in the accent colour as far as it went, and a thin arrow for each way back it took, however many times. A way back it did not take has no line. Pointing at a chip or a "Failed" label, or selecting it, brings out its arrow and the stages that ran again because of it. The exact order of every attempt is the steps table's.
 - The run page shows no shares: those are Insights' ([ui-insights](ui-insights.md#stages)).
 
@@ -103,6 +104,8 @@ An instruction keeps its lines as written: a line wider than its card scrolls si
 An open step splits the run page over the whole window: the page on the left, the panel on the right at about half the width. The panel is as tall as the window, its output scrolling inside it like code.
 
 Its width is resized by hand (480 px to 75% of the window) and remembered. Below 1280 px it is a sheet from the right.
+
+Under the step's name, the panel says what the step does, when its workflow describes it. On a phone, where nothing hovers, the panel is where a person reads it.
 
 The panel shows, per attempt:
 

@@ -19,6 +19,22 @@ const RUN_GRAPH = (() => {
   const ran = (status) => status !== "not_started" && status !== "skipped" && status !== "not_needed";
   const passedBy = (status) => status === "skipped" || status === "not_needed";
 
+  // what each step does (the stage's `description`): its tooltip on the graph, and the top of its panel
+  const ABOUT = {
+    Plan: "Turns the task into the steps to build it.",
+    Implement: "Writes the change the task asks for, and fixes what the checks after it find.",
+    Checks: "Runs the repository's lint and test commands on the change.",
+    Verify: "Starts the app and checks that the change works.",
+    Review: "Reviews the change against the task's acceptance criteria.",
+    "Open PR": "Pushes the change and opens the PR, or updates the one already open.",
+    "Wait for CI": "Waits for the PR's CI to finish on GitHub.",
+    "Fix CI": "Fixes the change when CI fails.",
+    "Ask the classifier": "Asks a second model the questions Classify answers, to compare the two; it decides nothing.",
+    "Wait for review": "Waits for a person to review the PR on GitHub, when the change needs one.",
+    Merge: "Merges the PR on GitHub once CI is green and any review it needs is approved.",
+  };
+  const about = (label) => (ABOUT[label] ? `<p class="cap" style="font-size:14px;line-height:20px;margin:0">${ABOUT[label]}</p>` : "");
+
   const W = 192, H = 64, LIMIT = 20; // run-graph.tsx's SIZE and LIMIT_LINES
   const GX = 44, GY = 38, PAD = 44, TOP = 48; // between columns, between rows, around the graph
   const LANE = 24, STEP = 12; // the first arrow under a row, and each next one
@@ -67,9 +83,10 @@ const RUN_GRAPH = (() => {
   /**
    * `loops`: [from, to, taken, share] by main index; `alts`: { from, node, back (a main index), taken, share };
    * `aside`: { nodes, from, share } (`from`: the stage that asked, none without one); `lines(i)`: a node's numbers
-   * instead of its status (Insights), where an arrow back shows on hover alone.
+   * instead of its status (Insights), where an arrow back shows on hover alone; `pointed`: the node hovered or focused,
+   * its tooltip open.
    */
-  function graph(nodes, { cols = 4, loops = [], alts = [], aside, selected, to, lines } = {}) {
+  function graph(nodes, { cols = 4, loops = [], alts = [], aside, selected, to, lines, pointed } = {}) {
     const rowOf = (i) => Math.floor(i / cols), rows = rowOf(nodes.length - 1) + 1;
     const span = (from, target) => (rowOf(from) === rowOf(target) ? from - target - 1 : 0);
     const failed = loops.filter(([, , taken, label]) => taken || label);
@@ -121,8 +138,9 @@ const RUN_GRAPH = (() => {
       return chipHtml(chip, chip, to);
     });
     const ctl = `<div class="fx-gctl"><button aria-label="Zoom in">${icon("add")}</button><button aria-label="Zoom out">${icon("minus")}</button>${lines ? "" : `<button aria-label="Follow the run" aria-pressed="true">${icon("locate")}</button>`}</div>`;
+    const tip = pointed === undefined ? "" : `<span class="mk-float" style="left:${at[pointed].x + W / 2}px;top:${at[pointed].y - 6}px;width:288px;transform:translate(-50%,-100%);text-align:center"><span class="fx-tip" role="tooltip" style="text-align:left">${ABOUT[nodes[pointed][0]]}</span></span>`;
     const body = nodes.map((n, i) => nodeHtml(n, at[i], { selected: i === selected, to, lines: lines?.(i) })).join("");
-    return `<div class="fx-rgraph${lines ? " stats" : ""}" style="--h:${bottoms.at(-1) + PAD}px" role="group" aria-label="${lines ? "Workflow graph" : "Run graph"}"><svg class="edges" aria-hidden="true">${svg.join("")}</svg>${body}${labels.join("")}${chipHtmls.join("")}${ctl}</div>`;
+    return `<div class="fx-rgraph${lines ? " stats" : ""}" style="--h:${bottoms.at(-1) + PAD}px" role="group" aria-label="${lines ? "Workflow graph" : "Run graph"}"><svg class="edges" aria-hidden="true">${svg.join("")}</svg>${body}${labels.join("")}${chipHtmls.join("")}${ctl}${tip}</div>`;
   }
-  return { dur, DOT, WORD, EXEC, ran, graph, limitLine, warnMark };
+  return { dur, DOT, WORD, EXEC, ran, graph, about, limitLine, warnMark };
 })();

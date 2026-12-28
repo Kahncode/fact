@@ -25,6 +25,11 @@ export function stepLabel(step: Step, labels: ReadonlyMap<string, string>): stri
   return labels.get(step.stage_id) ?? step.name ?? step.stage_id;
 }
 
+/** What a step does, when the workflow that ran says. */
+export function stepDescription(run: Pick<Run, "manifest">, step: Step): string | undefined {
+  return run.manifest?.find((stage) => stage.id === step.stage_id)?.description ?? undefined;
+}
+
 /** The attempts of a step's stage, first to last. */
 export function attemptsOf(run: Pick<Run, "steps">, step: Step): Step[] {
   return run.steps

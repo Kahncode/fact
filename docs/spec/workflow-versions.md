@@ -70,7 +70,7 @@ A project whose newest version is refused keeps its current one. How a refusal i
 
 ## Workflow versions
 
-A workflow version is the shape of a workflow type's stage graph: its stages' ids, executors and loops, labels aside. Versions are numbered v1, v2 and so on, per workflow type, in the order their first runs started.
+A workflow version is the shape of a workflow type's stage graph: its stages' ids, executors and loops, labels and descriptions aside. Versions are numbered v1, v2 and so on, per workflow type, in the order their first runs started.
 
 Runs of one shape are one version whatever their prompts, settings, home commit or fact release, which are parameters of it. Splitting on every commit or release would leave no history to read.
 
