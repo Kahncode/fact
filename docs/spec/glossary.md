@@ -187,7 +187,8 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Forced**: said of a run's variant when a comparison or Run on a task chose it. No experiment's analysis counts a forced run.
 - **Exposed**: said of a run whose workflow asked for its variant. Only exposed runs whose variant was assigned count in an analysis.
 - **Benchmark task**: an internal task copied from a task and run dry again and again.
-- **Comparison**: benchmark tasks run with chosen variants of an experiment and its default, to see what each changes.
+- **Comparison**: the same benchmark tasks run in several setups, to see what each changes against one of them, the reference.
+- **Setup** (of a comparison): a variant, or the default, on one runner pool.
 - **Point**: the results of a benchmark task at one config version and fact version.
 
 ### Site

@@ -167,6 +167,8 @@ A variant does nothing by itself. One that no code reads changes nothing, so a p
 
 **Run on a task**, on an experiment's page, runs one of its variants once, on a task the person picks. With the variant at probability 0, it tries a change on real work while every other run keeps the default.
 
+In a project with several pools the person also picks the [pool](runner-pools.md) it runs on, or leaves it to priority. The run keeps to that pool for its whole life, and waits for it while it is paused.
+
 It is a live run like any other: it opens a PR, waits for CI and merges as its workflow does. The button and its form say so, and never "try" or "test", because the run changes the project. Like Run now, it needs write access. The way to run a variant with no effect outside the run is a [comparison](benchmarks.md#comparisons), on benchmark tasks.
 
 **Which tasks.** Any open task, marked ready or not. It refuses one with a run going, with an unfinished dependency or a parent not ready, whose text is not trusted, or that is for a person. Why not only ready ones: the scheduler never picks up a task that is not ready, so such a task is a place to experiment that the factory leaves alone before and after the run.
