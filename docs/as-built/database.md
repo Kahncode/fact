@@ -86,6 +86,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `pool_locks`, `pool_requests` | Serialize `start_next` per project, below: their `pool` column holds the project's name. |
 | `pool_grants` | When each pool was last given a run, which orders pools of equal priority ([scheduler](scheduler.md#choosing-the-pool)). |
 | `pool_pauses` | One pause per runner pool, with its end, its reason, who set it, and the file and line of the workflow code error it is for, if any, with the home commit that holds the file when the home does. |
+| `version_needs` | The harnesses each version's workflows and scorers need, one row per project and build id, fact's built-in workflows' included ([scheduler](scheduler.md#which-harnesses-a-run-needs)). |
 | `runner_heartbeats` | What each runner last advertised, per pool and machine. |
 | `factory_versions` | The versions the API ran, and when each stopped being current. |
 | `upgrade_restarts` | The runs an upgrade stopped, so their tasks start again even after a crash part way. |
@@ -114,6 +115,8 @@ The factory stores no usage window and no harness credential: both belong to the
 - `visibility`: `private` or `public`, set by an admin through the API, never from `.fact/`.
 - `path`: an optional local checkout.
 - `home_pushed_sha`, `base_pushed_sha`: the heads GitHub's webhooks recorded for the home and the base ([GitHub](github.md)).
+- `chat_choices`: the choices its chats offer, as its last loaded version declares them ([interactive sessions](interactive-sessions.md#choices)).
+- `choices_missing`: unused, and kept because dropping a column is a breaking migration.
 - `onboarding_choices`: New project's choices, which the starter `project.yaml` is written from ([onboarding](onboarding.md)).
 - `internal`: every project of a development environment, none elsewhere, set at registration and at every API start ([auth](auth.md#organizations)).
 
@@ -135,7 +138,8 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `manifest`: the stage graph of that version, so an old run still draws its own graph.
 - `manifest_shape`: the hash of the manifest's shape, set with it, so SQL can pick one workflow version's runs ([insights](insights.md#edge-shares-and-moves)). Null without a manifest, and for a run recorded before the column existed, whose moves are therefore not counted among its version's.
 - `end`: why a `needs_human` run ended, when one of the framework's loops said so: the stage, the attempt, the limit and the cause.
-- `pool`: the pool of the slot it holds, or held last; NULL until a restart's first grant.
+- `pool`: the pool of the slot it holds, or held last; NULL until the first grant of a run that started without a slot: a restart, or a person's start [no pool has the harnesses for](scheduler.md#which-harnesses-a-run-needs).
+- `choice`: the choice a chat's run started on, whose harness its pool must have; NULL when its step offers none.
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).
 - `experiments`: the variants assigned at its start; empty when it got only defaults.
 - `forced_experiment`, `forced_variant`: the variant forced on it by a [comparison](experiments-and-benchmarks.md#comparisons) or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when its start forced none. No analysis counts a forced run, and fact's restarts force it again.
@@ -194,6 +198,7 @@ Why a table of its own: `audit_log.actor` is a person and never empty, and makin
 - `hold`: why it advertises no free slot, such as Docker being down.
 - `serving_state`: `loading`, `failed` or `stopped` when the hold is that the pool's project does not run on it, else NULL.
 - `harness_sign_ins`: by harness the machine runs, `subscription`, `api key` or `missing`, never a value.
+- `secrets_missing`: the names of the secrets its project's harness values need and the machine lacks.
 - `missing_secrets`: unused, and kept because dropping a column is a breaking migration.
 
 ## History is kept
