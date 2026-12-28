@@ -18,10 +18,10 @@ from fact.api.pools import project_config
 from fact.api.project_home import HomeError
 from fact.api.projects import ref_of
 from fact.api.tracker_links import GITHUB
-from fact.core import clock
 from fact.core.config_files import ConfigError
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run, RunScore, Step
 from fact.core.project_config import FACT_DIR, ProjectConfig
 from fact.core.scorers import SCORERS_DIR, ScorerRow
@@ -98,7 +98,7 @@ async def _scores(
 
 
 async def _cost(session: AsyncSession, task_key: str) -> Decimal:
-    since = clock.now() - timedelta(days=COST_DAYS)
+    since = utcnow() - timedelta(days=COST_DAYS)
     query = select(func.coalesce(func.sum(Run.cost_usd), 0)).where(
         func.lower(Run.task_key) == task_key.lower(), Run.created_at >= since
     )

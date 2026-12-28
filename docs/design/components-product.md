@@ -20,11 +20,11 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 
 ### User menu
 
-`shell/user-menu`. An action [menu](components.md#menu): who is signed in; a group of one's own, not in the demo: **API tokens** (icon `apiTokens`) for every signed-in person, then **Admin** (icon `admin`) for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Install fact; Notify this device; Keyboard shortcuts; Sign out. Below `lg` it opens in a [Sheet](components.md#sheet), without Keyboard shortcuts and with fact's version (`VersionLabel`) at its foot, in place of the version line that floats in the page's bottom-right corner from `lg`.
+`shell/user-menu`. An action [menu](components.md#menu): who is signed in; a group of one's own: **API tokens** (icon `apiTokens`) for every signed-in person, then **Admin** (icon `admin`) for a factory admin only; a Theme group (Light, Dark, System, the current one ticked); Install fact; Notify this device; Keyboard shortcuts; Sign out. Below `lg` it opens in a [Sheet](components.md#sheet), without Keyboard shortcuts and with fact's version (`VersionLabel`) at its foot, in place of the version line that floats in the page's bottom-right corner from `lg`.
 
-**Install fact** (`shell/install-app`, icon `install`) is a plain row that opens the browser's install prompt. On an iPhone or iPad outside the installed app it does nothing when pressed, and a muted line under it says how to add fact to the Home Screen. It is absent in the installed app, in the demo, and where the browser offers no install.
+**Install fact** (`shell/install-app`, icon `install`) is a plain row that opens the browser's install prompt. On an iPhone or iPad outside the installed app it does nothing when pressed, and a muted line under it says how to add fact to the Home Screen. It is absent in the installed app and where the browser offers no install.
 
-**Notify this device** (`shell/notify-device`, icon `notify`) is a row with a [Switch](components.md#switch)'s track at its right, and pressing the row turns it. Where the browser cannot notify, the row has no track, and a muted line under it says why: blocked in the browser's settings, an iPhone or iPad outside an app on the Home Screen (with how to add fact there), or a browser without push. A refusal shows on the same line. It is absent for a visitor and in the demo.
+**Notify this device** (`shell/notify-device`, icon `notify`) is a row with a [Switch](components.md#switch)'s track at its right, and pressing the row turns it. Where the browser cannot notify, the row has no track, and a muted line under it says why: blocked in the browser's settings, an iPhone or iPad outside an app on the Home Screen (with how to add fact there), or a browser without push. A refusal shows on the same line. It is absent for a visitor.
 
 ### Page banners
 
@@ -39,7 +39,6 @@ What a viewer gets comes from `useAllowed()` (`web/src/lib/access.ts`). Settings
 | `UpgradeBanner`, under the halt's: "fact is upgrading to a new version. Work resumes by itself once it is in place.", while a breaking upgrade holds the factory | `attention`, icon `sync` | None: nobody needs to act |
 | `NewVersionBanner`: "A new version of fact is available. Reload to use it.", once the API's commit differs from the first one the page load saw (built UI only) | `neutral` | **Reload** (secondary, small, icon `sync`), which reloads the page; never automatic |
 | Public view: "Public view, read only. Sign in to interact." | `neutral` | Sign in |
-| `DemoBanner`, replacing the public view's in the demo: "Demo: a static snapshot of fact building fact, edited to show every state. Read only." | `neutral` | A link to `sofact.dev`, no sign-in |
 | A signed-in viewer: "Read only. You can view this project. Your access comes from GitHub: write access to its repository lets you act here." | `neutral`, icon `user` | None |
 
 ## What needs a person

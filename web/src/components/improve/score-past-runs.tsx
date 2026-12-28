@@ -1,7 +1,6 @@
 import { useScorePastRuns } from "@/api/scorer-queries";
 import { ChoiceButton } from "@/components/improve/improve-actions";
 import { ActionError } from "@/components/ui/action-error";
-import { now } from "@/lib/clock";
 
 // Score past runs (docs/spec/experiments.md, What asks for scores), in a scorer's row and on its page: it asks the scorer
 // to score the runs that ended in a recent range, and says how many wait for it.
@@ -36,7 +35,7 @@ export function ScorePastRuns({
         choices={RANGES}
         pending={score.isPending}
         onPick={(days) => {
-          const end = now();
+          const end = new Date();
           score.mutate({ scorer, start: new Date(end.getTime() - Number(days) * DAY_MS), end });
         }}
       />

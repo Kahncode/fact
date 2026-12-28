@@ -13,7 +13,6 @@ from pathlib import Path
 import pytest
 from experiments_env import experiment_settings, project_id
 from fact.api.scorer_tasks import keep_scorers
-from fact.core import clock
 from fact.core.enums import RunOutcome, RunStatus
 from fact.core.models import Project, Run, RunScore
 from fact.core.scorers import ScorerSpec
@@ -40,7 +39,7 @@ async def app(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> AsyncItera
             project = await session.get(Project, await project_id(application))
             assert project is not None
             await keep_scorers(session, project, [ScorerSpec(name="judge")], "cfg-2")
-        monkeypatch.setattr(clock, "now", lambda: NOW)
+        monkeypatch.setattr("fact.api.scorer_scores.utcnow", lambda: NOW)
         yield application
 
 

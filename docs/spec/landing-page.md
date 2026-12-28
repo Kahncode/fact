@@ -29,7 +29,7 @@ Under the buttons, one line beside a "Private beta" stamp: "Hosted fact is in pr
 
 A shared link says the same: the headline, the lede word for word, and a picture of both with the logomark.
 
-Calls to action: **See it for yourself** (the [demo](demo.md)) and **Keep me posted** (the last section).
+Calls to action: **See it for yourself** (the project fact on the hosted factory, [public](access.md#public-projects) and read only) and **Keep me posted** (the last section).
 
 ### 1. fact does the work. You make the calls.
 

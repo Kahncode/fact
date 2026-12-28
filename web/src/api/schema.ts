@@ -5095,19 +5095,6 @@ export interface components {
             /** Unknown Steps */
             unknown_steps: number;
         };
-        /**
-         * DemoOut
-         * @description The demo a snapshot serves (`fact.api.demo`): the UI opens its project and takes its moment as now.
-         */
-        DemoOut: {
-            /**
-             * Now
-             * Format: date-time
-             */
-            now: string;
-            /** Project */
-            project: string;
-        };
         /** DeviceIn */
         DeviceIn: {
             credentials: components["schemas"]["PushCredentials"];
@@ -10050,7 +10037,6 @@ export interface components {
         /** VersionOut */
         VersionOut: {
             agents: components["schemas"]["AgentsOut"];
-            demo?: components["schemas"]["DemoOut"] | null;
             /** Fact Version */
             fact_version: string;
             /** Factory Sha */

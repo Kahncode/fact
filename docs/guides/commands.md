@@ -38,7 +38,7 @@ fact's sandbox image already has the last three. A test never downloads them: wi
 
 - A change of only docs runs nothing, but `agents_size.py` for a changed `AGENTS.md`.
 - Python paths run ruff, the formatter, `ty check`, `lint-imports` (package boundaries and import loops), `docs_inert.py` and `process_liveness.py`; `.fact/`, `builtin/.fact/` and `sdk/` also run `fact.sdk.check`; what the docs for agents are written from (`core/`, `api/`, `sdk/`, the authoring rules, their sources) also runs `agent_docs.py --check`.
-- Any path outside docs, `web/` and `site/` runs the test files the change adds or edits, and the few that check the whole codebase (`WHOLE_CODEBASE_TESTS` in the script: the routes, the models, the migrations, the SDK, the demo). It does not guess which other tests the change could break: whoever wrote it runs those, by file name, and CI the rest.
+- Any path outside docs, `web/` and `site/` runs the test files the change adds or edits, and the few that check the whole codebase (`WHOLE_CODEBASE_TESTS` in the script: the routes, the models, the migrations, the SDK). It does not guess which other tests the change could break: whoever wrote it runs those, by file name, and CI the rest.
 - `web/`, `api/openapi.json` and `core/src/fact/core/rootless_docker/` (the setup steps the UI shows) run in `web/` ESLint and Prettier on the changed files (on all of them when their config, `package.json`, the lockfile, a `tsconfig` or `src/styles/index.css` changed), `pnpm typecheck`, and the tests: those that import a changed file (`vitest related`) when only `web/src/` changed, else all of them. An ESLint error the change causes in a file it left alone shows in CI, which lints all of `web/`. Why: ESLint's typed rules over the whole UI made this step take about 4 minutes, however small the change.
 - A committed pencil mask (`web/public/brand/pencil/`, `site/src/assets/pencil/`) runs `pencil_masks.py --check`.
 - Any change but docs runs `file_lengths.py`, last.
@@ -162,8 +162,6 @@ Joining a machine to a pool is in [Connect a runner](connect-a-runner.md).
 | Migrate the factory database to head and exit | `uv run python -m fact.core.migrate` |
 | Build the API image | `docker build -f docker/api.Dockerfile -t fact-api .` |
 | Check the built API image | `uv run --no-project python scripts/image_smoke.py fact-api` |
-| Build the demo image | `docker build -f docker/demo.Dockerfile -t fact-demo .` |
-| Check the built demo image, on a tiny bundle the check writes | `uv run --no-project python scripts/image_smoke.py --demo fact-demo` |
 
 An API migrates its database when it starts, so never point one at the running factory's data folder. To try a change on real data, copy the database into a folder of its own and set `FACT_DATA_DIR` to it.
 
@@ -171,16 +169,14 @@ An API migrates its database when it starts, so never point one at the running f
 
 `fact dev` runs the foreman with a pass over each project every 10 minutes and a 60 s limit.
 
-## Seeded data and the demo
+## Seeded data
 
-What the seeded API holds is in [Demo and seeded data](../as-built/demo-and-seeded-data.md).
+What the seeded API holds is in [Seeded data](../as-built/seeded-data.md).
 
 | Do | Command |
 | --- | --- |
 | Open a seeded factory in the browser, to review the UI | `uv run python scripts/seeded_factory.py` (`--bare`, `--no-browser`) |
 | Run the seeded API alone | `uv run python scripts/seeded_api.py --port 8765` (`--bare`, `--template <dir>`, `--write-template <dir>`) |
-| Make a demo bundle | `uv run python scripts/demo_snapshot.py ...` ([Deploy the demo](deploy-demo.md)) |
-| Preview a demo bundle | `uv run python -m fact.api.demo --bundle <bundle>` (`--port`) |
 
 `seeded_factory.py` serves the API on 8766 and its own Vite on `http://127.0.0.1:5175`, beside a running `fact dev`. It opens the admin's one-time sign-in link; a private window shows `demo`'s public view. It never touches the running factory's data, and Ctrl-C removes its own.
 

@@ -11,7 +11,7 @@ import {
 } from "@/lib/notified-device";
 
 // Notify this device (docs/spec/notifications.md, On a device), a row of the user menu: the switch, or why this browser
-// has none. Absent where no device can be notified: signed out, in the demo, on a factory with no session secret.
+// has none. Absent where no device can be notified: signed out, on a factory with no session secret.
 
 const WHY_NOT: Partial<Record<DeviceState, string>> = {
   blocked: "This browser blocks fact's notifications. Allow them in its settings for this site.",

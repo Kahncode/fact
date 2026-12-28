@@ -1,7 +1,6 @@
 import type { Schemas } from "@/api/client";
 import type { paths } from "@/api/schema";
 import { RANGES, rangeStart, type Range } from "@/lib/insights";
-import { now as clockNow } from "@/lib/clock";
 
 // The Runs page's filters and page, kept in the URL (docs/spec/ui-runs.md, Runs: Runs):
 // `?status=running&outcome=failed&started_by=person&workflow=["standard"]&from=2026-11-01&to=2026-11-30&page=2`.
@@ -241,7 +240,7 @@ function narrowToDay(query: RunsQuery, [since, until]: Bounds, day: string): voi
  * `cost_day` are UTC days on the run's end and its costed steps' ends, and `range` counts that time with them.
  * `range_time` names the time `range` counts, whatever the others. Every date filter narrows the others.
  */
-export function runsQuery(search: RunsSearch, now: Date = clockNow()): RunsQuery {
+export function runsQuery(search: RunsSearch, now: Date = new Date()): RunsQuery {
   const query: RunsQuery = {
     limit: PAGE_SIZE + 1,
     offset: ((search.page ?? 1) - 1) * PAGE_SIZE,

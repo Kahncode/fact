@@ -6,7 +6,6 @@ import type { TurnStep } from "@/components/plan/step-link";
 import { TurnWorkView } from "@/components/plan/turn-work";
 import { StatusDot } from "@/components/ui/status-dot";
 import { countTasks } from "@/lib/background-work";
-import { now } from "@/lib/clock";
 import { formatDuration } from "@/lib/format";
 import { phaseLabel, type SessionPhase } from "@/lib/session-phase";
 import { useSessionCopy } from "@/lib/session-variant";
@@ -96,7 +95,7 @@ export function LiveTurn({
   startedAt?: string | undefined;
   project: string;
 }) {
-  const [shown] = useState(() => now().getTime());
+  const [shown] = useState(() => new Date().getTime());
   const step = run && stageId ? turnStep(run, stageId, since) : undefined;
   const doing = phaseLabel(phase, starting);
   const from = startedAt ? Math.min(Date.parse(startedAt), shown) : shown;

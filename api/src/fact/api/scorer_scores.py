@@ -18,7 +18,7 @@ from typing import Any
 
 from fact.api.benchmark_points import PointSpread
 from fact.api.tracker_links import task_url
-from fact.core import clock
+from fact.core.model_columns import utcnow
 from fact.core.models import Run, RunScore
 from fact.core.scorers import ScorerRow
 from fact.core.task_mirror_models import MirroredTask
@@ -107,7 +107,7 @@ def _spreads(latest: Subquery, since: datetime, mondays: Sequence[datetime]) -> 
 
 async def score_weeks(session: AsyncSession, scorer: ScorerRow, score: str) -> list[ScoreWeek]:
     """Return every week of the last `WEEKS_DAYS` days, oldest first, with its live runs' spread of the score."""
-    now = clock.now()
+    now = utcnow()
     since = now - timedelta(days=WEEKS_DAYS)
     mondays = _mondays(since, now)
     rows = await session.execute(_spreads(_latest(scorer, score), since, mondays))

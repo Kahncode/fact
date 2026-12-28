@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { HttpResponse } from "msw";
 
 import { UserMenu } from "@/components/shell/user-menu";
-import * as demo from "@/lib/demo";
 import { followInstallOffer } from "@/lib/install-app";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -98,13 +97,6 @@ test.each([
     () => {
       onIphone();
       Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
-    },
-  ],
-  [
-    "in the demo",
-    () => {
-      offerInstall();
-      vi.spyOn(demo, "currentDemo").mockReturnValue({ project: "fact", now: new Date(0) });
     },
   ],
 ])("the row is absent %s", async (_, arrange) => {

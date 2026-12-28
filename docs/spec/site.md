@@ -1,6 +1,6 @@
 # The site
 
-The public website of fact, `sofact.dev`: the landing page first, then features, docs and a blog. This page covers where it lives, its look, the signup, the sponsor page, the docs and how it rewrites itself. The sections and copy are in [The landing page](landing-page.md), and the live example in [The demo](demo.md).
+The public website of fact, `sofact.dev`: the landing page first, then features, docs and a blog. This page covers where it lives, its look, the signup, the sponsor page, the docs and how it rewrites itself. The sections and copy are in [The landing page](landing-page.md), and the live example is fact's own [public project](access.md#public-projects).
 
 The site is not the app, which is at `app.sofact.dev`, and not a public project on the hosted factory.
 

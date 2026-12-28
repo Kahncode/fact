@@ -17,7 +17,6 @@ import { Shortcuts } from "@/components/shell/shortcuts-help";
 import { HOME_TABS } from "@/components/shell/tabs";
 import { VersionLine } from "@/components/shell/version-line";
 import { AccessContext, allowed, useProjectAccess } from "@/lib/access";
-import { currentDemo } from "@/lib/demo";
 import { useSayInView } from "@/lib/in-view";
 import { usePageLiveUpdates } from "@/lib/live-updates";
 import { NarrowFrameContext, rememberLocation, useNarrow, type NarrowFrame } from "@/lib/narrow";
@@ -93,7 +92,7 @@ function SignedInShell() {
   // signed out, the stream names the project's topic alone and nothing notifies
   const { signedIn } = allowed(viewing);
   usePageLiveUpdates(!signedIn);
-  useSayInView(useNotifiedDevice(signedIn && !currentDemo()));
+  useSayInView(useNotifiedDevice(signedIn));
   useRememberLocation();
   const [help, setHelp] = useState(false);
   const [frame, setFrame] = useState<NarrowFrame | null>(null);

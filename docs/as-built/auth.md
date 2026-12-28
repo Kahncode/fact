@@ -170,7 +170,7 @@ A write made with a token records the token's id and name in its audit entry's `
 
 The request log masks every field named like `token`, the create answer's included. betterleaks' `fact-api-token` rule scrubs a token from what runs post.
 
-The page is `/account/api-tokens` in the UI, from the user menu's **API tokens**, shown to every signed-in person but not in the demo.
+The page is `/account/api-tokens` in the UI, from the user menu's **API tokens**, shown to every signed-in person.
 
 ## The session cookie
 

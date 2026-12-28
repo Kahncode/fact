@@ -72,7 +72,7 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | Component | Path | Responsibility |
 | --- | --- | --- |
 | `fact.core` | `core/` | The shared foundation: settings, database models and migrations, the types and contracts that cross processes, task sources, GitHub access, artifacts, secrets. |
-| `fact.api` | `api/` | The FastAPI app, the scheduler, the task mirror and its sync, sign-in and access, Insights, the demo server. |
+| `fact.api` | `api/` | The FastAPI app, the scheduler, the task mirror and its sync, sign-in and access, Insights. |
 | `fact.sdk` | `sdk/` | What a project's workflow code imports: workflows, stages, steps, harness values, and the `.fact/` checker. |
 | `fact.worker` | `worker/` | The runner and the GitHub runners job: loading project versions and running activities. |
 | `fact.harness` | `harness/` | `fact-harness`, run in the sandbox: one agent session with Claude Code, Codex or Pi. |
@@ -82,7 +82,7 @@ Temporal history is for the engine: the UI reads rows and artifacts, and nothing
 | fact's project config | `.fact/` | fact's own workflows, prompts, hooks, schedules, scorers and sandbox, and the stock base projects extend. |
 | Built-in workflows | `builtin/.fact/` | AI edit, the analysis of an experiment or a comparison, a gate's chat and a chat on results, served by each project's runner as the project's own runs ([built-in workflows](builtin-workflows.md)). |
 | Factory settings | `fact.yaml`, `fact.local.yaml`, `fact.production.yaml` | The defaults, one machine's own (git-ignored) and the hosted factory's overlay. |
-| Scripts | `scripts/` | Development, snapshot, seeding, demo and deploy scripts, all Python. |
+| Scripts | `scripts/` | Development, snapshot, seeding and deploy scripts, all Python. |
 | Test helpers | `testing/`, `conftest.py` | Shards, the shared test Temporal server and stand-ins every package's tests share. |
 | Images and deployment | `docker/`, `deploy/`, `.railway/` | The images, fact's Temporal server and the Railway project as code. |
 | Brand sources | `brand/` | The avatar, the share image and the pencil masks' sources. |
@@ -241,5 +241,5 @@ On Windows that check waits on the process's own handle. An exited process stays
 
 - [Web app](web-app.md): stack, routing, live updates, session, tests.
 - [Web pages](web-pages.md): what each page shows and reads.
-- [Demo and seeded data](demo-and-seeded-data.md): the public demo and the seeded API.
+- [Seeded data](seeded-data.md): the seeded API, for reviewing and testing the UI.
 - [Built-in workflows](builtin-workflows.md): `edit`, `analyze`, `chat` and `results`, the project's own runs on its runner.

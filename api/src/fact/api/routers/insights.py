@@ -11,7 +11,7 @@ from fact.api.insight_schemas import ProjectInsights, WorkflowInsights
 from fact.api.insight_workflow import UnknownVersionError, workflow_insights
 from fact.api.insights import Window, project_insights
 from fact.api.lookups import project_id_or_404
-from fact.core import clock
+from fact.core.model_columns import utcnow
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,7 +27,7 @@ Version = Annotated[
 
 def _window(start: datetime | None, end: datetime | None) -> Window:
     try:
-        return Window.of(start, end, clock.now())
+        return Window.of(start, end, utcnow())
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 

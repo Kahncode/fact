@@ -82,8 +82,6 @@ How it works is in [live updates](../docs/as-built/web-app.md#live-updates).
 
 ### Time
 
-- What shows a time, a duration or a range from now reads `now()` (`src/lib/clock.ts`), never `new Date()`: the demo freezes it.
-
 ### Analytics
 
 - The UI sends pageviews alone, by route template (`src/lib/analytics.ts`). Every other event is the API's.

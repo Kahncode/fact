@@ -44,7 +44,6 @@ WHOLE_CODEBASE_TESTS = (
     "core/tests/test_migrations_additive.py",
     "core/tests/test_models.py",
     "core/tests/test_version.py",
-    "scripts/tests/test_demo_snapshot.py",
     "sdk/tests/test_activities.py",
     "sdk/tests/test_api_snapshot.py",
     "sdk/tests/test_check.py",
