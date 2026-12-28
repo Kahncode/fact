@@ -15,11 +15,12 @@ then applies it and deploys the code; going back, it deploys the code alone. Whe
 runs is breaking, both go inside one (`scripts/breaking_deploy.py`): every open run is stopped first, once, and the
 upgrade is withdrawn when either fails.
 
-The code is deployed (`railway redeploy --commit`) to `foreman` and `api`, and to `temporal`, `temporal-ui` and
-`cloudflared` when what their image is built from changed since the commit the API runs (or the API cannot say), and it
-waits until the API runs it (`GET /api/v1/version`), so the next job in the group starts from it. Last, it sets
-Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`), also when the API already runs that very
-commit, so running a job again finishes it; never over a later commit, whose emails they would undo. The apply alone
+The code is deployed (`railway redeploy --commit`) to `api`, and to `temporal`, `temporal-ui` and `cloudflared` when
+what their image is built from changed since the commit the API runs (or the API cannot say), and it waits until the API
+runs it (`GET /api/v1/version`), so the next job in the group starts from it. Only then is it deployed to `foreman`,
+whose code needs the schema `api`'s pre-deploy migrates to. Last, it sets Supabase's sign-in emails to the commit's
+(`scripts/supabase_deploy.py`). These last two steps (`finish`) also run when the API already runs that very commit, so
+running a job again finishes it; never over a later commit, which they would undo. The apply alone
 deploys nothing: `.railway/railway.py` names no commit. Needs `RAILWAY_TOKEN`, `SUPABASE_ACCESS_TOKEN` and
 `SUPABASE_PROJECT_REF`, and `GITHUB_TOKEN` (`actions: read`, `pull-requests: read`) and `GITHUB_REPOSITORY` to compare
 commits and read CI's runs and the PRs' plans, in a clone with `main`'s history.
@@ -49,9 +50,10 @@ DEPLOY_JOB = "deploy"
 NOT_CI = {DEPLOY_JOB, "ci-ok"}
 NOT_CI_PREFIX = "test-windows"
 RECENT_RUNS = 30
-# The services that run the deployed commit's code: deployed at every deploy. The API goes last: its version is what
-# tells a commit is deployed, so when the foreman's deploy fails, the job run again (or the next deploy) tries it again
-EVERY_BUMP = ("foreman", "api")
+# The services that run the deployed commit's code: deployed at every deploy. The API goes first: its
+# pre-deploy migrates the database, which the foreman's new code needs and the foreman neither does nor waits for
+FOREMAN = "foreman"
+EVERY_BUMP = ("api", FOREMAN)
 # The services deployed only when what their image is built from changed since the commit the API runs: `temporal`
 # runs Temporal's server, whose restart drops every worker's connection;
 # `temporal-ui` and `cloudflared` are a pinned image each, built from their Dockerfile alone
@@ -156,21 +158,32 @@ def wait_for(commit: str, deployed: Callable[[], str | None], clock: Callable[[]
     return False
 
 
+def finish(commit: str) -> int:
+    """
+    Do what is left once the API runs `commit`: deploy the foreman, then set the Supabase emails; an exit code.
+
+    A job run again on a commit the API already runs does it again, as it cannot tell which of the two had failed.
+    """
+    return redeploy([FOREMAN], commit) or supabase_deploy.send_emails(commit)
+
+
 def deploy(commit: str, deployed: str | None, version_url: str = railway_config.VERSION_URL) -> int:
     """
-    Deploy `commit` over `deployed`, wait until the API runs it, then set its Supabase emails; an exit code.
+    Deploy `commit` over `deployed`, wait until the API runs it, then `finish`; an exit code.
 
-    It deploys the services the commit changes; the emails are `supabase_deploy`'s, and a failed step sends none.
+    It deploys the services the commit changes, the foreman last; a failed step stops there, so the foreman never runs
+    a commit whose migrations the API's deploy did not make.
 
     `RAILWAY_TOKEN` decides the environment (a project token is of one); `version_url` is that environment's API.
     """
-    if code := redeploy(services_to_deploy(changed_since(deployed, commit)), commit):
+    services = [name for name in services_to_deploy(changed_since(deployed, commit)) if name != FOREMAN]
+    if code := redeploy(services, commit):
         return code
     if not wait_for(commit, lambda: railway_config.deployed_sha(version_url)):
         print(f"railway_deploy: the API does not run {commit} after {WAIT_SECONDS // 60} min", file=sys.stderr)
         return 1
     print(f"railway_deploy: the API runs {commit}")
-    return supabase_deploy.send_emails(commit)
+    return finish(commit)
 
 
 def put_in_place(commit: str, deployed: str | None, version_url: str, history: list[str]) -> int:
@@ -205,9 +218,9 @@ def main(args: list[str]) -> int:
         print(f"railway_deploy: deploying {commit}, a version bump whose deploy was canceled")
     deployed = railway_config.deployed_sha()
     if deployed == commit:
-        # a job run again after its emails failed: finish it
-        print(f"railway_deploy: the API already runs {commit}; setting its emails")
-        return supabase_deploy.send_emails(commit)
+        # a job run again after its foreman's deploy or its emails failed
+        print(f"railway_deploy: the API already runs {commit}; deploying the foreman and setting its emails")
+        return finish(commit)
     if not should_deploy(commit, deployed, compare):
         print(f"railway_deploy: the API runs a commit after {commit}; nothing to deploy")
         return 0

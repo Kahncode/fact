@@ -564,8 +564,8 @@ jobs:
 
   deploy:
     # Applies the pushed commit's .railway/ (configuration only, every change waiting since the last deploy), then
-    # deploys it to `foreman` and `api` with `railway redeploy --commit`, which Railway builds and deploys (migrations
-    # first, `api`'s preDeploy), and waits until the API runs it. `temporal` is deployed only when its image changed.
+    # deploys it to `api` with `railway redeploy --commit`, which Railway builds and deploys (migrations first, `api`'s
+    # preDeploy), waits until the API runs it, then deploys `foreman`. `temporal` is deployed only when its image changed.
     needs: [changes, lint, test, postgres, web, web-tests, web-e2e, images, temporal-image]
     if: needs.changes.outputs.version == 'true'
     runs-on: ubuntu-latest

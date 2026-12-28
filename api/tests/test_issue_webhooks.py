@@ -93,7 +93,7 @@ async def test_a_burst_of_deliveries_about_a_few_issues_is_read_in_a_few_batches
     assert temporal.started == []
 
 
-async def test_an_issue_answered_for_and_not_read_before_a_restart_is_read_by_the_sync_service(
+async def test_an_issue_answered_for_and_not_read_before_a_restart_is_read_by_the_foreman(
     app: FastAPI,
     github_client: AsyncClient,
     github: MirrorGitHub,

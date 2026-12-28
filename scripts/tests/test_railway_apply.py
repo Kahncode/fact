@@ -138,8 +138,8 @@ def factory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Factory:
     monkeypatch.chdir(folder)
     found = Factory(folder)
 
-    def redeploy(_services: list[str], commit: str) -> int:
-        found.log.append("code")
+    def redeploy(services: list[str], commit: str) -> int:
+        found.log.extend(services)
         found.deployed = commit
         return 0
 
@@ -166,7 +166,7 @@ def test_one_breaking_deploy_applies_every_waiting_change_before_the_code(factor
     assert factory.deploy(newest) == 0
     assert factory.live == KEPT
     # planned and checked first, then the runs stopped once, then the configuration, then the code
-    assert factory.log == ["plan", "POST", "GET", "apply", "code"]
+    assert factory.log == ["plan", "POST", "GET", "apply", "api", "foreman"]
 
 
 @pytest.mark.parametrize("shown", [None, plan(OLD, without(OLD, "cache"))])
@@ -194,12 +194,12 @@ def test_going_back_applies_nothing(factory: Factory) -> None:
     factory.deployed = factory.merge(KEPT)
     factory.live = KEPT
     assert factory.deploy(before) == 0
-    assert (factory.log, factory.live) == (["POST", "GET", "code"], KEPT)
+    assert (factory.log, factory.live) == (["POST", "GET", "api", "foreman"], KEPT)
 
 
 def test_a_commit_whose_configuration_is_in_place_applies_nothing(factory: Factory) -> None:
     assert factory.deploy(factory.merge(OLD)) == 0
-    assert factory.log == ["plan", "POST", "GET", "code"]
+    assert factory.log == ["plan", "POST", "GET", "api", "foreman"]
 
 
 @pytest.mark.parametrize(("newer_change", "applied"), [(False, True), (True, False)])

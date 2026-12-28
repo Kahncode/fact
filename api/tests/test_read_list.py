@@ -58,9 +58,7 @@ async def test_an_issue_added_again_while_it_is_read_is_read_once_more(
     assert await to_read(app) == set()
 
 
-async def test_the_sync_service_reads_what_is_left_on_the_list_at_its_next_look(
-    app: FastAPI, github: MirrorGitHub
-) -> None:
+async def test_the_foreman_reads_what_is_left_on_the_list_at_its_next_look(app: FastAPI, github: MirrorGitHub) -> None:
     async with app.state.sessions() as session:  # no project is due
         await session.execute(update(Project).values(sync_due_at=utcnow() + timedelta(hours=1)))
         await session.commit()
