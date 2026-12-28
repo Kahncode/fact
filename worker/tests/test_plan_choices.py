@@ -52,7 +52,7 @@ async def test_the_workflow_refuses_an_unknown_pick_another_harness_s_and_one_mi
         handle = await _start(env, run, "run-plan-choices-refused")
         try:
             await _waiting(handle, 1)
-            for choice in ("Haiku", "GPT", "Sonnet"):
+            for choice in ("Haiku", "Sol", "Sonnet"):
                 action = SessionAction(action=SessionActionType.SEND, text="Go on", author="Ada", choice=choice)
                 with pytest.raises(WorkflowUpdateFailedError) as exc:
                     await handle.execute_update(SEND_MESSAGE, action)
@@ -70,11 +70,12 @@ async def test_a_chat_starts_on_the_pick_its_first_message_carries() -> None:
     planner, fakes = Planner([{"reply": "Proposed.", "output": PROPOSAL}], []), FakeActivities()
     env = await time_skipping_env()
     async with workers(env.client, fakes, Plan, real=planner.real()):
-        handle = await _start(env, run_input().model_copy(update={"choice": "GPT"}), "run-plan-choices-start")
+        handle = await _start(env, run_input().model_copy(update={"choice": "Astra"}), "run-plan-choices-start")
         try:
             opened = await _waiting(handle, 1)
         finally:
             await terminate_if_running(handle)
 
-    assert opened.choice == "GPT"
-    assert planner.turns[0].harness.command == (FACT_HARNESS, "codex")
+    assert opened.choice == "Astra"
+    harness = planner.turns[0].harness
+    assert (harness.command, harness.model) == ((FACT_HARNESS, "codex"), "gpt-6.3-astra")
