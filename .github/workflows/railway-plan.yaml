@@ -2,7 +2,8 @@ name: Railway plan
 
 # A PR touching .railway/ gets the plan of what it changes as a comment (railwayapp/config). Merging it applies nothing:
 # the next deploy of `main` plans again and applies, and a destructive change goes through only if this plan, kept as the
-# run's artifact, showed it (scripts/railway_apply.py, docs/guides/deploy-railway.md).
+# run's artifact, showed it (scripts/railway_apply.py, docs/guides/deploy-railway.md). A push that leaves the PR's
+# .railway/ change as its last approved plan showed it skips `plan`, and so asks for no approval.
 on:
   pull_request:
     paths: [".railway/**"]
@@ -16,9 +17,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  plan:
-    # a fork's PR gets no secrets
+  compare:
+    # Whether `plan` can be skipped (scripts/railway_plans.py). It runs the PR's code before anyone read it, so it has
+    # no environment, no Railway token and only reads. Each step may fail without failing the job: `plan` then runs,
+    # and the run can still succeed, which is how its plan is found later.
     if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read  # this PR's earlier runs and their artifacts
+      pull-requests: read  # this PR's commits
+    outputs:
+      unchanged: ${{ steps.compare.outputs.unchanged }}
+    steps:
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          fetch-depth: 0  # the PR's commits and its base's, to compare their merge bases
+      - uses: astral-sh/setup-uv@v6
+        continue-on-error: true
+        with:
+          python-version: "3.15"
+          enable-cache: false  # it syncs nothing
+      - id: compare
+        continue-on-error: true
+        run: uv run --no-project python scripts/railway_plans.py >> "$GITHUB_OUTPUT"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  plan:
+    needs: compare
+    # Skipped only when `compare` says so: when it failed, this waits for its approval. A fork's PR gets no secrets.
+    if: >-
+      !cancelled() && needs.compare.outputs.unchanged != 'true'
+      && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     # Its own environment, never `production` (which only `main` may use): it runs this PR's .railway/railway.py with
     # the token, so it waits for a required reviewer's approval, given once the PR's change was read.
