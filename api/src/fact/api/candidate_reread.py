@@ -2,8 +2,8 @@
 
 import httpx
 from fact.api.candidates import still_ready
-from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import project_repos
+from fact.api.mirror_writes.hydrate import hydrate
 from fact.api.pools import Member
 from fact.api.projects import registered_ref
 from fact.core.github import GitHubAppConfigError, GitHubError

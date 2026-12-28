@@ -22,7 +22,7 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
 from fact.api.authors import author_of
 from fact.api.chat_answers import settle_chat
-from fact.api.mirror.internal import read_internal, release_internal
+from fact.api.mirror_writes.internal import read_internal, release_internal
 from fact.api.routers.project_tasks import Session, _check_key, _read, _running, _source
 from fact.api.routers.tasks import refresh_mirror
 from fact.api.schedule_switch import switch_schedule

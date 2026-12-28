@@ -4,10 +4,10 @@
 # `--no-cache` always: the two graphs share the cache's file times but not its imports, so the second would read
 # stale ones and miss a new loop.
 [tool.importlinter]
-root_packages = ["fact.core", "fact.sdk", "fact.worker", "fact.cli", "fact.harness"]
+root_packages = ["fact.core", "fact.sdk", "fact.worker", "fact.api", "fact.cli", "fact.harness"]
 exclude_type_checking_imports = true
 
 [[tool.importlinter.contracts]]
-name = "No import loops in core, cli, worker, sdk and harness"
+name = "No import loops in core, api, cli, worker, sdk and harness"
 type = "acyclic_siblings"
-ancestors = ["fact.core", "fact.cli", "fact.worker", "fact.sdk", "fact.harness"]
+ancestors = ["fact.core", "fact.api", "fact.cli", "fact.worker", "fact.sdk", "fact.harness"]

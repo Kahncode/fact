@@ -9,11 +9,11 @@ issue, never the rest of the mirror.
 from typing import Any
 
 from fact.api.mirror.derived import refresh
-from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.links import load_links, references
 from fact.api.mirror.repos import SyncedRepos
 from fact.api.mirror.store import find
+from fact.api.mirror_writes.hydrate import hydrate
 from fact.core.models import Project, Run
 from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI

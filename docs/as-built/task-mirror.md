@@ -48,7 +48,7 @@ The scheduler and the Tasks page read only the rows they need too ([scheduler](s
 
 ## Saving issues
 
-`save_issues` (`api/src/fact/api/mirror/save.py`) writes issues read from GitHub, one or a batch: a hydrate, a write-through, the to-read list and the comparison all use it.
+`save_issues` (`api/src/fact/api/mirror_writes/save.py`) writes issues read from GitHub, one or a batch: a hydrate, a write-through, the to-read list and the comparison all use it.
 
 - It reads the batch's rows, the rows they name and the batch's links in a few queries, however large the batch, and writes only the rows and links that differ.
 - What it wrote is marked as read (`synced_at`) in one statement. A hydrate marks an unchanged row too, so a task's page knows how fresh it is; the list and the comparison write nothing for one.
@@ -80,7 +80,7 @@ Hydrating is also what the scheduler's re-read of a candidate and a person's act
 
 A hydrate that meets another writer of the same rows reads the issue again and writes it over theirs, at most 3 times in all, then fails. That writer is the sync inserting the same new row (an `IntegrityError`) or, on Postgres, writing the same rows in another order (a deadlock, SQLSTATE `40P01`, which Postgres ends one of the two transactions on). Both are *write conflicts* (`fact.api.mirror.conflicts`); any other database error, a lost connection included, is raised at once.
 
-**A label change whose hydrate fails.** A person's change of a task's labels on its page (`PATCH .../labels`) is on GitHub before the hydrate reads it back. If that read fails, `write_labels` (`api/src/fact/api/mirror/label_write.py`) writes the change to the row itself, and puts the issue on the to-read list for the rest; the project's pool is then filled, as after a hydrate. Why: the page reads the row, so it would show the old value again right after the API answered that it saved the new one.
+**A label change whose hydrate fails.** A person's change of a task's labels on its page (`PATCH .../labels`) is on GitHub before the hydrate reads it back. If that read fails, `write_labels` (`api/src/fact/api/mirror_writes/label_write.py`) writes the change to the row itself, and puts the issue on the to-read list for the rest; the project's pool is then filled, as after a hydrate. Why: the page reads the row, so it would show the old value again right after the API answered that it saved the new one.
 
 The worker never touches the database. It calls this route after its write-backs.
 

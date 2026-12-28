@@ -1,9 +1,9 @@
 """
 What waits on a person (`docs/spec/notifications.md`, On a device): one function over the state.
 
-Three things wait: the unresolved notifications of the types that ask for something (`checks.ASKING_TYPES`), each project
-with a problem to fix (Home's row, `fact.api.project_problem_rows`), and the chats whose turn it is for a person who
-wrote in them. All only in the projects the person may act in: those they are at
+Three things wait: the unresolved notifications of the types that ask for something (`push_checks.ASKING_TYPES`), each
+project with a problem to fix (Home's row, `fact.api.project_problem_rows`), and the chats whose turn it is for a person
+who wrote in them. All only in the projects the person may act in: those they are at
 least a member of, and for a factory admin the internal ones, with the notifications about no project.
 
 A pause waits on no one, whoever or whatever set it.
@@ -18,7 +18,7 @@ from fact.api.auth.access import NEEDS, RANK, Action, Viewer, lists_unaddressed
 from fact.api.authors import author_name
 from fact.api.project_problem_items import is_problem
 from fact.api.project_problem_rows import to_fix
-from fact.api.push.checks import ASKING_TYPES
+from fact.api.push_checks import ASKING_TYPES
 from fact.core.access_models import User
 from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage

@@ -26,10 +26,10 @@ from fact.api.auth.policy import runner
 from fact.api.auth.scope import caller_pools, refuse_pool_token, require_run_task
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
-from fact.api.mirror.internal import internal_source
 from fact.api.mirror.links import load_links
-from fact.api.mirror.refresh import rehydrate
 from fact.api.mirror.repos import synced_repos
+from fact.api.mirror_writes.internal import internal_source
+from fact.api.mirror_writes.refresh import rehydrate
 from fact.api.projects import registered
 from fact.api.schedule_switch import is_off
 from fact.api.scheduler import start_ready

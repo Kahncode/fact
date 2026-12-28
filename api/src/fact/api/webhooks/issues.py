@@ -16,7 +16,7 @@ issues is read in a few batches.
 from fact.api.foreman.read_and_start import read_and_start
 from fact.api.mirror import to_read
 from fact.api.mirror.compute import labels_name
-from fact.api.mirror.refresh import forget
+from fact.api.mirror_writes.refresh import forget
 from fact.api.scheduler import start_ready
 from fact.api.sync.read_list import ListReader
 from fact.api.webhooks.payloads import Payload, label_names, named_issues, repository, transferred_away
