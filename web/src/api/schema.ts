@@ -3775,8 +3775,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
+        /**
+         * Health
+         * @description Answer 200 while the API serves, whatever else is down: the deploy's check.
+         */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/factory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Factory Health
+         * @description Say whether the database, Temporal and the task sync are up; 503 when one is down.
+         */
+        get: operations["get_factory_health_health_factory_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5352,6 +5375,12 @@ export interface components {
             /** Variant */
             variant: string;
         };
+        /** FactoryHealth */
+        FactoryHealth: {
+            database: components["schemas"]["PartState"];
+            sync: components["schemas"]["PartState"];
+            temporal: components["schemas"]["PartState"];
+        };
         /**
          * Figures
          * @description A workflow's headline numbers over a set of runs.
@@ -6354,6 +6383,8 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** @enum {string} */
+        PartState: "ok" | "down";
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -16560,6 +16591,35 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    get_factory_health_health_factory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactoryHealth"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactoryHealth"];
                 };
             };
         };

@@ -19,7 +19,7 @@ from structlog.contextvars import bound_contextvars
 log = get_logger(__name__)
 
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
-_UNLOGGED_PATHS = frozenset({"/health"})
+_UNLOGGED_PATHS = frozenset({"/health", "/health/factory"})
 # The runner's and the artifacts' byte paths (transcript and output uploads, presigned reads and writes, step output
 # streams), and an open tab's repeated word of what it shows: thousands of requests a day that say nothing, so their line
 # has no headers or bodies, at debug level.

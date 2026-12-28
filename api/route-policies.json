@@ -1252,5 +1252,11 @@
     "path": "/health",
     "class": "public",
     "policy": "public"
+  },
+  {
+    "method": "GET",
+    "path": "/health/factory",
+    "class": "public",
+    "policy": "public"
   }
 ]

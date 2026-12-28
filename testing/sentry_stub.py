@@ -2,7 +2,7 @@
 A Sentry transport that keeps what it is given instead of sending it, for every test of fact's error reports.
 
 `reporting(**options)` starts Sentry through `fact.core.error_reports.init_error_reports` with a stub DSN and this
-transport, and stops it after the block: what the process would have sent is in `events` and `check_ins`.
+transport, and stops it after the block: what the process would have sent is in `events` and `spans`.
 """
 
 from collections.abc import Iterator
@@ -30,8 +30,10 @@ class StubTransport(Transport):
         return [event for e in self.envelopes if (event := e.get_event()) is not None]
 
     @property
-    def check_ins(self) -> list[dict[str, Any]]:
-        return [item.payload.json for e in self.envelopes for item in e if item.type == "check_in"]
+    def spans(self) -> list[dict[str, Any]]:
+        """The spans of the traces kept, sent in batches; one with `is_segment` starts its trace."""
+        batches = [item.payload.json for e in self.envelopes for item in e if item.type == "span"]
+        return [span for batch in batches for span in batch["items"]]
 
 
 @contextmanager

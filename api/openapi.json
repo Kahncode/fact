@@ -3553,6 +3553,26 @@
         "title": "ExposureOut",
         "type": "object"
       },
+      "FactoryHealth": {
+        "properties": {
+          "database": {
+            "$ref": "#/components/schemas/PartState"
+          },
+          "sync": {
+            "$ref": "#/components/schemas/PartState"
+          },
+          "temporal": {
+            "$ref": "#/components/schemas/PartState"
+          }
+        },
+        "required": [
+          "database",
+          "temporal",
+          "sync"
+        ],
+        "title": "FactoryHealth",
+        "type": "object"
+      },
       "Figures": {
         "description": "A workflow's headline numbers over a set of runs.\n\nShares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs\nthat ended; machine time and cost count finished runs, and the average cost only those whose every agent step\nreported a cost (an unknown cost is never 0).",
         "properties": {
@@ -6262,6 +6282,13 @@
         ],
         "title": "PRRef",
         "type": "object"
+      },
+      "PartState": {
+        "enum": [
+          "ok",
+          "down"
+        ],
+        "type": "string"
       },
       "PauseIn": {
         "properties": {
@@ -27114,6 +27141,7 @@
     },
     "/health": {
       "get": {
+        "description": "Answer 200 while the API serves, whatever else is down: the deploy's check.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -27132,6 +27160,35 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/health/factory": {
+      "get": {
+        "description": "Say whether the database, Temporal and the task sync are up; 503 when one is down.",
+        "operationId": "get_factory_health_health_factory_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactoryHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactoryHealth"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Factory Health"
       }
     }
   }

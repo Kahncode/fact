@@ -196,7 +196,7 @@ class SentrySettings(_Section):
 
     dsn: str | None = None  # the Sentry project's DSN, public by design; None: no process initialises Sentry
     environment: str | None = None  # the events' environment (hosted: `production`); None: the factory's `env`
-    traces_sample_rate: float = Field(default=0.0, ge=0, le=1)  # share of API requests and activities traced
+    traces_sample_rate: float = Field(default=0.0, ge=0, le=1)  # share of requests, activities and sync passes traced
     # runner-local, in the runner home's `fact.yaml`: false keeps this runner from reporting to the factory's Sentry
     report_errors: bool = True
 
