@@ -1,14 +1,16 @@
-"""Request-id, request-log and no-store middleware, and the JSON exception handler."""
+"""Request-id, request-log, revoked-pools and no-store middleware, and the JSON exception handler."""
 
 import asyncio
 import re
 import time
 import uuid
 
+from fact.api.auth.guard import REVOKED_POOLS
 from fact.api.auth.public_reads import NO_STORE
 from fact.api.body_capture import BodyCapture, mask_headers, mask_query
 from fact.core.logging import get_logger
 from fact.core.request_ids import REQUEST_ID_HEADER, REQUEST_ID_KEY
+from fact.core.runner_auth import REVOKED_POOLS_HEADER
 from fact.core.settings import AppEnv
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -160,6 +162,31 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
         content=content,
         headers={REQUEST_ID_HEADER: request_id} if request_id else None,
     )
+
+
+class RevokedPoolsMiddleware:
+    """
+    Pure ASGI middleware: `X-Fact-Revoked-Pools` on the answer to a call that carried revoked pool tokens.
+
+    It names their pools (`fact.api.auth.guard.REVOKED_POOLS` on the request's state), whatever the route answers, so
+    the runner removes them from its home (`fact.worker.revoked_pools`).
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        state = scope.setdefault("state", {})
+
+        async def send_naming(message: Message) -> None:
+            if message["type"] == "http.response.start" and (pools := state.get(REVOKED_POOLS)):
+                MutableHeaders(scope=message)[REVOKED_POOLS_HEADER] = ",".join(sorted(pools))
+            await send(message)
+
+        await self.app(scope, receive, send_naming)
 
 
 class NoStoreMiddleware:

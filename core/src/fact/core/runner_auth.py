@@ -28,6 +28,8 @@ from fact.core.settings import CONFIG_VAR, Settings, config_file, pool_token, re
 
 MACHINE_HEADER = "X-Fact-Machine-Id"
 POOL_TOKENS_HEADER = "X-Fact-Pool-Tokens"  # the runner's other pools' tokens, beside its Bearer one
+# in the API's answer: the pools whose tokens the call carried and are revoked (`<project>/<pool>`, comma-separated)
+REVOKED_POOLS_HEADER = "X-Fact-Revoked-Pools"
 API_URL_VAR = "FACT_API__URL"
 RUNNER_POOLS_VAR = "FACT_RUNNER__POOLS"  # `runner.pools` as JSON, tokens resolved: how a child runner gets them
 # the factory's own secrets a runner never holds: the GitHub App key (or its path) and the service token
