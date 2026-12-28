@@ -100,7 +100,7 @@ Why a worktree of the source repository: it has the developer's refs, so any bra
 
 `fact dev --pinned` runs the API and the runner from that checkout's own `.venv`. Agents that work on fact therefore never edit the running factory ([runners](runners.md), The local runner).
 
-A pinned factory reads its own committed `fact.yaml` and its copies of `.env` and `fact.local.yaml`. What `fact dev --configure` and `fact runner join --dev` write is copied to every pin at once (`use.copy_to_pins`), so the versions running take it too; a hand edit reaches the next pin. Why: settings must match the code that reads them. A factory pointed at the source tree's older `fact.yaml` once refused to start. Secrets are copied, not pointed at; a relative key path therefore resolves inside the pin, and `fact dev` saves an absolute one.
+A pinned factory reads its own committed `fact.yaml` and its copies of `.env` and `fact.local.yaml`. What `fact dev --configure` and `fact runner join --dev` write is copied to every pin at once (`fact.core.dev_home_files.copy_to_pins`), as is a pool its runner removes because [its token is revoked](runner-setup.md#a-pool-whose-token-is-revoked), so the versions running take it too; a hand edit reaches the next pin. Why: settings must match the code that reads them. A factory pointed at the source tree's older `fact.yaml` once refused to start. Secrets are copied, not pointed at; a relative key path therefore resolves inside the pin, and `fact dev` saves an absolute one.
 
 ## `fact runner`
 

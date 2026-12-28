@@ -28,7 +28,7 @@ The runner then removes each pool named from its home ([setting up a runner](run
 
 Revoking also forgets its runner's heartbeat on the pool. Deleting a project revokes every token of its pools and deletes their heartbeats, so a project created again under its name never takes the old project's runners.
 
-A runner gives up its own token with `DELETE /api/v1/runner/token`, which `fact runner leave` and `uninstall` call. It revokes the Bearer token of the call and no other: with that one revoked already it is a 404, whatever other tokens the call carries.
+A runner gives up its own token with `DELETE /api/v1/runner/token`, which `fact runner leave` and `uninstall` call. It revokes the Bearer token of the call and no other: with that one revoked already it revokes nothing, and answers 404 beside a valid token, 401 without one.
 
 `last_used_at` moves when the token is looked up, which a cached token is at most once every 24 hours (below).
 
