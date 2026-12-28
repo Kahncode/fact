@@ -217,4 +217,5 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/docs/agents/{version}/"): Rule.OPEN,
     ("GET", "/docs/agents/{version}/{page}"): Rule.OPEN,
     ("GET", "/health"): Rule.OPEN,
+    ("GET", "/health/factory"): Rule.OPEN,
 }

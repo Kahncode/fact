@@ -2,7 +2,7 @@
 Catching a quiet project up from GitHub, as no pass is due for it (`docs/spec/scheduling.md`, Pausing a project).
 
 A person who may write to the project catches it up by opening it (`POST /api/v1/projects/{project}/catch-up`), and by
-starting work in it by hand (`fact.api.routers.run_start`): one sync pass over it
+starting work in it by hand (`fact.api.start_task`): one sync pass over it
 (`fact.api.sync.run.sync_pass`), at most once every `CATCH_UP_EVERY`. The claim is one statement on the
 project's row (`projects.caught_up_at`), so two pages opened at once, on two API processes, catch it up once. It holds
 the project like any pass (`fact.api.sync.hold`) and leaves it due, so it gets a whole pass as soon as it wakes. What the

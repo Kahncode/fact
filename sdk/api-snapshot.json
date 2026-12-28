@@ -664,9 +664,136 @@
             "windows": {
               "default": [],
               "items": {
-                "$ref": "#/$defs/UsageWindow"
+                "$ref": "#/$defs/ClaudeWindow"
               },
               "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "ClaudeWindow": {
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "rejected": {
+              "default": false,
+              "type": "boolean"
+            },
+            "resets_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "utilization": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "name",
+            "utilization",
+            "resets_at"
+          ],
+          "type": "object"
+        },
+        "CodexUsage": {
+          "properties": {
+            "windows": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/CodexWindow"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "CodexWindow": {
+          "properties": {
+            "limit": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "minutes": {
+              "type": "integer"
+            },
+            "resets_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "utilization": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "minutes",
+            "utilization",
+            "resets_at"
+          ],
+          "type": "object"
+        },
+        "ServedModel": {
+          "properties": {
+            "cache_read_tokens": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cache_write_tokens": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "calls": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cost_usd": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "model": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "tokens_in": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tokens_out": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "model",
+            "calls"
+          ],
+          "type": "object"
+        },
+        "SubscriptionUsage": {
+          "properties": {
+            "claude": {
+              "$ref": "#/$defs/ClaudeUsage"
+            },
+            "codex": {
+              "$ref": "#/$defs/CodexUsage"
             }
           },
           "type": "object"
@@ -742,30 +869,6 @@
               "default": null
             }
           },
-          "type": "object"
-        },
-        "UsageWindow": {
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "rejected": {
-              "default": false,
-              "type": "boolean"
-            },
-            "resets_at": {
-              "format": "date-time",
-              "type": "string"
-            },
-            "utilization": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "name",
-            "utilization",
-            "resets_at"
-          ],
           "type": "object"
         }
       },
@@ -875,6 +978,12 @@
           ],
           "default": null
         },
+        "served_models": {
+          "items": {
+            "$ref": "#/$defs/ServedModel"
+          },
+          "type": "array"
+        },
         "session_files": {
           "items": {
             "type": "string"
@@ -900,7 +1009,7 @@
           "$ref": "#/$defs/Usage"
         },
         "usage_windows": {
-          "$ref": "#/$defs/ClaudeUsage"
+          "$ref": "#/$defs/SubscriptionUsage"
         }
       },
       "required": [
@@ -1996,7 +2105,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None, sign_ins: tuple[fact.core.harness_spec.Secret | fact.core.harness_spec.LoginFile, ...] = ()) -> None"
+      "signature": "(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, provider: typing.Annotated[str | None, MinLen(min_length=1), MaxLen(max_length=100)] = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None, sign_ins: tuple[fact.core.harness_spec.Secret | fact.core.harness_spec.LoginFile, ...] = ()) -> None"
     },
     "HarnessChooser": {
       "entry_type": "class",
@@ -2525,11 +2634,11 @@
     },
     "harness": {
       "entry_type": "function",
-      "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None, sign_ins: Iterable[Secret | LoginFile] = ()) -> Harness"
+      "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, provider: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None, sign_ins: Iterable[Secret | LoginFile] = ()) -> Harness"
     },
     "pi": {
       "entry_type": "function",
-      "signature": "(*, provider: str, model: str, tools: Iterable[str] = (), args: Iterable[str] = (), env: Mapping[str, str | Secret] | None = None) -> Harness"
+      "signature": "(*, provider: str | None = None, model: str | None = None, tools: Iterable[str] = (), args: Iterable[str] = (), env: Mapping[str, str | Secret] | None = None) -> Harness"
     },
     "ranking_problem": {
       "entry_type": "function",
@@ -2734,5 +2843,5 @@
       "passed": 0
     }
   },
-  "version": "0.36.0"
+  "version": "0.38.0"
 }

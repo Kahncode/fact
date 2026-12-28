@@ -156,7 +156,7 @@ def test_a_wakeup_after_the_answer_keeps_the_latest_answer() -> None:
 def test_allowed_rate_limit_events_record_windows_without_a_limit() -> None:
     result = protocol_result(result_from_messages(messages(ERROR_STREAM), exit_code=1), [])
     assert result.end != "rate_limited"  # an error, but not the usage limit
-    windows = {w.name: (w.utilization, w.resets_at, w.rejected) for w in result.usage_windows.windows}
+    windows = {w.name: (w.utilization, w.resets_at, w.rejected) for w in result.usage_windows.claude.windows}
     assert windows == {
         "five_hour": (0.23, datetime.fromtimestamp(1795584600, UTC), False),
         "seven_day": (0.43, datetime.fromtimestamp(1795575600, UTC), False),
@@ -167,14 +167,14 @@ def test_rejected_rate_limit_event_is_rate_limited_with_its_reset() -> None:
     result = protocol_result(result_from_messages(messages(REJECTED_STREAM), exit_code=1), [])
     assert result.end == "rate_limited"
     assert result.session_id == "5b0c3a52-3d0e-4c8e-9a51-6c1b7f0e2a11"
-    windows = {w.name: (w.utilization, w.rejected) for w in result.usage_windows.windows}
+    windows = {w.name: (w.utilization, w.rejected) for w in result.usage_windows.claude.windows}
     assert windows == {"five_hour": (1.0, True), "seven_day": (0.61, False)}  # merged: the newer five_hour wins
     assert result.limit_resets_at == datetime.fromtimestamp(1795584600, UTC)
 
 
 def test_limit_error_text_is_rate_limited_without_a_reset() -> None:
     result = protocol_result(result_from_messages(messages(LIMIT_ERROR_STREAM), exit_code=1), [])
-    assert (result.end, result.limit_resets_at, result.usage_windows.windows) == ("rate_limited", None, ())
+    assert (result.end, result.limit_resets_at, result.usage_windows.seen) == ("rate_limited", None, False)
 
 
 @pytest.mark.parametrize(

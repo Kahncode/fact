@@ -84,6 +84,7 @@ const NOT_TYPED = new Set([
   "RunnerResolve.dedupe_key", // a runner's
   "StepCreate.machine_id", // the worker's
   "StepCreate.name",
+  "StepCreate.provider",
   "StepUpdate.harness_version", // the worker's
   "StepUpdate.served_model",
   "VersionRepositories-Input.config_version", // a runner's, with the version it loaded

@@ -34,7 +34,7 @@ from sse_stream import SseStream, open_stream
 
 LOG = "cloning\nexport GITHUB_TOKEN=[scrubbed]\ndone, no newline at the end é"  # as the runner stored it
 NOT_PUBLIC = ["priv", "inner", "nope"]  # private, internal (public on paper: internal wins), unknown
-PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks"}
+PUBLIC_PATHS = {"/health", "/health/factory", "/api/v1/version", "/api/v1/temporal/jwks"}
 NOTIFICATION_IDS = {"pub": 1, "priv": 2, "inner": 3}  # each project's one Inbox item, a gate its run waits at
 COMPARISON_IDS = {"pub": 1, "priv": 2, "inner": 3}
 

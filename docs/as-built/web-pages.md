@@ -87,7 +87,7 @@ Run now is off with its reason while the task cannot start: the API's `run_now_r
 
 Plan becomes Chat once the task is past planned, and Open chat once its chat started: its planning run is open or it holds a draft (`planLabel`, `lib/planning-draft.ts`). Plan and Chat start the task's chat, Open chat opens it. Drop takes an optional note and asks no confirmation, because nothing is deleted.
 
-A task's run time is machine time, never wall time, and a cost fact does not know is marked, never counted as 0. Why: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
+A task's run time is machine time, never wall time, and a cost fact does not know is marked, never counted as 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
 ## Runs
 
@@ -109,7 +109,7 @@ Usage has a row per step attempt that used tokens, then totals per harness and m
 
 Insights counts finished steps only, so a running step's tokens show here first.
 
-The totals here are per model the code asked for; a row names under it the served models that differ. Insights has [a row per served model](insights.md#cost-and-time).
+The model shown, in a step's details and both tables, is the main one that answered, else the one the code asked for, after its provider when the code names one (`openrouter · z-ai/glm-5.4`). The totals group by harness, provider and model; [Insights](insights.md#cost-and-time) groups by harness and model alone. The row says under it how many other models answered, and which one was asked for where it differs. A step's details list each model that answered, when several did, with its calls, tokens and cost.
 
 ### A run on a narrow window
 

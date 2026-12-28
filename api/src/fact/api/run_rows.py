@@ -19,7 +19,7 @@ from enum import StrEnum
 from typing import Annotated, Any, Self
 
 from fact.api.insight_versions import read_history
-from fact.api.routers.run_outputs import outputs_by_run
+from fact.api.run_outputs import outputs_by_run
 from fact.api.run_predicates import (
     Bucket,
     Merge,

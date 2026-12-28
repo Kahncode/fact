@@ -45,6 +45,10 @@ Code is the one place. No YAML file of a project names a harness or a model, and
 
 Pointing Claude Code at another endpoint is only its environment (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_DEFAULT_*_MODEL`), so fact has no model of providers or accounts.
 
+`pi()` runs on OpenRouter's router for coding agents, `openrouter/auto-code`, unless the code names a provider and a model. The router picks a model for each request, within the models and the cost tier set in the OpenRouter account. Why the default: Pi reaches any model, and a fixed one would be out of date within weeks. A comparison names a fixed model, since two runs on the router may not use the same ones.
+
+A harness value may name its provider, which a step records beside its model. What a step ran on is each model that answered, never the router's name, with the calls, tokens and cost of each. Its main model is the one that answered the most calls.
+
 What a harness reports for cost is what is recorded, right or wrong, and fact never corrects it.
 
 Codex reports tokens and no price, so fact estimates its cost from a table of OpenAI's standard API prices in fact's code, by the model served: input, cached input, cache writes and output each at their own rate. Each model call is priced on its own, since a call over the model's long context limit costs more. A model the table does not have keeps an unknown cost. Why: [A cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
@@ -74,7 +78,17 @@ The secret names `has_secret` tests are the project's choice, harnesses' or any 
 An interactive step may offer several harnesses by name, and the person picks one in the [composer](ui-chats.md#the-composer):
 
 ```python
-plan = Interactive("Plan", prompt="plan", output=Proposal, choices={"Opus": opus, "Sonnet": sonnet, "GPT": codex()})
+plan = Interactive(
+    "Plan",
+    prompt="plan",
+    output=Proposal,
+    choices={
+        "Opus": opus,
+        "Sonnet": sonnet,
+        "Sol": codex(model="gpt-6.2-sol"),
+        "Astra": codex(model="gpt-6.3-astra"),
+    },
+)
 ```
 
 The first is the default and the one a new chat starts on. A step without `choices` runs on its harness, and its chat shows no picker.

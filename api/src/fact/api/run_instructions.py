@@ -2,7 +2,7 @@
 Instructions for a task's next run (`docs/spec/asking-a-person.md`, Instructions): given on Done, Reschedule or Run now.
 
 A person's text is stored pending (`pending_instructions`, `add`), with them as its author, in the transaction of the
-release or in the one that inserts the run's row. Every start (`fact.api.routers.run_start.start_task`) reads the task's
+release or in the one that inserts the run's row. Every start (`fact.api.start_task.start_task`) reads the task's
 pending ones (`pending`), passes them in `RunInput.instructions`, and once Temporal took the run marks them taken by it
 and records each in the task's conversation under it (`take`): a start that fails takes none, so the next start gets
 them.

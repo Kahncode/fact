@@ -59,7 +59,7 @@ def test_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.36",
+            "fact": ">=0.36",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "step_defaults": {"agent": {"max_turns": 7}},
         }
@@ -143,6 +143,20 @@ async def test_id_taken_in_temporal_moves_to_the_next(app: FastAPI, client: Asyn
     assert response.json()["workflow_id"] == "run-gh-acme-app-6-2"
 
 
+async def test_a_start_whose_every_id_is_taken_in_temporal_is_refused_and_frees_the_task(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    ids = [f"run-gh-acme-app-6-{n}" for n in (1, 2, 3)]
+    fake = FailingClient(*(WorkflowAlreadyStartedError(each, "standard") for each in ids))
+    app.state.temporal = Connection(fake)
+
+    refused = await start(client, task_key="gh:acme/app#6")
+
+    assert (refused.status_code, fake.ids) == (HTTPStatus.CONFLICT, ids), refused.text
+    again = await start(client, task_key="gh:acme/app#6")  # no run is left open: the task starts again
+    assert (again.status_code, again.json().get("workflow_id")) == (HTTPStatus.CREATED, "run-gh-acme-app-6-4")
+
+
 async def test_a_number_another_project_s_start_takes_first_moves_to_the_next(
     app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -214,7 +228,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.36",
+            "fact": ">=0.36",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "experiments": {"rare": rare},
         }

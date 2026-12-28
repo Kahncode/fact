@@ -13,7 +13,7 @@ type ModelUsage = Schemas["ModelUsage"];
 // Tokens over the window (docs/spec/ui-insights.md, Insights): one row per harness and served model (the
 // one asked for when the harness reported none) with its steps, its tokens in the four parts billed at different rates,
 // its known cost and how many steps reported none, and the window's total last. Finished steps only, as the stages'
-// cost; only what a harness reported counts.
+// cost; an unknown cost is counted apart, never as $0.
 
 interface Row {
   id: string;

@@ -2,7 +2,7 @@
 A Sentry transport that keeps what it is given instead of sending it, for every test of fact's error reports.
 
 `reporting(**options)` starts Sentry through `fact.core.error_reports.init_error_reports` with a stub DSN and this
-transport, and stops it after the block: what the process would have sent is in `events` and `check_ins`.
+transport, and stops it after the block: what the process would have sent is in `events` and `spans`.
 """
 
 from collections.abc import Iterator
@@ -30,8 +30,10 @@ class StubTransport(Transport):
         return [event for e in self.envelopes if (event := e.get_event()) is not None]
 
     @property
-    def check_ins(self) -> list[dict[str, Any]]:
-        return [item.payload.json for e in self.envelopes for item in e if item.type == "check_in"]
+    def spans(self) -> list[dict[str, Any]]:
+        """The spans of the traces kept, sent in batches; one with `is_segment` starts its trace."""
+        batches = [item.payload.json for e in self.envelopes for item in e if item.type == "span"]
+        return [span for batch in batches for span in batch["items"]]
 
 
 @contextmanager
@@ -43,5 +45,22 @@ def reporting(**options: Any) -> Iterator[StubTransport]:  # noqa: ANN401 - `ini
     try:
         yield stub
     finally:
+        _end_span_sender()
         sentry_sdk.flush()
         close_error_reports()
+
+
+def _end_span_sender() -> None:
+    """
+    End the SDK's thread that sends spans, and wait for it.
+
+    It takes a trace out of the buffer before it hands it to the transport: in between, a flush finds nothing to send
+    and closing the client drops the trace.
+    """
+    batcher = sentry_sdk.get_client().span_batcher
+    sender = batcher._flusher if batcher is not None else None  # noqa: SLF001 - the SDK has no call that waits for it
+    if batcher is None or sender is None:
+        return
+    batcher.kill()
+    sender.join(timeout=5)
+    assert not sender.is_alive()

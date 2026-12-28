@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from fact.core.harness_protocol import HarnessRequest, HarnessResult, SessionEnd
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.core.types import Usage
 from fact.harness.codex import sessions
 from fact.harness.codex.login import SIGN_IN_AGAIN, LoginFailure, failure_of
@@ -48,7 +49,7 @@ def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
     earlier: sessions.Earlier | None = None,
 ) -> HarnessResult:
     """
-    Return the protocol's result: usage from the last completed turn, turns and peak context from the session file.
+    Return the protocol's result: tokens from the last completed turn, turns, peak context and cost from the session file.
 
     `earlier` is what a resumed session's file held before this invocation: only what came after it counts.
     """
@@ -62,7 +63,8 @@ def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
     else:
         usage = Usage()
     if recorded is not None:
-        usage = usage.model_copy(update={"turns": recorded.turns, "peak_context_tokens": recorded.peak_context_tokens})
+        own = recorded.model_dump(include={"turns", "peak_context_tokens", "cost_usd"})
+        usage = usage.model_copy(update=own)
     elif collector.turns_completed:
         usage = usage.model_copy(update={"turns": collector.turns_completed})
     answer = (
@@ -86,7 +88,7 @@ def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
         session_files=[str(path)] if path is not None else [],
         usage=usage,
         limit_resets_at=limit_reset(windows) if end == "rate_limited" else None,
-        usage_windows=windows,
+        usage_windows=SubscriptionUsage(codex=windows),
         denied_tools=collector.denials,
         served_model=sessions.rollout_model(path, earlier),
         detail=(

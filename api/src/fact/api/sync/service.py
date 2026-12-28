@@ -15,8 +15,8 @@ sync that failed is due after its growing wait. An exception ends that project's
 (so reported), and its next pass comes on the interval. Two passes over one project never overlap, whichever instance
 runs them.
 
-Beside the passes, it does the work that is about no project once a day (`fact.api.sync.daily`) and checks in to the
-`temporal` monitor while Temporal answers (`fact.api.sync.temporal_monitor`).
+Beside the passes, it does the work that is about no project once a day (`fact.api.sync.daily`). Each pass
+is one Sentry trace, its queries the spans; nothing else here is traced (`TRACED`).
 
 On a stop (`stop` set: a signal, `fact dev`'s stop file) the time boxes pass at once, so each phase ends at its next
 check; whatever has not ended after `GRACE_S` is cancelled.
@@ -40,8 +40,7 @@ from fact.api.sync.read_and_start import read_left
 from fact.api.sync.read_list import ListReader
 from fact.api.sync.renewal import LostHoldError
 from fact.api.sync.run import SyncReport
-from fact.api.sync.temporal_monitor import check_temporal
-from fact.core.error_monitors import TEMPORAL_CHECK_IN_SECONDS
+from fact.core.error_reports import trace
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.push_models import PushCheck
@@ -53,6 +52,7 @@ PUSH_TIMEOUT_S = 60.0  # the API sends before it answers
 PUSH_PATH = "/api/v1/push/deliveries"
 GRACE_S = 10.0  # how long a stop waits for the passes to end before cancelling them
 DAILY_RETRY_S = 300.0  # how soon the day's work is tried again after a failure
+TRACED = "project pass"  # the one trace this process starts (`fact.api.sync.__main__`)
 
 
 def _now() -> datetime:
@@ -85,6 +85,11 @@ class Service:
 
 async def run_pass(svc: Service, hold: Hold) -> None:
     """Run the pass over the project `hold` took, and free it, due again when it should be. Never raises but a cancel."""
+    with trace(TRACED, project=hold.name):
+        await _pass_and_free(svc, hold)
+
+
+async def _pass_and_free(svc: Service, hold: Hold) -> None:
     deadline, due_at = Deadline(svc.box, stopped=svc.stop.is_set), None
     try:
         async with hold.held():
@@ -229,16 +234,9 @@ async def daily_work(svc: Service) -> None:
         await _sleep(svc.stop, wait)
 
 
-async def temporal_check_ins(svc: Service) -> None:
-    """Check in to the `temporal` monitor on its interval while Temporal answers, until the service stops."""
-    while not svc.stop.is_set():
-        await check_temporal(svc.state.temporal)
-        await _sleep(svc.stop, TEMPORAL_CHECK_IN_SECONDS)
-
-
 async def serve(svc: Service, grace: float = GRACE_S) -> None:
-    """Run the passes, the day's work and the check-ins until `svc.stop` is set, then let them end within `grace` seconds."""
-    work = asyncio.gather(_look_until_stopped(svc), daily_work(svc), temporal_check_ins(svc))
+    """Run the passes and the day's work until `svc.stop` is set, then let them end within `grace` seconds."""
+    work = asyncio.gather(_look_until_stopped(svc), daily_work(svc))
     stopping = asyncio.ensure_future(svc.stop.wait())
     try:
         await asyncio.wait({work, stopping}, return_when=asyncio.FIRST_COMPLETED)

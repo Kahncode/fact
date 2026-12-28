@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from fact.api.mirror import store
@@ -29,6 +30,7 @@ from pass_env import sync_pass
 from scheduler_env import FakeTemporal, add_run, connect_runner, write_config
 from sqlalchemy import select, update
 from task_repo import PROJECT, write
+from temporalio.service import RPCError, RPCStatusCode
 
 KEY = f"fact:{PROJECT}/nightly"
 RUN = "run-fact-acme-nightly-1"
@@ -142,6 +144,20 @@ async def test_run_now_consumes_the_fire(app: FastAPI, client: AsyncClient, temp
     assert response.status_code == HTTPStatus.CREATED, response.text
     assert temporal.started == [RUN]
     assert await _due_since(app) is None
+
+
+async def test_a_scheduled_task_temporal_does_not_start_is_due_again(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _set_due(app)
+    monkeypatch.setattr(
+        temporal, "start_workflow", AsyncMock(side_effect=RPCError("down", RPCStatusCode.UNAVAILABLE, b""))
+    )
+
+    response = await client.post("/api/v1/runs", json={"task_key": KEY, "scheduled": True})
+
+    assert response.status_code == HTTPStatus.BAD_GATEWAY, response.text
+    assert await _due_since(app) == FIRED
 
 
 @pytest.mark.parametrize("why", ["held", "paused", "running"])

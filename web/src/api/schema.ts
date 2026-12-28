@@ -3775,8 +3775,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
+        /**
+         * Health
+         * @description Answer 200 while the API serves, whatever else is down: the deploy's check.
+         */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/factory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Factory Health
+         * @description Say whether the database, Temporal and the task sync are up; 503 when one is down.
+         */
+        get: operations["get_factory_health_health_factory_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5352,6 +5375,12 @@ export interface components {
             /** Variant */
             variant: string;
         };
+        /** FactoryHealth */
+        FactoryHealth: {
+            database: components["schemas"]["PartState"];
+            sync: components["schemas"]["PartState"];
+            temporal: components["schemas"]["PartState"];
+        };
         /**
          * Figures
          * @description A workflow's headline numbers over a set of runs.
@@ -6354,6 +6383,8 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** @enum {string} */
+        PartState: "ok" | "down";
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -8550,6 +8581,40 @@ export interface components {
             factory_sha: string;
         };
         /**
+         * ServedModel
+         * @description One model that answered in a session, with what its calls used; `cost_usd` is None when none of them had a cost.
+         *
+         *     `tokens_in` is every prompt token, the cache counts part of it, as in `fact.core.types.Usage`.
+         */
+        ServedModel: {
+            /**
+             * Cache Read Tokens
+             * @default 0
+             */
+            cache_read_tokens: number;
+            /**
+             * Cache Write Tokens
+             * @default 0
+             */
+            cache_write_tokens: number;
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Model */
+            model: string;
+            /**
+             * Tokens In
+             * @default 0
+             */
+            tokens_in: number;
+            /**
+             * Tokens Out
+             * @default 0
+             */
+            tokens_out: number;
+        };
+        /**
          * ServingState
          * @description Why a runner holds a pool whose project it does not run (`fact.worker.serving_holds`).
          * @enum {string}
@@ -8975,6 +9040,8 @@ export interface components {
             model?: string | null;
             /** Name */
             name?: string | null;
+            /** Provider */
+            provider?: string | null;
             /** Queued At */
             queued_at?: string | null;
             /** Stage Id */
@@ -9046,12 +9113,16 @@ export interface components {
             } | null;
             /** Peak Context Tokens */
             peak_context_tokens: number | null;
+            /** Provider */
+            provider?: string | null;
             /** Queued At */
             queued_at: string | null;
             /** Run Id */
             run_id: string;
             /** Served Model */
             served_model?: string | null;
+            /** Served Models */
+            served_models?: components["schemas"]["ServedModel"][] | null;
             /** Stage Id */
             stage_id: string;
             /** Started At */
@@ -9111,6 +9182,8 @@ export interface components {
             peak_context_tokens?: number | null;
             /** Served Model */
             served_model?: string | null;
+            /** Served Models */
+            served_models?: components["schemas"]["ServedModel"][] | null;
             /** Started At */
             started_at?: string | null;
             status?: components["schemas"]["StepStatus"] | null;
@@ -16560,6 +16633,35 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    get_factory_health_health_factory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactoryHealth"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactoryHealth"];
                 };
             };
         };

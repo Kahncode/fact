@@ -35,6 +35,8 @@ Tests read a stream event by event with `tests/sse_stream.py`, since httpx's ASG
 5. Regenerate both snapshots: `uv run python scripts/route_policies_snapshot.py` and `uv run python scripts/openapi_snapshot.py`.
 6. When the UI calls it, regenerate its client (`pnpm gen:api` in `web/`).
 
+Only `fact.api.app` and other route modules import `fact.api.routers` (`lint-imports` refuses the rest): what other code needs of a route goes in a module outside `routers/`.
+
 ### Route policy snapshot
 
 `route-policies.json` lists each route's method, path, class and policy. `tests/test_auth.py` fails when the app differs from it, so a loosened policy is a reviewed diff.

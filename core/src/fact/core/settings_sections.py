@@ -102,23 +102,31 @@ class InteractiveSettings(_Section):
     idle_stop: timedelta = Field(default=timedelta(minutes=30), gt=timedelta(0))
 
 
-class UsageReserve(_Section):
-    """The share of each usage window of a subscription a runner leaves to the person (0..1)."""
+class ClaudeReserve(_Section):
+    """The share of each usage window of a Claude subscription a runner leaves to the person (0..1)."""
 
     five_hour: float = Field(default=0.10, ge=0, le=1)
-    weekly: float = Field(default=0.05, ge=0, le=1)  # Claude's `seven_day*` windows, Codex's weekly ones
+    weekly: float = Field(default=0.05, ge=0, le=1)  # each of the `seven_day*` windows
+
+
+class CodexReserve(_Section):
+    """The share of each usage window of a ChatGPT subscription a runner leaves to the person (0..1)."""
+
+    five_hour: float = Field(default=0.10, ge=0, le=1)
+    weekly: float = Field(default=0.05, ge=0, le=1)
+    monthly: float = Field(default=0.05, ge=0, le=1)  # the 30-day window, a free plan's only one
 
 
 class ClaudeSettings(_Section):
     # a runner pauses the pools it serves once a window of its account reaches `1 - reserve` (`fact.core.usage_reserve`)
-    reserve: UsageReserve = Field(default_factory=UsageReserve)
+    reserve: ClaudeReserve = Field(default_factory=ClaudeReserve)
     # where the runner learns its account's windows: `stream`, from its agent steps alone; `login`, also from the usage
     # endpoint read with this machine's own Claude Code login (at most every 5 minutes), the same account as the agents'
     usage_source: Literal["stream", "login"] = "stream"
 
 
 class CodexSettings(_Section):
-    reserve: UsageReserve = Field(default_factory=UsageReserve)  # as Claude's, for the windows of the Codex account
+    reserve: CodexReserve = Field(default_factory=CodexReserve)  # held as Claude's is, over the Codex account's windows
 
 
 class WorkerSettings(_Section):
@@ -196,7 +204,7 @@ class SentrySettings(_Section):
 
     dsn: str | None = None  # the Sentry project's DSN, public by design; None: no process initialises Sentry
     environment: str | None = None  # the events' environment (hosted: `production`); None: the factory's `env`
-    traces_sample_rate: float = Field(default=0.0, ge=0, le=1)  # share of API requests and activities traced
+    traces_sample_rate: float = Field(default=0.0, ge=0, le=1)  # share of requests, activities and sync passes traced
     # runner-local, in the runner home's `fact.yaml`: false keeps this runner from reporting to the factory's Sentry
     report_errors: bool = True
 

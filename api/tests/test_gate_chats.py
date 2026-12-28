@@ -16,7 +16,7 @@ from typing import Any
 import httpx
 import pytest
 from chat_endings_env import proposal_state
-from fact.api.routers import run_start
+from fact.api import start_task
 from fact.core.action_steps import ACTION_KEY
 from fact.core.models import Project, Run, Step
 from fact.core.payload_text import UNTRUSTED_CLOSE
@@ -242,14 +242,14 @@ async def test_two_first_messages_at_once_open_one_chat_and_leave_its_task_to_it
     assert (await _start(client, run_id)).status_code == HTTPStatus.CREATED  # makes the chat's task, once
     key = (await client.get(_chat(run_id))).json()["key"]
     await finish(client, (await client.get(_chat(run_id))).json()["run_id"], "stopped")
-    both, pick = asyncio.Barrier(2), run_start.start_pick
+    both, pick = asyncio.Barrier(2), start_task.start_pick
 
     async def together(*args: Any) -> Any:  # noqa: ANN401 - both starts found no run going
         async with asyncio.timeout(10):
             await both.wait()
         return await pick(*args)
 
-    monkeypatch.setattr(run_start, "start_pick", together)
+    monkeypatch.setattr(start_task, "start_pick", together)
     answers = await asyncio.gather(_start(client, run_id, "one"), _start(client, run_id, "two"))
 
     assert sorted(a.status_code for a in answers) == [HTTPStatus.CREATED, HTTPStatus.CONFLICT]

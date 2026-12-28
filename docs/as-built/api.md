@@ -45,7 +45,7 @@ A factory keeps no other version's pages. fact's version alone redirects to the 
 
 ## Routes
 
-Every API route is under `/api/v1`. Outside it are only `GET /health`, the docs for agents and the local sign-in's `GET /auth/local`.
+Every API route is under `/api/v1`. Outside it are only `GET /health`, [`GET /health/factory`](observability.md#the-factorys-health), the docs for agents and the local sign-in's `GET /auth/local`.
 
 Paths are namespaced: a level holds fixed words or one parameter, never both. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md).
 
@@ -95,7 +95,7 @@ The filters Insights links to use the SQL expressions Insights counts with (`fac
 - `merge` (`auto_merged` or `human_review`) and `bucket` (`auto_merged`, `human_review`, `other`, `failed`);
 - `merged_since`, `merged_until` and `merged_by` (`person` or `no_person`: whether someone touched the change set, answered a gate, or it waited for a review before the merge);
 - `ended_since` and `ended_until`, on the run's end;
-- `cost_since` and `cost_until`: a finished step that reported a cost or ran an agent ended in that window.
+- `cost_since` and `cost_until`: a finished step that has a cost or ran an agent ended in that window.
 
 What each number counts is in [insights](insights.md).
 
@@ -149,7 +149,7 @@ A step's machine time is its wall time minus the human wait inside it.
 
 The recompute is one `UPDATE` of subqueries, made after the writer locked the run's row (`SELECT ... FOR UPDATE`). Without the lock, two writers finishing steps of one run at once could each store a sum that misses the other's step on Postgres.
 
-A step's cost is null when its harness reported none. The run's cost sums the known ones, and `cost_unknown_steps` counts the agent steps without one. Why: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
+A step's cost is null when it is unknown: neither reported by its harness nor estimated. The run's cost sums the known ones, and `cost_unknown_steps` counts the agent steps without one. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
 ## Search
 

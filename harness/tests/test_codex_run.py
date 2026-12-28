@@ -123,7 +123,10 @@ async def test_a_session_started_at_the_root_resumes_in_the_clone_its_files_kept
     assert not any(clone.iterdir())  # nothing of the harness's in the clone
 
 
-async def test_a_resumed_session_counts_only_its_own_model_calls_and_tokens(run: Run) -> None:
+async def test_a_resumed_session_counts_only_its_own_model_calls_tokens_and_cost(
+    run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_MODEL", "gpt-6.2-sol")
     first = await run(isolation="container")
     put_back_alone(first.session_files[0], run.cwd)
 
@@ -132,9 +135,11 @@ async def test_a_resumed_session_counts_only_its_own_model_calls_and_tokens(run:
     # the file and Codex's totals hold the first invocation's too: not counted again
     assert resumed.usage == first.usage
     assert (resumed.usage.turns, resumed.usage.peak_context_tokens, resumed.usage.tokens_in) == (2, 14763, 24763)
+    assert resumed.usage.cost_usd == pytest.approx((315 * 2.00 + 24448 * 0.10 + 122 * 10.00) / 1e6)
     # nor in its `usage` events, what a step cut short records
     *_, reported = (e.usage for e in run.events() if e.event == "usage")
     assert (reported.tokens_in, reported.tokens_out) == (first.usage.tokens_in, first.usage.tokens_out)
+    assert reported.cost_usd == first.usage.cost_usd
 
 
 async def test_a_resume_without_its_session_file_is_an_error(run: Run) -> None:

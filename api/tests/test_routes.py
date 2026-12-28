@@ -18,6 +18,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     **TASK_ROUTES,
     **RUNNER_ROUTES,
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
+    ("/health/factory", "GET"): [
+        "test_factory_health.test_all_up_answers_200_with_only_the_three_parts_to_anyone_and_is_not_logged",
+        "test_factory_health.test_the_sync_is_down_once_a_live_project_is_over_30_minutes_past_due",
+    ],
     ("/docs/agents/{version}/", "GET"): [
         "test_agent_docs.test_every_listed_page_is_public_markdown_cached_for_good_and_read_from_disk",
         "test_agent_docs.test_another_versions_address_leads_to_this_ones_and_is_never_cached",

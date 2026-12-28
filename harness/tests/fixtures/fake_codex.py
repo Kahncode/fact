@@ -23,9 +23,15 @@ import sys
 import time
 from pathlib import Path
 
-CALLS = (  # each model call's input, and the session's totals after it
-    ({"input_tokens": 10000}, {"input_tokens": 10000, "cached_input_tokens": 9000, "output_tokens": 50}),
-    ({"input_tokens": 14763}, {"input_tokens": 24763, "cached_input_tokens": 24448, "output_tokens": 122}),
+CALLS = (  # each model call's own counts, and the session's totals after it
+    (
+        {"input_tokens": 10000, "cached_input_tokens": 9800, "output_tokens": 50},
+        {"input_tokens": 10000, "cached_input_tokens": 9800, "output_tokens": 50},
+    ),
+    (
+        {"input_tokens": 14763, "cached_input_tokens": 14648, "output_tokens": 72},
+        {"input_tokens": 24763, "cached_input_tokens": 24448, "output_tokens": 122},
+    ),
 )
 
 

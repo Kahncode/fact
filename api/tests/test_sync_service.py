@@ -12,8 +12,7 @@ from fact.api.sync.due import due_projects
 from fact.api.sync.hold import Hold
 from fact.api.sync.renewal import TTL
 from fact.api.sync.run import SyncReport
-from fact.api.sync.service import look_once, pass_all, serve
-from fact.api.sync.temporal_monitor import check_temporal
+from fact.api.sync.service import TRACED, look_once, pass_all, serve
 from fastapi import FastAPI
 from sentry_stub import reporting
 from sqlalchemy import event
@@ -207,7 +206,6 @@ async def test_once_passes_every_project_due_or_not_and_says_when_one_was_held(a
 
 
 async def test_the_service_passes_what_is_due_and_ends_once_stopped(app: FastAPI, passes: Passes) -> None:
-    app.state.temporal = Temporal(health=True)
     await add_projects(app, "p")
     svc = service_of(app, Clock())
     serving = asyncio.create_task(serve(svc, grace=1))
@@ -219,30 +217,22 @@ async def test_the_service_passes_what_is_due_and_ends_once_stopped(app: FastAPI
     assert (await project_of(app, "p")).sync_holder is None
 
 
-class Temporal:
-    """`state.temporal` whose health check answers `health`: a bool, or the exception it raises."""
-
-    def __init__(self, health: bool | Exception) -> None:  # noqa: FBT001 - its one answer
-        self.health = health
-        self.service_client = self
-
-    async def client(self) -> Temporal:
-        return self
-
-    async def check_health(self) -> bool:
-        if isinstance(self.health, Exception):
-            raise self.health
-        return self.health
-
-
-@pytest.mark.parametrize(
-    ("health", "checked_in"), [(True, ["ok"]), (False, []), (RuntimeError("Temporal is unavailable"), [])]
-)
-async def test_the_service_checks_in_to_the_temporal_monitor_only_once_temporal_answered(
-    health: bool | Exception,  # noqa: FBT001 - parametrized
-    checked_in: list[str],
+async def test_each_pass_is_a_trace_of_its_own_with_its_queries_and_the_look_is_never_traced(
+    app: FastAPI, passes: Passes
 ) -> None:
-    with reporting() as sent:
-        await check_temporal(Temporal(health))
+    svc = service_of(app, Clock())
+    with reporting(traces_sample_rate=1.0, only_trace=TRACED) as idle:
+        await look_once(svc)
+    assert idle.spans == []
 
-    assert [(c["monitor_slug"], c["status"]) for c in sent.check_ins] == [("temporal", status) for status in checked_in]
+    await add_projects(app, "a", "b")
+    with reporting(traces_sample_rate=1.0, only_trace=TRACED) as sent:
+        await look_once(svc)
+        await drain(svc)
+
+    starts = {span["trace_id"]: span for span in sent.spans if span["is_segment"]}
+    assert sorted(span["attributes"]["project"]["value"] for span in starts.values()) == ["a", "b"]
+    queries = [span for span in sent.spans if not span["is_segment"]]
+    assert {span["trace_id"] for span in queries} == set(starts)
+    assert {span["attributes"]["sentry.op"]["value"] for span in queries} == {"db"}
+    assert sorted(passes.started) == ["a", "b"]

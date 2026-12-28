@@ -16,8 +16,8 @@ into Pi's `/skill:<skill> args`.
 Every line of Pi's stream is printed on stdout as it comes (the raw transcript), translated into fact's events and
 read into the result. A session that ends without calling `submit_answer` gets one corrective turn, the same session
 resumed with a prompt asking for the answer, then ends `no_answer`. Pi has no turn limit of its own: the harness counts
-`turn_end` and stops Pi at the request's `max_turns`. Its version is what `pi --version` says; the model that served
-the session is what its assistant messages name.
+`turn_end` and stops Pi at the request's `max_turns`. Its version is what `pi --version` says; the models that
+served the session are those its assistant messages say answered.
 """
 
 import os
@@ -242,6 +242,7 @@ def result_of(session: Session, now: datetime) -> HarnessResult:
     stream = session.stream
     end, message = session_end(session)
     usage = stream.usage()
+    models = stream.served.listed()
     session_id = stream.session_id or session.session_id
     return HarnessResult(
         end=end,
@@ -252,7 +253,8 @@ def result_of(session: Session, now: datetime) -> HarnessResult:
         usage=usage,
         turn_limit_reached=session.turn_limit_reached,
         limit_resets_at=limit_resets_at(message, now) if end == "rate_limited" else None,
-        served_model=stream.served_model,
+        served_model=models[0].model if models else None,
+        served_models=models,
         detail=(
             f"stop reason {stream.stop_reason}, {stream.turns} turns, peak context {usage.peak_context_tokens} tokens,"
             f" exit code {session.exit_code}{', after a corrective turn' if session.corrected else ''}"

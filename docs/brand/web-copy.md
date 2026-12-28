@@ -30,7 +30,7 @@ The glossary and patterns every human-facing text in the app draws from (`web/sr
 | **handoff note**, **instruction** | what a run leaves at its end for the next run of its task; text a person sends a running run's agent: the agent step running now gets it, else the next one | |
 | **project**, **home** | a registered home repository plus its `.fact/`; the repository that holds `.fact/` | repo |
 | **factory** | the running fact instance, only where a message names the machine side ("a factory problem") | server |
-| **cost / unknown cost** | known cost in USD; a cost the harness did not report is "unknown", never $0 | |
+| **cost / unknown cost** | known cost in USD; a cost neither reported nor estimated is "unknown", never $0 | |
 
 ## 3. Patterns
 

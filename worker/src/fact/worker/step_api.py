@@ -12,6 +12,7 @@ import asyncio
 import tempfile
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -22,6 +23,7 @@ from fact.core.enums import StepExecutor, StepStatus
 from fact.core.http_retry import RETRY_STATUSES
 from fact.core.logging import get_logger
 from fact.core.secrets import SecretsError
+from fact.core.served_models import ServedModel
 from fact.core.text_artifacts import compress_file, is_text, stored_text
 from fact.core.types import StepResult, Usage
 from fact.worker import presigned
@@ -41,7 +43,7 @@ def _now() -> datetime:
 
 
 def _usage_fields(usage: Usage) -> dict[str, Any]:
-    """Return the step's usage as reported; a cost nobody reported is sent as an explicit null, never 0."""
+    """Return the step's usage as its harness returned it; an unknown cost is sent as an explicit null, never 0."""
     return {
         "tokens_in": usage.tokens_in,
         "tokens_out": usage.tokens_out,
@@ -52,6 +54,38 @@ def _usage_fields(usage: Usage) -> dict[str, Any]:
         "turns": usage.turns,
         "peak_context_tokens": usage.peak_context_tokens,
     }
+
+
+@dataclass
+class StepRuntime:
+    """What ran behind an agent step's harness and model, as the harness reported it; sent with the step's outcome."""
+
+    harness_version: str | None = None
+    served_model: str | None = None  # the main model that answered
+    served_models: list[ServedModel] = field(default_factory=list)  # each one, the main first
+
+    def line(self, harness: str) -> str:
+        """Return the log's line saying what ran, each model with its calls when several answered; "" when unknown."""
+        if not self.harness_version and not self.served_model:
+            return ""
+        models = self.served_model or "(model unknown)"
+        if len(self.served_models) > 1:
+            models = ", ".join(f"{each.model} ({each.calls} calls)" for each in self.served_models)
+        return f"ran {harness} {self.harness_version or '(version unknown)'} on {models}"
+
+    def fields(self) -> dict[str, Any]:
+        """Return the step's fields that are known; a name too long for its column is left out."""
+        body: dict[str, Any] = {}
+        for name, value in (("harness_version", self.harness_version), ("served_model", self.served_model)):
+            if value is None:
+                continue
+            if len(value) > RUNTIME_MAX_CHARS:  # no version or model name: it would refuse the whole update
+                log.warning("report_skipped", what=f"step {name}", error=f"over {RUNTIME_MAX_CHARS} characters")
+                continue
+            body[name] = value
+        if self.served_models:
+            body["served_models"] = [each.model_dump(mode="json") for each in self.served_models]
+        return body
 
 
 class StepApi:
@@ -72,6 +106,7 @@ class StepApi:
         started: datetime,
         *,
         name: str | None = None,
+        provider: str | None = None,
     ) -> str | None:
         body = {
             "stage_id": stage_id,
@@ -82,6 +117,7 @@ class StepApi:
             "started_at": started.isoformat(),
             "harness": harness,
             "model": model,
+            "provider": provider,
             "machine_id": self._machine_id,
         }
         response = await self._send("create step", "POST", f"/runs/{run_id}/steps", json=body)
@@ -99,9 +135,8 @@ class StepApi:
         transcript_ref: str | None,
         started: datetime,
         *,
-        runtime: dict[str, str | None] | None = None,
+        runtime: StepRuntime,
     ) -> None:
-        """`runtime`: an agent step's harness version and served model; each sent when known and within its column."""
         body: dict[str, Any] = {
             "status": StepStatus.FINISHED,
             "outcome": result.outcome,
@@ -109,18 +144,12 @@ class StepApi:
             "ended_at": _now().isoformat(),
             **_usage_fields(result.usage),
             "outputs": result.outputs,
+            **runtime.fields(),
         }
         if log_ref is not None:
             body["log_ref"] = log_ref
         if transcript_ref is not None:
             body["transcript_ref"] = transcript_ref
-        for field, value in (runtime or {}).items():
-            if value is None:
-                continue
-            if len(value) > RUNTIME_MAX_CHARS:  # no version or model name: it would refuse the whole update
-                log.warning("report_skipped", what=f"step {field}", error=f"over {RUNTIME_MAX_CHARS} characters")
-                continue
-            body[field] = value
         await self._send("update step", "PATCH", f"/steps/{step_id}", json=body)
 
     async def send_inputs(

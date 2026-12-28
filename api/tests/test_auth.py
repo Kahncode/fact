@@ -33,7 +33,7 @@ from people import admin_cookie, cookie_headers
 from pydantic import SecretStr
 
 AGENT_DOCS = {"/docs/agents/{version}/", "/docs/agents/{version}/{page}"}
-PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks", *AGENT_DOCS}
+PUBLIC_PATHS = {"/health", "/health/factory", "/api/v1/version", "/api/v1/temporal/jwks", *AGENT_DOCS}
 MANY = 50  # fewer: the enumeration missed routes
 OTHER_CLASSES = {AuthClass.USER: ["runner"], AuthClass.RUNNER: ["cookie"], AuthClass.SERVICE: ["cookie", "runner"]}
 

@@ -10,9 +10,10 @@ command alone by the runner). A session whose login could not be refreshed, for 
 answer comes through `--output-schema`, in the strict form Codex's model needs (`fact.harness.codex.schema`); a session
 resumes with `codex exec resume <id>`. Nothing waits on an approval (`approval_policy="never"`): Codex's sandbox decides
 what a command may do. Every `--json` line is printed on stdout as it comes (the raw transcript), translated into
-fact's events, and read into the result. Codex reports tokens but no cost, so the cost stays unknown, and has no turn
-limit, so `max_turns` is not applied. Its version is what `codex --version` says, the model it ran on what the session's
-file records for its turns (`turn_context`): its `--json` events name neither.
+fact's events, and read into the result. Codex reports tokens but no cost, so fact estimates it from a price table
+(`fact.harness.codex.prices`), unknown for a model the table does not have. It has no turn limit, so `max_turns` is not
+applied. Its version is what `codex --version` says, the model it ran on what the session's file records for its turns
+(`turn_context`): its `--json` events name neither.
 
 Its sandbox mode is the value's own when its arguments name one (`--sandbox <mode>`, `-c sandbox_mode=<mode>`), else
 the step's permission mode when it is one of Codex's modes, else from its tools: a value listing them gets
@@ -207,7 +208,8 @@ async def run_codex(
         else None
     )
     events.write(MessageEvent(role="user", text=request.prompt))
-    tries = _Tries(command, schema_path, cwd, env, events, Collector(), EventTranslator(earlier), LoginRetries(login))
+    translator = EventTranslator(earlier, home)
+    tries = _Tries(command, schema_path, cwd, env, events, Collector(), translator, LoginRetries(login))
     try:
         code, stderr = await tries.run(request)
     except OSError as exc:

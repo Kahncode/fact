@@ -59,7 +59,7 @@ While the answer is written, the part of it that is the `reply` field is sent as
 
 A `result`'s totals are the session's, not the process's: a resumed session continues from the totals its transcript saved, and a live process adds each turn to them. A step records only what its own process counted, by summing each `result`'s `model_usage_since_last_result`, cost included.
 
-That field is Claude Code's own per-process figure, so nothing is estimated. Subtracting a baseline read from the session file would depend on an internal format, and a wrong baseline counts twice.
+That field is Claude Code's own per-process figure, so fact estimates nothing here. Subtracting a baseline read from the session file would depend on an internal format, and a wrong baseline counts twice.
 
 When a `result` lacks the field, a fresh session takes the final totals as its own. A resumed one, or a live turn, records the tokens of its own messages with no cost, marked partial.
 
@@ -153,19 +153,37 @@ The last agent message is the answer, so the final text is the message before it
 
 ### Events
 
-Each Codex item becomes one tool call and, once completed, one result: a command is `shell`, a file change `apply_patch`, an MCP call `<server>.<tool>`, a web search `web_search`. Its plan is a line of the step's log. A command Codex declined is a denied tool.
+Each Codex item becomes one tool call and, once completed, one result: a command is `shell`, a file change `apply_patch`, an MCP call `<server>.<tool>`, a web search `web_search`, a collaboration tool `collab.<tool>`. Its plan is a line of the step's log. A command Codex declined is a denied tool.
+
+Every item type of codex-cli 0.180.0 is translated or knowingly passed over (`harness/src/fact/harness/codex/stream.py`); one added later gives the `unknown` notice. For these Codex sends little more than a name:
+
+| Item | Becomes | Work the agent did |
+| --- | --- | --- |
+| `tool_call` of `exec` | Nothing: it wraps commands, file changes and other calls that are items of their own | Yes |
+| `tool_call` of another tool (`sleep`, `view_image`, ...) | A call named after the tool, its input and result empty. It may come only once completed | Yes |
+| `sub_agent_activity` `interacted`, `interrupted` | A call `collab.interacted` or `collab.interrupted`, empty too: Codex sends it in place of the call that messaged or interrupted a subagent | Yes |
+| `sub_agent_activity` `completed` | A log line: Codex does not say which subagent finished, so there is no task to name in a notice | Yes |
+| `function_call_output`, `hook_prompt` | A log line: they are given to the session, and Codex leaves out their text | No |
+
+Work the agent did decides what another try does after a login that could not be refreshed: it resumes the session, or starts over when there was none.
 
 An error gives a log line and a notice. One Codex retries itself is a warning, and a usage or rate limit says so. Codex sends no text deltas.
 
 ### Usage
-
-Codex reports tokens and no cost, so the cost stays unknown.
 
 Tokens come from the last completed turn. Its events give only totals, so turns (model calls) and peak context come from the `token_count` records of the session file. A count repeated unchanged is no new call.
 
 A resume appends to the session's file, and its totals are the whole thread's. The harness reads what the file held before it starts, counts only what comes after, and subtracts the earlier totals, so each step records its own usage.
 
 A session cut short records the tokens its file counted, marked partial.
+
+#### Codex's cost
+
+Codex reports tokens and no cost, so fact estimates it from OpenAI's Standard API prices, a table kept by hand (`harness/src/fact/harness/codex/prices.py`). Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
+
+Each `token_count` record is one model call, priced by its own counts (`last_token_usage`) on the model of the turn it is in (`turn_context`). Codex's input tokens include the cached ones and the cache writes, so what is left of them is priced as uncached input. A call over the model's long context limit is priced at the long rates throughout, which is why the calls are priced one by one and not from the totals.
+
+A resume prices only the records after the earlier ones, and a session cut short the calls it recorded. The cost is unknown without a session file, or once one call ran on a model that is not in the table. Nothing marks it as estimated, in the result, the database or the UI.
 
 Codex has no turn limit, so `max_turns` is not applied.
 
@@ -175,7 +193,7 @@ A session signed in with the subscription (an `auth.json` in its home) reports t
 
 They come from the `rate_limits` of the session file's `token_count` records, since the `--json` events carry none (seen with codex-cli 0.180.0). On a resume, only the records after the earlier ones count.
 
-A window is named by its length, never by its place: a plan with weekly windows alone gives the weekly one first. The plan's are `codex_five_hour` and `codex_weekly`; a limit Codex keeps apart, such as one model's, puts its id in the name (`codex_<id>_weekly`).
+A window is known by its length, never by its place: a plan with weekly windows alone gives the weekly one first. The result gives each its length in minutes, and the id of its limit when Codex keeps that apart from the plan's, such as one model's (`usage_windows.codex`, `core/src/fact/core/codex_usage.py`).
 
 ### How it ends
 
@@ -199,7 +217,9 @@ Codex declares no `instructions` and reports no commands: its interactive step g
 
 ## Pi
 
-`pi(provider=, model=)` runs `fact-harness pi`. Both are required: `--provider` needs a model, and a step should say what it runs. It drives `pi --mode json`.
+`pi()` runs `fact-harness pi` on OpenRouter's router for coding agents, `openrouter/auto-code`; `pi(provider=, model=)` names another. One without the other is a `TypeError`: `--provider` needs a model, and a step should say what it runs. It drives `pi --mode json`.
+
+The value names its provider (`Harness.provider`), which the step records. `--provider openrouter --model openrouter/auto-code` finds the router: Pi 1.11 lists it under that whole id, and tries the whole id before a fuzzy match on `auto-code`.
 
 ### Sign-in and permissions
 
@@ -232,6 +252,8 @@ Pi has no turn limit of its own. The harness counts its turns and stops it at `m
 ### Usage
 
 Each step sums every model call of its own processes: tokens in include cache reads and writes, and the cost is what Pi reports. Peak context is the largest input of one call.
+
+The same calls are also summed per model that answered (`fact.harness.pi.served_models`). A message's `model` is the one asked for, and its `responseModel` the one that answered, set only when the two differ. A call that failed or was stopped before any answer counts for no model, since its message names only the one asked for, which may be a router.
 
 ### How it ends
 

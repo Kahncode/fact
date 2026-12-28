@@ -1,8 +1,8 @@
 """
 A project's daily budget (`runner-pools.md`, Budgets): what it spent since 00:00 UTC, and whether that holds it.
 
-What counts is the cost its runs' steps reported, by the day their step ended, dry, scoring and benchmark runs
-included. A step whose cost is unknown (NULL, `docs/adr/2026-11-27-unknown-cost-is-null.md`) adds nothing and is
+What counts is the cost of its runs' steps, an estimated one included, by the day their step ended, dry, scoring and benchmark runs
+included. A step whose cost is unknown (NULL) adds nothing and is
 counted apart. It is read from state on each read and never stored (`fact.api.budgets`): at `WARN_SHARE` of the budget
 the project's Inbox gets one warning a day, at the budget the project is held until the next 00:00 UTC (`DaySpend.held`)
 by the same rule as a paused pool (`fact.core.pool_pause.PoolPause.holds`), unless an admin lifted it for today.

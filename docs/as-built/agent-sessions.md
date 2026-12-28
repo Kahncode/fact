@@ -6,7 +6,7 @@ Sessions run through `AgentSteps.session` (`sdk/src/fact/sdk/agents.py`), for th
 
 ## Choosing the harness
 
-A harness is a value in the project's code: `claude_code(...)`, `codex(...)`, `pi(...)`, or `harness(...)` for a project's own program. It names the command, its environment, arguments, model, tools and capabilities.
+A harness is a value in the project's code: `claude_code(...)`, `codex(...)`, `pi(...)`, or `harness(...)` for a project's own program. It names the command, its environment, arguments, model, provider, tools and capabilities. The provider is only recorded and shown on the step; `pi()` also passes it to Pi, as the argument `--provider`.
 
 A call's harness wins (`await self.implement(harness=codex())`, on `Agent`, `Checks` and `ChangeSet`), for the sessions that call starts alone ([workflows.md](workflows.md)). Then comes the step's own harness (`Agent(harness=)`, `Interactive(harness=)`, `converse(harness=)`), then the workflow class's `harness`, then `fact.sdk.step_defaults.HARNESS`, which is Claude Code on sonnet.
 
@@ -83,7 +83,7 @@ An exit code cannot tell finished work from an explanation of why it could not b
 
 The step's row holds its inputs: harness, model, prompt name, template, the context values whole, and the session it resumed. The prompt sent is the artifact `prompt.md`. A person's instructions are a field of their own.
 
-The row also holds the harness version and the model that served the session, as the agent's CLI reported them.
+The row also holds the provider the harness value names, and what the agent's CLI reported: the harness version, the main model that answered, and each model that answered with its calls, tokens and cost when the harness tells them apart ([the columns](database.md)).
 
 ## Running the session
 
@@ -156,7 +156,7 @@ A shell step has no session to resume: at its limit it ends `stopped_by_monitor`
 
 ## Usage
 
-A step records only what its harness reported: tokens, cost, turns and peak context. Usage is never estimated, and an unknown cost is NULL, never 0. Why: [Unknown cost is NULL](../adr/2026-11-27-unknown-cost-is-null.md).
+A step records what its harness returned: tokens, cost, turns and peak context. A cost the agent reported is kept as reported, Codex's is [estimated](harness-adapters.md#codexs-cost), and an unknown one is NULL, never 0. Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 
 A step records what its own process consumed, not a resumed session's running total, so the sum over a run's steps is what was consumed. A step that was cancelled or crashed keeps the last usage its events reported.
 

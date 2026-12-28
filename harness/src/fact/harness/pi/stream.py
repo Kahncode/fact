@@ -2,9 +2,9 @@
 Pi's JSON event stream (`pi --mode json`), read into fact's events and the session's result.
 
 Each line is one Pi event. The session header (`type: session`) gives the session id; an assistant `message_end`
-gives the agent's text and that model call's usage (tokens, cache reads and writes, cost in USD, as Pi reports them);
-`tool_execution_start` and `tool_execution_end` give the tool calls and their results; each `turn_end` is a turn; the
-model each assistant message names is the one that served it (the last one kept). The
+gives the agent's text, that model call's usage (tokens, cache reads and writes, cost in USD, as Pi reports them) and
+the model that answered it (`fact.harness.pi.served_models`);
+`tool_execution_start` and `tool_execution_end` give the tool calls and their results; each `turn_end` is a turn. The
 answer is the `details` of the last `submit_answer` call that did not fail (`fact.harness.pi.extension`).
 
 Pi retries a transient provider error itself (`auto_retry_start`); one it gives up on ends the session with an
@@ -36,6 +36,7 @@ from fact.core.model_columns import as_utc
 from fact.core.types import Usage
 from fact.harness.notices import UnknownTypes
 from fact.harness.pi.extension import SUBMIT_TOOL
+from fact.harness.pi.served_models import ServedModels, summed
 from pydantic import BaseModel
 
 # A refused or missing credential, in the provider's words or Pi's ("No API key found for openrouter")
@@ -131,6 +132,20 @@ def _int(usage: dict[str, Any], key: str) -> int:
     return int(value) if isinstance(value, int | float) else 0
 
 
+def _call_usage(usage: dict[str, Any]) -> Usage:
+    """One model call's usage; `tokens_in` is every prompt token: Pi's `input` (uncached) plus cache reads and writes."""
+    cache_read, cache_write = _int(usage, "cacheRead"), _int(usage, "cacheWrite")
+    cost = usage.get("cost")
+    total = cost.get("total") if isinstance(cost, dict) else None
+    return Usage(
+        tokens_in=_int(usage, "input") + cache_read + cache_write,
+        tokens_out=_int(usage, "output"),
+        cache_read_tokens=cache_read,
+        cache_write_tokens=cache_write,
+        cost_usd=float(total) if isinstance(total, int | float) else None,
+    )
+
+
 class Stream:
     """
     What a session's events said, kept across every Pi process of the session (the corrective turn's too).
@@ -146,9 +161,8 @@ class Stream:
         self.final_message = ""
         self.stop_reason = "no_message"  # the last assistant message's `stopReason`
         self.error = ""  # the last assistant message's `errorMessage`, when it ended in error
-        self.served_model: str | None = None  # the model the last assistant message naming one names
-        self._tokens = {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
-        self._cost: float | None = None
+        self.served = ServedModels()
+        self._total = Usage()  # every model call's tokens and cost summed
         self._peak: int | None = None
         self._announced: str | None = None
         self._unknown = UnknownTypes("Pi")
@@ -197,19 +211,14 @@ class Stream:
             self.final_message = text
             out.append(MessageEvent(role="assistant", text=text))
         self.stop_reason = str(message.get("stopReason") or "unknown")
-        if isinstance(model := message.get("model"), str) and model:
-            self.served_model = model
         error = message.get("errorMessage")
         self.error = error if self.stop_reason == "error" and isinstance(error, str) else ""
         if isinstance(usage := message.get("usage"), dict):
             self.calls += 1
-            for key in self._tokens:
-                self._tokens[key] += _int(usage, key)
-            context = _int(usage, "input") + _int(usage, "cacheRead") + _int(usage, "cacheWrite")
-            self._peak = max(self._peak or 0, context)
-            cost = usage.get("cost")
-            if isinstance(cost, dict) and isinstance(total := cost.get("total"), int | float):
-                self._cost = (self._cost or 0.0) + float(total)
+            call = _call_usage(usage)
+            self.served.add(message, call)
+            self._total = summed(self._total, call)
+            self._peak = max(self._peak or 0, call.tokens_in)
             out.append(UsageEvent(usage=self.usage(partial=True)))
         return out
 
@@ -227,19 +236,10 @@ class Stream:
         """
         Return the session's usage: every model call's tokens and cost summed, turns from `turn_end`.
 
-        `tokens_in` counts every prompt token: Pi's `input` (uncached) plus cache reads and writes. A session that
-        made no model call never ran: `Usage()`.
+        A session that made no model call never ran: `Usage()`.
         """
         if not self.calls:
             return Usage()
-        cache_read, cache_write = self._tokens["cacheRead"], self._tokens["cacheWrite"]
-        return Usage(
-            tokens_in=self._tokens["input"] + cache_read + cache_write,
-            tokens_out=self._tokens["output"],
-            cache_read_tokens=cache_read,
-            cache_write_tokens=cache_write,
-            cost_usd=self._cost,
-            partial=partial,
-            turns=self.turns,
-            peak_context_tokens=self._peak,
+        return self._total.model_copy(
+            update={"partial": partial, "turns": self.turns, "peak_context_tokens": self._peak}
         )

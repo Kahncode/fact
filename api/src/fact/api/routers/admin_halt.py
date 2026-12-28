@@ -23,7 +23,8 @@ from fact.api.auth.policy import factory_admin
 from fact.api.authors import LOCAL_AUTHOR, author_of
 from fact.api.deps import get_session
 from fact.api.factory_halt import HALT_REASON_MAX_CHARS, HaltOut
-from fact.api.routers.human import run_handle, touch
+from fact.api.human_touches import touch
+from fact.api.routers.human import run_handle
 from fact.api.scheduler import start_all
 from fact.core.enums import OPEN_RUN_STATUSES
 from fact.core.logging import get_logger

@@ -140,7 +140,7 @@ Workflow code reads an experiment only with `await self.experiment(name)`, where
 
 No activity, harness or helper reads a run's experiments; the workflow passes a step what it needs, such as a harness for its call (`await self.implement(harness=codex())`).
 
-A base's files may read an experiment. In a project that does not declare it, `self.experiment` returns None and records no exposure, so it never shows in that project's Experiments view; one declared and then deleted still shows as ended from its earlier exposures. fact's own `standard` reads `coder` (`.fact/project.yaml`): its `codex` and `pi` variants, at probability 0, run implement, the checks' fixes, address and every session of `ship` on Codex or on Pi with GLM, and review and learn stay on the workflow's harness ([standard workflow](standard-workflow.md)).
+A base's files may read an experiment. In a project that does not declare it, `self.experiment` returns None and records no exposure, so it never shows in that project's Experiments view; one declared and then deleted still shows as ended from its earlier exposures. fact's own `standard` reads `coder` (`.fact/project.yaml`): its `codex_sol`, `codex_astra` and `pi` variants, at probability 0, run implement, the checks' fixes, address and every session of `ship` on Codex with the model their payload names, or on Pi with OpenRouter's coding router, and review and learn stay on the workflow's harness ([standard workflow](standard-workflow.md)).
 
 A run without a `coder` variant then reads one experiment on Sonnet writing the code, chosen by its complexity, so each counts only its own runs:
 

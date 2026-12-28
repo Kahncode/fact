@@ -2,7 +2,7 @@
 
 from collections.abc import Collection
 
-from fact.api.routers.run_outputs import outputs_by_run
+from fact.api.run_outputs import outputs_by_run
 from fact.api.task_chat_runs import last_work_runs, open_chat_runs, task_run
 from fact.api.task_run_waits import run_waits
 from fact.api.task_schemas import TaskRun

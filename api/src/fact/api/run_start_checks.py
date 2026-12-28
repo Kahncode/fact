@@ -1,4 +1,4 @@
-"""What a start checks before it runs a task (`fact.api.routers.run_start`): the scheduler's refusals and the workflow."""
+"""What a start checks before it runs a task (`fact.api.start_task`): the scheduler's refusals and the workflow."""
 
 from dataclasses import replace
 

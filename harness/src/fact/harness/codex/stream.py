@@ -6,6 +6,10 @@
 `turn.completed` carries the session's usage, `turn.failed` and `error` what stopped it. With `--output-schema` the
 final agent message is the structured answer, as JSON.
 
+A `tool_call` item is an attempt Codex tells nothing of but the tool's name, so its call and result are empty. `exec`
+is passed over: it runs a script whose commands, file changes and other calls are items of their own. A
+`sub_agent_activity` stands in for the call that messaged or interrupted a subagent, so it is a call too.
+
 `error`, an `error` item and `turn.failed` are each a progress line and a notice: a reconnect Codex makes itself is an
 `api_retry` warning, a usage or rate limit (`LIMIT_RE`, as `rate_limited` reads it) a `rate_limit` error, anything else
 a failed request (`api_retry`, `error`). An event or item type not read here is an `unknown` notice, once per type.
@@ -13,6 +17,7 @@ a failed request (`api_retry`, `error`). An event or item type not read here is 
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 from fact.core.harness_protocol import (
@@ -25,7 +30,8 @@ from fact.core.harness_protocol import (
     ToolResultEvent,
     UsageEvent,
 )
-from fact.harness.codex.sessions import Earlier, since, tokens
+from fact.core.types import Usage
+from fact.harness.codex.sessions import Earlier, rollout_usage, session_file, since, tokens
 from fact.harness.notices import UnknownTypes
 from pydantic import BaseModel
 
@@ -44,11 +50,14 @@ EVENT_TYPES = frozenset(
 )
 ITEM_TYPES = frozenset(
     {"agent_message", "reasoning", "command_execution", "file_change", "mcp_tool_call", "collab_tool_call"}
-    | {"web_search", "todo_list", "error"}
+    | {"web_search", "todo_list", "error", "tool_call", "function_call_output", "hook_prompt", "sub_agent_activity"}
 )
-WORK_ITEMS = ITEM_TYPES - {"reasoning", "todo_list", "error"}  # what the agent wrote or did
+# What the agent wrote or did, `exec` and a subagent's end included: a function's output and a hook's prompt are given
+# to the session, not done by it
+WORK_ITEMS = ITEM_TYPES - {"reasoning", "todo_list", "error", "function_call_output", "hook_prompt"}
 SHELL = "shell"  # the tool name of a command Codex ran
 APPLY_PATCH = "apply_patch"  # the tool name of the file changes Codex made
+EXEC = "exec"  # the `tool_call` that wraps the calls of a script, each an item of its own
 
 
 class Collector:
@@ -92,11 +101,14 @@ class EventTranslator:
     Turns each Codex event into fact's events, a tool call once however many times its item is reported.
 
     A `turn.completed`'s usage is the thread's whole: on a resume, its `usage` event is that less what the session's
-    file held before (`earlier`), so a step cut short records only this invocation's tokens.
+    file held before (`earlier`), so a step cut short records only this invocation's tokens. Its cost is estimated from
+    the session's file in the Codex home `home`, unknown without one.
     """
 
-    def __init__(self, earlier: Earlier | None = None) -> None:
+    def __init__(self, earlier: Earlier | None = None, home: Path | None = None) -> None:
         self._earlier = earlier
+        self._home = home
+        self._session_id: str | None = None
         self._called: set[str] = set()
         self._done: set[str] = set()
         self._unknown = UnknownTypes("Codex")
@@ -117,10 +129,11 @@ class EventTranslator:
     def _session(self, event: dict[str, Any], kind: str) -> list[BaseModel]:
         """Return the events of what happened to the session: its id, a turn's usage or failure, an error."""
         if kind == "thread.started" and isinstance(tid := event.get("thread_id"), str):
+            self._session_id = tid
             return [SessionEvent(session_id=tid)]
         if kind == "turn.completed" and isinstance(usage := event.get("usage"), dict):
-            own = since(usage, self._earlier)
-            return [UsageEvent(usage=tokens(own)), ProgressEvent(text=f"turn completed: {_usage_line(own)}")]
+            own = tokens(since(usage, self._earlier)).model_copy(update={"cost_usd": self._cost()})
+            return [UsageEvent(usage=own), ProgressEvent(text=f"turn completed: {_usage_line(own)}")]
         if kind == "turn.failed":
             error = event.get("error")
             message = str(error.get("message") if isinstance(error, dict) else error)
@@ -129,6 +142,12 @@ class EventTranslator:
             message = str(event.get("message"))
             return [ProgressEvent(text=f"error: {message}"), _error_notice(message)]
         return []
+
+    def _cost(self) -> float | None:
+        if self._home is None or self._session_id is None:
+            return None
+        recorded = rollout_usage(session_file(self._home, self._session_id), self._earlier)
+        return recorded.cost_usd if recorded is not None else None
 
     def _item(self, item: dict[str, Any], *, completed: bool) -> list[BaseModel]:
         item_id = str(item.get("id") or "")
@@ -141,6 +160,8 @@ class EventTranslator:
             return [ProgressEvent(text=f"error: {message}"), _error_notice(message)] if completed else []
         if kind == "todo_list":
             return [] if completed else [ProgressEvent(text=_plan(item))]
+        if (line := _log_line(item)) is not None:
+            return [ProgressEvent(text=line)] if completed else []
         call = _call(item)
         if call is None:
             return []
@@ -164,8 +185,25 @@ def _error_notice(message: str, *, failed: bool = False) -> NoticeEvent:
     return NoticeEvent(notice_type="api_retry", severity="error", text=f"{prefix}: {message}")
 
 
+def _log_line(item: dict[str, Any]) -> str | None:
+    """
+    Return the step's log line of an item that is neither a call nor a message, None for any other.
+
+    No transcript event fits these: Codex leaves out the text of a function's output and of a hook's prompt, and does
+    not say which subagent finished, which a `background_task` notice has to name.
+    """
+    item_type = item.get("type")
+    if item_type == "function_call_output":
+        return f"the session was given the output of {item.get('name')}"
+    if item_type == "hook_prompt":
+        return "a hook gave the session a prompt"
+    if item_type == "sub_agent_activity" and item.get("kind") == "completed":
+        return "a subagent finished"
+    return None
+
+
 def _call(item: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
-    """Return a tool item's name and input, or None when the item is no tool call (reasoning)."""
+    """Return a tool item's name and input, or None when the item is no call of its own (reasoning, `exec`)."""
     kind = item.get("type")
     if kind == "command_execution":
         return SHELL, {"command": item.get("command")}
@@ -178,7 +216,16 @@ def _call(item: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
         return f"collab.{item.get('tool')}", {"prompt": item.get("prompt"), "to": item.get("receiver_thread_ids")}
     if kind == "web_search":
         return "web_search", {"query": item.get("query")}
-    return None
+    name = _bare_name(item)
+    return None if name is None else (name, {})
+
+
+def _bare_name(item: dict[str, Any]) -> str | None:
+    """Return the name of a call Codex sends without input, output or status; None for `exec` and any other item."""
+    item_type = item.get("type")
+    if item_type == "tool_call" and item.get("tool") != EXEC:
+        return str(item.get("tool"))
+    return f"collab.{item.get('kind')}" if item_type == "sub_agent_activity" else None
 
 
 def _result(item_id: str, item: dict[str, Any]) -> ToolResultEvent:
@@ -199,7 +246,9 @@ def _result(item_id: str, item: dict[str, Any]) -> ToolResultEvent:
         return ToolResultEvent(id=item_id, output=_text(content), is_error=status == "failed")
     if kind == "web_search":
         return ToolResultEvent(id=item_id, output=_text(item.get("results")))
-    return ToolResultEvent(id=item_id, output=json.dumps(item.get("agents_states") or {}), is_error=status == "failed")
+    # any other call but a collaboration tool's came with neither an output nor a status (`_bare_name`)
+    output = json.dumps(item.get("agents_states") or {}) if kind == "collab_tool_call" else ""
+    return ToolResultEvent(id=item_id, output=output, is_error=status == "failed")
 
 
 def _text(content: Any) -> str:  # noqa: ANN401 - MCP content blocks, search results
@@ -216,9 +265,9 @@ def _plan(item: dict[str, Any]) -> str:
     return "plan: " + "; ".join(f"[{'x' if s.get('completed') else ' '}] {s.get('text')}" for s in steps)
 
 
-def _usage_line(usage: dict[str, Any]) -> str:
-    u = tokens(usage)
-    return f"{u.tokens_in} tokens in ({u.cache_read_tokens} cached), {u.tokens_out} out, cost unknown"
+def _usage_line(usage: Usage) -> str:
+    cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:.4f}"
+    return f"{usage.tokens_in} tokens in ({usage.cache_read_tokens} cached), {usage.tokens_out} out, cost {cost}"
 
 
 def parse_line(line: str) -> dict[str, Any] | None:
