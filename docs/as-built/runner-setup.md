@@ -56,7 +56,7 @@ It removes the entry first, then revokes the token, and only then drops its vari
 
 `leave` keeps the pool's env file and its own Codex login, which a person gave.
 
-`fact runner status` shows the service, the machine's slots, the usage reserves of each harness signed in with a subscription, and per pool whether it is connected, its runs, how each harness signs in, with the command that fixes a missing one, the secrets its project's scripts name and the machine lacks, with the files to set them in, and for a `docker` pool how Docker runs, with the steps to take when it is a system daemon or cannot apply a limit. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
+`fact runner status` shows the service, the machine's slots, the usage reserves of each harness signed in with a subscription, how Docker runs when a pool is `docker`, with the steps to take when it is a system daemon or cannot apply a limit, and how each harness signs in, with the command that fixes a missing one. These are the machine's, so they are said once. Per pool it shows whether it is connected, its runs, the secrets its project's scripts name and the machine lacks, with the files to set them in, and a harness's sign-in only when it differs from most pools', as with a key of the pool's own. It reads the newest heartbeat on disk the API took, the advertising generation's, which counts the whole machine, as no API route gives a runner its own connection.
 
 When the API refuses the runner's calls (401 or 403), `status` says so on the pool's line, with the API's reason: the runner writes it with its heartbeat, or at a start that fails for it.
 

@@ -112,9 +112,9 @@ def test_a_limit_docker_cannot_apply_is_named_with_its_commands(person: Person, 
 @pytest.mark.usefixtures("api", "home")
 def test_status_says_how_docker_runs_and_how_to_leave_a_system_daemon(machine: dict[str, str | None]) -> None:
     _run(*JOIN, "--yes")
-    assert "  Docker: rootless" in _run("runner", "status").splitlines()
+    assert "Docker: rootless" in _run("runner", "status").splitlines()
 
     machine["docker"] = docker_info()  # its owner changed Docker since
     status = _run("runner", "status")
-    assert "  Docker: a system daemon" in status
+    assert "Docker: a system daemon" in status
     assert prepare_server(getpass.getuser()) in status

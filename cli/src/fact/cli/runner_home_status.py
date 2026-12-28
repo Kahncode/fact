@@ -2,6 +2,7 @@
 
 import json
 import time
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -63,11 +64,11 @@ def error_reports(data: dict[str, Any]) -> str:
     """Whether the runner reports fact's own bugs to the factory's Sentry: on unless `sentry.report_errors` is false."""
     if (data.get("sentry") or {}).get("report_errors", True) is False:
         return "off (sentry.report_errors: false)"
-    return "on (fact's own bugs, to the factory's Sentry when it has one; `sentry.report_errors: false` turns them off)"
+    return "on"
 
 
 def status_lines(home: Home, now: datetime | None = None, *, service: ServiceState | None = None) -> list[str]:
-    """Return what `fact runner status` prints: the home, the service, the runner, its usage reserves and error reports, each pool, Docker."""
+    """Return what `fact runner status` prints: what the machine's pools share, once, then each pool with what is its own."""
     data = home.read()
     entries = home.entries(data)
     running = runner_running(home.data_dir)
@@ -85,35 +86,60 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
     beats = heartbeats(home.data_dir, now or datetime.now(UTC)) if running else []
     in_docker = any(entry.get("type", "docker") == "docker" for entry in entries)
     docker = machine_size.docker() if in_docker else None
+    if in_docker:
+        lines.append(f"Docker: {runner_docker.described(docker)}")
+    held = {entry.get("pool", "?"): _held(beats, entry.get("pool", "?")) for entry in entries}
+    shared = _shared_sign_ins([seen.get("harness_sign_ins", {}) for seen, _ in held.values() if seen])
+    lines += _sign_in_lines(shared, home.configure)
     for entry in entries:
-        pool = entry.get("pool", "?")
-        # the newest heartbeat the API took, as the API holds it: the one generation advertising counts the machine
-        listing = [(b, p) for b in beats for p in b.get("pools", []) if p.get("pool") == pool]
-        refused = listing[0][0].get("refused") if listing else None  # why the API refused the newest, if it did
-        seen = [] if refused else [p for b, p in listing if b.get("ok")][:1]
-        runs = sorted({r for p in seen for r in p.get("runs", [])})
-        why = f" (the API refuses this runner's calls: {refused})" if refused else ""
-        lines.append(
-            f"{pool}: {'connected' if seen else 'not connected'}{why}, {entry.get('type', 'docker')}, "
-            f"{len(runs)} run(s){': ' + ', '.join(runs) if runs else ''}"
-        )
-        if entry.get("type", "docker") == "docker":
-            lines.append(f"  Docker: {runner_docker.described(docker)}")
-        if home.token(entry) is None:
-            lines.append(f"  no token: {entry.get('token_env') or 'token_env'} is not in {home.dotenv}")
-        lines += [line for p in seen for line in _sign_in_lines(p.get("harness_sign_ins", {}), home.configure)]
-        if lacking := sorted({name for p in seen for name in p.get("script_secrets_missing", [])}):
-            alone = "" if home.dev else f", or in {pool_env_file(home.folder, pool)} for this pool alone"
-            where = f"set it in {home.dotenv}{alone}"
-            lines.append(f"  Script secrets missing: {', '.join(lacking)} ({where})")
+        lines += _pool_lines(home, entry, *held[entry.get("pool", "?")], shared)
     return [*lines, *(runner_docker.status_notices(docker, any_docker=home.dev) if in_docker else [])]
 
 
+def _held(beats: list[dict[str, Any]], pool: str) -> tuple[dict[str, Any] | None, str | None]:
+    """
+    Return what the newest heartbeat the API took says of `pool`, and why the API refused the newest one, if it did.
+
+    The newest it took is the one the API holds: the one generation advertising counts the machine.
+    """
+    listing = [(b, p) for b in beats for p in b.get("pools", []) if p.get("pool") == pool]
+    if listing and (refused := listing[0][0].get("refused")):
+        return None, refused
+    return next((p for b, p in listing if b.get("ok")), None), None
+
+
+def _pool_lines(
+    home: Home, entry: dict[str, Any], seen: dict[str, Any] | None, refused: str | None, shared: dict[str, str]
+) -> list[str]:
+    """Return a pool's line, then only what is its own: a missing token or secret, a sign-in unlike the `shared` one."""
+    pool = entry.get("pool", "?")
+    said = seen or {}
+    runs = sorted(set(said.get("runs", [])))
+    why = f" (the API refuses this runner's calls: {refused})" if refused else ""
+    connected = "connected" if seen is not None else f"not connected{why}"
+    listed = f": {', '.join(runs)}" if runs else ""
+    lines = [f"{pool}: {connected}, {entry.get('type', 'docker')}, {len(runs)} run(s){listed}"]
+    if home.token(entry) is None:
+        lines.append(f"  no token: {entry.get('token_env') or 'token_env'} is not in {home.dotenv}")
+    own = {h: how for h, how in said.get("harness_sign_ins", {}).items() if how != shared.get(h)}
+    lines += [f"  {line}" for line in _sign_in_lines(own, home.configure)]
+    if lacking := sorted(set(said.get("script_secrets_missing", []))):
+        alone = "" if home.dev else f", or in {pool_env_file(home.folder, pool)} for this pool alone"
+        lines.append(f"  Script secrets missing: {', '.join(lacking)} (set it in {home.dotenv}{alone})")
+    return lines
+
+
+def _shared_sign_ins(sign_ins: list[dict[str, str]]) -> dict[str, str]:
+    """Return how each harness signs in for most pools: a pool with a sign-in of its own may differ."""
+    harnesses = dict.fromkeys(h for held in sign_ins for h in held)
+    return {h: Counter(held[h] for held in sign_ins if h in held).most_common(1)[0][0] for h in harnesses}
+
+
 def _sign_in_lines(sign_ins: dict[str, str], configure: str) -> list[str]:
-    """Return how each harness signs in for a pool, one line each, with the command that fixes a missing one."""
+    """Return how each harness signs in, one line each, with the command that fixes a missing one."""
     names = {h.id: h.name for h in HARNESSES}
     fix = f" (`{configure}` signs it in)"
-    return [f"  {names.get(h, h)}: {how}{fix if how == 'missing' else ''}" for h, how in sign_ins.items()]
+    return [f"{names.get(h, h)}: {how}{fix if how == 'missing' else ''}" for h, how in sign_ins.items()]
 
 
 def wait_stopped(folder: Path, *, timeout_s: float = STOP_WAIT_S) -> bool:
