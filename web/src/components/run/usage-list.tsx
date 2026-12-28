@@ -28,9 +28,10 @@ function nameOf(row: StepRow | RouteRow): string {
   return `${row.label}${attempt}${row.usage.partial ? " (cut short)" : ""}`;
 }
 
-/** What ran it, on the muted line: a step's harness and model, or what ran under them. */
+/** What ran it, on the muted line: a step's harness and model with what its row notes of the models, or what a route's row says. */
 function routeOf(row: StepRow | RouteRow): string | null {
-  return "label" in row ? row.usage.route || null : row.ran;
+  if (!("label" in row)) return row.ran;
+  return [row.usage.route, row.note].filter(Boolean).join(" · ") || null;
 }
 
 function Item({ row }: { row: StepRow | RouteRow }) {

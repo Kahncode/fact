@@ -42,7 +42,7 @@ export const LIMITS = {
   RunnerRefusal: { dedupe_key: 300, title: 300 },
   RunnerResolve: { dedupe_key: 300 },
   SessionIn: { choice: 100, message: 16000 },
-  StepCreate: { machine_id: 200, name: 100 },
+  StepCreate: { machine_id: 200, name: 100, provider: 100 },
   StepUpdate: { harness_version: 100, served_model: 100 },
   StopIn: { reason: 4000 },
   "VersionRepositories-Input": { config_version: 64 },

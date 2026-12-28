@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.36.0: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.38.0: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -212,12 +212,13 @@ Enum where members are also (and must be) strings
 ## `Harness`
 
 ```python
-class Harness(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None, sign_ins: tuple[fact.core.harness_spec.Secret | fact.core.harness_spec.LoginFile, ...] = ()) -> None
+class Harness(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, provider: typing.Annotated[str | None, MinLen(min_length=1), MaxLen(max_length=100)] = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset(), label: str | None = None, icon: typing.Annotated[str | None, _PydanticGeneralMetadata(pattern='^[a-z][a-z0-9-]*$')] = None, sign_ins: tuple[fact.core.harness_spec.Secret | fact.core.harness_spec.LoginFile, ...] = ()) -> None
 ```
 
 One harness value: `command` (an argument list) run in the sandbox by the harness protocol, with `environment`.
 
-`arguments` are added to the agent CLI's own, `model` is the model it asks for (None: its default), `tools` are the
+`arguments` are added to the agent CLI's own, `model` is the model it asks for (None: its default), `provider` who
+serves it, recorded and shown on the step (None: nothing said; it changes nothing the harness runs), `tools` are the
 only tools its sessions get (empty: every tool), and `capabilities` what it declares it can do (`resume`). `label`
 and `icon` say how a chat's model picker shows it ("Claude Code", `claude`); None: its name, and a generic icon.
 `sign_ins` are the ways it can sign in, the preferred (a subscription) first: a session uses the first the machine
@@ -655,10 +656,12 @@ Return what the analysis agent reads about the comparison, as markdown.
 ## `harness`
 
 ```python
-def harness(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None, sign_ins: Iterable[Secret | LoginFile] = ()) -> Harness
+def harness(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, provider: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None, sign_ins: Iterable[Secret | LoginFile] = ()) -> Harness
 ```
 
 Return a harness of your own: `command` runs in the sandbox by the harness protocol (`fact.core.harness_protocol`).
+
+`provider` names who serves `model`, which the step records and shows beside it; the command is not told.
 
 `label` and `icon` are how a chat's model picker shows it (`Interactive(choices=...)`): its name and a generic icon
 when unset; `icon` names one the UI draws (`claude`, `openai`), an unknown name the generic one.
@@ -675,10 +678,14 @@ the variable of its name, and the others empty. A secret of `env` is always need
 ## `pi`
 
 ```python
-def pi(*, provider: str, model: str, tools: Iterable[str] = (), args: Iterable[str] = (), env: Mapping[str, str | Secret] | None = None) -> Harness
+def pi(*, provider: str | None = None, model: str | None = None, tools: Iterable[str] = (), args: Iterable[str] = (), env: Mapping[str, str | Secret] | None = None) -> Harness
 ```
 
 Return Pi, the harness fact ships as `fact-harness pi`, on `provider`'s `model` (Pi's names: `openrouter`, ...).
+
+With neither, it runs `openrouter/auto-code` on `openrouter`: OpenRouter's router for coding agents, which picks a
+model for each request within the models and the cost tier set in the OpenRouter account. One without the other is a
+`TypeError`.
 
 `tools` are the only tools its sessions get, in Pi's names (`read`, `grep`, `find`, `ls`, `edit`, `write`, `bash`);
 empty, Pi's defaults. `env` is added to its own: for a provider in `PI_PROVIDER_KEYS` the key Pi reads, as the

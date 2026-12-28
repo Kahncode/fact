@@ -52,17 +52,23 @@ classify:
     - "scripts/deploy_choice.py"
     - "scripts/deploy_repository.py"
     - "scripts/deploy_schedule.py"
-# Experiments (docs/spec/experiments.md): `coder` writes the code on another harness than Claude Code, its variants'
-# harnesses in .fact/workflows/standard.py (CODERS). At probability 0 no run is assigned one: a person forces a variant
-# (Compare, or Run on a task) once the runner holds its key (CODEX_API_KEY, OPENROUTER_API_KEY). A run without a `coder`
-# variant reads the Sonnet experiment of its complexity: `sonnet_coder` (trivial, standard) or `sonnet_coder_complex`.
+# Experiments (docs/spec/experiments.md): `coder` writes the code on another harness than Claude Code, which
+# .fact/workflows/standard.py picks: Codex on the model of the variant's payload, or Pi. At probability 0 no run is
+# assigned one: a person forces a variant (Compare, or Run on a task) once the runner can sign in to its harness (Codex's
+# login or CODEX_API_KEY, OPENROUTER_API_KEY for Pi). A run without a `coder` variant reads the Sonnet experiment of its
+# complexity: `sonnet_coder` (trivial, standard) or `sonnet_coder_complex`.
 experiments:
   coder:
     description: >
-      Write the code on another harness than Claude Code: implement, the checks' fixes, address and the CI fixes.
-      Review and learn stay on Opus. Expect the same outcome at a lower cost; watch review rounds and checks fixes.
+      Write the code on another harness than Claude Code. A variant runs implement, the checks' fixes, address and
+      every session of ship: the CI fixes, classify, the change described again, review replies and conflict resolves.
+      Review and learn stay on Opus. codex_sol and codex_astra run Codex on GPT-6.2 Sol and GPT-6.3 Astra. Astra costs
+      four times Sol per token, so it wins only when its work is clearly better, by code_quality, review_high,
+      review_medium, criteria_unmet, address_rounds, checks_fixes and unsuccessful runs. When the two are close, Sol
+      wins.
     variants:
-      codex: {probability: 0}
+      codex_sol: {probability: 0, payload: {model: gpt-6.2-sol}}
+      codex_astra: {probability: 0, payload: {model: gpt-6.3-astra}}
       pi: {probability: 0}
   sonnet_coder:
     description: >

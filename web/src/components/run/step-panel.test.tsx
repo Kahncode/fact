@@ -8,7 +8,7 @@ import { runDetail, step } from "@/test/fixtures";
 import { renderWithQuery } from "@/test/render";
 import { STANDARD, stepsOf } from "@/test/run-graph";
 
-// The step panel's details: the harness and model asked for, and beside them what ran, as the harness reported it.
+// The step panel's details: the harness and the model that ran, the one asked for beside it where they differ.
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -33,20 +33,60 @@ function details(agent: ReturnType<typeof step>): string[] {
 
 const ASKED = { harness: "claude-code", model: "opus", started_at: null, ended_at: null };
 
-test("shows the harness CLI's version and the served model beside what was asked", () => {
+test("shows the harness CLI's version and the served model, the one asked for beside it", () => {
   const rows = details(
     step({ ...ASKED, harness_version: "2.1.331", served_model: "claude-opus-5-5" }),
   );
-  expect(rows).toContain("Harness and model: claude-code · opus");
+  expect(rows).toContain("Harness and model: claude-code · claude-opus-5-5");
+  expect(rows).toContain("Model asked for: opus");
   expect(rows).toContain("Harness version: 2.1.331");
-  expect(rows).toContain("Served model: claude-opus-5-5");
+});
+
+test("a step whose code names no model shows the one served", () => {
+  const rows = details(
+    step({ ...ASKED, harness: "codex", model: null, served_model: "gpt-6.2-sol" }),
+  );
+  expect(rows).toContain("Harness and model: codex · gpt-6.2-sol");
+  expect(rows.some((row) => row.startsWith("Model asked for"))).toBe(false);
+});
+
+test("a step on a provider shows it with the model, and lists each model that answered", () => {
+  const answered = { cache_read_tokens: 0, cache_write_tokens: 0 };
+  const rows = details(
+    step({
+      ...{ ...ASKED, harness: "pi", model: "openrouter/auto-code", provider: "openrouter" },
+      served_model: "z-ai/glm-5.4",
+      served_models: [
+        {
+          model: "z-ai/glm-5.4",
+          calls: 12,
+          tokens_in: 800,
+          tokens_out: 90,
+          cost_usd: 0.4,
+          ...answered,
+        },
+        {
+          model: "acme/small",
+          calls: 1,
+          tokens_in: 70,
+          tokens_out: 5,
+          cost_usd: null,
+          ...answered,
+        },
+      ],
+    }),
+  );
+  expect(rows).toContain("Harness and model: pi · openrouter · z-ai/glm-5.4and 1 other model");
+  const models = screen.getByRole("region", { name: "Models that answered", hidden: true });
+  expect(models).toHaveTextContent("z-ai/glm-5.412 calls · 800 in · 90 out · $0.40");
+  expect(models).toHaveTextContent("acme/small1 call · 70 in · 5 out · unknown");
 });
 
 test("leaves out what the harness did not report", () => {
   const rows = details(step({ ...ASKED, harness_version: null, served_model: null }));
   expect(rows).toContain("Harness and model: claude-code · opus");
   expect(rows.some((row) => row.startsWith("Harness version"))).toBe(false);
-  expect(rows.some((row) => row.startsWith("Served model"))).toBe(false);
+  expect(rows.some((row) => row.startsWith("Model asked for"))).toBe(false);
 });
 
 test.each([StepPanel, StepPage])(

@@ -70,7 +70,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `email` | `resend_api_key` and `sender` (`fact <no-reply@sofact.dev>`) of the email fact sends itself, an invitation. Without the key, none. |
 | `sentry`, `posthog` | Error reports and analytics; nothing is sent while they are unset ([observability](observability.md)). |
 | `claude` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05, `usage_source` `stream` or `login`: the share of each window of the Claude account left to the person ([usage watch](runner-pools.md#usage-watch)). |
-| `codex` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05: the same for the Codex account. |
+| `codex` | `reserve.five_hour` 0.10, `reserve.weekly` 0.05, `reserve.monthly` 0.05 (the 30-day window): the same for the Codex account. |
 | `runner` | `slots`: how many runs this machine takes at once, 1 by default. `pools`: the pools its runner serves, each with its token and how it runs it ([runners](runners.md)). `harnesses`: those fact ships that the machine runs (`claude-code`, `codex`, `pi`), as ticked in `fact runner join`. The committed `fact.yaml` sets none of them. |
 
 There is no factory-wide cap on runs. A pool may state its own, `max_concurrent_runs`; without one, its runners' free slots alone limit it ([slots](scheduler.md#slots)). A pool belongs to one project.

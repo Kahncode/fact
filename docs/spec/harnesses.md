@@ -78,7 +78,17 @@ The secret names `has_secret` tests are the project's choice, harnesses' or any 
 An interactive step may offer several harnesses by name, and the person picks one in the [composer](ui-chats.md#the-composer):
 
 ```python
-plan = Interactive("Plan", prompt="plan", output=Proposal, choices={"Opus": opus, "Sonnet": sonnet, "GPT": codex()})
+plan = Interactive(
+    "Plan",
+    prompt="plan",
+    output=Proposal,
+    choices={
+        "Opus": opus,
+        "Sonnet": sonnet,
+        "Sol": codex(model="gpt-6.2-sol"),
+        "Astra": codex(model="gpt-6.3-astra"),
+    },
+)
 ```
 
 The first is the default and the one a new chat starts on. A step without `choices` runs on its harness, and its chat shows no picker.

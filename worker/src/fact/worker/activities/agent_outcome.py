@@ -46,11 +46,18 @@ def denied(result: HarnessResult) -> str:
     return f"{len(result.denied_tools)} tool calls denied ({', '.join(names)})"
 
 
+def session_lines(result: HarnessResult) -> list[str]:
+    """Return the log's lines on how the session ended: its end, then each tool call the harness refused."""
+    lines = [f"session ended {result.end}: {result.detail}"]
+    lines += [f"permission denied: {d.tool_name} {json.dumps(d.tool_input)[:500]}" for d in result.denied_tools]
+    return [*lines, line] if (line := denied(result)) else lines
+
+
 def limit_summary(result: HarnessResult) -> str:
     """Summary of a session a usage limit refused: a step naming the limit and its reset when known; the run waits."""
-    refused = result.usage_windows.blocked(1.0)
+    refused = result.usage_windows.used_up()
     when = f" until {result.limit_resets_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC" if result.limit_resets_at else ""
-    names = f" ({', '.join(w.name for w in refused)})" if refused else ""
+    names = f" ({', '.join(refused)})" if refused else ""
     return f"the usage limit{names} refused the session{when}: {result.final_message}"
 
 

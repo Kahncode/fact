@@ -12270,6 +12270,63 @@
         "title": "ServedIn",
         "type": "object"
       },
+      "ServedModel": {
+        "description": "One model that answered in a session, with what its calls used; `cost_usd` is None when none of them had a cost.\n\n`tokens_in` is every prompt token, the cache counts part of it, as in `fact.core.types.Usage`.",
+        "properties": {
+          "cache_read_tokens": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "calls": {
+            "minimum": 0.0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "model": {
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "tokens_in": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Tokens In",
+            "type": "integer"
+          },
+          "tokens_out": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Tokens Out",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "calls"
+        ],
+        "title": "ServedModel",
+        "type": "object"
+      },
       "ServingState": {
         "description": "Why a runner holds a pool whose project it does not run (`fact.worker.serving_holds`).",
         "enum": [
@@ -13300,6 +13357,18 @@
             ],
             "title": "Name"
           },
+          "provider": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
           "queued_at": {
             "anyOf": [
               {
@@ -13549,6 +13618,17 @@
             ],
             "title": "Peak Context Tokens"
           },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
           "queued_at": {
             "anyOf": [
               {
@@ -13575,6 +13655,20 @@
               }
             ],
             "title": "Served Model"
+          },
+          "served_models": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ServedModel"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served Models"
           },
           "stage_id": {
             "title": "Stage Id",
@@ -13846,6 +13940,20 @@
               }
             ],
             "title": "Served Model"
+          },
+          "served_models": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ServedModel"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served Models"
           },
           "started_at": {
             "anyOf": [

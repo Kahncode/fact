@@ -27,9 +27,10 @@ fails. A run whose implement changed nothing (a design or an investigation, deli
 once its follow-ups are filed. The framework runs the lifecycle around `steps()`: the start and end,
 task reporting, stop, teardown, and the run-end notifications (`fact.sdk.lifecycle`).
 
-The `coder` experiment (`.fact/project.yaml`) writes the code on another harness: its variant's harness runs
-implement, the checks' fixes, address and every session of `ship` (its CI fixes and `redescribe` among them), in `rework` too; review
-and learn stay on the workflow's. The default, and every project that does not declare `coder` (one extending
+The `coder` experiment (`.fact/project.yaml`) writes the code on another harness, Codex on the model its variant's
+payload names (`codex_sol`, `codex_astra`) or Pi (`pi`). That harness runs implement, the checks' fixes, address
+and every session of `ship` (its CI fixes, `redescribe` and classify among them), in `rework` too; review and learn
+stay on the workflow's. The default, and every project that does not declare `coder` (one extending
 `stock`), runs every step on the workflow's harness, as without it.
 
 A run without a `coder` variant asks for the Sonnet experiment of its complexity: `sonnet_coder` for a trivial or
@@ -38,8 +39,8 @@ standard run, `sonnet_coder_complex` for a complex one, so neither counts the ot
 `ship` stays on the workflow's harness with review and learn: a harness given to its call would move classify too.
 
 The workflow's harness is chosen before each session from what the machine that runs it has (`claude_or_codex`): Claude
-Code when its CLI and a sign-in are there, else Codex. It is the class's, so the framework's own sessions (a question's
-answer, a conflict's resolve, the follow-ups' dedupe) follow the machine too.
+Code when its CLI and a sign-in are there, else Codex on `gpt-6.2-sol`. It is the class's, so the framework's own
+sessions (a question's answer, a conflict's resolve, the follow-ups' dedupe) follow the machine too.
 
 `ship`'s classifier asks `CLASSIFIER_MODEL`, a decision model on OpenRouter, the classify session's questions about the
 same change. The PR's `## Review` compares the two; the model decides nothing, and without `OPENROUTER_API_KEY` on the
@@ -73,20 +74,20 @@ from fact.sdk import (
 MAX_FIX_ATTEMPTS = 3
 MAX_CI_FIX_ATTEMPTS = 2
 CODER = "coder"  # the experiment on the harness that writes the code
-# each `coder` variant's harness; the default runs on the workflow's
-CODERS: dict[str, Harness] = {"codex": codex(), "pi": pi(provider="openrouter", model="z-ai/glm-5.4")}
+# its `pi` variant, on OpenRouter's router for coding agents; the others are Codex on their payload's model
+PI = pi(provider="openrouter", model="openrouter/auto-code")
 SONNET_CODER = "sonnet_coder"  # the experiment on Sonnet writing the code of trivial and standard runs
 SONNET_CODER_COMPLEX = "sonnet_coder_complex"  # the same on complex runs
 SONNET_CODERS: dict[str, Harness] = {"sonnet": claude_code(model="sonnet")}  # the variant of both
 CLAUDE_CODE = claude_code(model="opus")  # every agent step, review included: opus for now, `claude_code()` is sonnet
-CODEX = codex()
+CODEX = codex(model="gpt-6.2-sol")  # when the machine cannot use Claude Code
 
-CLASSIFIER_MODEL = "typesafe/jev-1.16"  # a decision model of OpenRouter's list (output modality `decisions`)
+CLASSIFIER_MODEL = "subquadratic/subq-snap-1.3"  # a decision model of OpenRouter's list (output modality `decisions`)
 # what `ASK_CLASSIFIER` sends it: the questions are `.fact/prompts/classify.md`'s, each a probability of yes
 CLASSIFIER = {
     "url": "https://openrouter.ai/api/v1/decisions",
     "model": CLASSIFIER_MODEL,
-    "context_tokens": 262_144,  # the model's, in OpenRouter's list
+    "context_tokens": 393_216,  # the model's, in OpenRouter's list
     "questions": {
         "high_risk": {
             "type": "noul",
@@ -271,7 +272,9 @@ class Standard(Workflow):
     async def _coder(self) -> Harness | None:
         """Return the harness the run's `coder` variant writes the code on; None: the workflow's, as by default."""
         assignment = await self.experiment(CODER)  # the exposure is recorded once, on the first read
-        return CODERS[assignment.variant] if assignment is not None else None
+        if assignment is None:
+            return None
+        return PI if assignment.variant == "pi" else codex(model=assignment.payload["model"])
 
     async def _sonnet_coder(self) -> Harness | None:
         """Return Sonnet when the run got it from its complexity's experiment, the only one read; None: the default."""

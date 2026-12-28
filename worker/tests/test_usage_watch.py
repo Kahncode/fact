@@ -13,9 +13,11 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.core import claude_usage
-from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageWindow, parse_rate_limit_info
+from fact.core.claude_usage import ClaudeUsage, ClaudeWindow, UsageRefusedError, parse_rate_limit_info
+from fact.core.codex_usage import CodexUsage, CodexWindow
 from fact.core.settings import Settings
 from fact.core.settings_sections import ClaudeSettings, CodexSettings
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.core.usage_reserve import RESET_MARGIN
 from fact.harness.codex.usage_windows import rollout_windows
 from fact.worker.usage_watch import REFUSED_PAUSE, REFUSED_REASON, Refusal, UsageWatch, bills_api, read_login_usage
@@ -25,15 +27,20 @@ RESET = NOW + timedelta(hours=1)
 ROUND = timedelta(seconds=30)  # `HEARTBEAT_S`
 POOLS = ["docker", "local"]
 ROLLOUTS = Path(__file__).parents[2] / "harness" / "tests" / "fixtures"  # Codex session files, recorded
-CODEX_FIVE_HOUR = rollout_windows(ROLLOUTS / "codex_rollout_five_hour.jsonl")  # 92% of five hours, 40% of the week
-CODEX_WEEKLY = rollout_windows(ROLLOUTS / "codex_rollout_weekly.jsonl")  # 96% of the week, its only window
+FIVE_HOUR_ROLLOUT = rollout_windows(ROLLOUTS / "codex_rollout_five_hour.jsonl")  # 92% of five hours, 40% of the week
+WEEKLY_ROLLOUT = rollout_windows(ROLLOUTS / "codex_rollout_weekly.jsonl")  # 96% of the week, its only window
+MONTHLY = CodexUsage(windows=(CodexWindow(minutes=43200, utilization=0.95, resets_at=RESET),))  # a free plan's
 CLAUDE_WEEKLY = parse_rate_limit_info(
     {"unifiedWindows": {"seven_day": {"utilization": 0.95, "resetsAt": RESET.timestamp(), "status": "allowed_warning"}}}
 )
 
 
-def _window(name: str, utilization: float, resets_at: datetime = RESET) -> ClaudeUsage:
-    return ClaudeUsage(windows=(UsageWindow(name=name, utilization=utilization, resets_at=resets_at),))
+def _account(name: str, utilization: float, resets_at: datetime = RESET) -> ClaudeUsage:
+    return ClaudeUsage(windows=(ClaudeWindow(name=name, utilization=utilization, resets_at=resets_at),))
+
+
+def _window(name: str, utilization: float, resets_at: datetime = RESET) -> SubscriptionUsage:
+    return SubscriptionUsage(claude=_account(name, utilization, resets_at))
 
 
 class Clock:
@@ -87,7 +94,7 @@ async def test_a_window_at_its_reserve_pauses_every_pool_until_its_reset_then_no
     api: tuple[httpx.AsyncClient, list], clock: Clock, window: str, full: float
 ) -> None:
     http, calls = api
-    endpoint = Endpoint(clock, _window(window, full))
+    endpoint = Endpoint(clock, _account(window, full))
     watch = _watch(http, clock, "login", read=endpoint)
 
     await watch.observe(_window(window, full - 0.01))
@@ -100,14 +107,14 @@ async def test_a_window_at_its_reserve_pauses_every_pool_until_its_reset_then_no
         ("/api/v1/pools/docker/pause", until, "pc-1"),
         ("/api/v1/pools/local/pause", until, "pc-1"),
     ]
-    assert calls[0][1]["reason"].startswith(f"{window} {full:.0%}")
+    assert calls[0][1]["reason"].startswith(f"Claude {window} {full:.0%}")
     while clock.now < RESET + RESET_MARGIN:  # until the pause ends: no read, no write
         await watch.observe(_window(window, 1.0))
         await watch.round()
         clock.now += ROUND
     assert (len(calls), endpoint.reads) == (2, [])
 
-    endpoint.usage = _window(window, 0.01, RESET + timedelta(hours=5))
+    endpoint.usage = _account(window, 0.01, RESET + timedelta(hours=5))
     await watch.round()  # the pause ended: it reads again, and the window is low
     assert (len(calls), endpoint.reads) == (2, [clock.now])
 
@@ -116,15 +123,16 @@ async def test_a_window_at_its_reserve_pauses_every_pool_until_its_reset_then_no
 @pytest.mark.parametrize(
     ("seen", "resets_at", "reason"),
     [
-        (CODEX_FIVE_HOUR, datetime.fromtimestamp(1798077836, UTC), "codex_five_hour 92% (reserve 10%)"),
-        (CODEX_WEEKLY, datetime.fromtimestamp(1798160637, UTC), "codex_weekly 96% (reserve 5%)"),
+        (FIVE_HOUR_ROLLOUT, datetime.fromtimestamp(1798077836, UTC), "Codex five_hour 92% (reserve 10%)"),
+        (WEEKLY_ROLLOUT, datetime.fromtimestamp(1798160637, UTC), "Codex weekly 96% (reserve 5%)"),
+        (MONTHLY, RESET, "Codex monthly 95% (reserve 5%)"),
     ],
-    ids=["five_hour", "weekly_only"],
+    ids=["five_hour", "weekly_only", "monthly_only"],
 )
 async def test_a_codex_sessions_full_window_pauses_every_pool_whatever_pays_for_claude(  # noqa: PLR0913 - its table
     api: tuple[httpx.AsyncClient, list],
     clock: Clock,
-    seen: ClaudeUsage,
+    seen: CodexUsage,
     resets_at: datetime,
     reason: str,
     *,
@@ -132,7 +140,7 @@ async def test_a_codex_sessions_full_window_pauses_every_pool_whatever_pays_for_
 ) -> None:
     http, calls = api
 
-    await _watch(http, clock, watch_claude=watch_claude).observe(seen)
+    await _watch(http, clock, watch_claude=watch_claude).observe(SubscriptionUsage(codex=seen))
 
     until = (resets_at + RESET_MARGIN).isoformat()
     assert [(path, body) for path, body, _ in calls] == [
@@ -144,7 +152,7 @@ async def test_a_claude_plan_with_weekly_windows_alone_pauses_on_them(
     api: tuple[httpx.AsyncClient, list], clock: Clock
 ) -> None:
     http, calls = api
-    await _watch(http, clock).observe(CLAUDE_WEEKLY)
+    await _watch(http, clock).observe(SubscriptionUsage(claude=CLAUDE_WEEKLY))
     assert [body["until"] for _, body, _ in calls] == [(RESET + RESET_MARGIN).isoformat()] * len(POOLS)
 
 
@@ -152,8 +160,9 @@ async def test_a_codex_window_never_replaces_claudes(api: tuple[httpx.AsyncClien
     http, calls = api
     watch = _watch(http, clock)
     await watch.observe(_window("five_hour", 0.5))
-    await watch.observe(_window("codex_five_hour", 0.1))
-    assert watch.usage.summary() == "five_hour 50%, codex_five_hour 10%"
+    codex = CodexWindow(minutes=300, utilization=0.1, resets_at=RESET)
+    await watch.observe(SubscriptionUsage(codex=CodexUsage(windows=(codex,))))
+    assert watch.usage.summary() == "Claude five_hour 50%, Codex five_hour 10%"
     assert calls == []
 
 
@@ -161,7 +170,7 @@ async def test_with_usage_source_login_the_endpoint_is_read_at_most_every_5_minu
     api: tuple[httpx.AsyncClient, list], clock: Clock
 ) -> None:
     http, calls = api
-    endpoint = Endpoint(clock, _window("five_hour", 0.3))
+    endpoint = Endpoint(clock, _account("five_hour", 0.3))
     endpoint.refusals.append(UsageRefusedError("429 Too Many Requests", 429, retry_after=1200))
     watch = _watch(http, clock, "login", read=endpoint)
 
@@ -177,7 +186,7 @@ async def test_with_usage_source_stream_the_endpoint_is_never_read(
     api: tuple[httpx.AsyncClient, list], clock: Clock
 ) -> None:
     http, calls = api
-    endpoint = Endpoint(clock, _window("five_hour", 0.99))
+    endpoint = Endpoint(clock, _account("five_hour", 0.99))
     watch = _watch(http, clock, "stream", read=endpoint)
 
     for _ in range(20):
@@ -204,7 +213,7 @@ async def test_a_draining_generations_runner_pauses_from_its_steps_but_never_rea
     api: tuple[httpx.AsyncClient, list], clock: Clock
 ) -> None:
     http, calls = api
-    endpoint = Endpoint(clock, _window("five_hour", 0.3))
+    endpoint = Endpoint(clock, _account("five_hour", 0.3))
     draining = _watch(http, clock, "login", read=endpoint, newest=lambda: False)
 
     await draining.round()
@@ -216,7 +225,7 @@ async def test_a_draining_generations_runner_pauses_from_its_steps_but_never_rea
 
 async def test_an_api_key_runner_neither_reads_nor_writes(api: tuple[httpx.AsyncClient, list], clock: Clock) -> None:
     http, calls = api
-    endpoint = Endpoint(clock, _window("five_hour", 1.0))
+    endpoint = Endpoint(clock, _account("five_hour", 1.0))
     api_key = _watch(http, clock, "login", read=endpoint, watch_claude=not bills_api({"ANTHROPIC_API_KEY": "sk"}))
 
     await api_key.round()

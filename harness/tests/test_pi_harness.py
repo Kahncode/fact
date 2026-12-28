@@ -20,6 +20,7 @@ from fact.harness.protocol_io import Events
 FAKE = [sys.executable, str(Path(__file__).parent / "fixtures" / "fake_pi.py")]
 SCHEMA = {"type": "object", "properties": {"status": {"enum": ["done", "blocked"]}}, "required": ["status"]}
 ANSWER = {"status": "done"}
+ROUTER = "openrouter/auto-code"
 NOW = datetime(2026, 12, 4, 10, 0, tzinfo=UTC)
 
 
@@ -99,12 +100,42 @@ async def test_a_session_answers_through_the_tool_and_records_usage_cost_and_tur
     assert any(isinstance(e, UsageEvent) and e.usage.partial for e in run.events())
 
 
-async def test_a_session_records_the_pi_version_and_the_last_model_its_messages_name(run: Run) -> None:
-    named = [{**e, "message": {**e["message"], "model": "moonshotai/kimi-k2-0905"}} for e in TEXT_ONLY[:1]]
-    run.streams([*named, {"type": "turn_end"}, *submit(ANSWER)])  # the answer's message names no model
+def served(event: dict[str, Any], response_model: str | None, model: str = ROUTER) -> dict[str, Any]:
+    """Return an assistant message as Pi names its models: the one asked for, and the one that answered if another."""
+    names = {"model": model} | ({"responseModel": response_model} if response_model else {})
+    return {**event, "message": {**event["message"], **names}}
+
+
+async def test_a_session_records_the_pi_version_and_the_model_asked_for_when_it_answered(run: Run) -> None:
+    run.streams([served(TEXT_ONLY[0], None, "moonshotai/kimi-k2"), *submit(ANSWER)])
     result = await run(model="moonshotai/kimi-k2")
-    assert (result.harness_version, result.served_model) == ("0.74.0", "moonshotai/kimi-k2-0905")
+    assert (result.harness_version, result.served_model) == ("0.74.0", "moonshotai/kimi-k2")
     assert len(run.calls()) == 1  # `--version` is no session call
+
+
+@pytest.mark.parametrize(
+    ("answered", "listed"),
+    [
+        (["a", "a", "b"], [("a", 2), ("b", 1)]),  # the most calls, though not the last
+        (["b", "a", "b", "a"], [("a", 2), ("b", 2)]),  # a tie: the latest to answer
+    ],
+)
+async def test_a_router_session_records_each_model_that_answered_the_main_one_first(
+    run: Run, answered: list[str], listed: list[tuple[str, int]]
+) -> None:
+    failed = assistant(stop="error", error="503 no provider")
+    failed["message"]["usage"] = {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "cost": {"total": 0}}
+    calls = [served(assistant("text", cost=0.01 * at), model) for at, model in enumerate(answered, start=1)]
+    run.streams([served(failed, None), *calls, *submit(ANSWER)[1:]])  # the failed call names the router alone
+
+    result = await run(model=ROUTER)
+
+    models = result.served_models
+    assert [(m.model, m.calls) for m in models] == listed
+    assert result.served_model == listed[0][0]
+    for field in ("tokens_in", "tokens_out", "cache_read_tokens", "cache_write_tokens"):
+        assert sum(getattr(m, field) for m in models) == getattr(result.usage, field) > 0
+    assert sum(m.cost_usd or 0 for m in models) == pytest.approx(result.usage.cost_usd)
 
 
 async def test_what_pi_does_not_report_stays_none(run: Run) -> None:
@@ -112,7 +143,7 @@ async def test_what_pi_does_not_report_stays_none(run: Run) -> None:
     run.streams(submit(ANSWER))
     result = await run()
     assert result.end == "answered"
-    assert (result.harness_version, result.served_model) == (None, None)
+    assert (result.harness_version, result.served_model, result.served_models) == (None, None, [])
 
 
 async def test_a_session_without_the_answer_gets_one_corrective_turn(run: Run) -> None:

@@ -22,7 +22,7 @@ from fake_github_issues import FakeApp, FakeGitHub, issue
 def _config(*, github: bool = True) -> ProjectConfig:
     fields: dict[str, object] = {
         "name": "p",
-        "fact": "~0.36",
+        "fact": ">=0.36",
         "repositories": [{"full_name": "acme/app", "role": "app"}],
     }
     if github:

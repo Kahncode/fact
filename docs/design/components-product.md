@@ -298,9 +298,11 @@ A row opens in place on `paper-sunken`. A failed one is on the `status-failed` t
 
 `plan/proposal-cards`, `plan/edit-card`. A proposed task in the plan's Tasks: a `compact` card, indented 1.5rem per level under its parent.
 
-- Its top row is a small `StatusChip` (new `passed`, edited `waiting`, created `passed` with its link), the title (an edit's old title struck through) and the planned/ready `Segmented`.
+- Its top row is a small `StatusChip` (new `passed`, edited `waiting`, created `passed`), the task's key as a link when it has one, and the planned/ready `Segmented` at the right.
+- The title sits under that row, at the card's full width (an edit's old title struck through in `status-failed`, its new one in `status-passed`, the colours of its body's diff). Beside the key, a narrow panel broke a long title into many short lines.
 - Its labels, priority and dependencies are muted `Tag`s.
-- Details opens its body and criteria, with Edit, Ask the planner about this, and Remove (secondary, small).
+- Its foot is a full-width **Details** row under a rule, muted, with a chevron that turns, never a button's frame: it opens and closes, it does not act. It opens the body and criteria, with Edit, Ask the planner about this, and Remove (secondary, small).
+- An edit that changes the body counts the lines added and removed at the row's right (`+2 −1`, mono 12). Opened, the body's source shows whole, its added lines on a `status-passed` tint, its removed ones struck through on a `status-failed` tint.
 
 ## Settings and Admin
 

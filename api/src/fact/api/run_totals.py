@@ -83,7 +83,7 @@ async def recompute_totals(session: AsyncSession, run: Run) -> None:
             tokens_out=_total(Step.tokens_out),
             cache_read_tokens=_total(Step.cache_read_tokens),
             cache_write_tokens=_total(Step.cache_write_tokens),
-            # only costs a harness reported; a step that ran an agent without one is counted, never guessed
+            # the known costs; a step that ran an agent without one is counted, never taken as 0
             cost_usd=_total(Step.cost_usd),
             cost_unknown_steps=_total(cast(1, Integer), Step.harness.is_not(None), Step.cost_usd.is_(None)),
         )

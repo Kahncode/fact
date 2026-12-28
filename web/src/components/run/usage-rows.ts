@@ -1,6 +1,17 @@
 import type { Schemas } from "@/api/client";
 import { formatUsd } from "@/lib/format";
-import { byRoute, costUnknown, fromStep, hasUsage, NONE, total, type Usage } from "@/lib/usage";
+import {
+  askedModel,
+  byRoute,
+  costUnknown,
+  fromStep,
+  hasUsage,
+  NONE,
+  otherModels,
+  othersText,
+  total,
+  type Usage,
+} from "@/lib/usage";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
@@ -13,12 +24,14 @@ export interface StepRow {
   usage: Usage;
   step?: Step;
   label: string;
+  /** How many other models answered, and `asked for <model>` where another was served. */
+  note?: string | null;
 }
 
 export interface RouteRow {
   id: string;
   usage: Usage;
-  /** What ran under the route where it differs from what was asked: the served models and harness versions. */
+  /** How many other models answered, the models asked for where another was served, and the harness versions that ran. */
   ran: string | null;
 }
 
@@ -26,21 +39,28 @@ function distinct(values: readonly (string | null | undefined)[]): string[] {
   return [...new Set(values.filter((value): value is string => Boolean(value)))];
 }
 
-/** The models served other than the one asked for, and the harness versions that ran, of a route's steps. */
+/** What a row says under its harness and model: how many other models answered, and those asked for instead. */
+function modelsNote(steps: readonly Step[]): string | null {
+  const asked = distinct(steps.map(askedModel));
+  const parts = [
+    othersText(distinct(steps.flatMap(otherModels))),
+    asked.length > 0 ? `asked for ${asked.join(", ")}` : null,
+  ];
+  return parts.filter(Boolean).join(" · ") || null;
+}
+
+/** `modelsNote` of a route's steps, and the harness versions that ran. */
 function ranUnder(steps: readonly Step[]): string | null {
-  const served = distinct(
-    steps.filter((step) => step.served_model !== step.model).map((step) => step.served_model),
-  );
   const versions = distinct(steps.map((step) => step.harness_version));
   const parts = [
-    served.length > 0 ? `served ${served.join(", ")}` : null,
+    modelsNote(steps),
     versions.length > 0 ? `${steps[0]?.harness ?? "harness"} ${versions.join(", ")}` : null,
   ];
   const text = parts.filter(Boolean).join(" · ");
   return text || null;
 }
 
-/** A row's cost: `unknown` when its harness reported none; a total's adds the known ones and counts the others. */
+/** A row's cost: `unknown` when none is known; a total's adds the known ones and counts the others. */
 export function usageCost(usage: Usage, isTotal: boolean): string {
   if (isTotal) {
     const known = formatUsd(usage.cost ?? 0);
@@ -59,7 +79,7 @@ export function stepRows(run: Pick<Run, "steps" | "manifest">): StepRow[] {
     .map(({ step, usage }) => {
       const stage = labels.get(step.stage_id) ?? step.stage_id;
       const label = step.name && step.name !== step.stage_id ? `${stage} · ${step.name}` : stage;
-      return { id: step.id, step, usage, label };
+      return { id: step.id, step, usage, label, note: modelsNote([step]) };
     });
 }
 

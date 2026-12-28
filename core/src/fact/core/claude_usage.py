@@ -8,7 +8,7 @@ Two sources feed the same `ClaudeUsage` model:
 - `parse_rate_limit_info(info)` reads the `rate_limit_event` that `claude -p --output-format stream-json` emits, which
   needs no token and costs nothing extra when a run is already in progress.
 
-`ClaudeUsage.full(thresholds)` applies one threshold per window (the scheduler's reserves).
+`ClaudeWindow.reserve_field` says which field of `claude.reserve` holds a window (`fact.core.usage_reserve`).
 
 A refused read (`UsageRefusedError`) carries its status and the `Retry-After` it asked for, so the runner reads
 again no sooner (`fact.worker.usage_watch`).
@@ -23,18 +23,23 @@ import re
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fact.core.model_columns import as_utc
 from pydantic import BaseModel, ConfigDict, field_validator
 
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 OAUTH_BETA = "oauth-2025-04-20"
-OAUTH_WINDOWS = ("five_hour", "seven_day", "seven_day_opus", "seven_day_sonnet")
+# the field of `claude.reserve` that holds each window fact knows, by the name Claude gives it
+RESERVE_FIELDS: dict[str, Literal["five_hour", "weekly"]] = {
+    "five_hour": "five_hour",
+    "seven_day": "weekly",
+    "seven_day_opus": "weekly",
+    "seven_day_sonnet": "weekly",
+}
 MILLIS_THRESHOLD = 1e11  # an epoch above this (year 5138 in seconds) is in milliseconds
 # an error result whose text matches this hit a usage or rate limit (also an API 429): the step fails
 LIMIT_TEXT_RE = re.compile(r"usage limit|rate limit|limit reached|hit your limit", re.IGNORECASE)
@@ -91,8 +96,8 @@ def oauth_get(url: str, token: str, *, timeout: float = 15) -> Any:  # noqa: ANN
         raise UsageUnavailableError(msg) from exc
 
 
-class UsageWindow(BaseModel):
-    """One usage window. `utilization` is 0..1; `rejected` means the account is already being refused."""
+class ClaudeWindow(BaseModel):
+    """One usage window of a Claude account, by Claude's own name for it. `utilization` is 0..1; `rejected` means the account is already being refused."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -107,35 +112,33 @@ class UsageWindow(BaseModel):
         """Take a reset time without an offset as UTC, so windows always compare."""
         return as_utc(value)
 
+    @property
+    def reserve_field(self) -> Literal["five_hour", "weekly"] | None:
+        """The field of `claude.reserve` that holds it; None for a window fact does not know."""
+        return RESERVE_FIELDS.get(self.name)
+
     def is_blocked(self, threshold: float) -> bool:
         return self.rejected or self.utilization >= threshold
 
 
 class ClaudeUsage(BaseModel):
-    """An account's usage windows: Claude's, or a Codex subscription's (`fact.core.usage_reserve` names them)."""
+    """A Claude account's usage windows."""
 
     model_config = ConfigDict(frozen=True)
 
-    windows: tuple[UsageWindow, ...] = ()
+    windows: tuple[ClaudeWindow, ...] = ()
 
-    def blocked(self, threshold: float) -> tuple[UsageWindow, ...]:
+    def blocked(self, threshold: float) -> tuple[ClaudeWindow, ...]:
         """Windows at or over the threshold (0..1), or already rejecting."""
         return tuple(w for w in self.windows if w.is_blocked(threshold))
-
-    def full(self, thresholds: Mapping[str, float]) -> tuple[UsageWindow, ...]:
-        """Windows at or over their own threshold (0..1; 1.0 for a window not listed), or already rejecting."""
-        return tuple(w for w in self.windows if w.is_blocked(thresholds.get(w.name, 1.0)))
 
     def merge(self, newer: ClaudeUsage) -> ClaudeUsage:
         """Windows by name, the newer one winning; windows only in `self` are kept."""
         by_name = {w.name: w for w in (*self.windows, *newer.windows)}
         return ClaudeUsage(windows=tuple(by_name.values()))
 
-    def summary(self) -> str:
-        return ", ".join(f"{w.name} {w.utilization:.0%}" for w in self.windows) or "unknown"
 
-
-def _oauth_window(name: str, entry: dict[str, Any]) -> UsageWindow | None:
+def _oauth_window(name: str, entry: dict[str, Any]) -> ClaudeWindow | None:
     """One endpoint window. None for a window without a reset time that is not full (nothing to wait for)."""
     percent = float(entry["utilization"])  # 0..100 here, unlike the stream's 0..1
     if entry.get("resets_at") is None:
@@ -143,13 +146,13 @@ def _oauth_window(name: str, entry: dict[str, Any]) -> UsageWindow | None:
             msg = f"{name} is full but has no reset time"
             raise ValueError(msg)
         return None
-    return UsageWindow(name=name, utilization=percent / 100, resets_at=datetime.fromisoformat(entry["resets_at"]))
+    return ClaudeWindow(name=name, utilization=percent / 100, resets_at=datetime.fromisoformat(entry["resets_at"]))
 
 
 def parse_oauth_usage(payload: dict[str, Any]) -> ClaudeUsage:
     """Parse the usage endpoint response (utilization is a percent there)."""
     windows = []
-    for name in OAUTH_WINDOWS:
+    for name in RESERVE_FIELDS:
         entry = payload.get(name)
         if not isinstance(entry, dict):
             continue
@@ -166,12 +169,12 @@ def parse_oauth_usage(payload: dict[str, Any]) -> ClaudeUsage:
     return ClaudeUsage(windows=tuple(windows))
 
 
-def _stream_window(name: str, w: dict[str, Any]) -> UsageWindow | None:
+def _stream_window(name: str, w: dict[str, Any]) -> ClaudeWindow | None:
     """One stream window; None when it is malformed or has no reset time."""
     try:
         resets = float(w["resetsAt"])
         resets = resets / 1000 if resets > MILLIS_THRESHOLD else resets
-        return UsageWindow(
+        return ClaudeWindow(
             name=name,
             utilization=float(w.get("utilization") or 0.0),
             resets_at=datetime.fromtimestamp(resets, tz=UTC),

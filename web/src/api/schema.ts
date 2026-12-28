@@ -8581,6 +8581,40 @@ export interface components {
             factory_sha: string;
         };
         /**
+         * ServedModel
+         * @description One model that answered in a session, with what its calls used; `cost_usd` is None when none of them had a cost.
+         *
+         *     `tokens_in` is every prompt token, the cache counts part of it, as in `fact.core.types.Usage`.
+         */
+        ServedModel: {
+            /**
+             * Cache Read Tokens
+             * @default 0
+             */
+            cache_read_tokens: number;
+            /**
+             * Cache Write Tokens
+             * @default 0
+             */
+            cache_write_tokens: number;
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Model */
+            model: string;
+            /**
+             * Tokens In
+             * @default 0
+             */
+            tokens_in: number;
+            /**
+             * Tokens Out
+             * @default 0
+             */
+            tokens_out: number;
+        };
+        /**
          * ServingState
          * @description Why a runner holds a pool whose project it does not run (`fact.worker.serving_holds`).
          * @enum {string}
@@ -9006,6 +9040,8 @@ export interface components {
             model?: string | null;
             /** Name */
             name?: string | null;
+            /** Provider */
+            provider?: string | null;
             /** Queued At */
             queued_at?: string | null;
             /** Stage Id */
@@ -9077,12 +9113,16 @@ export interface components {
             } | null;
             /** Peak Context Tokens */
             peak_context_tokens: number | null;
+            /** Provider */
+            provider?: string | null;
             /** Queued At */
             queued_at: string | null;
             /** Run Id */
             run_id: string;
             /** Served Model */
             served_model?: string | null;
+            /** Served Models */
+            served_models?: components["schemas"]["ServedModel"][] | null;
             /** Stage Id */
             stage_id: string;
             /** Started At */
@@ -9142,6 +9182,8 @@ export interface components {
             peak_context_tokens?: number | null;
             /** Served Model */
             served_model?: string | null;
+            /** Served Models */
+            served_models?: components["schemas"]["ServedModel"][] | null;
             /** Started At */
             started_at?: string | null;
             status?: components["schemas"]["StepStatus"] | null;

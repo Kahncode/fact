@@ -31,6 +31,8 @@
     "A failed step": { run: FAILED, node: 2, row: 2, title: "Review", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "failed", state: "Failed", time: "20m 20s", cost: "$0.77" }, tabs: ["Prompt", "Inputs", "Transcript", "Log", "Answer"], tab: "Transcript" },
     "Its checkpoint": { ...IMPLEMENT, attempts: ["Attempt 1", "Checkpoint 1", "Attempt 2", "Checkpoint 2"], attempt: "Checkpoint 1", details: { status: "failed", state: "Failed", time: "4s", executor: "shell", harness: false }, tabs: ["Log"], tab: "Log" },
     "Files deleted": { ...IMPLEMENT, run: { ...MERGED, ago: "Nov 20" }, tabs: ["Inputs", "Instructions", "Transcript", "Answer"], tab: "Transcript", gone: true },
+    "A model on a provider": { ...IMPLEMENT, details: { ...IMPLEMENT.details, provider: true, open: true }, tab: "Answer" },
+    "Several models answered": { ...IMPLEMENT, details: { ...IMPLEMENT.details, models: true, open: true }, tab: "Answer" },
     "A gate waiting": { run: GATE, node: 2, row: 2, title: "Review", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "waiting", state: "Waiting", time: "12m 40s", executor: "gate", harness: false, wait: "12m 40s", ended: "—", open: true } },
   };
 
@@ -95,6 +97,7 @@
     `<div class="fx-surface fx-diffcard"><div class="fh">${open ? "▾" : "▸"} ${path}<span style="margin-left:auto"><span style="color:var(--status-passed)">+${delta[0]}</span> <span style="color:var(--status-failed)">−${delta[1]}</span></span></div>${open ? `<div class="fx-diff"><div class="hunk">@@ -40,6 +40,10 @@ def run(check):</div><div>     result = execute(check)</div><div class="del">-    return result</div><div class="add">+    if result.failed and check.flaky:</div><div class="add">+        result = execute(check, attempt=2)</div><div class="add">+    return result</div></div>` : ""}</div>`;
   const files = () => `<div class="stack" style="gap:8px;flex:1">${diff("src/checks/run.py", [18, 4], true)}${diff("tests/test_retry.py", [9, 2])}${diff("checks.yaml", [3, 0])}</div>`;
 
+  const answered = `<div style="flex:1;overflow:auto">${ANSWER}</div>`;
   const BODY = {
     Transcript: () => K.transcript({}, ROWS()),
     "Transcript: an opened failed call": opened,
@@ -103,7 +106,7 @@
     Inputs: inputs,
     Instructions: instructions,
     Log: () => K.logView({ label: "Latest", lines: K.LONG }),
-    Answer: () => `<div style="flex:1;overflow:auto">${ANSWER}</div>`,
+    Answer: () => answered,
     "Files edited": files,
     "Tasks it filed": K.filed,
     "Tabs sheet": () => K.transcript({}, ROWS()),
@@ -113,6 +116,8 @@
     "A failed step": failedStep,
     "Its checkpoint": () => K.logView({ label: "Latest", lines: K.LOG.slice(0, 3) }),
     "Files deleted": () => empty("folder", "Files deleted", "fact deletes a run's logs and transcripts 30 days after it ends."),
+    "A model on a provider": () => answered,
+    "Several models answered": () => answered,
     "A gate waiting": () => "",
   };
   const GATE_CARD = { lead: "Needs you.", icon: "gate", reason: "Review asks for a decision.", asked: "The retry budget: 5 attempts over 24 hours, then the delivery is dropped and logged. Approve to open the PR.", label: "Note (optional)", placeholder: "Why, or what the run should know", buttons: [["Approve", "approve", "default"], ["Decline", "decline", "secondary"]] };
@@ -149,8 +154,8 @@
     // the bar's errors are docked and its search and download are beside the tabs: only an open search keeps a row
     const body = BODY[state]().replace(/<span class="fx-errors"[\s\S]*?<\/span><\/span>/, "").replace(/<div class="fx-otbar">[\s\S]*?<\/div>(?=<div class="fx-(trans|ofill))/, (bar) => (bar.includes("fx-tpos") ? bar.replace(/<button[\s\S]*?<\/button>/, "") : ""));
     const open = SHEETS[state] ? sheet(SHEETS[state].rows(s), SHEETS[state].label) : "";
-    const about = s.tabs ? "" : `<div class="stack" style="gap:0">${K.stepDetails({ ...d, open: true })}</div>`;
-    return `<div class="mk-fill fx-npage"><div class="hd">${status}${tabs}</div><div class="bd">${before}${body}${about}</div>${dock}</div>${open}`;
+    const about = s.tabs && !d.open ? "" : `<div class="stack" style="gap:0">${K.stepDetails({ ...d, open: true })}</div>`;
+    return `<div class="mk-fill fx-npage"><div class="hd">${status}${tabs}</div><div class="bd">${before}${about && s.tabs ? "" : body}${about}</div>${dock}</div>${open}`;
   }
   const narrow = (state) => ({ back: true, title: STEPS[state].title, line: `${DATA.project} · ${STEPS[state].run.key}`, bottomBar: false });
 

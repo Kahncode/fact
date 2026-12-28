@@ -24,8 +24,8 @@ type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
 // The run's usage (docs/spec/ui-runs.md, Run detail), from the same computation as Insights
-// (`@/lib/usage`, mirroring `fact.core.step_usage`). One row per step attempt with usage and a total row, or (a toggle, shown when the run used more than one) the same totals per harness and model, each naming what ran
-// under it where that differs from what was asked (the models served, the harness versions). A cost the harness did not report is unknown, never $0; the total
+// (`@/lib/usage`, mirroring `fact.core.step_usage`). One row per step attempt with usage and a total row, or (a toggle, shown when the run used more than one) the same totals per harness and model, each naming the
+// harness versions that ran. The model is the main one that answered, after its provider when the code names one; under it, how many others answered and the one asked for where they differ. An unknown cost is never $0; the total
 // adds the known costs and says how many are unknown. Each column's meaning is in its header's tooltip.
 
 /** A count in its compact form (the exact value on hover), or `—` for none. */
@@ -34,6 +34,16 @@ function amount(value: number | null): ReactNode {
 }
 
 const NUMBER = { align: "right", className: "font-mono whitespace-nowrap" } as const;
+
+/** A row's harness and model, and under it, muted, what the row says of them. */
+function routeCell(route: string, note?: string | null): ReactNode {
+  return (
+    <>
+      {route}
+      {note && <div className="text-xs text-muted-foreground">{note}</div>}
+    </>
+  );
+}
 
 /** The usage columns both tables share, from Duration to Cost. */
 function usageColumns<T extends { id: string; usage: Usage }>(
@@ -116,7 +126,7 @@ function stepColumns(onSelect: (step: Step) => void): Column<StepRow>[] {
     {
       id: "route",
       header: "Harness / model",
-      cell: (row) => row.usage.route,
+      cell: (row) => routeCell(row.usage.route, row.note),
       sort: (row) => row.usage.route,
       className: "whitespace-nowrap",
     },
@@ -128,12 +138,7 @@ const ROUTE_COLUMNS: Column<RouteRow>[] = [
   {
     id: "route",
     header: "Harness / model",
-    cell: (row) => (
-      <>
-        {row.id}
-        {row.ran && <div className="text-xs text-muted-foreground">{row.ran}</div>}
-      </>
-    ),
+    cell: (row) => routeCell(row.id, row.ran),
     sort: (row) => row.id,
     className: "whitespace-nowrap",
   },
