@@ -4,17 +4,18 @@ A project's Settings tab: its configuration read from git, its runners, and the 
 
 ## Project settings
 
-A project's configuration lives in git, in its `.fact/` folder, so Settings shows it and is read-only ([project-config.md](project-config.md)).
+A project's configuration is code in git, in its `.fact/` folder ([project-config.md](project-config.md)). Settings holds what an admin operates here, such as runners, and only a short read-only look at the configuration. A line under the title says that most settings are code, in which repository, and to use AI edit or GitHub to change them.
 
 Only the project's admins see the tab.
 
 ### Editing config
 
-Three ways lead to a change, and each ends in git:
+Two buttons in the header lead to a change, and each ends in git:
 
-- **Edit on GitHub**, in the header, opens the file's edit view.
-- **AI edit**, in the header, has an agent make the change and open a PR ([ui-chats.md](ui-chats.md)). It runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent), only with your agent while `.fact/project.yaml` does not read or no runner of the project is connected.
-- **A pencil on each section** opens the file on GitHub at that section's lines, or its edit view when the section is not in the file.
+- **Edit on GitHub** opens the file's edit view.
+- **AI edit** has an agent make the change and open a PR ([ui-chats.md](ui-chats.md)). It runs [in fact or with your agent](ui-chats.md#in-fact-or-with-your-agent), only with your agent while `.fact/project.yaml` does not read or no runner of the project is connected.
+
+Why no edit button per section: they all led to the same file, and repeated on every section they hid the two that matter.
 
 fact never writes the default branch from here.
 
@@ -22,41 +23,44 @@ fact never writes the default branch from here.
 
 | Section | Shows |
 | --- | --- |
-| General | The project's name, task source and project-wide parameters |
-| Repositories | The repositories and their commands |
-| Repositories to confirm | Shown only while one waits: each repository no admin of it has confirmed, whom it waits for, and **Confirm** |
-| Repository setup | A checklist per repository |
-| Workflows | Each workflow and its settings |
 | Runners | The pools and their runners |
+| Repositories | One row per repository: its role, whether tasks come from it, and what it needs |
+| Daily budget | What was spent today of the budget, and whether it holds the project |
+| Workflows | One row per workflow: the project's own or fact's stock one, and its file on GitHub |
 | Danger zone | Rare, critical actions |
 
-**Confirm** is on only for a viewer who is `admin` on that repository on GitHub now. For anyone else it is disabled, and the reason shows under the name and in its tooltip. Why a repository is confirmed is in [project-isolation.md](project-isolation.md).
+**A repository's row** says what it needs, and starts open when it needs something:
 
-**Repository setup** is advice only and never blocks anything. Each check reads Passed, Advice or Unknown, never failed, with the GitHub page to change it on. The one action fact does itself is **Sync labels** ([github.md](github.md)).
+- **To confirm**, until an admin of the repository confirms it: whom it waits for, and **Confirm**. Confirm is on only for a viewer who is `admin` on that repository on GitHub now. For anyone else it is disabled, and the reason shows under the words and in its tooltip. Why a repository is confirmed is in [project-isolation.md](project-isolation.md).
+- **Suggestions**, the setup checks with advice, or that fact could not read. Each has the GitHub page to change it on. The checks that passed are one line of names.
+- **All set** when every check passed.
+
+The setup checks are advice only and never block anything. The one action fact does itself is **Sync labels** ([github.md](github.md)).
 
 For a repository the App is not installed on, the GitHub App access check links to the App's install page, carrying the page it is shown on, so the person comes back there once it is installed ([ui.md](ui.md)). Every other result of that check links to the repository's installation page, where new permissions are accepted; GitHub sends no way back from it.
 
-**Workflows** shows, per workflow, the task types and complexities it takes, the harness and model per stage, prompts, limits and other parameters, and each change set step's merge method and auto-merge, as its code declares them. Workflows have no tab of their own: how they perform is on [Insights](ui-insights.md).
+**Workflows** does not list prompts, retries or merge settings: they are read in the workflow's file. Workflows have no tab of their own: how they perform is on [Insights](ui-insights.md).
+
+Experiments are on the [Improve tab](experiments.md#the-improve-tab), not here.
 
 ## Runners
 
 The Runners section has one card per pool the project declares. Only the project's admins see it; a public view never does. What a pool and a runner are is in [runner-pools.md](runner-pools.md).
 
-**A card's status line** says how many runners are connected, how many slots are free of the total, whether other projects share them, and, when the pool is paused, why and who set it.
+**A card's top** says the pool's priority and cap when they are set, how many slots are free of the total, or that no runner is connected, and, when the pool is paused, why and who set it.
 
 **A row per runner** (one connection and its token) shows:
 
-- its machine id, over its name, its fact version and when it was last seen;
-- how it runs the pool, Docker or Local, from its heartbeat;
-- its slots and those free;
-- how each harness the machine runs [signs in](connecting-a-runner.md#the-heartbeat), such as "Codex: missing";
+- its machine id, over its free slots and whether other projects share them; a disconnected one, over when it was last seen;
+- a harness that cannot [sign in](connecting-a-runner.md#the-heartbeat), such as "Codex: missing";
 - its hold, such as "Docker is not running"; Loading the project while its first load runs; why it failed to load or its workers stopped; a runner unseen for 2 minutes shows Disconnected;
 - the runs it holds, each a link;
-- **Remove**, a bin icon, which revokes its token; the runner drops the pool at its next call.
+- **Remove**, a bin icon, which revokes its token; the runner drops the pool at its next call;
+- a chevron that opens the rest: its name, how it runs the pool (Docker or Local), how each harness signs in, its fact version and when it was last seen.
 
 A connection made but never joined is a row "Waiting to connect", with **Cancel**, a close icon.
 
-Why icons: the row fits the card at the page's width, and a quiet action per row leaves the card's Pause as the one strong action.
+Why icons: a quiet action per row leaves Connect a runner as the card's one strong action.
 
 A row of a runner that is not connected is clickable anywhere and opens what connects it:
 

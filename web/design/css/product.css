@@ -85,3 +85,15 @@
 .fx-agentprompt { display: flex; flex-direction: column; gap: 8px; }
 .fx-agentprompt .paste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
 .fx-agentprompt pre { max-height: 240px; overflow-y: auto; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper-sunken); font: 12px/20px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Rows of a settings card (repositories, a pool's runners, workflows, setup checks), parted by a rule. */
+.fx-setrows { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.fx-setrows > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; padding: 10px 0; }
+.fx-setrows > li:first-child { padding-top: 0; } .fx-setrows > li:last-child { padding-bottom: 0; } .fx-setrows > li + li { border-top: 1px solid var(--border); }
+.fx-setrows > li.narrow { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; }
+.fx-setrows .x { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 160px; }
+.fx-setrows .x b { font-weight: 500; } .fx-setrows .x small { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.fx-setrows .msg { font-size: 14px; line-height: 20px; color: var(--muted-foreground); } .fx-setrows > li.narrow > .x { min-width: 0; }
+.fx-setrows .in { display: flex; flex-direction: column; gap: 12px; width: 100%; padding-left: 16px; border-left: 2px solid var(--border); }
+.fx-repo { width: 100%; } .fx-repo summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; cursor: pointer; list-style: none; }
+.fx-repo summary::-webkit-details-marker { display: none; } .fx-repo summary > .fx-icon { color: var(--ink-muted); } .fx-repo[open] > summary > .fx-icon { transform: rotate(90deg); }
+.fx-repo .in { margin-top: 12px; }

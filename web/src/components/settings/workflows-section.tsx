@@ -2,142 +2,66 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
 import { projectWorkflowsQuery } from "@/api/queries";
-import { DataTable } from "@/components/data-table";
-import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
-import { Field, Fields, Section } from "@/components/settings/fields";
+import { Icon } from "@/components/icons";
+import { Section } from "@/components/settings/fields";
 import { Empty, ErrorState, Loading } from "@/components/states";
-import { Heading } from "@/components/ui/heading";
-import type { Column } from "@/lib/table";
+import { baseFileUrl, viewOnGitHubUrl } from "@/lib/github";
 
-type StageSettings = Schemas["WorkflowOut"]["stages"][number];
-type ChangeSetSettings = Schemas["WorkflowOut"]["change_sets"][number];
+// Settings' Workflows (docs/spec/ui-settings.md, Sections): one row per workflow, whose it is and its file on GitHub.
+// What a workflow does is its code, read there; how it performs is on Insights.
 
-const UNSET = <span className="text-muted-foreground">—</span>;
-
-const STAGE_COLUMNS: Column<StageSettings>[] = [
-  {
-    id: "stage",
-    header: "Stage",
-    cell: (stage) => <code>{stage.stage}</code>,
-    sort: (stage) => stage.stage,
-  },
-  {
-    id: "prompt",
-    header: "Prompt",
-    cell: (stage) => (stage.prompt ? <code>.fact/prompts/{stage.prompt}.md</code> : UNSET),
-    sort: (stage) => stage.prompt,
-  },
-  {
-    id: "retries",
-    header: "Retries",
-    cell: (stage) => stage.max_fixes ?? UNSET,
-    sort: (stage) => stage.max_fixes,
-  },
-];
-
-function StagesTable({ workflow }: { workflow: Schemas["WorkflowOut"] }) {
-  if (workflow.stages.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Every stage keeps its code&apos;s prompt and retries.
-      </p>
-    );
-  }
-  return (
-    <DataTable
-      label={`Stages of ${workflow.name}`}
-      columns={STAGE_COLUMNS}
-      rows={workflow.stages}
-      rowKey={(stage) => stage.stage}
-    />
-  );
-}
-
-/** Set by code the page cannot read (not a literal in the declaration). */
-const IN_CODE = <span className="text-muted-foreground">set in code</span>;
-
-function onOff(value: boolean | null) {
-  if (value === null) return IN_CODE;
-  return value ? "On" : "Off";
-}
-
-/**
- * How a `ChangeSet` step merges, as the workflow's code declares it. How the workflow decides to ask for a review (its
- * classify rules) is the project's own code, not shown.
- */
-function ChangeSetFields({ step }: { step: ChangeSetSettings }) {
-  return (
-    <section aria-label={`Change set ${step.step}`} className="flex flex-col gap-2">
-      <h4 className="text-sm font-medium">
-        Change set <code>{step.step}</code>
-      </h4>
-      <Fields>
-        <Field term="Auto-merge">{onOff(step.auto_merge)}</Field>
-        <Field term="Merge method">{step.merge_method ?? IN_CODE}</Field>
-      </Fields>
-    </section>
-  );
-}
+type Workflow = Schemas["WorkflowOut"];
 
 /** The base's name when a project extends fact's own workflows (`extends: stock`). */
 const STOCK = "stock";
 
-function WorkflowCard({
+function about(workflow: Workflow): string {
+  const base = workflow.base?.name;
+  const whose = !base
+    ? "Your own"
+    : base === STOCK
+      ? "fact's stock workflow"
+      : `From the base ${base}`;
+  const byPerson = workflow.change_sets.some((step) => step.auto_merge === false);
+  return byPerson ? `${whose} · a person merges` : whose;
+}
+
+function WorkflowRow({
   project,
   workflow,
 }: {
   project: Schemas["ProjectDetail"];
-  workflow: Schemas["WorkflowOut"];
+  workflow: Workflow;
 }) {
+  const { base, path, lines } = workflow;
   return (
-    <article aria-label={workflow.name} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Heading level="subsection">
-          {workflow.name}{" "}
-          <code className="text-sm font-normal text-muted-foreground">{workflow.path}</code>
-          {workflow.base && (
-            <span className="text-sm font-normal text-muted-foreground">
-              {" "}
-              from {workflow.base.name === STOCK ? "fact's stock workflows" : workflow.base.name}
-            </span>
-          )}
-        </Heading>
-        <ViewOnGitHub
-          project={project}
-          path={workflow.path}
-          lines={workflow.lines}
-          base={workflow.base}
-        />
+    <li
+      aria-label={workflow.name}
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0"
+    >
+      <div className="min-w-40 flex-1">
+        <p className="font-medium">{workflow.name}</p>
+        <p className="text-xs text-muted-foreground">{about(workflow)}</p>
       </div>
-      <StagesTable workflow={workflow} />
-      {workflow.change_sets.map((step) => (
-        <ChangeSetFields key={step.step} step={step} />
-      ))}
-    </article>
+      <a
+        href={base ? baseFileUrl(base, path, lines) : viewOnGitHubUrl(project, path, lines)}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Open ${path} on GitHub`}
+        className="inline-flex items-center gap-1 font-mono text-sm text-sage-ink hover:underline"
+      >
+        {path.slice(path.lastIndexOf("/") + 1)}
+        <Icon name="external" className="size-3.5" />
+      </a>
+    </li>
   );
 }
 
-/**
- * Each workflow file's settings (`.fact/workflows/<name>.yaml`), those of the base the project extends included, and how its `ChangeSet` steps merge (from its code's
- * declarations), read-only; edits go through GitHub.
- */
 export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"] }) {
   const workflows = useQuery(projectWorkflowsQuery(project.name));
+  const { error, workflows: found = [] } = workflows.data ?? {};
   return (
-    <Section
-      title="Workflows"
-      action={
-        <ViewOnGitHub
-          project={project}
-          path={PROJECT_FILE}
-          lines={project.settings_lines?.workflows}
-        />
-      }
-    >
-      <p className="text-sm text-muted-foreground">
-        Each workflow&apos;s file opens on GitHub with its pencil; edit the config with Edit on
-        GitHub at the top of the page.
-      </p>
+    <Section title="Workflows">
       {workflows.isPending && <Loading label="Loading the workflows…" />}
       {workflows.isError && (
         <ErrorState
@@ -146,17 +70,19 @@ export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"
           onRetry={() => void workflows.refetch()}
         />
       )}
-      {workflows.data?.error && (
-        <ErrorState message={`Could not read the workflow files: ${workflows.data.error}`} />
-      )}
-      {workflows.data && !workflows.data.error && workflows.data.workflows.length === 0 && (
+      {error && <ErrorState message={`Could not read the workflow files: ${error}`} />}
+      {workflows.data && !error && found.length === 0 && (
         <Empty title="No workflow files" sketch="folder" size="section">
           Where do we start?
         </Empty>
       )}
-      {workflows.data?.workflows.map((workflow) => (
-        <WorkflowCard key={workflow.name} project={project} workflow={workflow} />
-      ))}
+      {found.length > 0 && (
+        <ul className="flex flex-col divide-y">
+          {found.map((workflow) => (
+            <WorkflowRow key={workflow.name} project={project} workflow={workflow} />
+          ))}
+        </ul>
+      )}
     </Section>
   );
 }

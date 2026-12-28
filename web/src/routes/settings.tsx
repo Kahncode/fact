@@ -2,25 +2,24 @@ import { usePrefetchQuery, useQuery } from "@tanstack/react-query";
 
 import { projectQuery, projectWorkflowsQuery } from "@/api/queries";
 import { Page } from "@/components/page";
+import { BudgetSection } from "@/components/settings/budget-section";
 import { DangerZone } from "@/components/settings/danger-zone";
-import { PROJECT_FILE, SettingsActions } from "@/components/settings/edit-on-github";
 import {
-  BudgetSection,
-  GeneralSection,
-  RepositoriesSection,
-} from "@/components/settings/project-section";
-import { RepositoryConfirmations } from "@/components/settings/repository-confirmations";
+  PROJECT_FILE,
+  SettingsActions,
+  SettingsAreCode,
+} from "@/components/settings/edit-on-github";
 import { RunnersSection } from "@/components/runners/runners-section";
-import { RepositorySetupSections } from "@/components/settings/repository-setup";
+import { RepositoriesSection } from "@/components/settings/repositories-section";
 import { WorkflowsSection } from "@/components/settings/workflows-section";
 import { ErrorState, LiveQuery } from "@/components/states";
 
 /**
- * A project's Settings tab (docs/spec/ui-settings.md, Project settings): its config is code in its
- * home's `.fact/`, shown read-only. The header edits `.fact/project.yaml` on GitHub or opens AI edit (an admin's);
- * each section's pencil shows its file on GitHub at the section's lines. Sections: General, Repositories, Repositories
- * to confirm (only while one waits), Repository setup (one per repository, advice only), Workflows, Runners (its
- * admins', `RunnersSection`), Daily budget, and last the Danger zone (pause and resume, delete); once deleted, `onDeleted` leaves the project's pages.
+ * A project's Settings tab (docs/spec/ui-settings.md, Project settings): what an admin operates here, and a short
+ * read-only look at the config, which is code in its home's `.fact/`. The header says so, edits `.fact/project.yaml` on
+ * GitHub or opens AI edit. Sections: Runners, Repositories (what each needs on GitHub, or its confirmation), Daily
+ * budget, Workflows, and last the Danger zone (pause and resume, visibility, delete); once deleted, `onDeleted` leaves
+ * the project's pages.
  */
 export function SettingsPage({
   project,
@@ -36,6 +35,7 @@ export function SettingsPage({
   return (
     <Page
       title="Settings"
+      subtitle={detail.data && <SettingsAreCode project={detail.data} />}
       width="narrow"
       actions={detail.data && <SettingsActions project={detail.data} />}
     >
@@ -54,13 +54,10 @@ export function SettingsPage({
                 message={`Could not read ${PROJECT_FILE}: ${loaded.settings_error ?? "unknown error"}`}
               />
             )}
-            <GeneralSection project={loaded} />
-            <RepositoriesSection project={loaded} />
-            <RepositoryConfirmations project={project} />
-            <RepositorySetupSections project={project} />
-            <WorkflowsSection project={loaded} />
             <RunnersSection project={loaded} />
+            <RepositoriesSection project={loaded} />
             <BudgetSection project={loaded} />
+            <WorkflowsSection project={loaded} />
             <DangerZone project={loaded} onDeleted={onDeleted} />
           </>
         )}
