@@ -139,7 +139,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `holds_slot`, `wants_slot_at`: whether it holds one of its pool's slots, and since when it has asked for one ([scheduler](scheduler.md)).
 - `experiments`: the variants assigned at its start; empty when it got only defaults.
 - `forced_experiment`, `forced_variant`: the variant forced on it by a [comparison](experiments-and-benchmarks.md#comparisons) or [Run on a task](experiments-and-benchmarks.md#run-on-a-task); null when its start forced none. No analysis counts a forced run, and fact's restarts force it again.
-- `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the agent steps that reported no cost.
+- `machine_seconds`, `human_wait_seconds`, `human_touches`, the tokens and `cost_usd`: its totals. `cost_unknown_steps` counts the agent steps whose cost is unknown.
 - `dry`, `scores_runs`: a dry run, and the runs a scoring run scores.
 - `waiting_start`: what a person's start asked while no runner serves its project yet; null once it started ([run start](run-start.md#a-start-in-a-quiet-project)).
 - `files_deleted_at`: when the hosted factory deleted its files; null while they are there. `handoff_kept`: its handoff note alone was left, for its task's next run ([retention](artifacts-and-streams.md#retention)).

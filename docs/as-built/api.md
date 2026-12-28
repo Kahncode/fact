@@ -95,7 +95,7 @@ The filters Insights links to use the SQL expressions Insights counts with (`fac
 - `merge` (`auto_merged` or `human_review`) and `bucket` (`auto_merged`, `human_review`, `other`, `failed`);
 - `merged_since`, `merged_until` and `merged_by` (`person` or `no_person`: whether someone touched the change set, answered a gate, or it waited for a review before the merge);
 - `ended_since` and `ended_until`, on the run's end;
-- `cost_since` and `cost_until`: a finished step that reported a cost or ran an agent ended in that window.
+- `cost_since` and `cost_until`: a finished step that has a cost or ran an agent ended in that window.
 
 What each number counts is in [insights](insights.md).
 
