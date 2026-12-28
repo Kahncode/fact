@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 import pytest
 from agent_env import (
+    EVENTS,
     RAW,
     STREAMED,
     USAGE,
@@ -72,7 +73,10 @@ def test_the_phase_goes_from_the_request_to_the_answer_and_stays_there() -> None
 
 
 async def test_both_transcripts_are_readable_while_the_step_runs(env: Env) -> None:
-    keys = {f"runs/{env.handle.run_id}/implement/1/{name}" for name in ("transcript.jsonl", "events.jsonl")}
+    folder = f"runs/{env.handle.run_id}/implement/1"
+    written = {f"{folder}/transcript.jsonl": RAW, f"{folder}/events.jsonl": EVENTS}
+    # an upload between two lines sends only the first ones: a transcript is whole at the size of all its lines
+    sizes = {key: str(sum(len(line.encode()) + 1 for line in lines)) for key, lines in written.items()}
     sent: set[str] = set()
     both_sent = asyncio.Event()  # set once a live upload sent each whole transcript
     real = env.client._transport  # noqa: SLF001
@@ -80,10 +84,10 @@ async def test_both_transcripts_are_readable_while_the_step_runs(env: Env) -> No
     class Watch(httpx.AsyncBaseTransport):
         async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
             response = await real.handle_async_request(request)
-            whole = request.headers.get("content-length", "0") != "0"
-            if request.method == "PUT" and whole and response.is_success:
-                sent.update(key for key in keys if request.url.path.endswith(key))
-                if sent == keys:
+            if request.method == "PUT" and response.is_success:
+                size = request.headers.get("content-length")
+                sent.update(key for key in sizes if request.url.path.endswith(key) and size == sizes[key])
+                if sent == sizes.keys():
                     both_sent.set()
             return response
 
@@ -93,7 +97,7 @@ async def test_both_transcripts_are_readable_while_the_step_runs(env: Env) -> No
         task = asyncio.create_task(activity_env.run(activities.agent_step, env.input()))
         async with asyncio.timeout(10):
             await both_sent.wait()
-        got = await env.client.get(f"/api/v1/artifacts/runs/{env.handle.run_id}/implement/1/transcript.jsonl")
+        got = await env.client.get(f"/api/v1/artifacts/{folder}/transcript.jsonl")
         assert (got.status_code, got.text.splitlines()) == (HTTPStatus.OK, RAW)
         assert (await env.step())["status"] == "running"
         activity_env.cancel()
