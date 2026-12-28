@@ -1,7 +1,8 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 import { Icon } from "@/components/icons";
-import { hoverProps, NodeButton, type StageData } from "@/components/run/graph-parts";
+import { NodeButton, type StageData } from "@/components/run/graph-parts";
+import { hoverProps } from "@/lib/hover-props";
 import type { NodeStatus } from "@/lib/run-graph";
 import { cn } from "@/lib/utils";
 

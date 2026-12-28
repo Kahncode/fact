@@ -2,8 +2,9 @@ import type { Schemas } from "@/api/client";
 import { attemptsOf, inOrder } from "@/lib/step-order";
 
 // The steps of a folded stage (docs/spec/ui-runs.md, Run graph): the framework's push after a writing step, its
-// checkpoint, is no node of the graph. It belongs to the step it follows, the last one begun before it: its steps show
-// in that step's panel and its warnings on that step's node.
+// checkpoint, is no stage of any view: not of the graph, the steps table or Insights. It belongs to the step it follows,
+// the last one begun before it: its warnings show on that step, and in that step's panel it has a tab only when it warned
+// or did not pass.
 
 type Run = Pick<Schemas["RunDetail"], "steps" | "manifest">;
 type Step = Schemas["StepOut"];
@@ -13,6 +14,18 @@ export function foldedStages(manifest: Run["manifest"] | undefined): ReadonlySet
   return new Set(
     (manifest ?? []).filter((stage) => stage.place === "folded").map((stage) => stage.id),
   );
+}
+
+/** The run's steps a person is shown: all but the folded ones. */
+export function shownSteps(run: Run): Step[] {
+  const folded = foldedStages(run.manifest);
+  return run.steps.filter((step) => !folded.has(step.stage_id));
+}
+
+/** Whether a folded step has something to say. */
+function hasTrouble(step: Step): boolean {
+  const ended = step.outcome !== null && step.outcome !== "passed";
+  return ended || typeof step.outputs?.warning === "string";
 }
 
 /** Each folded step's id, with the step it follows; one that follows none is left out. */
@@ -33,11 +46,13 @@ export function ownerOf(run: Run, step: Step): Step {
   return foldedInto(run).get(step.id) ?? step;
 }
 
-/** A panel's steps: the attempts of the step's stage, first to last, each followed by the steps folded into it. */
+/** A panel's steps: the attempts of the step's stage, first to last, each followed by the steps folded into it that went wrong. */
 export function panelSteps(run: Run, step: Step): Step[] {
   const owners = foldedInto(run);
   const owner = owners.get(step.id) ?? step;
-  const folded = inOrder(run.steps).filter((other) => owners.has(other.id));
+  const folded = inOrder(run.steps).filter(
+    (other) => owners.has(other.id) && (hasTrouble(other) || other.id === step.id),
+  );
   return attemptsOf(run, owner).flatMap((attempt) => [
     attempt,
     ...folded.filter((other) => owners.get(other.id)?.id === attempt.id),

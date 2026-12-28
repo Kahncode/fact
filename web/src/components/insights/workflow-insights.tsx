@@ -16,6 +16,7 @@ import { RunGraph } from "@/components/run/run-graph";
 import { StepLayout } from "@/components/run/step-layout";
 import { Heading } from "@/components/ui/heading";
 import type { DrillScope } from "@/lib/drill";
+import { foldedStages } from "@/lib/folded-steps";
 import { DEFAULT_RANGE, RANGE_LABELS, stageLines, type Range } from "@/lib/insights";
 import { useNarrow, useNarrowFrame } from "@/lib/narrow";
 import { PAGE_CLASSES } from "@/lib/page";
@@ -125,11 +126,13 @@ export function WorkflowInsightsView({
     ...manifest.map((s) => s.id),
   ].join();
   const moves = useFirst(drawn, insights.moves, stale);
+  const folded = foldedStages(manifest);
+  const stages = insights.stages.filter((stage) => !folded.has(stage.stage_id));
   const inManifest = new Set(manifest.map((stage) => stage.id));
   // with every version, the graph and the table are the current version's; the others' stages are listed apart
-  const current = insights.stages.filter((stage) => inManifest.has(stage.stage_id));
+  const current = stages.filter((stage) => inManifest.has(stage.stage_id));
   const older =
-    version === undefined ? insights.stages.filter((stage) => !inManifest.has(stage.stage_id)) : [];
+    version === undefined ? stages.filter((stage) => !inManifest.has(stage.stage_id)) : [];
   const context: StageContext = {
     runs: insights.headline.runs,
     missing: missingChange(version, range, Boolean(insights.headline.previous)),

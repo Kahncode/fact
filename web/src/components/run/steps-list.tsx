@@ -3,6 +3,7 @@ import { Icon } from "@/components/icons";
 import { Empty } from "@/components/states";
 import { StatusDot } from "@/components/ui/status-dot";
 import { CARD } from "@/components/ui/surface";
+import { foldedWarnings, shownSteps } from "@/lib/folded-steps";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { STEP_EXECUTOR_ICONS } from "@/lib/icons";
 import { stepState, stepStatus } from "@/lib/run-status";
@@ -19,11 +20,14 @@ type Step = Schemas["StepOut"];
 function Row({
   step,
   label,
+  warnings,
   now,
   onSelect,
 }: {
   step: Step;
   label: string;
+  /** What its checkpoint warned of. */
+  warnings: readonly string[];
   now: Date;
   onSelect: (step: Step) => void;
 }) {
@@ -58,6 +62,7 @@ function Row({
               <span className="font-mono">{formatUsd(step.cost_usd)}</span>
             )}
             {step.attempt > 1 && <span>attempt {step.attempt}</span>}
+            {warnings.length > 0 && <span className="text-foreground">Its checkpoint warned</span>}
             {failed && <span className="text-status-failed">{failed}</span>}
           </span>
         </span>
@@ -76,15 +81,17 @@ export function StepsList({
   now: Date;
   onSelect: (step: Step) => void;
 }) {
-  if (run.steps.length === 0) return <Empty title="No steps yet" sketch="boat" size="small" />;
+  const steps = shownSteps(run);
+  if (steps.length === 0) return <Empty title="No steps yet" sketch="boat" size="small" />;
   const labels = stageLabels(run);
   return (
     <ul aria-label="Steps" className={cn(CARD, "divide-y")}>
-      {inOrder(run.steps).map((step) => (
+      {inOrder(steps).map((step) => (
         <Row
           key={step.id}
           step={step}
           label={stepLabel(step, labels)}
+          warnings={foldedWarnings(run, step)}
           now={now}
           onSelect={onSelect}
         />

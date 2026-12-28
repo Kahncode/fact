@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
 import { formatDuration } from "@/lib/format";
+import { hoverProps } from "@/lib/hover-props";
 import { STEP_EXECUTOR_ICONS } from "@/lib/icons";
 import { StatusDot } from "@/components/ui/status-dot";
 import { NODE_DOTS, NODE_STATUS_LABELS, NODE_STYLES, type GraphNode } from "@/lib/run-graph";
@@ -106,17 +107,6 @@ function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] 
       ))}
     </>
   );
-}
-
-/** Reports the pointer or focus entering and leaving. */
-export function hoverProps(onHover: (hovered: boolean) => void) {
-  const enter = () => {
-    onHover(true);
-  };
-  const leave = () => {
-    onHover(false);
-  };
-  return { onPointerEnter: enter, onPointerLeave: leave, onFocus: enter, onBlur: leave };
 }
 
 /** A node's box: a button when it opens something, else an image of what it says. */
