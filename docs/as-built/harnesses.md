@@ -52,7 +52,9 @@ A `background_task` notice's `background_task` field holds the task (`Background
 
 `end` says how the session ended, from a fixed set: `answered`, `no_answer`, `credential_error`, `rate_limited`, `interrupted`, `error`, and `command` for a turn that ran a session command (`/compact`) or was refused one. The runner never guesses it from text.
 
-The result also holds the structured answer, the final text, the session id and the paths that hold the session, the usage, the denied tools, a limit's reset when known, the subscription usage windows under their provider (`usage_windows.claude`, `usage_windows.codex`, for the [usage watch](runner-pools.md#usage-watch)), and the version and model that ran.
+The result also holds the structured answer, the final text, the session id and the paths that hold the session, the usage, the denied tools, a limit's reset when known, the subscription usage windows under their provider (`usage_windows.claude`, `usage_windows.codex`, for the [usage watch](runner-pools.md#usage-watch)), the version that ran, and the models that answered.
+
+`served_model` is the main model: the one that answered the most calls, the latest on a tie. `served_models` lists each one, the main first, with its calls, tokens and cost; it is empty when the harness does not tell them apart. Of the harnesses fact ships, only [Pi](harness-adapters.md#pi) fills the list; Claude Code and Codex report the last model their session named.
 
 A version or a model the agent did not report is None, never a guess. An unknown cost is None too, never 0. Codex reports no cost, so its adapter estimates one from a price table ([Codex's cost](harness-adapters.md#codexs-cost)). Why: [a cost no harness reports is estimated](../adr/2026-12-27-a-cost-no-harness-reports-is-estimated-from-a-price-table.md).
 

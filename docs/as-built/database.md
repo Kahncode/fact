@@ -156,7 +156,7 @@ A project's Temporal namespace is not stored: it derives from the name.
 - `usage_partial`: the session was cut short, so its tokens are those of the messages received.
 - `turns`, `peak_context_tokens`: an agent session's model calls and the input of its largest turn; NULL for a step without one.
 - `provider`: who serves `model`, when the step's harness value names one (`pi()` does); NULL otherwise.
-- `harness_version`, `served_model`: what really ran behind `harness` and `model`, as the harness reported it; NULL when it reported none. `served_model` is the main model that answered: the most calls, the latest on a tie.
+- `harness_version`, `served_model`: what really ran behind `harness` and `model`, as the harness reported it; NULL when it reported none. `served_model` is the main model that answered: the most calls, the latest on a tie. Claude Code and Codex report the last model their session named.
 - `served_models`: each model that answered, the main one first, with its calls, tokens and cost (`fact.core.served_models.ServedModel`). They add up to the step's. NULL when the harness does not tell them apart, as Claude Code and Codex.
 - `inputs`: what the attempt received, recorded at its start. `instructions`: each instruction a person gave that its session got.
 - `log_ref`, `transcript_ref`, `changes_ref`: artifact keys ([artifacts and streams](artifacts-and-streams.md)).
