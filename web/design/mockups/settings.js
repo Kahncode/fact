@@ -52,12 +52,10 @@
     const pairs = [
       ["Budget", "$25.00 a day"],
       ["Spent today", `${reached ? "$25.38 of $25.00 (102%)" : "$8.42 of $25.00 (34%)"} <span class="fx-set-line" style="display:inline">since 00:00 UTC</span>`],
-      ["Unknown cost", "2 steps reported no cost: they count nothing"],
       ["State", reached ? "Reached: no new task starts and runs hold until 00:00 UTC" : "Under the budget"],
     ];
     return P.section("Daily budget", P.fields(pairs, n));
   }
-  const experiments = (n) => P.section("Experiments", P.fields([["implement-model", P.codeList(["opus 50%", "sonnet 50%"])], ["review-prompt", P.codeList(["short 30%", "long 70%"])]], n));
 
   /** The page's sections, in the app's order. */
   function sections(state, n) {
@@ -66,7 +64,7 @@
       return errorBox(`Could not read ${P.FILE}: line 14: mapping values are not allowed here`) + workflows("Workflows error", n) + P.runnersSection(noPool) + P.dangerZone({}, n);
     }
     const runners = P.runnersSection(P.poolCard("docker", { keys: ["mbp", "build"] }, n));
-    return general(n) + repositories() + workflows(state, n) + runners + budget(state, n) + experiments(n) + P.dangerZone({}, n);
+    return general(n) + repositories() + workflows(state, n) + runners + budget(state, n) + P.dangerZone({}, n);
   }
 
   const NOTE = {

@@ -2,18 +2,18 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
-import { CodeList, Field, Fields, Section } from "@/components/settings/fields";
+import { Field, Fields, Section } from "@/components/settings/fields";
 import { formatUsd } from "@/lib/format";
 import { spanOf } from "@/lib/github";
 
 // The project-wide settings of `.fact/project.yaml` (`fact.core.project_config.ProjectConfig`), read-only, in the
-// page's sections: General, Repositories, Runner pools, Daily budget and Experiments. The API sends the file's settings as JSON with
-// every default filled in, and the lines each top-level setting spans in the file (`settings_lines`).
+// page's sections: General, Repositories, Runner pools and Daily budget; its experiments are on the Improve tab. The API
+// sends the file's settings as JSON with every default filled in, and the lines each top-level setting spans in the file
+// (`settings_lines`).
 
 interface ProjectSettings {
   task_source: { type: "github"; repo: string } | null; // null: internal tasks only
   repositories: { full_name: string; role: string; default_branch: string }[];
-  experiments?: Record<string, { variants: Record<string, { probability: number }> }>;
 }
 
 type Project = Schemas["ProjectDetail"];
@@ -120,35 +120,7 @@ export function BudgetSection({ project }: { project: Project }) {
           {share !== null && ` (${String(share)}%)`}{" "}
           <span className="text-sm text-muted-foreground">since 00:00 UTC</span>
         </Field>
-        {spend.unknown_steps > 0 && (
-          <Field term="Unknown cost">
-            {spend.unknown_steps} {spend.unknown_steps === 1 ? "step" : "steps"} reported no cost:
-            they count nothing
-          </Field>
-        )}
         {budget !== null && <Field term="State">{budgetState(spend)}</Field>}
-      </Fields>
-    </FileSection>
-  );
-}
-
-/** The project's experiments, shown only when it declares some. */
-export function ExperimentsSection({ project }: { project: Project }) {
-  const experiments = Object.entries(settingsOf(project)?.experiments ?? {});
-  if (experiments.length === 0) return null;
-  return (
-    <FileSection title="Experiments" project={project} keys={["experiments"]}>
-      <Fields>
-        {experiments.map(([name, experiment]) => (
-          <Field key={name} term={name}>
-            <CodeList
-              items={Object.entries(experiment.variants).map(
-                ([variant, { probability }]) =>
-                  `${variant} ${String(Math.round(probability * 100))}%`,
-              )}
-            />
-          </Field>
-        ))}
       </Fields>
     </FileSection>
   );

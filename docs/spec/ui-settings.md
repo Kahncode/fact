@@ -28,7 +28,6 @@ fact never writes the default branch from here.
 | Repository setup | A checklist per repository |
 | Workflows | Each workflow and its settings |
 | Runners | The pools and their runners |
-| Experiments | The experiments the project declares |
 | Danger zone | Rare, critical actions |
 
 **Confirm** is on only for a viewer who is `admin` on that repository on GitHub now. For anyone else it is disabled, and the reason shows under the name and in its tooltip. Why a repository is confirmed is in [project-isolation.md](project-isolation.md).

@@ -6,7 +6,6 @@ import { DangerZone } from "@/components/settings/danger-zone";
 import { PROJECT_FILE, SettingsActions } from "@/components/settings/edit-on-github";
 import {
   BudgetSection,
-  ExperimentsSection,
   GeneralSection,
   RepositoriesSection,
 } from "@/components/settings/project-section";
@@ -21,8 +20,7 @@ import { ErrorState, LiveQuery } from "@/components/states";
  * home's `.fact/`, shown read-only. The header edits `.fact/project.yaml` on GitHub or opens AI edit (an admin's);
  * each section's pencil shows its file on GitHub at the section's lines. Sections: General, Repositories, Repositories
  * to confirm (only while one waits), Repository setup (one per repository, advice only), Workflows, Runners (its
- * admins', `RunnersSection`), Experiments (when there are some), and last the
- * Danger zone (pause and resume, delete); once deleted, `onDeleted` leaves the project's pages.
+ * admins', `RunnersSection`), Daily budget, and last the Danger zone (pause and resume, delete); once deleted, `onDeleted` leaves the project's pages.
  */
 export function SettingsPage({
   project,
@@ -63,7 +61,6 @@ export function SettingsPage({
             <WorkflowsSection project={loaded} />
             <RunnersSection project={loaded} />
             <BudgetSection project={loaded} />
-            <ExperimentsSection project={loaded} />
             <DangerZone project={loaded} onDeleted={onDeleted} />
           </>
         )}
