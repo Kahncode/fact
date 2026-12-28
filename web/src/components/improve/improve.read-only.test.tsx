@@ -16,15 +16,22 @@ import { serveScorer } from "@/components/improve/scorer.fixtures";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { AI_EDIT_ADMINS } from "@/components/settings/edit-button";
 import { READ_ONLY_HINT, VIEWER_HINT } from "@/lib/access";
+import { openMore } from "@/test/more-actions";
 import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 
 // A `read` viewer, signed in or a public project's visitor, sees every Improve action disabled with its tooltip; a member sees the ones that open AI edit
 // (an admin's, as AI edit is) disabled with AI edit's.
 
-const VIEWS: [string, ReactElement, string[]][] = [
+// each view, its actions in view, and those behind `⋯`
+const VIEWS: [string, ReactElement, string[], string[]?][] = [
   ["Benchmarks", <BenchmarksView project={PROJECT} />, ["Add task", "Run all"]],
-  ["a benchmark task", <BenchmarkTaskView project={PROJECT} taskKey={BENCH} />, ["Run", "Delete"]],
+  [
+    "a benchmark task",
+    <BenchmarkTaskView project={PROJECT} taskKey={BENCH} />,
+    ["Run"],
+    ["Delete"],
+  ],
   ["Comparisons", <ComparisonsView project={PROJECT} />, ["New comparison", "Stop comparison"]],
   ["a comparison", <ComparisonView project={PROJECT} id={1} />, ["Compare again"]],
   ["New comparison", <NewComparisonView project={PROJECT} search={{ from: 1 }} />, ["Start"]],
@@ -32,7 +39,8 @@ const VIEWS: [string, ReactElement, string[]][] = [
   [
     "an experiment",
     <ExperimentView project={PROJECT} name="verify_tool" />,
-    ["Run on a task", "Compare", "Analyze", "Ship", "Drop"],
+    ["Analyze", "Ship", "Drop"],
+    ["Run on a task", "Compare"],
   ],
   ["Scorers", <ScorersView project={PROJECT} />, ["New scorer", "Score past runs"]],
   [
@@ -54,8 +62,12 @@ const READERS = [
 ] as const;
 
 test.each(
-  READERS.flatMap(([who, as, hint]) => VIEWS.map((view) => [who, ...view, as, hint] as const)),
-)("%s sees %s's actions off, saying why", async (_, __, view, actions, as, hint) => {
+  READERS.flatMap(([who, as, hint]) =>
+    VIEWS.map(
+      ([name, view, actions, more = []]) => [who, name, view, actions, more, as, hint] as const,
+    ),
+  ),
+)("%s sees %s's actions off, saying why", async (_, __, view, actions, more, as, hint) => {
   serveComparison();
   serveScorer();
   renderWithRouter(as(view));
@@ -65,6 +77,9 @@ test.each(
     if (!button) throw new Error(`no ${name}`);
     await expectReadOnly(button, hint);
   }
+  if (more.length === 0) return;
+  const menu = await openMore();
+  for (const name of more) await expectReadOnly(menu.getByRole("button", { name }), hint);
 });
 
 test("a viewer sees New comparison's fields off, saying why", async () => {

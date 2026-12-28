@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import { CHATS, KEY, openChat, RUN, serve, WAITING } from "@/routes/edit.fixtures";
 import { runDetail } from "@/test/fixtures";
+import { openMore } from "@/test/more-actions";
 
 // What an AI edit's field holds before anything is sent: the default message, or what a button asked of an edit already
 // going (docs/spec/planning-sessions.md, Starting).
@@ -53,7 +54,7 @@ test("discarding the draft on its page puts the default message in the field", a
   openChat();
 
   expect(await field()).toHaveValue("");
-  fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+  fireEvent.click((await openMore()).getByRole("button", { name: "Discard draft" }));
   const confirm = screen.getByRole("dialog", { name: "Discard this draft?" });
   fireEvent.click(within(confirm).getByRole("button", { name: "Discard draft" }));
 

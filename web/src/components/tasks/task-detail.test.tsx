@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { HELD } from "@/components/tasks/task-detail.fixtures";
 import { runDetail, taskPage } from "@/test/fixtures";
+import { openMore } from "@/test/more-actions";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -92,7 +93,7 @@ test("a task whose run asks a question is answered on the task's page, as in the
   expect(card).toHaveTextContent(/^Needs instruction\. The agent has a question\.Ship the plan\?/);
   expect(card).not.toHaveTextContent("inbox");
   // the run is open: Answer or Stop it, never Approve or Decline
-  expect(within(card).getByRole("button", { name: "Stop" })).toBeEnabled();
+  expect((await openMore(card)).getByRole("button", { name: "Stop" })).toBeEnabled();
   expect(within(card).queryByRole("button", { name: /Approve|Decline/ })).toBeNull();
   const answer = within(card).getByRole("button", { name: "Answer" });
   expect(answer).toBeDisabled(); // an answer says something
@@ -251,7 +252,7 @@ test("a task holding a planning draft reads Open chat and offers Discard draft, 
 
   expect(await screen.findByRole("button", { name: "Open chat" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Plan" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+  fireEvent.click((await openMore()).getByRole("button", { name: "Discard draft" }));
   const confirm = screen.getByRole("dialog", { name: "Discard this draft?" });
   fireEvent.click(within(confirm).getByRole("button", { name: "Discard draft" }));
   await expect.poll(() => discarded).toEqual([drafted.key]);

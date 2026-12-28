@@ -9,6 +9,7 @@ import { NeedsYou } from "@/components/needs-you/needs-you";
 import { TASK } from "@/routes/plan.fixtures";
 import { servePlanStart } from "@/test/chat-start";
 import { runDetail, step, task } from "@/test/fixtures";
+import { openMore } from "@/test/more-actions";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -105,13 +106,17 @@ test("A held card names the stage that ended the run and its limit of attempts, 
     "Needs instruction. Wait for CI still not passing after 2 attempts.",
   );
   expect(within(card).getByText("Wait for CI").tagName).toBe("STRONG");
-  expect(within(card).getByRole("link", { name: "Open the step" })).toHaveAttribute(
+  expect((await openMore(card)).getByRole("link", { name: "Open the step" })).toHaveAttribute(
     "href",
     "/projects/fact/runs/r1?step=ci3",
   );
-  // held by a run's end: Reschedule first, the last run to open, Chat and its arrow; the run ended, so no Stop
-  const actions = [...card.querySelectorAll("a, button")].map((each) => each.textContent);
-  expect(actions).toEqual(["Reschedule", "Open the last run", "Open the step", "Chat", ""]);
+  // held by a run's end: Reschedule and Chat in view, what to open behind `⋯`; the run ended, so no Stop
+  const more = screen.getByRole("dialog", { name: "More actions" });
+  const names = (all: Iterable<Element>) =>
+    [...all].map((each) => each.textContent).filter(Boolean);
+  expect(names(more.querySelectorAll("a, button"))).toEqual(["Open the last run", "Open the step"]);
+  const buttons = [...card.querySelectorAll("a, button")].filter((each) => !more.contains(each));
+  expect(names(buttons)).toEqual(["Reschedule", "Chat"]);
   expect(within(card).queryByRole("button", { name: /Done|Stop/ })).toBeNull();
 });
 
@@ -121,7 +126,7 @@ test("A held card says the stage timed out", async () => {
   const card = await screen.findByRole("region", { name: "Needs you" });
 
   expect(card).toHaveTextContent("Needs instruction. Wait for CI timed out.");
-  expect(within(card).getByRole("link", { name: "Open the step" })).toHaveAttribute(
+  expect((await openMore(card)).getByRole("link", { name: "Open the step" })).toHaveAttribute(
     "href",
     "/projects/fact/runs/r1?step=ci1",
   );
@@ -132,8 +137,9 @@ test("A held card whose run recorded no end reads as its notification says", asy
   const card = await screen.findByRole("region", { name: "Needs you" });
 
   expect(card).toHaveTextContent("Needs instruction. The run needs you.");
-  expect(within(card).queryByRole("link", { name: "Open the step" })).not.toBeInTheDocument();
-  expect(within(card).getByRole("link", { name: "Open the last run" })).toBeInTheDocument();
+  const more = await openMore(card);
+  expect(more.queryByRole("link", { name: "Open the step" })).not.toBeInTheDocument();
+  expect(more.getByRole("link", { name: "Open the last run" })).toBeInTheDocument();
 });
 
 // A hold no run made reads as its notification says: an untrusted issue's says who made it untrusted and how a
@@ -185,7 +191,8 @@ test("A human task's card offers Done, Drop and Chat, and Done sends no instruct
       <TaskLoaded />
     </>,
   );
-  await screen.findByRole("button", { name: "Drop" }); // its own card once the task is loaded
+  // its own card once the task is loaded
+  expect((await openMore()).getByRole("button", { name: "Drop" })).toBeEnabled();
   const card = screen.getByRole("region", { name: "Needs you" });
 
   expect(card).toHaveTextContent(/^Needs human action\./);

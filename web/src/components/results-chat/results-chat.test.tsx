@@ -33,11 +33,8 @@ test("with no ending proposed it is a discussion: no panel and no ending", async
   ).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Answer" })).toBeNull();
   const composer = within(screen.getByRole("form", { name: "Message the agent" }));
-  expect(composer.getAllByRole("button").map((each) => each.textContent)).toEqual([
-    "Discard",
-    "Pause",
-    "Send",
-  ]);
+  expect(composer.queryByRole("button", { name: "Send" })).toBeInTheDocument();
+  expect(composer.getAllByRole("button")).toHaveLength(2); // and `⋯`
 });
 
 test("Run more says how many runs, and starts exactly those on the click", async () => {

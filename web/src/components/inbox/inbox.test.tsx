@@ -12,6 +12,7 @@ import { expect, test } from "vitest";
 import { Inbox } from "@/components/inbox/inbox";
 import { OpenInbox, reads, serve, unresolvedList } from "@/components/inbox/inbox.fixtures";
 import { notification } from "@/test/fixtures";
+import { openMore } from "@/test/more-actions";
 import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithQuery, renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -186,7 +187,7 @@ test("a public view's visitor reads a project's Inbox: every answer off, nothing
 
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   await expectReadOnly(within(pane).getByRole("button", { name: /Answer/ }));
-  await expectReadOnly(within(pane).getByRole("button", { name: /Stop/ }));
+  await expectReadOnly((await openMore(pane)).getByRole("button", { name: /Stop/ }));
   await expectReadOnly(within(pane).getByLabelText("Your answer"));
   fireEvent.keyDown(document, { key: "a" });
   expect(screen.queryByRole("link", { name: /Nothing is running/ })).not.toBeInTheDocument();

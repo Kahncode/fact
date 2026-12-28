@@ -53,6 +53,7 @@ test("a comparison starts from an experiment, its numbers the API's, and is stop
   page,
 }) => {
   await page.goto("/projects/demo/improve/experiments/verify_tool");
+  await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Compare" }).click();
   const form = page.getByRole("form", { name: "New comparison" });
   await expect(form.getByRole("combobox", { name: "Variant of setup 2" })).toHaveValue("tool");
@@ -64,6 +65,8 @@ test("a comparison starts from an experiment, its numbers the API's, and is stop
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("tool against default");
   await page.getByRole("button", { name: "Stop comparison" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Stop comparison" }).click();
+  await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "More actions" }).click();
   await expect(page.getByRole("button", { name: "Compare again" })).toBeEnabled();
   await page.getByRole("link", { name: /Comparisons/ }).click();
   const rows = page.getByRole("table", { name: "Comparisons" }).getByRole("row");

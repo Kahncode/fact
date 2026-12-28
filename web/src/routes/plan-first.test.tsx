@@ -6,6 +6,7 @@ import { GateChat } from "@/components/gate-chat/gate-chat";
 import { PlanningChat } from "@/routes/plan";
 import { NewPlanningChat } from "@/routes/plan-new";
 import { KEY, PROPOSAL, RUN, SESSION, STARTED, TASK, output, serve } from "@/routes/plan.fixtures";
+import { openMore } from "@/test/more-actions";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -102,7 +103,8 @@ test("a held task's started chat has no panel and no Commit plan with nothing pr
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   // Pause is on once the session is read and waits for the person
-  await expect.poll(() => screen.queryByRole("button", { name: "Pause" })).toBeEnabled();
+  const more = await openMore();
+  await expect.poll(() => more.queryByRole("button", { name: "Pause" })).toBeEnabled();
   expect(screen.queryByRole("region", { name: "Plan" })).toBeNull();
   expect(screen.queryByRole("button", { name: /Commit plan/ })).toBeNull();
 });

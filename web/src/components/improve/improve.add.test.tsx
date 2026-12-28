@@ -66,7 +66,13 @@ test("Add task finds the task to copy by its number and opens its benchmark", as
 });
 
 function RunActions({ run }: { run: Schemas["RunDetail"] }) {
-  return useRunActions(run, PROJECT).more;
+  const { second, more } = useRunActions(run, PROJECT);
+  return (
+    <>
+      {second}
+      {more}
+    </>
+  );
 }
 
 test("a run adds its task to the benchmarks only when its read says it can", async () => {

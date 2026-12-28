@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import { TaskChatButton } from "@/components/tasks/task-chat-button";
 import { PlanningChat } from "@/routes/plan";
 import { RUN, SENT, SESSION, STARTED, TASK } from "@/routes/plan.fixtures";
+import { openMore } from "@/test/more-actions";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -72,7 +73,8 @@ test("a chat Plan started shows its message at once, and takes what the person a
   expect(field).toHaveFocus();
   expect(field).toHaveAttribute("placeholder", "Add anything it should know…");
   expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Pause" })).toBeDisabled();
+  expect((await openMore()).getByRole("button", { name: "Pause" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
 
   for (const text of ["Keep it small.", "No new dependency."]) {
     fireEvent.change(field, { target: { value: text } });

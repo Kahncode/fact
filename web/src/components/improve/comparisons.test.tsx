@@ -14,6 +14,7 @@ import {
 } from "@/components/improve/comparisons.fixtures";
 import { ComparisonsView } from "@/components/improve/comparisons-view";
 import { PROJECT, serveImprove, TASKS } from "@/components/improve/improve.fixtures";
+import { openMore } from "@/test/more-actions";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -146,11 +147,11 @@ test("Stop comparison asks first, then the page shows it stopped with the runs t
   expect(stops).toBe(0);
   fireEvent.click(dialog.getByRole("button", { name: "Stop comparison" }));
 
-  expect(await screen.findByRole("button", { name: "Compare again" })).toBeEnabled();
+  expect((await openMore()).getByRole("button", { name: "Compare again" })).toBeEnabled();
   const header = within(screen.getByRole("banner"));
   expect(header.getByText("Stopped")).toBeInTheDocument();
   expect(header.getByText("7 of 12")).toBeInTheDocument();
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Stop this comparison?" })).toBeNull();
 });
 
 test.each<[string, Partial<Schemas["ComparisonOut"]>]>([

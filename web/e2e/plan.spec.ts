@@ -70,6 +70,7 @@ test("Pause keeps the draft, answering its questions resumes it; Discard asks fi
 }) => {
   await startSession(page, "Import items from CSV");
 
+  await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByRole("status").getByText("Draft saved")).toBeVisible();
   // The draft asks its two questions still: Send answers the one shown, and the last answer resumes the session.
@@ -82,6 +83,7 @@ test("Pause keeps the draft, answering its questions resumes it; Discard asks fi
     page.getByRole("region", { name: "Conversation" }).getByText("Skip empty rows"),
   ).toBeVisible();
 
+  await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Discard", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Discard this draft?" })

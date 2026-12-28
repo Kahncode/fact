@@ -56,6 +56,7 @@ test("Pause keeps a draft edit; a prefilled message waits for Send, which resume
   page,
 }) => {
   await startEdit(page);
+  await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByRole("status").getByText("Draft saved")).toBeVisible();
 
