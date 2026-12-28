@@ -45,5 +45,22 @@ def reporting(**options: Any) -> Iterator[StubTransport]:  # noqa: ANN401 - `ini
     try:
         yield stub
     finally:
+        _end_span_sender()
         sentry_sdk.flush()
         close_error_reports()
+
+
+def _end_span_sender() -> None:
+    """
+    End the SDK's thread that sends spans, and wait for it.
+
+    It takes a trace out of the buffer before it hands it to the transport: in between, a flush finds nothing to send
+    and closing the client drops the trace.
+    """
+    batcher = sentry_sdk.get_client().span_batcher
+    sender = batcher._flusher if batcher is not None else None  # noqa: SLF001 - the SDK has no call that waits for it
+    if batcher is None or sender is None:
+        return
+    batcher.kill()
+    sender.join(timeout=5)
+    assert not sender.is_alive()
