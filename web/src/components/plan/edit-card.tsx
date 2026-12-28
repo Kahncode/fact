@@ -72,20 +72,22 @@ export function EditCard({
       <div className="flex flex-wrap items-center gap-2">
         <CardBadge badge="edited" />
         <TaskLink project={project} taskKey={edit.key} />
-        <span className="flex min-w-0 flex-1 flex-wrap gap-x-2 font-medium max-lg:basis-40">
-          {edit.title && current && current.title !== edit.title && (
-            <s className="text-muted-foreground">{current.title}</s>
-          )}
-          <span>{title}</span>
-        </span>
-        <ReadyToggle
-          ready={ready}
-          disabled={!editable || pending}
-          onChange={(value) => {
-            onChange({ ready: value });
-          }}
-        />
+        <div className="ml-auto">
+          <ReadyToggle
+            ready={ready}
+            disabled={!editable || pending}
+            onChange={(value) => {
+              onChange({ ready: value });
+            }}
+          />
+        </div>
       </div>
+      <p className="flex flex-wrap gap-x-2 font-medium wrap-anywhere">
+        {edit.title && current && current.title !== edit.title && (
+          <s className="text-muted-foreground">{current.title}</s>
+        )}
+        <span>{title}</span>
+      </p>
       <Chips task={{ labels, priority: edit.priority, depends_on: edit.depends_on }} />
       {edit.body != null && current && <BodyDiff before={current.body} after={edit.body} />}
       <OpenButton

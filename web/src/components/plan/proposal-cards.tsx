@@ -169,21 +169,23 @@ export function CreateCard({
         ) : (
           <CardBadge badge="new" />
         )}
-        <span className="min-w-0 flex-1 font-medium max-lg:basis-40">{task.title}</span>
-        {task.human ? (
-          <StatusChip size="sm" status="waiting">
-            for a person
-          </StatusChip>
-        ) : (
-          <ReadyToggle
-            ready={Boolean(task.ready)}
-            disabled={!editable || pending}
-            onChange={(ready) => {
-              onChange({ ready });
-            }}
-          />
-        )}
+        <div className="ml-auto">
+          {task.human ? (
+            <StatusChip size="sm" status="waiting">
+              for a person
+            </StatusChip>
+          ) : (
+            <ReadyToggle
+              ready={Boolean(task.ready)}
+              disabled={!editable || pending}
+              onChange={(ready) => {
+                onChange({ ready });
+              }}
+            />
+          )}
+        </div>
       </div>
+      <p className="font-medium wrap-anywhere">{task.title}</p>
       <Chips task={task} />
       <OpenButton
         open={open}

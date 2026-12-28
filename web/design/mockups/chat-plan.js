@@ -29,7 +29,7 @@
     const meta = tags.length ? `<div class="meta">${tags.map((t) => tag(t, true)).join("")}</div>` : "";
     const details = btn(open ? "Hide details" : "Details", { variant: "tertiary", size: "sm" }).replace("<button", '<button style="align-self:flex-start"');
     const body = open ? openedBody(off, agent) : "";
-    return `<div class="fx-surface fx-pcard"${depth ? ` style="margin-left:${depth * 24}px"` : ""}><div class="top">${lead}<span class="t">${name}</span>${toggle}</div>${meta}${details}${body}</div>`;
+    return `<div class="fx-surface fx-pcard"${depth ? ` style="margin-left:${depth * 24}px"` : ""}><div class="top">${lead}<span class="end">${toggle}</span></div><div class="t">${name}</div>${meta}${details}${body}</div>`;
   }
   const openedBody = (off, agent) =>
     `<div class="body"><p>The queue shows <b>Waiting</b> where it said Blocked, with what it waits for beside it: "Waiting on #228".</p><div><p style="font-weight:500">Acceptance criteria</p><ul><li>No page says Blocked for a task.</li><li>The reason names the task it waits on, linked.</li></ul></div><div class="row" style="flex-wrap:wrap">${btn("Edit", { size: "sm", icon: "edit", disabled: off })}${btn(`Ask the ${agent} about this`, { size: "sm", icon: "ai" })}${btn("Remove", { size: "sm", icon: "delete", disabled: off })}</div></div>`;

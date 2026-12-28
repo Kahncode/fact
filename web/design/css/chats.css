@@ -60,6 +60,5 @@
 .fx-pchat .bar textarea.fx-field { height: auto; min-height: 44px; padding: 10px 12px; resize: none; width: 100%; }
 .fx-pchat .panel { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .fx-pchat .panel h3 { font-size: 16px; line-height: 24px; }
-.fx-session .fx-pcard .top .t, .fx-pchat .fx-pcard .top .t { flex: 1 1 160px; }
 .fx-pchat .fx-prcard { flex-wrap: wrap; } .fx-sheet .it[aria-disabled] { color: var(--muted-foreground); }
 .fx-act a { text-decoration: none; } .fx-act a:hover { text-decoration: underline; }
