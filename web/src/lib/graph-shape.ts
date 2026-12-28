@@ -13,7 +13,12 @@ export interface AlternativePath {
   leavesFrom: string;
   /** The main-path stage it goes back to; undefined when that is none. */
   returnsTo?: string;
+  /** It shows only where it ran: nothing a person planned, and most runs never need it. */
+  onceRan?: boolean;
 }
+
+/** The framework's check of a changed `.fact/`, which it adds to every `Checks` step's stages. */
+const FACT_CHECK = "fact_check";
 
 export interface Loop {
   source: string;
@@ -34,15 +39,28 @@ function alternativePath(
   leavesFrom: string,
   main: ReadonlySet<string>,
 ): AlternativePath {
+  if (stage.id === FACT_CHECK) return { stage: stage.id, leavesFrom, onceRan: true };
   const returnsTo = [stage.returns_to, stage.loops_to].find((id) => id && main.has(id));
   return { stage: stage.id, leavesFrom, ...(returnsTo && { returnsTo }) };
+}
+
+/** The manifest with the `.fact/` check off the main path, under the check before it. */
+function withoutFactCheck(manifest: readonly Stage[]): Stage[] {
+  const at = manifest.findIndex((stage) => stage.id === FACT_CHECK);
+  const before = manifest.slice(0, Math.max(0, at)).findLast((s) => s.place === "main_path")?.id;
+  if (before === undefined) return [...manifest];
+  return manifest.map((stage) => {
+    if (stage.id === FACT_CHECK)
+      return { ...stage, place: "alternative_path", leaves_from: before };
+    return stage.leaves_from === FACT_CHECK ? { ...stage, leaves_from: before } : stage;
+  });
 }
 
 export function shapeOf(
   manifest: readonly Stage[] | null | undefined,
   ran: Iterable<string> = [],
 ): GraphShape {
-  const stages = manifest ?? [];
+  const stages = withoutFactCheck(manifest ?? []);
   const main = stages.filter((stage) => stage.place === "main_path").map((stage) => stage.id);
   const onMain = new Set(main);
   const alternatives = stages.flatMap((stage) =>

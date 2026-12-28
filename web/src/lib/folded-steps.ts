@@ -9,17 +9,35 @@ import { attemptsOf, inOrder } from "@/lib/step-order";
 type Run = Pick<Schemas["RunDetail"], "steps" | "manifest">;
 type Step = Schemas["StepOut"];
 
-/** The ids of a manifest's folded stages. */
+/** The framework's push just before Open PR, which no manifest lists: part of opening the PR. */
+const PUSH = "push";
+const OPEN_PR = "open_pr";
+
+/** The ids of the stages no view shows: a manifest's folded ones, and the push before Open PR. */
 export function foldedStages(manifest: Run["manifest"] | undefined): ReadonlySet<string> {
-  return new Set(
-    (manifest ?? []).filter((stage) => stage.place === "folded").map((stage) => stage.id),
-  );
+  const folded = (manifest ?? []).filter((stage) => stage.place === "folded");
+  return new Set([...folded.map((stage) => stage.id), PUSH]);
+}
+
+/** Whether a step is folded: a push that did not pass is not, since it is where its run ended. */
+function isFolded(step: Step, folded: ReadonlySet<string>): boolean {
+  if (step.stage_id === PUSH && step.outcome !== null && step.outcome !== "passed") return false;
+  return folded.has(step.stage_id);
 }
 
 /** The run's steps a person is shown: all but the folded ones. */
 export function shownSteps(run: Run): Step[] {
   const folded = foldedStages(run.manifest);
-  return run.steps.filter((step) => !folded.has(step.stage_id));
+  return run.steps.filter((step) => !isFolded(step, folded));
+}
+
+/** The moves between the stages a person is shown: one to the push goes to Open PR, which always follows it. */
+export function shownMoves<Move extends { source: string; target: string }>(
+  moves: readonly Move[],
+): Move[] {
+  return moves
+    .filter((move) => move.source !== PUSH)
+    .map((move) => (move.target === PUSH ? { ...move, target: OPEN_PR } : move));
 }
 
 /** Whether a folded step has something to say. */
@@ -32,10 +50,9 @@ function hasTrouble(step: Step): boolean {
 export function foldedInto(run: Run): ReadonlyMap<string, Step> {
   const folded = foldedStages(run.manifest);
   const owners = new Map<string, Step>();
-  if (folded.size === 0) return owners;
   let owner: Step | undefined;
   for (const step of inOrder(run.steps)) {
-    if (!folded.has(step.stage_id)) owner = step;
+    if (!isFolded(step, folded)) owner = step;
     else if (owner) owners.set(step.id, owner);
   }
   return owners;

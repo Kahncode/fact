@@ -1,5 +1,5 @@
 import type { Schemas } from "@/api/client";
-import { foldedInto, foldedStages, foldedWarnings } from "@/lib/folded-steps";
+import { foldedInto, foldedWarnings, shownMoves, shownSteps } from "@/lib/folded-steps";
 import { elapsedSeconds } from "@/lib/format";
 import { edgesOf, hostsOf, type GraphEdge } from "@/lib/graph-moves";
 import { shapeOf, type GraphShape } from "@/lib/graph-shape";
@@ -178,10 +178,13 @@ function placesOf(
     steps.filter((step) => step.stage_id === stage).sort((a, b) => a.attempt - b.attempt);
   const own = (stage: string): Place => ({ id: stage, stage, attempts: attemptsOf(stage) });
   const reached = new Set(versionMoves?.map((move) => move.target));
+  const ran = new Set(steps.map((step) => step.stage_id));
   return [
     ...shape.main.map(own),
     ...shape.alternatives
-      .filter(({ stage }) => reached.size === 0 || reached.has(stage))
+      .filter(({ stage, onceRan }) =>
+        onceRan ? ran.has(stage) || reached.has(stage) : reached.size === 0 || reached.has(stage),
+      )
       .map(({ stage, leavesFrom, returnsTo }) => ({
         ...own(stage),
         under: leavesFrom,
@@ -197,12 +200,12 @@ export function buildGraph(
   manifest: readonly Stage[] | null | undefined,
   run: { steps: Step[]; finished: boolean } | undefined,
   now: Date,
-  moves: readonly Move[] = [],
+  versionMoves: readonly Move[] = [],
 ): Graph {
+  const moves = shownMoves(versionMoves);
   const recorded = { steps: run?.steps ?? [], manifest: manifest ? [...manifest] : null };
-  const folded = foldedStages(recorded.manifest);
   const owners = foldedInto(recorded);
-  const steps = inOrder(recorded.steps).filter((step) => !folded.has(step.stage_id));
+  const steps = inOrder(shownSteps(recorded));
   const ran = steps.map((step) => step.stage_id);
   // a stage only a move names (a project's own code ran it) has its node from the start, ahead of the run's own, so the
   // run going on moves no node
