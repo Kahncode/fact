@@ -2,17 +2,23 @@
 The usage reserve of each subscription this machine signs in with, as `fact runner configure` asks it and `status` shows it.
 
 `docs/spec/runner-pools.md`, The usage reserve. It is kept in the runner home's `fact.yaml` as a share (0..1),
-`claude.reserve` and `codex.reserve`, and asked as a percentage. A harness counts as signed in with a subscription when
-it is for every pool or for one alone: the runner watches the windows of both. One with an API key has none.
+`claude.reserve` and `codex.reserve`, each with its provider's own windows, and asked as a percentage. A harness counts
+as signed in with a subscription when it is for every pool or for one alone: the runner watches the windows of both. One
+with an API key has none.
 """
 
 from fact.cli.harness_setup import CLAUDE, CODEX, HARNESSES, Harness
 from fact.cli.prompts import Prompts
 from fact.cli.runner_home import Home, HomeError
 from fact.cli.runner_sign_in import held_sign_in
-from fact.core.settings_sections import UsageReserve
+from fact.core.settings_sections import ClaudeReserve, CodexReserve
 
-SECTIONS = {CLAUDE.id: "claude", CODEX.id: "codex"}  # the settings section holding each harness's reserve
+type Reserve = ClaudeReserve | CodexReserve
+# the settings section holding each harness's reserve, and its model: a field per window of the provider
+RESERVES: dict[str, tuple[str, type[Reserve]]] = {
+    CLAUDE.id: ("claude", ClaudeReserve),
+    CODEX.id: ("codex", CodexReserve),
+}
 
 
 def subscribed(home: Home, harness: Harness, *joining: str) -> bool:
@@ -22,16 +28,16 @@ def subscribed(home: Home, harness: Harness, *joining: str) -> bool:
     return any(h is not None and h.way == "subscription" for h in held)
 
 
-def ask_reserves(home: Home, prompts: Prompts, harnesses: list[Harness]) -> dict[str, UsageReserve]:
+def ask_reserves(home: Home, prompts: Prompts, harnesses: list[Harness]) -> dict[str, Reserve]:
     """Ask the reserve of each of `harnesses` signed in with a subscription; return them by settings section."""
     found = {}
     for harness in harnesses:
         if not subscribed(home, harness):
             continue
-        held = home.reserve(SECTIONS[harness.id])
-        found[SECTIONS[harness.id]] = UsageReserve(
-            five_hour=_ask(prompts, harness, "five-hour", held.five_hour),
-            weekly=_ask(prompts, harness, "weekly", held.weekly),
+        section, model = RESERVES[harness.id]
+        held = home.reserve(section, model)
+        found[section] = model.model_validate(
+            {field: _ask(prompts, harness, _window(field), share) for field, share in held}
         )
     return found
 
@@ -44,13 +50,18 @@ def reserve_lines(home: Home) -> list[str]:
         if (ticked is not None and harness.id not in ticked) or not subscribed(home, harness):
             continue
         try:
-            held = home.reserve(SECTIONS[harness.id])
+            held = home.reserve(*RESERVES[harness.id])
         except HomeError as exc:
             lines.append(f"Usage reserve, {harness.name}: {exc}")
             continue
-        shares = f"{_percent(held.five_hour)}% of the five-hour window, {_percent(held.weekly)}% of the weekly one"
+        shares = ", ".join(f"{_percent(share)}% of the {_window(field)} window" for field, share in held)
         lines.append(f"Usage reserve, {harness.name}: {shares}")
     return lines
+
+
+def _window(field: str) -> str:
+    """Name in words the window a reserve's `field` holds: `five-hour`."""
+    return field.replace("_", "-")
 
 
 def _ask(prompts: Prompts, harness: Harness, window: str, share: float) -> float:

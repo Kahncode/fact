@@ -21,10 +21,10 @@ The harnesses fact ships implement it in `fact.harness` (`fact-harness <name>`);
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fact.core.claude_usage import ClaudeUsage
 from fact.core.harness_commands import CommandsEvent
 from fact.core.harness_notices import BackgroundTask, NoticeSeverity, NoticeType
 from fact.core.harness_spec import LOGIN_ENV
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.core.types import Usage
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
@@ -248,7 +248,7 @@ class HarnessResult(_Model):
     are the sandbox paths that hold the session: fact saves them over a long wait and puts them back at the same paths
     before a resume. `usage` covers the whole session, its cost None when the harness reported none. `detail` is the
     harness's own word for how the session stopped, for the step's log. `usage_windows` are the subscription usage
-    windows the agent reported (Claude Code's, Codex's), for the runner's usage watch. `harness_version` and
+    windows the agent reported, under its provider (`claude`, `codex`), for the runner's usage watch. `harness_version` and
     `served_model` are what actually ran, recorded on the step beside the harness and model asked for; never guessed.
     """
 
@@ -268,7 +268,7 @@ class HarnessResult(_Model):
     # and True when that process was started ahead of the session's first turn, by a prepared session
     live_prepared: bool | None = None
     detail: str = ""
-    usage_windows: ClaudeUsage = Field(default_factory=ClaudeUsage)
+    usage_windows: SubscriptionUsage = Field(default_factory=SubscriptionUsage)
     # what ran behind the request's harness and model, as the agent CLI reported them; None when it reported nothing
     harness_version: str | None = None  # the agent CLI's own version (Claude Code's `2.1.331`)
     served_model: str | None = None  # the model the provider served; the last one when it changed during the session

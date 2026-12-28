@@ -138,11 +138,13 @@ The factory stores no usage window and never reads, stores or hands out a Claude
 
 ### The reserve
 
-A window is full when its use reaches 1 minus its reserve, or when the account is already refused. Each account has its own reserve, `claude.reserve` and `codex.reserve` (`core/src/fact/core/usage_reserve.py`). In both, `five_hour` is 0.10 and `weekly` 0.05 by default, so the watch acts at 90% of the five-hour window and 95% of each weekly one. A full window of either account pauses every pool.
+A window is full when its use reaches 1 minus its reserve, or when the account is already refused. Each account has its own reserve, `claude.reserve` and `codex.reserve` (`core/src/fact/core/usage_reserve.py`). By default `five_hour` is 0.10 and `weekly` 0.05 in both, and `codex.reserve.monthly`, for the 30-day window, 0.05, so the watch acts at 90% of a five-hour window and 95% of a longer one. A full window of either account pauses every pool.
 
 The watch reads the reserves from the settings as read last. A changed one wakes the heartbeat, whose round runs the watch, in every runner process, a draining version's included (`runner_config.read_again`): it applies within seconds, to the usage already seen too. A pause already written keeps its end. [`fact runner configure`](runner-setup.md#joining-and-leaving-a-pool) sets them.
 
-Only the windows the plan has are looked at, so a plan with weekly windows alone, Claude's or Codex's, is watched on those. A window of another length counts as full at 100%.
+Only the windows the plan has are looked at, so a plan with weekly windows alone, Claude's or Codex's, is watched on those. A window fact does not know has no reserve and counts as full at 100%. The agent step that reported it gets a warning (`outputs.warning`) naming the provider, the window and its length (Claude Code gives no length, and the warning says so).
+
+Each provider has its own model of its windows, and says which field of its reserve holds each: Claude's by the name Claude gives it (`claude_usage.py`), Codex's by its length (`codex_usage.py`). `SubscriptionUsage` (`subscription_usage.py`) holds both side by side, so whose a window is never depends on its name.
 
 The runner then pauses every pool it serves until the last full window resets, plus 90 seconds. The reason names each full window and its use. It neither reads nor writes until that time, then forgets what it had seen.
 
@@ -156,7 +158,7 @@ A session the account refused (any harness ending `rate_limited`) hands the watc
 
 ### Where the windows come from
 
-- **From each agent step's stream**, always. Every runner process does this, a draining version's included, since older versions run much of the agent work while they drain. Codex's come from its session file ([harness adapters](harness-adapters.md#usage-windows)), and are named `codex_five_hour` and `codex_weekly`, so they never replace Claude's.
+- **From each agent step's stream**, always. Every runner process does this, a draining version's included, since older versions run much of the agent work while they drain. Codex's come from its session file ([harness adapters](harness-adapters.md#usage-windows)), and are kept apart from Claude's.
 - **From the usage endpoint**, with `claude.usage_source: login` (the default is `stream`). Only the newest version's process reads it, at most every 5 minutes, with the machine's own Claude Code login.
 
 `CLAUDE_CODE_OAUTH_TOKEN` cannot read the endpoint, so it is never used there. A refused read waits for `Retry-After` but at least 5 minutes, else a wait doubled at each refusal, up to 1 hour.

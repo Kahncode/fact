@@ -14,11 +14,12 @@ import jwt
 from change_set_github import private_key
 from fact.api.auth import pool_tokens
 from fact.api.temporal_jwt import TemporalJwtSigner
-from fact.core.claude_usage import ClaudeUsage, UsageWindow
+from fact.core.claude_usage import ClaudeUsage, ClaudeWindow
 from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, runner_headers
 from fact.core.runner_models import PoolPause, RunnerHeartbeat
 from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings import Settings
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.activities.shell import ShellActivities, ShellStepInput
 from fact.worker.activities.workspace import WorkspaceActivities
@@ -42,9 +43,8 @@ API = "http://test"
 MACHINE = "pc"
 POOL = "fact/docker"  # fact's own pool, in its `.fact/project.yaml`
 REPO = "acme/widget"
-FULL = ClaudeUsage(
-    windows=(UsageWindow(name="five_hour", utilization=0.95, resets_at=datetime.now(UTC) + timedelta(hours=1)),)
-)
+FIVE_HOUR = ClaudeWindow(name="five_hour", utilization=0.95, resets_at=datetime.now(UTC) + timedelta(hours=1))
+FULL = SubscriptionUsage(claude=ClaudeUsage(windows=(FIVE_HOUR,)))
 
 
 def _git(*args: str, cwd: Path) -> None:

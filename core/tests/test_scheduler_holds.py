@@ -4,12 +4,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fact.core.capacity import RunnerSeen
-from fact.core.claude_usage import ClaudeUsage, UsageWindow
+from fact.core.claude_usage import ClaudeUsage, ClaudeWindow
+from fact.core.codex_usage import CodexUsage, CodexWindow
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.run_history import RunRecord, run_history_hold
 from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks
-from fact.core.settings_sections import UsageReserve
+from fact.core.settings_sections import ClaudeReserve, CodexReserve
 from fact.core.start_queue import queue
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.core.usage_reserve import RESET_MARGIN, Reserves, full_reason, paused_until, reserve_windows
 
 RESET = datetime(2026, 11, 26, 18, 0, tzinfo=UTC)
@@ -78,50 +80,62 @@ def test_run_history_hold(history: list[RunRecord], expected: tuple[bool, int, H
     assert run_history_hold(history, max_failed=3) == expected
 
 
-DEFAULTS = Reserves(UsageReserve(), UsageReserve())
+DEFAULTS = Reserves(ClaudeReserve(), CodexReserve())
+HOURS_5, WEEK, DAYS_30 = 300, 10_080, 43_200  # minutes
 
 
-def _usage(**utilization: float) -> ClaudeUsage:
-    return ClaudeUsage(
-        windows=tuple(UsageWindow(name=n, utilization=u, resets_at=RESET) for n, u in utilization.items())
-    )
+def _claude(**utilization: float) -> SubscriptionUsage:
+    windows = tuple(ClaudeWindow(name=n, utilization=u, resets_at=RESET) for n, u in utilization.items())
+    return SubscriptionUsage(claude=ClaudeUsage(windows=windows))
+
+
+def _codex(utilization: dict[int, float], limit: str | None = None) -> SubscriptionUsage:
+    """Codex's windows, by their length in minutes."""
+    windows = (CodexWindow(minutes=m, utilization=u, resets_at=RESET, limit=limit) for m, u in utilization.items())
+    return SubscriptionUsage(codex=CodexUsage(windows=tuple(windows)))
 
 
 @pytest.mark.parametrize(
-    ("utilization", "full"),
+    ("usage", "full"),
     [
-        ({"five_hour": 0.89, "seven_day": 0.5}, []),
-        ({"five_hour": 0.90}, ["five_hour"]),
-        ({"seven_day": 0.94, "seven_day_opus": 0.94, "seven_day_sonnet": 0.94}, []),
-        ({"seven_day": 0.95}, ["seven_day"]),
-        ({"seven_day_sonnet": 0.95, "five_hour": 0.2}, ["seven_day_sonnet"]),
-        ({"codex_five_hour": 0.89, "codex_weekly": 0.94, "codex_60m": 0.99}, []),
-        ({"codex_five_hour": 0.90, "codex_other_weekly": 0.95}, ["codex_five_hour", "codex_other_weekly"]),
+        (_claude(five_hour=0.89, seven_day=0.5), []),
+        (_claude(five_hour=0.90), ["Claude five_hour"]),
+        (_claude(seven_day=0.94, seven_day_opus=0.94, seven_day_sonnet=0.94), []),
+        (_claude(seven_day=0.95), ["Claude seven_day"]),
+        (_claude(seven_day_sonnet=0.95, five_hour=0.2), ["Claude seven_day_sonnet"]),
+        (_claude(codex_weekly=0.99), []),  # whatever its name starts with, a window Claude reported is Claude's
+        (_codex({HOURS_5: 0.89, WEEK: 0.94, DAYS_30: 0.94}), []),
+        (_codex({HOURS_5 - 1: 0.90, WEEK - 1: 0.95}), ["Codex five_hour", "Codex weekly"]),
+        (_codex({DAYS_30: 0.95}), ["Codex monthly"]),
+        (_codex({DAYS_30 - 60: 0.95}), ["Codex monthly"]),
+        (_codex({WEEK: 0.95}, limit="spark"), ["Codex spark weekly"]),
+        (_codex({60: 0.99}), []),  # a length fact does not know: only once used up
+        (_codex({60: 1.0}), ["Codex 60m"]),
     ],
 )
-def test_per_window_reserves(utilization: dict[str, float], full: list[str]) -> None:
-    windows = reserve_windows(_usage(**utilization), DEFAULTS)
+def test_per_window_reserves(usage: SubscriptionUsage, full: list[str]) -> None:
+    windows = reserve_windows(usage, DEFAULTS)
     assert [w.name for w in windows if w.full] == full
 
 
 def test_each_account_is_held_to_its_own_reserve() -> None:
-    reserves = Reserves(claude=UsageReserve(five_hour=0.7, weekly=0), codex=UsageReserve(five_hour=0, weekly=0.4))
-    usage = _usage(five_hour=0.3, seven_day=0.99, codex_five_hour=0.99, codex_weekly=0.6)
-    assert [w.name for w in reserve_windows(usage, reserves) if w.full] == ["five_hour", "codex_weekly"]
+    reserves = Reserves(claude=ClaudeReserve(five_hour=0.7, weekly=0), codex=CodexReserve(five_hour=0, weekly=0.4))
+    usage = _claude(five_hour=0.3, seven_day=0.99).merge(_codex({HOURS_5: 0.99, WEEK: 0.6}))
+    assert [w.name for w in reserve_windows(usage, reserves) if w.full] == ["Claude five_hour", "Codex weekly"]
 
 
 def test_rejecting_window_is_full_and_reasons_name_it() -> None:
-    usage = ClaudeUsage(windows=(UsageWindow(name="five_hour", utilization=0.1, resets_at=RESET, rejected=True),))
-    windows = reserve_windows(usage, DEFAULTS)
+    window = ClaudeWindow(name="five_hour", utilization=0.1, resets_at=RESET, rejected=True)
+    windows = reserve_windows(SubscriptionUsage(claude=ClaudeUsage(windows=(window,))), DEFAULTS)
     assert windows[0].full
-    assert full_reason(windows) == "five_hour 10% (reserve 10%)"
+    assert full_reason(windows) == "Claude five_hour 10% (reserve 10%)"
 
 
 def test_an_account_inside_its_reserve_is_paused_until_its_reset() -> None:
-    usage = _usage(five_hour=0.95, seven_day=0.2)
+    usage = _claude(five_hour=0.95, seven_day=0.2)
     assert paused_until(usage, DEFAULTS, RESET - timedelta(hours=1)) == RESET + RESET_MARGIN
     assert paused_until(usage, DEFAULTS, RESET + RESET_MARGIN) is None  # reset: no longer full
-    assert paused_until(_usage(five_hour=0.5), DEFAULTS, RESET - timedelta(hours=1)) is None
+    assert paused_until(_claude(five_hour=0.5), DEFAULTS, RESET - timedelta(hours=1)) is None
 
 
 def test_a_task_under_a_parent_not_ready_waits_for_it() -> None:

@@ -44,16 +44,16 @@ async def test_a_subscriptions_session_reports_its_own_windows_a_resume_not_the_
 ) -> None:
     _sign_in(workspace)
     first = await _session(workspace)
-    assert [(w.name, w.utilization) for w in first.usage_windows.windows] == [
-        ("codex_five_hour", 0.92),
-        ("codex_weekly", 0.40),
+    assert [(w.name, w.utilization) for w in first.usage_windows.codex.windows] == [
+        ("five_hour", 0.92),
+        ("weekly", 0.40),
     ]
-    assert first.usage_windows.windows[0].resets_at == datetime.fromtimestamp(RESET, UTC)
+    assert first.usage_windows.codex.windows[0].resets_at == datetime.fromtimestamp(RESET, UTC)
 
     monkeypatch.delenv("FAKE_ROLLOUT")
     assert first.session_id is not None
     resumed = await _session(workspace, resume_session_id=first.session_id)
-    assert (resumed.session_id, resumed.usage_windows.windows) == (first.session_id, ())
+    assert (resumed.session_id, resumed.usage_windows.seen) == (first.session_id, False)
 
 
 async def test_a_session_an_api_key_signs_in_reports_no_window(
@@ -61,7 +61,7 @@ async def test_a_session_an_api_key_signs_in_reports_no_window(
 ) -> None:
     monkeypatch.setenv("CODEX_API_KEY", "sk-fake")
     result = await _session(workspace)
-    assert (result.end, result.usage_windows.windows) == ("no_answer", ())
+    assert (result.end, result.usage_windows.seen) == ("no_answer", False)
 
 
 async def test_a_refused_sessions_reset_is_its_used_up_windows(
@@ -83,11 +83,12 @@ def _window(minutes: int | None, resets_at: int | None = RESET) -> dict[str, flo
 @pytest.mark.parametrize(
     ("limits", "names"),
     [
-        ({"limit_id": "codex", "primary": _window(10080), "secondary": None}, ["codex_weekly"]),
-        ({"limit_id": None, "primary": _window(299), "secondary": _window(10079)}, ["codex_five_hour", "codex_weekly"]),
-        ({"limit_id": "codex_other", "primary": _window(10080)}, ["codex_other_weekly"]),
-        ({"limit_id": "spark", "primary": _window(300)}, ["codex_spark_five_hour"]),
-        ({"limit_id": "codex", "primary": _window(60)}, ["codex_60m"]),
+        ({"limit_id": "codex", "primary": _window(10080), "secondary": None}, ["weekly"]),
+        ({"limit_id": None, "primary": _window(299), "secondary": _window(10079)}, ["five_hour", "weekly"]),
+        ({"limit_id": "codex_other", "primary": _window(10080)}, ["codex_other weekly"]),
+        ({"limit_id": "spark", "primary": _window(300)}, ["spark five_hour"]),
+        ({"limit_id": "codex", "primary": _window(43200)}, ["monthly"]),  # a free plan's only one
+        ({"limit_id": "codex", "primary": _window(60)}, ["60m"]),
         ({"limit_id": "codex", "primary": _window(None), "secondary": _window(300, None)}, []),
         ({"limit_id": "codex", "primary": None, "secondary": None}, []),
         (None, []),

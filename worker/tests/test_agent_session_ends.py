@@ -13,9 +13,11 @@ from agent_env import (
     result,
 )
 from fact.core.activity_contract import AGENT_INTERRUPTED
-from fact.core.claude_usage import ClaudeUsage, UsageWindow
+from fact.core.claude_usage import ClaudeUsage, ClaudeWindow
+from fact.core.codex_usage import CodexUsage, CodexWindow
 from fact.core.enums import StepOutcome
 from fact.core.harness_protocol import LIMIT_RESETS_OUTPUT
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.sdk.pool_holds import limit_refused
 from fact.sdk.sessions import error_retry_context
 from fact.worker.activities import agent_outcome
@@ -23,8 +25,8 @@ from fact.worker.usage_watch import Refusal
 from temporalio.exceptions import ApplicationError
 
 RESET = datetime(2026, 11, 25, 5, 30, tzinfo=UTC)
-FIVE_HOUR = UsageWindow(name="five_hour", utilization=1.0, resets_at=RESET, rejected=True)
-WEEK = UsageWindow(name="seven_day", utilization=0.5, resets_at=datetime(2030, 1, 5, tzinfo=UTC) + timedelta(days=3))
+FIVE_HOUR = ClaudeWindow(name="five_hour", utilization=1.0, resets_at=RESET, rejected=True)
+WEEK = ClaudeWindow(name="seven_day", utilization=0.5, resets_at=datetime(2030, 1, 5, tzinfo=UTC) + timedelta(days=3))
 
 
 @pytest.mark.parametrize(
@@ -75,14 +77,17 @@ async def test_a_credential_error_is_a_failure_the_session_does_not_retry(env: E
 async def test_a_usage_limit_marks_the_step_with_its_reset_and_tells_the_runner(env: Env) -> None:
     refusals: list[Refusal | None] = []
 
-    async def watch(_usage: ClaudeUsage, refusal: Refusal | None) -> None:
+    async def watch(_usage: SubscriptionUsage, refusal: Refusal | None) -> None:
         refusals.append(refusal)
 
     env.on_usage = watch
     refused = result("rate_limited", answer=None, final_message="limit reached", limit_resets_at=RESET)
-    refused = refused.model_copy(update={"usage_windows": ClaudeUsage(windows=(FIVE_HOUR,))})
+    refused = refused.model_copy(update={"usage_windows": SubscriptionUsage(claude=ClaudeUsage(windows=(FIVE_HOUR,)))})
     got = await env.run(FakeHarness(refused))
-    assert got.summary == "the usage limit (five_hour) refused the session until 2026-11-25 05:30 UTC: limit reached"
+    assert (
+        got.summary
+        == "the usage limit (Claude five_hour) refused the session until 2026-11-25 05:30 UTC: limit reached"
+    )
     # the run waits for the reset and resumes the session, no error retry taken (`fact.sdk.pool_holds`)
     assert limit_refused(got)
     assert datetime.fromisoformat(got.outputs[LIMIT_RESETS_OUTPUT]) == RESET
@@ -105,13 +110,24 @@ async def test_an_oversized_answer_fails_the_step(env: Env, monkeypatch: pytest.
 
 
 async def test_the_windows_a_session_saw_reach_the_runners_usage_watch(env: Env) -> None:
-    seen: list[ClaudeUsage] = []
+    seen: list[SubscriptionUsage] = []
+    usage_windows = SubscriptionUsage(claude=ClaudeUsage(windows=(WEEK,)))
 
-    async def watch(usage: ClaudeUsage, refusal: Refusal | None) -> None:
+    async def watch(usage: SubscriptionUsage, refusal: Refusal | None) -> None:
         assert refusal is None
         seen.append(usage)
 
     env.on_usage = watch
-    harness = FakeHarness(result().model_copy(update={"usage_windows": ClaudeUsage(windows=(WEEK,))}))
+    harness = FakeHarness(result().model_copy(update={"usage_windows": usage_windows}))
     assert (await env.run(harness)).outputs["status"] == DONE["status"]
-    assert seen == [ClaudeUsage(windows=(WEEK,))]
+    assert seen == [usage_windows]
+
+
+async def test_a_window_of_an_unknown_length_is_a_warning_on_the_step(env: Env) -> None:
+    windows = tuple(CodexWindow(minutes=m, utilization=0.5, resets_at=RESET) for m in (1440, 43200))
+    seen = SubscriptionUsage(codex=CodexUsage(windows=windows))
+    got = await env.run(FakeHarness(result().model_copy(update={"usage_windows": seen})))
+    assert got.outcome == StepOutcome.PASSED
+    [warning] = got.outputs["warning"].splitlines()  # the 30-day window is known
+    assert "Codex" in warning
+    assert "`1440m`, 1440 minutes" in warning

@@ -116,6 +116,7 @@ def test_all_pools_asks_the_reserves_of_each_subscription_and_keeps_the_other_se
         "Which harnesses": (CLAUDE, CODEX, PI),
         "Claude Code's five-hour": ["101", "-1", "nan", "half", "30%"],
         "Codex's weekly": "12.5",
+        "Codex's monthly": "20",
     }
 
     _run("runner", "configure")
@@ -126,19 +127,20 @@ def test_all_pools_asks_the_reserves_of_each_subscription_and_keeps_the_other_se
         "Claude Code's weekly": "5",
         "Codex's five-hour": "10",
         "Codex's weekly": "5",
+        "Codex's monthly": "5",
     }
     assert person.refused == ["101", "-1", "nan", "half"]
     assert any("(25 pauses the runner at 75% used)" in q for q in person.asked)
     written = joined.read()
     assert written.pop("claude") == {"usage_source": "login", "reserve": {"five_hour": 0.3, "weekly": 0.05}}
-    assert written.pop("codex") == {"reserve": {"five_hour": 0.1, "weekly": 0.125}}
+    assert written.pop("codex") == {"reserve": {"five_hour": 0.1, "weekly": 0.125, "monthly": 0.2}}
     runner = {**data.pop("runner"), "harnesses": ["claude-code", "codex", "pi"]}
     assert written == {**{k: v for k, v in data.items() if k != "claude"}, "runner": runner}
 
     shown = [line for line in _run("runner", "status").splitlines() if line.startswith("Usage reserve")]
     assert shown == [
-        "Usage reserve, Claude Code: 30% of the five-hour window, 5% of the weekly one",
-        "Usage reserve, Codex: 10% of the five-hour window, 12.5% of the weekly one",
+        "Usage reserve, Claude Code: 30% of the five-hour window, 5% of the weekly window",
+        "Usage reserve, Codex: 10% of the five-hour window, 12.5% of the weekly window, 20% of the monthly window",
     ]
 
 

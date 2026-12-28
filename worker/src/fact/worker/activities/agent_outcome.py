@@ -48,9 +48,9 @@ def denied(result: HarnessResult) -> str:
 
 def limit_summary(result: HarnessResult) -> str:
     """Summary of a session a usage limit refused: a step naming the limit and its reset when known; the run waits."""
-    refused = result.usage_windows.blocked(1.0)
+    refused = result.usage_windows.used_up()
     when = f" until {result.limit_resets_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC" if result.limit_resets_at else ""
-    names = f" ({', '.join(w.name for w in refused)})" if refused else ""
+    names = f" ({', '.join(refused)})" if refused else ""
     return f"the usage limit{names} refused the session{when}: {result.final_message}"
 
 

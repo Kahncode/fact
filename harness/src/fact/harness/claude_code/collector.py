@@ -20,6 +20,7 @@ from typing import Any
 
 from fact.core.claude_usage import LIMIT_TEXT_RE, ClaudeUsage, parse_rate_limit_info
 from fact.core.harness_protocol import HarnessResult, SessionEnd, ToolDenial
+from fact.core.subscription_usage import SubscriptionUsage
 from fact.core.types import Usage
 from fact.harness.claude_code.notices import compaction
 from fact.harness.claude_code.usage import StreamUsage, process_usage, result_cost
@@ -274,7 +275,7 @@ def protocol_result(result: ClaudeResult, session_files: list[str], command: str
             f"stop reason {result.stop_reason}, {result.num_turns} turns, peak context {peak} tokens,"
             f" exit code {result.exit_code}"
         ),
-        usage_windows=result.usage_windows,
+        usage_windows=SubscriptionUsage(claude=result.usage_windows),
         harness_version=result.harness_version,
         served_model=result.served_model,
     )

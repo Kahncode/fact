@@ -14,7 +14,7 @@ runner process on a machine, a draining generation's included, learns its accoun
   most `MAX_BACKOFF`).
 
 When a window reaches `1 - reserve`, its own account's (`claude.reserve`, `codex.reserve`, `fact.core.usage_reserve`:
-five-hour 90%, weekly 95% by default, over the windows the plan has), as the settings were read last, it writes a pause for every pool it serves (`PUT /api/v1/pools/{project}/{pool}/pause`; they share the machine's account) until that
+by default 90% of a five-hour window and 95% of a longer one fact knows, over the windows the plan has), as the settings were read last, it writes a pause for every pool it serves (`PUT /api/v1/pools/{project}/{pool}/pause`; they share the machine's account) until that
 window's reset plus `RESET_MARGIN`, with the windows and their utilization as the reason, then sleeps until the pause
 ends: it neither reads nor writes meanwhile. A session the account refused (`refused`, a `Refusal` from any harness that
 reports one) pauses them too, until the limit's reset plus `RESET_MARGIN`, else for `REFUSED_PAUSE`; the run waits for
@@ -34,10 +34,12 @@ import httpx
 from fact.core import claude_usage
 from fact.core.api_paths import api_path
 from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageUnavailableError
+from fact.core.harness_protocol import HarnessResult
 from fact.core.logging import get_logger
 from fact.core.runner_auth import MACHINE_HEADER
 from fact.core.settings import Settings
-from fact.core.usage_reserve import RESET_MARGIN, Reserves, full_reason, is_codex, paused_until, reserve_windows
+from fact.core.subscription_usage import SubscriptionUsage
+from fact.core.usage_reserve import RESET_MARGIN, Reserves, full_reason, paused_until, reserve_windows
 
 log = get_logger(__name__)
 
@@ -57,7 +59,16 @@ class Refusal:
 
 
 # what an agent step hands the runner: the windows its session saw, and its refusal (None: it was not refused)
-type OnUsage = Callable[[ClaudeUsage, Refusal | None], Awaitable[None]]
+type OnUsage = Callable[[SubscriptionUsage, Refusal | None], Awaitable[None]]
+
+
+async def report_usage(log_line: Callable[[str], None], result: HarnessResult, on_usage: OnUsage | None) -> None:
+    """Log the windows an agent session saw, and hand them to the runner's watch with its refusal, when it has one."""
+    if result.usage_windows.seen:
+        log_line(f"usage windows: {result.usage_windows.summary()}")
+    if on_usage is not None:
+        refusal = Refusal(result.limit_resets_at) if result.end == "rate_limited" else None
+        await on_usage(result.usage_windows, refusal)
 
 
 def read_login_usage() -> ClaudeUsage:
@@ -99,7 +110,7 @@ class UsageWatch:
         self._settings = settings  # as read last: a reserve changed holds from the next decision
         self._watch_claude = watch_claude  # False: an API key pays for Claude, only a Codex subscription is watched
         self.newest = newest  # whether it reads the endpoint, set once it knows its generation (`still_newest`)
-        self.usage = ClaudeUsage()
+        self.usage = SubscriptionUsage()
         self.paused_until: datetime | None = None  # the pause it wrote: no read nor write before then
         self._refused_until: datetime | None = None  # a refused session's pause, until written and over
         self._next_read: datetime | None = None
@@ -110,14 +121,14 @@ class UsageWatch:
         if self.paused_until is not None and now < self.paused_until:
             return False
         if self.paused_until is not None:  # the pause ended: what it saw before is stale
-            self.paused_until, self.usage, self._refused_until = None, ClaudeUsage(), None
+            self.paused_until, self.usage, self._refused_until = None, SubscriptionUsage(), None
         return True
 
-    async def observe(self, usage: ClaudeUsage) -> None:
+    async def observe(self, usage: SubscriptionUsage) -> None:
         """Take the windows an agent step's stream reported, and pause the pools if one reached the reserve."""
         if not self._watch_claude:
-            usage = ClaudeUsage(windows=tuple(w for w in usage.windows if is_codex(w.name)))
-        if not usage.windows or not self._active(self._clock()):
+            usage = SubscriptionUsage(codex=usage.codex)
+        if not usage.seen or not self._active(self._clock()):
             return
         self.usage = self.usage.merge(usage)
         await self._decide()
@@ -160,7 +171,7 @@ class UsageWatch:
             log.warning("usage_read_failed", error=str(exc), failures=self._failures, next_read=self._next_read)
             return
         self._failures, self._next_read = 0, now + READ_INTERVAL
-        self.usage = self.usage.merge(read)
+        self.usage = self.usage.merge(SubscriptionUsage(claude=read))
 
     async def _decide(self) -> None:
         now, settings = self._clock(), self._settings()

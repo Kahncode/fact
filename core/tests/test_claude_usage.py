@@ -9,9 +9,9 @@ from typing import Any, Self
 import pytest
 from fact.core.claude_usage import (
     ClaudeUsage,
+    ClaudeWindow,
     UsageRefusedError,
     UsageUnavailableError,
-    UsageWindow,
     fetch_claude_usage,
     parse_oauth_usage,
     parse_rate_limit_info,
@@ -39,7 +39,6 @@ def test_parse_oauth_usage() -> None:
     assert [w.name for w in usage.windows] == ["five_hour", "seven_day"]
     assert usage.windows[0].utilization == pytest.approx(0.8)
     assert usage.windows[0].resets_at == datetime(2026, 11, 25, 0, 29, 59, 765318, tzinfo=UTC)
-    assert usage.summary() == "five_hour 80%, seven_day 39%"
 
 
 @pytest.mark.parametrize("payload", [{}, {"five_hour": None}, {"five_hour": {"utilization": 1}}])
@@ -50,7 +49,7 @@ def test_parse_oauth_usage_rejects_unexpected(payload: dict) -> None:
 
 def test_parse_rate_limit_info() -> None:
     usage = parse_rate_limit_info(STREAM)
-    assert usage.windows[0] == UsageWindow(
+    assert usage.windows[0] == ClaudeWindow(
         name="five_hour", utilization=0.01, resets_at=datetime.fromtimestamp(1795566600, tz=UTC)
     )
     assert parse_rate_limit_info({}).windows == ()
@@ -63,7 +62,7 @@ def test_blocked_windows_are_those_at_the_threshold() -> None:
 
 
 def test_rejected_window_is_blocked_below_threshold() -> None:
-    window = UsageWindow(name="five_hour", utilization=0.1, resets_at=datetime.now(UTC), rejected=True)
+    window = ClaudeWindow(name="five_hour", utilization=0.1, resets_at=datetime.now(UTC), rejected=True)
     assert ClaudeUsage(windows=(window,)).blocked(0.9) == (window,)
 
 
