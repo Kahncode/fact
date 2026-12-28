@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 
+import { Icon } from "@/components/icons";
 import { TaskLink } from "@/components/links";
 import { Markdown } from "@/components/markdown";
 import {
@@ -11,7 +12,6 @@ import {
   type CardText,
 } from "@/components/plan/card-parts";
 import { MoreKeys } from "@/components/tasks/more-keys";
-import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
 import { CARD } from "@/components/ui/surface";
 import type { ProposedTask } from "@/lib/proposal";
@@ -20,9 +20,9 @@ import { cn } from "@/lib/utils";
 
 // One card of the Tasks tab: a task to create (new, or created once committed, with its link); an edit of an existing
 // task is `EditCard`. Each has the planned/ready toggle (a human task, a step only a person can take, says so instead:
-// it is never ready), its
-// labels, priority and dependencies as chips, and opens to its body and acceptance criteria with Edit, Ask the planner
-// about this and Remove. A change sends the whole proposal at once; the planner hears of it on its next turn.
+// it is never ready), its labels, priority and dependencies as chips, and a Details row at its foot that opens to its
+// body and acceptance criteria with Edit, Ask the planner about this and Remove. A change sends the whole proposal at
+// once; the planner hears of it on its next turn.
 
 export interface CardProps {
   project: string;
@@ -33,14 +33,23 @@ export interface CardProps {
   onAsk: (about: string) => void;
 }
 
-function Body({ body, criteria }: { body: string; criteria: string[] }) {
+function Body({
+  body,
+  bodyDiff,
+  criteria,
+}: {
+  body: string;
+  bodyDiff: ReactNode;
+  criteria: string[];
+}) {
   return (
     <div className="flex flex-col gap-2">
-      {body.trim() ? (
-        <Markdown text={body} reading={false} />
-      ) : (
-        <p className="text-sm text-muted-foreground">No body.</p>
-      )}
+      {bodyDiff ??
+        (body.trim() ? (
+          <Markdown text={body} reading={false} />
+        ) : (
+          <p className="text-sm text-muted-foreground">No body.</p>
+        ))}
       {criteria.length > 0 && (
         <div className="text-sm">
           <p className="font-medium">Acceptance criteria</p>
@@ -77,6 +86,7 @@ export function Shell({
 
 export function Opened({
   text,
+  bodyDiff,
   editable,
   canEdit = true,
   pending,
@@ -85,6 +95,8 @@ export function Opened({
   onRemove,
 }: {
   text: CardText;
+  /** What an edit changes in the body, shown in the body's place. */
+  bodyDiff?: ReactNode;
   editable: boolean;
   /** Edit is off until what the form starts from is known. */
   canEdit?: boolean;
@@ -111,7 +123,7 @@ export function Opened({
   }
   return (
     <>
-      <Body body={text.body} criteria={text.criteria} />
+      <Body body={text.body} bodyDiff={bodyDiff} criteria={text.criteria} />
       <CardActions
         disabled={!editable}
         editDisabled={!canEdit}
@@ -125,18 +137,28 @@ export function Opened({
   );
 }
 
-export function OpenButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+/** The row at a card's foot that opens and closes its details; `value` is its few words at the right. */
+export function CardDetails({ value, children }: { value?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Button
-      type="button"
-      variant="tertiary"
-      size="sm"
-      aria-expanded={open}
-      onClick={onToggle}
-      className="self-start"
-    >
-      {open ? "Hide details" : "Details"}
-    </Button>
+    <div className="-mx-3 mt-1 -mb-3 border-t">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+        }}
+        className={cn(
+          "flex w-full cursor-pointer items-center gap-1.5 px-3 py-2 text-sm text-muted-foreground outline-none hover:bg-paper-sunken hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 max-lg:min-h-11",
+          !open && "rounded-b-md",
+        )}
+      >
+        <Icon name="more" className={cn("transition-transform", open && "rotate-90")} />
+        Details
+        {value && <span className="ml-auto">{value}</span>}
+      </button>
+      {open && <div className="flex flex-col gap-2 px-3 pt-1 pb-3">{children}</div>}
+    </div>
   );
 }
 
@@ -157,7 +179,6 @@ export function CreateCard({
   onChange: (change: Partial<ProposedTask>) => void;
   onRemove: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
     <Shell label={task.title} depth={depth}>
       <div className="flex flex-wrap items-center gap-2">
@@ -169,29 +190,25 @@ export function CreateCard({
         ) : (
           <CardBadge badge="new" />
         )}
-        <span className="min-w-0 flex-1 font-medium max-lg:basis-40">{task.title}</span>
-        {task.human ? (
-          <StatusChip size="sm" status="waiting">
-            for a person
-          </StatusChip>
-        ) : (
-          <ReadyToggle
-            ready={Boolean(task.ready)}
-            disabled={!editable || pending}
-            onChange={(ready) => {
-              onChange({ ready });
-            }}
-          />
-        )}
+        <div className="ml-auto">
+          {task.human ? (
+            <StatusChip size="sm" status="waiting">
+              for a person
+            </StatusChip>
+          ) : (
+            <ReadyToggle
+              ready={Boolean(task.ready)}
+              disabled={!editable || pending}
+              onChange={(ready) => {
+                onChange({ ready });
+              }}
+            />
+          )}
+        </div>
       </div>
+      <p className="font-medium wrap-anywhere">{task.title}</p>
       <Chips task={task} />
-      <OpenButton
-        open={open}
-        onToggle={() => {
-          setOpen(!open);
-        }}
-      />
-      {open && (
+      <CardDetails>
         <Opened
           text={{
             title: task.title,
@@ -208,7 +225,7 @@ export function CreateCard({
           }}
           onRemove={onRemove}
         />
-      )}
+      </CardDetails>
     </Shell>
   );
 }
