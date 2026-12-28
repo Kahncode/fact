@@ -111,7 +111,11 @@ for (const theme of THEMES) {
     const row = page
       .getByRole("table", { name: "Stages" })
       .getByRole("row", { name: /^Implement/ });
-    await row.getByRole("img", { name: /^Time per run, day by day/ }).focus();
+    const sparkline = row.getByRole("img", { name: /^Time per run, day by day/ });
+    // in view before the focus: a scroll closes an open tooltip, the focus's own included
+    await sparkline.scrollIntoViewIfNeeded();
+    await expect(sparkline).toBeInViewport();
+    await sparkline.focus();
     await expect(page.getByRole("tooltip")).toContainText("Median");
     await screenshot(
       "insights-stages",

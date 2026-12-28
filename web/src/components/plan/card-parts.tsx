@@ -1,5 +1,6 @@
 import { useContext, useState, type ReactNode } from "react";
 
+import { MoreActions } from "@/components/header-actions";
 import { Icon } from "@/components/icons";
 import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
@@ -107,10 +108,12 @@ export function CardActions({
         <Icon name="ai" />
         Ask the {agent} about this
       </Button>
-      <Button writes size="sm" variant="secondary" disabled={disabled} onClick={onRemove}>
-        <Icon name="delete" />
-        Remove
-      </Button>
+      <MoreActions size="sm" align="start">
+        <Button writes size="sm" variant="destructive" disabled={disabled} onClick={onRemove}>
+          <Icon name="delete" />
+          Remove
+        </Button>
+      </MoreActions>
     </div>
   );
 }

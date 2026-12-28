@@ -16,6 +16,7 @@ import {
   output,
   serve,
 } from "@/routes/plan.fixtures";
+import { openMore } from "@/test/more-actions";
 import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -24,7 +25,7 @@ test("Discard asks first, naming what it deletes; Pause pauses and goes back to 
   const { calls } = serve();
   renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+  fireEvent.click((await openMore()).getByRole("button", { name: "Discard" }));
   const confirm = screen.getByRole("dialog", { name: "Discard this draft?" });
   expect(confirm).toHaveTextContent("work branch");
   expect(calls).toEqual([]);
@@ -34,7 +35,7 @@ test("Discard asks first, naming what it deletes; Pause pauses and goes back to 
   });
 
   fireEvent.click(screen.getByRole("button", { name: "Spec 1" }));
-  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  fireEvent.click((await openMore()).getByRole("button", { name: "Pause" }));
   await waitFor(() => {
     expect(calls).toEqual(["discard", "pause"]);
   });
@@ -69,7 +70,7 @@ test("a stopped session's draft keeps its composer: Send resumes it with the mes
   expect(
     await screen.findByRole("listitem", { name: "feat(api): the CSV route" }),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+  fireEvent.click((await openMore()).getByRole("button", { name: "Discard draft" }));
   fireEvent.click(
     within(screen.getByRole("dialog", { name: "Discard this draft?" })).getByRole("button", {
       name: "Cancel",
@@ -183,14 +184,16 @@ test("a public view shows the planning's actions, each off with why", async () =
   await screen.findByText(/Archived items too/);
   const route = card("feat(api): the CSV route");
   fireEvent.click(within(route).getByRole("button", { name: "Details" }));
+  const cardMore = await openMore(route);
+  await expectReadOnly(cardMore.getByRole("button", { name: "Remove" }));
+  const more = await openMore(screen.getByRole("form", { name: "Message the planner" }));
   for (const button of [
-    screen.getByRole("button", { name: "Discard" }),
-    screen.getByRole("button", { name: "Pause" }),
+    more.getByRole("button", { name: "Discard" }),
+    more.getByRole("button", { name: "Pause" }),
     screen.getByRole("button", { name: "Send" }),
     screen.getByRole("button", { name: /Commit plan/ }),
     screen.getByRole("button", { name: "Take every recommendation" }),
     within(route).getByRole("button", { name: "Edit" }),
-    within(route).getByRole("button", { name: "Remove" }),
     within(route).getByRole("button", { name: "Ready" }),
   ]) {
     await expectReadOnly(button);
@@ -214,7 +217,7 @@ test("a new chat creates nothing until its first Send, which opens its chat", as
   const { router } = renderWithRouter(<NewPlanningChat project="acme" />);
 
   expect(await screen.findByRole("button", { name: /Commit plan/ })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
+  expect((await openMore()).getByRole("button", { name: "Discard" })).toBeDisabled();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "Export" },
   });

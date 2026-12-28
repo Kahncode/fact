@@ -4,7 +4,6 @@ import type { Schemas } from "@/api/client";
 import { useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { OutsideSheet } from "@/components/header-actions";
-import { DiscardButton } from "@/components/plan/session-actions";
 import { TaskChatButton } from "@/components/tasks/task-chat-button";
 import type { useRunNow } from "@/components/tasks/use-run-now";
 import { ActionError } from "@/components/ui/action-error";
@@ -40,8 +39,7 @@ export function RunNowButton({ runNow }: { runNow: RunNow }) {
 
 /**
  * Plan (Chat once the task is past `Planned`, Open chat once its chat started, `planLabel`): start the task's chat, or
- * open the one started. Off while a run goes. While the task holds a draft,
- * Discard draft (confirmed) is beside it.
+ * open the one started. Off while a run goes. The main action while the task holds a draft.
  */
 export function PlanButton({
   project,
@@ -52,17 +50,13 @@ export function PlanButton({
   task: TaskDetail;
   primary: boolean;
 }) {
-  const draft = hasDraft(task);
   return (
-    <>
-      <TaskChatButton
-        project={project}
-        taskKey={task.key}
-        label={planLabel(task)}
-        variant={primary || draft ? "default" : "secondary"}
-      />
-      {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
-    </>
+    <TaskChatButton
+      project={project}
+      taskKey={task.key}
+      label={planLabel(task)}
+      variant={primary || hasDraft(task) ? "default" : "secondary"}
+    />
   );
 }
 

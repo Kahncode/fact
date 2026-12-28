@@ -9,6 +9,7 @@ import { MESSAGE_IN_CARD, NeedContext } from "@/components/needs-you/need";
 import { ActionError } from "@/components/ui/action-error";
 import { Callout } from "@/components/ui/callout";
 import { useNarrow } from "@/lib/narrow";
+import { cn } from "@/lib/utils";
 
 // The Needs you card (docs/spec/ui-inbox.md, Inbox): what a task or a run needs from a person, in one
 // line, what was sent about it, and, on a line of their own at the left, the actions that do it. The same card in the inbox's opened item, on the task's page, on the run's page
@@ -16,8 +17,9 @@ import { useNarrow } from "@/lib/narrow";
 // action (a hand) or Needs instruction (a question); anything else with "Needs you." and its notification type's icon.
 
 /**
- * The card's buttons, on a line of their own that wraps. On a narrow window a button too long for the card wraps its
- * label, and `more` is behind `⋯`.
+ * The card's buttons, on a line of their own that wraps. With a Chat, `more` is behind `⋯`, so the answer and Chat stay
+ * in view; without one it follows the answer, but on a narrow window, where a button too long for the card also wraps
+ * its label.
  */
 function CardActions({
   children,
@@ -29,20 +31,23 @@ function CardActions({
   chat: ReactNode;
 }) {
   const narrow = useNarrow();
-  if (!narrow) {
-    return (
-      <div className="flex flex-wrap gap-2 empty:hidden">
-        {children}
-        {more}
-        {chat}
-      </div>
-    );
-  }
+  const behind = narrow || Boolean(chat);
   return (
-    <div className="flex flex-wrap items-center gap-2 *:h-auto *:min-h-9 *:max-w-full *:shrink *:whitespace-normal empty:hidden [&_button]:min-h-9">
+    <div
+      className={cn(
+        "flex flex-wrap gap-2 empty:hidden",
+        narrow &&
+          "items-center *:h-auto *:min-h-9 *:max-w-full *:shrink *:whitespace-normal [&_button]:min-h-9",
+      )}
+    >
       {children}
+      {!behind && more}
       {chat}
-      {more && <MoreActions size="sm">{more}</MoreActions>}
+      {behind && more && (
+        <MoreActions size="sm" align="start">
+          {more}
+        </MoreActions>
+      )}
     </div>
   );
 }
@@ -59,7 +64,7 @@ export function NeedsYouCard({
   reason: ReactNode;
   /** The buttons it leads with, the primary first. */
   children?: ReactNode;
-  /** Its other buttons, the destructive one last: after the first ones, or behind `⋯` on a narrow window. */
+  /** Its other buttons, the destructive one last: behind `⋯` beside a Chat or on a narrow window, else in view. */
   more?: ReactNode;
   /** Chat, always the last button in view. */
   chat?: ReactNode;

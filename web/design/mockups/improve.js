@@ -40,10 +40,12 @@ const IMPROVE = (() => {
     const rows = [{ title: "Improve" }, ...VIEWS.map(([label, name, count]) => ({ row: [name, label, count], current: label === view }))];
     return `${banner(who)}${title ? C.phoneTitle(title) : ""}${picker}${actions ? `<div class="row" style="gap:8px">${actions}</div>` : ""}${body}${sheetOpen ? sheet(rows, "Improve") : ""}`;
   }
-  /** A detail page's header (`DetailHeader`): the line over the title, the facts under it, the actions; the others in ⋯. */
-  function head({ above, title, facts, main, more = "", below = "", phone }) {
+  /** A detail page's header (`DetailHeader`): the line over the title, the facts under it, the actions: the main one, a second, the rest
+   * (`rows`) in ⋯, which holds the second too on a phone. */
+  function head({ above, title, facts, main, second = "", rows, below = "", phone }) {
     const heading = `<div class="stack"><div style="font-size:14px;color:var(--ink-muted)">${above}</div><h1${phone ? ' style="font-size:24px;line-height:32px"' : ""}>${title}</h1></div>`;
-    const others = phone && more ? btn("", { icon: "actions", size: "icon", aria: "More actions" }).replace("fx-btn secondary icon", "fx-btn secondary icon fx-pmore") : more;
+    const phoneMore = () => btn("", { icon: "actions", size: "icon", aria: "More actions" }).replace("fx-btn secondary icon", "fx-btn secondary icon fx-pmore");
+    const others = phone ? (second || rows ? phoneMore() : "") : second + (rows ? moreBtn({ rows }) : "");
     const acts = `<div class="acts"${phone ? ' style="justify-content:flex-start"' : ""}>${main}${others}</div>`;
     return `<header class="fx-dhead">${phone ? heading + acts : `<div class="top">${heading}${acts}</div>`}<div class="facts">${facts}</div>${below}</header>`;
   }

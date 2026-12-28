@@ -10,6 +10,7 @@ import {
 import { ExperimentView } from "@/components/improve/experiment-page";
 import { BENCH, EXPERIMENTS, PROJECT, TASKS } from "@/components/improve/improve.fixtures";
 import { NewComparisonView } from "@/components/improve/new-comparison";
+import { openMore } from "@/test/more-actions";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -145,7 +146,7 @@ test("Compare on an experiment's page opens the form with that experiment", asyn
   serveComparison();
   const { router } = renderWithRouter(<ExperimentView project={PROJECT} name="verify_tool" />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Compare" }));
+  fireEvent.click((await openMore()).getByRole("button", { name: "Compare" }));
 
   await expect
     .poll(() => router.state.location.href)

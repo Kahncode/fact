@@ -3,6 +3,7 @@ import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty } from "@/components/states";
+import { foldedInto, foldedWarnings, shownSteps } from "@/lib/folded-steps";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { STEP_EXECUTOR_ICONS } from "@/lib/icons";
 import { stepState, stepStatus } from "@/lib/run-status";
@@ -29,6 +30,7 @@ const EXECUTOR_NAMES: Record<Schemas["StepExecutor"], string> = {
 
 function columns(
   labels: ReadonlyMap<string, string>,
+  warnings: (step: Step) => readonly string[],
   order: ReadonlyMap<string, number>,
   now: Date,
   onSelect: (step: Step) => void,
@@ -61,6 +63,15 @@ function columns(
             </span>
           </Tooltip>
           {label(step)}
+          {warnings(step).length > 0 && (
+            <span className="inline-flex" title={warnings(step).join("\n")}>
+              <Icon
+                name="error"
+                className="size-3.5 text-status-waiting"
+                aria-label="Its checkpoint warned"
+              />
+            </span>
+          )}
         </button>
       ),
       sort: label,
@@ -134,17 +145,20 @@ export function StepsTable({
   selected: string | undefined;
   onSelect: (step: Step) => void;
 }) {
-  if (run.steps.length === 0) {
+  const steps = shownSteps(run);
+  if (steps.length === 0) {
     return <Empty title="No steps yet" sketch="boat" size="small" />;
   }
   const labels = stageLabels(run);
-  const ordered = inOrder(run.steps);
+  const ordered = inOrder(steps);
   // the execution order, 1..n by start time: the table's first column and its default sort
   const order = new Map(ordered.map((step, at) => [step.id, at + 1]));
+  const owners = foldedInto(run);
+  const warnings = (step: Step) => foldedWarnings(run, step, owners);
   return (
     <DataTable
       label="Steps"
-      columns={columns(labels, order, now, onSelect)}
+      columns={columns(labels, warnings, order, now, onSelect)}
       defaultSort={{ id: "order", direction: "asc" }}
       rows={ordered}
       rowKey={(step) => step.id}

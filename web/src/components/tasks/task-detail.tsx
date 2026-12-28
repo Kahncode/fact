@@ -71,7 +71,7 @@ function Header({
   const closeDrop = () => {
     setDropping(false);
   };
-  const { actions, more } = useTaskPageActions({
+  const { actions, second, more } = useTaskPageActions({
     project,
     task,
     runNow,
@@ -85,6 +85,7 @@ function Header({
       above={<TaskOriginKey taskKey={task.key} url={task.url} />}
       title={task.title || task.key}
       actions={actions}
+      second={second}
       more={more}
       below={
         <>

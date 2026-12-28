@@ -66,6 +66,7 @@ export function RunHeader({
   project,
   now,
   actions,
+  second,
   more,
   below,
 }: {
@@ -73,8 +74,9 @@ export function RunHeader({
   live: Live | undefined;
   project: string | undefined;
   now: Date;
-  /** The run's main action, at the header's right; `more` the others (`DetailHeader`). */
+  /** The run's main action, at the header's right, `second` and `more` (`DetailHeader`). */
   actions?: ReactNode;
+  second?: ReactNode;
   more?: ReactNode;
   /** What they open, under the header. */
   below?: ReactNode;
@@ -88,6 +90,7 @@ export function RunHeader({
       above={<TaskLink project={project} taskKey={run.task_key} url={run.task_url} />}
       title={run.task_title ?? `Run ${run.workflow_id}`}
       actions={actions}
+      second={second}
       more={more}
       below={below}
       facts={

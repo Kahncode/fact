@@ -13,20 +13,20 @@ import { cn } from "@/lib/utils";
 // button under the title, opening the sidebar in a sheet (`SideNavInSheetContext`).
 
 /**
- * A page's title, a line under it if any, and its actions at the right: `actions` the main one, `more` the others
+ * A page's title, a line under it if any, and its actions at the right: `actions` the main one, `second` one more
  * (`HeaderActions`). Below `lg` the title takes the whole width and the actions go under it; `toolbar` sits beside it.
  */
 export function PageTitle({
   title,
   subtitle,
   actions,
-  more,
+  second,
   toolbar,
 }: {
   title: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
-  more?: ReactNode;
+  second?: ReactNode;
   /** The narrow layout's place for the list's Filters button, at the title's right. */
   toolbar?: ReactNode;
 }) {
@@ -47,7 +47,7 @@ export function PageTitle({
           {toolbar}
         </div>
       )}
-      <HeaderActions actions={actions} more={more} />
+      <HeaderActions actions={actions} second={second} />
     </div>
   );
 }
@@ -126,8 +126,8 @@ interface TitleProps {
   title: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
-  /** The page's other actions, after the main one (`HeaderActions`). */
-  more?: ReactNode;
+  /** The page's one other action, after the main one (`HeaderActions`). */
+  second?: ReactNode;
   header?: undefined;
 }
 
@@ -137,7 +137,7 @@ interface HeaderProps {
   title?: undefined;
   subtitle?: undefined;
   actions?: undefined;
-  more?: undefined;
+  second?: undefined;
 }
 
 /**
@@ -148,7 +148,7 @@ export function Page({
   title,
   subtitle,
   actions,
-  more,
+  second,
   header,
   sidebar: listed,
   width = "wide",
@@ -176,7 +176,7 @@ export function Page({
                 title={title}
                 subtitle={subtitle}
                 actions={actions}
-                more={more}
+                second={second}
                 toolbar={sidebar === undefined ? toolbar : undefined}
               />
             )

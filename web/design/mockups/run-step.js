@@ -29,7 +29,7 @@
     "A running agent step": { run: RUNNING, node: 0, row: 0, title: "Implement", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "running", state: "Running", time: "6m 02s", cost: "$0.42", ended: "—" }, tabs: ["Prompt", "Inputs", "Transcript", "Log"], tab: "Transcript" },
     "Log following live": { run: RUNNING, node: 0, row: 0, title: "Implement", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "running", state: "Running", time: "6m 02s", cost: "$0.42", ended: "—" }, tabs: ["Prompt", "Inputs", "Transcript", "Log"], tab: "Log" },
     "A failed step": { run: FAILED, node: 2, row: 2, title: "Review", attempts: ["Attempt 1"], attempt: "Attempt 1", details: { status: "failed", state: "Failed", time: "20m 20s", cost: "$0.77" }, tabs: ["Prompt", "Inputs", "Transcript", "Log", "Answer"], tab: "Transcript" },
-    "Its checkpoint": { ...IMPLEMENT, attempts: ["Attempt 1", "Checkpoint 1", "Attempt 2", "Checkpoint 2"], attempt: "Checkpoint 1", details: { status: "failed", state: "Failed", time: "4s", executor: "shell", harness: false }, tabs: ["Log"], tab: "Log" },
+    "Its checkpoint": { ...IMPLEMENT, attempts: ["Attempt 1", "Checkpoint 1", "Attempt 2"], attempt: "Checkpoint 1", details: { status: "failed", state: "Failed", time: "4s", executor: "shell", harness: false }, tabs: ["Log"], tab: "Log" },
     "Files deleted": { ...IMPLEMENT, run: { ...MERGED, ago: "Nov 20" }, tabs: ["Inputs", "Instructions", "Transcript", "Answer"], tab: "Transcript", gone: true },
     "A model on a provider": { ...IMPLEMENT, details: { ...IMPLEMENT.details, provider: true, open: true }, tab: "Answer" },
     "Several models answered": { ...IMPLEMENT, details: { ...IMPLEMENT.details, models: true, open: true }, tab: "Answer" },

@@ -6,6 +6,7 @@ import type { Schemas } from "@/api/client";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { HELD, SCHEDULED } from "@/components/tasks/task-detail.fixtures";
 import { VIEWER_HINT } from "@/lib/access";
+import { openMore } from "@/test/more-actions";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { taskPage } from "@/test/fixtures";
@@ -39,7 +40,7 @@ test("Drop opens a form under the header, and Enter drops the task with the note
   );
   renderWithRouter(<TaskDetail project="acme" task={IDEA} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
+  fireEvent.click((await openMore()).getByRole("button", { name: "Drop" }));
   const form = screen.getByRole("form", { name: "Drop task" });
   const note = within(form).getByRole("textbox", { name: /^Reason/ });
   fireEvent.change(note, { target: { value: "Not worth it" } });
@@ -77,7 +78,7 @@ test("a drop the API refuses as not valid says which field and why", async () =>
   );
   renderWithRouter(<TaskDetail project="acme" task={IDEA} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
+  fireEvent.click((await openMore()).getByRole("button", { name: "Drop" }));
   const form = screen.getByRole("form", { name: "Drop task" });
   fireEvent.keyDown(within(form).getByRole("textbox", { name: /^Reason/ }), { key: "Enter" });
 
@@ -104,7 +105,8 @@ test.each<[string, Schemas["TaskDetail"], boolean]>([
   renderWithRouter(<TaskDetail project="acme" task={task} />);
 
   await screen.findByRole("heading", { name: task.title });
-  expect(screen.queryByRole("button", { name: "Drop" }) !== null).toBe(offered);
+  const drop = screen.queryByRole("button", { name: "Drop", hidden: true }); // behind `⋯`
+  expect(drop !== null).toBe(offered);
 });
 
 test.each(["fact:acme/plan-1", "fact:acme/edit-1"])(
@@ -119,8 +121,8 @@ test.each(["fact:acme/plan-1", "fact:acme/edit-1"])(
     renderWithRouter(<TaskDetail project="acme" task={task} />);
 
     await screen.findByRole("heading", { name: task.title });
-    expect(screen.queryByRole("button", { name: "Drop" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Drop", hidden: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark ready", hidden: true })).toBeNull();
   },
 );
 
@@ -132,5 +134,5 @@ test("a viewer sees Drop off with why", async () => {
   );
   renderWithRouter(asSignedIn("read", <TaskDetail project="acme" task={IDEA} />));
 
-  await expectReadOnly(await screen.findByRole("button", { name: "Drop" }), VIEWER_HINT);
+  await expectReadOnly((await openMore()).getByRole("button", { name: "Drop" }), VIEWER_HINT);
 });

@@ -22,12 +22,12 @@ const RUNS_KIT = (() => {
     const how = run.merged ? `<li class="cap" style="font-size:14px" aria-label="How it merged">${run.merged}</li>` : "";
     return `<ul class="fx-prs" aria-label="Pull requests">${run.prs.map(item).join("")}${how}</ul>`;
   }
-  /** Add instruction and Stop while the run goes, Add to benchmarks once it succeeded and its task is done (a
-   * tracker's task, never fact's own); off, with why in their tooltip, for a viewer who may not act. */
+  /** Add instruction and Stop while the run goes, Add to benchmarks behind ⋯ once it succeeded and its task is
+   * done (a tracker's task, never fact's own); off, with why in their tooltip, for a viewer who may not act. */
   function actions(run, off) {
     const why = off ? { disabled: true } : {};
     const wrap = (html) => (off ? `<span title="${off}">${html}</span>` : html);
-    const bench = run.key?.startsWith("#") && run.ended && run.status === "passed" ? wrap(btn("Add to benchmarks", { icon: "benchmark", to: ["improve-benchmark", "Never run"], ...why })) : "";
+    const bench = run.key?.startsWith("#") && run.ended && run.status === "passed" ? moreBtn({ rows: [["benchmark", "Add to benchmarks"]], ...why }) : "";
     if (run.status === "passed" || run.status === "failed" || run.ended) return bench;
     return wrap(btn("Add instruction", { icon: "instruct", ...why })) + wrap(btn("Stop", { variant: "destructive", icon: "stop", ...why }));
   }
@@ -39,21 +39,21 @@ const RUNS_KIT = (() => {
     return `<header class="fx-rhead"><div class="top">${head}<div class="row" style="gap:8px">${actions(run, off)}</div></div><div class="facts">${facts}</div>${below}</header>`;
   }
 
-  // ---- the graph (run-graph.js): the standard workflow's alternative paths and its box for asking a person ----
-  /** `run.alts`: each alternative's [status, seconds, attempts] by label, and which edges it took; `run.asked`: the
-   * main index of the stage that asked, with the box's nodes' statuses. Untouched ones are not started, or not needed
+  // ---- the graph (run-graph.js): the standard workflow's alternative steps and asking a person ----
+  /** `run.alts`: each alternative's [status, seconds, attempts] by label; `run.asked`: the
+   * main index of the stage that asked, with the statuses of asking and of reading the answer. Untouched ones are not started, or not needed
    * once the run ended or the stage they leave from passed and the run went on. */
   function shapeOf(run) {
     const idle = run.ended ? "not_needed" : "not_started";
     const alt = (from, label, executor, more) => {
       const passed = run.nodes[from][2] === "passed" && ran(run.nodes[from + 1]?.[2] ?? "not_started");
-      const [status = passed ? "not_needed" : idle, seconds = null, attempts = 1, taken = []] = run.alts?.[label] ?? [];
-      return { from, node: [label, executor, status, seconds, attempts], taken, ...more };
+      const [status = passed ? "not_needed" : idle, seconds = null, attempts = 1] = run.alts?.[label] ?? [];
+      return { from, node: [label, executor, status, seconds, attempts], ...more };
     };
     const asked = run.asked;
     return {
-      alts: [alt(2, "Address review", "agent", { back: 1 }), alt(4, "Fix CI", "agent", { back: 3 }), alt(5, "Reply to review", "agent", { note: "↺ back to Implement" })],
-      aside: { nodes: [["Needs human", "gate", asked?.[1] ?? idle, asked?.[3] ?? null, 1], ["Read the answer", "agent", asked?.[2] ?? idle, null, 1]], from: asked?.[0], taken: Boolean(asked) },
+      alts: [alt(2, "Address review", "agent", { back: 1 }), alt(4, "Fix CI", "agent", { back: 3 }), alt(5, "Reply to review", "agent", { back: 0 })],
+      aside: { nodes: [["Needs human", "gate", asked?.[1] ?? idle, asked?.[3] ?? null, 1], ["Read the answer", "agent", asked?.[2] ?? idle, null, 1]], from: asked?.[0] },
     };
   }
   /** The run's nodes, then the alternatives and the box's stages it ran, for its steps. */

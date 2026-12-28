@@ -179,7 +179,7 @@ export function BenchmarksView({ project }: { project: string }) {
           Add task
         </Button>
       }
-      more={<RunAll project={project} tasks={tasks.data ?? []} />}
+      second={<RunAll project={project} tasks={tasks.data ?? []} />}
     >
       {adding && (
         <AddBenchmarkForm

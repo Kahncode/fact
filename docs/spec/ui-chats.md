@@ -133,7 +133,7 @@ The person's edits to a proposed task are stored in the proposal and reach the a
 
 ### The composer
 
-The composer is docked at the bottom of the conversation, with every action in it. Enter sends, and Shift+Enter starts a new line; no hint on the page says so. Its message field is resized from its top edge.
+The composer is docked at the bottom of the conversation, with every action in it. Discard and Pause are behind `⋯`. Enter sends, and Shift+Enter starts a new line; no hint on the page says so. Its message field is resized from its top edge.
 
 | Action | Does |
 | --- | --- |
@@ -184,7 +184,7 @@ Why one word for the card and the chat: a person who saw Go on, Decline and Send
 
 ### More of the composer
 
-**The model picker.** Beside Discard and Pause, a button shows the chat's model with its harness's icon, when the step offers [choices](harnesses.md#a-person-picks-among-the-choices-a-chat-offers). It opens a menu of them, grouped by harness, each row with its icon, the default marked and the chosen one ticked.
+**The model picker.** Beside `⋯`, a button shows the chat's model with its harness's icon, when the step offers [choices](harnesses.md#a-person-picks-among-the-choices-a-chat-offers). It opens a menu of them, grouped by harness, each row with its icon, the default marked and the chosen one ticked.
 
 - In a new chat every choice is open. Once the chat has started, those of another harness are disabled: "New chat only: this one runs on Claude Code".
 - A choice the runner lacks a secret for is disabled, naming it.
@@ -202,7 +202,7 @@ A command that the agent runs by itself shows as a notice and never as a failed 
 
 **Once the run ended**, what shows depends on how:
 
-- A draft keeps the composer. Send resumes it, with **Discard draft** beside it.
+- A draft keeps the composer. Send resumes it, and **Discard draft** is behind `⋯`.
 - After a commit, the composer stays, its field saying "Ask for a follow-up…", with **New chat** beside it. Send starts [a new session from this one](planning-sessions.md#after-a-commit).
 - After a discard, a tracker task's page is its chat [not started](#a-chat-on-a-task-or-a-gate) again.
 

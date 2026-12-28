@@ -36,7 +36,7 @@
   const bodyDiff = (lines) =>
     `<div class="lines">${lines.map((l) => `<div${l.startsWith("+") ? ' class="add"' : l.startsWith("-") ? ' class="del"' : ""}>${l.slice(1)}</div>`).join("")}</div>`;
   const openedBody = (off, agent, diff) =>
-    `<div class="body">${diff ? bodyDiff(diff) : `<p>The queue shows <b>Waiting</b> where it said Blocked, with what it waits for beside it: "Waiting on #228".</p>`}<div><p style="font-weight:500">Acceptance criteria</p><ul><li>No page says Blocked for a task.</li><li>The reason names the task it waits on, linked.</li></ul></div><div class="row" style="flex-wrap:wrap">${btn("Edit", { size: "sm", icon: "edit", disabled: off })}${btn(`Ask the ${agent} about this`, { size: "sm", icon: "ai" })}${btn("Remove", { size: "sm", icon: "delete", disabled: off })}</div></div>`;
+    `<div class="body">${diff ? bodyDiff(diff) : `<p>The queue shows <b>Waiting</b> where it said Blocked, with what it waits for beside it: "Waiting on #228".</p>`}<div><p style="font-weight:500">Acceptance criteria</p><ul><li>No page says Blocked for a task.</li><li>The reason names the task it waits on, linked.</li></ul></div><div class="row" style="flex-wrap:wrap">${btn("Edit", { size: "sm", icon: "edit", disabled: off })}${btn(`Ask the ${agent} about this`, { size: "sm", icon: "ai" })}${moreBtn({ sm: true })}</div></div>`;
 
   // the plan of "Rename the queue states": its commit's subject, its spec files, its tasks
   const SUBJECT = "Waiting replaces Blocked in the queue";

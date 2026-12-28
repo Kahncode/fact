@@ -156,7 +156,7 @@ test("on a task's page the box offers neither Run now nor Mark ready", async () 
 /** A task page's actions, with the page's Run now. */
 function PageActions({ task }: { task: Schemas["TaskDetail"] }) {
   const runNow = useRunNow("acme", task);
-  const { actions, more } = useTaskPageActions({
+  const { actions, second } = useTaskPageActions({
     project: "acme",
     task,
     runNow,
@@ -165,17 +165,18 @@ function PageActions({ task }: { task: Schemas["TaskDetail"] }) {
   return (
     <>
       {actions}
-      {more}
+      {second}
     </>
   );
 }
 
 /** The run page's actions: its buttons over what they open. */
 function RunActions({ run }: { run: Parameters<typeof useRunActions>[0] }) {
-  const { actions, more, panel } = useRunActions(run, "demo");
+  const { actions, second, more, panel } = useRunActions(run, "demo");
   return (
     <>
       {actions}
+      {second}
       {more}
       {panel}
     </>

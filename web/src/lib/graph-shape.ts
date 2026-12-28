@@ -11,13 +11,14 @@ export interface AlternativePath {
   stage: string;
   /** The main-path stage it hangs under. */
   leavesFrom: string;
-  /** The main-path stage it returns to; undefined when it goes further back (`note`) or returns nowhere. */
+  /** The main-path stage it goes back to; undefined when that is none. */
   returnsTo?: string;
-  /** Where it goes when it returns further back: "↺ back to Implement". */
-  note?: string;
-  /** The stage `note` names: a move there is said by the note, not drawn. */
-  notedStage?: string;
+  /** It shows only where it ran: nothing a person planned, and most runs never need it. */
+  onceRan?: boolean;
 }
+
+/** The framework's check of a changed `.fact/`, which it adds to every `Checks` step's stages. */
+const FACT_CHECK = "fact_check";
 
 export interface Loop {
   source: string;
@@ -37,29 +38,34 @@ function alternativePath(
   stage: Stage,
   leavesFrom: string,
   main: ReadonlySet<string>,
-  labels: ReadonlyMap<string, string>,
 ): AlternativePath {
-  if (stage.returns_to && main.has(stage.returns_to))
-    return { stage: stage.id, leavesFrom, returnsTo: stage.returns_to };
-  const further = stage.loops_to && labels.get(stage.loops_to);
-  return {
-    stage: stage.id,
-    leavesFrom,
-    ...(further && { note: `↺ back to ${further}`, notedStage: stage.loops_to ?? "" }),
-  };
+  if (stage.id === FACT_CHECK) return { stage: stage.id, leavesFrom, onceRan: true };
+  const returnsTo = [stage.returns_to, stage.loops_to].find((id) => id && main.has(id));
+  return { stage: stage.id, leavesFrom, ...(returnsTo && { returnsTo }) };
+}
+
+/** The manifest with the `.fact/` check off the main path, under the check before it. */
+function withoutFactCheck(manifest: readonly Stage[]): Stage[] {
+  const at = manifest.findIndex((stage) => stage.id === FACT_CHECK);
+  const before = manifest.slice(0, Math.max(0, at)).findLast((s) => s.place === "main_path")?.id;
+  if (before === undefined) return [...manifest];
+  return manifest.map((stage) => {
+    if (stage.id === FACT_CHECK)
+      return { ...stage, place: "alternative_path", leaves_from: before };
+    return stage.leaves_from === FACT_CHECK ? { ...stage, leaves_from: before } : stage;
+  });
 }
 
 export function shapeOf(
   manifest: readonly Stage[] | null | undefined,
   ran: Iterable<string> = [],
 ): GraphShape {
-  const stages = manifest ?? [];
-  const labels = new Map(stages.map((stage) => [stage.id, stage.label]));
+  const stages = withoutFactCheck(manifest ?? []);
   const main = stages.filter((stage) => stage.place === "main_path").map((stage) => stage.id);
   const onMain = new Set(main);
   const alternatives = stages.flatMap((stage) =>
     stage.place === "alternative_path" && stage.leaves_from && onMain.has(stage.leaves_from)
-      ? [alternativePath(stage, stage.leaves_from, onMain, labels)]
+      ? [alternativePath(stage, stage.leaves_from, onMain)]
       : [],
   );
   const leaves = new Map(alternatives.map((path) => [path.stage, path.leavesFrom]));
@@ -79,7 +85,7 @@ export function shapeOf(
   const folded = new Set(
     stages.filter((stage) => stage.place === "folded").map((stage) => stage.id),
   );
-  const unlisted = [...new Set([...labels.keys(), ...ran])].filter(
+  const unlisted = [...new Set([...stages.map((stage) => stage.id), ...ran])].filter(
     (stage) => !placed.has(stage) && !folded.has(stage),
   );
   return { main, alternatives, loops, anyAgentStep, unlisted };

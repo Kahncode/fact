@@ -29,21 +29,20 @@ test("signed out, a public project opens read only", async ({ page }) => {
   await expect(page.getByRole("button", { name: "New task" })).toBeDisabled();
   await page.goto("/projects/demo/runs");
 
-  // a run going, waiting at its gate: its actions are there, and off, the gate's card's Stop with the run's own
+  // a run going, waiting at its gate: its actions are there, and off
   const row = page
     .getByRole("table", { name: "Runs" })
     .getByRole("row")
     .filter({ hasText: "gh:example/demo#2" });
   await row.getByRole("cell").last().click();
   await expect(page).toHaveURL(/\/projects\/demo\/runs\/[^/?]+/);
-  const stops = page.getByRole("button", { name: "Stop", exact: true });
-  await expect(stops).toHaveCount(2);
-  for (const stop of await stops.all()) await expect(stop).toBeDisabled();
+  const stop = page.getByRole("button", { name: "Stop", exact: true });
+  await expect(stop).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add instruction" })).toBeDisabled();
   // a hover that lands while the page still lays out opens no tooltip: leave and hover again until it opens
   await expect(async () => {
     await page.mouse.move(0, 0);
-    await stops.first().locator("..").hover();
+    await stop.locator("..").hover();
     await expect(page.getByRole("tooltip").first()).toHaveText(READ_ONLY, { timeout: 1000 });
   }).toPass();
 

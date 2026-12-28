@@ -1,5 +1,5 @@
 // Chats: the docked composer (web/src/components/plan/composer.tsx, session-actions, model-picker, command-menu): the
-// message field, then Discard and Pause, the model picker, Send and the commit; the `/` command menu above the field,
+// message field, then ⋯ (Pause, Discard), the model picker, Send and the commit; the `/` command menu above the field,
 // the model picker's menu above its button; and the narrow layout's composer at the phone's bottom edge.
 (() => {
   // the harnesses' marks, in their own view boxes (the sprite's are 24 by 24): Claude's in its orange, OpenAI's in the text's
@@ -58,17 +58,17 @@
   /**
    * The composer. opts: ask (`ask`'s options: what the agent asks), placeholder, value, off (an action runs: field and buttons off), readOnly (a viewer), discard
    * ("Discard", "Discard draft" or false), pause, model (false, "closed", "open"), sendPrimary, after (the commit's
-   * HTML), beside (New chat), menu (the `/` menu open), line (what the composer says under its bar).
+   * HTML), beside (New chat), moreOpen (⋯ open), menu (the `/` menu open), line (what the composer says under its bar).
    */
   function composer(o = {}) {
     const off = o.off || o.readOnly;
-    const discard = o.discard === false ? "" : btn(o.discard ?? "Discard", { icon: "delete", disabled: off || o.discardOff });
-    const pause = o.pause === false ? "" : btn("Pause", { icon: "held", disabled: off || o.pauseOff });
+    const rows = [...(o.pause === false ? [] : [["held", "Pause"]]), ...(o.discard === false ? [] : [["delete", o.discard ?? "Discard", true]])];
+    const more = rows.length ? moreBtn({ rows, start: true, top: true, open: o.moreOpen }) : "";
     const model = o.model && !o.off ? picker(o.model === "open", o.readOnly) : "";
     const send = btn("Send", { variant: o.sendPrimary ? "default" : "secondary", icon: "send", disabled: off || o.sendOff });
     const field = `<textarea class="fx-field" rows="2" placeholder="${o.ask ? OWN_WORDS : (o.placeholder ?? "Message the planner…")}"${off ? " disabled" : ""}>${o.value ?? ""}</textarea>`;
     const tip = o.readOnly ? `<div class="mk-float" style="bottom:calc(100% - 4px);right:0"><span class="fx-tip" role="tooltip">${READ_ONLY}</span></div>` : "";
-    return `<form class="fx-composer" aria-label="Message the planner" style="position:relative">${o.ask ? ask(o.ask, off) : ""}<div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${discard}${pause}${model}<span class="acts">${o.beside ?? ""}${send}${o.after ?? ""}</span></div>${o.line ?? ""}${tip}</form>`;
+    return `<form class="fx-composer" aria-label="Message the planner" style="position:relative">${o.ask ? ask(o.ask, off) : ""}<div class="fx-sized">${o.menu ? commands() : ""}${field}${o.readOnly ? "" : HANDLE}</div><div class="bar">${more}${model}<span class="acts">${o.beside ?? ""}${send}${o.after ?? ""}</span></div>${o.line ?? ""}${tip}</form>`;
   }
   /** An ended AI edit's composer: New AI edit alone. */
   const endedEdit = () => `<div class="fx-composer ended">${split("New AI edit", { variant: "default" })}</div>`;

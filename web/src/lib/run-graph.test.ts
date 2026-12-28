@@ -12,53 +12,68 @@ const statusOf = (graph: Graph, stage: string) =>
 const edges = (graph: Graph, route: string) =>
   graph.edges.filter((edge) => edge.route === route).map((e) => `${e.source}->${e.target}`);
 const taken = (graph: Graph) =>
-  graph.edges.filter((edge) => edge.taken).map((e) => `${e.source}->${e.target}`);
+  graph.edges
+    .filter((edge) => edge.count > 0 && edge.route !== "stem")
+    .map((e) => `${e.source}->${e.target}`);
 
-test("the edges are the moves the workflow declares, whatever the run did", () => {
-  const graph = graphOf(["implement", "test"]); // a move no declaration has
+const ids = (graph: Graph) => graph.nodes.map((node) => node.id);
 
-  expect(edges(graph, "loop")).toEqual([
-    "lint->implement",
-    "test->implement",
-    "fact_check->implement",
-  ]);
-  expect(edges(graph, "next")).toContain("review->learn"); // past the alternative path between them
-  expect(edges(graph, "leave")).toEqual([
-    "review->address",
-    "wait_for_ci->fix_ci",
-    "wait_for_ci->rerun_ci",
-    "wait_for_review->review_reply",
-    "merge->sync_base",
-    "merge->resolve_conflicts",
-  ]);
-  expect(edges(graph, "return")).toEqual([
+test("before any run the graph has the ways back the workflow declares", () => {
+  const graph = buildGraph(STANDARD, undefined, NOW);
+
+  expect(edges(graph, "loop")).toEqual(["lint->implement", "test->implement"]);
+  expect(edges(graph, "back")).toEqual([
     "address->lint",
     "fix_ci->open_pr",
-    "rerun_ci->wait_for_ci",
+    "review_reply->implement",
     "sync_base->wait_for_ci",
     "resolve_conflicts->wait_for_ci",
   ]);
-  expect(graph.edges.some((edge) => edge.source === "implement" && edge.target === "test")).toBe(
-    false,
-  );
-  expect(edges(graph, "ask")).toEqual([]);
+  expect(edges(graph, "next")).toContain("review->learn"); // past the alternative step between them
+  expect(edges(graph, "stem")).toContain("review->address");
 });
 
-test("a move only the version's runs know is drawn too, unless the declarations already say it", () => {
+test("a run has the ways back it took alone, with how often and what ran again", () => {
+  const graph = graphOf(["implement", "lint!", "implement", "lint!", "implement", "lint", "test"]);
+
+  expect(edges(graph, "back")).toEqual([]);
+  expect(graph.edges.filter((edge) => edge.route === "loop")).toEqual([
+    expect.objectContaining({ id: "lint->implement", count: 2, again: ["implement", "lint"] }),
+  ]);
+  expect(taken(graph)).toEqual(["implement->lint", "lint->test", "lint->implement"]);
+});
+
+test("a version's graph has the moves its runs made, and the steps they reached", () => {
   const moves = [
-    { source: "implement", target: "test" },
     { source: "lint", target: "publish" }, // a stage the manifest does not list
     { source: "review", target: "needs_human" },
-    { source: "needs_human", target: "learn" }, // no edge leaves the box
-    { source: "test", target: "implement" }, // declared: the loop
-    { source: "review_reply", target: "implement" }, // said by the note
+    { source: "needs_human", target: "learn" },
+    { source: "test", target: "implement" },
+    { source: "review", target: "address" },
   ];
   const graph = buildGraph(STANDARD, undefined, NOW, moves);
 
-  expect(edges(graph, "move")).toEqual(["implement->test", "lint->publish"]);
-  expect(edges(graph, "ask")).toEqual(["review->needs_human"]);
-  expect(edges(graph, "loop")).toContain("test->implement");
-  expect(graph.nodes.map((node) => node.stage)).toContain("publish");
+  expect(edges(graph, "loop")).toEqual(["test->implement"]);
+  expect(edges(graph, "back")).toEqual(["lint->publish"]);
+  expect(edges(graph, "stem")).toEqual(["review->address", "review->needs_human@review"]);
+  expect(ids(graph)).toContain("publish");
+  expect(ids(graph)).not.toContain("fix_ci");
+});
+
+test("the push is part of Open PR, unless the run ended on it", () => {
+  const graph = graphOf(["learn", "push", "open_pr"]);
+  expect(ids(graph)).not.toContain("push");
+  expect(taken(graph)).toEqual(["learn->open_pr"]);
+
+  expect(statusOf(graphOf(["learn", "push!"], true), "push")).toBe("failed");
+});
+
+test("the check of .fact/ hangs under the check before it, and only where it ran", () => {
+  expect(ids(graphOf(["test", "review"]))).not.toContain("fact_check");
+  expect(edges(graphOf(["test", "review"]), "next")).toContain("test->review");
+
+  const graph = graphOf(["test", "fact_check", "review"]);
+  expect(edges(graph, "stem")).toContain("test->fact_check");
 });
 
 test("stages the manifest does not list keep their places as the run reaches them", () => {
@@ -74,15 +89,13 @@ test("stages the manifest does not list keep their places as the run reaches the
   expect(stagesOf(["implement", "alpha"])).toEqual(stagesOf(["implement"]));
 });
 
-test("a run that asked draws the edge from the stage that asked, and goes on from there", () => {
+test("a question hangs under the stage that asked, and the run goes on from there", () => {
   const graph = graphOf(["review", "checkpoint", "needs_human", "answer", "learn"]);
 
-  expect(edges(graph, "ask")).toEqual(["review->needs_human"]);
-  expect(taken(graph).sort()).toEqual([
-    "needs_human->answer",
-    "review->learn",
-    "review->needs_human",
-  ]);
+  expect(edges(graph, "stem")).toEqual(
+    expect.arrayContaining(["review->needs_human@review", "review->answer@review"]),
+  );
+  expect(taken(graph)).toEqual(["review->learn"]);
 });
 
 test("a checkpoint is no node: its warning is on the step it follows, and the run is not at it", () => {
@@ -112,10 +125,8 @@ test.each([
   expect(statusOf(graphOf(row.ran, row.finished), "address")).toBe(row.address);
 });
 
-test("a main-path stage passed over is skipped, and the box not needed only once the run ended", () => {
-  const going = graphOf(["test", "review"]);
-  expect(statusOf(going, "fact_check")).toBe("skipped");
+test("a main-path stage passed over is skipped", () => {
+  const going = graphOf(["implement", "review"]);
+  expect(statusOf(going, "lint")).toBe("skipped");
   expect(statusOf(going, "learn")).toBe("not_started");
-  expect(statusOf(going, "needs_human")).toBe("not_started");
-  expect(statusOf(graphOf(["test"], true), "needs_human")).toBe("not_needed");
 });

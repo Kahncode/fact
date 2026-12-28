@@ -11,6 +11,7 @@ import {
   serveImprove,
   TASK,
 } from "@/components/improve/improve.fixtures";
+import { openMore } from "@/test/more-actions";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -137,7 +138,7 @@ test("Delete asks first, then goes back to the list", async () => {
   );
   const { router } = renderWithRouter(<BenchmarkTaskView project={PROJECT} taskKey={BENCH} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  fireEvent.click((await openMore()).getByRole("button", { name: "Delete" }));
   expect(deleted).toBeUndefined();
   const dialog = within(screen.getByRole("dialog", { name: "Delete this benchmark task?" }));
   fireEvent.click(dialog.getByRole("button", { name: "Delete" }));

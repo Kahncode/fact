@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import { ExperimentView } from "@/components/improve/experiment-page";
 import { EXPERIMENT, PROJECT, serveImprove } from "@/components/improve/improve.fixtures";
+import { openMore } from "@/test/more-actions";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -64,7 +65,7 @@ test("Run on a task shows a refusal in its form, then opens the run it started",
   );
   const { router } = renderWithRouter(<ExperimentView project={PROJECT} name="verify_tool" />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Run on a task" }));
+  fireEvent.click((await openMore()).getByRole("button", { name: "Run on a task" }));
   const form = within(screen.getByRole("form", { name: "Run on a task" }));
   expect(form.getByText("This is a live run: it opens a PR and can merge it.")).toBeInTheDocument();
   expect(form.queryByRole("combobox", { name: "Variant" })).toBeNull(); // one variant: nothing to pick

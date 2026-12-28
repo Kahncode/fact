@@ -72,7 +72,7 @@ A run's commits live on the remote task branch, never only in its workspace: a w
 
 - **Whatever the step's outcome**: passed, failed, blocked or stopped. A stop pushes the interrupted step's commits before its handoff note.
 - **Only a push**: a plain fast-forward of each repository's task branch, never a force. It records no output and never opens or updates a PR, its text or its labels, so reviewers and classify see finished work.
-- **Shown only when it pushed**: a step that committed nothing shows no checkpoint.
+- **Internal**: it is no stage of the run in any view. It shows only when it went wrong, on the step it follows: a warning there, and a tab with its log in that step's panel.
 - **Its CI**: once the PR is open, each checkpoint starts its CI. A project's CI should cancel a PR's earlier runs on a new push, so that only the newest head costs anything.
 
 ### Uncommitted work

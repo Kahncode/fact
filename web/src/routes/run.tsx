@@ -125,6 +125,7 @@ function RunBody({
         project={project}
         now={now}
         actions={actions.actions}
+        second={actions.second}
         more={actions.more}
         below={actions.panel}
       />
