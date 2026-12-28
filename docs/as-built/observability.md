@@ -1,6 +1,6 @@
 # Observability
 
-What fact records about itself: logs, the request log, ids that follow a call across processes, error reports to Sentry, cron monitors, and product analytics to PostHog.
+What fact records about itself: logs, the request log, ids that follow a call across processes, error reports to Sentry, the factory's health, and product analytics to PostHog.
 
 What a run did is not here: each step attempt has a database row with its times, tokens and cost ([database](database.md)) and files with its output ([artifacts and streams](artifacts-and-streams.md)).
 
@@ -22,7 +22,7 @@ With `log_gcp`, JSON lines use Google Cloud Logging's fields: `message`, `severi
 
 ## Request log
 
-The API writes one `request_completed` line per request: method, path, query, headers, status, two durations, and JSON bodies up to 8 KiB. `/health` is not logged. A request the client cancelled before a response is logged as 499.
+The API writes one `request_completed` line per request: method, path, query, headers, status, two durations, and JSON bodies up to 8 KiB. `/health` and `/health/factory` are not logged. A request the client cancelled before a response is logged as 499.
 
 `processing_time` ends with the response's last body chunk: what the client waited for. `total_time` ends when the app returned, background tasks included. With one number, a task page whose background hydrate is slow would look slow itself.
 
@@ -62,7 +62,9 @@ Events carry the release (fact's version and SHA), the environment (`sentry.envi
 
 Bodies, headers, cookies, query strings, local variables and people never leave. A breadcrumb keeps a log line's event name alone. Every remaining string passes the [scrubber](secrets.md) over the secrets the process holds and those it was given since it started.
 
-Requests and activities are traced at `sentry.traces_sample_rate` (0 by default: none). No trace header goes on calls out.
+Requests, activities and the task sync's project passes are traced at `sentry.traces_sample_rate` (0 by default: none), with their database queries as spans. No trace header goes on calls out.
+
+Sentry makes a trace of any query run outside one, so the task sync names the one trace it starts (`only_trace` in `fact.core.error_reports`) and its look for due work, every few seconds, is never traced. Each pass gets a new trace id, as Sentry samples by that id: passes sharing the process's one would be all kept or all dropped. It has no parent span either: a pass starts while the service takes the next project, and under that untraced query it would be dropped.
 
 A runner has no DSN of its own: it reads the factory's from `GET /api/v1/version` every `upgrade.poll_seconds`, so a DSN set, changed or removed there reaches running runners within a minute. `sentry.report_errors: false` on the runner's machine turns its reports off.
 
@@ -70,15 +72,19 @@ The UI reads the same answer at load. Its failed-call reports carry the method, 
 
 The UI's build uploads its source maps for the release when `SENTRY_AUTH_TOKEN` is set, and deletes them from the build. Without the token nothing is uploaded.
 
-## Cron monitors
+## The factory's health
 
-One Sentry monitor says Temporal is up. Each check-in declares its monitor's configuration, so nobody creates it by hand.
+`GET /health/factory` says whether the factory's parts are up, for one uptime probe outside fact (`fact.api.factory_health`). It is public, answers 200 when every part is `ok` and 503 when one is `down`, and its body has only the three parts.
 
-| Monitor | Checks in | Down when |
-| --- | --- | --- |
-| `temporal` | Every 5 minutes, only after Temporal answered a health check | 15 minutes late |
+| Part | How it is checked |
+| --- | --- |
+| `database` | A `SELECT 1` answers |
+| `temporal` | Temporal's own health check answers that it serves |
+| `sync` | No live project that is not quiet is more than 30 minutes past `projects.sync_due_at`, which is indexed: one query (`fact.api.sync.due.any_late`) |
 
-The task sync sends it (`fact.api.sync`), as it always runs, so a missing check-in says that Temporal or the task sync is down. The passes themselves check in nowhere: each project has its own, at its own time. `projects.sync_due_at` is indexed, so one query tells whether a project's pass is late.
+The parts are checked at once, each within 3 seconds. With the database down, `sync` cannot be read and is down too. Why a part is down is a `factory_part_down` warning in the API's logs, never in the answer.
+
+`GET /health` stays 200 while the API serves, whatever else is down: it is the deploy's check.
 
 ## Product analytics
 

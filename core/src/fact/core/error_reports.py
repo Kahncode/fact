@@ -14,7 +14,8 @@ exception (uvicorn's, a library's) by Sentry's logging integration. An event wit
 
 import logging
 import sys
-from collections.abc import Callable, Mapping, MutableMapping
+from collections.abc import Callable, Generator, Mapping, MutableMapping
+from contextlib import contextmanager
 from functools import partial
 from typing import Any
 
@@ -25,8 +26,9 @@ from fact.core.secrets import Held, scrub_held
 from fact.core.settings import Settings
 from fact.core.version import VERSION
 from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.traces import new_trace
 from sentry_sdk.transport import Transport
-from sentry_sdk.types import Breadcrumb, BreadcrumbHint, DataCollectionUserOptions, Event, Hint
+from sentry_sdk.types import Breadcrumb, BreadcrumbHint, DataCollectionUserOptions, Event, Hint, SamplingContext
 
 type Keep = Callable[[Event, Hint], bool]  # False: the event is dropped (a runner's filter)
 
@@ -60,6 +62,7 @@ def init_error_reports(  # noqa: PLR0913 - every option is keyword-only
     environment: str,
     held: Callable[[], Held],
     traces_sample_rate: float = 0.0,
+    only_trace: str | None = None,
     keep: Keep | None = None,
     transport: Transport | None = None,
 ) -> bool:
@@ -67,7 +70,8 @@ def init_error_reports(  # noqa: PLR0913 - every option is keyword-only
     Start Sentry for this process when `dsn` is set; return whether it did. Call once, after `configure_logging`.
 
     `held` returns the secrets the process holds when an event leaves (a runner's change). `keep` drops the events it
-    returns False for (a runner reports only fact's own bugs). `transport` replaces the network (tests).
+    returns False for (a runner reports only fact's own bugs). `only_trace` names the one trace the process starts
+    (`trace`): without it Sentry makes a trace of every query run outside one. `transport` replaces the network (tests).
     """
     if not dsn:
         return False
@@ -77,6 +81,7 @@ def init_error_reports(  # noqa: PLR0913 - every option is keyword-only
         environment=environment,
         data_collection=DATA_COLLECTION,
         traces_sample_rate=traces_sample_rate or None,  # 0: no tracing at all
+        traces_sampler=partial(_sample, only_trace, traces_sample_rate) if only_trace and traces_sample_rate else None,
         integrations=[LoggingIntegration(level=None, event_level=logging.ERROR, breadcrumb_level=logging.INFO)],
         in_app_include=["fact"],
         trace_propagation_targets=[],  # no trace headers on calls out (GitHub, a model's API)
@@ -89,7 +94,12 @@ def init_error_reports(  # noqa: PLR0913 - every option is keyword-only
 
 
 def report_errors(
-    settings: Settings, *, dsn: str | None = None, keep: Keep | None = None, transport: Transport | None = None
+    settings: Settings,
+    *,
+    dsn: str | None = None,
+    keep: Keep | None = None,
+    only_trace: str | None = None,
+    transport: Transport | None = None,
 ) -> bool:
     """
     Start Sentry from the settings' `sentry` section (the API, the task sync); return whether it did.
@@ -103,6 +113,7 @@ def report_errors(
         environment=settings.sentry.environment or settings.env.value,
         held=lambda: process_held(settings) | given_held(),
         traces_sample_rate=settings.sentry.traces_sample_rate,
+        only_trace=only_trace,
         keep=keep,
         transport=transport,
     )
@@ -117,6 +128,26 @@ def close_error_reports() -> None:
 def reporting() -> bool:
     """Whether this process reports to Sentry."""
     return sentry_sdk.get_client().is_active()
+
+
+def _sample(only: str, rate: float, context: SamplingContext) -> float:
+    """Return the share of a trace's starts that is kept: `rate` of those named `only`, none of any other."""
+    return rate if context["transaction_context"]["name"] == only else 0.0
+
+
+@contextmanager
+def trace(name: str, **attributes: str) -> Generator[None]:
+    """
+    Make the block one trace of its own, what it queries and calls its spans; nothing without Sentry.
+
+    The trace is new each time: Sentry decides on a trace's id whether to keep it, so blocks sharing the process's one
+    would be all kept or all dropped. It has no parent: tasks share the scope of the one that created them, so a query
+    another task runs outside any trace can be the current span, and a block under it would be dropped with it.
+    """
+    with sentry_sdk.isolation_scope():
+        new_trace()
+        with sentry_sdk.start_span(name=name, attributes=attributes, parent_span=None):
+            yield
 
 
 def before_send(held: Callable[[], Held], keep: Keep | None, event: Event, hint: Hint) -> Event | None:

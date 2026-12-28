@@ -7,16 +7,19 @@ live, and one no pass ever read, goes ahead of the others; among those, the one 
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fact.api.mirror import to_read
 from fact.api.quiet import is_quiet
 from fact.api.sync.hold import is_free
+from fact.core.enums import ProjectStatus
 from fact.core.models import Project
 from fact.core.push_models import PushCheck
 from fact.core.task_mirror_models import TaskToRead
 from sqlalchemy import ColumnElement, and_, case, exists, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+LATE_AFTER = timedelta(minutes=30)  # past due by more: the service is not passing projects
 
 
 def is_due(now: datetime) -> ColumnElement[bool]:
@@ -64,6 +67,12 @@ async def due_projects(session: AsyncSession, now: datetime, limit: int) -> list
         .limit(limit)
     )
     return [DueProject(name, bool(is_new)) for name, is_new in (await session.execute(query)).all()]
+
+
+async def any_late(session: AsyncSession, now: datetime) -> bool:
+    """Say in one query whether a live project is past due by more than `LATE_AFTER` (`fact.api.factory_health`)."""
+    late = (Project.sync_due_at < now - LATE_AFTER, Project.status == ProjectStatus.ACTIVE, not_(is_quiet()))
+    return bool(await session.scalar(select(exists(select(Project.id).where(*late)))))
 
 
 async def awake_projects(session: AsyncSession) -> list[str]:

@@ -7,7 +7,7 @@ project that is not quiet one pass now, due or not, and exits (1 when another pr
 run by hand.
 
 It stops on SIGTERM or SIGINT (SIGBREAK too on Windows) and, started by `fact dev`, once its stop file appears
-(`fact.core.stop_file`). With a Sentry DSN, an exception is reported. With `posthog.api_key`, its sessions send the product events of what it records (`fact.api.analytics`: runs
+(`fact.core.stop_file`). With a Sentry DSN, an exception is reported and passes are traced. With `posthog.api_key`, its sessions send the product events of what it records (`fact.api.analytics`: runs
 ended, change sets merged), like the API's.
 """
 
@@ -22,7 +22,7 @@ import httpx
 from fact.api import analytics
 from fact.api.auth import url_signer
 from fact.api.events import Forwarder, session_class
-from fact.api.sync.service import Service, pass_all, serve
+from fact.api.sync.service import TRACED, Service, pass_all, serve
 from fact.api.temporal import TemporalConnection
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.error_reports import report_errors
@@ -118,7 +118,7 @@ async def run(args: argparse.Namespace) -> int:
     """Serve until stopped, or give every project one pass with `--once`."""
     settings = get_settings()
     configure_logging(settings.env, settings.effective_log_level, gcp=settings.log_gcp)
-    report_errors(settings)
+    report_errors(settings, only_trace=TRACED)
     analytics.start(settings)  # the runs it records ended and the merges it records, to PostHog with a key only
     try:
         async with _service(settings, args) as svc:

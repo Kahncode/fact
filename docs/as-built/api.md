@@ -45,7 +45,7 @@ A factory keeps no other version's pages. fact's version alone redirects to the 
 
 ## Routes
 
-Every API route is under `/api/v1`. Outside it are only `GET /health`, the docs for agents and the local sign-in's `GET /auth/local`.
+Every API route is under `/api/v1`. Outside it are only `GET /health`, [`GET /health/factory`](observability.md#the-factorys-health), the docs for agents and the local sign-in's `GET /auth/local`.
 
 Paths are namespaced: a level holds fixed words or one parameter, never both. Why: [URLs are namespaced, never reserved](../adr/2026-11-30-urls-are-namespaced-never-reserved.md).
 
