@@ -10,7 +10,8 @@ class Standard(Workflow):
 ```
 
 A `harness=` is a harness value or such a chooser (`HarnessChooser`), on the workflow, an `Agent`, or the call of an
-`Agent`, `Checks` or `ChangeSet`; never an `Interactive` step's, whose turns resume one session. The chooser is called
+`Agent`, `Checks` or `ChangeSet`. An `Interactive` step takes `first_usable`'s alone, and its chat stays on the harness it
+started on while its machine can use it (`fact.sdk.interactive_harness`). The chooser is called
 before each session, once the pool's hold was waited out and the workspace is on the machine that runs the session
 (`fact.sdk.agents`): a run may change machine at that hold. fact never predicts which secrets a machine should hold, so
 the workflow's code asks. Each answer is an activity's, so it is in the run's history.
@@ -55,6 +56,10 @@ class FirstUsable:
             if await run.can_use_harness(harness):
                 return harness
         return self.harnesses[0]
+
+    def starting_with(self, ran_on: Harness) -> FirstUsable:
+        """Return the same list with the harness that ran a session (`ran_on`) first, so the session goes on on it."""
+        return FirstUsable(tuple(sorted(self.harnesses, key=lambda each: not each.same_harness(ran_on))))
 
 
 def first_usable(harnesses: Iterable[Harness]) -> HarnessChooser:

@@ -8,7 +8,7 @@ from fact.core.step_defaults import AgentStepDefaults, ShellStepDefaults, StepDe
 from fact.core.step_limits import LIMIT_OUTPUT, LimitReached
 from fact.core.types import StageSettings, StepResult
 from fact.sdk.step_defaults import SDK_STEP_DEFAULTS
-from standard_env import load_standard
+from standard_env import load_workflow_module
 from standard_fakes import FakeActivities
 from standard_harness import run_standard
 from standard_inputs import run_input
@@ -51,7 +51,7 @@ async def test_steps_get_the_workflows_harness_and_the_projects_limits() -> None
     agents = fakes.of(AGENT_STEP)
     assert agents
     sdk = SDK_STEP_DEFAULTS.agent
-    harness = load_standard().CLAUDE_CODE
+    harness = load_workflow_module("_harnesses").OPUS
     assert all(a.harness == harness for a in agents)  # its class's chooser's, through each activity's payload
     assert {(a.max_turns, a.permission_mode) for a in agents} == {(MAX_TURNS, sdk.permission_mode)}
     assert {(a.timeout_s, a.max_continuations) for a in agents} == {(AGENT_MINUTES * 60, 1)}

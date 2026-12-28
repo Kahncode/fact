@@ -33,14 +33,17 @@ and every session of `ship` (its CI fixes, `redescribe` and classify among them)
 stay on the workflow's. The default, and every project that does not declare `coder` (one extending
 `stock`), runs every step on the workflow's harness, as without it.
 
-A run without a `coder` variant asks for the Sonnet experiment of its complexity: `sonnet_coder` for a trivial or
-standard run, `sonnet_coder_complex` for a complex one, so neither counts the other's runs. The variant of both,
-`sonnet`, runs implement, the checks' fixes and address on Claude Code with Sonnet, in `rework` too. Every session of
-`ship` stays on the workflow's harness with review and learn: a harness given to its call would move classify too.
-
-The workflow's harness is chosen before each session from what the machine that runs it has (`claude_or_codex`): Claude
-Code when its CLI and a sign-in are there, else Codex on `gpt-6.2-sol`. It is the class's, so the framework's own
+The workflow's harness is chosen before each session from what the machine that runs it has (`OPUS_OR_ASTRA`): Claude
+Code on Opus when its CLI and a sign-in are there, else Codex on Astra. It is the class's, so the framework's own
 sessions (a question's answer, a conflict's resolve, the follow-ups' dedupe) follow the machine too.
+
+A run without a `coder` variant compares that default with the provider's other model: `sonnet_coder` on Claude Code and
+`sol_coder` on Codex for a trivial or standard run, `sonnet_coder_complex` and `sol_coder_complex` for a complex one, so
+none counts another's runs. The variant (`sonnet`, `sol`) runs implement, the checks' fixes and address, in `rework` too.
+The experiment is read as each of those sessions starts, once its machine is known (`_provider_coder`): a run is exposed
+to those of a provider only when that one writes its code, and one that moves to a pool of the other provider goes on
+with that one's variant or default. Every session of `ship` stays on the workflow's harness with review and learn: a
+harness given to its call would move classify too.
 
 `ship`'s classifier (`_classifier.py`) asks a decision model on OpenRouter, the classify session's questions about the
 same change. The PR's `## Review` compares the two; the model decides nothing, and without `OPENROUTER_API_KEY` on the
@@ -58,12 +61,12 @@ from fact.sdk import (
     ClassifierInput,
     ClassifyRules,
     Harness,
+    HarnessChooser,
     Review,
     RunMachine,
     RunResult,
     Script,
     Workflow,
-    claude_code,
     codex,
     pi,
     review_context,
@@ -72,27 +75,22 @@ from fact.sdk import (
 )
 
 from ._classifier import ASK_CLASSIFIER, CLASSIFIER
+from ._harnesses import OPUS, OPUS_OR_ASTRA, SOL, SONNET
 
 MAX_FIX_ATTEMPTS = 3
 MAX_CI_FIX_ATTEMPTS = 2
 CODER = "coder"  # the experiment on the harness that writes the code
 # its `pi` variant, on OpenRouter's router for coding agents; the others are Codex on their payload's model
 PI = pi(provider="openrouter", model="openrouter/auto-code")
-SONNET_CODER = "sonnet_coder"  # the experiment on Sonnet writing the code of trivial and standard runs
-SONNET_CODER_COMPLEX = "sonnet_coder_complex"  # the same on complex runs
-SONNET_CODERS: dict[str, Harness] = {"sonnet": claude_code(model="sonnet")}  # the variant of both
-CLAUDE_CODE = claude_code(model="opus")  # every agent step, review included: opus for now, `claude_code()` is sonnet
-CODEX = codex(model="gpt-6.2-sol")  # when the machine cannot use Claude Code
-
-
-async def claude_or_codex(run: RunMachine) -> Harness:
-    """Return Claude Code when the session's machine can use it, else Codex."""
-    return CLAUDE_CODE if await run.can_use_harness(CLAUDE_CODE) else CODEX
+# each provider's experiment on its other model writing the code: of trivial and standard runs, then of complex ones
+SONNET_CODERS = ("sonnet_coder", "sonnet_coder_complex")
+SOL_CODERS = ("sol_coder", "sol_coder_complex")
+PROVIDER_CODERS: dict[str, Harness] = {"sonnet": SONNET, "sol": SOL}  # their variants
 
 
 @workflow("standard")
 class Standard(Workflow):
-    harness = claude_or_codex
+    harness = OPUS_OR_ASTRA  # every agent step, review included
 
     implement = Agent("Implement")
     checks = Checks(["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)
@@ -138,14 +136,14 @@ class Standard(Workflow):
 
     async def steps(self) -> RunResult | None:
         coder = await self._coder()
-        review = await self._implemented(coder=coder or await self._sonnet_coder())
+        review = await self._implemented(coder=coder or self._provider_coder)
         await self.learn()
-        await self.ship(review=review, harness=coder)  # never Sonnet's: it would run classify too
+        await self.ship(review=review, harness=coder)  # never the provider's: it would run classify too
         return None
 
     async def rework(self, context: str) -> Review:
         """Run the chain again from implement, with the review that asked for changes as its steering."""
-        review = await self._implemented(context, coder=await self._coder() or await self._sonnet_coder())
+        review = await self._implemented(context, coder=await self._coder() or self._provider_coder)
         await self.learn()
         return review
 
@@ -156,13 +154,14 @@ class Standard(Workflow):
             return None
         return PI if assignment.variant == "pi" else codex(model=assignment.payload["model"])
 
-    async def _sonnet_coder(self) -> Harness | None:
-        """Return Sonnet when the run got it from its complexity's experiment, the only one read; None: the default."""
-        name = SONNET_CODER_COMPLEX if self.input.complexity == "complex" else SONNET_CODER
-        assignment = await self.experiment(name)
-        return SONNET_CODERS[assignment.variant] if assignment is not None else None
+    async def _provider_coder(self, run: RunMachine) -> Harness:
+        """Return what writes the code on the session's machine: its provider's default, or the run's variant of it."""
+        default = await OPUS_OR_ASTRA(run)
+        simple, hard = SONNET_CODERS if default == OPUS else SOL_CODERS
+        assignment = await self.experiment(hard if self.input.complexity == "complex" else simple)
+        return PROVIDER_CODERS[assignment.variant] if assignment is not None else default
 
-    async def _implemented(self, context: str = "", *, coder: Harness | None = None) -> Review:
+    async def _implemented(self, context: str = "", *, coder: Harness | HarnessChooser) -> Review:
         """Implement (with `context`) on `coder`, loop the checks, review and address it; return the review."""
         await self.implement(context, harness=coder)
         await self.checks(harness=coder)

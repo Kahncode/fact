@@ -194,6 +194,7 @@ class SavedSession(_Model):
     stage_id: str
     session_id: str
     choice: str | None = None  # the step's choice it ran on (`Interactive(choices=...)`): the resumed draft's pick
+    harness: str | None = None  # the harness that ran it (`Harness.name`), which alone can resume it
 
 
 class RunInput(_Model):

@@ -1,6 +1,6 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minimum alone).
-fact: ">=0.38.1"
+fact: ">=0.38.2"
 repositories:
   - full_name: Kahncode/fact
     role: factory
@@ -59,8 +59,9 @@ classify:
 # Experiments (docs/spec/experiments.md): `coder` writes the code on another harness than Claude Code, which
 # .fact/workflows/standard.py picks: Codex on the model of the variant's payload, or Pi. At probability 0 no run is
 # assigned one: a person forces a variant (Compare, or Run on a task) once the runner can sign in to its harness (Codex's
-# login or CODEX_API_KEY, OPENROUTER_API_KEY for Pi). A run without a `coder` variant reads the Sonnet experiment of its
-# complexity: `sonnet_coder` (trivial, standard) or `sonnet_coder_complex`.
+# login or CODEX_API_KEY, OPENROUTER_API_KEY for Pi). A run without a `coder` variant reads the experiment of
+# the provider that writes its code and of its complexity: `sonnet_coder` (trivial, standard) or `sonnet_coder_complex`
+# on Claude Code, `sol_coder` or `sol_coder_complex` on Codex.
 experiments:
   coder:
     description: >
@@ -95,6 +96,26 @@ experiments:
       clear fall in code_quality, and lower coding_minutes. Aim for about 40 runs per arm before deciding.
     variants:
       sonnet: {probability: 0}
+  sol_coder:
+    description: >
+      Write the code of trivial and standard runs on Codex with GPT-6.2 Sol instead of GPT-6.3 Astra: implement, the
+      checks' fixes and address. Review, learn, classify and the CI fixes stay on Astra. Quality and speed decide, cost
+      comes second, though Sol costs a quarter of Astra per token. Sol wins when its quality is no worse and it codes
+      faster: no clear rise in review_high, review_medium, criteria_unmet, address_rounds, checks_fixes or unsuccessful
+      runs, no clear fall in code_quality, and lower coding_minutes. Aim for about 40 runs per arm before deciding.
+    scorers: [rework, code_quality]
+    variants:
+      sol: {probability: 0.5}
+  # For Compare alone, as sonnet_coder_complex: it lists no scorers either.
+  sol_coder_complex:
+    description: >
+      Write the code of complex runs on Codex with GPT-6.2 Sol instead of GPT-6.3 Astra: implement, the checks' fixes
+      and address. Review, learn, classify and the CI fixes stay on Astra. No live run is assigned it: Compare tries it
+      on benchmark tasks. Quality and speed decide, cost comes second. Sol wins when its quality is no worse and it codes
+      faster: no clear rise in review_high, review_medium, criteria_unmet, address_rounds, checks_fixes or unsuccessful
+      runs, no clear fall in code_quality, and lower coding_minutes. Aim for about 40 runs per arm before deciding.
+    variants:
+      sol: {probability: 0}
 # Benchmark tasks (docs/spec/benchmarks.md): 3 repetitions, replayed at every new config or fact version, the defaults.
 benchmarks:
   scorers: [rework, code_quality]

@@ -19,18 +19,19 @@ import sys
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-from fact.core.activity_contract import DISCARD_PREPARED, PREPARE_AGENT, PREPARE_CHAT, RESTORE_SESSION
+from fact.core.activity_contract import CAN_USE_HARNESS, DISCARD_PREPARED, PREPARE_AGENT, PREPARE_CHAT, RESTORE_SESSION
 from fact.core.artifacts import session_key
 from fact.core.harness_spec import Harness
 from fact.core.prepared_sessions import DISCARD_MARGIN, PREPARE_WORKFLOW, PREPARED_STAGE, PREPARED_TTL, PrepareInput
 from fact.core.sandboxes import STOCK_SANDBOX
 from fact.core.session_inputs import SessionFileInput
-from fact.core.step_inputs import AgentStepInput
+from fact.core.step_inputs import AgentStepInput, CanUseHarnessInput
 from fact.core.types import RunInput, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.activities import call_activity
 from fact.sdk.base import FactWorkflow
 from fact.sdk.interactive_choices import opening_choice
 from fact.sdk.interactive_session import Interactive
+from fact.sdk.run_machine import FirstUsable
 from fact.sdk.run_workspace import is_chat
 from fact.sdk.stages import declarations
 from fact.sdk.step_defaults import HARNESS, resolve
@@ -60,15 +61,30 @@ def workspace_spec(cls: type[FactWorkflow], run: RunInput) -> WorkspaceSpec | No
     )
 
 
+async def turn_harness(
+    cls: type[FactWorkflow], step: Interactive[Any], run: RunInput, handle: WorkspaceHandle
+) -> Harness:
+    """Return the harness of the chat's first turn (`fact.sdk.interactive_harness`), asking the machine for a list's."""
+    picked = opening_choice(step, run)
+    declared = step.choices.get(picked or "", step.harness) or cls.harness or HARNESS
+    if isinstance(declared, Harness):
+        return declared
+    if not isinstance(declared, FirstUsable):  # `fact.sdk.check` refuses any other chooser for an `Interactive` step
+        msg = f"{step.id} needs a harness value or `first_usable([...])`: its turns resume one session"
+        raise TypeError(msg)
+    saved = run.resumed_session.harness if run.resumed_session is not None else None
+    listed = sorted(declared.harnesses, key=lambda each: each.name != saved)  # a draft's own first
+    for harness in listed:
+        spec = CanUseHarnessInput(run_id=run.run_id, handle=handle, harness=harness)
+        if await call_activity(CAN_USE_HARNESS, spec, bool, handle=handle):
+            return harness
+    return declared.harnesses[0]
+
+
 def agent_input(
-    cls: type[FactWorkflow], step: Interactive[Any], run: RunInput, handle: WorkspaceHandle, resume: str | None
+    step: Interactive[Any], run: RunInput, handle: WorkspaceHandle, harness: Harness, resume: str | None
 ) -> AgentStepInput:
     """Return the agent step input of the chat's first turn, as far as its launch goes (`fact.sdk.agents`)."""
-    picked = opening_choice(step, run)
-    chosen = step.choices.get(picked or "", step.harness) or cls.harness or HARNESS
-    if not isinstance(chosen, Harness):  # `fact.sdk.check` refuses a chooser for an `Interactive` step
-        msg = f"{step.id} needs a harness value, not a chooser: its turns resume one session"
-        raise TypeError(msg)
     limits = resolve(run.step_defaults).agent
     return AgentStepInput(
         run_id=run.run_id,
@@ -77,7 +93,7 @@ def agent_input(
         handle=handle,
         task=run.task,
         prompt_name=step.prompt,
-        harness=chosen,
+        harness=harness,
         max_turns=limits.max_turns,
         permission_mode=limits.permission_mode,
         home_repo=run.home_repo,
@@ -93,10 +109,10 @@ class PrepareWorkflow:
     workflows: ClassVar[Mapping[str, type[FactWorkflow]]]
 
 
-async def _restore(step: Interactive[Any], run: RunInput, handle: WorkspaceHandle) -> str | None:
-    """Put a draft's saved session back in the workspace; its id, or None when there is none or it failed."""
+async def _restore(step: Interactive[Any], run: RunInput, handle: WorkspaceHandle, harness: Harness) -> str | None:
+    """Put a draft's saved session back in the workspace; its id, or None: none, another harness's, or it failed."""
     saved = run.resumed_session
-    if saved is None or saved.stage_id != step.id:
+    if saved is None or saved.stage_id != step.id or saved.harness not in {None, harness.name}:
         return None
     spec = SessionFileInput(
         run_id=run.run_id,
@@ -125,8 +141,9 @@ async def prepare(cls: type[FactWorkflow], run: RunInput) -> bool:
         workflow.logger.warning("preparing %s failed: %s", run.run_id, exc.cause or exc)
         return False
     try:
-        resume = await _restore(step, run, handle)
-        await call_activity(PREPARE_AGENT, agent_input(cls, step, run, handle, resume), bool, handle=handle)
+        harness = await turn_harness(cls, step, run, handle)
+        resume = await _restore(step, run, handle, harness)
+        await call_activity(PREPARE_AGENT, agent_input(step, run, handle, harness, resume), bool, handle=handle)
     except ActivityError as exc:  # its workspace stays prepared: the first turn starts the agent itself
         workflow.logger.warning("starting %s's agent failed: %s", run.run_id, exc.cause or exc)
     await workflow.sleep(PREPARED_TTL + DISCARD_MARGIN)

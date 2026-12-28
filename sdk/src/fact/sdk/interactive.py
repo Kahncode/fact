@@ -74,13 +74,13 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.conversation import AuthorType, MessageSource
     from fact.core.gates import SessionAction, SessionActionType, SessionPhase, SessionState, SessionStatus
-    from fact.core.harness_spec import INSTRUCTIONS
     from fact.sdk import interactive_turns as turns
     from fact.sdk.commit_error import CommitError
     from fact.sdk.interactive_actions import InteractiveActionSteps
     from fact.sdk.interactive_choices import opening_choice
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_early import EarlyMessages
+    from fact.sdk.interactive_harness import takes_instructions
     from fact.sdk.interactive_prompts import early_heading, opening_prompt, turn_message, with_task_branch
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session
     from fact.sdk.turn_clock import TurnClock
@@ -98,8 +98,7 @@ class InteractiveSteps(InteractiveActionSteps):
         opening = TurnClock(workflow.info().workflow_start_time)
         self._clock = opening
         if self.run.input.resumed_session is None:  # a restored draft's agent has already replied: a message is queued
-            takes = self.run.harness(session.harness).can(INSTRUCTIONS)
-            session.early = EarlyMessages(early_heading(self.run.input, takes=takes))
+            session.early = EarlyMessages(early_heading(self.run.input, takes=takes_instructions(self.run, session)))
         try:
             await self._first_messages(session)  # before a draft's restore: a message sent during it is taken as sent
             context = await self._opening(session, context)
@@ -169,12 +168,14 @@ class InteractiveSteps(InteractiveActionSteps):
         on every turn (`Session.instructions`).
         """
         run = self.run
-        takes, restored = run.harness(session.harness).can(INSTRUCTIONS), False
+        restored = False
         if session.commit is not None:  # a continued planning session starts from its stored proposal
             context = with_task_branch(run.input, context)  # the branch a run of its task worked on, to read
             session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
             restored = await restore_draft(run, session)  # a draft resumed: the agent picks up its own session
-        session.instructions = context if takes else None
+        takes = takes_instructions(run, session)
+        session.context, session.instructions = context, context if takes else None
+        session.opening = opening_prompt(run.input, context, takes=False, restored=False)
         return opening_prompt(run.input, context, takes=takes, restored=restored)
 
     def status(self) -> SessionStatus | None:

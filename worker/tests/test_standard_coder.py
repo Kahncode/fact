@@ -1,7 +1,8 @@
 """
 `Standard`'s experiments on what writes the code: the variant's harness does, review and learn stay on the workflow's.
 
-`coder`'s variants run `ship`'s sessions too, `sonnet_coder`'s and `sonnet_coder_complex`'s leave them.
+`coder`'s variants run `ship`'s sessions too; those of the provider that writes the code (`sonnet_coder` on Claude Code,
+`sol_coder` on Codex, each with its `_complex`) leave them.
 
 A step's call names its harness (`harness=`) for that call alone: the next call runs on the declared one again.
 """
@@ -14,8 +15,9 @@ from fact.core.experiments import Assignment
 from fact.core.gates import GateDecision
 from fact.core.harness_spec import Harness
 from fact.core.types import RunInput, StepResult
-from fact.sdk import claude_code, codex
-from standard_env import load_standard
+from fact.sdk import codex
+from harness_machines import BOTH, CLAUDE, CODEX_ALONE, Machines
+from standard_env import load_standard, load_workflow_module
 from standard_fakes import FakeActivities
 from standard_harness import run_standard
 from standard_inputs import MET, REPLY, UNMET, run_input
@@ -24,11 +26,11 @@ from standard_variants import CodexOnce, Reviewed
 
 CODEX = codex(model="a-payload-s-model")
 CODEX_VARIANT = Assignment(variant="codex_any", payload={"model": CODEX.model})
-OPUS = load_standard().CLAUDE_CODE
-SONNET = claude_code(model="sonnet")
-SONNET_VARIANT = Assignment(variant="sonnet")
+HARNESSES = load_workflow_module("_harnesses")
+OPUS, SONNET, ASTRA, SOL = HARNESSES.OPUS, HARNESSES.SONNET, HARNESSES.ASTRA, HARNESSES.SOL
+SONNET_VARIANT, SOL_VARIANT = Assignment(variant="sonnet"), Assignment(variant="sol")
 PI = load_standard().PI
-DECLARED = ["coder", "sonnet_coder", "sonnet_coder_complex"]
+DECLARED = ["coder", "sonnet_coder", "sonnet_coder_complex", "sol_coder", "sol_coder_complex"]
 NEEDS_CHANGES = {"status": "done", "summary": "one unmet", "criteria": [MET, UNMET], "findings": []}
 
 
@@ -101,23 +103,51 @@ async def test_sonnet_writes_the_code_and_every_other_session_stays_on_opus() ->
 
 
 @pytest.mark.parametrize(
-    ("complexity", "given", "coder", "exposed"),
+    ("usable", "complexity", "given", "coder", "exposed"),
     [
-        ("trivial", {"sonnet_coder": SONNET_VARIANT}, SONNET, {"coder": "default", "sonnet_coder": "sonnet"}),
-        ("standard", {}, OPUS, {"coder": "default", "sonnet_coder": "default"}),
-        ("complex", {"sonnet_coder": SONNET_VARIANT}, OPUS, {"coder": "default", "sonnet_coder_complex": "default"}),
+        (BOTH, "trivial", {"sonnet_coder": SONNET_VARIANT}, SONNET, {"coder": "default", "sonnet_coder": "sonnet"}),
+        (BOTH, "standard", {}, OPUS, {"coder": "default", "sonnet_coder": "default"}),
         (
+            BOTH,
+            "complex",
+            {"sonnet_coder": SONNET_VARIANT},
+            OPUS,
+            {"coder": "default", "sonnet_coder_complex": "default"},
+        ),
+        (
+            BOTH,
             "complex",
             {"sonnet_coder_complex": SONNET_VARIANT},
             SONNET,
             {"coder": "default", "sonnet_coder_complex": "sonnet"},
         ),
-        ("standard", {"coder": CODEX_VARIANT, "sonnet_coder": SONNET_VARIANT}, CODEX, {"coder": "codex_any"}),
-        ("complex", {"coder": Assignment(variant="pi"), "sonnet_coder_complex": SONNET_VARIANT}, PI, {"coder": "pi"}),
+        (BOTH, "standard", {"coder": CODEX_VARIANT, "sonnet_coder": SONNET_VARIANT}, CODEX, {"coder": "codex_any"}),
+        (
+            BOTH,
+            "complex",
+            {"coder": Assignment(variant="pi"), "sonnet_coder_complex": SONNET_VARIANT},
+            PI,
+            {"coder": "pi"},
+        ),
+        (CODEX_ALONE, "trivial", {"sol_coder": SOL_VARIANT}, SOL, {"coder": "default", "sol_coder": "sol"}),
+        (
+            CODEX_ALONE,
+            "standard",
+            {"sonnet_coder": SONNET_VARIANT},
+            ASTRA,
+            {"coder": "default", "sol_coder": "default"},
+        ),
+        (
+            CODEX_ALONE,
+            "complex",
+            {"sol_coder": SOL_VARIANT},
+            ASTRA,
+            {"coder": "default", "sol_coder_complex": "default"},
+        ),
     ],
 )
-async def test_a_run_reads_the_sonnet_experiment_of_its_complexity_unless_it_got_a_coder(
-    complexity: str, given: dict[str, Assignment], coder: Harness, exposed: dict[str, str]
+async def test_a_run_reads_its_providers_experiment_of_its_complexity_unless_it_got_a_coder(
+    usable: set[str], complexity: str, given: dict[str, Assignment], coder: Harness, exposed: dict[str, str]
 ) -> None:
     fakes, experiments = FakeActivities(), ExperimentFakes()
     run = run_input().model_copy(
@@ -127,11 +157,34 @@ async def test_a_run_reads_the_sonnet_experiment_of_its_complexity_unless_it_got
             "declared_experiments": DECLARED,
         }
     )
-    await run_standard(fakes, "run-arm", run, real=[experiments.record_exposure])
+    await run_standard(fakes, "run-arm", run, real=[experiments.record_exposure, Machines(usable).can_use_harness])
 
     ran = _harnesses(fakes)
-    assert (ran["implement"], ran["review"]) == ({_on(coder)}, {_on(OPUS)})
+    kept = OPUS if "claude-code" in usable else ASTRA
+    assert (ran["implement"], ran["review"]) == ({_on(coder)}, {_on(kept)})
     assert {e.experiment: e.variant for e in experiments.exposures} == exposed
+
+
+@pytest.mark.parametrize(
+    ("given", "first", "then", "goes_on"),
+    [
+        ({"sonnet_coder": SONNET_VARIANT}, CLAUDE, CODEX_ALONE, (SONNET, ASTRA)),
+        ({"sonnet_coder": SONNET_VARIANT, "sol_coder": SOL_VARIANT}, CLAUDE, CODEX_ALONE, (SONNET, SOL)),
+        ({"sol_coder": SOL_VARIANT}, CODEX_ALONE, CLAUDE, (SOL, OPUS)),
+    ],
+)
+async def test_a_run_that_moves_to_the_other_providers_machine_codes_on_that_ones_variant_or_default(
+    given: dict[str, Assignment], first: set[str], then: set[str], goes_on: tuple[Harness, Harness]
+) -> None:
+    fakes = FakeActivities(implement_script=[blocked("v1 or v2?")], gate_decisions=[GateDecision.APPROVE])
+    machines = Machines(first, then, fakes)  # the question's answer resumes it on another machine
+    run = run_input().model_copy(update={"experiments": given, "declared_experiments": DECLARED})
+    result, _ = await run_standard(fakes, f"run-moves-to-{goes_on[1].model}", run, real=[machines.can_use_harness])
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    implement = [spec for spec in fakes.of(AGENT_STEP) if spec.prompt_name == "implement"]
+    assert [_on(spec.harness) for spec in implement] == [_on(each) for each in goes_on]
+    assert implement[1].resume_session_id is None  # no harness resumes the other's session
 
 
 async def test_a_call_s_harness_holds_for_that_call_alone() -> None:

@@ -8,14 +8,22 @@ message's run took it is the discard activity's to say.
 import uuid
 from typing import Any
 
-from fact.core.activity_contract import DISCARD_PREPARED, PREPARE_AGENT, PREPARE_CHAT, RESTORE_SESSION, past_cap_queue
+import pytest
+from fact.core.activity_contract import (
+    CAN_USE_HARNESS,
+    DISCARD_PREPARED,
+    PREPARE_AGENT,
+    PREPARE_CHAT,
+    RESTORE_SESSION,
+    past_cap_queue,
+)
 from fact.core.prepared_sessions import DISCARD_MARGIN, PREPARE_WORKFLOW, PREPARED_TTL, PrepareInput
 from fact.core.session_inputs import SessionFileInput
-from fact.core.step_inputs import AgentStepInput
+from fact.core.step_inputs import AgentStepInput, CanUseHarnessInput
 from fact.core.types import SavedSession, WorkspaceHandle, WorkspaceSpec
 from fact.worker.loader import sandbox_runner
 from fact.worker.prepare_workflow import chat_step, prepare_workflow
-from interactive_workflows import Planning, PreparedPlanning
+from interactive_workflows import Planning, PreparedEither, PreparedPlanning
 from standard_inputs import run_input
 from temporal_env import time_skipping_env
 from temporalio import activity
@@ -28,7 +36,8 @@ RUNNER = "runner-acme-1"
 class Runner:
     """The pool's runner: each activity it was called with, in order, and what it got."""
 
-    def __init__(self) -> None:
+    def __init__(self, usable: set[str]) -> None:
+        self.usable = usable
         self.calls: list[tuple[str, Any]] = []
 
     @activity.defn(name=PREPARE_CHAT)
@@ -39,6 +48,10 @@ class Runner:
     @activity.defn(name=RESTORE_SESSION)
     async def restore_session(self, spec: SessionFileInput) -> None:
         self.calls.append((RESTORE_SESSION, spec))
+
+    @activity.defn(name=CAN_USE_HARNESS)
+    async def can_use_harness(self, spec: CanUseHarnessInput) -> bool:
+        return spec.harness.name in self.usable
 
     @activity.defn(name=PREPARE_AGENT)
     async def prepare_agent(self, spec: AgentStepInput) -> bool:
@@ -51,12 +64,20 @@ class Runner:
         return True
 
 
-async def _prepare(workflows: dict[str, type], spec: PrepareInput) -> tuple[bool, Runner, float]:
+async def _prepare(
+    workflows: dict[str, type], spec: PrepareInput, usable: set[str] | None = None
+) -> tuple[bool, Runner, float]:
     env = await time_skipping_env()
     project = f"prep-{uuid.uuid4().hex[:8]}"
     cls = prepare_workflow(project, uuid.uuid4().hex, workflows)
-    runner, queue = Runner(), f"wf-{project}"
-    fakes = [runner.prepare_chat, runner.restore_session, runner.prepare_agent, runner.discard_prepared]
+    runner, queue = Runner(usable or set()), f"wf-{project}"
+    fakes = [
+        runner.prepare_chat,
+        runner.can_use_harness,
+        runner.restore_session,
+        runner.prepare_agent,
+        runner.discard_prepared,
+    ]
     async with (
         Worker(env.client, task_queue=queue, workflows=[cls], workflow_runner=sandbox_runner()),
         Worker(env.client, task_queue=past_cap_queue(POOL), activities=[runner.prepare_chat]),
@@ -98,6 +119,21 @@ async def test_a_drafts_chat_restores_its_saved_session_and_its_agent_resumes_it
     assert prepared
     assert [name for name, _ in runner.calls] == [PREPARE_CHAT, RESTORE_SESSION, PREPARE_AGENT, DISCARD_PREPARED]
     assert runner.calls[2][1].resume_session_id == "sess-1"
+
+
+@pytest.mark.parametrize(
+    ("usable", "ran", "resumed"),
+    [({"claude-code", "codex"}, "codex", "sess-1"), ({"claude-code"}, "claude-code", None)],
+    ids=["the draft's own", "the other alone"],
+)
+async def test_a_draft_on_one_of_several_harnesses_is_prepared_on_its_own_when_the_machine_has_it(
+    usable: set[str], ran: str, resumed: str | None
+) -> None:
+    saved = SavedSession(run_id="run-draft", stage_id="plan", session_id="sess-1", harness="codex")
+    _, runner, _ = await _prepare({"prepared-either": PreparedEither}, _spec("prepared-either", saved), usable)
+
+    (agent,) = [spec for name, spec in runner.calls if name == PREPARE_AGENT]
+    assert (agent.harness.name, agent.resume_session_id) == (ran, resumed)
 
 
 async def test_a_workflow_with_no_chat_in_a_light_workspace_prepares_nothing() -> None:

@@ -29,6 +29,7 @@ with workflow.unsafe.imports_passed_through():
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
+    from fact.sdk.run_machine import HarnessChooser
 
 type Apply[O: BaseModel] = Callable[[O], Awaitable[object]]
 type Commit[O: BaseModel] = Callable[[O], Awaitable[object]]
@@ -38,7 +39,8 @@ class Interactive[O: BaseModel](Step):
     """
     A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
 
-    Each turn resumes the same session, so its harness (`harness`, else the workflow's) must declare `resume`.
+    Each turn resumes the same session, so its harness (`harness`, else the workflow's) must declare `resume`. It may be
+    `first_usable([...])`, each of which must: the chat stays on the one it started on while its machine can use it.
 
     `paths` limits what its turns may change, as `Agent(paths=...)` does: a turn that changed another path has its
     clones restored to their heads at the turn's start and pushes nothing, and the person and the agent are told.
@@ -64,7 +66,7 @@ class Interactive[O: BaseModel](Step):
         prompt: str | None = None,
         output: type[O] | None = None,
         writes: bool = True,
-        harness: Harness | None = None,
+        harness: Harness | HarnessChooser | None = None,
         paths: Sequence[str] | None = None,
         check: Script[Any, Any] | None = None,
         commit_label: str = "Commit plan",
@@ -124,6 +126,9 @@ class Session[O: BaseModel]:
     # the step's context, given as the session's instructions on every turn (a harness declaring `instructions`,
     # `fact.sdk.interactive_prompts`); None: each turn's prompt holds what the agent needs
     instructions: str | None = None
+    context: str = ""  # the step's context, as the opening turn got it, for a session that starts anew
+    # the opening turn's whole prompt on a harness taking no instructions (`fact.sdk.interactive_harness`); None after it
+    opening: str | None = None
     commit_error: str | None = None  # why the last commit failed, until the next action
     check_passed: bool | None = None  # the last check after a turn passed (`Interactive.check`); None: not run yet
     check_summary: str | None = None
@@ -149,8 +154,8 @@ class Session[O: BaseModel]:
         return self.plan_complete and not self.questions and not self.title_asked and missing
 
     @property
-    def harness(self) -> Harness | None:
-        """The harness of its turns: the picked choice's, else the step's own (None: the workflow's)."""
+    def harness(self) -> Harness | HarnessChooser | None:
+        """The harness its turns declare: the picked choice's, else the step's own (None: the workflow's)."""
         return self.step.choices.get(self.choice or "", self.step.harness)
 
     def refusal(self, run: RunInput) -> str | None:

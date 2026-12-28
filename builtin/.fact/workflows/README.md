@@ -11,7 +11,8 @@ The workflows that ship with fact and run on any project (`*.py`, each with its 
 
 - These files follow the rules of any project's workflows (`.fact/workflows/README.md`). They ship with fact: a change takes effect with a new fact version, never by itself.
 - Each run is a run of the project it works on, whose repository fact does not trust. The workspace is light, nothing of the repository runs on the runner's host, and the scripts that read it run in the sandbox.
-- The agents' tools are listed in the code and hold no general shell. Never add one.
+- The chats run on Opus, else Astra (`first_usable`), and `analyze.py` on Claude Code alone, as one model has to judge every run.
+- Claude Code's tools are listed in the code and hold no general shell. Never add one. Codex takes no such list: its value names no `tools`, which would start a sandbox that fails in the pool's container, and turns web search off.
 - A prompt is read from `../prompts/`, in the runner's own copy of this folder, never from the workspace. One that writes `.fact/` gets fact's SDK snapshot with `$sdk_api`.
 - `../project.yaml` holds a name and the `fact` range only, so the folder can be checked: it is no project's.
 - There is no route hook: every task of a built-in workflow names it.

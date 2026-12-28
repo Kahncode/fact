@@ -30,7 +30,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.needs import need_of, resume_context, stopped_by, superseded
     from fact.sdk.run_instructions import received, with_run_instructions
     from fact.sdk.run_machine import HarnessChooser
-    from fact.sdk.session_calls import Call, Options, Turn, past_limit, waited
+    from fact.sdk.session_calls import Call, Options, Turn, call_on, past_limit, waited, whole_context
     from fact.sdk.sessions import (
         INTERRUPTED,
         MAX_ERROR_RETRIES,
@@ -136,8 +136,9 @@ class AgentSteps(Component):
         resume: str | None,
         turn: Turn,
         *,
-        harness: Harness | None = None,
+        harness: Harness | HarnessChooser | None = None,
         instructions: str | None = None,
+        anew: str | None = None,
     ) -> StepResult:
         """
         One turn of an interactive step (`fact.sdk.interactive`): resume session `resume` with the person's `message`.
@@ -145,10 +146,13 @@ class AgentSteps(Component):
         Without a session to resume, the prompt starts one, `message` its context (the opening turn). With
         `instructions` (a harness declaring them), the prompt rendered on them, and the run's instructions, is the
         session's instructions on every turn, and `message` the whole prompt. The turn is resumed and retried as any
-        session is (`_resumed`), but never asks a person: one is already there.
+        session is (`_resumed`), but never asks a person: one is already there. `anew` is the whole prompt of a new
+        session, for a harness that cannot go on with `resume` or takes no instructions (`call_on`).
         """
         as_is = resume is not None or instructions is not None  # `message` is the prompt as it is
-        options = Options(writes=turn.writes, turn=turn, message=as_is, harness=harness, instructions=instructions)
+        options = Options(
+            writes=turn.writes, turn=turn, message=as_is, harness=harness, instructions=instructions, anew=anew
+        )
         return await self._resumed(stage_id, prompt, message, resume, options)
 
     async def _ready(self, stage_id: str, resume: str | None, options: Options) -> tuple[WorkspaceHandle, Harness]:
@@ -157,16 +161,12 @@ class AgentSteps(Component):
         handle = await (self.run.workspace() if options.set_up else self.run.checkout())
         return handle, await self.run.chosen_harness(options.harness)
 
-    def _on(self, harness: Harness, call: Call, over: str) -> Call:
-        """
-        Return `call` as `harness` can run it: a resume of a session it cannot go on with starts over, with `over`.
+    def harness_of(self, session_id: str | None) -> Harness | None:
+        """Return the harness that ran the session; None when it is not known."""
+        return self._ran_on.get(session_id) if session_id is not None else None
 
-        It can when it is the harness that ran the session, and resumes. A session of another run is taken as its own.
-        """
-        ran_on = self._ran_on.get(call.resume) if call.resume is not None else None
-        if ran_on is None or (harness.same_harness(ran_on) and harness.can(RESUME)):
-            return call
-        return Call(None, over, replace(call.options, message=False))
+    def note_harness(self, session_id: str, harness: Harness) -> None:
+        self._ran_on[session_id] = harness
 
     async def _resumed(  # noqa: PLR0913 - the session's parts
         self,
@@ -188,8 +188,9 @@ class AgentSteps(Component):
         resumes = errors = 0
         while True:
             handle, harness = await self._ready(stage_id, resume, options)
-            call, can_resume = self._on(harness, Call(resume, context, options), first_context), harness.can(RESUME)
-            options = call.options
+            call = call_on(harness, Call(resume, context, options), self.harness_of(resume), first_context)
+            options, can_resume = call.options, harness.can(RESUME)
+            first_context = whole_context(options, first_context)
             try:
                 result = await self._agent_session(stage_id, prompt, call, handle, harness)
             except ActivityError as exc:

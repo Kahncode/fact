@@ -114,7 +114,7 @@ The workflow sets the phases it runs itself. It cannot see `requesting` and `ans
 
 ### Choices
 
-`Interactive(choices={"Opus": opus, "Sonnet": sonnet, "Sol": codex(model="gpt-6.2-sol"), "Astra": codex(model="gpt-6.3-astra")})` offers the person several harnesses by name (`fact.sdk.interactive_choices`). The first is the step's `harness`, so the project check sees only it, and a new chat starts on the first a runner pool can run; the check also refuses another choice that cannot resume. `choices` with the step's own `harness` is a `TypeError`. A harness value carries its `label` and `icon`, which `claude_code()` ("Claude Code", `claude`), `codex()` ("Codex", `openai`) and `pi()` ("Pi") set.
+`Interactive(choices={"Opus": opus, "Sonnet": sonnet, "Astra": codex(model="gpt-6.3-astra"), "Sol": codex(model="gpt-6.2-sol")})` offers the person several harnesses by name (`fact.sdk.interactive_choices`). The first is the step's `harness`, so the project check sees only it, and a new chat starts on the first a runner pool can run; the check also refuses another choice that cannot resume. `choices` with the step's own `harness` is a `TypeError`. A harness value carries its `label` and `icon`, which `claude_code()` ("Claude Code", `claude`), `codex()` ("Codex", `openai`) and `pi()` ("Pi") set.
 
 - **The pick** goes with a message (`SessionAction.choice`) and applies from that message's turn: a queued message keeps its own, and the running turn keeps its model. The session's status says the current one (`SessionStatus.choice`).
 - **A new chat** starts on its run's pick (`RunInput.choice`, sent with the first message), else on the resumed draft's (`SavedSession.choice`, saved when the run stops), else on the first choice in the declared order that a pool can run, which the API sends as the pick.
@@ -125,6 +125,14 @@ Two choices are on the same harness when they run the same command. A new model 
 **The pool** of a chat's run is one that has its choice's harness, at its start and each time it gets a slot back (`runs.choice` keeps the one it started on). A choice is off only when no pool of the project can run it, whichever runner reported last: "No runner pool has Codex" ([which harnesses a run needs](scheduler.md#which-harnesses-a-run-needs)). While no pool has a runner connected, what each could run is unknown and every choice stays open. When no choice can run, `blocked` says what is missing, the composer shows it with Send off, and a start is refused; so is an AI edit's, which has no choice.
 
 The worker reports each version's choices with its repositories, and what each needs with the version's needs; the API keeps the choices on the project (`projects.chat_choices`). `GET /projects/{project}/chat-choices` serves a new chat's (the project's planning workflow's step), and `GET /runs/{id}/chat/choices` an open or paused chat's, with its pick and whether it started: each choice says why it is off. New task and Plan take the pick (`choice`), and refuse a bad one with a 409 before any run starts; `session/messages` takes it too, and the workflow refuses it.
+
+## One of several harnesses
+
+A chat without `choices` may run on `first_usable([...])`, as fact's built-in chats do: Opus, else Astra (`sdk/src/fact/sdk/interactive_harness.py`). The project check wants `resume` of each harness listed, and refuses a function there.
+
+The machine is asked before each turn, the harness that ran the session first, so the chat stays on it while its machine has it. The draft's saved session names it (`SavedSession.harness`), for the next run and for a prepared session.
+
+On a machine without it (a draft resumed, or a usage limit waited out, on a pool of the other provider) a new session takes over. Its prompt holds the step's context, the last reply, the current output and the message. The earlier messages are not in it: the agent has what was decided, not how.
 
 ## Idle and pause
 
@@ -203,7 +211,7 @@ The API (`api/src/fact/api/prepared_sessions.py`) creates no run. It reserves a 
 `fact.prepare_session` (`worker/src/fact/worker/prepare_workflow.py`), served by each version's workflow worker, runs on the pool's runners with no slot and no step. It prepares only a chat (`fact.sdk.run_workspace.is_chat`: a light workspace that plans or has an `Interactive` step, planning, AI edit or a gate's chat) whose folder goes in the pool's shared sandbox.
 
 1. `prepare_chat` prepares the workspace of the reserved run: the shared container and the run's folder, with its clones. A new chat's repositories are on the placeholder branch `fact-prepared`; a task's, or a gate's chat's, on the work branch its run takes.
-2. For a draft, `restore_session` puts its saved agent session back.
+2. For a draft, `restore_session` puts its saved agent session back, unless another harness than the one the chat would start on ran it: a step on [several harnesses](#one-of-several-harnesses) asks the machine which it can use, the draft's own first.
 3. `prepare_agent` runs `fact-harness` with `prepare`, which starts the agent's live process ([Harnesses](harnesses.md#a-prepared-process)). A harness without the `prepare` capability skips it.
 4. After 6 minutes (the 5 minutes a session waits, and a margin), `discard_prepared` removes the folder and its processes, unless a slot of that machine holds the run: the first message took it.
 

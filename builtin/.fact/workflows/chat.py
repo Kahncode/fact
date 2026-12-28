@@ -22,10 +22,13 @@ ended): the API stops it and discards what it did not commit. Its end notifies n
 (`notify_end`).
 """
 
-from fact.sdk import Interactive, Proposal, Workflow, claude_code, workflow
+from fact.sdk import Interactive, Proposal, Workflow, claude_code, codex, first_usable, workflow
 
 # Read, search and edit files, and run git: no general shell, so nothing of the repositories runs (Claude Code's names)
 AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
+# Codex takes no such list, only a sandbox mode: it is given no `tools`, as with them each command starts in a sandbox of
+# Codex's own, which cannot start in the pool's container. The container confines it, as it does Claude Code; no web
+CODEX_ARGS = ("-c", 'web_search="disabled"')
 
 
 @workflow("chat")
@@ -33,7 +36,9 @@ class Chat(Workflow):
     light_workspace = True  # the agent reads, searches, edits files and runs git: no setup, nothing executed
     planning = True  # checkpoints push the session's own work branch, never the gated run's; only the commit lands it
     notify_end = False  # it ends with its gate: no notification, nothing reported to its task
-    harness = claude_code(model="opus", tools=AGENT_TOOLS)
+    harness = first_usable(
+        [claude_code(model="opus", tools=AGENT_TOOLS), codex(model="gpt-6.3-astra", args=CODEX_ARGS)]
+    )
 
     chat = Interactive("Talk the gate through", prompt="chat", output=Proposal)
 

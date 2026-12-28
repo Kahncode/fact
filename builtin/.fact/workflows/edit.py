@@ -28,12 +28,17 @@ from fact.sdk import (
     StepExecutor,
     Workflow,
     claude_code,
+    codex,
+    first_usable,
     workflow,
 )
 
 FACT_PATHS = (".fact/**",)  # the only paths a turn may change
 # Read, search and edit files, and run git: no general shell, so nothing of the repository runs (Claude Code's names)
 AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
+# Codex takes no such list, only a sandbox mode: it is given no `tools`, as with them each command starts in a sandbox of
+# Codex's own, which cannot start in the pool's container. The container confines it, as it does Claude Code; no web
+CODEX_ARGS = ("-c", 'web_search="disabled"')
 
 STARTED = "The person's first message is the task's description above: start on it."
 CONTINUED = "{context}\n\nStart on the review comments and on the person's new message, if any (below)."
@@ -43,7 +48,9 @@ CONTINUED = "{context}\n\nStart on the review comments and on the person's new m
 class Edit(Workflow):
     light_workspace = True  # the agent reads, searches, edits files and runs git: no setup, nothing executed
     planning = True  # checkpoints push the session's work branch; Open PR opens it as a PR, never merged by fact
-    harness = claude_code(model="opus", tools=AGENT_TOOLS)
+    harness = first_usable(
+        [claude_code(model="opus", tools=AGENT_TOOLS), codex(model="gpt-6.3-astra", args=CODEX_ARGS)]
+    )
 
     check = Script("Check .fact/", run=["fact-check", ".fact"], writes=False)
     edit = Interactive(
