@@ -14,10 +14,10 @@ from fact.api.sync.renewal import TTL
 from fact.core.model_columns import utcnow
 from fact.core.task_mirror_models import SyncLease
 from fastapi import FastAPI
+from foreman_env import SOON, Clock
 from mirror_github import REPO, MirrorGitHub
 from read_list_env import add, github, read, settings  # noqa: F401 - fixtures
 from sqlalchemy import update
-from sync_service_env import SOON, Clock
 
 
 async def test_two_holders_never_hold_the_lease_together_and_a_dead_ones_is_taken_over(app: FastAPI) -> None:

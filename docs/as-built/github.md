@@ -8,7 +8,7 @@ fact acts as a GitHub App, so its pull requests and comments are the App's bot's
 
 It is configured with `github_app_id` (the App ID or the Client ID: GitHub accepts both as the issuer, so the setting is a string) and its private key. `github_app_private_key` holds the PEM itself and wins; `github_app_private_key_path` names a file, relative to the folder of `fact.yaml`.
 
-Only the API and its task sync hold the key. A runner gets its tokens, and the identity its commits carry, from the API ([runner credentials](runner-access.md)).
+Only the API and the foreman hold the key. A runner gets its tokens, and the identity its commits carry, from the API ([runner credentials](runner-access.md)).
 
 The commit author is the App's bot user, with its GitHub noreply address. That lookup is public, so it needs no token, and the address is github.com's: GitHub Enterprise Server is not supported.
 
@@ -112,7 +112,7 @@ One about a repository that only [quiet projects](scheduler.md#a-quiet-project) 
 
 Each delivery is stored by its id before it is handled, in one transaction with the issues an issue event puts on the [to-read list](task-mirror.md#the-to-read-list). It is answered at once and handled after the response, since GitHub waits 10 seconds at most. A repeated id does nothing.
 
-A delivery whose handling failed is forgotten, so GitHub's redelivery is handled again. Once a day the task sync deletes the ids older than 30 days.
+A delivery whose handling failed is forgotten, so GitHub's redelivery is handled again. Once a day the foreman deletes the ids older than 30 days.
 
 A webhook only makes things sooner. Nothing is taken from a payload but what to read (and a push's head), so GitHub stays the state. Each wait of a run polls at the same interval with webhooks on or off, so a lost delivery is recovered by the next poll or sync pass.
 

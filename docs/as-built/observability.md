@@ -54,7 +54,7 @@ An error is an exception fact's code did not expect. A refusal (a 4xx, an `Appli
 
 | Source | Reports |
 | --- | --- |
-| API, task sync | Unhandled exceptions, and `error` log lines with an exception. |
+| API, foreman | Unhandled exceptions, and `error` log lines with an exception. |
 | Runner | An exception escaping an activity, a failed workflow task, a [workflow code error](run-lifecycle.md#workflow-code-errors), and `error` lines with an exception, only when the innermost in-app frame is a `fact.*` module, or a file of `stock` or of the built-in workflows: never a project's workflow code, its commands or its agents. |
 | Web UI | Uncaught errors, unhandled rejections, and API calls that failed with a 5xx or a network error. |
 
@@ -62,9 +62,9 @@ Events carry the release (fact's version and SHA), the environment (`sentry.envi
 
 Bodies, headers, cookies, query strings, local variables and people never leave. A breadcrumb keeps a log line's event name alone. Every remaining string passes the [scrubber](secrets.md) over the secrets the process holds and those it was given since it started.
 
-Requests, activities and the task sync's project passes are traced at `sentry.traces_sample_rate` (0 by default: none), with their database queries as spans. No trace header goes on calls out.
+Requests, activities and the foreman's project passes are traced at `sentry.traces_sample_rate` (0 by default: none), with their database queries as spans. No trace header goes on calls out.
 
-Sentry makes a trace of any query run outside one, so the task sync names the one trace it starts (`only_trace` in `fact.core.error_reports`) and its look for due work, every few seconds, is never traced. Each pass gets a new trace id, as Sentry samples by that id: passes sharing the process's one would be all kept or all dropped. It has no parent span either: a pass starts while the service takes the next project, and under that untraced query it would be dropped.
+Sentry makes a trace of any query run outside one, so the foreman names the one trace it starts (`only_trace` in `fact.core.error_reports`) and its look for due work, every few seconds, is never traced. Each pass gets a new trace id, as Sentry samples by that id: passes sharing the process's one would be all kept or all dropped. It has no parent span either: a pass starts while the service takes the next project, and under that untraced query it would be dropped.
 
 A runner has no DSN of its own: it reads the factory's from `GET /api/v1/version` every `upgrade.poll_seconds`, so a DSN set, changed or removed there reaches running runners within a minute. `sentry.report_errors: false` on the runner's machine turns its reports off.
 

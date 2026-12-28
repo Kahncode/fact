@@ -35,7 +35,7 @@ These callers ask:
 | `pass_project` | Each pass of an onboarding project, so a lost delivery is recovered |
 | `POST /api/v1/projects/{project}/catch-up` | After the catch-up of a quiet one, as a person who may write to it opens it |
 
-When its tasks are GitHub issues, the transaction that makes it live also asks for its [first sync](task-mirror.md#the-first-sync) and makes it due at once: the sync service starts reading its issues within seconds, then fills its pools. Once live, its `.fact/schedules/` is read at once, whatever its task tracker, so its scheduled tasks do not wait for a sync pass ([internal tasks](internal-tasks.md#reading-the-files)). A failure there only logs: the project stays live.
+When its tasks are GitHub issues, the transaction that makes it live also asks for its [first sync](task-mirror.md#the-first-sync) and makes it due at once: the foreman starts reading its issues within seconds, then fills its pools. Once live, its `.fact/schedules/` is read at once, whatever its task tracker, so its scheduled tasks do not wait for a sync pass ([internal tasks](internal-tasks.md#reading-the-files)). A failure there only logs: the project stays live.
 
 No run takes part in it.
 

@@ -1,7 +1,7 @@
 """
 The task sync's leases in the database (`sync_leases`): one reader of a repository's to-read list at a time.
 
-The API's processes and the sync service read the same list (`fact.api.sync.read_list`), so an `asyncio.Lock` would not
+The API's processes and the foreman read the same list (`fact.api.sync.read_list`), so an `asyncio.Lock` would not
 do. A project's pass is held on its own row instead (`fact.api.sync.hold`). A
 holder takes the lease's row in one `UPDATE ... WHERE` it is free or its `expires_at` passed: Postgres re-checks the
 `WHERE` on the row a concurrent taker committed, and SQLite has one writer at a time, so two never both take it. The

@@ -2,7 +2,7 @@
 Terminate each open Temporal workflow no run row holds: the factory database was restored older than Temporal.
 
 The factory database is the record and Temporal is derived from it (`docs/spec/operations.md`, Backup and recovery).
-Once per sync pass, the open workflows of its project started over `GRACE` ago are listed (a visibility query on the
+Once per pass, the open workflows of its project started over `GRACE` ago are listed (a visibility query on the
 project's namespace, `fact.core.temporal_namespaces`), and each whose workflow id is in no `runs` row is terminated with reason `ORPHAN`: no run of the factory
 would ever be recorded for it, and its task, if still ready, is the scheduler's again. A start reserves its run row
 before it reaches Temporal, so a workflow of a run always has its row; the grace covers visibility's lag. The
@@ -12,7 +12,7 @@ namespace.
 
 from datetime import UTC, datetime
 
-from fact.api.sync.closed_runs import GRACE
+from fact.api.foreman.closed_runs import GRACE
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import FIRE_SCHEDULE
 from fact.core.logging import get_logger

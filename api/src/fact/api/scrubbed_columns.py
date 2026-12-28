@@ -100,7 +100,7 @@ EXEMPT: dict[str, str] = {
     "projects.path": "a folder on the factory's machine",
     "projects.status": _ENUM,
     "projects.visibility": _ENUM,
-    "projects.sync_holder": "a process id the sync service makes",
+    "projects.sync_holder": "a process id the foreman makes",
     "projects.task_repo": _NAME,
     "projects.home_pushed_sha": "a git SHA",
     "projects.base_repo": _NAME,

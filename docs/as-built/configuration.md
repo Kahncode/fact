@@ -46,7 +46,7 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `github_app_id`, `github_app_private_key_path`, `github_app_private_key`, `github_api_url` | The GitHub App ([GitHub](github.md)). |
 | `github_webhooks`, `github_webhook_secret` | Whether deliveries are accepted, and the secret signing them. |
 | `session_secret` | Signs the UI's session cookie outside dev, and derives the key pair that signs what [devices](gates-and-notifications.md#on-a-device) are sent. |
-| `service_token` | The credential of the hosted task sync. |
+| `service_token` | The credential of the hosted foreman. |
 | `temporal_jwt_key` | The RSA key the API signs runners' Temporal JWTs with; unset, it issues none. |
 | `projects` | Deprecated: imported once into the registry at the API's start, in a dev environment only. The committed `fact.yaml` lists none. |
 
@@ -58,7 +58,8 @@ Secrets are settings too and come from `.env` or the environment, never from a Y
 | `ui` | `url`, the UI's public origin. Every run link fact writes outside itself is `<url>/projects/<project>/runs/<run>`; without it there is no link. |
 | `api` | `host`, `port`, `url`, `anonymous_stream_limit` 100. |
 | `concurrency` | `max_failed_runs` 3: failed runs in a row before the scheduler stops retrying a task. |
-| `task_sync` | a pass over each project every `interval_seconds` 3600, give or take a share `interval_jitter` 0.08 of it, of at most `max_seconds` 600, `passes_at_once` 3, what is due looked for every `look_seconds` 5, a first sync retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500; under `fact dev`, a pass every `dev_interval_seconds` 600 of at most `dev_max_seconds` 60. |
+| `task_sync` | a first sync retried after `first_sync_retry_seconds` 30, doubled each failure up to `first_sync_retry_max_seconds` 1800, `rate_floor` 500. |
+| `foreman` | a pass over each project every `interval_seconds` 3600, give or take a share `interval_jitter` 0.08 of it, of at most `max_seconds` 600, `passes_at_once` 3, what is due looked for every `look_seconds` 5; under `fact dev`, a pass every `dev_interval_seconds` 600 of at most `dev_max_seconds` 60. |
 | `interactive` | `idle_stop` 30 min: a planning session without a message that long ends, keeping its draft. |
 | `access` | `ttl` 15 min and `max_age` 6 h of a stored project role ([auth](auth.md)). |
 | `worker` | `keep_awake` true, `config_poll_seconds` 30, `config_fallback_seconds` 300. |
@@ -84,7 +85,7 @@ How a machine runs a pool is the runner's own choice, so a project's config neve
 
 ### The API's address
 
-`Settings.api_url` is the base URL every client uses. It is `api.url` when set (the hosted task sync's private address, a remote runner's public one), else `http://<host>:<port>`.
+`Settings.api_url` is the base URL every client uses. It is `api.url` when set (the hosted foreman's private address, a remote runner's public one), else `http://<host>:<port>`.
 
 A wildcard host becomes loopback there (`0.0.0.0` becomes `127.0.0.1`, `::` becomes `::1`) and an IPv6 literal is bracketed: an address the server can bind to is not one a client can call.
 

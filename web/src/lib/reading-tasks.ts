@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect } from "react";
 
 import { projectQuery } from "@/api/queries";
 
-// A new project's first sync (docs/spec/task-mirror.md, The first sync): until the sync service has read its GitHub
+// A new project's first sync (docs/spec/task-mirror.md, The first sync): until the foreman has read its GitHub
 // issues whole, every view of the Tasks tab says so, in place of its empty state or above the tasks already read
 // (docs/spec/ui-tasks.md, Tasks). A project with fact's own tasks has none, so never says it.
 

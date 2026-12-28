@@ -36,7 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 class Principal(StrEnum):
     USER = "user"  # a person signed in
     RUNNER = "runner"  # a runner worker, with its pool token
-    SERVICE = "service"  # the factory itself: its task sync, `fact dev`'s token
+    SERVICE = "service"  # the factory itself: its foreman, `fact dev`'s token
     WEBHOOK = "webhook"  # GitHub, by the delivery's signature
     ANONYMOUS = "anonymous"  # no credential
 

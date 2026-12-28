@@ -1,7 +1,7 @@
 """
 A project's hold in the database: one sync pass over it at a time (`projects.sync_*`).
 
-Two instances of the service share the database while a deploy replaces one, and an API process catches a quiet project
+Two instances of the foreman share the database while a deploy replaces one, and an API process catches a quiet project
 up, so an `asyncio.Lock` would not do. A pass takes its project in one `UPDATE ... WHERE` it is free or its holder's
 `sync_expires_at` passed: Postgres re-checks the `WHERE` on the row a concurrent taker committed, and SQLite has one
 writer at a time, so two never both take it. The holder renews it while it works (`held`,

@@ -5,10 +5,10 @@ import asyncio
 from typing import Any
 
 import pytest
+from fact.api.foreman.read_and_start import read_left
 from fact.api.mirror import store
 from fact.api.routers import github_webhook
 from fact.api.sync import read_list
-from fact.api.sync.read_and_start import read_left
 from fact.api.sync.read_list import ListReader
 from fastapi import FastAPI
 from httpx import AsyncClient

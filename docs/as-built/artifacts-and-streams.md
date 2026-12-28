@@ -46,7 +46,7 @@ Every reader takes both, through `core/src/fact/core/text_artifacts.py`:
 
 ### Retention
 
-The hosted factory deletes a run's files 30 days after the run ended (`fact.api.sync.run_files`). The task sync does it [once a day](task-mirror.md#the-task-sync), beside the projects' passes, so a slow store never delays a start.
+The hosted factory deletes a run's files 30 days after the run ended (`fact.api.sync.run_files`). The foreman does it [once a day](task-mirror.md#the-foreman), beside the projects' passes, so a slow store never delays a start.
 
 Batch after batch, until none is left, it takes the runs that ended before the limit and are not marked, the oldest first and at most 200, deletes `runs/<run>/` of each, then sets `runs.files_deleted_at`. The files go before the mark, so one cut in between deletes again. A run whose delete failed is logged and stays unmarked for the next batch. S3 answers the objects it could not delete beside a 200, so `delete_prefix` raises on them. A run that has not ended is never due.
 
@@ -160,6 +160,6 @@ A task's hint (`fact.api.task_hints`, its `id` the task's key) is sent only when
 
 A bulk `UPDATE` bypasses that tracking, so its caller names the rows with `events.changed`. So does a write to a table no hint tracks that changes what a page shows, with its run's hint: a message recorded in a conversation, a draft discarded, a score saved. The UI polls none of these.
 
-The task sync is another process. Its sessions use a `Forwarder`, which posts each commit's changes to `POST /api/v1/stream/events` for the API to publish. A failed post is logged and dropped.
+The foreman is another process. Its sessions use a `Forwarder`, which posts each commit's changes to `POST /api/v1/stream/events` for the API to publish. A failed post is logged and dropped.
 
 Subscriptions live in the memory of the one API process. A restart loses only connections that reconnect anyway.

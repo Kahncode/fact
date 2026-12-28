@@ -5,7 +5,7 @@ Deploy a commit of `main` a person names, an older one included: the `Deploy` wo
         [--allow-api-compat-change] [--chosen]
 
 CI's deploy (`scripts/railway_deploy.py`) only ever moves forward; this is the way back, the way to deploy a commit
-that kept the version, and the hourly deploy's (`--chosen`). It deploys the same services the same way (`api` and `sync`, the others when their image
+that kept the version, and the hourly deploy's (`--chosen`). It deploys the same services the same way (`foreman` and `api`, the others when their image
 changed), waits until the API runs the commit, and sets Supabase's sign-in emails to the commit's, also when the API
 already runs it, so running a failed deploy again finishes it. Like CI's, a deploy that
 moves forward applies the commit's `.railway/` first (`railway_deploy.put_in_place`); one that goes back never does.

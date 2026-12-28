@@ -26793,7 +26793,7 @@
     },
     "/api/v1/stream/events": {
       "post": {
-        "description": "Publish changes another process committed (the task sync pass) on `/stream`, as if the API had made them.",
+        "description": "Publish changes another process committed (the foreman) on `/stream`, as if the API had made them.",
         "operationId": "publish_changes_api_v1_stream_events_post",
         "requestBody": {
           "content": {

@@ -27,17 +27,20 @@ def ui_sources(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
 
 
 def test_build_commands(settings: Settings, tmp_path: Path) -> None:
-    temporal, api, sync, runner = dev_commands.build_commands(settings, "/bin/temporal", environ={})
+    temporal, api, foreman, runner = dev_commands.build_commands(settings, "/bin/temporal", environ={})
 
     assert temporal.argv[0] == "/bin/temporal"
     assert Path(temporal.argv[temporal.argv.index("--db-filename") + 1]) == tmp_path / "data" / "temporal.db"
     assert temporal.argv[temporal.argv.index("--port") + 1] == "7300"  # from settings.temporal.address
     assert api.argv[-2:] == ["-m", "fact.api"]
-    assert (sync.name, sync.argv[-6:]) == (  # the service: each project due every dev_interval_seconds
-        "sync",
-        ["-m", "fact.api.sync", "--interval-seconds", "600.0", "--max-seconds", "60.0"],
+    assert (foreman.name, foreman.argv[-6:]) == (  # the service: each project due every dev_interval_seconds
+        "foreman",
+        ["-m", "fact.api.foreman", "--interval-seconds", "600.0", "--max-seconds", "60.0"],
     )
-    assert sync.wait_for == (settings.api.host, settings.api.port)  # once the API (which migrates the database) is up
+    assert foreman.wait_for == (
+        settings.api.host,
+        settings.api.port,
+    )  # once the API (which migrates the database) is up
     assert (runner.name, runner.argv[-4:]) == ("worker-runner", ["-m", "fact.worker", "--role", "runner"])
     assert runner.wait_for == ("localhost", 7300)  # it starts once Temporal listens
 
@@ -107,11 +110,13 @@ def test_build_commands_from_pinned(settings: Settings, tmp_path: Path) -> None:
     checkout = tmp_path / "pinned" / "abc"
     generation = Generation(id="2-abcabcabcabc", factory="abc")
     runner = dev_commands.worker_command(settings, checkout, generation, environ={})
-    temporal, api, sync, *_ = dev_commands.build_commands(settings, "temporal", checkout, environ={}, workers=[runner])
+    temporal, api, foreman, *_ = dev_commands.build_commands(
+        settings, "temporal", checkout, environ={}, workers=[runner]
+    )
 
     python = str(dev.venv_python(checkout))
     assert api.argv == [python, "-m", "fact.api"]
-    assert (sync.argv[:3], sync.build) == ([python, "-m", "fact.api.sync"], "abc")
+    assert (foreman.argv[:3], foreman.build) == ([python, "-m", "fact.api.foreman"], "abc")
     assert runner.name == "worker-2-abcabcabcabc-runner"
     assert runner.argv == [python, "-m", "fact.worker", "--role", "runner", "--generation", "2-abcabcabcabc"]
     assert (runner.env, runner.build) == ({}, "abc")  # the checkout reads its own fact.yaml and .env
@@ -165,9 +170,9 @@ def test_dev_pinned_runs_current_pin(
     generation = generations.newest(generations.generations_dir(settings.data_dir))
     assert generation is not None
     assert generation.factory == sha  # the pin's first start records its generation
-    assert started[2][:3] == [str(dev.venv_python(checkout)), "-m", "fact.api.sync"]  # the pin's task sync
+    assert started[2][:3] == [str(dev.venv_python(checkout)), "-m", "fact.api.foreman"]  # the pin's foreman
     assert started[3][-4:] == ["--role", "runner", "--generation", generation.id]
-    assert len(started) == 4  # noqa: PLR2004 - Temporal, the API, the sync, the runner (not the UI dev server)
+    assert len(started) == 4  # noqa: PLR2004 - Temporal, the API, the foreman, the runner (not the UI dev server)
     assert ui_sources == [dev.REPO_ROOT]  # the launcher runs it, from its own repository
 
 
@@ -190,10 +195,10 @@ def test_children_start_without_the_venv_activation(settings: Settings, tmp_path
     other = tmp_path / "tools"
     environ = {"VIRTUAL_ENV": str(venv), "PATH": os.pathsep.join([str(scripts), str(other)])}
 
-    temporal, api, sync, runner = dev_commands.build_commands(settings, "temporal", environ=environ)
+    temporal, api, foreman, runner = dev_commands.build_commands(settings, "temporal", environ=environ)
 
-    assert api.env["PATH"] == sync.env["PATH"] == runner.env["PATH"] == str(other)
-    assert api.unset == sync.unset == dev_commands.VENV_VARS
+    assert api.env["PATH"] == foreman.env["PATH"] == runner.env["PATH"] == str(other)
+    assert api.unset == foreman.unset == dev_commands.VENV_VARS
     assert set(dev_commands.VENV_VARS) <= set(runner.unset)
     assert temporal.unset == ()
 

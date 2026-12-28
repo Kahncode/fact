@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fact.api.foreman.project_pass import pass_project
 from fact.api.mirror.repos import project_repos
 from fact.api.projects import ref_of
 from fact.api.sync.budget import Deadline
-from fact.api.sync.project_pass import pass_project
 from fact.core.access_models import ProjectAccess, User
 from fact.core.models import Notification, Project, Run, RunOutputRow
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings

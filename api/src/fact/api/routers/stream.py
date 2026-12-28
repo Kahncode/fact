@@ -18,7 +18,7 @@ Server push over SSE: open pages learn about changes without polling (`docs/spec
   for a write whose notice was lost. The one path the UI reads output through: an
   anonymous visitor of a public project reads it too, the stored bytes as a member does, as the runner scrubbed them
   before uploading (`docs/spec/access.md`, Auth: Views, not files; Secrets are scrubbed on write).
-- `POST /stream/events`: changes another process committed (the task sync pass, `events.Forwarder`), published here.
+- `POST /stream/events`: changes another process committed (the foreman, `events.Forwarder`), published here.
 """
 
 import asyncio
@@ -136,7 +136,7 @@ async def _still_readable(sessions: async_sessionmaker[AsyncSession], viewer: Vi
 
 @router.post("/stream/events", dependencies=[SERVICE, service()], status_code=status.HTTP_204_NO_CONTENT)
 async def publish_changes(changes: list[ChangeEvent], request: Request) -> None:
-    """Publish changes another process committed (the task sync pass) on `/stream`, as if the API had made them."""
+    """Publish changes another process committed (the foreman) on `/stream`, as if the API had made them."""
     broker: Broker = request.app.state.broker
     for change in changes:
         broker.publish(change)

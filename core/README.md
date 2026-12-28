@@ -96,7 +96,7 @@ fact's docs for a person's own coding agent (`docs/spec/site.md`, Docs) are Mark
 
 ### GitHub
 
-- Use one `GitHubApp` per process, from `shared_app(settings)`. Only the API and its task sync hold its key.
+- Use one `GitHubApp` per process, from `shared_app(settings)`. Only the API and the foreman hold its key.
 - Ask for a token limited to the repositories it is for, and talk to GitHub through `github_client`, which scrubs every write.
 - A polling loop shares one `ETagCache` across its clients.
 - Read a REST list with `fact.core.github.pages.pages`, never a loop or a single page of your own: it returns every item or raises.

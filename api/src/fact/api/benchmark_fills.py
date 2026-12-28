@@ -14,7 +14,7 @@ A fill keeps the timeline alone: a comparison's runs are its own (`fact.api.comp
 are the current key's ordinary runs, on the point a fill would fill (`point_at`).
 
 The triggers: a version made current that changed the key (`config`, `fact`), with `on_change`; the `drift` cron,
-read at each task sync pass (`drift_due`); Run on the Benchmarks view (`run`).
+read at each of the foreman's passes (`drift_due`); Run on the Benchmarks view (`run`).
 """
 
 from collections.abc import Sequence

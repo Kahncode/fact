@@ -154,7 +154,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/account/views/{view_id}", "DELETE"): [
         "test_push.test_a_chats_reply_is_sent_at_once_unless_the_chat_is_in_view"
     ],
-    ("/api/v1/push/deliveries", "POST"): ["test_push.test_the_task_sync_has_the_api_do_the_checks_due"],
+    ("/api/v1/push/deliveries", "POST"): ["test_push.test_the_foreman_has_the_api_do_the_checks_due"],
     ("/api/v1/pools", "GET"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
         "test_pool_pauses.test_a_pause_of_another_pool_of_the_project_leaves_the_pool_available",

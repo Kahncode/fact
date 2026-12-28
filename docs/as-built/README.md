@@ -12,7 +12,7 @@ flowchart LR
     GH["GitHub: issues, PRs, checks"]
     subgraph control["Control plane"]
         API["API, start_next inside"]
-        SYNC["Task sync"]
+        FM["Foreman"]
         T["Temporal server"]
         DB[("Factory database")]
         ART[("Artifact store")]
@@ -28,9 +28,9 @@ flowchart LR
     API --> DB
     API --> ART
     API -->|"start, signal, query"| T
-    SYNC -->|"reads tasks and PRs"| GH
-    SYNC --> DB
-    SYNC -->|"change hints"| API
+    FM -->|"reads tasks and PRs"| GH
+    FM --> DB
+    FM -->|"change hints"| API
     R -->|"polls its projects' tasks"| T
     R -->|"reports, asks for tokens and URLs"| API
     R -->|"presigned uploads"| ART
@@ -43,7 +43,7 @@ flowchart LR
 | Process | Started as | What it does |
 | --- | --- | --- |
 | API | `python -m fact.api` | Serves the UI and `/api/v1`, owns the database, mints GitHub and Temporal credentials, runs `start_next` ([scheduler](scheduler.md)) and takes webhooks. It migrates the database at start. |
-| Task sync | `python -m fact.api.sync` | A service: a time-boxed pass over each project's tracker, open runs and pull requests, each project on its own time, and a new one's at once ([task mirror](task-mirror.md)). Every 5 seconds it also looks whether a device is due a notification, which the API then sends ([On a device](gates-and-notifications.md#on-a-device)). |
+| Foreman | `python -m fact.api.foreman` | The always-on service: a time-boxed pass over each project, on its own time, a new one's at once. A pass runs the task sync (its tracker and pull requests), closes and restarts its open runs, and starts the next ones ([task mirror](task-mirror.md)). Every 5 seconds it also looks whether a device is due a notification, which the API then sends ([On a device](gates-and-notifications.md#on-a-device)). |
 | Runner | `python -m fact.worker --role runner` | Hosts its pools' projects: their workflows, fact's built-in ones, the fires of their scheduled tasks, their control activities and every workspace activity ([runners](runners.md)). |
 | Temporal server | dev server locally, fact's own build hosted | Keeps workflow state and task queues ([runner credentials](runner-access.md)). |
 
@@ -53,7 +53,7 @@ The worker process and the agent are separate: a runner starts commands and agen
 
 Locally, `fact dev` starts all of it on one machine ([Local Process Model](#local-process-model)).
 
-Hosted, the control plane is Railway services: `api`, `sync` (the always-on task sync service), `temporal` with its Postgres, `temporal-ui` and `cloudflared`. The factory database and the artifact store are Supabase's, and runners are on people's machines or in GitHub Actions jobs. Setup is in [deploy](../guides/deploy.md). Why: [Cloud on Railway and Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
+Hosted, the control plane is Railway services: `api`, `foreman` (the always-on service), `temporal` with its Postgres, `temporal-ui` and `cloudflared`. The factory database and the artifact store are Supabase's, and runners are on people's machines or in GitHub Actions jobs. Setup is in [deploy](../guides/deploy.md). Why: [Cloud on Railway and Supabase](../adr/2026-11-27-cloud-on-railway-and-supabase-with-self-hosted-temporal.md).
 
 Locally the factory database is the SQLite file `fact.db` and the artifact store a folder; hosted they are Postgres and an S3 bucket. Both choices are one setting each ([configuration](configuration.md)).
 
@@ -140,7 +140,7 @@ A status is retried only for a body that can be sent again. A streamed upload is
 
 ## Local Process Model
 
-`uv run fact dev` starts and supervises a Temporal dev server, the API and a runner, the task sync service with a pass over each project every 10 minutes, and beside them the UI's Vite dev server. Temporal's UI is on port 8233 and fact's on 5173. The commands are in [factory CLI](factory-cli.md).
+`uv run fact dev` starts and supervises a Temporal dev server, the API and a runner, the foreman with a pass over each project every 10 minutes, and beside them the UI's Vite dev server. Temporal's UI is on port 8233 and fact's on 5173. The commands are in [factory CLI](factory-cli.md).
 
 The supervised processes run detached and outlive `fact dev`: each has a record in `run/`, and the next `fact dev` adopts the ones still alive. Restarting `fact dev` therefore touches no running work.
 
@@ -166,7 +166,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 | `run/` | Process records, logs and stop files, worker generations, slots, the runners' last heartbeats, the sandbox images' background builds (`sandbox-builds/`), and an upgrade in progress. |
 | `tools/` | The betterleaks binary, where no image provides it. |
 | `github-job/` | The log of a GitHub runners job. |
-| `local-token` | The local service credential, which the task sync and the CLI send to the API. |
+| `local-token` | The local service credential, which the foreman and the CLI send to the API. |
 | `github-app-later` | Set when a person left the GitHub App for later: `fact dev` asks again only with `--configure`. |
 | `fact-dev.lock`, `fact-dev.pin` | The lock allowing one `fact dev` per data folder, which names its source tree, and the pin that one runs from. |
 
@@ -196,7 +196,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 ### Tasks and scheduling
 
 - [Task sources](task-sources.md): reading tasks from GitHub Issues and writing back.
-- [Task mirror](task-mirror.md): the cached tasks, hydration, the to-read list, the sync pass and its daily comparison, lost runs.
+- [Task mirror](task-mirror.md): the cached tasks, hydration, the to-read list, the foreman's passes, the task sync and its daily comparison, lost runs.
 - [Internal tasks](internal-tasks.md): scheduled tasks and the ones fact creates.
 - [Task lists](task-lists.md): the Tasks page's pages, groups and counts, in SQL, one task's page, and search.
 - [Scheduler](scheduler.md): `start_next`, its triggers, slots and the preview.

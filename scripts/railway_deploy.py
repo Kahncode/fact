@@ -15,7 +15,7 @@ then applies it and deploys the code; going back, it deploys the code alone. Whe
 runs is breaking, both go inside one (`scripts/breaking_deploy.py`): every open run is stopped first, once, and the
 upgrade is withdrawn when either fails.
 
-The code is deployed (`railway redeploy --commit`) to `api` and `sync`, and to `temporal`, `temporal-ui` and
+The code is deployed (`railway redeploy --commit`) to `foreman` and `api`, and to `temporal`, `temporal-ui` and
 `cloudflared` when what their image is built from changed since the commit the API runs (or the API cannot say), and it
 waits until the API runs it (`GET /api/v1/version`), so the next job in the group starts from it. Last, it sets
 Supabase's sign-in emails to the commit's (`scripts/supabase_deploy.py`), also when the API already runs that very
@@ -49,8 +49,9 @@ DEPLOY_JOB = "deploy"
 NOT_CI = {DEPLOY_JOB, "ci-ok"}
 NOT_CI_PREFIX = "test-windows"
 RECENT_RUNS = 30
-# The services that run the deployed commit's code: deployed at every version bump
-EVERY_BUMP = ("api", "sync")
+# The services that run the deployed commit's code: deployed at every deploy. The API goes last: its version is what
+# tells a commit is deployed, so when the foreman's deploy fails, the job run again (or the next deploy) tries it again
+EVERY_BUMP = ("foreman", "api")
 # The services deployed only when what their image is built from changed since the commit the API runs: `temporal`
 # runs Temporal's server, whose restart drops every worker's connection;
 # `temporal-ui` and `cloudflared` are a pinned image each, built from their Dockerfile alone

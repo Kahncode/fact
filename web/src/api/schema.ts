@@ -3589,7 +3589,7 @@ export interface paths {
         put?: never;
         /**
          * Publish Changes
-         * @description Publish changes another process committed (the task sync pass) on `/stream`, as if the API had made them.
+         * @description Publish changes another process committed (the foreman) on `/stream`, as if the API had made them.
          */
         post: operations["publish_changes_api_v1_stream_events_post"];
         delete?: never;

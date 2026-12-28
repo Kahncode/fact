@@ -1,6 +1,6 @@
 # fact.api
 
-The FastAPI app: the factory's database, its routes and its change stream. The package also holds the task sync service (`python -m fact.api.sync`, always on), the scheduler the API's events call, and the demo server (`python -m fact.api.demo`).
+The FastAPI app: the factory's database, its routes and its change stream. The package also holds the foreman (`python -m fact.api.foreman`, always on), the scheduler the API's events call, and the demo server (`python -m fact.api.demo`).
 
 This file says how to run and test the package and which rules a change follows. How it works is in the pages at the end.
 
@@ -8,8 +8,8 @@ This file says how to run and test the package and which rules a change follows.
 
 ```bash
 uv run python -m fact.api                               # the API alone; it migrates its database at start
-uv run python -m fact.api.sync                          # the task sync service, until stopped
-uv run python -m fact.api.sync --once --max-seconds 60  # one task sync pass over each project, then exit
+uv run python -m fact.api.foreman                       # the foreman, until stopped
+uv run python -m fact.api.foreman --once --max-seconds 60  # one pass of it over each project, then exit
 uv run fact dev                                         # the whole factory
 ```
 

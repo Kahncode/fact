@@ -4,9 +4,9 @@
 
 from http import HTTPStatus
 
+from fact.api.foreman.service import Service, look_once
 from fact.api.project_problem_items import PROBLEM_TYPES
 from fact.api.push.delivery import deliver
-from fact.api.sync.service import Service, look_once
 from fact.core.enums import NotificationType
 from fact.core.models import Notification
 from fact.core.push_models import PushCheck, PushDevice
@@ -189,19 +189,19 @@ async def test_what_is_due_when_the_api_restarts_is_sent_once(
         assert [sent["title"] for _, sent in after.take()] == ["Pick a name"]
 
 
-async def test_the_task_sync_has_the_api_do_the_checks_due(
+async def test_the_foreman_has_the_api_do_the_checks_due(
     app: FastAPI, client: AsyncClient, ada: AsyncClient, service: PushService
 ) -> None:
     await turn_on(service, ada, "laptop")
-    sync = Service(app.state, None, 3600, 60, api=client)
+    foreman = Service(app.state, None, 3600, 60, api=client)
     done = await notify(client, "gate_waiting", "Pick a name")
     await after_a_minute(app)
     service.take()
     async with app.state.sessions() as session, session.begin():
         (await session.get_one(Notification, done)).resolved_at = (await session.get_one(Notification, done)).created_at
-    await look_once(sync)
-    assert sync.sending is not None
-    await sync.sending
+    await look_once(foreman)
+    assert foreman.sending is not None
+    await foreman.sending
     assert [sent["count"] for _, sent in service.take()] == [0]
 
 

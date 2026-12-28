@@ -3,7 +3,7 @@ The deliveries received (`webhook_deliveries`): forgotten when handling one fail
 
 A delivery's id is stored before it is handled, so a repeated one does nothing. When handling it fails, its row is
 deleted, so GitHub's redelivery (the same id) is handled again. Duplicate detection only needs a recent window, since
-GitHub redelivers within days: the task sync prunes the rows older than `DELIVERY_RETENTION`.
+GitHub redelivers within days: the foreman prunes the rows older than `DELIVERY_RETENTION`.
 """
 
 from datetime import datetime, timedelta

@@ -1,8 +1,8 @@
 """
 When to look again at what waits on whom (`push_checks`): a row written in the transaction of what happened.
 
-The API has no timers (`docs/spec/scheduling.md`): the row says from when, and the task sync service has the API do
-the checks due (`fact.api.sync.due.look`), so an API or a task sync that restarts loses none. `listen` hooks the
+The API has no timers (`docs/spec/scheduling.md`): the row says from when, and the foreman has the API do
+the checks due (`fact.api.sync.due.look`), so an API or a foreman that restarts loses none. `listen` hooks the
 sessions, as change hints are (`fact.api.events`), so no write path forgets:
 
 - a notification that waits: once it waited a minute; one changed any other way: now;

@@ -1,7 +1,7 @@
 """
 `start_next` on issues against a fake GitHub.
 
-Started by the sync pass, a stale candidate skipped, the preview from the mirror alone, and the failure cap held at the
+Started by the foreman's pass, a stale candidate skipped, the preview from the mirror alone, and the failure cap held at the
 run's end and released by the label.
 """
 

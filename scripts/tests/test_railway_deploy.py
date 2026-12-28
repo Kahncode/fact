@@ -79,10 +79,10 @@ def test_deploys_the_newest_bump_on_main() -> None:
 @pytest.mark.parametrize(
     ("diff", "expected"),
     [
-        ({}, ["api", "sync"]),  # a version bump that does not change Temporal does not restart it
-        ({"deploy/temporal": "deploy/temporal/start.py"}, ["api", "sync", "temporal"]),
-        ({"docker/temporal-ui.Dockerfile": "docker/temporal-ui.Dockerfile"}, ["api", "sync", "temporal-ui"]),
-        ({"docker/cloudflared.Dockerfile": "docker/cloudflared.Dockerfile"}, ["api", "sync", "cloudflared"]),
+        ({}, ["foreman", "api"]),  # a version bump that does not change Temporal does not restart it
+        ({"deploy/temporal": "deploy/temporal/start.py"}, ["foreman", "api", "temporal"]),
+        ({"docker/temporal-ui.Dockerfile": "docker/temporal-ui.Dockerfile"}, ["foreman", "api", "temporal-ui"]),
+        ({"docker/cloudflared.Dockerfile": "docker/cloudflared.Dockerfile"}, ["foreman", "api", "cloudflared"]),
     ],
 )
 def test_deploys_an_image_only_when_its_sources_changed(
@@ -97,8 +97,8 @@ def test_deploys_an_image_only_when_its_sources_changed(
 
 def test_deploys_every_image_when_the_api_cannot_say_what_it_runs() -> None:
     assert railway_deploy.services_to_deploy(railway_deploy.changed_since(None, COMMIT)) == [
+        "foreman",
         "api",
-        "sync",
         "temporal",
         "temporal-ui",
         "cloudflared",

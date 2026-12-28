@@ -21,7 +21,7 @@ Before it serves, the app, in this order:
 
 At shutdown it sends what analytics has queued and disposes the engine.
 
-The task sync (`python -m fact.api.sync`) is a process of its own in the same package ([task mirror](task-mirror.md)). The scheduler has no process: the API's events call it ([scheduler](scheduler.md)).
+The foreman (`python -m fact.api.foreman`), which runs the task sync, is a process of its own in the same package ([task mirror](task-mirror.md)). The scheduler has no process: the API's events call it ([scheduler](scheduler.md)).
 
 ## The built UI
 

@@ -7,7 +7,7 @@ imported. A comparison that ended after the request counts, so the repository is
 
 The comparison and the changes save their place, so after a restart, a GitHub failure, the rate floor or the time box,
 the request stays and the project's next pass goes on from there. A failure or the rate floor counts as a failed attempt
-(`first_sync.failed`), which waits; the time box and a stop of the service do not.
+(`first_sync.failed`), which waits; the time box and a stop of the foreman do not.
 """
 
 from dataclasses import dataclass, field

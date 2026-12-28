@@ -7,10 +7,10 @@ from typing import Any
 
 import httpx
 import pytest
+from fact.api.foreman.service import Service, look_once
 from fact.api.mirror import to_read as listing
 from fact.api.sync import read_list
 from fact.api.sync.read_list import ListReader, read_repo
-from fact.api.sync.service import Service, look_once
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fact.core.task_mirror_models import MirroredTask, TaskToRead

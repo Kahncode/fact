@@ -64,9 +64,9 @@ Recording a config version's repositories is `PUT /api/v1/runner/projects/{proje
 
 ## Pausing a project
 
-While a project is paused, fact starts nothing in it by itself. The scheduler starts none of its tasks, scoring or benchmark runs, the sync pass writes no benchmark drift fill and tries no due analysis, and its Temporal Schedules are paused ([internal tasks](internal-tasks.md#a-paused-project)). Runs already going continue, and Run now still starts one. An [analysis](experiments-and-benchmarks.md#analysis) a person asked for still starts too, once no run is left to score before it.
+While a project is paused, fact starts nothing in it by itself. The scheduler starts none of its tasks, scoring or benchmark runs, the foreman's pass writes no benchmark drift fill and tries no due analysis, and its Temporal Schedules are paused ([internal tasks](internal-tasks.md#a-paused-project)). Runs already going continue, and Run now still starts one. An [analysis](experiments-and-benchmarks.md#analysis) a person asked for still starts too, once no run is left to score before it.
 
-Resuming makes the scheduled tasks that missed a fire due, in the same commit, then fills the free slots of its pools right after the response. It also makes the project's [sync pass](task-mirror.md#the-task-sync) due at once, which starts a drift fill or an analysis whose cron fired meanwhile. The project's `held` list says it is paused, for the banner.
+Resuming makes the scheduled tasks that missed a fire due, in the same commit, then fills the free slots of its pools right after the response. It also makes the project's [pass](task-mirror.md#the-foreman) due at once, which starts a drift fill or an analysis whose cron fired meanwhile. The project's `held` list says it is paused, for the banner.
 
 With nothing open, a paused project is [quiet](scheduler.md#a-quiet-project): fact does no background work for it.
 

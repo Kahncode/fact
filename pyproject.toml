@@ -169,6 +169,14 @@ type = "protected"
 protected_modules = ["fact.api.routers"]
 allowed_importers = ["fact.api.app"]
 
+[[tool.importlinter.contracts]]
+# Starting a run imports the sync (`fact.api.sync.catch_up`), so the sync imports nothing that starts one, directly or
+# through others (docs/spec/overview.md, Code depends one way)
+name = "The task sync never reaches what starts a run"
+type = "forbidden"
+source_modules = ["fact.api.sync"]
+forbidden_modules = ["fact.api.foreman", "fact.api.scheduler", "fact.api.start_task"]
+
 [tool.pytest.ini_options]
 testpaths = [
     "core/tests",

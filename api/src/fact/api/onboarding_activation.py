@@ -17,7 +17,7 @@ there leaves it live, for the next sync pass to read.
 `activate` records the repositories the file names, the home confirmed and each other one waiting for an admin of it to
 confirm it, and creates fact's labels on the task repository when the tasks are GitHub issues (`create_labels`). The
 transaction that makes it active makes its first pass due at once, ahead of every other project's, with its first sync
-when its tasks are GitHub issues (`fact.api.sync.first_sync`): the sync service starts it within seconds.
+when its tasks are GitHub issues (`fact.api.sync.first_sync`): the foreman starts it within seconds.
 """
 
 from datetime import UTC, datetime
@@ -85,7 +85,7 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
     choices = OnboardingChoices.stored(project.onboarding_choices)
     await analytics_tasks.project_activated(session, project, choices.model_dump(mode="json"))
     project.status = ProjectStatus.ACTIVE
-    first_sync.go_live(project, config, datetime.now(UTC))  # its first pass, by the sync service within seconds
+    first_sync.go_live(project, config, datetime.now(UTC))  # its first pass, by the foreman within seconds
     await session.commit()
     log.info("project_activated", project=project.name, repositories=sorted(names))
     if config.task_source is not None:

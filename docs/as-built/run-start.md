@@ -112,7 +112,7 @@ The preview shows such a task as `waiting for its route answer, since <time>`. I
 
 Why the whole build id and not the config version alone: a new fact version changes it too, and a run pinned to a version that is no longer current may find no worker.
 
-Why 4 minutes: the task sync ends every workflow over 5 minutes old that [no run row holds](task-mirror.md#lost-and-orphan-runs).
+Why 4 minutes: the foreman ends every workflow over 5 minutes old that [no run row holds](task-mirror.md#lost-and-orphan-runs).
 
 ### A start in a quiet project
 

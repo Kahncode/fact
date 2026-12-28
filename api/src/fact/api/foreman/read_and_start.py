@@ -1,4 +1,4 @@
-"""Read the to-read list and fill the pools of the projects it changed: the API's after a webhook, the service's."""
+"""Read the to-read list and fill the pools of the projects it changed: the API's after a webhook, the foreman's."""
 
 from collections.abc import Iterable
 

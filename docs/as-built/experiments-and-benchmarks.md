@@ -173,7 +173,7 @@ A scorer held by the failure cap or by `fact:needs-human`, or deleted, does not 
 
 The experiment's page reads how many runs are left (`runs_left_to_score`, null when no analysis waits) and turns Analyze off meanwhile.
 
-**Analyze**, a member's, asks for one. So does the `analyze` cron, read at each task sync pass because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while its pools are full. A paused project's is not tried until it is resumed. One analysis of an experiment is asked for at a time: Analyze answers 409 while its scoring or its run is going, and a partial unique index keeps one of two asked at the same moment.
+**Analyze**, a member's, asks for one. So does the `analyze` cron, read at each of the foreman's passes because nothing ticks in the API: it fires when the cron came due since the last analysis, or since the first exposure when there was none. The cron's is the scheduler's start (`scheduled: true`), refused and tried again at the next pass while its pools are full. A paused project's is not tried until it is resumed. One analysis of an experiment is asked for at a time: Analyze answers 409 while its scoring or its run is going, and a partial unique index keeps one of two asked at the same moment.
 
 **Ship** and **Drop** are an admin's, taken in the experiment's [chat](builtin-workflows.md#a-chat-on-results). Ship makes a variant the only path and removes the experiment; Drop removes the branch, the declaration, and a file that overrode the base's only for the experiment. The buttons on its page open that chat with the request sent.
 
@@ -227,7 +227,7 @@ A fill runs the missing repetitions of the points it names. A project has at mos
 
 The current key is the config and fact version a runner last made current. The API learns it from `POST .../route-holds/release`, the one call that already says "this version is now current" for a config change and a fact upgrade alike.
 
-A changed key asks for a fill while `on_change` is on. The `drift` cron, read at each task sync pass, makes a new point beside a full one, to measure what changed outside the code. A paused project gets no drift fill.
+A changed key asks for a fill while `on_change` is on. The `drift` cron, read at each of the foreman's passes, makes a new point beside a full one, to measure what changed outside the code. A paused project gets no drift fill.
 
 Each task says where it stands against the current key (`fact.api.benchmark_progress`): `never_run`, `waiting`, `running`, `up_to_date` or `outdated`, and which comparisons going now use it (`comparisons`). `GET .../benchmarks/fill` says how far the open fill is and what asked for it, and answers null once its runs ended.
 

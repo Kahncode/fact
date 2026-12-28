@@ -1,4 +1,4 @@
-"""Shared by the task sync service's tests: a clock, passes that wait until let go, and projects that are due."""
+"""Shared by the foreman's tests: a clock, passes that wait until let go, and projects that are due."""
 
 import asyncio
 from collections.abc import Iterable
@@ -6,9 +6,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from fact.api.sync import service
+from fact.api.foreman import service
+from fact.api.foreman.service import Service
 from fact.api.sync.run import SyncReport
-from fact.api.sync.service import Service
 from fact.core.models import Project
 from fastapi import FastAPI
 from sqlalchemy import select, update
@@ -28,7 +28,7 @@ class Clock:
 
 
 class Passes:
-    """`pass_project` as the service calls it: each pass waits until its project is let go, then returns its report."""
+    """`pass_project` as the foreman calls it: each pass waits until its project is let go, then returns its report."""
 
     def __init__(self) -> None:
         self.started: list[str] = []
