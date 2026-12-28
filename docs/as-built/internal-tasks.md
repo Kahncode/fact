@@ -41,7 +41,7 @@ A cron that can never fire, such as `0 6 31 2 *`, passes the check: only its syn
 A project's schedule folder is read from its checkout, else from its home's default branch on GitHub, at three moments:
 
 1. Each sync pass reads its project's folder, once the project is active: the safety net for a lost delivery or a failed read. A quiet project's is read as it is caught up.
-2. A project going live reads its own at once, whatever its task tracker: from New project, from a push, or from a sync pass (`api/src/fact/api/onboarding_activation.py`).
+2. A project going live reads its own at once, whatever its task tracker: from New project, from a push, or from the foreman's pass (`api/src/fact/api/onboarding_activation.py`).
 3. A `push` to an active project's home default branch reads its own when a pushed commit adds, changes or removes a file under `.fact/`. When the payload cannot tell which files changed (a forced push, a new branch, no commit listed, a list at GitHub's limit of 2048, a commit without its file lists), it reads too. A project the same push made live is read once (`api/src/fact/api/webhooks/pushes.py`).
 
 The last two go through `api/src/fact/api/schedule_reads.py`: the files into the mirror, the rows they can move [recomputed](task-mirror.md#what-is-computed) and committed, then Temporal's Schedules brought in step, as a pass does for that one project. A failure there (GitHub, Temporal, a write conflict with a pass doing the same) is logged and leaves the project live and the push recorded, for the next pass to catch up.

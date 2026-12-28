@@ -1,17 +1,17 @@
 """One pass over a project at a time: its hold renewed, lost, and taken over once its holder died, on both databases."""
 
-# ruff: noqa: F811 - fixtures imported from sync_service_env by name
+# ruff: noqa: F811 - fixtures imported from foreman_env by name
 
 import asyncio
 from datetime import timedelta
 
 import pytest
+from fact.api.foreman.service import look_once
 from fact.api.sync import renewal
 from fact.api.sync.hold import Hold
 from fact.api.sync.renewal import TTL, LostHoldError
-from fact.api.sync.service import look_once
 from fastapi import FastAPI
-from sync_service_env import SOON, Clock, Passes, add_projects, alone, drain, passes, project_of, service_of  # noqa: F401 - fixtures
+from foreman_env import SOON, Clock, Passes, add_projects, alone, drain, passes, project_of, service_of  # noqa: F401 - fixtures
 
 
 async def test_two_instances_never_pass_a_project_together_and_a_dead_ones_is_taken_over(

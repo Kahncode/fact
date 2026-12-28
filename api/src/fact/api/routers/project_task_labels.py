@@ -6,7 +6,7 @@ Editing fact's labels on a task from its page: ready or planned, priority, work 
 or `fact:planned` alone of fact's state labels (an idea is one no more); `priority`, `type` and `complexity` replace
 every label of their prefix with the one chosen (`type:epic` and `type:human` are not work types and stay). A human task is never set ready (409). One task source reads the issue and writes the labels in one call, then the
 issue is hydrated into the mirror, whose change fills the project's pool, as Mark ready does; when that read fails the
-row takes the labels written (`fact.api.mirror.label_write`), so the page never shows the old ones again. An internal
+row takes the labels written (`fact.api.mirror_writes.label_write`), so the page never shows the old ones again. An internal
 task keeps these fields in its schedule's file (422); a closed issue is 409.
 
 `POST /projects/{project}/tasks/{key}/planned` (Mark planned) turns a scheduled task off: `fact:planned` on its row,
@@ -18,7 +18,7 @@ from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
-from fact.api.mirror.label_write import write_labels
+from fact.api.mirror_writes.label_write import write_labels
 from fact.api.routers.project_task_ready import _open_issue, _write_through, human_refusal
 from fact.api.routers.project_tasks import Session, _check_key, _running, _source, _view
 from fact.api.schedule_switch import switch_schedule

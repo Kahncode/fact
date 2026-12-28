@@ -1,7 +1,7 @@
 """
 The checks due, done: what each device of their people is sent now, recorded, then sent.
 
-Several may run at once (a chat's reply, the task sync's call, another API): a device's new state is written only over
+Several may run at once (a chat's reply, the foreman's call, another API): a device's new state is written only over
 the one it was decided from (`push_devices.version`), so one of them sends. It is written before the send, so nothing
 is sent twice; a send that fails puts the old state back, and one worth another try asks for a check of its person,
 later at each failure.
@@ -56,7 +56,7 @@ async def deliver(state: State) -> None:
 
 
 async def deliver_soon(state: State) -> None:
-    """Do the checks due now, after a response (a background task): a failure is logged, the task sync's call follows."""
+    """Do the checks due now, after a response (a background task): a failure is logged, the foreman's call follows."""
     try:
         await deliver(state)
     except Exception:

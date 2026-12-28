@@ -2,8 +2,9 @@
 `fact dev`'s loop: make the processes running match the specs, each detached and tracked in `<data_dir>/run/`.
 
 At start it adopts every recorded process still alive (same pid and start time) whose command matches its spec,
-stops a live one whose command differs (another build), and removes the records of the others. Then, every poll, it
-starts what is missing (once `wait_for` accepts connections and its `prepare` gives its variables), starts again a child that exited (after
+stops a live one whose command differs (another build) or whose service has another name now (`ChildSpec.replaces`),
+and removes the records of the others. Then, every poll, it starts what is missing (once `wait_for` accepts connections
+and its `prepare` gives its variables), starts again a child that exited (after
 `RESTART_DELAY_S`) and prints each child's log prefixed by its name. A restarter, polled every loop, may start new
 children, replace some or stop some for good (`fact dev --pinned`'s worker generations); `on_exit` may refuse to
 start a child that exited again (a new generation's worker that failed to start). Killing `fact dev`, or a restarter
@@ -103,6 +104,10 @@ class Supervisor:
             spec = self.specs.get(name)
             if proc is None:
                 self.run_dir.remove(name)
+                continue
+            if spec is None and (new := next((s for s in self.specs.values() if s.replaces == name), None)):
+                self.log(f"{name} (pid {record.pid}) runs as {new.name} now: stopping it")
+                stop(Child(ChildSpec(name, record.command, record.build), proc), self.run_dir)
                 continue
             if spec is None:
                 self.log(f"{name} (pid {record.pid}) is recorded but not one of fact dev's processes; leaving it")

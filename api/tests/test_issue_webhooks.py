@@ -5,10 +5,10 @@ import asyncio
 from typing import Any
 
 import pytest
+from fact.api.foreman.read_and_start import read_left
 from fact.api.mirror import store
 from fact.api.routers import github_webhook
 from fact.api.sync import read_list
-from fact.api.sync.read_and_start import read_left
 from fact.api.sync.read_list import ListReader
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -93,7 +93,7 @@ async def test_a_burst_of_deliveries_about_a_few_issues_is_read_in_a_few_batches
     assert temporal.started == []
 
 
-async def test_an_issue_answered_for_and_not_read_before_a_restart_is_read_by_the_sync_service(
+async def test_an_issue_answered_for_and_not_read_before_a_restart_is_read_by_the_foreman(
     app: FastAPI,
     github_client: AsyncClient,
     github: MirrorGitHub,

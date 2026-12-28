@@ -1,18 +1,18 @@
 """
-A project's whole pass, as the sync service runs it (`fact.api.sync.service`): one sync pass, then what it leaves to do.
+A project's whole pass, as the foreman runs it (`fact.api.foreman.service`): one sync pass, then what it leaves to do.
 
 `pass_project` runs the sync pass (`fact.api.sync.run`), then makes the project live if it is onboarding and its home
 holds a valid `.fact/` (`fact.api.onboarding_activation`), then records the end of each of its open runs whose Temporal
-workflow already closed or is gone (`fact.api.sync.closed_runs`, a lost run's restart in `fact.api.sync.lost_runs`),
-terminates each open workflow of its namespace no run row holds (`fact.api.sync.orphans`), starts its drift fill, ends
+workflow already closed or is gone (`fact.api.foreman.closed_runs`, a lost run's restart in `fact.api.foreman.lost_runs`),
+terminates each open workflow of its namespace no run row holds (`fact.api.foreman.orphans`), starts its drift fill, ends
 its comparisons whose runs are all done (`fact.api.comparison_steps`), starts the analyses of its experiments whose cron
 fired, no fill nor such an analysis for a paused project, and those whose runs are all scored
 (`fact.api.benchmark_triggers`, `fact.api.analysis_requests`), then fills its pools (`start_ready`), and those of the
 projects whose tasks an issue it read moved, so a slot that frees is used in the same pass: the safety net for
 anything time-based (a usage window's reset) and for whatever the pass found ready.
 
-It is a module apart from the pass, which a start by hand runs too (`fact.api.sync.catch_up`) and which therefore
-imports none of what starts a run.
+A start by hand runs the sync pass too (`fact.api.sync.catch_up`), so the sync imports none of what starts a run: the
+foreman uses the sync, never the other way.
 """
 
 from datetime import UTC, datetime
@@ -20,12 +20,12 @@ from datetime import UTC, datetime
 from fact.api.analysis_requests import start_due_analyses, start_scored
 from fact.api.benchmark_triggers import drift_due
 from fact.api.comparison_steps import settle_project
+from fact.api.foreman.closed_runs import record_closed_runs
+from fact.api.foreman.orphans import terminate_orphans
 from fact.api.onboarding_activation import activate_waiting
 from fact.api.projects import lookup
 from fact.api.scheduler import start_ready
 from fact.api.sync.budget import Deadline
-from fact.api.sync.closed_runs import record_closed_runs
-from fact.api.sync.orphans import terminate_orphans
 from fact.api.sync.run import SyncReport, sync_pass
 from fact.core.github.app import GitHubApp
 from starlette.datastructures import State

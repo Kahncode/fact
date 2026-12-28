@@ -1,22 +1,20 @@
-"""The task sync service: each project passed when it is due, a few at once, a new one at once; cut ones run again."""
+"""The foreman: each project passed when it is due, a few at once, a new one at once; cut ones run again."""
 
-# ruff: noqa: F811 - fixtures imported from sync_service_env by name
+# ruff: noqa: F811 - fixtures imported from foreman_env by name
 
 import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from fact.api.foreman.service import TRACED, look_once, pass_all, serve
 from fact.api.sync.catch_up import catch_up
 from fact.api.sync.due import due_projects
 from fact.api.sync.hold import Hold
 from fact.api.sync.renewal import TTL
 from fact.api.sync.run import SyncReport
-from fact.api.sync.service import TRACED, look_once, pass_all, serve
 from fastapi import FastAPI
-from sentry_stub import reporting
-from sqlalchemy import event
-from sync_service_env import (  # noqa: F401 - fixtures
+from foreman_env import (  # noqa: F401 - fixtures
     SOON,
     START,
     Clock,
@@ -29,6 +27,8 @@ from sync_service_env import (  # noqa: F401 - fixtures
     project_of,
     service_of,
 )
+from sentry_stub import reporting
+from sqlalchemy import event
 
 
 async def test_projects_due_together_are_passed_a_few_at_once_and_are_not_due_together_again(
@@ -39,7 +39,7 @@ async def test_projects_due_together_are_passed_a_few_at_once_and_are_not_due_to
     passes.block(*names)
     spread = iter([-1.0, -0.5, 0.0, 0.5, 1.0])
     svc = service_of(app, Clock(), spread=lambda: next(spread))
-    at_once = app.state.settings.task_sync.passes_at_once
+    at_once = app.state.settings.foreman.passes_at_once
 
     await look_once(svc)
     await look_once(svc)  # no place left: it starts nothing more
@@ -75,7 +75,7 @@ async def test_a_slow_or_failing_project_does_not_delay_the_others(app: FastAPI,
 
 
 async def test_a_new_projects_first_pass_starts_while_every_place_is_taken(app: FastAPI, passes: Passes) -> None:
-    names = [f"p{n}" for n in range(app.state.settings.task_sync.passes_at_once + 1)]
+    names = [f"p{n}" for n in range(app.state.settings.foreman.passes_at_once + 1)]
     await add_projects(app, *names)
     passes.block(*names)
     svc = service_of(app, Clock())
@@ -205,7 +205,7 @@ async def test_once_passes_every_project_due_or_not_and_says_when_one_was_held(a
     assert sorted(passes.started) == ["a", "b", "b"]
 
 
-async def test_the_service_passes_what_is_due_and_ends_once_stopped(app: FastAPI, passes: Passes) -> None:
+async def test_the_foreman_passes_what_is_due_and_ends_once_stopped(app: FastAPI, passes: Passes) -> None:
     await add_projects(app, "p")
     svc = service_of(app, Clock())
     serving = asyncio.create_task(serve(svc, grace=1))

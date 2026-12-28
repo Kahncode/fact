@@ -1,7 +1,7 @@
 """
 A run's product events at the API's places (`fact.api.analytics_runs`): its end, and its change set merged.
 
-The person is who started the run; the scheduler's runs have none (`test_closed_runs.py` sends those from the sync).
+The person is who started the run; the scheduler's runs have none (`test_closed_runs.py` sends those from the foreman).
 """
 
 from datetime import UTC, datetime, timedelta

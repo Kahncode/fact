@@ -7,7 +7,7 @@ every secret is declared here with `preserve()` (its value is set in Railway, ne
 Railway named them. Run the CLI through `scripts/railway_config.py`, which gives it this file's SDK (`railway-sdk`, the
 `deploy` dependency group).
 
-Services: `api` (the API and the built UI), `sync` (the task sync service),
+Services: `api` (the API and the built UI), `foreman` (the always-on service),
 `temporal` (Temporal's server with fact's authorizer), `temporal-db` (Railway's Postgres, Temporal's database),
 `temporal-ui` (Temporal's Web UI) and `cloudflared` (the Cloudflare Tunnel to it). `temporal-ui` has no domain and no
 TCP proxy: the only way in is the Tunnel, which Cloudflare Access guards (`temporal-admin.sofact.dev`,
@@ -15,8 +15,8 @@ TCP proxy: the only way in is the Tunnel, which Cloudflare Access guards (`tempo
 domain.
 
 This file holds the configuration, never which commit runs: an apply changes configuration and starts no deployment of
-its own, and a source's `commitSha` is not one it moves (from 1 to 13 Dec 2026 every version bump's apply left `api` and
-`sync` pinned to the commit the first one set, and nothing deployed). No source names a branch (but a new service's
+its own, and a source's `commitSha` is not one it moves (from 1 to 13 Dec 2026 every version bump's apply left
+services pinned to the commit the first one set, and nothing deployed). No source names a branch (but a new service's
 until its first apply, `from_repository`), so Railway deploys nothing on a push; CI's `deploy` job deploys a version
 bump of `main` by applying this file, then deploying that commit to each service that runs it (`railway redeploy
 --commit`, `scripts/railway_deploy.py`; `docs/guides/deploy-railway.md`, `docs/spec/upgrades.md`, Upgrades).
@@ -121,13 +121,13 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         },
     )
 
-    # The task sync service, from the `api` image: always on, one instance (`replicas`), a pass over each project an
-    # hour after its last one started (`task_sync.interval_seconds`) and over a new project within seconds. Two instances
-    # while a deploy replaces it each hold the projects they pass, in the database, so no project gets two at once
-    sync = service(
-        "sync",
-        **from_repository("docker/api.Dockerfile"),
-        start="python -m fact.api.sync",
+    # The foreman, from the `api` image: always on, one instance (`replicas`), a pass over each project an hour after its
+    # last one started (`foreman.interval_seconds`) and over a new project within seconds. Two instances while a deploy
+    # replaces it each hold the projects they pass, in the database, so no project gets two at once
+    foreman = service(
+        "foreman",
+        **from_repository("docker/api.Dockerfile", first_deploy=True),
+        start="python -m fact.api.foreman",
         deploy={"restartPolicyType": "ALWAYS"},
         env={
             name: api.env[name]
@@ -178,7 +178,7 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
 
     return project(
         "fact",
-        resources=[temporal_db, postgres_data, data, api, sync, temporal, temporal_ui, cloudflared],
+        resources=[temporal_db, postgres_data, data, api, foreman, temporal, temporal_ui, cloudflared],
     )
 
 

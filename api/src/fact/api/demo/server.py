@@ -10,7 +10,7 @@ The demo's server: the API and its UI over a fresh copy of a bundle, read only, 
 - **Read only, before routing.** Every method but GET and HEAD gets 405 here, before the API sees it; `/` and `/login`
   redirect to the project.
 - **Nothing outside.** Temporal is a stand-in that refuses every call (503, as an unreachable Temporal), GitHub is not
-  configured (no App: nothing is asked of it), and the API runs no background loop: no task sync, scheduler pass or
+  configured (no App: nothing is asked of it), and the API runs no background loop: no foreman, scheduler pass or
   Inbox upkeep. The project's problems (`GET /projects/{project}/problems`) are read from live state, which a snapshot
   has none of (no runner connects to it), so the demo answers them empty.
 - **Frozen clock.** `fact.core.clock` is frozen at the manifest's moment, and `GET /api/v1/version` names the project and

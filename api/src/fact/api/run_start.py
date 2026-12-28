@@ -112,7 +112,7 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
     (`fact.sdk.lifecycle`), so the latest run's note describes the branch as the next run finds it. That run gives
     none when it is a planning run whose draft was discarded (Plan starts afresh), or when it left no note: written
     before every end wrote one, writing it failed, or no workflow code ran at its end (a forced stop, or a run recorded
-    from Temporal, `fact.api.stopped_run` and `fact.api.sync.closed_runs`). An older run's note is never used: it
+    from Temporal, `fact.api.stopped_run` and `fact.api.foreman.closed_runs`). An older run's note is never used: it
     would describe an older state of the branch. `fact.api.sync.run_files` keeps that note past its run's other files:
     change its rule with this one.
     """

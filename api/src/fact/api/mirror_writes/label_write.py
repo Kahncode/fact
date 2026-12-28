@@ -1,7 +1,7 @@
 """
 Write to a task's row the labels GitHub just took, when the read that follows the write failed.
 
-A person's label change is written on the issue, then the issue is hydrated into the mirror (`fact.api.mirror.refresh`).
+A person's label change is written on the issue, then the issue is hydrated into the mirror (`fact.api.mirror_writes.refresh`).
 A task's page reads the mirror, so a hydrate that failed left the change saved and the page showing the old value. The
 row then takes the change itself, and the issue goes on the to-read list (`fact.api.mirror.to_read`) for all the rest.
 """

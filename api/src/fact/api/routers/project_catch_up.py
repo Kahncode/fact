@@ -4,7 +4,7 @@
 The UI calls it as it opens a project that is `quiet` for someone who may write to it (`fact.api.sync.catch_up`): a
 read-only viewer or a public visitor is 403 or 401, and sees what fact last read. It answers at once, the reading goes
 on after the response, and open pages hear of what changed as of any sync's. It does nothing for a project that is not
-quiet, or caught up a few minutes ago. A project still onboarding goes live if its home is ready, as a sync pass does.
+quiet, or caught up a few minutes ago. A project still onboarding goes live if its home is ready, as a foreman pass does.
 """
 
 from typing import Annotated

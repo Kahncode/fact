@@ -4,7 +4,7 @@ What starts a benchmark fill on its own (`fact.api.benchmark_fills`): a version 
 - `version_current`: a project's runner made a version current (`POST .../route-holds/release`, its build id and fact
   version). The key it records (`record_current`) changed: a comparison of a variant the project no longer declares
   ends (`end_undeclared`), and with `benchmarks.on_change` (default true), every benchmark task's new point is filled.
-- `drift_due`: at each sync pass of its own, a project with benchmark tasks whose `drift` cron fired since its last drift
+- `drift_due`: at each foreman pass over it, a project with benchmark tasks whose `drift` cron fired since its last drift
   fill (or since its key was made current, the first time) gets a drift fill: every full point of the current key gets
   a new one. Read from state each pass, as nothing in the API ticks. A paused project gets none: one whose cron fired
   meanwhile drifts at the first pass after its resume.

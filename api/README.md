@@ -1,6 +1,6 @@
 # fact.api
 
-The FastAPI app: the factory's database, its routes and its change stream. The package also holds the task sync service (`python -m fact.api.sync`, always on), the scheduler the API's events call, and the demo server (`python -m fact.api.demo`).
+The FastAPI app: the factory's database, its routes and its change stream. The package also holds the foreman (`python -m fact.api.foreman`, always on), the scheduler the API's events call, and the demo server (`python -m fact.api.demo`).
 
 This file says how to run and test the package and which rules a change follows. How it works is in the pages at the end.
 
@@ -8,8 +8,8 @@ This file says how to run and test the package and which rules a change follows.
 
 ```bash
 uv run python -m fact.api                               # the API alone; it migrates its database at start
-uv run python -m fact.api.sync                          # the task sync service, until stopped
-uv run python -m fact.api.sync --once --max-seconds 60  # one task sync pass over each project, then exit
+uv run python -m fact.api.foreman                       # the foreman, until stopped
+uv run python -m fact.api.foreman --once --max-seconds 60  # one pass of it over each project, then exit
 uv run fact dev                                         # the whole factory
 ```
 
@@ -69,7 +69,7 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 ### Data
 
 - A new text or JSON column goes in `scrubbed_columns.SCRUBBED`, or in `scrubbed_columns.EXEMPT` with its reason.
-- Every write to runs, steps, notifications, projects or mirrored tasks publishes a change hint through the session class. A task's is sent only for a column in `task_hints.SHOWN`: add there one that a task list or a task's page starts to show. A write to any other table that changes what a page shows hints its run with `events.changed`, since the UI does not poll for it. A bulk `UPDATE` bypasses that, so it names its rows with `events.changed`. One that resolves or changes notifications also calls `push.checks.check_now` with their projects, so people's devices follow.
+- Every write to runs, steps, notifications, projects or mirrored tasks publishes a change hint through the session class. A task's is sent only for a column in `task_hints.SHOWN`: add there one that a task list or a task's page starts to show. A write to any other table that changes what a page shows hints its run with `events.changed`, since the UI does not poll for it. A bulk `UPDATE` bypasses that, so it names its rows with `events.changed`. One that resolves or changes notifications also calls `push_checks.check_now` with their projects, so people's devices follow.
 - A process other than the API that writes those rows builds its sessions on an `events.Forwarder`.
 - A route that inserts a row and returns the first one when its unique key is taken flushes the insert inside the `try`, before any other query: a query flushes the row too, and raises the `IntegrityError` outside it. What only a new row causes comes after that flush. A savepoint publishes change hints before the commit ([how hints are made](../docs/as-built/artifacts-and-streams.md#how-hints-are-made)).
 - Read projects through `fact.api.projects`, never `Settings.projects`.
@@ -78,8 +78,8 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 - An open run is `fact.core.enums.OPEN_RUN_STATUSES`. Which of a task's runs count is one of the two rules of `fact.api.counted_runs`: a run stopped before it started counts for the scheduler, not for a chat.
 - A new table keyed to a project or its runs is added to `project_delete.delete_rows`.
 - A mirror row is deleted only through `mirror.store.delete` or `store.remove`. Nothing sets `runs.task_id` to NULL.
-- fact closes or reopens a mirrored task's row with `row.close(reason, now)` or `row.reopen()`, never field by field: a list of closed tasks orders and filters by `closed_at`, which must move with the state. An issue read from GitHub brings GitHub's own three values (`mirror.save`).
-- A write to a mirrored task's state, labels or links ends with `mirror.derived.refresh` before the commit, given its key and, when its links change or it is deleted, the keys it named (`mirror.links.references`); issues read from GitHub go through `mirror.save.save_issues`, which does it. Nothing recomputes the mirror later, so a write without it leaves other tasks waiting ([task mirror](../docs/as-built/task-mirror.md#what-is-computed)).
+- fact closes or reopens a mirrored task's row with `row.close(reason, now)` or `row.reopen()`, never field by field: a list of closed tasks orders and filters by `closed_at`, which must move with the state. An issue read from GitHub brings GitHub's own three values (`mirror_writes.save`).
+- A write to a mirrored task's state, labels or links ends with `mirror.derived.refresh` before the commit, given its key and, when its links change or it is deleted, the keys it named (`mirror.links.references`); issues read from GitHub go through `mirror_writes.save.save_issues`, which does it. Nothing recomputes the mirror later, so a write without it leaves other tasks waiting ([task mirror](../docs/as-built/task-mirror.md#what-is-computed)).
 - What learns that an issue may have changed puts its key on the to-read list (`mirror.to_read.add`) in the transaction that records how it learnt it, and takes nothing else from the event or listing ([the to-read list](../docs/as-built/task-mirror.md#the-to-read-list)).
 - A mirrored task's links are read with `mirror.links.load_links` before `sub_issues`, `blockers` or `depends_on` are used, or `parent` is set: unread, they raise.
 - The worker never touches the database: it goes through a route.

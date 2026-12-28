@@ -92,8 +92,8 @@ async def fill(session: AsyncSession, run_id: str, found: FoundTask, wf_type: st
 
     One `placed` to wait asks for a slot: no pool has its harnesses, or the one pool it keeps to takes none now.
 
-    `created_at` becomes the start's: the sync leaves a run alone while it may not have reached Temporal yet
-    (`fact.api.sync.closed_runs.GRACE`).
+    `created_at` becomes the start's: the foreman leaves a run alone while it may not have reached Temporal yet
+    (`fact.api.foreman.closed_runs.GRACE`).
     """
     now = utcnow()
     filled = await changed_rows(

@@ -8,16 +8,16 @@ read under its new one; a deleted one is gone from GitHub, so reading it removes
 taken from the payload but which issues to read.
 
 `list_named` runs before the delivery is answered, in the transaction that stores it (`fact.api.routers.github_webhook`),
-so a restart after the answer loses nothing: the sync service reads what is left. `on_issue_event` runs after the answer
+so a restart after the answer loses nothing: the foreman reads what is left. `on_issue_event` runs after the answer
 and reads the list (`fact.api.sync.read_list`), one batch of a repository at a time: a burst of deliveries about the same
 issues is read in a few batches.
 """
 
+from fact.api.foreman.read_and_start import read_and_start
 from fact.api.mirror import to_read
 from fact.api.mirror.compute import labels_name
-from fact.api.mirror.refresh import forget
+from fact.api.mirror_writes.refresh import forget
 from fact.api.scheduler import start_ready
-from fact.api.sync.read_and_start import read_and_start
 from fact.api.sync.read_list import ListReader
 from fact.api.webhooks.payloads import Payload, label_names, named_issues, repository, transferred_away
 from fact.core.github import app as github_app

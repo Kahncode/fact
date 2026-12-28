@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class Deadline:
-    """The pass's time box: `passed` once `seconds` went by since it was made, or once `stopped` (the service stops)."""
+    """The pass's time box: `passed` once `seconds` went by since it was made, or once `stopped` (the foreman stops)."""
 
     def __init__(
         self, seconds: float, clock: Callable[[], float] = time.monotonic, stopped: Callable[[], bool] | None = None

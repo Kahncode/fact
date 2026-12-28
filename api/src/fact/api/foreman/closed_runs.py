@@ -2,14 +2,14 @@
 Record the end of each run the database still shows open whose Temporal workflow already closed.
 
 `Run.record` is best effort: a run whose `record_run_finished` failed ends in Temporal but stays `queued`, `running`
-or `waiting` in the database, holding its pool's slot. Once per sync pass of its project, before its pools are filled, each such run started
+or `waiting` in the database, holding its pool's slot. Once per pass of its project, before its pools are filled, each such run started
 more than `GRACE` ago is described in Temporal, in its project's namespace; a closed workflow is recorded:
 
 - completed: `finished` with the outcome, `end` and outputs of its `RunResult`, `ended_at` its close time;
 - failed, terminated, timed out or canceled: `stopped`, its task held, as a forced stop records a workflow gone from
   Temporal (`fact.api.stopped_run`);
 - not found (Temporal lost or restored older, or past retention): `stopped`, reason `lost`, and its task started again
-  once (`fact.api.sync.lost_runs`).
+  once (`fact.api.foreman.lost_runs`).
 
 Any other error describing it (Temporal unreachable, a refusal, a timeout) leaves the run as it is.
 
@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from fact.api import analytics_runs
+from fact.api.foreman.lost_runs import record_lost
 from fact.api.notification_resolve import run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.run_outputs import outside_repositories, save_output
@@ -29,7 +30,6 @@ from fact.api.run_totals import close_running_steps, lock_run
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
 from fact.api.stopped_run import hold_and_stop
-from fact.api.sync.lost_runs import record_lost
 from fact.api.temporal import connect_temporal, run_client
 from fact.core.enums import OPEN_RUN_STATUSES, RunStatus
 from fact.core.logging import get_logger

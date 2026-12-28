@@ -19,7 +19,7 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   longer ready, or its chat no longer open, by the sweep (`fact.api.chat_open_notifications.resolve_settled`).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
-  wrote it (`fact.api.mirror.save`); a run-less one also once one of the task's runs sends its own.
+  wrote it (`fact.api.mirror_writes.save`); a run-less one also once one of the task's runs sends its own.
 - `task_filed` (a task a run nobody watches filed, `notifications.task_key` the new task's; `fact.api.filed_notifications`):
   the task was triaged: its mirror row turned `fact:ready`, or closed, or a run of it was created.
 - `run_finished`, `step_notice`, `run_failed`, `secret_scrubbed`, `task_filed` and `budget_warning`
@@ -50,7 +50,7 @@ from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.deployment_resolve import ended_by, moved_past, older_of
 from fact.api.events import ChangeType, changed
 from fact.api.project_problem_items import RUNNER_HELD
-from fact.api.push.checks import check_now
+from fact.api.push_checks import check_now
 from fact.api.quiet import is_quiet
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import (

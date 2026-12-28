@@ -7,7 +7,7 @@ factory (`session_factory(engine, session_class(broker))`) collects the runs, st
 data. Bulk `UPDATE`s bypass the ORM's tracking, so their callers name the rows with `changed`. Artifact appends wake
 the output streams watching their key (`touch`).
 
-Writers in another process (the task sync pass, `python -m fact.api.sync`) build their sessions on a `Forwarder`
+Writers in another process (the foreman, `python -m fact.api.foreman`) build their sessions on a `Forwarder`
 instead, which posts what they commit to `POST /api/v1/stream/events` so the API's broker publishes it.
 
 Nothing here is durable: a client that reconnects refetches what it shows, so a lost hint costs nothing.
@@ -20,9 +20,8 @@ from contextlib import contextmanager
 from typing import Any, Protocol, Self
 
 import httpx
-from fact.api import analytics, scrubbing, task_hints
+from fact.api import analytics, push_checks, scrubbing, task_hints
 from fact.api.event_topics import EVERYTHING, ChangeEvent, ChangeType, Scope, Subscription, Topic
-from fact.api.push import checks
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Project, Run, Step
 from fact.core.secrets import Held
@@ -202,12 +201,12 @@ def session_class(broker: Publisher, held: Held | None = None) -> type[Session]:
 
     Its flushes also scrub what agents and people wrote of the secrets the process `held` (`fact.api.scrubbing`), and
     its commits send the product events the transaction captured (`fact.api.analytics`) and write when to look again at
-    what waits on people (`fact.api.push.checks`).
+    what waits on people (`fact.api.push_checks`).
     """
     cls = type("BrokerSession", (Session,), {})
     scrubbing.listen(cls, held or {})
     analytics.listen(cls)
-    checks.listen(cls)
+    push_checks.listen(cls)
     names: dict[int, str] = {}
 
     def before_commit(session: Session) -> None:

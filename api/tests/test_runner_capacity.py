@@ -121,7 +121,7 @@ async def test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_
 
     assert response.status_code == HTTPStatus.OK, response.text
     assert response.json()["woke"] == [POOL]
-    assert len(temporal.started) == 2  # started after the response, with no sync pass  # noqa: PLR2004
+    assert len(temporal.started) == 2  # started after the response, with no foreman pass  # noqa: PLR2004
 
 
 async def test_a_heartbeat_that_keeps_free_slots_wakes_nothing(

@@ -1,5 +1,5 @@
 """
-The task sync records a run whose workflow Temporal no longer has as `stopped` (reason `lost`), and restarts its task.
+The foreman records a run whose workflow Temporal no longer has as `stopped` (reason `lost`), and restarts its task.
 
 acme's issues on pool `local`; Temporal is a fake whose `errors` say what describing a workflow raises.
 """
@@ -9,10 +9,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from fact.api.foreman.lost_runs import LOST_HEADING
 from fact.api.planning_sessions import latest_draft
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.lost_runs import LOST_HEADING
 from fact.core.artifacts import handoff_key
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN

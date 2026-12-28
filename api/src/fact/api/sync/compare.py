@@ -24,8 +24,8 @@ from fact.api.mirror import to_read
 from fact.api.mirror.conflicts import committed
 from fact.api.mirror.graphql import OpenPage, read_open, task_labels
 from fact.api.mirror.repos import link_repos
-from fact.api.mirror.save import Saved, save_issues
 from fact.api.mirror.trust import judge
+from fact.api.mirror_writes.save import Saved, save_issues
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.changes import cursor_of
 from fact.api.sync.github import repo_client

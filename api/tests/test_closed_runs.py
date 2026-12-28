@@ -1,5 +1,5 @@
 """
-The task sync records the end of a run still open in the database whose Temporal workflow already closed.
+The foreman records the end of a run still open in the database whose Temporal workflow already closed.
 
 acme's issues on pool `local`; Temporal is a fake whose `closed` says how each workflow ended (any other is open).
 """
@@ -12,9 +12,9 @@ import pytest
 import temporal_server
 from analytics_stub import StubPostHog
 from fact.api.analytics import AnalyticsEvent
+from fact.api.foreman.closed_runs import record_closed_runs
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
-from fact.api.sync.closed_runs import record_closed_runs
 from fact.core.enums import ChangeSetState, MergeReview, RunOutcome, RunStatus
 from fact.core.models import Notification, Run, RunOutputRow
 from fact.core.run_output_keys import change_set_output

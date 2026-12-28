@@ -2,7 +2,7 @@
 Hydrate: re-read one task and its relations from GitHub in one GraphQL query and write it to the mirror.
 
 A task GitHub no longer has (deleted, or out of the App's reach) leaves the mirror, or stays closed when a run
-references it (`store.remove`). Called through `fact.api.mirror.refresh` after each of fact's write-backs
+references it (`store.remove`). Called through `fact.api.mirror_writes.refresh` after each of fact's write-backs
 (`report_status`, through `POST /api/v1/tasks/{key}/hydrate`) and by `start_next` before it starts an issue
 (`fact.api.scheduler`). What webhooks and the sync find is read in batches instead (`fact.api.sync.read_list`).
 """
@@ -12,8 +12,8 @@ from datetime import UTC, datetime
 from fact.api.human_tasks import notify_due
 from fact.api.mirror.graphql import read_one
 from fact.api.mirror.repos import SyncedRepos, link_repos
-from fact.api.mirror.save import save_issues
 from fact.api.mirror.trust import judge
+from fact.api.mirror_writes.save import save_issues
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.task_mirror_models import MirroredTask

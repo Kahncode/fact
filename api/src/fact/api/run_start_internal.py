@@ -11,8 +11,8 @@ run's branch (`gated_run`).
 
 from dataclasses import replace
 
-from fact.api.mirror.internal import task_of
 from fact.api.mirror.store import find
+from fact.api.mirror_writes.internal import task_of
 from fact.api.project_home import HomeError, project_settings
 from fact.api.project_schedules import read_prompt
 from fact.api.run_start import FoundTask, GatedRun, StartError, run_number

@@ -35,7 +35,7 @@ class PushCheck(Base):
     """
     A moment to look again at what waits: on the people of a project, on one person, or on everyone with a device.
 
-    Written in the transaction of what it is about (`fact.api.push.checks`), so it survives a restart; deleted once done.
+    Written in the transaction of what it is about (`fact.api.push_checks`), so it survives a restart; deleted once done.
     """
 
     __tablename__ = "push_checks"

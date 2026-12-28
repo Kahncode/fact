@@ -104,7 +104,7 @@ def ensure_db_dir(url: URL | str) -> None:
 
 
 # The pooler gives the factory 15 connections in all (`docs/as-built/database.md`, Engine): the API's engine stays at 10,
-# which leaves some for the task sync and a migration.
+# which leaves some for the foreman and a migration.
 POSTGRES_POOL_SIZE, POSTGRES_MAX_OVERFLOW = 5, 5
 
 

@@ -1,8 +1,6 @@
-# ruff: noqa: PLR2004
-import subprocess
+# ruff: noqa: F811, PLR2004 - F811: the fixture imported from supervisor_env by name
 import sys
 import threading
-import time
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -14,29 +12,7 @@ from fact.cli.processes import Child, ChildSpec, RunDir
 from fact.cli.shutdown import stop_recorded
 from fact.cli.supervisor import Changes, DetachError, StopRequestedError, Supervisor, run_all
 from fact.core.process_records import ProcessRecord, find_process, process_alive
-
-SLEEPER = [sys.executable, "-c", "import time; print('up', flush=True); time.sleep(60)"]
-# Exits 0 once its stop file appears, as the API and the worker do.
-GRACEFUL = [
-    sys.executable,
-    "-c",
-    (
-        "import os, pathlib, time\n"
-        "stop = pathlib.Path(os.environ['FACT_STOP_FILE'])\n"
-        "print('ready', flush=True)\n"
-        "while not stop.exists(): time.sleep(0.05)\n"
-        "print('stopped gracefully', flush=True)\n"
-    ),
-]
-
-
-def _sleeper(name: str) -> ChildSpec:
-    return ChildSpec(name, SLEEPER, graceful=False)  # killed, so the tests never wait for a graceful stop
-
-
-@pytest.fixture
-def run_dir(tmp_path: Path) -> RunDir:
-    return RunDir(tmp_path / "run")
+from supervisor_env import GRACEFUL, SLEEPER, run_dir, sleeper  # noqa: F401 - run_dir is a fixture
 
 
 @pytest.fixture
@@ -51,62 +27,6 @@ def started() -> Iterator[list[psutil.Process]]:
 def _wait_exit(child: Child) -> None:
     assert child.popen is not None
     child.popen.wait(timeout=15)
-
-
-def test_a_restarted_supervisor_adopts_the_live_children(run_dir: RunDir) -> None:
-    specs = [_sleeper("a"), _sleeper("b")]
-    first = Supervisor(specs, run_dir)
-    first.start_missing()
-    pids = {name: child.proc.pid for name, child in first.children.items()}
-    procs = [psutil.Process(pid) for pid in pids.values()]
-    assert {n: r.pid for n, r in run_dir.records().items()} == pids
-    # `fact dev` is killed: nothing stops its children; the next one adopts them
-
-    second = Supervisor(specs, run_dir)
-    second.adopt()
-    second.start_missing()
-
-    assert {name: child.proc.pid for name, child in second.children.items()} == pids  # no duplicate started
-    second.stop_all()
-    assert run_dir.records() == {}
-    assert not any(process_alive(proc) for proc in procs)
-
-
-def test_stale_records_are_removed_and_their_process_started_again(run_dir: RunDir) -> None:
-    dead = subprocess.Popen([sys.executable, "-c", "pass"])
-    dead.wait(timeout=15)
-    me = psutil.Process()
-    run_dir.write("a", ProcessRecord("a", "source", dead.pid, time.time(), None, SLEEPER))
-    run_dir.write("b", ProcessRecord("b", "source", me.pid, me.create_time() - 100, None, SLEEPER))  # a reused pid
-    sup = Supervisor([_sleeper("a"), _sleeper("b")], run_dir)
-
-    sup.adopt()
-    assert run_dir.records() == {}
-    sup.start_missing()
-
-    try:
-        assert {c.proc.pid for c in sup.children.values()}.isdisjoint({dead.pid, me.pid})
-        assert set(run_dir.records()) == {"a", "b"}
-    finally:
-        sup.stop_all()
-    assert process_alive(me)  # the process that reused the pid was left alone
-
-
-def test_an_adopted_child_running_another_command_is_replaced(run_dir: RunDir) -> None:
-    old = Supervisor([_sleeper("api")], run_dir)
-    old.start_missing()
-    old_proc = old.children["api"].proc
-    new_spec = replace(_sleeper("api"), argv=[*SLEEPER, "new"], build="abc123")
-    new = Supervisor([new_spec], run_dir)
-
-    new.adopt()
-    new.start_missing()
-
-    try:
-        assert not process_alive(old_proc)  # `adopt` waited for its end
-        assert run_dir.records()["api"].build == "abc123"
-    finally:
-        new.stop_all()
 
 
 def test_a_log_over_the_limit_is_set_aside_at_the_next_start(
@@ -165,7 +85,7 @@ def test_detaching_leaves_every_child_running(run_dir: RunDir, started: list[psu
             msg = "restarting fact dev"
             raise DetachError(msg, 75)
 
-    assert run_all([_sleeper("a"), _sleeper("b")], run_dir, restarter) == 75
+    assert run_all([sleeper("a"), sleeper("b")], run_dir, restarter) == 75
     records = run_dir.records()
     started.extend(psutil.Process(r.pid) for r in records.values())
     assert sorted(records) == ["a", "b"]
@@ -202,7 +122,7 @@ def test_run_all_prefixes_output_and_stops_every_child_on_a_stop_request(
             msg = "upgrade done"
             raise StopRequestedError(msg)
 
-    assert run_all([_sleeper("a"), _sleeper("b")], run_dir, restarter) == 0
+    assert run_all([sleeper("a"), sleeper("b")], run_dir, restarter) == 0
     assert run_dir.records() == {}
     out = capsys.readouterr().out.splitlines()
     assert "a    | up" in out
@@ -217,7 +137,7 @@ def test_a_stop_file_written_by_fact_shutdown_stops_every_child_and_returns_0(
         if log.exists() and "ready" in log.read_text(encoding="utf-8"):
             run_dir.request_stop("worker")
 
-    assert run_all([_sleeper("temporal"), ChildSpec("worker", GRACEFUL)], run_dir, restarter) == 0
+    assert run_all([sleeper("temporal"), ChildSpec("worker", GRACEFUL)], run_dir, restarter) == 0
     assert run_dir.records() == {}
     out = capsys.readouterr().out.splitlines()
     assert "worker   | stopped gracefully" in out
@@ -244,7 +164,7 @@ def test_fact_shutdown_during_a_slow_restarter_is_not_undone(
             shutdown.join(timeout=30)  # the slow restarter: busy until `fact shutdown` is done
             done.set()
 
-    assert run_all([_sleeper("temporal"), ChildSpec("worker", GRACEFUL)], run_dir, restarter) == 0
+    assert run_all([sleeper("temporal"), ChildSpec("worker", GRACEFUL)], run_dir, restarter) == 0
     assert run_dir.records() == {}
     assert capsys.readouterr().out.count("worker   | ready") == 1
 
@@ -254,7 +174,7 @@ def test_ctrl_c_stops_every_child_and_returns_130(run_dir: RunDir) -> None:
         if len(run_dir.records()) == 2:
             raise KeyboardInterrupt
 
-    assert run_all([_sleeper("a"), _sleeper("b")], run_dir, restarter) == 130
+    assert run_all([sleeper("a"), sleeper("b")], run_dir, restarter) == 130
     assert run_dir.records() == {}
 
 
@@ -266,7 +186,7 @@ def test_restarter_replaces_adds_and_retires_children_and_keeps_the_others(run_d
         records = run_dir.records()
         if not kept and len(records) == 2:
             kept.append(records["a"].pid)
-            return Changes(start=[replace(_sleeper("b"), build="new"), _sleeper("c")])
+            return Changes(start=[replace(sleeper("b"), build="new"), sleeper("c")])
         if kept and records.get("b", ProcessRecord("b", "", 0, 0, None, [])).build == "new" and "c" in records:
             assert records["a"].pid == kept[0]  # `a` kept running
             kept.append(records["c"].pid)
@@ -277,7 +197,7 @@ def test_restarter_replaces_adds_and_retires_children_and_keeps_the_others(run_d
             raise KeyboardInterrupt
         return None
 
-    assert run_all([_sleeper("a"), _sleeper("b")], run_dir, restarter) == 130
+    assert run_all([sleeper("a"), sleeper("b")], run_dir, restarter) == 130
     assert not process_alive(stopped[0])
 
 

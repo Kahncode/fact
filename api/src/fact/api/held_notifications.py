@@ -4,7 +4,7 @@ One `task_held` notification for every task held with `fact:needs-human`, howeve
 fact's own holds (a run end, the failure cap, a forced stop) send theirs with the run that held the task. A task can
 also carry the label without fact holding it: the planner creates issues with it, a person adds it by hand, the task
 sync holds one it cannot read the parent or dependency of, or whose text is untrusted. Such a task gets one run-less
-`task_held` (its `task_key` set, `run_id` None) when the mirror first sees it held (`fact.api.mirror.save`), and
+`task_held` (its `task_key` set, `run_id` None) when the mirror first sees it held (`fact.api.mirror_writes.save`), and
 the task sync's sweep (`notify_held_tasks`) adds it for any held row still without one. A task with an unresolved
 `task_held` (its own or one of its runs'), or with a run in progress (whose end sends its own; a chat's planning run
 does not count, as a chat never releases a hold), or whose latest run a person stopped, gets none. The usual release rules resolve it: the label removed or the issue closed

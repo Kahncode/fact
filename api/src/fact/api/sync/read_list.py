@@ -1,7 +1,7 @@
 """
 Read the to-read list (`fact.api.mirror.to_read`): the issues of one repository, in batches, saved as they are read.
 
-The API reads the repositories of an issue webhook right after its answer (`read_and_start`); the sync service reads what
+The API reads the repositories of an issue webhook right after its answer (`read_and_start`); the foreman reads what
 is left every few seconds (a restart, a failed read), and what its passes put there. All run `read_repo`: while the
 repository has an issue due, it takes the repository's lease (`fact.api.sync.lease`), so one batch of it is read at a
 time across processes, reads up to 100 issues in one GraphQL query, saves what differs with what it moves, and takes them
@@ -27,9 +27,9 @@ from fact.api.mirror.conflicts import committed, is_conflict
 from fact.api.mirror.graphql import BATCH, Wanted, read_batch, read_one
 from fact.api.mirror.issue import Issue
 from fact.api.mirror.repos import SyncedRepos, learn, link_repos, synced_repos
-from fact.api.mirror.save import Saved, save_issues
 from fact.api.mirror.to_read import Listed
 from fact.api.mirror.trust import judge
+from fact.api.mirror_writes.save import Saved, save_issues
 from fact.api.projects import registry
 from fact.api.sync.budget import Budgets
 from fact.api.sync.github import repo_client
@@ -50,7 +50,7 @@ log = get_logger(__name__)
 
 @dataclass(frozen=True)
 class ListReader:
-    """What reading the list works with, the same in the API and the sync service."""
+    """What reading the list works with, the same in the API and the foreman."""
 
     settings: Settings
     sessions: async_sessionmaker[AsyncSession]

@@ -18,8 +18,8 @@ branch checks of each of its repositories whose record is older than its head or
 (`fact.api.project_problem_inbox.keep_soon`: no runner, a pool or the project paused, a default branch red), and frees
 the slot (or the request for one) of every run of its that ended still holding it (`fact.api.slots.free_ended`).
 
-Every step reads that project's rows alone, with the few its tasks name. The sync service runs it as part of
-`fact.api.sync.project_pass.pass_project`, a quiet project's catch-up by itself (`fact.api.sync.catch_up`); both hold
+Every step reads that project's rows alone, with the few its tasks name. The foreman runs it as part of
+`fact.api.foreman.project_pass.pass_project`, a quiet project's catch-up by itself (`fact.api.sync.catch_up`); both hold
 the project meanwhile (`fact.api.sync.hold`).
 
 The changes phase (`fact.api.sync.changes`) and what no event tells (`fact.api.sync.unannounced`) only add to the
@@ -27,7 +27,7 @@ to-read list; the comparison, once a day per repository (`fact.api.sync.compare`
 adds those GitHub did not list. The pass then reads what is due on the list of those repositories
 (`fact.api.sync.read_list`), so the actions see the mirror current. No closed task is read on a schedule.
 
-Each save writes what differs with what it moves on other tasks, in one transaction (`fact.api.mirror.save`): the pass
+Each save writes what differs with what it moves on other tasks, in one transaction (`fact.api.mirror_writes.save`): the pass
 reads what is due and what changed, never the whole mirror. The time box is checked between pages and batches, so
 a pass may overrun it by one request; what it did not reach, the next pass goes on with (the saved cursors, the
 list). Each step's failure is logged and the pass goes on with the next one.

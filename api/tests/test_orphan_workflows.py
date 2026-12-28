@@ -1,4 +1,4 @@
-"""The task sync terminates each open workflow over 5 minutes old that no run row holds, never `fire_schedule`."""
+"""The foreman terminates each open workflow over 5 minutes old that no run row holds, never `fire_schedule`."""
 
 import re
 from collections.abc import AsyncIterator, Iterator
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 import temporal_server
-from fact.api.sync.orphans import ORPHAN, terminate_orphans
+from fact.api.foreman.orphans import ORPHAN, terminate_orphans
 from fact.core.activity_contract import FIRE_SCHEDULE
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
@@ -36,7 +36,7 @@ class _Connection:
 
 class _Listed:
     """
-    The real client, but its listing answers the sync's query from the workflows the test started.
+    The real client, but its listing answers the foreman's query from the workflows the test started.
 
     Temporal's listing reads its visibility store, which a dev server writes asynchronously after a start, with no event
     to wait for: a listing right after `start_workflow` misses it. Describing a workflow reads it at once.
@@ -53,9 +53,9 @@ class _Listed:
         return self
 
     async def list_workflows(self, query: str) -> AsyncIterator[WorkflowExecution]:
-        """Yield the started workflows the sync's query matches; any other query fails the test."""
+        """Yield the started workflows the foreman's query matches; any other query fails the test."""
         match = QUERY.fullmatch(query)
-        assert match is not None, f"the sync's query changed: {query}"
+        assert match is not None, f"the foreman's query changed: {query}"
         before = datetime.fromisoformat(match["before"])
         for handle in self.started:
             execution = await handle.describe()

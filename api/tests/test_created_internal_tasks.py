@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror import store
-from fact.api.mirror.internal import internal_source
+from fact.api.mirror_writes.internal import internal_source
 from fact.core.artifacts import handoff_key
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI

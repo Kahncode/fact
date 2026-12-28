@@ -4,7 +4,7 @@ Complete the starts that waited for a runner to serve their project (`fact.api.w
 `start_next` calls it under the project's lease, before it grants a slot or starts a new task, so once per project at
 a time: a person started these, so neither a pause nor a pool's cap holds them. It runs again whenever `start_next`
 does: right after the start, as the project's version is made current on a runner (`routers/route_holds.py`), as a
-runner's capacity comes back, and at the end of each sync pass. Nothing is kept in the process.
+runner's capacity comes back, and at the end of each foreman pass. Nothing is kept in the process.
 """
 
 from http import HTTPStatus

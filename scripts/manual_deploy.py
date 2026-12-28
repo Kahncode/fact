@@ -5,9 +5,9 @@ Deploy a commit of `main` a person names, an older one included: the `Deploy` wo
         [--allow-api-compat-change] [--chosen]
 
 CI's deploy (`scripts/railway_deploy.py`) only ever moves forward; this is the way back, the way to deploy a commit
-that kept the version, and the hourly deploy's (`--chosen`). It deploys the same services the same way (`api` and `sync`, the others when their image
-changed), waits until the API runs the commit, and sets Supabase's sign-in emails to the commit's, also when the API
-already runs it, so running a failed deploy again finishes it. Like CI's, a deploy that
+that kept the version, and the hourly deploy's (`--chosen`). It deploys the same services the same way (`api`, and the others when their image
+changed), waits until the API runs the commit, then deploys `foreman` and sets Supabase's sign-in emails to the
+commit's, both also when the API already runs it, so running a failed deploy again finishes it. Like CI's, a deploy that
 moves forward applies the commit's `.railway/` first (`railway_deploy.put_in_place`); one that goes back never does.
 
 It refuses a commit that is not on `main`, one whose CI on `main` was not green (a push of only docs has none), one
@@ -40,7 +40,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import railway_config
 import railway_deploy
-import supabase_deploy
 from deploy_repository import git
 
 MIGRATIONS = "core/migrations/versions"
@@ -118,8 +117,8 @@ def main(args: list[str]) -> int:
         )
         return 0
     if deployed == commit:
-        print(f"manual_deploy: the API already runs {commit}; setting its emails")
-        return supabase_deploy.send_emails(commit)
+        print(f"manual_deploy: the API already runs {commit}; deploying the foreman and setting its emails")
+        return railway_deploy.finish(commit)
     if not passed_ci(commit):
         return refuse([f"CI on main was not green for {commit}, or never ran"])
     if deployed is None:

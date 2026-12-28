@@ -168,7 +168,7 @@ class FakeTemporal(FakeSchedules, FakeRoute):
         return _nothing()
 
     def list_workflows(self, query: str | None = None) -> AsyncIterator[object]:  # noqa: ARG002
-        """No open workflow: the task sync finds no orphan."""
+        """No open workflow: the foreman finds no orphan."""
         return _nothing()
 
 

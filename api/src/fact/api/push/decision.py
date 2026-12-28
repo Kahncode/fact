@@ -12,8 +12,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from fact.api.push.checks import WAITS_FOR
 from fact.api.push.waiting import Waiting
+from fact.api.push_checks import WAITS_FOR
 
 NAMED = 5  # the things the notification names; it counts the others
 LINE_CHARS = 120  # of each: a push service takes 4 KB in all

@@ -38,7 +38,9 @@ from fact.core.settings import Settings
 CHECK_INTERVAL_S = 15.0
 
 WorkerSpec = Callable[[Path, Generation], ChildSpec]  # (its pin's checkout, generation) to its runner's command
-ApiSpec = Callable[[Path], list[ChildSpec]]  # a pin's checkout to the API's command and those that follow it (the sync)
+ApiSpec = Callable[
+    [Path], list[ChildSpec]
+]  # a pin's checkout to the API's command and those that follow it (the foreman)
 InUse = Callable[[Sequence[Version]], InUseAnswer]
 
 
@@ -116,7 +118,7 @@ class Generations:
 
     def add(self, checkout: Path) -> list[ChildSpec]:
         """
-        Record a new generation of `checkout` and return its workers, after the API (and the task sync) when it runs another pin.
+        Record a new generation of `checkout` and return its workers, after the API (and the foreman) when it runs another pin.
 
         Without `api_spec` (`fact runner`: the API runs elsewhere and leads) only the runner.
         """

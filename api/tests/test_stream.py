@@ -190,7 +190,7 @@ async def test_a_stream_without_a_topic_or_with_an_unknown_one_is_refused(app: F
 async def test_a_write_from_another_process_is_forwarded_to_the_stream(app: FastAPI, client: AsyncClient) -> None:
     run, _ = await _run_and_step(client)
     async with open_stream(app, "/api/v1/stream?topic=project:fact") as stream:
-        async with Forwarder(client) as forwarder:  # what the task sync pass builds its sessions on
+        async with Forwarder(client) as forwarder:  # what the foreman builds its sessions on
             sessions = session_factory(app.state.engine, session_class(forwarder))
             async with sessions() as session:
                 row = await session.get(Run, run["id"])

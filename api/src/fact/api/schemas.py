@@ -53,7 +53,7 @@ class ProjectOut(BaseModel):
     home_repo: str
     path: str | None = None  # its local checkout, absolute; None without one
     repositories: list[RepositoryOut]
-    # `onboarding` (a name and a home: the worker loads none of it, the scheduler and the task sync skip it) or `active`
+    # `onboarding` (a name and a home: the worker loads none of it, the scheduler and the foreman skip it) or `active`
     status: Literal["onboarding", "active"] = "active"
     paused: bool = False  # the scheduler starts none of its tasks (Run now still does)
     quiet: bool = False  # paused with no run or chat open: neither synced nor served by its runners (`fact.api.quiet`)
@@ -71,7 +71,7 @@ class ProjectOut(BaseModel):
     starved: bool = False
     # None while GitHub webhooks are off: the worker then asks each home with `git ls-remote` every config round
     config_pushes: ConfigPushes | None = None
-    # its first sync is asked for and not done yet: the sync service has not read its GitHub issues whole
+    # its first sync is asked for and not done yet: the foreman has not read its GitHub issues whole
     # (`fact.api.sync.first_sync`); never for a project with fact's own tasks
     first_sync_requested: bool = False
 

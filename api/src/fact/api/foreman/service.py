@@ -1,16 +1,16 @@
 """
-The task sync service: a pass over each project when it is due, a few at once, until asked to stop.
+The foreman's loop: a pass over each project when it is due, a few at once, until asked to stop.
 
-Every `task_sync.look_seconds` one query says whether there is anything to do (`fact.api.sync.due.look`): a project due,
+Every `foreman.look_seconds` one query says whether there is anything to do (`fact.api.sync.due.look`): a project due,
 an issue left on the to-read list (what the API answered a webhook for and did not read before a restart, and failed
 reads due again: `fact.api.sync.read_list`), or a check on people's devices (`fact.api.push`; the API has no timers, so it
 is looked for here, and the API sends). Finding nothing, it locks and writes nothing. It takes the projects due (`fact.api.sync.hold`), those going live first,
-then the ones due the longest, `task_sync.passes_at_once` at a time; the projects going live have as many places of
+then the ones due the longest, `foreman.passes_at_once` at a time; the projects going live have as many places of
 their own, so a first sync never waits for the others' passes. A pass that ends makes it look again at once.
 
-Taking a project sets when it is due next: `interval` after now, give or take `task_sync.interval_jitter` of it at
-random, so projects due together do not stay together. A pass (`fact.api.sync.project_pass`) that its time box cut, or a
-stop of the service, leaves its project due at once; one whose process died does too, once its hold expires; a first
+Taking a project sets when it is due next: `interval` after now, give or take `foreman.interval_jitter` of it at
+random, so projects due together do not stay together. A pass (`fact.api.foreman.project_pass`) that its time box cut, or a
+stop of the foreman, leaves its project due at once; one whose process died does too, once its hold expires; a first
 sync that failed is due after its growing wait. An exception ends that project's pass alone, is logged at error level
 (so reported), and its next pass comes on the interval. Two passes over one project never overlap, whichever instance
 runs them.
@@ -30,13 +30,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import httpx
+from fact.api.foreman.project_pass import pass_project
+from fact.api.foreman.read_and_start import read_left
 from fact.api.sync.budget import Deadline
 from fact.api.sync.daily import run_daily
 from fact.api.sync.due import DueProject, awake_projects, due_projects, is_due, look
 from fact.api.sync.first_sync import failed
 from fact.api.sync.hold import Hold
-from fact.api.sync.project_pass import pass_project
-from fact.api.sync.read_and_start import read_left
 from fact.api.sync.read_list import ListReader
 from fact.api.sync.renewal import LostHoldError
 from fact.api.sync.run import SyncReport
@@ -52,7 +52,7 @@ PUSH_TIMEOUT_S = 60.0  # the API sends before it answers
 PUSH_PATH = "/api/v1/push/deliveries"
 GRACE_S = 10.0  # how long a stop waits for the passes to end before cancelling them
 DAILY_RETRY_S = 300.0  # how soon the day's work is tried again after a failure
-TRACED = "project pass"  # the one trace this process starts (`fact.api.sync.__main__`)
+TRACED = "project pass"  # the one trace this process starts (`fact.api.foreman.__main__`)
 
 
 def _now() -> datetime:
@@ -79,7 +79,7 @@ class Service:
 
     def next_due(self) -> datetime:
         """Return when a project whose pass starts now is due again."""
-        share = 1 + self.state.settings.task_sync.interval_jitter * self.spread()
+        share = 1 + self.state.settings.foreman.interval_jitter * self.spread()
         return self.clock() + timedelta(seconds=self.interval * share)
 
 
@@ -106,12 +106,12 @@ async def _pass_and_free(svc: Service, hold: Hold) -> None:
         await hold.release(due_at=svc.clock())
         raise
     except Exception as exc:
-        log.exception("task_sync_pass_failed", project=hold.name)
+        log.exception("foreman_pass_failed", project=hold.name)
         due_at = await _first_sync_failed(svc, hold.name, repr(exc))
     try:
         await hold.release(due_at=due_at)
     except Exception:  # the database cannot be reached: the hold expires, and the project is due
-        log.exception("task_sync_release_failed", project=hold.name)
+        log.exception("foreman_release_failed", project=hold.name)
 
 
 async def _first_sync_failed(svc: Service, project: str, why: str) -> datetime | None:
@@ -120,7 +120,7 @@ async def _first_sync_failed(svc: Service, project: str, why: str) -> datetime |
         async with svc.state.sessions() as session:
             return await failed(session, project, svc.state.settings.task_sync, svc.clock(), why)
     except Exception:
-        log.exception("task_sync_service_failed", project=project)
+        log.exception("foreman_failed", project=project)
         return None
 
 
@@ -136,7 +136,7 @@ async def _ask_for_push(svc: Service, report: SyncReport) -> None:
 
 async def start_due(svc: Service) -> None:
     """Take the projects due that have a place, and start their passes."""
-    at_once = svc.state.settings.task_sync.passes_at_once
+    at_once = svc.state.settings.foreman.passes_at_once
     new = sum(project.new for project in svc.passes.values())
     free = 2 * at_once - len(svc.passes)
     others = at_once - (len(svc.passes) - new)  # places left to the projects that are not new
@@ -189,15 +189,15 @@ async def look_once(svc: Service) -> None:
 
 
 async def _look_until_stopped(svc: Service) -> None:
-    """Look every `look_seconds`, and as soon as a pass ends, until the service stops; then let the passes end."""
+    """Look every `look_seconds`, and as soon as a pass ends, until the foreman stops; then let the passes end."""
     stopping = asyncio.ensure_future(svc.stop.wait())
     try:
         while not svc.stop.is_set():
             try:
                 await look_once(svc)
-            except Exception:  # the database cannot be reached, say: the service stays up
-                log.exception("task_sync_service_failed")
-            wait = svc.state.settings.task_sync.look_seconds
+            except Exception:  # the database cannot be reached, say: the foreman stays up
+                log.exception("foreman_failed")
+            wait = svc.state.settings.foreman.look_seconds
             await asyncio.wait({stopping, *svc.passes}, timeout=wait, return_when=asyncio.FIRST_COMPLETED)
             for ended in [each for each in svc.passes if each.done()]:
                 del svc.passes[ended]
@@ -224,12 +224,12 @@ async def _sleep(stop: asyncio.Event, seconds: float) -> None:
 
 
 async def daily_work(svc: Service) -> None:
-    """Do the work that is about no project once a day, until the service stops."""
+    """Do the work that is about no project once a day, until the foreman stops."""
     while not svc.stop.is_set():
         try:
             wait = (await run_daily(svc.state, svc.clock(), svc.stop.is_set)).total_seconds()
         except Exception:
-            log.exception("task_sync_daily_failed")
+            log.exception("foreman_daily_failed")
             wait = DAILY_RETRY_S
         await _sleep(svc.stop, wait)
 
@@ -241,7 +241,7 @@ async def serve(svc: Service, grace: float = GRACE_S) -> None:
     try:
         await asyncio.wait({work, stopping}, return_when=asyncio.FIRST_COMPLETED)
         if not work.done():
-            log.info("task_sync_stopping")
+            log.info("foreman_stopping")
             await asyncio.wait({work}, timeout=grace)
         if not work.done():
             work.cancel()
@@ -253,13 +253,13 @@ async def serve(svc: Service, grace: float = GRACE_S) -> None:
 
 async def pass_all(svc: Service) -> bool:
     """Give every project that is not quiet one pass, due or not, a few at once; False when another pass held one."""
-    places = asyncio.Semaphore(svc.state.settings.task_sync.passes_at_once)
+    places = asyncio.Semaphore(svc.state.settings.foreman.passes_at_once)
 
     async def one(name: str) -> bool:
         async with places:
             hold = Hold(svc.state.sessions, name, svc.clock)
             if not await hold.take(next_due=svc.next_due()):
-                log.warning("task_sync_project_held", project=name)
+                log.warning("foreman_project_held", project=name)
                 return False
             await run_pass(svc, hold)
             return True
@@ -271,7 +271,7 @@ async def pass_all(svc: Service) -> bool:
 
 def _log_report(project: str, report: SyncReport) -> None:
     log.info(
-        "task_sync_done",
+        "foreman_pass_done",
         project=project,
         finished=report.finished,
         repos=[(c.repo, c.issues, c.not_modified) for c in report.changes],

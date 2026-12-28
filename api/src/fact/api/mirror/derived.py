@@ -3,7 +3,7 @@ Keep what the mirror computes of its rows (`fact.api.mirror.compute`) in step wi
 
 `settle` recomputes the rows a change can move (`fact.api.mirror.affected`), and drops the minimal rows whose last
 reference went, unless a run uses them. Every write to the mirror ends with it before its commit: a save of issues read
-from GitHub (`fact.api.mirror.save`), and through `refresh` an internal task's, a project's schedule files, a parent the
+from GitHub (`fact.api.mirror_writes.save`), and through `refresh` an internal task's, a project's schedule files, a parent the
 sync closes, a forgotten issue, a project's deletion. Its cost follows the rows linked to the change, never the size of
 the mirror, which keeps every closed task of every project: nothing recomputes the whole of it.
 """

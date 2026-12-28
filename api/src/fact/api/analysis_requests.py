@@ -14,10 +14,10 @@ A comparison's report is asked for by the comparison itself as it finishes (`fac
 transaction that ends it, so once), or by a person for one that ended otherwise. It waits for the comparison's runs still
 going and those its scorers have left to score, then starts as an experiment's does.
 
-The cron is read at each sync pass of the project (`start_due_analyses`): it asks when it fired since the experiment's last
+The cron is read at each foreman pass over the project (`start_due_analyses`): it asks when it fired since the experiment's last
 analysis, or since its first exposure when it has none. Its analysis is the scheduler's start.
 
-`start_scored` runs whenever a run of the project ends, before its slot is filled, and at each sync pass of the project, which
+`start_scored` runs whenever a run of the project ends, before its slot is filled, and at each foreman pass over the project, which
 makes up for a restart of the API, a scorer deleted or held meanwhile, and a start refused. One analysis of an
 experiment, or of a comparison, is asked for at a time: 409 while its scoring or its run is going, the first kept by a unique index.
 """

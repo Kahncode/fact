@@ -44,6 +44,7 @@ class ChildSpec:
     # called just before each start, its variables added to `env`; None: not ready, asked again a little later
     # (`fact dev`'s runner waits for a pool and its token, `fact.cli.dev_runner`)
     prepare: Callable[[], dict[str, str] | None] | None = field(default=None, compare=False, repr=False)
+    replaces: str | None = None  # the name an older `fact dev` recorded it under: that process is stopped at adoption
 
 
 class RunDir:

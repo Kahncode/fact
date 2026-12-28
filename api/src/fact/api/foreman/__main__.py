@@ -1,8 +1,8 @@
 """
-`python -m fact.api.sync`: the task sync service, up until it is stopped (`fact.api.sync.service`).
+`python -m fact.api.foreman`: the foreman, fact's always-on service, up until it is stopped (`fact.api.foreman.service`).
 
-It gives each project a pass every `--interval-seconds` (default `task_sync.interval_seconds`) within `--max-seconds`
-(default `task_sync.max_seconds`), a few at once, and the projects going live theirs at once. `--once` gives every
+It gives each project a pass every `--interval-seconds` (default `foreman.interval_seconds`) within `--max-seconds`
+(default `foreman.max_seconds`), a few at once, and the projects going live theirs at once. `--once` gives every
 project that is not quiet one pass now, due or not, and exits (1 when another process was passing one): for tests and a
 run by hand.
 
@@ -22,7 +22,7 @@ import httpx
 from fact.api import analytics
 from fact.api.auth import url_signer
 from fact.api.events import Forwarder, session_class
-from fact.api.sync.service import TRACED, Service, pass_all, serve
+from fact.api.foreman.service import TRACED, Service, pass_all, serve
 from fact.api.temporal import TemporalConnection
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.error_reports import report_errors
@@ -43,12 +43,12 @@ _watches: set[asyncio.Task[None]] = set()  # keeps the stop file's watch referen
 
 
 def _args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="python -m fact.api.sync", description=__doc__)
-    parser.add_argument("--max-seconds", type=float, help="a pass's time box (default: task_sync.max_seconds)")
+    parser = argparse.ArgumentParser(prog="python -m fact.api.foreman", description=__doc__)
+    parser.add_argument("--max-seconds", type=float, help="a pass's time box (default: foreman.max_seconds)")
     parser.add_argument(
         "--interval-seconds",
         type=float,
-        help="from a project's pass to its next (default: task_sync.interval_seconds)",
+        help="from a project's pass to its next (default: foreman.interval_seconds)",
     )
     parser.add_argument("--once", action="store_true", help="give every project one pass now and exit")
     return parser.parse_args(argv)
@@ -71,12 +71,12 @@ def _state(settings: Settings, engine: AsyncEngine, forwarder: Forwarder) -> Sta
 @asynccontextmanager
 async def _service(settings: Settings, args: argparse.Namespace) -> AsyncGenerator[Service]:
     """Build the service on its own engine and its forwarder of change hints to the API."""
-    log = get_logger("fact.api.sync")
+    log = get_logger("fact.api.foreman")
     app: GitHubApp | None
     try:
         app = github_app.shared_app(settings)
     except GitHubAppConfigError as exc:  # issues cannot be read; schedules still can
-        log.warning("task_sync_without_github", error=str(exc))
+        log.warning("foreman_without_github", error=str(exc))
         app = None
     engine = create_engine(database_url(settings))
     try:
@@ -88,8 +88,8 @@ async def _service(settings: Settings, args: argparse.Namespace) -> AsyncGenerat
             ) as client,
             Forwarder(client) as forwarder,
         ):
-            interval = args.interval_seconds or settings.task_sync.interval_seconds
-            box = args.max_seconds or settings.task_sync.max_seconds
+            interval = args.interval_seconds or settings.foreman.interval_seconds
+            box = args.max_seconds or settings.foreman.max_seconds
             yield Service(_state(settings, engine, forwarder), app, interval, box, api=client)
     finally:
         await engine.dispose()

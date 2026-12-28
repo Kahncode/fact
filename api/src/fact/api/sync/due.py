@@ -1,5 +1,5 @@
 """
-Which projects are due for a sync pass (`docs/spec/task-mirror.md`, The sync job), read from `projects` each time.
+Which projects are due for a sync pass (`docs/spec/task-mirror.md`, The foreman), read from `projects` each time.
 
 A project is due once `sync_due_at` passed, or when its last pass never ended (its holder is dead), unless a live pass
 holds it or it is quiet (`fact.api.quiet`): that one's due time stays, so it gets a pass once it wakes. A project going
@@ -19,7 +19,7 @@ from fact.core.task_mirror_models import TaskToRead
 from sqlalchemy import ColumnElement, and_, case, exists, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-LATE_AFTER = timedelta(minutes=30)  # past due by more: the service is not passing projects
+LATE_AFTER = timedelta(minutes=30)  # past due by more: the foreman is not passing projects
 
 
 def is_due(now: datetime) -> ColumnElement[bool]:
@@ -38,7 +38,7 @@ class Found:
 
     project: bool  # a project is due
     listed: bool  # an issue on the to-read list is (`fact.api.mirror.to_read`)
-    push: bool  # a check on people's devices is (`fact.api.push.checks`)
+    push: bool  # a check on people's devices is (`fact.api.push_checks`)
 
 
 async def look(session: AsyncSession, now: datetime) -> Found:

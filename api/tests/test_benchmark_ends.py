@@ -20,8 +20,8 @@ from benchmark_env import (
     settings,  # noqa: F401 - fixture
     temporal,  # noqa: F401 - fixture
 )
+from fact.api.foreman.closed_runs import record_closed_runs
 from fact.api.mirror import store
-from fact.api.sync.closed_runs import record_closed_runs
 from fact.core.enums import RunOutcome
 from fact.core.models import Run
 from fact.core.recovery_models import LostRun

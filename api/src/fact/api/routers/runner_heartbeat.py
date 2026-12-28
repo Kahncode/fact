@@ -6,7 +6,7 @@ and, for each pool it serves, its machine's slots and how many are free, the ids
 and how each harness the machine runs signs in (`subscription`, `api key` or `missing`, never a value): no usage, as usage pauses
 a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses`). The API keeps it
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
-some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass. It does the
+some now), calls `start_ready` after the response, so the next task starts without waiting for a foreman pass. It does the
 same for a hold that ended by itself since the last heartbeat (`_holds_ended`): a pool's pause at its time, a project's
 daily budget at 00:00 UTC; and when what the machine signs in with changes, as a run may wait for a pool that has its
 harness (`fact.core.pool_choice`). For each pool this

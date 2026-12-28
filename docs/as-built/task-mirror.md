@@ -48,7 +48,7 @@ The scheduler and the Tasks page read only the rows they need too ([scheduler](s
 
 ## Saving issues
 
-`save_issues` (`api/src/fact/api/mirror/save.py`) writes issues read from GitHub, one or a batch: a hydrate, a write-through, the to-read list and the comparison all use it.
+`save_issues` (`api/src/fact/api/mirror_writes/save.py`) writes issues read from GitHub, one or a batch: a hydrate, a write-through, the to-read list and the comparison all use it.
 
 - It reads the batch's rows, the rows they name and the batch's links in a few queries, however large the batch, and writes only the rows and links that differ.
 - What it wrote is marked as read (`synced_at`) in one statement. A hydrate marks an unchanged row too, so a task's page knows how fresh it is; the list and the comparison write nothing for one.
@@ -80,7 +80,7 @@ Hydrating is also what the scheduler's re-read of a candidate and a person's act
 
 A hydrate that meets another writer of the same rows reads the issue again and writes it over theirs, at most 3 times in all, then fails. That writer is the sync inserting the same new row (an `IntegrityError`) or, on Postgres, writing the same rows in another order (a deadlock, SQLSTATE `40P01`, which Postgres ends one of the two transactions on). Both are *write conflicts* (`fact.api.mirror.conflicts`); any other database error, a lost connection included, is raised at once.
 
-**A label change whose hydrate fails.** A person's change of a task's labels on its page (`PATCH .../labels`) is on GitHub before the hydrate reads it back. If that read fails, `write_labels` (`api/src/fact/api/mirror/label_write.py`) writes the change to the row itself, and puts the issue on the to-read list for the rest; the project's pool is then filled, as after a hydrate. Why: the page reads the row, so it would show the old value again right after the API answered that it saved the new one.
+**A label change whose hydrate fails.** A person's change of a task's labels on its page (`PATCH .../labels`) is on GitHub before the hydrate reads it back. If that read fails, `write_labels` (`api/src/fact/api/mirror_writes/label_write.py`) writes the change to the row itself, and puts the issue on the to-read list for the rest; the project's pool is then filled, as after a hydrate. Why: the page reads the row, so it would show the old value again right after the API answered that it saved the new one.
 
 The worker never touches the database. It calls this route after its write-backs.
 
@@ -89,7 +89,7 @@ The worker never touches the database. It calls this route after its write-backs
 Whatever learns that an issue may have changed puts its key on `tasks_to_read` (`fact.api.mirror.to_read`), in the transaction that records how it learnt it: an issue webhook with its delivery, the changes phase with its cursor, the comparison with its place, a [label change whose hydrate failed](#hydrating-one-task) with the row it writes. `read_repo` (`fact.api.sync.read_list`) reads it, for all of these:
 
 - the API, after it answered an issue webhook, for the repositories the event names;
-- the sync service, every 5 seconds, whatever is due: what a restart or a failure left;
+- the foreman, every 5 seconds, whatever is due: what a restart or a failure left;
 - a pass, before its actions, and a first sync, before it ends.
 
 It reads up to 100 issues of one repository in one GraphQL query, with no transaction open while GitHub answers, then saves them and takes them off the list in one transaction. After each batch the pools of the projects it changed are filled; a pass leaves that to its last phase.
@@ -100,7 +100,7 @@ It reads up to 100 issues of one repository in one GraphQL query, with no transa
 
 **Failures.** A failed read puts its issues off by 30 seconds, doubled at each failure, at most an hour, and ends the reading of that repository until the next look. Adding the issue again makes it due at once. An issue that failed 3 times is read alone, so it holds no other back.
 
-**Rate budget.** The sync service leaves a repository whose GraphQL budget is under `task_sync.rate_floor`. The API reads after a webhook whatever is left of it.
+**Rate budget.** The foreman leaves a repository whose GraphQL budget is under `task_sync.rate_floor`. The API reads after a webhook whatever is left of it.
 
 **Gone.** An issue a batch did not return is read again alone, and leaves the mirror only when GitHub confirms it is gone or moved to another key. A repository the token cannot see is a failed read, not its issues gone.
 
@@ -108,13 +108,15 @@ It reads up to 100 issues of one repository in one GraphQL query, with no transa
 
 **Conflicts.** A batch that meets a write conflict is saved again, 3 times in all, then issue by issue, each 3 times. An issue that conflicts even so is logged as `tasks_to_read_conflict` and put off.
 
-## The task sync
+## The foreman
 
-`python -m fact.api.sync` is a service that stays up (`api/src/fact/api/sync/service.py`). It gives each project a pass of its own (`fact.api.sync.project_pass`), which reads that project's rows alone, with the few its tasks name.
+`python -m fact.api.foreman` is the service that stays up (`api/src/fact/api/foreman/service.py`). It gives each project a pass of its own (`fact.api.foreman.project_pass`), which reads that project's rows alone, with the few its tasks name.
 
-A project keeps on its row when it is due (`projects.sync_due_at`, indexed; none means at once). Taking a project sets its next pass an hour after this one's start (`task_sync.interval_seconds`), give or take up to 8% of it at random (`task_sync.interval_jitter`), so projects due together drift apart.
+A pass runs the task sync (`fact.api.sync`), the reading, then closes and restarts runs and starts the next ones. The foreman uses the sync, never the other way: a start by hand runs the sync too, to [catch a quiet project up](#quiet-projects), so the sync imports nothing that starts a run. An import-linter contract in `pyproject.toml` holds it.
 
-The service passes over 3 projects at once (`task_sync.passes_at_once`), the one due the longest first. A project going live, or one no pass ever read, comes before all others and has 3 places of its own, so it never waits for the others' passes. A pass has 10 minutes (`task_sync.max_seconds`).
+A project keeps on its row when it is due (`projects.sync_due_at`, indexed; none means at once). Taking a project sets its next pass an hour after this one's start (`foreman.interval_seconds`), give or take up to 8% of it at random (`foreman.interval_jitter`), so projects due together drift apart.
+
+The foreman passes over 3 projects at once (`foreman.passes_at_once`), the one due the longest first. A project going live, or one no pass ever read, comes before all others and has 3 places of its own, so it never waits for the others' passes. A pass has 10 minutes (`foreman.max_seconds`).
 
 A project never gets two passes at once, even while a deploy runs two instances. A pass holds its project (`sync_holder` and `sync_expires_at` on the row, `fact.api.sync.hold`), taken in one `UPDATE ... WHERE` it is free or its hold expired. The hold is renewed every 20 seconds and expires 90 seconds after its holder stopped renewing it; the project is then due.
 
@@ -123,18 +125,18 @@ How a pass ends decides when the project is due next:
 | The pass | The project is due |
 | --- | --- |
 | ends | at the time set at its start |
-| is cut by its time box or by a stop of the service | at once |
+| is cut by its time box or by a stop of the foreman | at once |
 | dies with its process | once its hold expires |
 | raises | at the time set at its start, the error logged at error level, so reported |
 | fails a first sync | after the [growing wait](#the-first-sync) |
 
 A failing or slow project therefore takes one place and delays no other.
 
-Every 5 seconds (`task_sync.look_seconds`), and as soon as a pass ends, the service looks for work in one query (`fact.api.sync.due.look`): whether a project is due, an issue is left on the [to-read list](#the-to-read-list), which it then reads beside the passes, or a check on people's devices, which it has the API do ([On a device](gates-and-notifications.md#on-a-device)). Finding nothing, it locks and writes nothing. Each pass that ends asks for a check of its project's people.
+Every 5 seconds (`foreman.look_seconds`), and as soon as a pass ends, the foreman looks for work in one query (`fact.api.sync.due.look`): whether a project is due, an issue is left on the [to-read list](#the-to-read-list), which it then reads beside the passes, or a check on people's devices, which it has the API do ([On a device](gates-and-notifications.md#on-a-device)). Finding nothing, it locks and writes nothing. Each pass that ends asks for a check of its project's people.
 
 On SIGTERM, SIGINT, Windows' SIGBREAK or `fact dev`'s stop file, the time boxes pass at once, so each phase ends at its next check; what is still running 10 seconds later is cancelled.
 
-`fact dev` runs the same service with a pass every 10 minutes and a box of 60 seconds (`task_sync.dev_interval_seconds`, `task_sync.dev_max_seconds`, passed as `--interval-seconds` and `--max-seconds`). `--once` gives every project that is not quiet one pass now, due or not, and exits, with 1 when another process was passing over one.
+`fact dev` runs the foreman with a pass every 10 minutes and a box of 60 seconds (`foreman.dev_interval_seconds`, `foreman.dev_max_seconds`, passed as `--interval-seconds` and `--max-seconds`). `--once` gives every project that is not quiet one pass now, due or not, and exits, with 1 when another process was passing over one.
 
 Work about no project runs once a day on its own (`fact.api.sync.daily`): the old webhook deliveries are deleted, then, on the hosted factory, the files of runs that ended over 30 days ago, every project's, a quiet one's too ([retention](artifacts-and-streams.md#retention)). The `daily` row of `sync_leases` keeps when it last ran, so of two instances one does it. The table's other rows are the to-read list's leases; its `ended_at` and `check_in_id`, and `projects.first_sync_retry_at`, are unused.
 
@@ -166,7 +168,7 @@ A GitHub failure, an error or the rate floor leaves the request and makes the pr
 
 ### Phases
 
-A pass runs these over its project:
+A pass runs these over its project, the first 8 being the task sync (`fact.api.sync.run`):
 
 1. **Schedules**: its `.fact/schedules/`, then Temporal's Schedules ([internal tasks](internal-tasks.md)).
 2. **Changes**: the issues updated since the cursor.
@@ -187,7 +189,7 @@ A [quiet project](scheduler.md#a-quiet-project) is never due, however old its ti
 
 What another project needs is still read. A task repository both use is read in the awake one's pass. An issue in a quiet project's repository is read again in the pass of an awake project whose task names it as its parent, sub-issue or dependency, as that task waits on its state. A repository only quiet projects read is known, so nothing waiting on it is held as unreadable, but it is neither read nor acted on.
 
-A catch-up is one pass over the quiet project (`fact.api.sync.catch_up`). It holds the project like any other, and leaves it due, so it gets a whole pass as soon as it wakes.
+A catch-up is one sync pass over the quiet project (`fact.api.sync.catch_up`), which closes and starts no run. It holds the project like any other, and leaves it due, so it gets a whole pass as soon as it wakes.
 
 ### Changes
 

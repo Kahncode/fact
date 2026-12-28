@@ -6,7 +6,7 @@ How fact's Temporal workers are split into processes, which queue each activity 
 
 The worker package runs as one of two roles, each its own process: `python -m fact.worker --role runner` (what `fact runner` starts) and `--role github-job` ([GitHub runners](github-runners.md)). `--role` is required.
 
-The control plane does no compute and runs no Temporal worker: the API and the task sync only start, signal and read workflows. Every workflow, control activity and workspace runs on a runner of its project. A worker for fact's own work, with the factory's credentials, does not exist: a scheduled task's fire and the restarts after an upgrade are done by the project's runner, through the API.
+The control plane does no compute and runs no Temporal worker: the API and the foreman only start, signal and read workflows. Every workflow, control activity and workspace runs on a runner of its project. A worker for fact's own work, with the factory's credentials, does not exist: a scheduled task's fire and the restarts after an upgrade are done by the project's runner, through the API.
 
 Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md) and [The worker never runs where the agent runs](../adr/2026-11-28-the-worker-never-runs-where-the-agent-runs.md).
 
@@ -114,7 +114,7 @@ A webhook wake ends a wait's sleep early and never changes these intervals. What
 
 A call whose retry would fail the same way fails its activity at once; the rest is left to the retry policy, or skipped by a poll. There is one rule for each side:
 
-- **The factory API** (`worker/src/fact/worker/factory_api.py`): every 4xx is final, 408 and 429 included, since the API gives neither to a worker's calls. A 5xx or a network error is retried. A status with its own meaning is read first, such as the 404 of an internal task whose row is gone.
+- **The factory API** (`worker/src/fact/worker/factory_api.py`): every 4xx but a 429 is final, 408 included, which the API gives to no worker's call. A 429 is retried: Cloudflare, in front of the hosted API, limits the requests of one address on `/api/v1/projects/*`, on paths containing `/stages/` and on `/api/v1/stream` (past 200 in 10 seconds, it answers 429 for 10 seconds), so another process on a runner's address can get a runner's call refused. The activities calling those paths (`read_open_tasks`, `read_started_tasks`, `apply_proposal`) retry for longer than the block. A 5xx or a network error is retried too. A status with its own meaning is read first, such as the 404 of an internal task whose row is gone.
 - **GitHub** (`worker/src/fact/worker/github_errors.py`): 400, 401, 403, 404, 410 and 422 are final. A 403 that is a rate limit (`GitHubError.rate_limited`), a 429, any other status and a 5xx are not. An activity that gives a status its own meaning keeps it, as [reading the branch rules](ci-and-review.md) and a refused merge do.
 
 Why a plain 403 is final: it is a permission refused, which waiting does not grant.

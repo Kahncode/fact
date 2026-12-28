@@ -8,7 +8,7 @@ import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 // A new project's first sync (docs/spec/ui-tasks.md, Tasks): every view says its tasks are being read, in place of
-// its empty state, until the sync service has read them; then the tab updates without a reload.
+// its empty state, until the foreman has read them; then the tab updates without a reload.
 
 const READING = "Reading tasks from GitHub…";
 

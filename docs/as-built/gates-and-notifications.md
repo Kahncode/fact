@@ -141,18 +141,18 @@ A person sees the notifications of their own projects, and a factory admin also 
 
 A person's browser that turned on [Notify this device](web-app.md#notify-this-device) holds one notification of what waits on them. The code is `fact.api.push`; the rules are the spec's ([On a device](../spec/notifications.md#on-a-device)).
 
-**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `checks.ASKING_TYPES`, the projects with a [problem to fix](project-problems.md#homes-row), and the open chats the person wrote in where the agent spoke last. All only in the projects listed for the person where they are at least a member; a factory admin also has the [internal projects](auth.md) and the notifications about no project.
+**What waits** is one function over the state, `waiting.waiting_on`. It reads the unresolved notifications of the types in `push_checks.ASKING_TYPES`, the projects with a [problem to fix](project-problems.md#homes-row), and the open chats the person wrote in where the agent spoke last. All only in the projects listed for the person where they are at least a member; a factory admin also has the [internal projects](auth.md) and the notifications about no project.
 
 A project's problems are one thing, as on Home: the most severe one's headline, opening the project. The device remembers each of them, so a new one alerts again and one that passes does not.
 
 No pause is sent, whoever or whatever set it, nor `budget_warning` and `chat_open`.
 
-**When to look** is a `push_checks` row, written by a session hook in the transaction of what happened (`checks.listen`): a minute after a notification is created, at once when it is resolved or when a chat gets a message. A bulk `UPDATE` bypasses the hook, so its caller names the projects with `checks.check_now`. Two things do the checks due (`delivery.deliver`):
+**When to look** is a `push_checks` row, written by a session hook in the transaction of what happened (`push_checks.listen`): a minute after a notification is created, at once when it is resolved or when a chat gets a message. A bulk `UPDATE` bypasses the hook, so its caller names the projects with `push_checks.check_now`. Two things do the checks due (`delivery.deliver`):
 
 - a background task of the request that recorded a chat's message;
-- the task sync service, which looks every 5 seconds and calls `POST /push/deliveries` when one is due.
+- the foreman, which looks every 5 seconds and calls `POST /push/deliveries` when one is due.
 
-Why the task sync: the API has no timers, and a row outlives a restart of either. Each project's pass also asks for a check of the project's people, for what no event told, such as a role lost.
+Why the foreman: the API has no timers, and a row outlives a restart of either. Each project's pass also asks for a check of the project's people, for what no event told, such as a role lost.
 
 **What a device is sent** compares what waits with the device's row (`decision.decide`):
 
