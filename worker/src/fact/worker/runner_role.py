@@ -219,7 +219,7 @@ async def _serve_pools(  # noqa: PLR0913
         usage.newest = lambda: still_newest(settings, served)  # a draining generation never reads the endpoint
         control = await run_scoped(stack, settings, http, github=run_github is not None)
         workers = VersionWorkers(clients, settings, http, local, machine_, control, run_github=run_github)
-        advertiser.scripts_missing = workers.scripts_missing
+        advertiser.scripts_missing, advertiser.secrets_missing = workers.scripts_missing, workers.secrets_missing
 
         builtins = await builtin_versions(settings, factory := await factory_sha(), workers, served, refs, pools=pools)
         stack.push_async_callback(builtins.aclose)

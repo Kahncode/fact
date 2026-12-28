@@ -14,6 +14,7 @@ type ProblemType =
   | "pool_paused"
   | "project_paused"
   | "budget_reached"
+  | "sign_ins_differ"
   | "default_branch_red";
 /** The types an Inbox lists; an item's own is any text, since an older row may hold one fact no longer has. */
 export type NotificationType = Exclude<Schemas["NotificationType"], ProblemType>;

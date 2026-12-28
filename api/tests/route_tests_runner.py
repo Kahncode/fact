@@ -70,6 +70,10 @@ RUNNER_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_anothers",
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
+    ("/api/v1/runner/projects/{project}/version-needs", "PUT"): [
+        "test_start_next_harnesses.test_a_slot_asked_back_goes_to_a_pool_with_the_harnesses_of_the_runs_own_version",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
     ("/api/v1/runner/projects/{project}/base-token", "POST"): [
         "test_runner_bases.test_the_home_or_a_base_of_its_own_account_gets_a_read_token_narrowed_to_it",
         "test_runner_bases.test_a_base_of_another_account_or_out_of_the_apps_reach_is_refused",

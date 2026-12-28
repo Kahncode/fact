@@ -18,18 +18,18 @@ Every start takes the task's pending instructions for its next run (`fact.api.ru
 from collections.abc import Sequence
 
 from fact.api import analytics_runs, capacity, run_instructions
-from fact.api.chat_choices import start_pick
 from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases
 from fact.api.forced_starts import with_forced
 from fact.api.notification_resolve import run_created
 from fact.api.quiet import awaits_runner
-from fact.api.route_start import routed_start
+from fact.api.route_start import pin, routed_start
 from fact.api.run_start import FoundTask, workflow_type
 from fact.api.run_start_checks import refuse_dry_restart, release_for_restart
 from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import _route_trigger
 from fact.api.start_launch import Launched, launch
 from fact.api.start_options import RoutedStart, StartOptions
+from fact.api.start_placement import place
 from fact.api.start_pools import Prepared, start_pools
 from fact.api.sync.catch_up import before_start
 from fact.api.temporal import connect_temporal
@@ -70,7 +70,8 @@ class RunStarted(BaseModel):
     workflow_id: str
     workflow_type: str
     project: str
-    # the key of the pool it starts on; None: a restart, which waits for a slot, or a run that waits for a runner
+    # the key of the pool it starts on; None: a restart or a run no pool has the harnesses for, which wait for a slot,
+    # or one that waits for a runner
     pool: str | None = None
     # its project is quiet, or was: the run starts once a runner serves the project again, its workflow ("") known then
     # (for the routes that start it, not in their answer)
@@ -164,15 +165,15 @@ async def _wait_for_runner(state: State, session: AsyncSession, options: StartOp
 
 async def _route(state: State, session: AsyncSession, options: StartOptions, found: FoundTask) -> RoutedStart:
     """
-    Refuse what only shows now, pick the pool and route the task (`fact.api.route_start`), ending the transaction.
+    Refuse what only shows now, route the task (`fact.api.route_start`) and place its run (`fact.api.start_placement`).
 
-    Only a restart removes `fact:needs-human`, the hold its run's stop added (`docs/spec/upgrades.md`).
+    It ends the transaction. Only a restart removes `fact:needs-human`, the hold its run's stop added (`docs/spec/upgrades.md`).
     """
     body, name = options.body, found.ref.name
     await refuse_if_unserved(session, name)
     # after the checks: a refusal needs no Temporal
     client = await connect_temporal(state.temporal, project_namespace(name))
-    found, pool, pin = await routed_start(
+    found, loads, routed = await routed_start(
         state.settings,
         session,
         client,
@@ -180,17 +181,20 @@ async def _route(state: State, session: AsyncSession, options: StartOptions, fou
         scheduled=body.scheduled,
         trigger=_route_trigger(scheduled=body.scheduled, plan=options.plan, restart=options.restart),
         within_cap=body.scheduled or options.dry is not None,
-        prepared=options.prepared,
         waiting=options.waiting,
     )
-    wf_type = workflow_type(found)
-    picked = await start_pick(session, name, wf_type, found.check.task.key, options.choice)
+    placed = await place(session, found, loads, options, routed)
     bases = dry_bases(found, options.dry)
     if options.restart and found.check.task.needs_human:
         await release_for_restart(state.settings, session, found)
     await session.commit()  # no lock is held from here: `_reserve` takes the task's, for its check and insert alone
     return RoutedStart(
-        client=client, found=found, workflow_type=wf_type, pool=pool, pin=pin, picked=picked, bases=bases
+        client=client,
+        found=found,
+        workflow_type=workflow_type(found),
+        placed=placed,
+        pin=pin(found, routed),
+        bases=bases,
     )
 
 
@@ -200,7 +204,7 @@ async def _settle(session: AsyncSession, options: StartOptions, start: RoutedSta
     await run_instructions.take(session, run, launched.given)
     if options.dry is None:  # a dry run leaves a person's notifications alone: no real run of the task happened
         await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
-    analytics_runs.run_started(session, run, start.pool)
+    analytics_runs.run_started(session, run, start.placed.pool)
     await session.commit()
     await _use_free_slot(session, run.pool, options.prepared)
     wf_type = start.workflow_type
@@ -215,6 +219,11 @@ async def _settle(session: AsyncSession, options: StartOptions, start: RoutedSta
 
 
 async def _use_free_slot(session: AsyncSession, pool: str | None, prepared: Prepared | None) -> None:
-    """Count the start against its pool's free slots: not a restart's (no pool until its grant), nor a prepared one's (taken)."""
-    if pool is not None and prepared is None:
+    """
+    Count the start against its pool's free slots.
+
+    Not one that waits for its slot (no pool until its grant), nor one on its prepared session's pool, whose workspace
+    has its slot: a prepared chat whose pick needs another pool takes one there.
+    """
+    if pool is not None and (prepared is None or prepared.pool != pool):
         await capacity.take(session, pool, utcnow())

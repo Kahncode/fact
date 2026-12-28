@@ -1,10 +1,8 @@
 """
 The choices a project version's chats offer (`fact.core.chat_choices`), which the worker reports with the version.
 
-Every `Interactive` step declaring `choices`, by workflow and step, each choice as the picker shows it with the secrets
-it references (names only). A runner also reports which of those secrets its environment lacks
-(`fact.worker.secrets.missing_choice_secrets`): a choice missing its secret is
-shown off, naming the secret.
+Every `Interactive` step declaring `choices`, by workflow and step, each choice as the picker shows it. What each needs
+of a runner pool is reported apart (`fact.worker.version_needs`): a choice no pool can run is shown off.
 """
 
 from collections.abc import Iterable
@@ -17,7 +15,7 @@ from fact.sdk.stages import declarations
 
 
 def version_choices(workflows: Iterable[type[FactWorkflow]]) -> list[StepChoices]:
-    """Return every interactive step's choices of the workflows, by workflow and step, the default first."""
+    """Return every interactive step's choices of the workflows, by workflow and step, as it lists them."""
     found: list[StepChoices] = []
     for cls in workflows:
         for step in declarations(cls):

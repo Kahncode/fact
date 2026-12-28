@@ -9,9 +9,8 @@ from fact.core.settings_sections import ProjectRef
 from fact.core.version import VERSION
 from fact.worker.generation import Refused, load_projects
 from fact.worker.load_errors import git_error
-from fact.worker.loader import load_checkout
 from fact.worker.runners import LocalRunner
-from home_repo import HELLO, HOME, HomeRepo, _project, with_route
+from home_repo import HELLO, HOME, HomeRepo, _project
 
 
 @pytest.fixture
@@ -98,31 +97,3 @@ async def test_a_runner_lacking_a_harness_secret_serves_the_version(
     (version,) = await load_projects(settings, runner, "f" * 40, refs, refused=refused)
 
     assert (version.home_sha, refused) == (sha, [])
-
-
-CHOICES_WORKFLOW = """
-from fact.sdk import Interactive, Workflow, claude_code, codex, workflow
-
-
-@workflow("talk")
-class Talk(Workflow):
-    talk = Interactive("Talk", choices={"Opus": claude_code(model="opus"), "GPT": codex()})
-
-    async def steps(self) -> None:
-        await self.talk()
-"""
-
-
-async def test_a_chat_choice_whose_secret_the_runner_lacks_is_reported(settings: Settings, tmp_path: Path) -> None:
-    checkout = tmp_path / "home é"
-    project = "name: x\nfact: '~" + VERSION + "'\nrepositories: [{full_name: " + HOME + ", role: app}]\n"
-    files = {".fact/project.yaml": project, ".fact/workflows/talk.py": CHOICES_WORKFLOW, ".fact/prompts/talk.md": "x"}
-    for name, text in with_route(files).items():
-        (checkout / name).parent.mkdir(parents=True, exist_ok=True)
-        (checkout / name).write_text(text, encoding="utf-8")
-    shas = ("c" * 40, "b" * 40, "f" * 40)
-
-    held = {"CLAUDE_CODE_OAUTH_TOKEN": "x"}
-    version = await load_checkout(_project(), HOME, checkout, shas, settings, build_sandboxes=False, secrets=held)
-
-    assert version.choices_missing == ("CODEX_API_KEY",)

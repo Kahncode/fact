@@ -18,6 +18,7 @@ from fact.api.mirror.store import find
 from fact.api.run_counts import run_histories
 from fact.api.run_start import active_run_id
 from fact.api.scorer_waits import waiting_runs
+from fact.api.version_needs import task_needs
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkTask
 from fact.core.enums import RunTrigger
 from fact.core.holds import NEEDS_HUMAN
@@ -42,15 +43,22 @@ class MissingPoints:
 async def next_background(settings: Settings, session: AsyncSession, project: str) -> BackgroundRun | None:
     """Return the background run `start_background` would start in `project`, for the preview: it writes nothing."""
     if (scoring := await _next_scoring(session, project, settings.concurrency.max_failed_runs)) is not None:
-        return BackgroundRun(task_key=scoring, trigger=RunTrigger.SCORE)
+        return await _run(session, project, scoring, RunTrigger.SCORE)
     row = await session.scalar(select(Project).where(Project.name == project))
     if row is None:
         return None
     if (compared := await _next_compared(settings, session, row)) is not None:
-        return BackgroundRun(task_key=compared, trigger=RunTrigger.BENCHMARK)
+        return await _run(session, project, compared, RunTrigger.BENCHMARK)
     missing = await missing_points(session, row)
     found = await first_free(session, project, missing.points) if missing is not None else None
-    return BackgroundRun(task_key=found.task_key, trigger=RunTrigger.BENCHMARK) if found is not None else None
+    return await _run(session, project, found.task_key, RunTrigger.BENCHMARK) if found is not None else None
+
+
+async def _run(session: AsyncSession, project: str, key: str, trigger: RunTrigger) -> BackgroundRun:
+    """Return the task's background run, with the harnesses it needs once its workflow is known."""
+    row = await find(session, key)
+    needs = await task_needs(session, project, [row]) if row is not None else {}
+    return BackgroundRun(task_key=key, trigger=trigger, needs=needs.get(key, ()))
 
 
 async def _next_compared(settings: Settings, session: AsyncSession, project: Project) -> str | None:

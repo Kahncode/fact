@@ -37,7 +37,7 @@ Why the machine's login first: a runner on a person's machine reads what that pe
 
 git runs with `core.longpaths` on, because under a deep `data_dir` a clone's own files pass Windows' 260-character limit.
 
-A runner serves the version on every pool of its project it has a token for (`worker/src/fact/worker/version_pools.py`), `local` when the home has no `.fact/project.yaml`. The sandboxes and secrets are checked for each. A version one of them could not run is refused on that runner, and the refusal names the pool. Why: a run may be given a slot on any of them.
+A runner serves the version on every pool of its project it has a token for (`worker/src/fact/worker/version_pools.py`), `local` when the home has no `.fact/project.yaml`. The sandboxes are checked for each. A version one of them could not run is refused on that runner, and the refusal names the pool. Why: a run may be given a slot on any of them.
 
 A project with no workflows loads, logs `no_workflows` and starts no worker.
 
@@ -121,7 +121,9 @@ A base the API has no record of yet is asked every round. With webhooks off, as 
 
 A runner has the API record the repositories the loaded version's `project.yaml` lists, and its base. A repository it adds waits for an admin to confirm it in Settings and gets no token until then; the version is served all the same.
 
-The API not answering counts as a machine failure and is tried again at the next round.
+With them it reports [the harnesses the version's workflows need](scheduler.md#which-harnesses-a-run-needs) of a runner pool.
+
+The API not answering either call counts as a machine failure and is tried again at the next round.
 
 ### Making a version current
 

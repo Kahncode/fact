@@ -62,12 +62,13 @@
 
   const NEW_EMPTY = `<li>${empty("cups", `What should ${DATA.project} do?`, "Tell me what's on your mind.")}</li>`;
   /** A new chat before its first message: nothing exists yet; no panel until there is a plan. */
-  const newChat = (pickerOpen = false) => ({
+  const BLOCKED = `<p class="err" role="status">This chat cannot start: No runner pool has Claude Code or Codex.</p>`;
+  const newChat = (pickerOpen = false, line = undefined) => ({
     head: { crumbs: M.taskCrumbs(), title: "New chat", state: ["queued", "Not started"] },
     rows: [NEW_EMPTY],
-    composer: M.composer({ discardOff: true, pauseOff: true, model: pickerOpen ? "open" : "closed", sendPrimary: true, sendOff: true, after: M.commit() }),
+    composer: M.composer({ discardOff: true, pauseOff: true, model: pickerOpen ? "open" : "closed", sendPrimary: true, sendOff: true, after: M.commit(), line }),
     panel: "",
-    phone: { tabs: false, composer: M.phoneComposer({}), overlay: pickerOpen ? M.modelSheet() : "" },
+    phone: { tabs: false, composer: M.phoneComposer({ line }), overlay: pickerOpen ? M.modelSheet() : "" },
   });
 
   const working = (rows, o = {}) => ({
@@ -142,6 +143,7 @@
   Object.assign(M.STATES, {
     "New chat": () => newChat(),
     "New chat: model picker open": () => newChat(true),
+    "New chat: no pool can run it": () => newChat(false, BLOCKED),
     "First message sent": () => ({
       ...newChat(),
       head: { crumbs: M.taskCrumbs(), title: "New chat", state: ["running", "Starting", true] },

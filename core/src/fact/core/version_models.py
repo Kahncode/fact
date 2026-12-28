@@ -1,7 +1,7 @@
 """
-ORM models of the factory versions the API has run and of the runs an upgrade restarts, apart from `models`.
+ORM models of the factory versions the API has run, what each project version needs and the runs an upgrade restarts.
 
-`fact.api.factory_versions` writes the first, `fact.api.upgrade_restarts` the second, `fact.api.breaking_upgrade` the
+`fact.api.factory_versions` writes the first, `fact.api.version_needs` the second, `fact.api.upgrade_restarts` the third, `fact.api.breaking_upgrade` the
 breaking upgrades a hosted deploy prepares (`BreakingUpgrade`).
 
 The API records its own version at each start: a new factory SHA becomes current and the one before stops being
@@ -10,10 +10,11 @@ limit counts from it (`docs/spec/upgrades.md`, Upgrades), and a runner started o
 """
 
 from datetime import datetime
+from typing import Any
 
 from fact.core.db import Base
 from fact.core.model_columns import UTCDateTime
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import JSON, Boolean, ForeignKey, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -24,6 +25,25 @@ class FactoryVersion(Base):
     fact_version: Mapped[str] = mapped_column(String(32))
     current_at: Mapped[datetime] = mapped_column(UTCDateTime())  # when the API first ran it
     superseded_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # None: current
+
+
+class VersionNeeds(Base):
+    """
+    The harnesses the workflows of one version of a project need, as a runner that loaded it said (`fact.core.harness_needs`).
+
+    One row per build id, kept: a run stays on its own version. A project's newest version is the one reported last.
+    """
+
+    __tablename__ = "version_needs"
+    __table_args__ = (UniqueConstraint("project_id", "version", name="uq_version_needs_project_version"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    version: Mapped[str] = mapped_column(String(200))  # the build id, as `runs.worker_version`
+    # of fact's built-in workflows served for the project, not of its own
+    built_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    needs: Mapped[list[Any]] = mapped_column(JSON)  # a `WorkflowNeeds` for each workflow and scorer
+    reported_at: Mapped[datetime] = mapped_column(UTCDateTime())  # when a runner last loaded it
 
 
 class UpgradeRestart(Base):

@@ -13,8 +13,9 @@ version current in its namespace while this runner's generation is the newest (`
 moves them, with a new generation.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import replace
+from functools import partial
 
 from fact.core import generations
 from fact.core.logging import get_logger
@@ -29,6 +30,7 @@ from fact.worker.load_errors import WorkflowLoadError
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.namespaces import TemporalClients
 from fact.worker.runner_pools import RunnerPools
+from fact.worker.version_needs import report_needs
 from fact.worker.version_ops import VersionOps
 from fact.worker.version_stacks import WorkerStacks, pool_stack_key
 from fact.worker.version_workers import VersionWorkers, served_pool
@@ -50,14 +52,18 @@ class BuiltinVersions:
         pools: Callable[[], Iterable[str]],
         current: Callable[[], bool],
         record: Callable[[ProjectWorkflows], None],
+        report: Callable[[ProjectWorkflows], Awaitable[None]],
     ) -> None:
         self._builtin = builtin  # None: they did not load (logged at start): nothing is served
         self._workers, self._pool_workers, self._clients = workers, pool_workers, clients
         self._settings, self._pools, self._current, self._record = settings, pools, current, record
+        self._report = report  # what they need of a runner pool (`version_needs.report_needs`)
         self._homes: dict[str, str] = {}  # each project to serve them for, to its home
         self.served: dict[str, ProjectWorkflows] = {}  # by project: its workflow and control-activity workers
         self.on_pools: dict[str, ProjectWorkflows] = {}  # by pool key: its workspace workers on that pool
-        self._unset: set[str] = set()  # served, but not made current yet (Temporal refused, or not the newest then)
+        self._unset: set[str] = (
+            set()
+        )  # served, but not made current yet (Temporal or the API refused, or not the newest then)
 
     def seen(self, project: str, home: str) -> None:
         """Serve `project` from the next `sync` on: its `project.yaml` read, or a run may be pinned to its built-ins."""
@@ -128,6 +134,7 @@ class BuiltinVersions:
         if not self._current():
             return
         try:
+            await self._report(version)
             await set_current_version(self._clients.of(version.project), version)
         except Exception:  # its workers poll still: the next sync tries again
             log.exception("builtin_version_not_current", project=version.project, version=version.version)
@@ -178,6 +185,7 @@ async def builtin_versions(  # noqa: PLR0913 - the runner's parts it serves them
         pools=lambda: list(pools.served),
         current=lambda: still_newest(settings, served),
         record=lambda version: record_builtin(settings, served.generation, version),
+        report=partial(report_needs, workers.http, settings.api_url),
     )
     names = {version.project for version in served.projects}
     names |= {item.project for item in served.refused if item.project is not None and item.pool}

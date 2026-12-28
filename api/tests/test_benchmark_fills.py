@@ -30,7 +30,9 @@ from fact.core.enums import RunTrigger
 from fact.core.models import Project, Run
 from fastapi import FastAPI
 from httpx import AsyncClient
-from scheduler_env import FakeTemporal
+from routing_env import BUILD_ID
+from runner_github_env import runner_headers
+from scheduler_env import POOL, FakeTemporal, connect_runner
 from sqlalchemy import select, update
 from task_repo import PROJECT
 
@@ -53,6 +55,25 @@ async def test_a_benchmark_run_is_dry_fresh_and_starts_only_when_no_ready_task_w
     async with app.state.sessions() as session:
         rows = list(await session.scalars(select(Run).where(Run.id.in_([r.run_id for r in runs]))))
     assert {(row.trigger, row.dry, row.started_by) for row in rows} == {(RunTrigger.BENCHMARK, True, "scheduler")}
+
+
+async def test_a_benchmark_run_waits_for_a_pool_with_the_harness_its_task_needs(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await hold_issues(app)
+    await add_tasks(client, 1)
+    needs = {"workflow": "standard", "sessions": [[{"name": "claude-code", "label": "Claude Code"}]]}
+    url = f"/api/v1/runner/projects/{PROJECT}/version-needs"
+    headers = await runner_headers(app, POOL)
+    reported = await client.put(url, json={"version": BUILD_ID, "needs": [needs]}, headers=headers)
+    assert reported.status_code == HTTPStatus.NO_CONTENT, reported.text
+
+    await make_current(app, client, "cfg-1")
+
+    assert benchmark_runs(temporal) == []  # its one pool's machine signs in to nothing
+    await connect_runner(app.state, signs_in={"claude-code": "api key"})
+    await start_next(app.state, PROJECT)
+    assert len(benchmark_runs(temporal)) == 1
 
 
 async def test_a_config_version_made_current_fills_its_point_to_repetitions_and_never_runs_a_full_one_again(

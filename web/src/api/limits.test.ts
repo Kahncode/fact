@@ -64,6 +64,7 @@ const NOT_TYPED = new Set([
   "RecordedMessageIn.author", // the worker's
   "RecordedMessageIn.stage_id",
   "RefusalResolve.dedupe_key", // the worker's
+  "ReportedNeeds.version", // a runner's, with the version it loaded
   "RouteHoldsRelease.build_id", // a runner's
   "RouteHoldsRelease.fact_version",
   "RunStart.restart_of", // fact's own restarts

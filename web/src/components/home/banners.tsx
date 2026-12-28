@@ -64,6 +64,7 @@ function problemActions(
     case "no_runner":
       return { first: <ToSettings project={project}>Connect a runner</ToSettings> };
     case "runner_problem":
+    case "sign_ins_differ":
       return { first: <ToSettings project={project}>Open Runners</ToSettings> };
     case "pool_misconfigured": {
       const resume = <Resume project={project} paused={problem.case} pool={problem.pool} />;

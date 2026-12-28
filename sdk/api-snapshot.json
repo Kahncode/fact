@@ -2632,6 +2632,10 @@
       "entry_type": "function",
       "signature": "(data: ComparisonData) -> str"
     },
+    "first_usable": {
+      "entry_type": "function",
+      "signature": "(harnesses: Iterable[Harness]) -> HarnessChooser"
+    },
     "harness": {
       "entry_type": "function",
       "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, provider: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = (), label: str | None = None, icon: str | None = None, sign_ins: Iterable[Secret | LoginFile] = ()) -> Harness"
@@ -2889,5 +2893,5 @@
       "passed": 0
     }
   },
-  "version": "0.38.1"
+  "version": "0.38.2"
 }

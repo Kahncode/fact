@@ -8,15 +8,17 @@ a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
 some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass. It does the
 same for a hold that ended by itself since the last heartbeat (`_holds_ended`): a pool's pause at its time, a project's
-daily budget at 00:00 UTC. For each pool this
-machine was not connected to, or whose hold it starts or stops saying, it keeps its project's stored problems
-(`fact.api.project_problem_inbox.keep_soon`): another runner that works makes a runner's problem a warning. A pool
+daily budget at 00:00 UTC; and when what the machine signs in with changes, as a run may wait for a pool that has its
+harness (`fact.core.pool_choice`). For each pool this
+machine was not connected to, whose hold it starts or stops saying, or where its harnesses sign in otherwise, it keeps its project's stored problems
+(`fact.api.project_problem_inbox.keep_soon`): another runner that works makes a runner's problem a warning, and machines
+that sign in differently are one (`sign_ins_differ`). A pool
 token reaches only its own pool (a runner sending several, theirs) and names its machine in `X-Fact-Machine-Id`,
 which must be the body's. The pools of the call's revoked tokens are left out of what it records; a token's first heartbeat binds it to that machine (`pool_tokens.bind`), and from then on a
 call with it from another machine is refused (403).
 A machine not connected to a pool before (its first heartbeat there, or back after `GONE_AFTER`) sends a `project` hint
 of the pool's project down `/stream`, so Settings' Runners and Connect a runner see it connect at once; so does a
-change of its `serving_state` (its project loaded, failed, or its workers stopped).
+change of its `serving_state` (its project loaded, failed, or its workers stopped) or of what it signs in with.
 
 `DELETE /api/v1/runner/heartbeat`: the runner stopped (`fact runner stop`), so it shows disconnected at once instead of
 after `GONE_AFTER`; its next heartbeat connects it again.
@@ -122,10 +124,17 @@ async def _holds_ended(
     return ended | ({pool_owner(pool) for pool in before} & owners) - seen_today
 
 
-def _turned(before: list[RunnerSeen], machine_id: str, hold: str | None) -> bool:
-    """Whether the machine connects to the pool with this heartbeat, or starts or stops holding its slots there."""
+def _signs_in_otherwise(before: list[RunnerSeen], machine_id: str, now: capacity.PoolSlots) -> bool:
+    """Whether the pool may have other harnesses: the machine connects to it, or what it signs in with changed."""
     was = next((runner for runner in before if runner.machine_id == machine_id), None)
-    return was is None or bool(was.hold) != bool(hold)
+    lacked = None if was is None else (was.harness_sign_ins, was.secrets_missing)
+    return lacked != (now.harness_sign_ins, now.secrets_missing)
+
+
+def _turned(before: list[RunnerSeen], machine_id: str, now: capacity.PoolSlots) -> bool:
+    """Whether the machine connects to the pool, starts or stops holding its slots there, or signs in otherwise."""
+    was = next((runner for runner in before if runner.machine_id == machine_id), None)
+    return was is None or bool(was.hold) != bool(now.hold) or was.harness_sign_ins != now.harness_sign_ins
 
 
 @router.put("/runner/heartbeat", dependencies=[RUNNER, runner(pool=True)])
@@ -137,24 +146,27 @@ async def runner_heartbeat(
     now = utcnow()
     before = await capacity.connected(session, now)
     woke = await capacity.record(session, body.machine_id, body.pools, now)
-    await _hint_changed(request, session, _changed(body, before))
     ended = await _holds_ended(session, [p.pool for p in body.pools], before, now)
-    for owner in sorted({pool_owner(p) for p in woke} | ended):
+    gained = {p.pool for p in body.pools if _signs_in_otherwise(before.get(p.pool, []), body.machine_id, p)}
+    await _hint_changed(request, session, [*_changed(body, before), *gained])
+    for owner in sorted({pool_owner(p) for p in {*woke, *gained}} | ended):
         background.add_task(start_ready, request.app.state, owner)
-    if turned := [p.pool for p in body.pools if _turned(before.get(p.pool, []), body.machine_id, p.hold)]:
+    if turned := [p.pool for p in body.pools if _turned(before.get(p.pool, []), body.machine_id, p)]:
         state = request.app.state
         background.add_task(keep_soon, state.settings, state.sessions, [pool_owner(p) for p in turned])
     return RunnerHeartbeatOut(woke=woke)
 
 
 @router.delete("/runner/heartbeat", status_code=HTTPStatus.NO_CONTENT, dependencies=[RUNNER, runner(pool=True)])
-async def runner_stopped(request: Request, session: Session) -> Response:
+async def runner_stopped(request: Request, session: Session, background: BackgroundTasks) -> Response:
     """Count the caller's machine as gone from its pools now: its runner was stopped."""
     caller: Caller | None = getattr(request.state, "caller", None)
     if caller is None or caller.pools is None or caller.machine_id is None:
         raise HTTPException(HTTPStatus.BAD_REQUEST, "only a pool token says its runner stopped")
     await capacity.stopped(session, caller.machine_id, caller.pools)
     await _hint_changed(request, session, sorted(caller.pools))
+    for owner in sorted({pool_owner(p) for p in caller.pools}):  # a pool may have a harness only it lacked
+        background.add_task(start_ready, request.app.state, owner)
     return Response(status_code=HTTPStatus.NO_CONTENT)
 
 

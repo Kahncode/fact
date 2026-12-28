@@ -6,7 +6,7 @@ import { answered } from "@/api/refusal";
 // A chat's choices for the composer's model picker (docs/spec/ui-chats.md, The model picker): a new chat's, its
 // project's planning step's; an open or paused chat's, by its run, with the pick it runs on. `step` null: no picker.
 
-/** A new chat's choices: every one open but one whose secret the runner lacks, the default picked. */
+/** A new chat's choices: every one open but one no runner pool can run, the first of them picked. */
 export function newChatChoicesQuery(project: string) {
   return queryOptions({
     queryKey: ["projects", project, "chat-choices"],

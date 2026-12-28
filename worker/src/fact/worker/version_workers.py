@@ -43,10 +43,11 @@ from fact.worker.pool_switch import PoolRunner
 from fact.worker.prepare_workflow import prepare_workflow
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
-from fact.worker.secrets import missing_script_secrets, runner_secrets
+from fact.worker.secrets import lacked_secrets, missing_script_secrets, runner_secrets
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import OnUsage
 from fact.worker.version_activities import ControlCredentials, factory_activities
+from fact.worker.version_needs import needed_secrets
 from fact.worker.version_stacks import WorkerStacks, pool_stack_key, stack_key
 from temporalio.client import Client
 from temporalio.worker import Worker
@@ -164,6 +165,11 @@ class VersionWorkers:
         """Return the secrets the `Script` steps of the pool's project's versions running here need and it lacks."""
         found = [v for v, _ in self.on_pools.values() if v.project == pool_owner(pool)]
         return missing_script_secrets((cls for v in found for cls in v.workflows), runner_secrets(pool))
+
+    def secrets_missing(self, pool: str) -> list[str]:
+        """Return the secrets the harness values of the pool's project's versions running here need and it lacks."""
+        found = [v for v, _ in self.on_pools.values() if v.project == pool_owner(pool)]
+        return lacked_secrets(needed_secrets(cls for v in found for cls in v.workflows), pool)
 
     def _pool_workers(self, project: ProjectWorkflows) -> list[Worker]:
         machine, pool = self.machine, project.pool.name

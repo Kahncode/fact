@@ -9,6 +9,8 @@ pools (`fact.api.auth.scope.pool_projects`), each with its `status`: an `onboard
 `PUT /api/v1/runner/projects/{project}/repositories` records the repositories a new config version of a project of its
 pools lists, and the repository base it names, before the runner serves it
 (`fact.api.version_repositories`).
+`PUT /api/v1/runner/projects/{project}/version-needs` records the harnesses the workflows of a version it loaded need,
+its project's own or fact's built-in ones (`fact.api.version_needs`).
 `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of its pool's projects, for its keep-awake
 (`fact.worker.keep_awake`). No route gives a runner a pool's settings: it serves exactly the pools its own settings
 name, each as they say (`fact.core.runner_settings`).
@@ -26,10 +28,11 @@ from fact.api.projects import registered, registered_ref
 from fact.api.quiet import leave_out
 from fact.api.run_counts import active_by_project
 from fact.api.schemas import ConfigPushes
+from fact.api.version_needs import ReportedNeeds, record_needs
 from fact.api.version_repositories import VersionRepositories, record_version
 from fact.core.enums import ProjectStatus
 from fact.core.models import Project
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -100,3 +103,12 @@ async def runner_version_repositories(
     await record_version(session, await project_or_404(session, project), body)
     await session.commit()
     return body
+
+
+@router.put("/runner/projects/{project}/version-needs", status_code=status.HTTP_204_NO_CONTENT)
+async def runner_version_needs(project: str, body: ReportedNeeds, request: Request, session: Session) -> Response:
+    """Record what the workflows of a version of a project of its pools need of a pool."""
+    await own_project(request, session, project)
+    await record_needs(session, await project_or_404(session, project), body)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

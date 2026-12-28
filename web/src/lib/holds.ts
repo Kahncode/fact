@@ -12,6 +12,7 @@ export const HOLD_LABELS: Record<Schemas["Hold"], string> = {
   failure_cap: "Failed too often",
   cap: "Runner pool full",
   runners: "No runner free",
+  harness: "No runner pool has its harness",
   pool_paused: "Runner pool paused",
   incompatible: "Incompatible fact version",
   factory: "Held by a factory problem",

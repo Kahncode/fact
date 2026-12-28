@@ -7,7 +7,8 @@ A new config version's repositories, recorded by the API before the runner serve
 it in the project's Settings, and no run gets a token for it until then (`docs/spec/project-isolation.md`, A repository
 is confirmed once), so the version is served all the same. The body names the version's scorers too, with its config
 version: the API makes each new one's scorer task and closes a deleted one's (`fact.api.scorer_tasks`). A call that fails (the API restarting) decides nothing: a
-`machine` failure, the version tried again next round.
+`machine` failure, the version tried again next round. What its workflows need of a runner pool goes with it
+(`version_needs.report_needs`).
 """
 
 from urllib.parse import quote
@@ -20,6 +21,7 @@ from fact.sdk.scorers import scorer_spec
 from fact.worker.load_errors import LOAD, WorkflowLoadError
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.version_choices import version_choices
+from fact.worker.version_needs import report_needs
 
 
 async def admit(http: httpx.AsyncClient, api_url: str, version: ProjectWorkflows) -> None:
@@ -33,9 +35,8 @@ async def admit(http: httpx.AsyncClient, api_url: str, version: ProjectWorkflows
         # its scorers, whose tasks the API keeps (`fact.api.scorer_tasks`), and the config version they score with
         "scorers": [s.model_dump(mode="json") for s in version_scorers(version)],
         "config_version": version.config_version,
-        # its chats' choices, and the secrets of theirs this runner lacks (None: not checked)
+        # its chats' choices
         "chat_choices": [c.model_dump(mode="json") for c in version_choices(version.workflows)],
-        "choices_missing": None if version.choices_missing is None else list(version.choices_missing),
     }
     try:
         response = await http.put(url, json=body)
@@ -46,6 +47,10 @@ async def admit(http: httpx.AsyncClient, api_url: str, version: ProjectWorkflows
             f"cannot record the repositories of {version.project}'s new version: {response.status_code} {response.text}"
         )
         raise _refused(version, msg)
+    try:
+        await report_needs(http, api_url, version)
+    except httpx.HTTPError as exc:
+        raise _refused(version, f"cannot record what {version.project}'s new version needs: {exc}") from exc
 
 
 def version_scorers(version: ProjectWorkflows) -> list[ScorerSpec]:
