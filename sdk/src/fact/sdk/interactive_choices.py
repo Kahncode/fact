@@ -21,9 +21,12 @@ with workflow.unsafe.imports_passed_through():
 
 if TYPE_CHECKING:
     from fact.sdk.interactive_session import Interactive
+    from fact.sdk.run_machine import HarnessChooser
 
 
-def checked_choices(label: str, choices: Mapping[str, Harness] | None, harness: Harness | None) -> dict[str, Harness]:
+def checked_choices(
+    label: str, choices: Mapping[str, Harness] | None, harness: Harness | HarnessChooser | None
+) -> dict[str, Harness]:
     """Return an `Interactive` step's choices, as given; `TypeError` for a bad one, or one given with `harness`."""
     if choices is None:
         return {}

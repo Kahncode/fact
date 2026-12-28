@@ -50,10 +50,11 @@ class EarlyMessages:
     def unread(self) -> bool:
         return len(self.texts) > self._read
 
-    def prompt(self, opening: str) -> str:
+    def prompt(self, opening: str, heading: str | None = None) -> str:
         """Return the first turn's prompt: `opening`, then every message so far, which are read from here on."""
         self._read = len(self.texts)
-        return "\n\n".join([opening, *([self.heading] if self.heading and self.texts else []), *self.texts])
+        heading = self.heading if heading is None else heading
+        return "\n\n".join([opening, *([heading] if heading and self.texts else []), *self.texts])
 
     def check(self) -> None:
         """Start the turn over when a message came since its prompt was written."""

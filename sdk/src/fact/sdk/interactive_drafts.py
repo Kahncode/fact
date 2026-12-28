@@ -19,6 +19,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.run_output_keys import SESSION_KEY
     from fact.core.types import RunOutput, SavedSession
     from fact.sdk import interactive_turns as turns
+    from fact.sdk.interactive_harness import note_draft
     from fact.sdk.interactive_session import Session
     from fact.sdk.outcomes import RunEnded
 
@@ -40,8 +41,13 @@ async def stop_draft(run: Run, session: Session, reason: str, say: Say) -> NoRet
     """
     session.state = SessionState.STOPPING  # no action is taken meanwhile
     if await run.long_waits.keep(session.step.id, session.session_id) and session.session_id is not None:
+        ran_on = run.agents.harness_of(session.session_id)
         saved = SavedSession(
-            run_id=run.input.run_id, stage_id=session.step.id, session_id=session.session_id, choice=session.choice
+            run_id=run.input.run_id,
+            stage_id=session.step.id,
+            session_id=session.session_id,
+            choice=session.choice,
+            harness=ran_on.name if ran_on is not None else None,
         )
         await run.lifecycle.record_output(
             RunOutput(output_type=OutputType.SESSION, key=SESSION_KEY, data=saved.model_dump(mode="json"))
@@ -63,4 +69,5 @@ async def restore_draft(run: Run, session: Session) -> bool:
     if not await run.long_waits.restore_from(saved.run_id, saved.stage_id, saved.session_id):
         return False
     session.session_id = saved.session_id
+    note_draft(run, session, saved.session_id, saved.harness)
     return True

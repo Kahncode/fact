@@ -15,10 +15,12 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.gates import SessionPhase, SessionState
     from fact.core.harness_protocol import SESSION_END_OUTPUT
+    from fact.core.harness_spec import INSTRUCTIONS
     from fact.core.types import StepResult
     from fact.sdk import interactive_turns as turns
     from fact.sdk.interactive_early import STARTED_OVER, StartOver
-    from fact.sdk.interactive_prompts import turn_message
+    from fact.sdk.interactive_harness import anew, turn_harness
+    from fact.sdk.interactive_prompts import early_heading, turn_message
     from fact.sdk.interactive_saves import FIXES, InteractiveSaveSteps
     from fact.sdk.interactive_session import Session
     from fact.sdk.session_calls import Turn
@@ -76,7 +78,9 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         if clock is not None:
             clock.returned()
         session.turns += 1
-        session.session_id = result.session_id or session.session_id
+        session.session_id, session.opening = result.session_id or session.session_id, None
+        if (ran_on := run.agents.harness_of(session.session_id)) is not None:  # the next turns are written for it
+            session.instructions = session.context if ran_on.can(INSTRUCTIONS) else None
         session.phase = SessionPhase.ANSWERING  # its reply is recorded
         await self._take(session, result, notes)
         if clock is not None:
@@ -90,12 +94,21 @@ class InteractiveTurnSteps(InteractiveSaveSteps):
         run, early = self.run, session.early
         while True:
             text, given = message, rules
+            whole = anew(session, message, rules) if session.opening is None else session.opening
             if early is not None:
                 notes = [STARTED_OVER] if early.ran and session.step.writes else []
+                whole = "\n\n".join([*notes, early.prompt(whole, early_heading(run.input, takes=False))])
                 text, given = turn_message(notes, early.prompt(message), rules)
             try:
                 return await run.agents.turn(
-                    session.step.id, prompt, text, session.session_id, turn, harness=session.harness, instructions=given
+                    session.step.id,
+                    prompt,
+                    text,
+                    session.session_id,
+                    turn,
+                    harness=turn_harness(run, session),
+                    instructions=given,
+                    anew=whole,
                 )
             except StartOver:
                 session.phase = SessionPhase.STARTING_AGENT

@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.38.2: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.38.3: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -244,12 +244,13 @@ An async function of the run that returns the harness of the session about to st
 ## `Interactive`
 
 ```python
-class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False) -> None
+class Interactive(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | HarnessChooser | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan', choices: Mapping[str, Harness] | None = None, discusses_first: bool = False) -> None
 ```
 
 A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
 
-Each turn resumes the same session, so its harness (`harness`, else the workflow's) must declare `resume`.
+Each turn resumes the same session, so its harness (`harness`, else the workflow's) must declare `resume`. It may be
+`first_usable([...])`, each of which must: the chat stays on the one it started on while its machine can use it.
 
 `paths` limits what its turns may change, as `Agent(paths=...)` does: a turn that changed another path has its
 clones restored to their heads at the turn's start and pushes nothing, and the person and the agent are told.

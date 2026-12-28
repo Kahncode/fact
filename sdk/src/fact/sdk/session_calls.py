@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.harness_spec import RESUME, Harness
+    from fact.core.harness_spec import INSTRUCTIONS, RESUME, Harness
     from fact.core.step_limits import limit_of
     from fact.core.types import StepResult
     from fact.sdk.interactive_early import EarlyMessages
@@ -48,6 +48,9 @@ class Options:
     hand_back: HandBack | None = None  # takes a blocked result back before it is resumed or asked (`fact.sdk.sessions`)
     limits_reached: tuple[str, ...] = ()  # the limits that stopped its earlier stretches (`fact.sdk.session_limits`)
     instructions: str | None = None  # an interactive turn's step context, as the harness's instructions on every turn
+    # an interactive turn's whole prompt for a new session: its harness cannot go on with the chat's, or takes no
+    # `instructions` (`fact.sdk.interactive_harness`)
+    anew: str | None = None
 
 
 @dataclass(frozen=True)
@@ -57,6 +60,27 @@ class Call:
     resume: str | None
     context: str
     options: Options
+
+
+def call_on(harness: Harness, call: Call, ran_on: Harness | None, over: str) -> Call:
+    """
+    Return `call` as `harness` can run it: a resume of a session it cannot go on with starts over, with `over`.
+
+    It can when it is the harness that ran the session (`ran_on`), and resumes. A session of another run whose harness is
+    not known is taken as its own. An interactive turn starts over with its `anew`, as does one whose instructions the
+    harness does not take.
+    """
+    options = call.options
+    goes_on = ran_on is None or (harness.same_harness(ran_on) and harness.can(RESUME))
+    if goes_on and (options.instructions is None or harness.can(INSTRUCTIONS)):
+        return call
+    context = over if options.anew is None else options.anew
+    return Call(None, context, replace(options, message=False, instructions=None))
+
+
+def whole_context(options: Options, first_context: str) -> str:
+    """Return what a new session gets when this one cannot be resumed: a turn without instructions needs its `anew`."""
+    return options.anew if options.anew is not None and options.instructions is None else first_context
 
 
 async def waited(  # noqa: PLR0913, PLR0917 - the session's parts

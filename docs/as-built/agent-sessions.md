@@ -14,7 +14,7 @@ No workflow file and no `project.yaml` sets a harness or a model, and nothing ro
 
 ### Chosen from what the machine has
 
-`harness=` also takes a chooser, an async function of the run that returns a harness (`sdk/src/fact/sdk/run_machine.py`): on a call, an `Agent` or the workflow class, never for an `Interactive` step, whose turns resume one session.
+`harness=` also takes a chooser, an async function of the run that returns a harness (`sdk/src/fact/sdk/run_machine.py`): on a call, an `Agent` or the workflow class. An `Interactive` step takes only the list below, never a function ([a chat on one of several harnesses](interactive-sessions.md#one-of-several-harnesses)).
 
 `first_usable([claude_code(model="opus"), codex()])` is the usual one: each session takes the first of the list its machine can use, and the first of all when it can use none, whose session then says what is missing. As a list, it is read without a run, so a run goes only to a pool that has one of them ([which harnesses a run needs](scheduler.md#which-harnesses-a-run-needs)). What a function of the project's own returns is known to its run alone: it works on any pool and its runs are not filtered by it.
 

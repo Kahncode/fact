@@ -12,9 +12,9 @@ session open, and committing again retries. A project names this workflow as its
 `.fact/project.yaml`.
 """
 
-from fact.sdk import Interactive, Proposal, Workflow, claude_code, codex, workflow
+from fact.sdk import Interactive, Proposal, Workflow, workflow
 
-OPUS = claude_code(model="opus")
+from ._harnesses import ASTRA, OPUS, OPUS_OR_ASTRA, SOL, SONNET
 
 
 @workflow("plan")
@@ -22,19 +22,15 @@ class Plan(Workflow):
     light_workspace = True  # the agent reads, searches, edits files and runs git: no setup, nothing executed
     planning = True  # checkpoints push the work branch; only the commit lands it, through a PR under the planning paths
     # planning is where a weak model costs most: every task it writes runs on it
-    harness = OPUS
+    harness = OPUS_OR_ASTRA  # the framework's own sessions; the chat's is the person's pick
 
-    # the person picks in the composer: Opus by default, Sonnet on the same session, Sol and Astra on Codex for a new chat
+    # the person picks in the composer; a new chat starts on the first a runner pool can run: Opus, or Astra with Codex
+    # alone. The model may change on any message, the harness for a new chat only
     plan = Interactive(
         "Plan",
         prompt="plan",
         output=Proposal,
-        choices={
-            "Opus": OPUS,
-            "Sonnet": claude_code(model="sonnet"),
-            "Sol": codex(model="gpt-6.2-sol"),
-            "Astra": codex(model="gpt-6.3-astra"),
-        },
+        choices={"Opus": OPUS, "Sonnet": SONNET, "Astra": ASTRA, "Sol": SOL},
     )
 
     async def steps(self) -> None:

@@ -15,7 +15,7 @@
   function models({ off = "No runner pool has Codex" } = {}) {
     const opt = (mark, name, { desc = "", sel = false, disabled = false } = {}) =>
       `<div class="opt${sel ? " sel hl" : ""}${disabled ? " off" : ""}" role="menuitemradio" aria-checked="${sel}"${disabled ? ' aria-disabled="true"' : ""}>${mark}${name}${desc ? `<span class="desc">${desc}</span>` : ""}${sel ? icon("passed") : ""}</div>`;
-    const rows = [`<div class="grp">Claude Code</div>`, opt(CLAUDE, "Opus", { desc: "default", sel: true }), opt(CLAUDE, "Sonnet"), `<div class="grp">Codex</div>`, ...["Sol", "Astra"].map((name) => opt(OPENAI, name, { desc: off, disabled: true }))];
+    const rows = [`<div class="grp">Claude Code</div>`, opt(CLAUDE, "Opus", { desc: "default", sel: true }), opt(CLAUDE, "Sonnet"), `<div class="grp">Codex</div>`, ...["Astra", "Sol"].map((name) => opt(OPENAI, name, { desc: off, disabled: true }))];
     return `<div class="fx-popover fx-models" role="menu" aria-label="Model">${rows.join("")}</div>`;
   }
   const picker = (open = false, disabled = false) =>
@@ -87,7 +87,7 @@
   function modelSheet() {
     const it = (mark, name, extra = "", cur = false) => ({ html: `<div class="it"${cur ? ' aria-current="true"' : ""}>${mark}<span>${name}</span>${extra}</div>` });
     const off = `<span class="cap">No runner pool has Codex</span>`;
-    return sheet([{ title: "Claude Code" }, it(CLAUDE, "Opus", `<span class="cap">default</span>${icon("passed")}`, true), it(CLAUDE, "Sonnet"), { title: "Codex" }, ...["Sol", "Astra"].map((name) => ({ html: `<div class="it" aria-disabled="true">${OPENAI}<span>${name}</span>${off}</div>` }))], "Model");
+    return sheet([{ title: "Claude Code" }, it(CLAUDE, "Opus", `<span class="cap">default</span>${icon("passed")}`, true), it(CLAUDE, "Sonnet"), { title: "Codex" }, ...["Astra", "Sol"].map((name) => ({ html: `<div class="it" aria-disabled="true">${OPENAI}<span>${name}</span>${off}</div>` }))], "Model");
   }
   /** ⋯ in an open chat: Pause, Change model, then Discard apart. */
   const moreSheet = () => sheet([{ row: ["held", "Pause"] }, { row: ["ai", "Change model"] }, { row: ["delete", "Discard"], danger: true }], "More actions");

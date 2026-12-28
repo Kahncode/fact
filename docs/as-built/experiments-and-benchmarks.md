@@ -142,12 +142,14 @@ No activity, harness or helper reads a run's experiments; the workflow passes a 
 
 A base's files may read an experiment. In a project that does not declare it, `self.experiment` returns None and records no exposure, so it never shows in that project's Experiments view; one declared and then deleted still shows as ended from its earlier exposures. fact's own `standard` reads `coder` (`.fact/project.yaml`): its `codex_sol`, `codex_astra` and `pi` variants, at probability 0, run implement, the checks' fixes, address and every session of `ship` on Codex with the model their payload names, or on Pi with OpenRouter's coding router, and review and learn stay on the workflow's harness ([standard workflow](standard-workflow.md)).
 
-A run without a `coder` variant then reads one experiment on Sonnet writing the code, chosen by its complexity, so each counts only its own runs:
+A run without a `coder` variant then reads one experiment on its provider's other model writing the code, chosen by the harness its machine has and by its complexity, so each counts only its own runs:
 
-| Experiment | Read by | `sonnet` | Scorers |
+| Experiment | Read by | Variant's probability | Scorers |
 | --- | --- | --- | --- |
-| `sonnet_coder` | Trivial and standard runs | 0.5 | `rework`, `code_quality` |
-| `sonnet_coder_complex` | Complex runs | 0, for comparisons | None: its live runs all ran on Opus, so an analysis would pay to judge one arm |
+| `sonnet_coder` (`sonnet`) | Trivial and standard runs on Claude Code | 0.5 | `rework`, `code_quality` |
+| `sonnet_coder_complex` (`sonnet`) | Complex runs on Claude Code | 0, for comparisons | None: its live runs all ran on Opus, so an analysis would pay to judge one arm |
+| `sol_coder` (`sol`) | Trivial and standard runs on Codex | 0.5 | `rework`, `code_quality` |
+| `sol_coder_complex` (`sol`) | Complex runs on Codex | 0, for comparisons | None, likewise: they all ran on Astra |
 
 ### Exposure
 

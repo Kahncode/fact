@@ -49,6 +49,20 @@ def test_every_choice_of_an_interactive_step_must_resume_and_choices_replace_its
     assert found in _messages(fact_dir)
 
 
+@pytest.mark.parametrize(
+    ("listed", "found"),
+    [("[claude_code(), codex()]", ""), (f"[claude_code(), {NO_RESUME}]", "plan: harness 'my-agent' cannot resume")],
+)
+def test_an_interactive_step_takes_a_list_of_harnesses_that_all_resume(tmp_path: Path, listed: str, found: str) -> None:
+    code = INTERACTIVE.replace("output=Proposal)", f"output=Proposal, harness=first_usable({listed}))")
+    names = "import Interactive, claude_code, codex, first_usable, harness,"
+    fact_dir = write_project(tmp_path, code.replace("import Interactive,", names))
+    (fact_dir / "prompts" / "talk.md").write_text("Talk.\n", encoding="utf-8")
+
+    messages = _messages(fact_dir)
+    assert found in messages if found else messages == ""
+
+
 def test_a_harness_that_resumes_or_a_step_that_never_asks_passes(tmp_path: Path) -> None:
     resumes = 'harness(command=["my-agent"], capabilities={"resume"})'
     code = WORKFLOW.replace('Agent("Implement")', f'Agent("Implement", harness={resumes})')
@@ -79,7 +93,7 @@ CHOOSER = "\n\nasync def either(run):\n    return claude_code()\n\n\n@workflow"
     ],
     ids=["a step's", "the workflow's", "an interactive step's"],
 )
-def test_a_chooser_picks_a_harness_but_never_an_interactive_steps(
+def test_a_function_picks_a_harness_but_never_an_interactive_steps(
     tmp_path: Path, source: str, before: str, after: str, found: str
 ) -> None:
     code = source.replace(before, after, 1).replace("\n\n@workflow", CHOOSER, 1)

@@ -63,7 +63,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.pool_holds import PoolHoldSteps
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
-    from fact.sdk.run_machine import HarnessChooser, RunMachine
+    from fact.sdk.run_machine import FirstUsable, HarnessChooser, RunMachine
     from fact.sdk.run_workspace import RunWorkspace
     from fact.sdk.slots import SlotSteps, needs_slot
     from fact.sdk.step_defaults import HARNESS
@@ -182,11 +182,11 @@ class Run(RunWorkspace, RunMachine):
         """Return what the run's workflow file sets for `stage_id` (`.fact/workflows/<name>.yaml`); empty if none."""
         return self.input.stages.get(stage_id) or StageSettings()
 
-    def harness(self, own: Harness | None = None) -> Harness:
-        """Return an interactive step's harness: its `own`, else its workflow's, else the SDK's default."""
+    def harness(self, own: Harness | HarnessChooser | None = None) -> Harness | FirstUsable:
+        """Return an interactive step's harness, or its list of them: its `own`, else its workflow's, else the SDK's default."""
         declared = own or type(self.workflow).harness or HARNESS
-        if not isinstance(declared, Harness):
-            msg = "an interactive step needs a harness value, not a chooser: its turns resume one session"
+        if not isinstance(declared, (Harness, FirstUsable)):
+            msg = "an interactive step needs a harness value or `first_usable([...])`: its turns resume one session"
             raise TypeError(msg)
         return declared
 

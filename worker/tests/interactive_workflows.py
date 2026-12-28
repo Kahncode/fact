@@ -6,7 +6,7 @@ Workflows with an `Interactive` step whose Apply says what it would create; `Lig
 
 from fact.core.enums import RunOutcome
 from fact.core.types import RunResult
-from fact.sdk import Interactive, Workflow, harness, workflow
+from fact.sdk import Interactive, Workflow, claude_code, codex, first_usable, harness, workflow
 from pydantic import BaseModel
 
 
@@ -48,6 +48,13 @@ class PreparedPlanning(LightPlanning):
     """A planning chat in a light workspace, as `fact.prepare_session` prepares one before its first message."""
 
     planning = True
+
+
+@workflow("prepared-either")
+class PreparedEither(PreparedPlanning):
+    """`PreparedPlanning` on Claude Code or Codex, whichever its machine has."""
+
+    harness = first_usable([claude_code(), codex()])
 
 
 @workflow("draft-planning")

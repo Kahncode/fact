@@ -20,7 +20,9 @@ Why their own deployment: a project's workflows and the built-ins change at diff
 
 A built-in run is a run of the project it works on, like any other: in its namespace, on its pools, at its cost, in its Runs and Insights, reached by its people and its pools' tokens alone. `runs.built_in` records that its workflow is built in, and the run reads its prompts from the worker's copy of `builtin/.fact/prompts/` (`factory_prompts`), never from the workspace. Writing on an AI edit's run needs `admin` on the project, since it changes `.fact/`; so does writing on a results chat's once it changes it (`fact.api.auth.resolvers`).
 
-All of them use a light workspace: the project's home alone for an edit, an analysis and a results chat (from its registered row, as its `.fact/` may be refused), its repositories on the gated branch for a gate's chat; no setup command, nothing of the repository executed. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md). The agents of the chats read, search and edit files and run git, with no general shell; the analysis agents only read.
+All of them use a light workspace: the project's home alone for an edit, an analysis and a results chat (from its registered row, as its `.fact/` may be refused), its repositories on the gated branch for a gate's chat; no setup command, nothing of the repository executed. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md). The agents of the chats read, search and edit files and run git, with no general shell on Claude Code; the analysis agents only read.
+
+The three chats run on Claude Code with Opus, else on Codex with Astra ([one of several harnesses](interactive-sessions.md#one-of-several-harnesses)); the analysis runs on Claude Code alone. Codex takes no list of tools and always has its shell. Its value lists none, with web search off: listing some would start each command in a sandbox of Codex's own, which needs user namespaces and so fails in the hardened container (`bwrap: No permissions to create a new namespace`, seen with codex-cli 0.180.0). There the container confines it, and on a runner's own machine `workspace-write` does ([the sandbox mode](harness-adapters.md#the-sandbox-mode)).
 
 A built-in run is never scored, in an experiment or benchmarked: a scorer's waiting runs leave it out (`fact.api.scorer_waits`), it is assigned no experiment and records no exposure (409), and its task cannot be copied as a benchmark task (422).
 
@@ -99,7 +101,7 @@ It is a planning session ([planning](planning.md)) about another task than its o
 
 The API builds its first context (`fact.api.gate_chat_context`): the task and its whole conversation, the gate's need, a choice's two button names and the question, every step of the run with what it recorded, the run's outputs and PRs, and the chat's own conversation when a new run continues it. The question and each step's outputs are untrusted blocks, cut through their own limit (16 KB and 4 KB), so a CI log excerpt cannot end its block.
 
-The agent reads, searches, edits files and runs git, with no general shell. Its prompt has it change files only once the person asks for a plan, and a checkpoint pushes nothing while none changed.
+The agent reads, searches, edits files and runs git. Its prompt has it change files only once the person asks for a plan, and a checkpoint pushes nothing while none changed.
 
 An idle stop or Pause keeps the draft (the proposal, the saved session, the work branch), and the next message resumes it in a new run. Discard deletes it as [planning's](interactive-sessions.md#discard) does and leaves the chat's task open: the gate still waits, and the next message starts afresh. Its workflow sets `notify_end = False`: its end sends no notification and reports nothing to its task.
 
