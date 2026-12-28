@@ -20,6 +20,7 @@ The list orders errors, then warnings, then info, and within a severity the orde
 | `budget_reached` | the project spent its daily budget today and no admin lifted it ([runner pools](runner-pools.md#daily-budget)) | warning |
 | `project_paused` | a person paused the project | info |
 | `pool_paused` | a person paused one of its pools; one per pool | info |
+| `sign_ins_differ` | a connected machine of one of its pools lacks a harness another one signs in to; one per pool, never of a [quiet project](scheduler.md#a-quiet-project) | warning |
 | `default_branch_red` | a repository's default branch has a failed check; one per repository | warning |
 
 `project_paused` carries how many runs and chats are still open (`open_runs`, `open_chats`), which its banner says and links to. A chat counts by its open planning run.
@@ -29,6 +30,8 @@ The API's own read of `.fact/project.yaml` counts for `config_refused` only when
 `access_refused` says that GitHub refuses fact a repository, and its banner links to **Check access** in the project's Settings, before the error. A runner that holds its slots only because it could not load the project is then not listed as a `runner_problem`: the refusal has the cause. A hold for another reason, such as Docker down, is still listed.
 
 A runner that does not run a pool's project says which of three states it is in (`serving_state` in its heartbeat, `fact.worker.serving_holds`): `loading` (its first load has not ended: no problem, and no free slot), `failed` (the hold carries the first line of the load's error, from the first failure on, and says it is tried again) or `stopped` (its workers ran and stopped, with why). A runner sending no state is listed as any other hold. Which pools were served is kept in the process alone, so after a restart a pool loads again.
+
+`sign_ins_differ` compares what each connected machine's heartbeat says of its harnesses (`harness_sign_ins`, `fact.api.project_problem_sign_ins`). A harness that is `missing` or not listed is lacking; a subscription beside an API key is no difference. A `github` pool never has it.
 
 A `pool_misconfigured` of a workflow code error carries a `refusal` of class `project` with the file and line, which its banner shows **Fix with AI** from, beside **Resume**. AI edit starts on the paused pool: a pause never holds a chat.
 
@@ -63,14 +66,15 @@ A worker's refusal is its own notification. A `factory_held` problem of a refusa
 | `pool_paused:<project>:<pool>:<case>` | `pool_paused` |
 | `budget_reached:<project>` | `budget_reached` |
 | `project_paused:<project>` | `project_paused` |
+| `sign_ins_differ:<project>:<pool>` | `sign_ins_differ` |
 | `default_branch_red:<project>:<owner/repo>` | `default_branch_red` |
 
 **One severity.** The stored title and severity are the computed `headline` and `severity`, for a worker's refusal too (`keep_notifications`), whatever it was sent with. So a refused version is stored as a warning while the previous one runs, and a runner's problem as an error once no runner of its pool can work.
 
-Each task sync pass brings its project's stored problems up to date; a [quiet project](scheduler.md#a-quiet-project) gets no pass. When the last run of a paused project ends, `no_runner` and a runner's own hold are resolved in the same transaction (`fact.api.notification_resolve.fell_quiet`), since its runners rightly stop serving it. Some events bring a project's problems up to date at once:
+Each task sync pass brings its project's stored problems up to date; a [quiet project](scheduler.md#a-quiet-project) gets no pass. When the last run of a paused project ends, `no_runner`, `sign_ins_differ` and a runner's own hold are resolved in the same transaction (`fact.api.notification_resolve.fell_quiet`), since its runners rightly stop serving it. Some events bring a project's problems up to date at once:
 
 - a project or pool paused or resumed;
-- a runner connecting to a pool, or starting or ending a hold there;
+- a runner connecting to a pool, starting or ending a hold there, or a change in how its harnesses sign in;
 - a runner's refusal sent or resolved;
 - a change in a default branch's checks.
 
@@ -80,7 +84,7 @@ The same pass sends the daily budget's warning: once a project's spend of the da
 
 ## Home's row
 
-`GET /api/v1/problems-to-fix` returns one row for each project the person's pages list that has a problem to fix, the most severe project first: the headline and severity of its most severe one, how many more problems the project has, and since when. `fact.api.project_problems.has_row` alone decides which problems count as one to fix, beside the rule for their severity: `config_refused`, `access_refused`, `no_runner`, `pool_misconfigured`, `default_branch_red`, and a `runner_problem` while it is an error. "More" counts every other problem, a pause included, as the banner's "+2 more" does.
+`GET /api/v1/problems-to-fix` returns one row for each project the person's pages list that has a problem to fix, the most severe project first: the headline and severity of its most severe one, how many more problems the project has, and since when. `fact.api.project_problems.has_row` alone decides which problems count as one to fix, beside the rule for their severity: `config_refused`, `access_refused`, `no_runner`, `pool_misconfigured`, `sign_ins_differ`, `default_branch_red`, and a `runner_problem` while it is an error. "More" counts every other problem, a pause included, as the banner's "+2 more" does.
 
 It takes three queries at most, whatever the number of projects (`fact.api.project_problem_rows`). Home's Overview and Home's Inbox show the rows first, in the Inbox under **All** and its severity's filter, and count each as one. The row links to the project.
 

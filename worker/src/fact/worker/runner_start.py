@@ -18,6 +18,7 @@ from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.route_holds import release_route_holds
 from fact.worker.runner_config import Reissue
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
+from fact.worker.version_needs import report_needs
 from fact.worker.version_workers import Machine
 
 logger = get_logger(__name__)
@@ -58,8 +59,17 @@ async def make_served_current(
     await make_current(clients, served)
     if served.current:
         for loaded in served.projects:
+            await _report_needs(http, settings.api_url, loaded)
             await resolve_refusals(http, settings.api_url, loaded.project)
             await release_route_holds(http, settings.api_url, loaded.project, loaded.version)
+
+
+async def _report_needs(http: httpx.AsyncClient, api_url: str, version: ProjectWorkflows) -> None:
+    """Report what the version its generation started with needs, best effort: until then its runs may go to any pool."""
+    try:
+        await report_needs(http, api_url, version)
+    except httpx.HTTPError as exc:
+        logger.warning("version_needs_not_reported", project=version.project, version=version.version, error=str(exc))
 
 
 async def refuse_now(http: httpx.AsyncClient, settings: Settings, served: Served, who: Who) -> None:

@@ -16,7 +16,7 @@ A project's admin reads its pools at `GET /pools/{project}`, a factory admin eve
 
 A pool takes a new task only while one of its connected runners has a free slot. The pool's cap applies as well, if it has one ([slots](scheduler.md#slots)). A pool without a free slot, or at its cap, is passed over for the next one.
 
-Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves, it says how it runs it, its machine's slots and the free ones, whether other pools share them, the runs holding them, its fact version, and how each harness the machine runs signs in, never a value ([runners](runners.md)). It says nothing about usage.
+Every 30 seconds a runner sends `PUT /runner/heartbeat`. For each pool it serves, it says how it runs it, its machine's slots and the free ones, whether other pools share them, the runs holding them, its fact version, how each harness the machine runs signs in, and which secrets its project's harness values name that it lacks, never a value ([runners](runners.md)). The last two say [which runs the pool can take](scheduler.md#which-harnesses-a-run-needs). It says nothing about usage.
 
 A runner whose Docker is down advertises no free slot on a `docker` pool, with the reason as its hold. A runner unseen for 2 minutes is gone, and one that says it stopped (`DELETE /runner/heartbeat`) at once.
 
@@ -34,7 +34,7 @@ A machine's first heartbeat on a pool, or its first after being gone, tells the 
 
 Each start and each grant, a person's included, takes one slot from the runner with the most free ones, until that runner's next heartbeat says again. The start of a chat [prepared](interactive-sessions.md#prepared-sessions) while its person typed takes none: the runner's next heartbeat after its workspace claims a slot counts it. Two of the scheduler's starts in a row therefore never go past what a runner offered.
 
-A heartbeat fills the project's pools only when its pool's capacity comes back from none, or when it is the first after [a hold ended by itself](scheduler.md#triggers). One that offers a slot a granted run has not claimed yet would otherwise start another run.
+A heartbeat fills the project's pools only when its pool's capacity comes back from none, when what the machine signs in with changed, or when it is the first after [a hold ended by itself](scheduler.md#triggers). One that offers a slot a granted run has not claimed yet would otherwise start another run.
 
 A heartbeat between a start and the moment its workspace is prepared may offer that slot again. One run too many can then start; it waits in Temporal for the runner's slot.
 

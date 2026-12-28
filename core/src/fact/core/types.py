@@ -247,9 +247,9 @@ class RunInput(_Model):
     # a chat's pick among its step's choices, sent with the message that starts it or resumes its draft
     # (`fact.core.chat_choices`); None: the draft's own, else the step's default
     choice: str | None = None
-    # by choice name, the secrets of the step's choices that the project's runner lacks, as the API last heard: the
-    # workflow refuses a pick of one (`fact.core.chat_choices.choice_refusal`)
-    choices_missing: dict[str, list[str]] = Field(default_factory=dict)
+    # by choice name, why no runner pool of the project could run it as the run started: the workflow refuses a pick of
+    # one (`fact.core.chat_choices.choice_refusal`)
+    choices_off: dict[str, str] = Field(default_factory=dict)
     # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
     instructions: list[RunInstruction] = Field(default_factory=list)
     # the start's own context for the workflow's first session, built by the API rather than said by a person: an AI

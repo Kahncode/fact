@@ -26,10 +26,11 @@ from fact.api.routing import Routed, RoutingError, pinned, route, task_info
 from fact.api.routing_holds import hold_routing_failed
 from fact.api.run_start import FoundTask
 from fact.api.run_start_checks import refuse_start
-from fact.api.start_pools import Prepared, pick_start
+from fact.api.start_pools import pick_start, start_loads
 from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings
+from fact.core.scheduler import PoolLoad
 from fact.core.settings import Settings
 from fact.core.start_queue import route_wait
 from fastapi import HTTPException, status
@@ -56,26 +57,27 @@ async def routed_start(  # noqa: PLR0913 - the start's facts
     scheduled: bool,
     trigger: RouteTrigger,
     within_cap: bool,
-    prepared: Prepared | None,
     waiting: str | None = None,
-) -> tuple[FoundTask, RunnerPoolSettings, dict[str, Any]]:
+) -> tuple[FoundTask, list[PoolLoad], Routed | None]:
     """
-    Refuse a start the scheduler may no longer make or a task with an active run, pick its pool, then route it.
+    Refuse a start the scheduler may no longer make, a task with an active run or no pool with a free slot; route it.
 
-    Return the task with its workflow, its pool (`fact.api.start_pools`), and the start's pin: the version that routed
-    it, so routing and running read the same `.fact/` (none for a task naming its workflow). `waiting`: the run this start
-    completes, which is no other run of the task.
+    Return the task with its workflow, the loads of the pools it may use, and what routed it (None for a task naming its
+    workflow): the version the start is pinned to (`pin`), so routing and running read the same `.fact/`. `waiting`: the
+    run this start completes, which is no other run of the task.
     """
     await refuse_start(settings, session, found, scheduled=scheduled, waiting=waiting)
-    pool = await pick_start(session, found, within_cap=within_cap, prepared=prepared)
+    loads = await start_loads(session, found)
+    pool, refused = pick_start(found, loads, (), within_cap=within_cap)
+    if refused:  # whatever its workflow needs: it is not routed for nothing
+        raise HTTPException(status.HTTP_409_CONFLICT, refused)
     routed = await route_start(settings, session, client, found, pool, scheduled=scheduled, trigger=trigger)
-    if routed is None:
-        return found, pool, {}
-    return (
-        replace(found, workflow=routed.workflow),
-        pool,
-        {"versioning_override": pinned(found.ref.name, routed.build_id)},
-    )
+    return found if routed is None else replace(found, workflow=routed.workflow), loads, routed
+
+
+def pin(found: FoundTask, routed: Routed | None) -> dict[str, Any]:
+    """Return the start's pin to the version that routed it, as `start_workflow` takes it; empty when it was not routed."""
+    return {} if routed is None else {"versioning_override": pinned(found.ref.name, routed.build_id)}
 
 
 async def route_start(  # noqa: PLR0913 - the start's facts, each a keyword

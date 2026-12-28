@@ -24,7 +24,7 @@ A harness secret goes only to the command whose step names it, never into a Temp
 
 A Codex login is a file and not a variable, so it goes further than the command that uses it. On `docker`, the folder that holds it is mounted in every container of a pool it signs in ([sandboxes](sandboxes.md#a-harnesss-login)), whichever harness the run uses, as a mount is fixed before the run chooses one. An agent there can read it. To keep it from a project, give the login to the other pools alone. The tokens the file holds as a session starts are scrubbed from what the step stores (`fact.worker.harness_logins`); one Codex gets by a refresh during the session is not known to the runner until the next.
 
-For an interactive step with choices, the runner reports the names of every choice's secrets it lacks with the version (`fact.worker.secrets.missing_choice_secrets`), and the model picker shows those choices off, naming the secret ([Interactive sessions](interactive-sessions.md#choices)).
+A runner's heartbeat names the secrets its project's harness values reference that it lacks (`fact.worker.secrets.lacked_secrets`), never a value. A run that needs one goes to another pool, and a chat's choice no pool can run is off in the model picker, naming the secret ([Interactive sessions](interactive-sessions.md#choices)).
 
 ## The scrubber
 

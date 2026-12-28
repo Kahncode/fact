@@ -45,7 +45,7 @@ from fact.sdk.hooks import route
 from fact.sdk.interactive import Interactive
 from fact.sdk.redescribe import ChangeDescription
 from fact.sdk.review import Review, review_context
-from fact.sdk.run_machine import HarnessChooser, RunMachine
+from fact.sdk.run_machine import HarnessChooser, RunMachine, first_usable
 from fact.sdk.runner_configuration import MissingSecretError, RefusedCredentialError, RunnerConfigurationError
 from fact.sdk.scorers import Score, Scorer, Scores, scorer
 from fact.sdk.script import Script
@@ -97,6 +97,7 @@ __all__ = [
     "claude_code",
     "codex",
     "comparison_context",
+    "first_usable",
     "harness",
     "pi",
     "ranking_problem",

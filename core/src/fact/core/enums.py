@@ -184,6 +184,7 @@ class NotificationType(StrEnum):
         "pool_paused"  # the project's pool is paused: by its usage reserve, a person, or a runner configuration error
     )
     PROJECT_PAUSED = "project_paused"  # the project is paused: the scheduler starts none of its tasks
+    SIGN_INS_DIFFER = "sign_ins_differ"  # a machine of a pool lacks a harness another of its machines signs in to
     DEFAULT_BRANCH_RED = "default_branch_red"  # a repository's default branch head has a failed check: informs
     BUDGET_REACHED = "budget_reached"  # the project spent its daily budget: held until 00:00 UTC or a lift
     BUDGET_WARNING = "budget_warning"  # the project spent 80% of its daily budget: once a day, it informs
@@ -229,6 +230,7 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.RUNNER_PROBLEM: NotificationSeverity.WARNING,
     NotificationType.POOL_PAUSED: NotificationSeverity.INFO,  # a usage reserve's says warning, a runner configuration error's error
     NotificationType.PROJECT_PAUSED: NotificationSeverity.INFO,
+    NotificationType.SIGN_INS_DIFFER: NotificationSeverity.WARNING,
     NotificationType.BUDGET_REACHED: NotificationSeverity.WARNING,
     NotificationType.BUDGET_WARNING: NotificationSeverity.WARNING,
 }

@@ -20,15 +20,17 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from fact.api.ai_edit import current_task
+from fact.api.chat_choices import start_pick
 from fact.api.planning_sessions import latest_draft
 from fact.api.projects import registered_ref
 from fact.api.run_start import FoundTask, active_run_id, run_input, workflow_type
 from fact.api.run_start_checks import _planning
 from fact.api.run_start_find import task_to_start
-from fact.api.start_pools import Prepared, pick_prepared
+from fact.api.start_pools import Prepared, pick_prepared, start_loads
 from fact.api.start_task import RunStart
 from fact.api.task_ref import TaskCheck, project_files
 from fact.api.temporal import connect_temporal
+from fact.api.version_needs import RunVersion, workflow_needs
 from fact.core.activity_contract import workflow_queue
 from fact.core.builtin_workflows import builtin_queue
 from fact.core.db import changed_rows
@@ -94,11 +96,16 @@ async def _found(
 
 async def _run(state: State, session: AsyncSession, found: FoundTask, key: str | None, run_id: str) -> RunInput | None:
     """Return the input of the chat's first run; None when the pool it would start on cannot prepare it now."""
-    pool = await pick_prepared(session, found)
+    project = await session.scalar(select(Project).where(Project.name == found.ref.name))
+    if project is None:
+        return None
+    loads = await start_loads(session, found)
+    known = await workflow_needs(session, RunVersion(project.id, found.built_in), workflow_type(found))
+    chat = await start_pick(session, project, known, key or found.check.task.key, None, loads)
+    pool = pick_prepared(found, loads, chat.needs)
     if pool is None:
         return None
-    project_id = await session.scalar(select(Project.id).where(Project.name == found.ref.name))
-    draft = await latest_draft(session, project_id, key) if key is not None and project_id is not None else None
+    draft = await latest_draft(session, project.id, key) if key is not None else None
     spec = run_input(
         found,
         run_id,

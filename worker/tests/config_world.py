@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from fact.sdk.base import FactWorkflow
+from fact.sdk import Workflow, workflow
 from fact.worker.bases import BaseVersion
 from fact.worker.config_versions import ConfigVersions, VersionOps
 from fact.worker.generation import Refused
@@ -17,9 +17,15 @@ FACTORY = "f" * 40
 OLD_SHA, NEW_SHA, BROKEN_SHA = "1" * 40, "2" * 40, "3" * 40
 
 
+@workflow("nothing")
+class Nothing(Workflow):
+    async def steps(self) -> None:
+        """No step: no session needs a harness."""
+
+
 def version(sha: str, config: str | None = None, project: str = "acme") -> ProjectWorkflows:
     config = config or "c" + sha[1:]
-    workflows = (FactWorkflow,)  # never run here: only its presence counts
+    workflows = (Nothing,)  # never run here: only its presence counts
     return ProjectWorkflows(
         project, f"o/{project}", sha, Path(sha), version_id(FACTORY, config), workflows, config_version=config
     )

@@ -62,6 +62,7 @@ from fact.core.sandbox_args import refused_sandbox_args
 from fact.core.sandboxes import SANDBOXES_SUBDIR, STOCK_SANDBOX
 from fact.core.version import VERSION
 from fact.sdk.base import FactWorkflow
+from fact.sdk.check_harnesses import workflow_harnesses
 from fact.sdk.check_hooks import hook_file_problems, hook_problems, import_hooks
 from fact.sdk.check_schedules import schedule_problems
 from fact.sdk.check_scorers import import_scorer_modules, scorer_problems
@@ -80,7 +81,6 @@ from fact.sdk.check_workflows import (
     config_names_problems,
     import_workflow_modules,
     workflow_classes,
-    workflow_harnesses,
     workflow_name,
     workflow_problems,
 )

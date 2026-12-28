@@ -1,6 +1,6 @@
 # The SDK reference
 
-Every public name of `fact.sdk` at fact 0.38.1: the only names a workflow, a hook or a scorer may import from fact
+Every public name of `fact.sdk` at fact 0.38.2: the only names a workflow, a hook or a scorer may import from fact
 (`from fact.sdk import Agent, Workflow, workflow`). A signature is the one fact's SDK snapshot records; a class lists
 its public members. The schemas of the config files are in [The config](config.md).
 
@@ -652,6 +652,17 @@ def comparison_context(data: ComparisonData) -> str
 ```
 
 Return what the analysis agent reads about the comparison, as markdown.
+
+## `first_usable`
+
+```python
+def first_usable(harnesses: Iterable[Harness]) -> HarnessChooser
+```
+
+Return the chooser that takes, for each session, the first of `harnesses` its machine can use: Opus, else Codex.
+
+A run of its workflow goes only to a runner pool that has one of them. On a machine that can use none, the session
+starts on the first and ends with the runner configuration error that names what it lacks.
 
 ## `harness`
 

@@ -43,9 +43,9 @@ async def test_a_pick_runs_from_its_message_s_turn_in_the_same_session_and_stays
     assert saved["choice"] == "Sonnet"  # the draft resumes on it
 
 
-async def test_the_workflow_refuses_an_unknown_pick_another_harness_s_and_one_missing_a_secret() -> None:
+async def test_the_workflow_refuses_an_unknown_pick_another_harness_s_and_one_no_pool_can_run() -> None:
     planner, fakes = Planner([{"reply": "Proposed.", "output": PROPOSAL}], []), FakeActivities()
-    run = run_input().model_copy(update={"choices_missing": {"Sonnet": ["SONNET_KEY"]}})
+    run = run_input().model_copy(update={"choices_off": {"Sonnet": "No runner pool has Claude Code (SONNET_KEY)"}})
     env = await time_skipping_env()
     refused: list[str] = []
     async with workers(env.client, fakes, Plan, real=planner.real()):
@@ -62,7 +62,7 @@ async def test_the_workflow_refuses_an_unknown_pick_another_harness_s_and_one_mi
 
     assert "'Haiku' is not a choice of this chat" in refused[0]
     assert "New chat only: this one runs on Claude Code" in refused[1]
-    assert "SONNET_KEY is not set on the runner" in refused[2]
+    assert "No runner pool has Claude Code (SONNET_KEY)" in refused[2]
     assert len(planner.turns) == 1
 
 

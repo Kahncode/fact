@@ -182,19 +182,16 @@ test("a usage reserve's pause says its end from its own field, in the local time
   expect(banner).not.toHaveTextContent("UTC");
 });
 
-test("no runner connected leads an admin to connect one", async () => {
+test.each([
+  ["no_runner", "Connect a runner"],
+  ["sign_ins_differ", "Open Runners"],
+] as const)("%s leads an admin to the project's runners", async (problemCase, action) => {
   serve([
-    projectProblem({
-      case: "no_runner",
-      severity: "error",
-      title: "No runner connected: nothing in this project runs until a machine joins its pool.",
-      detail: "",
-      reason: "",
-    }),
+    projectProblem({ case: problemCase, severity: "warning", title: "", detail: "", reason: "" }),
   ]);
   renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
   const banner = await screen.findByRole("status");
-  expect(within(banner).getByRole("link", { name: "Connect a runner" })).toHaveAttribute(
+  expect(within(banner).getByRole("link", { name: action })).toHaveAttribute(
     "href",
     "/projects/acme/settings#runners",
   );

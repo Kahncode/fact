@@ -8,7 +8,8 @@ its machine id, and for each pool it serves how it runs it (`type`), the machine
 workspace holds, of any pool), whether other pools share them (`shared`: never which), none free while the pool is held
 (Docker unavailable on a `docker` pool, `docker_watch.py`; changing its type, `pool_switch.py`; its project's
 workflows not running here, `serving_holds.py`, then also its `serving_state`), with the reason as its `hold`, the ids of the runs holding its slots (`Slots.held`), its fact version and how each harness the machine
-runs signs in for the pool (`sign_ins_held`, read at each heartbeat, never a value). No usage: usage never stops a runner's slots,
+runs signs in for the pool (`sign_ins_held`, read at each heartbeat, never a value) and the
+names of the secrets its project's harness values need and it lacks (`secrets_missing`). No usage: usage never stops a runner's slots,
 it pauses its pools in the factory. After each agent step it
 hands the windows the step's stream reported to the watch and advertises at once. An API out of reach is logged.
 A runner left with no pool sends none. Each heartbeat is also written to `record`
@@ -75,6 +76,8 @@ class Advertiser:
         self._standing_down = False  # a newer generation advertises the machine
         # the secrets a pool's `Script` steps lack, by name (`VersionWorkers.scripts_missing`), once versions run here
         self.scripts_missing: Callable[[str], Sequence[str]] = lambda _pool: ()
+        # those its project's harness values need and the pool lacks (`VersionWorkers.secrets_missing`), sent in the heartbeat
+        self.secrets_missing: Callable[[str], Sequence[str]] = lambda _pool: ()
         self.woken = Wake()  # set: the next round runs now (a pool joined, left or changed)
 
     def heartbeat(self) -> dict[str, Any]:
@@ -96,6 +99,7 @@ class Advertiser:
                 "runs": sorted({*s.held, *elsewhere.get(pool_slug(pool), ())}),
                 "version": VERSION,
                 "harness_sign_ins": sign_ins_held(self._harnesses(), pool),
+                "secrets_missing": list(self.secrets_missing(pool)),
             }
             for pool, s in self._slots.items()
         ]
