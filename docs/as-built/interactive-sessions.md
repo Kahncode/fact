@@ -211,7 +211,7 @@ The API (`api/src/fact/api/prepared_sessions.py`) creates no run. It reserves a 
 `fact.prepare_session` (`worker/src/fact/worker/prepare_workflow.py`), served by each version's workflow worker, runs on the pool's runners with no slot and no step. It prepares only a chat (`fact.sdk.run_workspace.is_chat`: a light workspace that plans or has an `Interactive` step, planning, AI edit or a gate's chat) whose folder goes in the pool's shared sandbox.
 
 1. `prepare_chat` prepares the workspace of the reserved run: the shared container and the run's folder, with its clones. A new chat's repositories are on the placeholder branch `fact-prepared`; a task's, or a gate's chat's, on the work branch its run takes.
-2. For a draft, `restore_session` puts its saved agent session back.
+2. For a draft, `restore_session` puts its saved agent session back, unless another harness than the one the chat would start on ran it: a step on [several harnesses](#one-of-several-harnesses) asks the machine which it can use, the draft's own first.
 3. `prepare_agent` runs `fact-harness` with `prepare`, which starts the agent's live process ([Harnesses](harnesses.md#a-prepared-process)). A harness without the `prepare` capability skips it.
 4. After 6 minutes (the 5 minutes a session waits, and a margin), `discard_prepared` removes the folder and its processes, unless a slot of that machine holds the run: the first message took it.
 
